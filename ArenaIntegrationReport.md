@@ -627,6 +627,57 @@ and compact certification premises. None requires changing the public
 query-owned bridge so their lifetimes cannot escape into unrelated AST clients.
 `[Z3, Z9, Z10, Z18]`
 
+### 7.5 Implemented first milestone: equation assertion scans
+
+Implemented on base `0e65dab3e` (2026-12-15 UTC), with an owned dirty scope of
+`solve_eqs_arena.h/.cpp`, its simplifier adapter, `src\test\arena_rewriter.cpp`
+and this report. This milestone addresses the two local equation-engine scan
+costs in Section 7.4 without changing root storage or `dependent_expr`.
+
+- **Phase-local atom uses.** Candidate enumeration lazily builds total and
+  per-assertion counts for monomorphic uninterpreted constants. Subtracting the
+  defining assertion's count answers each atom query without another graph
+  scan. Shared parents are expanded once per assertion, repeated atom edges
+  retain their multiplicity, and retained assertions are excluded. Wide counts
+  are checked before increment and saturated only after excluding the owner.
+  Compound-term candidates retain structural matching; node identity alone
+  would not preserve their contract. The index dies with candidate enumeration,
+  so trials, normalization and pop cannot reuse stale counts.
+- **Projected-drop mask.** `measure(projected)` computes one per-slot mask from
+  committed and projected drops. Root filtering is O(A+D), rather than scanning
+  definitions separately for each assertion. Droppability analysis itself is
+  unchanged, and retained snapshots are still priced through immutable recipes.
+
+The new regression checks repeated/shared children, definitions used only by
+retained context, unchanged unused definitions, projected costs against a
+separately constructed residual query, and pop/retry. It runs with proofs both
+enabled and disabled and hash-consing both enabled and disabled.
+Instrumenting the original traversal produced **33,504 atom-use visits** for
+32 definitions and failed the regression's scan budget. The phase-local index
+uses **672 visits** in each configuration, about **98% fewer**. This is a visit
+count improvement, not a measured whole-solver speedup. The simplifier exposes
+`arena-solve-eqs-atom-use-visits` for subsequent workload measurements.
+
+Validation used the existing MSVC 14.52.37025 Hostx64/ARM64 CMake/Ninja Release
+build, with four build workers and two native test workers:
+
+```powershell
+cmake --build build --target shell test-z3 --parallel 4
+.\build\test-z3.exe /j:2 arena_rewriter arena_theory_plugins
+python arena_rewriter_unit_tests\run.py --z3 build\z3.exe --case 'solve_eqs_*'
+git diff --check
+```
+
+The final incremental build took **31.16 s**, and the two native suites passed
+in **11.56 s** end-to-end (runner wall time 11.4 s). All **14 public fixtures**
+matched their snapshots. Two earlier test-construction compile retries were
+not timed; these figures are not a cold-build or total-development duration.
+No F*/producer inputs changed, and no unrelated proof campaign was run.
+
+Role-aware root ownership and dirty assertion refresh in Sections 7.2-7.3
+remain a separate lifecycle milestone. Payload/premise layout changes and
+persistent adapters remain measurement-gated.
+
 ## 8. Feature/options summary
 
 Status refers to this Z3 checkout. "Proposed" does not imply implementation.

@@ -4,6 +4,7 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/basic_rewriter.h"
+#include "ast/arena/cross_theory_rewriter.h"
 #include "ast/arena/arith_rewriter.h"
 #include "ast/arena/array_rewriter.h"
 #include "ast/arena/seq_rewriter.h"
@@ -35,6 +36,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "params/array_rewriter_params.hpp"
 #include "params/bool_rewriter_params.hpp"
 #include "params/bv_rewriter_params.hpp"
+#include "params/fpa_rewriter_params.hpp"
 #include "params/poly_rewriter_params.hpp"
 #include "params/rewriter_params.hpp"
 #include "params/seq_rewriter_params.hpp"
@@ -62,6 +64,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     rewrite_arena& arena;
     ast_manager& manager;
     rewrite_builder b;
+    cross_theory_rewriter cross_theory;
     rewrite_arena_bridge bridge;
     scoped_ptr_vector<rewriter_plugin> plugins;
     scoped_ptr_vector<certified_rewriter_plugin> certified_plugins;
@@ -85,7 +88,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     }
 
     imp(rewrite_arena& arena, params_ref const& params, app_rewriter::reducer reduce = {}):
-        arena(arena), manager(arena.manager()), b(arena, params), bridge(arena), params(params), query_roots(manager),
+        arena(arena), manager(arena.manager()), b(arena, params), cross_theory(b), bridge(arena), params(params), query_roots(manager),
         lookahead(b, this->params), used_dependencies(manager), app_reduce(std::move(reduce)) {
         if (app_reduce) return;
         register_plugin(alloc(basic_rewriter, b, params));
@@ -172,6 +175,11 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
             return quantifier_rewriter(b).reduce(n, result);
         }
         if (arena.get_kind(n) != AST_APP) return BR_FAILED;
+        auto cross_status = cross_theory.reduce(n, result, params);
+        if (cross_status != BR_FAILED) {
+            rule = symbol("arena.cross-theory");
+            return cross_status;
+        }
         auto* decl = arena.get_decl(n);
         rule = decl->get_name();
         auto certified = [&](certified_rewriter_plugin* plugin, bool equality) {
@@ -846,6 +854,7 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
     poly_rewriter_params::collect_param_descrs(r);
     arith_rewriter_params::collect_param_descrs(r);
     bv_rewriter_params::collect_param_descrs(r);
+    fpa_rewriter_params::collect_param_descrs(r);
     array_rewriter_params::collect_param_descrs(r);
     seq_rewriter_params::collect_param_descrs(r);
     rewriter_params::collect_param_descrs(r);

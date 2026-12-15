@@ -19,6 +19,8 @@ public:
     node_id eliminate_unused(node_id n, bool ignore_patterns_on_ground_body = true);
     node_id reduce_lambda(node_id n);
     node_id shift_vars(node_id n, unsigned amount);
+    // Bindings are indexed by de Bruijn index; remove their enclosing binder.
+    node_id instantiate(node_id body, argument_view bindings);
     // Rewrite the whole DAG and record one equality at the supplied root.
     void operator()(node_id root, node_id& result);
     node_id operator()(node_id root) { node_id result; (*this)(root, result); return result; }

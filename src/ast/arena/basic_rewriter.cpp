@@ -82,6 +82,8 @@ node_id basic_rewriter::equality(node_id x, node_id y) {
     rational vx, vy;
     if ((b.numeral(x, vx) && b.numeral(y, vy)) || (b.bv_numeral(x, vx) && b.bv_numeral(y, vy)))
         return b.boolean(vx == vy);
+    if (b.are_distinct(x, y))
+        return b.boolean(false);
     if (b.is_bool(x)) {
         if (b.is_true(x)) return y;
         if (b.is_true(y)) return x;
@@ -200,20 +202,20 @@ br_status basic_rewriter::reduce(node_id n, node_id& result) {
         if (args.size() <= 1) { result = b.boolean(true); break; }
         if (b.is_bool(args[0]) && args.size() > 2) { result = b.boolean(false); break; }
         vector<node_id> differences;
-        bool values = true;
+        bool all_distinct = true;
         for (unsigned i = 0; i < args.size(); ++i) {
-            rational value;
-            values &= b.numeral(args[i], value) || b.bv_numeral(args[i], value) || b.is_true(args[i]) || b.is_false(args[i]);
             for (unsigned j = 0; j < i; ++j) {
                 rational x, y;
                 bool equal_values = (b.numeral(args[i], x) && b.numeral(args[j], y) && x == y) ||
                                     (b.bv_numeral(args[i], x) && b.bv_numeral(args[j], y) && x == y);
                 if (b.equal(args[i], args[j]) || equal_values) { result = b.boolean(false); return BR_REWRITE_FULL; }
+                if (b.are_distinct(args[i], args[j])) continue;
+                all_distinct = false;
                 if (m_params->get_bool("blast_distinct", false) || args.size() == 2)
                     differences.push_back(b.negate(equality(args[j], args[i])));
             }
         }
-        if (values) result = b.boolean(true);
+        if (all_distinct) result = b.boolean(true);
         else if (!differences.empty()) result = junction(OP_AND, differences);
         else return BR_FAILED;
         break;

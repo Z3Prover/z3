@@ -1,0 +1,32 @@
+simplify
+(goals
+(goal
+  (= x (as ff4 (_ FiniteField 5)))
+  (p x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= x (as ff4 (_ FiniteField 5)))
+  (p x)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (p (as ff4 (_ FiniteField 5)))
+  :precision precise :depth 1)
+)
+extra: arena-pipeline
+(goals
+(goal
+  (p (as ff4 (_ FiniteField 5)))
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (p (as ff4 (_ FiniteField 5)))
+  :precision precise :depth 1)
+)

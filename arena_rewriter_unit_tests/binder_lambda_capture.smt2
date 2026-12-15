@@ -1,0 +1,6 @@
+(assert (forall ((k Int))
+  (= (select (select (lambda ((i Int)) (lambda ((j Int)) i)) k) 7) k)))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

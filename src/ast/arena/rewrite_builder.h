@@ -105,6 +105,8 @@ public:
     bool numeral(node_id n, rational& value) const;
     bool bv_numeral(node_id n, rational& value) const;
     bool equal(node_id x, node_id y) const;
+    // False includes symbolic pairs whose disequality is not established.
+    bool are_distinct(node_id x, node_id y) const;
     int compare(node_id x, node_id y) const;
     node_id mk(family_id family, decl_kind kind, argument_view args,
                unsigned num_params = 0, parameter const* params = nullptr, sort* range = nullptr);

@@ -1,0 +1,8 @@
+(define-fun-rec down ((n Int)) Int (ite (<= n 0) 0 (+ 1 (down (- n 1)))))
+(declare-const x Int)
+(declare-const y Int)
+(assert (= (down x) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

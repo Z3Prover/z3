@@ -1,0 +1,6 @@
+(declare-const p Bool)
+(assert (= (str.contains "abc" "bc") p))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

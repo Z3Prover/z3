@@ -3,6 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/array_rewriter.h"
+#include "ast/arena/arena_der_rewriter.h"
 #include "params/array_rewriter_params.hpp"
 
 namespace arena {
@@ -11,10 +12,7 @@ lbool array_rewriter::compare_indices(argument_view x, argument_view y, unsigned
     bool unknown = false;
     for (unsigned i = 1; i <= count; ++i) {
         if (b.equal(x[i], y[i])) continue;
-        rational a, c;
-        if ((b.numeral(x[i], a) && b.numeral(y[i], c) && a != c) ||
-            (b.bv_numeral(x[i], a) && b.bv_numeral(y[i], c) && a != c) ||
-            (b.is_true(x[i]) && b.is_false(y[i])) || (b.is_false(x[i]) && b.is_true(y[i])))
+        if (b.are_distinct(x[i], y[i]))
             return l_false;
         unknown = true;
     }
@@ -31,6 +29,14 @@ node_id array_rewriter::mk_with_array(decl_kind k, argument_view args, node_id a
 br_status array_rewriter::select(argument_view args, node_id& result) {
     array_rewriter_params p(*m_params);
     auto current = args[0];
+    if (b.a.get_kind(current) == AST_QUANTIFIER &&
+        is_lambda(b.a.get_quantifier_template(current)) &&
+        b.a.num_decls(current) == args.size() - 1) {
+        vector<node_id> bindings;
+        for (unsigned i = args.size(); --i > 0;) bindings.push_back(args[i]);
+        result = arena_der_rewriter(b).instantiate(b.a.arg(current, 0), bindings);
+        return BR_REWRITE_FULL;
+    }
     while (is(current, OP_STORE)) {
         if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto stored = b.args_view(current);

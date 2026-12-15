@@ -1,0 +1,6 @@
+(declare-const x Int)
+(assert (= (to_real x) (/ 1.0 2.0)))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

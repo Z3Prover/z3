@@ -1,0 +1,20 @@
+simplify
+(goals
+(goal
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  :precision precise :depth 1)
+)
+extra: no store expansion, simplify
+(goals
+(goal
+  :precision precise :depth 1)
+)
+extra: no store expansion, arena-simplify
+(goals
+(goal
+  :precision precise :depth 1)
+)

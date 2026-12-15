@@ -3,6 +3,10 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/rewrite_builder.h"
+#include "ast/array_decl_plugin.h"
+#include "ast/datatype_decl_plugin.h"
+#include "ast/finite_set_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
 #include "util/map.h"
 
 namespace arena {
@@ -75,6 +79,67 @@ bool rewrite_builder::bv_numeral(node_id n, rational& value) const {
     value = a.get_decl(n)->get_parameter(0).get_rational();
     value = bv.norm(value, bv.get_bv_size(a.get_sort(n)));
     return true;
+}
+
+bool rewrite_builder::are_distinct(node_id x, node_id y) const {
+    struct pair { node_id x, y; };
+    sbuffer<pair, 8> todo;
+    todo.push_back({x, y});
+    u64_map<bool> seen;
+    while (!todo.empty()) {
+        if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto [x, y] = todo.back(); todo.pop_back();
+        x = a.find(x);
+        y = a.find(y);
+        if (x == y || a.get_sort(x) != a.get_sort(y) ||
+            a.get_kind(x) != AST_APP || a.get_kind(y) != AST_APP)
+            continue;
+        rational vx, vy;
+        if ((numeral(x, vx) && numeral(y, vy)) || (bv_numeral(x, vx) && bv_numeral(y, vy))) {
+            if (vx != vy) return true;
+            continue;
+        }
+        auto* dx = a.get_decl(x);
+        auto* dy = a.get_decl(y);
+        if (!a.num_args(x) && !a.num_args(y)) {
+            if (dx == dy) continue;
+            app_ref ax(m.mk_const(dx), m), ay(m.mk_const(dy), m);
+            if (m.are_distinct(ax, ay)) return true;
+            continue;
+        }
+        auto family = dx->get_family_id();
+        if (family == null_family_id || family != dy->get_family_id()) continue;
+        auto kx = dx->get_decl_kind(), ky = dy->get_decl_kind();
+        bool injective = false;
+        if (family == m.get_family_id("datatype") && kx == OP_DT_CONSTRUCTOR && ky == OP_DT_CONSTRUCTOR) {
+            if (dx != dy) return true;
+            injective = true;
+        }
+        else if (family == m.get_family_id("seq")) {
+            if ((kx == OP_SEQ_EMPTY && ky == OP_SEQ_UNIT) || (kx == OP_SEQ_UNIT && ky == OP_SEQ_EMPTY))
+                return true;
+            injective = kx == OP_SEQ_UNIT && ky == OP_SEQ_UNIT;
+        }
+        else if (family == m.get_family_id("finite_set")) {
+            if ((kx == OP_FINITE_SET_EMPTY && ky == OP_FINITE_SET_SINGLETON) ||
+                (kx == OP_FINITE_SET_SINGLETON && ky == OP_FINITE_SET_EMPTY))
+                return true;
+            injective = kx == OP_FINITE_SET_SINGLETON && ky == OP_FINITE_SET_SINGLETON;
+        }
+        else if (family == m.get_family_id("array"))
+            injective = kx == OP_CONST_ARRAY && ky == OP_CONST_ARRAY;
+        else if (family == arith.get_family_id())
+            injective = kx == OP_COMPLEX && ky == OP_COMPLEX;
+        if (injective && a.num_args(x) == a.num_args(y)) {
+            if (x.index > y.index) std::swap(x, y);
+            uint64_t key = (uint64_t(x.index) << 32) | y.index;
+            if (seen.contains(key)) continue;
+            seen.insert(key, true);
+            for (unsigned i = 0; i < a.num_args(x); ++i)
+                todo.push_back({a.arg(x, i), a.arg(y, i)});
+        }
+    }
+    return false;
 }
 
 bool rewrite_builder::equal(node_id x, node_id y) const {
