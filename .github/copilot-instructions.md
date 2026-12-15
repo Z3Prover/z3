@@ -323,7 +323,7 @@ only measured cells and keeps other rows and the dated full-campaign metadata
 historical; mixed progress visuals label scoped and retained replay times.
 
 For binder acceptance use `--acceptance-family binder`. The combined
-`ArenaBinderTests` retains the 19000- and 23000-series controls; also verify
+`ArenaBinderTests` retains the 18000- and 23000-series controls; also verify
 the incoming `ArenaBoundedBinderTests` fixture before extraction. Keep both
 `RewriteDispatch` and `NativeRewriteDispatch` implementations. The retained
 `BoundedDispatch` checks closed, correctly scoped endpoints with a 128-node budget;
