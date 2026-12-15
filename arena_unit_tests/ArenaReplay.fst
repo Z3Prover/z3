@@ -13,6 +13,7 @@ module A = Z3.Arith.RewriteDispatch
 module B = Z3.Bv.RewriteDispatch
 module ScopedConcat = Z3.Bv.ScopedConcat
 module BinderGuard = Z3.Proof.BinderGuard
+module Binders = Z3.Quantifier.RewriteDispatch
 module Arrays = Z3.Array.RewriteDispatch
 module PB = Z3.PseudoBoolean.RewriteDispatch
 module Datatypes = Z3.Datatype.RewriteDispatch
@@ -44,7 +45,7 @@ let empty_schema : S.checked_schema =
   s
 
 let leaf_pending_in (scope:list sort) (a b:expr) : nat =
-  if ScopedConcat.check scope a b || BinderGuard.check scope a b ||
+  if ScopedConcat.check scope a b || BinderGuard.check scope a b || Binders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
      Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||

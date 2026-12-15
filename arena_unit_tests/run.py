@@ -994,10 +994,18 @@ DATATYPE_CONTROLS = {
     15202: ("datatype_shared_pending_occurrences", 2),
 }
 add_controls(DATATYPE_CONTROLS)
+BINDER_CONTROLS = {
+    **{23000 + i: (f"binder_accept_{i}", 0) for i in range(7)},
+    **{23007 + i: (f"binder_reject_{i}", 1) for i in range(8)},
+    23015: ("binder_wrong_advertised_root", 4294967295),
+    23016: ("binder_symmetric_distribution", 0),
+    23017: ("binder_wrong_quantifier", 1),
+    23018: ("binder_unsupported_lambda", 1),
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
-                   "datatype": range(1113, 1124)}
+                   "datatype": range(1113, 1124), "binder": range(1133, 1146)}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1267,6 +1275,7 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "glue/proof/Z3.Proof.BinderGuard.fst",
+            "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
@@ -1406,6 +1415,7 @@ def pulse(args):
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
                        "datatype": "ArenaDatatypeTests",
+                       "binder": "ArenaBinderTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
@@ -1507,6 +1517,7 @@ def pulse(args):
                            "finite-field": FINITE_FIELD_CONTROLS,
                            "pseudo-boolean": PB_CONTROLS,
                            "datatype": DATATYPE_CONTROLS,
+                           "binder": BINDER_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
@@ -2263,7 +2274,7 @@ def main():
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
     parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array",
-                                                       "pseudo-boolean", "pseudo-Boolean", "datatype"),
+                                                       "pseudo-boolean", "pseudo-Boolean", "datatype", "binder"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

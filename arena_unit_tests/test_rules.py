@@ -321,6 +321,10 @@ class DatatypeScopedAcceptance(ScopedAcceptance):
 class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
     row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
 
+class BinderScopedAcceptance(ScopedAcceptance):
+    family = "binder"
+    row_numbers = {1133, 1134, *range(1138, 1146)}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"

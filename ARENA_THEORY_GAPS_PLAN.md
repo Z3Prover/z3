@@ -82,6 +82,21 @@ Keep this integration local until the next milestone push. The next track is
 acceptance, only after the local merge/retention audit completes; re-triage
 remaining valid PARTIALs against the retained 697-ACCEPT baseline.
 
+That audit and local merge are complete at `45a6421c1`. The next milestone,
+`binder-accept-10`, validates ten genuine native-DAG PARTIAL-to-ACCEPT0
+conversions: **1133, 1134, 1138-1145**. Existing unused-binder and flattening
+proofs are reused; small new Boolean distribution and typed one/two-variable
+DER lemmas cover the remaining obligations. All 329 production proof sources,
+19 binder controls and 17 focused harness tests pass. No native solver or
+producer changes are needed. Endpoints are closed and bounded to 128 nodes;
+distribution allows at most eight binders; DER witnesses are closed, with
+acyclic dependent substitution and exact declaration/sort/root checks.
+Lambda rows 1135-1137 remain PARTIAL and are not counted. The mixed snapshot
+retains all 1,135 unselected records, all five earlier scoped receipts and all
+127 preceding frames: **707 ACCEPT / 434 PARTIAL / 4 unsupported**, 128 frames.
+Complete this milestone's arena1 publication and required arena pull before
+flipping back to rewrite work.
+
 ## Concurrent arena3 proof-acceptance checkpoint
 
 The following checkpoint belongs to the separate `arena3` stream. Share at most 32

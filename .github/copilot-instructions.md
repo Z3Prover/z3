@@ -311,6 +311,20 @@ provenance, prior selected-row evidence and a retained snapshot hash. It updates
 only measured cells and keeps other rows and the dated full-campaign metadata
 historical; mixed progress visuals label scoped and retained replay times.
 
+For non-lambda binder acceptance use `--acceptance-family binder`. Its standalone
+`ArenaBinderTests` controls are not part of the common control library. The
+dispatcher checks closed, correctly scoped endpoints with a 128-node budget;
+Boolean distribution permits at most eight binders. DER supports a closed
+single-variable witness or the checked acyclic two-variable dependency shape,
+with typed capture-avoiding substitution. Preserve exact declarations, sorts,
+quantifier kinds, operand order, unsupported lambdas and advertised roots.
+Soundness uses the existing standard forall/exists model laws, not an assumed
+rewrite conclusion. Split shape/scoping, pointwise semantics, witness and
+dispatch lemmas; all new proofs keep fuel 2, ifuel 1 and local rlimit 10.
+During proof development, diagnose changed roots against already verified
+private dependencies; the complete implementation closure must still pass
+before real native-DAG publication. A diagnostic is not a production stamp.
+
 `update-scoped` requires every selected row to be a genuine prior PARTIAL.
 Keep already accepted preservation cases separate from the gain receipt.
 If a broader replay has already passed, retain that receipt unchanged and

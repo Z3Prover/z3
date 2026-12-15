@@ -26,6 +26,64 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Arena1 ten non-lambda binder ACCEPTs: 2026-12-15
+
+Validated from local retained merge `45a6421c1875a2c076a8e4b772f131cba9c863d1`.
+Native DAGs **1133, 1134, 1138-1145** are ten actual prior PARTIAL-to-ACCEPT0
+conversions, not producer ticks or recomputed ACCEPTs. All 19 standalone binder
+controls pass, including wrong operands, capture, cyclic witnesses, forged
+connectives, quantifier kinds, unsupported lambdas and advertised roots.
+The complete **329-source** production implementation closure and 17 focused
+harness regressions pass. The mixed snapshot is **707 ACCEPT / 434 PARTIAL /
+4 unsupported**; 1,135 unselected records, five old scoped receipts, all 127
+preceding frames, producer coverage and external/Lean evidence are retained.
+
+| Phase | Seconds | Scope and cache interpretation |
+|---|---:|---|
+| Focused Python regressions | 2.16 | Binder scoped publication, mirror, scheduler and registry |
+| Complete production preparation | 70.56 | Four workers, private native Linux source/cache; no C++ build |
+| Production verifier command | 36.01 | Nested in preparation; all 329 sources and local implementations |
+| Reported production gate duration | 37.83 | Includes post-verification original-source checks; saved cache measurement |
+| Scoped Pulse pipeline | 89.53 | Ten authentic DAGs and 19 binder controls |
+| Of which: fixture verification | 19.79 | Includes 3.03 s dependency discovery; replay 9.67 s, controls 2.70 s |
+| Of which: Cherry extraction | 9.22 | Real checked entry point |
+| Of which: GCC compilation | 30.56 | GCC 15, C11/O1/tail calls/PIC/shared/CHERRY_DEBUG |
+| Scoped report/history/visual update | 25.62 | One appended measured frame, exact historical records retained |
+
+```mermaid
+pie showData
+    title Binder scoped Pulse - 89.53 seconds
+    "Fixture verification" : 19.79116
+    "Cherry extraction" : 9.22349
+    "GCC compilation" : 30.56216
+    "Warm preparation and other overhead" : 29.94936
+```
+
+**Proof design:** reuse existing unused-binder and flattening theorems; separate
+Boolean constructor/scoping, pointwise quantifier laws, single/dependent DER
+witnesses and final dispatch. Fuel remains 2, ifuel 1 and local rlimit 10;
+the harness retains its existing factor 16. Typed, capture-avoiding substitution
+reuses the established semantics rather than assuming a rewrite result. The
+128-node endpoint budget, eight-binder distribution limit and closed acyclic
+witness guards bound runtime checks. Arithmetic/BV/sequence engines, native
+producer code, generated artifacts and producer provenance are unchanged.
+
+**Development retries:** initial complete gates failed after 81.63 s and
+84.25 s on explicit constructor/scope obligations. Six subsequent small
+diagnostic runs against verified private dependencies isolated the new proof
+roots, preserving every failed log. The final complete gate followed those
+diagnostics; no successful stamp was fabricated or partial gate published.
+No timings were collected for individual diagnostic invocations, and no
+unmeasured proof speedup is claimed. Native tests/builds were not repeated
+because no C++ or generated producer bytes changed.
+
+**Hotspots:** compilation remains about a third of scoped Pulse elapsed time;
+warm preparation/hashing/dependency setup is another third. Continue improving
+these measured phases without trimming implementation closures or source/cache
+identity checks. Receipts, exact baseline copies, native artifacts and logs:
+`build\arena-accept-binders-10`; `milestone-audit.json` checks genuine gains,
+historical/producer retention, controls and staged/worktree source identities.
+
 ## Arena1 FS-3 publication and retained integration: 2026-12-15
 
 Source parents: arena1 `8d86c4b08055e5e8e5082aefa1c23806e1e11c1f`
