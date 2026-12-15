@@ -2,6 +2,7 @@
 Copyright (c) 2026 Microsoft Corporation
 
 --*/
+#include "params/bool_rewriter_params.hpp"
 #include "ast/arena/basic_rewriter.h"
 #include "ast/arena/node_set.h"
 #include <algorithm>
@@ -16,14 +17,14 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args) {
     vector<node_id> result;
     structural_index positive(b), negative(b), literals(b);
     while (!todo.empty()) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto n = todo.back();
         todo.pop_back();
         if (conjunction ? b.is_false(n) : b.is_true(n))
             return b.boolean(!conjunction);
         if (conjunction ? b.is_true(n) : b.is_false(n))
             continue;
-        if (m_params->get_bool("flat", true) && b.is_basic(n, kind) && b.can_flatten(n)) {
+        if (bool_rewriter_params(*m_params).flat() && b.is_basic(n, kind) && b.can_flatten(n)) {
             for (unsigned i = b.a.num_args(n); i > 0; --i)
                 todo.push_back(b.a.arg(n, i - 1));
             continue;
@@ -42,7 +43,7 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args) {
         if (!b.is_basic(n, OP_NOT) || !b.is_basic(b.a.arg(n, 0), kind)) continue;
         bool covered = true;
         for (auto child : b.args_view(b.a.arg(n, 0))) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (!literals.contains(child)) { covered = false; break; }
         }
         if (covered) return b.boolean(!conjunction);
@@ -53,7 +54,7 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args) {
         bool absorbed = false;
         if (b.is_basic(n, conjunction ? OP_OR : OP_AND)) {
             for (auto child : b.args_view(n)) {
-                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 if (literals.contains(child)) { absorbed = true; break; }
             }
         }
@@ -64,9 +65,9 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args) {
         return b.boolean(conjunction);
     if (filtered.size() == 1)
         return filtered[0];
-    if (!conjunction && m_params->get_bool("sort_disjunctions", true))
+    if (!conjunction && bool_rewriter_params(*m_params).sort_disjunctions())
         std::sort(filtered.begin(), filtered.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
-    if (conjunction && m_params->get_bool("elim_and", false)) {
+    if (conjunction && bool_rewriter_params(*m_params).elim_and()) {
         vector<node_id> negated;
         for (auto n : filtered)
             negated.push_back(b.negate(n));
@@ -82,7 +83,7 @@ node_id basic_rewriter::equality(node_id x, node_id y) {
     rational vx, vy;
     if ((b.numeral(x, vx) && b.numeral(y, vy)) || (b.bv_numeral(x, vx) && b.bv_numeral(y, vy)))
         return b.boolean(vx == vy);
-    if (b.are_distinct(x, y))
+    if (b.distinct(x, y))
         return b.boolean(false);
     if (b.is_bool(x)) {
         if (b.is_true(x)) return y;
@@ -122,7 +123,7 @@ bool basic_rewriter::simple_condition(node_id n) const {
     unsigned count = 0;
     todo.push_back(n);
     while (!todo.empty()) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto current = b.a.find(todo.back()); todo.pop_back();
         if (seen.contains(current)) continue;
         seen.insert(current);
@@ -144,10 +145,11 @@ node_id basic_rewriter::conditional(node_id c, node_id t, node_id e) {
     if (b.is_basic(e, OP_ITE) && b.equal(c, b.a.arg(e, 0)))
         e = b.a.arg(e, 2);
     if (b.equal(t, e)) return t;
-    if (m_params->get_bool("ite_extra_rules", true) && m_params->get_bool("elim_ite", true)) {
+    bool_rewriter_params p(*m_params);
+    if (p.ite_extra_rules() && p.elim_ite()) {
         // Retaining the inner ITE elsewhere can turn a local merge into DAG growth.
         if (b.is_basic(t, OP_ITE) && b.equal(e, b.a.arg(t, 2)) &&
-            !m_params->get_bool("elim_and", false) && single_use(t) &&
+            !p.elim_and() && single_use(t) &&
             simple_condition(c) && simple_condition(b.a.arg(t, 0))) {
             auto condition = junction(OP_AND, {c, b.a.arg(t, 0)});
             return b.mk_basic(OP_ITE, {condition, b.a.arg(t, 1), e});
@@ -167,11 +169,12 @@ node_id basic_rewriter::conditional(node_id c, node_id t, node_id e) {
         if (b.is_false(e)) return junction(OP_AND, {c, t});
         if (b.equal(c, t)) return junction(OP_OR, {c, e});
         if (b.equal(c, e)) return junction(OP_AND, {c, t});
-        if (m_params->get_bool("elim_ite", true) &&
+        if (p.elim_ite() &&
             ((b.is_basic(t, OP_NOT) && b.equal(b.a.arg(t, 0), e)) ||
              (b.is_basic(e, OP_NOT) && b.equal(b.a.arg(e, 0), t))))
             return equality(c, t);
-        if (m_params->get_bool("elim_ite", false)) {
+        // General ITE identities default on; full Boolean expansion requires opt-in.
+        if (p.elim_ite() && (m_params->contains("elim_ite") || p.g.contains("elim_ite"))) {
             auto lhs = junction(OP_AND, {c, t});
             auto rhs = junction(OP_AND, {b.negate(c), e});
             return junction(OP_OR, {lhs, rhs});
@@ -209,9 +212,9 @@ br_status basic_rewriter::reduce(node_id n, node_id& result) {
                 bool equal_values = (b.numeral(args[i], x) && b.numeral(args[j], y) && x == y) ||
                                     (b.bv_numeral(args[i], x) && b.bv_numeral(args[j], y) && x == y);
                 if (b.equal(args[i], args[j]) || equal_values) { result = b.boolean(false); return BR_REWRITE_FULL; }
-                if (b.are_distinct(args[i], args[j])) continue;
+                if (b.distinct(args[i], args[j])) continue;
                 all_distinct = false;
-                if (m_params->get_bool("blast_distinct", false) || args.size() == 2)
+                if (bool_rewriter_params(*m_params).blast_distinct() || args.size() == 2)
                     differences.push_back(b.negate(equality(args[j], args[i])));
             }
         }

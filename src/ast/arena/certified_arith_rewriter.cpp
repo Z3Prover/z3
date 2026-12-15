@@ -2,6 +2,7 @@
 Copyright (c) 2026 Microsoft Corporation
 
 --*/
+#include "params/poly_rewriter_params.hpp"
 #include "ast/arena/certified_arith_rewriter.h"
 #include "ast/arena/generated/Z3_Arena_Arith_Rewriter.h"
 
@@ -12,8 +13,8 @@ br_status certified_arith_rewriter::reduce(node_id n, node_id& result, symbol& r
     auto plan = Z3_Arena_Arith_Rewriter_reduce(input);
     if (plan.kind == 303 && !input.left.number_valid) {
         unsigned choices = input.left.op == 2 ? input.left.arity : 1;
-        unsigned blowup = m_params->get_uint("som_blowup", 10);
-        if (!m_params->get_bool("som", false) || !blowup || choices > blowup)
+        unsigned blowup = poly_rewriter_params(*m_params).som_blowup();
+        if (!poly_rewriter_params(*m_params).som() || !blowup || choices > blowup)
             return BR_FAILED;
     }
     return m_builder.apply(n, plan, result, rule);

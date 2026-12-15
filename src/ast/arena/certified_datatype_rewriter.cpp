@@ -21,7 +21,7 @@ br_status certified_datatype_rewriter::reduce_eq(node_id lhs, node_id rhs, node_
 }
 
 br_status certified_datatype_rewriter::rewrite(node_id source, node_id rhs, bool equality, node_id& result, symbol& rule) {
-    auto tick = [&]() { if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG); };
+    auto tick = [&]() { if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG); };
     tick();
     auto child = [&](node_id id, unsigned index) {
         return id.index != node_id::null_index && index < b.a.num_args(id) ?

@@ -1,0 +1,6 @@
+(declare-const x (_ FloatingPoint 8 24))
+(assert (= ((_ to_fp 8 24) RNE ((_ to_fp 11 53) #x3ff0000000000000)) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

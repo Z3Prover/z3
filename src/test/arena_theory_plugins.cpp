@@ -17,6 +17,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/seq_decl_plugin.h"
 #include "ast/rewriter/recfun_replace.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "ast/rewriter/fpa_rewriter.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "ast/for_each_expr.h"
 #include "ast/proofs/proof_checker.h"
@@ -24,6 +25,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "smt/smt_solver.h"
 #include "solver/solver.h"
 #include <iostream>
+#include <utility>
 
 namespace {
 void valid(ast_manager& m, expr* formula, params_ref const& params) {
@@ -151,6 +153,178 @@ void fpa_rules(ast_manager& m) {
     check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MIN, nan, x), x);
     expr_ref negative(u.mk_neg(v1), m);
     check<arena::fpa_rewriter>(m, u.mk_sub(modes.get(0), x, v1), u.mk_add(modes.get(0), x, negative));
+}
+
+void check_fpa_port(ast_manager& m, expr* source, params_ref const& params = params_ref()) {
+    expr_ref before(source, m), expected(m);
+    ::fpa_rewriter reference(m, params);
+    auto* application = to_app(before);
+    ENSURE(reference.mk_app_core(application->get_decl(), application->get_num_args(),
+                                 application->get_args(), expected) != BR_FAILED);
+    check<arena::fpa_rewriter>(m, before, expected, params);
+}
+
+void fpa_conversion_rules(ast_manager& m) {
+    fpa_util u(m);
+    bv_util bv(m);
+    arith_util arith(m);
+    sort_ref s(u.mk_float_sort(8, 24), m);
+    auto numeral = [&](int value) {
+        scoped_mpf fp(u.fm());
+        u.fm().set(fp, 8, 24, value);
+        return expr_ref(u.mk_value(fp), m);
+    };
+    expr_ref one(numeral(1)), negative(numeral(-1)), six(numeral(6)), byte(numeral(255));
+    expr_ref real(arith.mk_real(1), m), fraction(arith.mk_real(rational(3, 2)), m), exponent(arith.mk_int(2), m);
+    expr_ref bits(bv.mk_numeral(rational(1065353216), 32), m), all_ones(bv.mk_numeral(rational(255), 8), m);
+    expr_ref rm(u.mk_round_nearest_ties_to_even(), m);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, bits), one);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, rm, real), one);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, rm, one), one);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, rm, all_ones), negative);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp_unsigned(s, rm, all_ones), byte);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, rm, fraction, exponent), six);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, rm, exponent, fraction), six);
+    check<arena::fpa_rewriter>(m, u.mk_to_sbv(rm, negative, 8), all_ones);
+    expr_ref bv_one(bv.mk_numeral(rational(1), 8), m);
+    check<arena::fpa_rewriter>(m, u.mk_to_ubv(rm, one, 8), bv_one);
+    expr_ref unknown(m.mk_const("fpa_unknown_rm", u.mk_rm_sort()), m);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, unknown, real), nullptr);
+    check<arena::fpa_rewriter>(m, u.mk_to_sbv(unknown, one, 8), nullptr);
+    expr_ref nan(u.mk_nan(s), m), infinity(u.mk_pinf(s), m), out_of_range(numeral(256));
+    scoped_mpf huge(u.fm());
+    u.fm().set(huge, 63, 24, false, mpf_exp_t(1) << 40, uint64_t(0));
+    expr_ref huge_value(u.mk_value(huge), m);
+    params_ref hardware;
+    hardware.set_bool("hi_fp_unspecified", true);
+    expr_ref zero(bv.mk_numeral(rational(0), 8), m);
+    for (expr* value : {nan.get(), infinity.get(), out_of_range.get(), huge_value.get()}) {
+        check<arena::fpa_rewriter>(m, u.mk_to_ubv(rm, value, 8), nullptr);
+        check<arena::fpa_rewriter>(m, u.mk_to_ubv(rm, value, 8), zero, hardware);
+    }
+    expr_ref nan_bits(bv.mk_numeral(rational(2139095041), 32), m);
+    check<arena::fpa_rewriter>(m, u.mk_to_ieee_bv(nan), nan_bits, hardware);
+    check_fpa_port(m, u.mk_to_real(nan), hardware);
+    for (auto kind : {OP_FPA_TO_SBV_I, OP_FPA_TO_UBV_I}) {
+        parameter width(8);
+        expr* args[] = {rm, one};
+        expr_ref source(m.mk_app(u.get_family_id(), kind, 1, &width, 2, args), m);
+        check<arena::fpa_rewriter>(m, source, bv_one);
+    }
+    check_fpa_port(m, m.mk_app(u.get_family_id(), OP_FPA_TO_IEEE_BV_I, one.get()));
+    check_fpa_port(m, m.mk_app(u.get_family_id(), OP_FPA_TO_REAL_I, one.get()));
+    for (unsigned value = 0; value < 8; ++value) {
+        expr_ref encoded(bv.mk_numeral(rational(value), 3), m);
+        check_fpa_port(m, u.mk_bv2rm(encoded));
+    }
+    expr_ref packed(m.mk_const("fpa_packed_bits", bv.mk_sort(32)), m);
+    expr_ref sign(bv.mk_extract(31, 31, packed), m), exp(bv.mk_extract(30, 23, packed), m);
+    expr_ref sig(bv.mk_extract(22, 0, packed), m);
+    expr_ref constructor(u.mk_fp(sign, exp, sig), m);
+    expr_ref wrapped(m.mk_app(u.get_family_id(), OP_FPA_BVWRAP, constructor.get()), m);
+    check<arena::fpa_rewriter>(m, wrapped, packed);
+    sign = bv.mk_extract(0, 0, packed);
+    constructor = u.mk_fp(sign, exp, sig);
+    wrapped = m.mk_app(u.get_family_id(), OP_FPA_BVWRAP, constructor.get());
+    check<arena::fpa_rewriter>(m, wrapped, nullptr);
+}
+
+void fpa_symbolic_rules(ast_manager& m) {
+    fpa_util u(m);
+    arith_util arith(m);
+    sort_ref s(u.mk_float_sort(8, 24), m);
+    expr_ref x(m.mk_const("fpa_port_x", s), m), y(m.mk_const("fpa_port_y", s), m);
+    expr_ref rm(u.mk_round_nearest_ties_to_even(), m), unknown(m.mk_const("fpa_port_rm", u.mk_rm_sort()), m);
+    expr_ref pzero(u.mk_pzero(s), m), nzero(u.mk_nzero(s), m), nan(u.mk_nan(s), m);
+    expr_ref positive(u.mk_pinf(s), m), negative(u.mk_ninf(s), m);
+    expr_ref real(m.mk_const("fpa_port_real", arith.mk_real()), m), integer(m.mk_const("fpa_port_int", arith.mk_int()), m);
+    expr_ref converted(u.mk_to_fp(s, unknown, real), m), lifted(arith.mk_to_real(integer), m);
+    check_fpa_port(m, u.mk_add(unknown, y, x));
+    check_fpa_port(m, u.mk_gt(x, y));
+    check_fpa_port(m, u.mk_ge(x, y));
+    for (expr* infinity : {positive.get(), negative.get()}) {
+        check_fpa_port(m, u.mk_lt(x, infinity));
+        check_fpa_port(m, u.mk_lt(infinity, x));
+    }
+    check_fpa_port(m, u.mk_is_nan(converted));
+    converted = u.mk_to_fp(s, unknown, integer);
+    check_fpa_port(m, u.mk_is_nan(converted));
+    check<arena::fpa_rewriter>(m, u.mk_is_inf(converted), nullptr);
+    converted = u.mk_to_fp(s, rm, real);
+    check<arena::fpa_rewriter>(m, u.mk_is_inf(converted), nullptr);
+    expr_ref c(m.mk_const("fpa_port_condition", m.mk_bool_sort()), m);
+    expr_ref choice(m.mk_ite(c, nan, positive), m);
+    check_fpa_port(m, u.mk_is_nan(choice));
+    check_fpa_port(m, u.mk_is_inf(choice));
+    check_fpa_port(m, u.mk_is_normal(choice));
+    scoped_mpf value(u.fm());
+    u.fm().set(value, 8, 24, 1);
+    expr_ref one(u.mk_value(value), m);
+    for (expr* zero : {pzero.get(), nzero.get()}) {
+        check_fpa_port(m, u.mk_fma(rm, zero, x, one));
+        check_fpa_port(m, u.mk_fma(rm, zero, x, y));
+        check_fpa_port(m, u.mk_fma(rm, x, zero, y));
+        check_fpa_port(m, u.mk_fma(rm, zero, one, y));
+        check_fpa_port(m, u.mk_fma(rm, zero, positive, y));
+        check_fpa_port(m, u.mk_fma(rm, zero, x, nan));
+        check<arena::fpa_rewriter>(m, u.mk_fma(unknown, zero, x, y), nullptr);
+    }
+    expr_ref_vector modes(m);
+    modes.push_back(rm);
+    modes.push_back(u.mk_round_nearest_ties_to_away());
+    modes.push_back(u.mk_round_toward_positive());
+    modes.push_back(u.mk_round_toward_negative());
+    modes.push_back(u.mk_round_toward_zero());
+    for (expr* mode : modes) {
+        converted = u.mk_to_fp(s, mode, lifted);
+        check_fpa_port(m, u.mk_is_inf(converted));
+        check_fpa_port(m, u.mk_is_normal(converted));
+    }
+    sort_ref wide(u.mk_float_sort(63, 24), m);
+    converted = u.mk_to_fp(wide, rm, lifted);
+    check<arena::fpa_rewriter>(m, u.mk_is_inf(converted), nullptr);
+    check<arena::fpa_rewriter>(m, u.mk_is_normal(converted), nullptr);
+}
+
+void fpa_integer_boundaries(ast_manager& m) {
+    fpa_util u(m);
+    arith_util arith(m);
+    expr_ref integer(m.mk_const("fpa_boundary_int", arith.mk_int()), m);
+    expr_ref lifted(arith.mk_to_real(integer), m);
+    expr_ref_vector modes(m);
+    modes.push_back(u.mk_round_nearest_ties_to_even());
+    modes.push_back(u.mk_round_nearest_ties_to_away());
+    modes.push_back(u.mk_round_toward_positive());
+    modes.push_back(u.mk_round_toward_negative());
+    modes.push_back(u.mk_round_toward_zero());
+    for (auto format : {std::pair{2u, 2u}, std::pair{2u, 5u}, std::pair{3u, 3u}, std::pair{5u, 11u}}) {
+        sort_ref s(u.mk_float_sort(format.first, format.second), m);
+        for (expr* mode : modes) {
+            mpf_rounding_mode rm;
+            ENSURE(u.is_rm_numeral(mode, rm));
+            expr_ref converted(u.mk_to_fp(s, mode, lifted), m);
+            for (auto kind : {OP_FPA_IS_INF, OP_FPA_IS_NORMAL}) {
+                expr_ref source(m.mk_app(u.get_family_id(), kind, converted.get()), m), reduced(m);
+                arena::arena_rewriter rewriter(m);
+                rewriter(source, reduced);
+                ENSURE(reduced != source);
+                for (int input : {-65536, -65521, -65520, -65519, -65505, -65504, -17, -16, -15, -14, -4, -3,
+                                  -1, 0, 1, 3, 4, 14, 15, 16, 17, 65504, 65505, 65519, 65520, 65521, 65536}) {
+                    scoped_mpf value(u.fm());
+                    rational rational_input(input);
+                    u.fm().set(value, format.first, format.second, rm, rational_input.to_mpq());
+                    bool expected = kind == OP_FPA_IS_INF ? u.fm().is_inf(value) : u.fm().is_normal(value);
+                    expr_ref numeral(arith.mk_int(input), m), instance(reduced, m);
+                    expr_safe_replace substitute(m);
+                    substitute.insert(integer, numeral);
+                    substitute(instance);
+                    th_rewriter reference(m);
+                    reference(instance);
+                    ENSURE(m.is_true(instance) == expected && m.is_false(instance) != expected);
+                }
+            }
+        }
+    }
 }
 
 void dl_rules(ast_manager& m) {
@@ -305,7 +479,7 @@ void distinct_values(ast_manager& m) {
     auto verify = [&](expr* lhs, expr* rhs, bool distinct) {
         auto left = bridge.import_expr(lhs), right = bridge.import_expr(rhs);
         stats = {};
-        ENSURE(b.are_distinct(left, right) == distinct && b.are_distinct(right, left) == distinct);
+        ENSURE(b.distinct(left, right) == distinct && b.distinct(right, left) == distinct);
         ENSURE(stats.import_visits == 0 && stats.export_visits == 0 && stats.materializations == 0);
         if (distinct) {
             expr_ref equality(m.mk_eq(lhs, rhs), m), disequality(m.mk_not(equality), m);
@@ -331,11 +505,11 @@ void distinct_values(ast_manager& m) {
     auto variable = bridge.import_expr(x), value = bridge.import_expr(one), same = bridge.import_expr(two);
     auto mark = a.mark();
     a.replace(variable, value, symbol("test.distinct"));
-    ENSURE(b.are_distinct(left, right));
+    ENSURE(b.distinct(left, right));
     a.rollback(mark);
-    ENSURE(!b.are_distinct(left, right));
+    ENSURE(!b.distinct(left, right));
     a.replace(variable, same, symbol("test.equal"));
-    ENSURE(!b.are_distinct(left, right));
+    ENSURE(!b.distinct(left, right));
     a.rollback(mark);
     for (unsigned i = 0; i < 128; ++i) {
         left = b.mk_app(cons, {variable, left});
@@ -344,10 +518,10 @@ void distinct_values(ast_manager& m) {
     bool canceled = false;
     {
         scoped_rlimit limit(m.limit(), 1);
-        try { b.are_distinct(left, right); }
+        try { b.distinct(left, right); }
         catch (rewriter_exception const&) { canceled = true; }
     }
-    ENSURE(canceled && !b.are_distinct(left, right));
+    ENSURE(canceled && !b.distinct(left, right));
     a.set_statistics(nullptr);
 
     expr_ref base(m.mk_const("distinct_array", array_sort), m);
@@ -500,5 +674,16 @@ void tst_arena_theory_plugins() {
         reg_decl_plugins(m);
         fpa_rules(m); dl_rules(m); pb_rules(m); ff_rules(m);
         finite_set_rules(m); datatype_rules(m); distinct_values(m); recfun_rules(m); recfun_cache_context(m);
+    }
+}
+
+void tst_arena_fpa_rewriter() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        fpa_rules(m);
+        fpa_conversion_rules(m);
+        fpa_symbolic_rules(m);
+        fpa_integer_boundaries(m);
     }
 }

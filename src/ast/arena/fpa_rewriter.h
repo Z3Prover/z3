@@ -12,6 +12,12 @@ class fpa_rewriter : public rewriter_plugin {
     bool literal(node_id n, mpf& value);
     bool rounding(node_id n, mpf_rounding_mode& value) const;
     node_id number(mpf const& value);
+    node_id special(decl_kind kind, sort* s);
+    br_status to_fp(node_id n, node_id& result);
+    br_status to_bv(node_id n, bool is_signed, node_id& result);
+    br_status predicate(decl_kind kind, node_id arg, node_id& result);
+    br_status zero_fma(argument_view args, node_id& result);
+    node_id integer_overflow(mpf_rounding_mode rm, sort* s, node_id integer);
 public:
     explicit fpa_rewriter(rewrite_builder& builder, params_ref const& p = params_ref()):
         rewriter_plugin(p), b(builder), u(builder.m) {}

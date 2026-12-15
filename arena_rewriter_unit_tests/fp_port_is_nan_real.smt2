@@ -1,0 +1,7 @@
+(declare-const x Real)
+(declare-const rm RoundingMode)
+(assert (not (fp.isNaN ((_ to_fp 8 24) rm x))))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

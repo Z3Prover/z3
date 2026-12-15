@@ -7,7 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 namespace arena {
 br_status pb_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto* f = b.a.get_decl(n);
     auto kind = f->get_decl_kind();
     if (kind != OP_AT_MOST_K && kind != OP_AT_LEAST_K && kind != OP_PB_LE && kind != OP_PB_GE && kind != OP_PB_EQ)
@@ -19,12 +19,12 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
     struct term { node_id arg; rational coefficient; };
     vector<term> terms;
     for (unsigned i = 0; i < b.a.num_args(n); ++i) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto arg = b.a.arg(n, i);
         auto coeff = u.get_coeff(f, i);
         if (le) coeff.neg();
         while (b.is_basic(arg, OP_NOT) && b.a.num_args(arg) == 1) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             target -= coeff;
             coeff.neg();
             arg = b.a.arg(arg, 0);
@@ -43,7 +43,7 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
     }
     rational scale = denominator(target);
     for (auto const& t : merged) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         scale = lcm(scale, denominator(t.coefficient));
     }
     target *= scale;
@@ -76,7 +76,7 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
     }
     if (!equality)
         for (auto const& t : terms) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (t.coefficient >= target && high - t.coefficient < target) {
                 result = t.arg;
                 return BR_REWRITE1;
@@ -103,7 +103,7 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
     if (!equality) {
         high = rational(0);
         for (auto& t : terms) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (t.coefficient > target) t.coefficient = target;
             high += t.coefficient;
         }
@@ -113,7 +113,7 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
         }
         rational divisor(0);
         for (auto const& t : terms) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (t.coefficient != target)
                 divisor = divisor.is_zero() ? t.coefficient : gcd(divisor, t.coefficient);
         }
@@ -140,7 +140,7 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
         rational below(0);
         vector<node_id> sufficient;
         for (auto const& t : terms) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (t.coefficient < target) below += t.coefficient;
             else sufficient.push_back(t.arg);
         }
@@ -184,7 +184,7 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
         vector<node_id> conjunction, disjunction;
         vector<term> residual;
         for (auto const& t : terms) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (high - t.coefficient < target) {
                 conjunction.push_back(t.arg);
                 high -= t.coefficient;

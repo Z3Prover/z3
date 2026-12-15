@@ -1073,7 +1073,7 @@ struct th_rewriter::imp : public rewriter_tpl<th_rewriter_cfg> {
     void update_backend(params_ref const& p) {
         m_arena = nullptr;
         m_last_backend = backend::legacy;
-        m_arena_enabled = p.get_bool("arena_backend", false);
+        m_arena_enabled = rewriter_params(p).arena_backend();
         m_arena_compatible = true;
         for (unsigned i = 0; i < p.size(); ++i) {
             auto k = p.get_key(i);
@@ -1195,7 +1195,6 @@ void th_rewriter::get_param_descrs(param_descrs & r) {
     bv_rewriter::get_param_descrs(r);
     array_rewriter::get_param_descrs(r);
     rewriter_params::collect_param_descrs(r);
-    r.insert("arena_backend", CPK_BOOL, "use the experimental arena backend for bounded ground Bool/BV calls; unsupported calls use the legacy backend", "false");
 }
 
 void th_rewriter::set_flat_and_or(bool f) {

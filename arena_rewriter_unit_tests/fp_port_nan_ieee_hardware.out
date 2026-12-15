@@ -1,0 +1,23 @@
+simplify
+(goals
+(goal
+  (= (fp.to_ieee_bv (_ NaN 8 24)) x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (fp.to_ieee_bv (_ NaN 8 24)) x)
+  :precision precise :depth 1)
+)
+extra: hardware NaN encoding
+(goals
+(goal
+  (= x #x7f800001)
+  :precision precise :depth 1)
+)
+(goals
+(goal
+  (= #x7f800001 x)
+  :precision precise :depth 1)
+)

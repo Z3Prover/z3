@@ -63,7 +63,7 @@ class max_bv_sharing : public dependent_expr_simplifier {
 public:
     max_bv_sharing(ast_manager & m, params_ref const & p, dependent_expr_state& fmls):
         dependent_expr_simplifier(m, fmls),
-        m_rewriter(m), m_params(p), m_use_arena(p.get_bool("arena", false)) {
+        m_rewriter(m), m_params(p), m_use_arena(arena_sharing_params(p).enabled()) {
     }       
 
     void reset_statistics() override {
@@ -82,13 +82,11 @@ public:
     bool supports_proofs() const override { return m_use_arena; }
     void updt_params(params_ref const& p) override {
         m_params.append(p);
-        m_use_arena = m_params.get_bool("arena", false);
+        m_use_arena = arena_sharing_params(m_params).enabled();
     }
     void collect_param_descrs(param_descrs& r) override {
-        r.insert("arena", CPK_BOOL, "use bounded goal-wide ground BV compression", "false");
-        r.insert("arena_check", CPK_BOOL, "independently check arena query reachability and clean current versions", "false");
-        r.insert("arena_max_steps", CPK_UINT, "maximum committed arena rewrite groups", "10000");
-        r.insert("arena_max_trials", CPK_UINT, "maximum arena compression candidate trials", "128");
+        arena_sharing_params::collect_param_descrs(r);
+        arena_params::collect_param_descrs(r);
     }
 
     void reduce() override {

@@ -34,7 +34,7 @@ br_status certified_ff_rewriter::rewrite(node_id lhs, node_id rhs, bool equality
         };
         std::unordered_map<unsigned, unsigned> encoded, variables;
         std::function<unsigned(node_id, unsigned)> encode = [&](node_id id, unsigned depth) -> unsigned {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             id = b.a.find(id);
             if (!valid || depth > 8) { valid = false; return 0; }
             if (auto it = encoded.find(id.index); it != encoded.end()) return it->second;
