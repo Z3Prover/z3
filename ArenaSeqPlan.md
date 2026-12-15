@@ -26,6 +26,13 @@ discharge a checker leaf.
 | Seq-20: regex reversal and required constructor expansions | 11 | Use primitive reversed-word language membership and Lean `Regex.L`/EBA singleton classes. Target r0901, r0905, r0920-r0921, r0923-r0927 and r0929-r0930, including native plus/option expansion leaves. Add guarded double-reverse and empty/full reverse producers; retain fallback for loops, literal reversal and unsupported nested normalization. | Complete: 191/418 ACCEPT; three reversal producer schemas; full matching replay and 3,632 artifact/runtime tests pass |
 | Seq-21: bounded regex loops, powers and reversal normalization | 10 | Use primitive finite repetition and Lean `Regex.loopL`/`powL`. Target r0906-r0910, r0913-r0914, r0916, r0922 and r0928. Prove nested exact repetition by power composition, authenticate loop parameters and numeral-bound forms, and certify inverted/zero/one/empty-body bounded loops. Retain fallback for negative expression bounds and unsupported nested unbounded loops. | Complete: 201/418 ACCEPT; four bounded-loop producer schemas, three full and one partial new producer rows; full matching replay and 3,841 artifact/runtime tests pass |
 
+The mandatory post-Seq-21 merge of arena `24ced64a4` into published
+`36b47844d` retains **201/418 Strings ACCEPTs** and **815 total ACCEPTs**.
+Its incoming FP arithmetic producers are not owned sequence gains. Full
+matching replay, the eight-source FP-only producer closure, five affected
+native suites, ten explicit public-arena FP proof replays and 3,841
+artifact/runtime tests pass. Both parents' 176 frozen histories are retained.
+
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
 schemas. Check unmodified native endpoint/leaf ASTs before an expensive full

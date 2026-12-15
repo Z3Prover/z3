@@ -136,6 +136,11 @@ class IncrementalArenaTests(unittest.TestCase):
             self.run_with_changed_digest(
                 "fstar/glue/arena/fp/Z3.Arena.FloatingPoint.Rewriter.fsti", floating_point=True)
 
+    def test_fp_scope_allows_arithmetic_extension(self):
+        with self.assertRaises(ReachedVerifier):
+            self.run_with_changed_digest(
+                "fstar/glue/arena/fp/Z3.Arena.FloatingPoint.Arithmetic.fsti", floating_point=True)
+
     def test_fp_scope_rejects_changed_pb_checker(self):
         with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
             self.run_with_changed_digest(
@@ -153,6 +158,9 @@ class IncrementalArenaTests(unittest.TestCase):
             closure = {"glue/arena/fp/Z3.Arena.FloatingPoint.Rewriter.fsti",
                        "glue/arena/fp/Z3.Arena.FloatingPoint.Rewriter.fst",
                        "glue/arena/fp/Z3.Arena.FloatingPoint.RewriterTests.fst",
+                       "glue/arena/fp/Z3.Arena.FloatingPoint.Arithmetic.fsti",
+                       "glue/arena/fp/Z3.Arena.FloatingPoint.Arithmetic.fst",
+                       "glue/arena/fp/Z3.Arena.FloatingPoint.ArithmeticTests.fst",
                        "theories/fp/Z3.FloatingPoint.Value.fsti",
                        "theories/fp/Z3.FloatingPoint.Value.fst"}
 
@@ -172,6 +180,9 @@ class IncrementalArenaTests(unittest.TestCase):
                     roots = {str(arg) for arg in discover.call_args.args[0]}
                     self.assertIn("glue\\arena\\fp\\Z3.Arena.FloatingPoint.Rewriter.fst"
                                   if pilot.ROOT.drive else "glue/arena/fp/Z3.Arena.FloatingPoint.Rewriter.fst",
+                                  roots)
+                    self.assertIn("glue\\arena\\fp\\Z3.Arena.FloatingPoint.Arithmetic.fst"
+                                  if pilot.ROOT.drive else "glue/arena/fp/Z3.Arena.FloatingPoint.Arithmetic.fst",
                                   roots)
 
     def test_pb_scope_starts_with_its_private_implementation(self):

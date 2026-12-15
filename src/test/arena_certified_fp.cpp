@@ -4,6 +4,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/certified_fpa_rewriter.h"
 #include "ast/arena/generated/Z3_Arena_FloatingPoint_Rewriter.h"
+#include "ast/arena/generated/Z3_Arena_FloatingPoint_Arithmetic.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/reg_decl_plugins.h"
@@ -105,6 +106,22 @@ void tst_arena_certified_fp() {
         check(app(OP_FPA_MAX, {nan, x}), x);
         auto swapped = app(OP_FPA_LT, {y, x});
         check(app(OP_FPA_GT, {x, y}), swapped);
+        check(app(OP_FPA_ADD, {rne, inf, inf}), inf);
+        check(app(OP_FPA_SUB, {rne, inf, inf}), nan);
+        check(app(OP_FPA_MUL, {rne, pzero, inf}), nan);
+        check(app(OP_FPA_DIV, {rne, pzero, inf}), pzero);
+        check(app(OP_FPA_FMA, {rne, pzero, pzero, inf}), inf);
+        check(app(OP_FPA_SQRT, {rne, nzero}), nzero);
+        check(app(OP_FPA_ROUND_TO_INTEGRAL, {rne, inf}), inf);
+        check(app(OP_FPA_REM, {nzero, inf}), nzero);
+        sort_ref rounding_sort(u.mk_rm_sort(), m);
+        expr_ref rounding_mode(m.mk_const(symbol("fp_rm"), rounding_sort), m);
+        auto neg_y = app(OP_FPA_NEG, {y});
+        auto add_neg = app(OP_FPA_ADD, {rounding_mode, x, neg_y});
+        check(app(OP_FPA_SUB, {rounding_mode, x, y}), add_neg);
+        check(app(OP_FPA_FMA, {rne, x, nan, y}), nan);
+        check(app(OP_FPA_FMA, {rne, nan, x, y}), nan);
+        check(app(OP_FPA_FMA, {rounding_mode, x, y, nan}), nan);
         check(app(OP_FPA_MIN, {pzero, nzero}), nullptr);
         check(app(OP_FPA_NEG, {x}), nullptr);
         check(app(OP_FPA_IS_NORMAL, {x}), nullptr);
@@ -113,9 +130,17 @@ void tst_arena_certified_fp() {
         u.fm().set(one, 8, 24, 1);
         expr_ref finite(u.mk_value(one), m);
         check(app(OP_FPA_NEG, {finite}), nullptr);
+        check(app(OP_FPA_ADD, {rne, finite, finite}), nullptr);
+        check(app(OP_FPA_FMA, {rne, x, y, x}), nullptr);
+        check(app(OP_FPA_SQRT, {rne, finite}), nullptr);
         func_decl_ref fake(m.mk_func_decl(symbol("fp.neg"), s, s), m);
         expr_ref spoof(m.mk_app(fake.get(), x.get()), m);
         check(spoof, nullptr);
+        sort* domains[] = {rounding_sort, s, s};
+        func_decl_ref fake_add(m.mk_func_decl(symbol("fp.add"), 3, domains, s), m);
+        expr* arguments[] = {rne, x, y};
+        expr_ref spoof_add(m.mk_app(fake_add.get(), 3, arguments), m);
+        check(spoof_add, nullptr);
         auto root = bridge.import_expr(app(OP_FPA_NEG, {pzero}));
         m.limit().push(1);
         while (m.inc()) {}
@@ -128,7 +153,7 @@ void tst_arena_certified_fp() {
         m.limit().pop();
         ENSURE(canceled && a.num_nodes() == nodes && a.check_invariant());
     }
-    ENSURE(applications == 26 && fallbacks == 12);
+    ENSURE(applications == 50 && fallbacks == 20);
     Z3_Arena_FloatingPoint_Rewriter_request p{};
     p.a.id=1; p.a.sort=100; p.a.kind=1; p.a.ebits=8; p.a.sbits=24; p.a.op=903;
     p.source=p.a; p.source.id=2; p.source.op=905; p.source.arity=1;
@@ -150,7 +175,32 @@ void tst_arena_certified_fp() {
     ENSURE(!Z3_Arena_FloatingPoint_Rewriter_classify(p));
     p=valid; p.target.id=0xe0000000u;
     ENSURE(!Z3_Arena_FloatingPoint_Rewriter_classify(p));
-    std::cout << "FP thirteen-rule direct/public checks: " << applications
+    Z3_Arena_FloatingPoint_Arithmetic_request q{};
+    q.a.id=1; q.a.sort=100; q.a.kind=1; q.a.ebits=8; q.a.sbits=24; q.a.op=901;
+    q.b=q.a; q.b.id=2;
+    q.rm.id=3; q.rm.sort=200; q.rm.kind=2; q.rm.op=921;
+    q.source=q.a; q.source.id=4; q.source.op=922; q.source.arity=3;
+    q.source.arg0=3; q.source.arg1=1; q.source.arg2=2;
+    q.target=q.a;
+    ENSURE(Z3_Arena_FloatingPoint_Arithmetic_classify(q) == 922);
+    auto arithmetic = q;
+    q.target.op=902;
+    ENSURE(!Z3_Arena_FloatingPoint_Arithmetic_classify(q));
+    q=arithmetic; q.rm.mode=5;
+    ENSURE(!Z3_Arena_FloatingPoint_Arithmetic_classify(q));
+    q=arithmetic; q.source.arg2=99;
+    ENSURE(!Z3_Arena_FloatingPoint_Arithmetic_classify(q));
+    q=arithmetic; q.target.kind=3;
+    ENSURE(!Z3_Arena_FloatingPoint_Arithmetic_classify(q));
+    q=arithmetic; q.b.sbits=129;
+    ENSURE(!Z3_Arena_FloatingPoint_Arithmetic_classify(q));
+    q=arithmetic; q.source.parameters=1;
+    ENSURE(!Z3_Arena_FloatingPoint_Arithmetic_classify(q));
+    q=arithmetic; q.source.arity=4;
+    ENSURE(!Z3_Arena_FloatingPoint_Arithmetic_classify(q));
+    q=arithmetic; q.source.op=0;
+    ENSURE(!Z3_Arena_FloatingPoint_Arithmetic_classify(q));
+    std::cout << "FP structural/arithmetic direct/public checks: " << applications
               << "; guarded refusals: " << fallbacks
-              << "; cancellation rollback: 2; generated packet controls: 8\n";
+              << "; cancellation rollback: 2; generated packet controls: 17\n";
 }

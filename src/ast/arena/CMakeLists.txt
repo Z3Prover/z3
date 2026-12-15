@@ -35,6 +35,7 @@ z3_add_component(arena
     generated/Z3_Arena_FiniteField_Rewriter.c
     generated/Z3_Arena_Pb_Rewriter.c
     generated/Z3_Arena_FloatingPoint_Rewriter.c
+    generated/Z3_Arena_FloatingPoint_Arithmetic.c
     generated/Z3_Arena_Protocol.c
     proof_trace.cpp
     pb_rewriter.cpp
