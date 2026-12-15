@@ -11,7 +11,7 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ### Regex language emptiness and singleton-reversal acceptance
 
-Locally verified on `arena1`, baseline **03f02a371**. Ten unchanged actual
+Published **fdf88811f** on `arena1`, baseline **03f02a371**. Ten unchanged actual
 native DAGs, rows **931-933, 976-978, 980, 982-984**, become ACCEPT0;
 row 984 discharges two pending leaves. Counts are now
 **893 ACCEPT / 248 PARTIAL / 4 unsupported**. Preserve all 1,135 unselected
@@ -35,10 +35,17 @@ No native arithmetic/BV/sequence/regex rewrite engine changes.
 Evidence, including eight failed focused attempts and two failed fixture
 pipelines, remains under `build/arena-accept-regex-empty`.
 
-Publication and the mandatory actual `origin arena` pull are pending.
-Only after exact downstream source/Pages/asset verification and that pull,
-advance the existing two-minute idle schedule to **producer/rewrite**.
-Push only `origin/arena1`; retain the aggregate eight-worker ceiling.
+Bench **49619958298**, CoZ3 **f6a15c89fd13** and Pages **49620143769**
+pass independent exact source/committed/live GIF, SVG and HTML verification.
+The subsequent actual `git pull --no-commit --no-ff origin arena` reports
+**Already up to date** at **c2af5dc29** in **1.064s**. No integration frame
+or unchanged tests are repeated. Retain this handoff locally until the
+next milestone.
+
+The existing two-minute idle schedule now advances to **producer/rewrite**,
+requiring at least ten genuine report-linked producer improvements.
+Push only `origin/arena1`; retain the aggregate eight-worker ceiling and
+the exclusions on native arithmetic/BV/sequence/regex rewrite development.
 
 ### Opaque-carrier Boolean Array producer milestone
 

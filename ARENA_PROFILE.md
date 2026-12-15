@@ -64,6 +64,14 @@ All 428 compiled controls (48 new, 380 retained) pass, as do ten ACCEPT0 DAGs.
 All sixty raw artifact files match before/after; canonical historical LF
 hashes are checked separately from fresh Windows CRLF hashes.
 
+Published source **fdf88811f** passes independent Bench **49619958298**,
+CoZ3 **f6a15c89fd13**, Pages **49620143769** and exact committed/live
+GIF/SVG/HTML verification. The publisher job takes **4m40s**, including
+external Pages queue/deployment waiting; this is not local proof/build time.
+The subsequent actual `git pull --no-commit --no-ff origin arena` reports
+Already up to date at **c2af5dc29** in **1.064s**. No additional integration
+frame, native rebuild or unchanged validation is necessary.
+
 ## Arena1 opaque-carrier Boolean Array producers: 2026-12-15
 
 Baseline **03ae4c7bb**, evidence `build/arena-producer-array-carrier`.
