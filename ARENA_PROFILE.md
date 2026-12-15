@@ -5,6 +5,154 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Twelfth full integration: 2026-12-15
+
+Validated native/replay source: `b10184884902f49ab8e2cc68be1d7ce53f6c4b06`.
+Fixed tips: `arena1` `e02887d8f49dea1287d9f9c264f9a00130c51098`,
+`arena2` `5191f4232549907aee9a0f077826c516485cd592`,
+`arena3` `2edbfd6834cafc0cc83a97225b7cdeb41611e9be`, and
+`arena4` `4586e80164e658fa4acacda6d61499fd2a35468f`.
+Immutable proof source is `143c30a00`; only the separately validated renderer
+(`e20d977aa`) and genuinely regenerated producer provenance differ before
+the current native/full replay validation. All 20 generated C/header files
+were regenerated and already match the merged branch artifacts byte-for-byte.
+
+**Result:** 749 ACCEPT, 392 PARTIAL, four unsupported, zero REJECT; ten gains
+(597, 623, 626, 627, 630, 632, 804, 806, 807, 808), no losses; 3492 tests with
+four skips; 2762 controls. All 2240 main control IDs are discovered exactly
+once, including both binder families. Frame 151 retains the exact 150-record
+prefix. Attestation covers 59 proof roots, 415 replay/checker source hashes,
+the complete 358-source private F* implementation closure and all 113 genuine
+producer source/generated hashes.
+
+| Phase | Wall seconds | Actual work |
+|---|---:|---|
+| Full producer verification/regeneration | 1823.962 | Complete 90-source gate; cold producer cache; 113 hashes; unchanged contracts |
+| Producer verification inside that phase | 1813.69 | Included above, not additive; pinned checkout-built SMT and full implementation closure |
+| Production preparation | 409.843 | Complete 355-source gate, validated physical R11 warm copies |
+| Arithmetic regression dependencies | 10.411 | Complete 67-source closure for three roots |
+| All private fixture proofs | 92.663 | 48 modules; independent audit proves 358-source F* dependency coverage |
+| Supplementary verification | 139.043 | Complete current 245-source/11-root gate; two workers, genuine warm inputs |
+| Native configure/build | 1.713 / 33.312 | Genuine CMake provenance guards, warm Ninja Release tree, four workers |
+| Twelve native arena suites | 16.617 | Includes lifecycle, sharing, all certified producers and native FP suites |
+| Builder regressions/public tactic fixtures | 0.325 / 7.313 | 19 tests; 134 fixtures, zero failures, 44 documented default-pair differences |
+| CLI/SMT/Python/help smokes | 0.146 | Exact current executable, library and checkout bindings |
+| Final native matrix extraction | 3.108 | Current binaries, all 1145 row identities |
+| Complete current Pulse pipeline | 307.761 | Includes the dependent phases below |
+| Pipeline dependency verification | 54.562 | 440 genuine physical warm copies; current source/dependency validation |
+| Fresh generated-fixture proof | 80.332 | Actual current partitioned `ArenaCases`, not a reused old target proof |
+| Cherry extraction/C compilation | 24.578 / 115.431 | C11/O1/TCO/PIC/shared/CHERRY_DEBUG; only `-lm`, no solver link |
+| Full runtime/harness tests | 9.288 | 3492 tests, four skips; zero rejection/regression |
+| Final compiled-control re-execution | 1.206 | All 2762 exact current controls, binaries, expectations and compilation receipts |
+| Report/visual generation | 25.163 | Six artifacts transferred and byte-checked; exactly one appended frame |
+
+Fresh independent control groups measured main **143.14 s** (2240), field
+**101.11 s** (25), set **76.12 s** (56), BV **79.17 s** (191), array
+**78.93 s** (147), original PB **75.42 s** (69) and exhaustive PB
+**75.76 s** (34), using two workers. Production/private, supplementary,
+producer, benchmark and control work overlapped under the eight-worker
+ceiling. Worker and nested phase durations are **not summed as elapsed time**.
+The additional 101 affected existing harness regressions passed in 9.971 s.
+
+```mermaid
+xychart-beta
+    title "Round twelve selected phase wall seconds - overlapping, not additive"
+    x-axis ["Cold producer", "Production", "Private roots", "Supplementary", "Pulse pipeline", "C compile", "Native build"]
+    y-axis "Seconds" 0 --> 2000
+    bar [1823.962, 409.843, 92.663, 139.043, 307.761, 115.431, 33.312]
+```
+
+### Implemented improvement: partition the generated dispatcher
+
+The previous monolithic `ArenaCases.run` was a measured declaration hotspot.
+Two isolated fresh target proofs used the **same validated R11 workload**,
+same genuine dependency bytes, contracts, options, fuel and resource factor
+16. The candidate partitions unique ordered selectors into 18 groups of at
+most 64, keeping every fixture/check body and the exact family-specific
+control fallback. Neither diagnostic reached its 900 s deadline.
+
+| Matched measurement | Monolithic | Partitioned | Reduction |
+|---|---:|---:|---:|
+| Complete fresh target-module proof | 357.406 s | 219.421 s | **38.6%** |
+| Dispatcher declaration total | 178.924 s | 32.745 s | **81.7%** |
+| Largest candidate group / outer dispatcher | - | 2.430 / 0.309 s | Smaller SMT proof contexts |
+
+The actual repository renderer exactly reproduces the proved candidate
+SHA256 `03923aea55ee7b2bf1ffa5274631e191f7f80ada01de891679ec78ac30ccf114`;
+the empty scoped-selection fallback was also checked. Candidate Cherry
+extraction took **42.786 s**, C compilation **169.972 s**, and an exact
+runtime A/B checked **23021 selectors in 4.136 s**: all 1145 old matrix rows,
+all 2200 old main controls, every intervening selector gap and `UINT32_MAX`.
+The genuine baseline binary was not relabeled as the candidate.
+
+The separate complete **current** campaign then proved its changed generated
+module in **80.332 s** and passed all current tests/controls. Its 307.761 s
+pipeline is not the matched A/B workload or a claimed 38.6% whole-build
+speedup. Different source/cache/load conditions explain why these absolute
+times differ. Prior no-benefit target NBE (209.292 / 209.431 s), rejected
+global/local-pragma experiments, the accepted scoped checker-test NBE result
+and the three search-proof helpers remain correctly scoped and preserved.
+
+```mermaid
+xychart-beta
+    title "Matched fresh R11-workload proof - same contracts and limits"
+    x-axis ["Module before", "Module after", "Dispatch before", "Dispatch after"]
+    y-axis "Seconds" 0 --> 400
+    bar [357.406, 219.421, 178.924, 32.745]
+```
+
+### Cold-cache cost, hotspots and next improvements
+
+The producer driver looked for `/root/arena-pilot-round10/cache`, which had
+no checked files; the genuine prior 84-file cache was actually
+`/root/arena-pilot/cache`. Its recorded physical warm-copy inventory is
+therefore honestly **empty**. This round paid the full cold 90-source proof
+cost; it is not a warm regression or an invented fast incremental gate.
+The active cache was not patched from another writer, and healthy proofs
+were allowed to finish without changed contracts, admissions or raised limits.
+Future cache staging should assert the intended warm directory exists and
+is nonempty before launching, record copied digests, and retain F*'s exact
+source/dependency validation. This round's successful native-Linux
+`/root/arena-pilot-round12/cache` is now a genuine reusable input, not a
+substitute for validating future changes.
+
+| Layer | Evidence and actionable work |
+|---|---|
+| Build orchestration | The avoidable cold producer miss dominates this round. Validate cache selection before work; preserve native-Linux mirrors before dependency discovery, complete implementation closures, immutable snapshots and separate writable caches. The 355 production plus 67 arithmetic gates cover all 358 private F* dependencies, not merely the 67 arithmetic files. |
+| F* source | The dispatcher fix removes a measured large SMT context without changing behavior. In the matched candidate, fixture 1129 remains about 20.0 s and is now the largest declaration; profile its semantic obligations before further refactoring. Keep narrow proof helpers rather than blanket NBE, broad unfolding or resource increases. |
+| Producer F* source | Owned cold-worker snapshot: StructuralCertificates SMT consumed 16:09 CPU while its F* parent used 2 s; FiniteSet.Rewriter SMT used 6:13 while F* used 3 s. OperatorCertificates was the last source without a completed checked artifact. These are legacy cold SMT hotspots, not normalization evidence or extra new rewrite coverage. Smaller correspondence lemmas/query contexts are candidates; no unmeasured rewrite is claimed. |
+| F* / SMT system | Query-context size, incremental solver state and fine-grained sound dependency reuse matter more here than a global normalizer switch. Persist query/declaration diagnostics for cold replay and distinguish cache validation from proof search; prior checker-test normalization results do not generalize to these SMT-heavy producer modules. |
+| Extraction/compiler | Current C compilation is 115.431 s versus 24.578 s Cherry extraction. Retain the measured validation-only O1/TCO configuration and unchanged native Release mode. The fresh matched candidate compile was 169.972 s under different load; it is not a matched compiler speedup claim. |
+
+Evidence: `/root/arena-pilot-round12` holds full genuine producer inputs,
+90 checked digests, inner/outer timings and owned-worker snapshots;
+`/root/arena-controls-round12` holds 355/67/48 preparation, the independent
+358-source audit, all seven fresh control groups and harness regressions;
+`/root/arena-supplementary-round12` holds the immutable 245-source gate;
+`/root/arena-dispatch-profile-round12` holds both fresh target proofs,
+declaration timings, exact actual-renderer identity, extraction/compile
+sidecars and runtime equivalence; `/root/arena-native-round12` and
+`/root/arena-replay-round12` hold exact current native/full replay, source,
+binary, control, coverage/delta and rendering receipts.
+
+The report helper also had an assignment-order bug: R11 history record
+`Four-branch integration b7e01deeb` (originally frame 146) inherited generic
+old narrative. Its real counts/source and dated manual R11 receipt are
+authoritative; R11 retained 107 producer hashes, not a new 64-source/86-hash
+regeneration. The helper and new scoped note are corrected. The prior
+150-record history is retained byte-for-byte as records, with an explicit
+scope correction rather than silently edited evidence.
+
+**Publication accounting:** R11 completed
+`2026-12-15T07:20:58.5285479Z`, **2419.0345479 s** end to end. Publisher
+`49486639423` took **157 s job / 162 s workflow**; exact CoZ3
+`79be5dc9828fffe8e92991e2b2968e53be4b93c7` deployed via Pages `49486698271`,
+**82 s build + 46 s deploy + 4 s report** (overlapping jobs).
+All three Git blobs and live HTTP/SHA256 assets matched. R12 began
+`2026-12-15T07:22:22.083Z`; its publication is pending at this report commit.
+Actual completion/deployment timings belong in its publication receipt and
+the next arena profile push, not an endless publication-only commit loop.
+
 ## Int-power unit producer milestone: 2026-12-15
 
 Base: validated merge `0ab7be8e2` plus this milestone's recorded producer
