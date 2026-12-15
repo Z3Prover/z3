@@ -56,6 +56,12 @@ replay data or unrelated rewrite engines are changed. Production cache
 authentication is not fresh proof verification; the native harness now
 has a new source binding, while old receipts retain their original ones.
 
+Published **310da9c27**: Bench **49647234937**, CoZ3 **323f15dd4a3b**
+and Pages **49647329409** independently match exact committed/live GIF,
+SVG and HTML assets. Actual post-push pull of **017708dfa** is already up
+to date in **0.548s**. No integration render, unchanged proof gate or
+native tests are repeated; retain this local handoff for the next milestone.
+
 ## Arena1 regex interval and word-language acceptance: 2026-12-15
 
 Baseline **e266277c5**, evidence `build/arena-accept-regex-frontier`.

@@ -37,9 +37,16 @@ checked/tool identities authenticate in **32.131s**, without proof or
 checker rebuilding. The native harness source change is a new binding,
 not grounds to relabel fifteen historical replay receipts.
 
-Publish only to `origin/arena1`, immediately dispatch the Bench publisher,
-independently verify exact source/CoZ3/Pages/assets, actually pull `origin arena`,
-then advance the existing two-minute idle schedule to **accept**.
+Published **310da9c27** to `origin/arena1`. Bench **49647234937**, CoZ3
+**323f15dd4a3b** and Pages **49647329409** pass independent exact
+source/committed/live GIF, SVG and HTML verification. The actual post-push
+`git pull --no-commit --no-ff origin arena` reports **Already up to date**
+at **017708dfa** in **0.548s**. No integration frame or unchanged tests
+are repeated. Retain this publication/pull handoff locally until the next
+milestone. The existing two-minute idle schedule advances to **accept**,
+requiring ten genuine actual native-DAG PARTIAL-to-ACCEPT0 conversions.
+Push only `origin/arena1`; retain the bounded-worker budget and native
+arithmetic/BV/sequence/regex rewrite-engine exclusions.
 
 ### Regex interval and word-language acceptance milestone
 
