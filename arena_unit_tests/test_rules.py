@@ -321,7 +321,7 @@ class DatatypeScopedAcceptance(ScopedAcceptance):
 class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
     row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
 
-class BinderScopedAcceptance(ScopedAcceptance):
+class BoundedBinderScopedAcceptance(ScopedAcceptance):
     family = "binder"
     row_numbers = {1133, 1134, *range(1138, 1146)}
 
@@ -345,6 +345,11 @@ class ArrayBooleanScopedAcceptance(ScopedAcceptance):
 class ArrayFunctionScopedAcceptance(ScopedAcceptance):
     family = "array-function"
     row_numbers = {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}
+
+
+class BinderScopedAcceptance(ScopedAcceptance):
+    family = "binder"
+    row_numbers = {1133, 1134, *range(1137, 1146)}
 
 
 class CertificationProgress(unittest.TestCase):

@@ -29,6 +29,7 @@ type operator =
   | Divisible
   | Abs
   | SequenceLength
+  | Power
 
 noeq
 type sort_view =

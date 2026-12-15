@@ -837,6 +837,8 @@ add_controls({9900 + i: (f"sequence_ground_predicate_accept_{i}", 0) for i in ra
 add_controls({9924 + i: (f"sequence_ground_predicate_reject_{i}", 1) for i in range(24)})
 add_controls({10000 + i: (f"sequence_element_accept_{i}", 0) for i in range(26)})
 add_controls({10026 + i: (f"sequence_element_reject_{i}", 1) for i in range(34)})
+add_controls({10100 + i: (f"sequence_character_accept_{i}", 0) for i in range(30)})
+add_controls({10130 + i: (f"sequence_character_reject_{i}", 1) for i in range(35)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -1026,7 +1028,7 @@ DATATYPE_CONTROLS = {
     15202: ("datatype_shared_pending_occurrences", 2),
 }
 add_controls(DATATYPE_CONTROLS)
-BINDER_CONTROLS = {
+BOUNDED_BINDER_CONTROLS = {
     **{23000 + i: (f"binder_accept_{i}", 0) for i in range(7)},
     **{23007 + i: (f"binder_reject_{i}", 1) for i in range(8)},
     23015: ("binder_wrong_advertised_root", 4294967295),
@@ -1044,6 +1046,17 @@ ARRAY_FUNCTION_CONTROLS = {
     18211: ("array_function_normal_output_over_budget", 1),
 }
 add_controls(ARRAY_FUNCTION_CONTROLS)
+BINDER_CONTROLS = {
+    **BOUNDED_BINDER_CONTROLS,
+    **{19000 + i: (f"binder_accept_{i}", 0) for i in range(32)},
+    **{19100 + i: (f"binder_reject_{i}", 1) for i in range(21)},
+    19200: ("binder_wrong_advertised_root", 4294967295),
+    19201: ("binder_disconnected_transitivity", 4294967295),
+    19202: ("binder_shared_pending_occurrences", 2),
+    19210: ("binder_source_within_budget", 0),
+    19211: ("binder_source_over_budget", 1),
+}
+add_controls(BINDER_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
@@ -1078,6 +1091,32 @@ BITVECTOR_CONTROLS.update({
     7803: ("bv_reflexive_root", 0),
 })
 add_controls({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
+
+
+add_controls({
+    10700: ("power_one_base", 0),
+    10701: ("power_zero_exponent_reverse", 0),
+    10702: ("power_one_exponent", 0),
+    10703: ("power_numeral", 0),
+    10704: ("power_numeral_degree_boundary", 0),
+    10705: ("power_negative_truncation", 0),
+    10706: ("power_negative_odd_unit", 0),
+    10707: ("power_zero_zero", 0),
+    10708: ("power_negative_even_unit", 0),
+    10709: ("power_zero_negative", 0),
+    10710: ("power_wrong_numeral", 1),
+    10711: ("power_wrong_identity_target", 1),
+    10712: ("power_symbolic_negative_not_zero", 1),
+    10713: ("power_real_not_integer", 1),
+    10714: ("power_uninterpreted_refusal", 1),
+    10715: ("power_wrong_name", 1),
+    10716: ("power_wrong_parameter", 1),
+    10717: ("power_wrong_tag", 1),
+    10718: ("power_wrong_arity", 1),
+    10719: ("power_numeral_degree_refusal", 1),
+    10720: ("power_endpoint_budget_refusal", 1),
+    10721: ("power_named_sort_refusal", 1),
+})
 
 
 def sha256(path):
@@ -1318,7 +1357,7 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "glue/proof/Z3.Proof.BinderGuard.fst",
-            "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
+            "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
@@ -1331,6 +1370,7 @@ def prepare(args):
             "theories/array/Z3.Array.BooleanDispatch.fst",
             "theories/array/Z3.Array.FunctionDispatch.fst",
             "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
+            "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1340,7 +1380,8 @@ def prepare(args):
             "theories/seq/Z3.Seq.SearchDispatch.fst",
             "theories/seq/Z3.Seq.GroundPredicateDispatch.fst",
             "theories/seq/Z3.Seq.ConditionalDispatch.fst",
-            "theories/seq/Z3.Seq.ElementDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.ElementDispatch.fst",
+            "theories/seq/Z3.Seq.CharacterDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1460,10 +1501,10 @@ def pulse(args):
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
                        "datatype": "ArenaDatatypeTests",
-                       "binder": "ArenaBinderTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
+                       "binder": "ArenaBinderTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -1481,6 +1522,8 @@ def pulse(args):
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
+        (HERE / "ArenaBoundedBinderTests.fst", "bounded-binder-verification.log", []),
+        (HERE / "ArenaBinderTests.fst", "binder-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
         (HERE / "ArenaPseudoBooleanTests.fst", "pb-exhaustive-verification.log", []),
@@ -1497,6 +1540,7 @@ def pulse(args):
         (HERE / "ArenaSequenceSearchTests.fst", "sequence-search-verification.log", []),
         (HERE / "ArenaSequenceGroundPredicateTests.fst", "sequence-ground-predicate-verification.log", []),
         (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
+        (HERE / "ArenaSequenceCharacterTests.fst", "sequence-character-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1540,6 +1584,9 @@ def pulse(args):
                               "array-boolean-verification.log", []))
         if family == "pseudo-Boolean":
             checks.insert(1, (HERE / "ArenaPbTests.fst", "pb-verification.log", []))
+        if family == "binder":
+            checks.insert(1, (HERE / "ArenaBoundedBinderTests.fst",
+                              "bounded-binder-verification.log", []))
         if family == "bit-vector":
             checks[1:1] = [
                 (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
@@ -1758,6 +1805,13 @@ def update_scoped(args):
                   "Opaque terms must be closed; source occurrences, conditional distribution and "
                   "normal-form output are bounded independently. Other index carriers and broader "
                   "function signatures remain outside this scope.", ""]
+    if any(entry["replay"]["replay_scope"] == "binder" for entry in mixed["scoped_replays"]):
+        notes += ["Binder replay reuses typed capture-avoiding substitution and quantifier semantics "
+                  "for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, "
+                  "Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted "
+                  "carriers retain universal/existential semantics, never finite sampling. Native "
+                  "declaration identities, scope/sort checks, bounded normalization and independent "
+                  "source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.", ""]
     if any(entry["replay"]["replay_scope"] == "datatype" for entry in mixed["scoped_replays"]):
         notes += ["Datatype replay carries native sort/constructor identity, complete bounded "
                   "constructor shapes and checked recognizer/accessor/update associations. "

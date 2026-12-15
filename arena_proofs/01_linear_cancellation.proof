@@ -1,15 +1,15 @@
-; Z3 native proof AST, extracted from this example's arena node.
+; Z3 native proof AST returned by the arena rewriter.
 ; Variable declarations are in the corresponding .input.smt2.
-; Proof checker: PASS; discharged rewrite side conditions: 3
-(trans (trans (monotonicity (monotonicity ((_ rewrite |arith:-|)
-                                            (= (- x) (* (- 1) x)))
-                                          (= (+ (+ x y) (- x))
-                                             (+ (+ x y) (* (- 1) x))))
-                            (= (= (+ (+ x y) (- x)) y)
-                               (= (+ (+ x y) (* (- 1) x)) y)))
-              (monotonicity ((_ rewrite |arith:+|)
-                              (= (+ (+ x y) (* (- 1) x)) y))
-                            (= (= (+ (+ x y) (* (- 1) x)) y) (= y y)))
-              (= (= (+ (+ x y) (- x)) y) (= y y)))
-       ((_ rewrite |basic:=|) (= (= y y) true))
+; Proof checker: PASS; discharged rewrite side conditions: 4
+(trans (monotonicity (trans (trans (monotonicity ((_ rewrite -)
+                                                   (= (- x) (* (- 1) x)))
+                                                 (= (+ (+ x y) (- x))
+                                                    (+ (+ x y) (* (- 1) x))))
+                                   (rewrite (= (+ (+ x y) (* (- 1) x))
+                                               (+ x y (* (- 1) x))))
+                                   (= (+ (+ x y) (- x)) (+ x y (* (- 1) x))))
+                            ((_ rewrite +) (= (+ x y (* (- 1) x)) y))
+                            (= (+ (+ x y) (- x)) y))
+                     (= (= (+ (+ x y) (- x)) y) (= y y)))
+       ((_ rewrite =) (= (= y y) true))
        (= (= (+ (+ x y) (- x)) y) true))

@@ -325,6 +325,22 @@ void tst_arena_certified_expansion() {
             expr_ref y(m.mk_const(symbol("certified_seq_y"), s), m);
             expr_ref empty(seq.str.mk_empty(s), m);
             expr_ref zero(arith.mk_int(0), m), one(arith.mk_int(1), m);
+            if (s == seq.str.mk_string_sort()) {
+                expr_ref literal_empty(seq.str.mk_string(""), m);
+                check(sequences, seq.str.mk_lex_lt(x, x), f);
+                check(sequences, seq.str.mk_lex_le(x, x), t);
+                check(sequences, seq.str.mk_lex_lt(x, empty), f);
+                check(sequences, seq.str.mk_lex_lt(x, literal_empty), f);
+                check(sequences, seq.str.mk_lex_lt(empty, empty), f);
+                check(sequences, seq.str.mk_lex_le(empty, empty), t);
+                check(sequences, seq.str.mk_lex_lt(x, y), nullptr);
+                check(sequences, seq.str.mk_lex_le(x, y), nullptr);
+                check(sequences, seq.str.mk_lex_lt(empty, x), nullptr);
+                check(sequences, seq.str.mk_lex_le(x, empty), nullptr);
+                sort* domain[] = {s, s};
+                func_decl_ref namesake(m.mk_func_decl(symbol("str.<"), 2, domain, m.mk_bool_sort()), m);
+                check(sequences, m.mk_app(namesake.get(), x.get(), x.get()), nullptr);
+            }
             expr* unary[] = {x};
             check(sequences, m.mk_app(seq.get_family_id(), OP_SEQ_CONCAT, 1, unary), x);
             check(sequences, seq.str.mk_concat(empty, x), x);

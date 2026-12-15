@@ -25,6 +25,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/reg_decl_plugins.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/ff_decl_plugin.h"
+#include "ast/fpa_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/ast_pp.h"
 #include "ast/ast_smt2_pp.h"
@@ -5319,7 +5320,8 @@ void tst_arena_proofs() {
     };
     unsigned count = 0;
     auto example = [&](char const* name, char const* category, expr* source,
-                       params_ref const& params = params_ref(), ptr_vector<expr> const* domain = nullptr) {
+                       params_ref const& params = params_ref(), ptr_vector<expr> const* domain = nullptr,
+                       expr* expected = nullptr) {
         expr_ref before(source, m);
         rewrite_arena a(m);
         arena_rewriter rewriter(a, params);
@@ -5327,6 +5329,7 @@ void tst_arena_proofs() {
         proof_ref proof(m);
         rewriter(before, after, proof);
         ENSURE(before != after);
+        ENSURE(!expected || after == expected);
         expr_ref equality(m.mk_eq(before, after), m);
         ENSURE(m.get_fact(proof) == equality);
         proof_checker checker(m);
@@ -5416,5 +5419,92 @@ void tst_arena_proofs() {
     expr_ref scaled(arith.mk_mul(eight, si), m), expected_integer(arith.mk_add(scaled, ti), m);
     example("concat_to_integer", "mixed", m.mk_eq(st_integer, expected_integer), params_ref(), &finite);
     ENSURE(count == 20);
+
+    fpa_util fp(m);
+    sort_ref single(fp.mk_float_sort(8, 24), m), half(fp.mk_float_sort(5, 11), m);
+    sort_ref small(fp.mk_float_sort(3, 3), m);
+    expr_ref fx(m.mk_const("fp_x", single), m), fy(m.mk_const("fp_y", single), m);
+    expr_ref condition(m.mk_const("fp_condition", m.mk_bool_sort()), m);
+    expr_ref unknown(m.mk_const("fp_rounding", fp.mk_rm_sort()), m);
+    for (expr* variable : {fx.get(), fy.get(), condition.get(), unknown.get()})
+        variables.push_back(variable);
+    auto fp_number = [&](int numerator, unsigned denominator = 1, sort* target = nullptr) {
+        scoped_mpf value(fp.fm());
+        rational q(numerator, denominator);
+        sort* s = target ? target : single.get();
+        fp.fm().set(value, fp.get_ebits(s), fp.get_sbits(s), MPF_ROUND_NEAREST_TEVEN, q.to_mpq());
+        return expr_ref(fp.mk_value(value), m);
+    };
+    auto fp_example = [&](char const* name, expr* source, expr* expected) {
+        expr_ref equality(m.mk_eq(source, expected), m);
+        example(name, "floating-point", equality, params_ref(), nullptr, m.mk_true());
+    };
+    expr_ref rne(fp.mk_round_nearest_ties_to_even(), m), rna(fp.mk_round_nearest_ties_to_away(), m);
+    expr_ref fp_one(fp_number(1)), fp_negative(fp_number(-2)), fp_byte(fp_number(254));
+    expr_ref fp_fraction(fp_number(3, 2)), fp_six(fp_number(6)), fp_tie(fp_number(5, 2));
+    expr_ref pzero(fp.mk_pzero(single), m), nzero(fp.mk_nzero(single), m);
+    expr_ref nan(fp.mk_nan(single), m), infinity(fp.mk_pinf(single), m);
+    expr_ref ieee_one(bv.mk_numeral(rational(1065353216), 32), m);
+    expr_ref byte254(bv.mk_numeral(rational(254), 8), m), byte3(bv.mk_numeral(rational(3), 8), m);
+    expr_ref real_fraction(arith.mk_real(rational(3, 2)), m), fp_half(fp_number(3, 2, half));
+    fp_example("fp_to_fp_ieee", fp.mk_to_fp(single, ieee_one), fp_one);
+    fp_example("fp_to_fp_real", fp.mk_to_fp(single, rne, real_fraction), fp_fraction);
+    fp_example("fp_to_fp_precision", fp.mk_to_fp(half, rne, fp_fraction), fp_half);
+    fp_example("fp_to_fp_signed_bv", fp.mk_to_fp(single, rne, byte254), fp_negative);
+    fp_example("fp_to_fp_unsigned_bv", fp.mk_to_fp_unsigned(single, rne, byte254), fp_byte);
+    fp_example("fp_to_fp_scaled_real", fp.mk_to_fp(single, rne, real_fraction, two), fp_six);
+    fp_example("fp_to_fp_scaled_integer_first", fp.mk_to_fp(single, rne, two, real_fraction), fp_six);
+    expr_ref fp_sign(bv.mk_numeral(rational(0), 1), m), fp_exp(bv.mk_numeral(rational(127), 8), m);
+    expr_ref fp_sig(bv.mk_numeral(rational(0), 23), m);
+    fp_example("fp_to_fp_three_bv", fp.mk_to_fp(single, fp_sign, fp_exp, fp_sig), fp_one);
+    fp_example("fp_to_sbv_rounding", fp.mk_to_sbv(rne, fp_tie, 8), bv_two);
+    fp_example("fp_to_ubv_rounding", fp.mk_to_ubv(rna, fp_tie, 8), byte3);
+    expr_ref ieee_alias(m.mk_app(fp.get_family_id(), OP_FPA_TO_IEEE_BV_I, fp_one.get()), m);
+    expr_ref real_alias(m.mk_app(fp.get_family_id(), OP_FPA_TO_REAL_I, fp_fraction.get()), m);
+    fp_example("fp_to_ieee_bv_internal", ieee_alias, ieee_one);
+    fp_example("fp_to_real_internal", real_alias, real_fraction);
+    parameter byte_width(8);
+    expr* signed_args[] = {rne, fp_negative};
+    expr_ref signed_alias(m.mk_app(fp.get_family_id(), OP_FPA_TO_SBV_I, 1, &byte_width, 2, signed_args), m);
+    expr* unsigned_args[] = {rne, fp_byte};
+    expr_ref unsigned_alias(m.mk_app(fp.get_family_id(), OP_FPA_TO_UBV_I, 1, &byte_width, 2, unsigned_args), m);
+    fp_example("fp_to_sbv_internal", signed_alias, byte254);
+    fp_example("fp_to_ubv_internal", unsigned_alias, byte254);
+    expr_ref lt(fp.mk_lt(fy, fx), m), le(fp.mk_le(fy, fx), m);
+    fp_example("fp_gt_direction", fp.mk_gt(fx, fy), lt);
+    fp_example("fp_ge_direction", fp.mk_ge(fx, fy), le);
+    expr_ref same_infinity(m.mk_eq(fx, infinity), m), same_nan(m.mk_eq(fx, nan), m);
+    expr_ref not_infinity(m.mk_not(same_infinity), m), not_nan(m.mk_not(same_nan), m);
+    expr_ref less_infinity(m.mk_and(not_infinity, not_nan), m);
+    fp_example("fp_strict_infinity", fp.mk_lt(fx, infinity), less_infinity);
+    expr_ref real_conversion(fp.mk_to_fp(single, unknown, r), m);
+    fp_example("fp_real_conversion_not_nan", fp.mk_is_nan(real_conversion), m.mk_false());
+    expr_ref lifted_x(arith.mk_to_real(x), m), integer_conversion(fp.mk_to_fp(small, rne, lifted_x), m);
+    expr_ref fifteen(arith.mk_int(15), m), minus_fifteen(arith.mk_int(-15), m);
+    expr_ref upper(arith.mk_ge(x, fifteen), m), lower(arith.mk_le(x, minus_fifteen), m);
+    expr_ref overflow(m.mk_or(upper, lower), m);
+    fp_example("fp_integer_conversion_infinite", fp.mk_is_inf(integer_conversion), overflow);
+    expr_ref equal_zero(m.mk_eq(x, zero), m), nonzero(m.mk_not(equal_zero), m);
+    expr_ref no_overflow(m.mk_not(overflow), m), normal(m.mk_and(nonzero, no_overflow), m);
+    fp_example("fp_integer_conversion_normal", fp.mk_is_normal(integer_conversion), normal);
+    expr_ref nan_choice(m.mk_ite(condition, nan, fp_one), m);
+    expr_ref infinity_choice(m.mk_ite(condition, infinity, nan), m);
+    expr_ref normal_choice(m.mk_ite(condition, fp_one, infinity), m);
+    fp_example("fp_nan_ite", fp.mk_is_nan(nan_choice), condition);
+    fp_example("fp_infinity_ite", fp.mk_is_inf(infinity_choice), condition);
+    fp_example("fp_normal_ite", fp.mk_is_normal(normal_choice), condition);
+    expr_ref sum_zero(fp.mk_add(rne, pzero, fy), m);
+    fp_example("fp_zero_fma_finite_factor", fp.mk_fma(rne, pzero, fp_one, fy), sum_zero);
+    expr_ref is_nan(fp.mk_is_nan(fx), m), is_inf(fp.mk_is_inf(fx), m);
+    expr_ref exceptional(m.mk_or(is_nan, is_inf), m), finite_fp(m.mk_not(exceptional), m);
+    expr_ref finite_choice(m.mk_ite(finite_fp, fp_one, nan), m);
+    fp_example("fp_zero_fma_literal_addend", fp.mk_fma(rne, nzero, fx, fp_one), finite_choice);
+    expr_ref is_negative(fp.mk_is_negative(fx), m), product_zero(m.mk_ite(is_negative, nzero, pzero), m);
+    expr_ref sum_product(fp.mk_add(rne, product_zero, fy), m), guarded_sum(m.mk_ite(finite_fp, sum_product, nan), m);
+    fp_example("fp_zero_fma_symbolic_addend", fp.mk_fma(rne, pzero, fx, fy), guarded_sum);
+    fp_example("fp_zero_fma_infinite_factor", fp.mk_fma(rne, pzero, infinity, fy), nan);
+    expr_ref ordered_sum(fp.mk_add(unknown, fx, fy), m);
+    fp_example("fp_add_ordering", fp.mk_add(unknown, fy, fx), ordered_sum);
+    ENSURE(count == 48);
     std::cout << "Saved and checked " << count << " native arena proofs in " << directory.string() << "\n";
 }

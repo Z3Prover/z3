@@ -1,0 +1,16 @@
+simplify
+(goals
+(goal
+  (= (fp.isNaN (ite c (_ NaN 8 24) x)) nan)
+  (= (fp.isNormal (ite c (_ +zero 8 24) x)) normal)
+  (= (fp.isInfinite (ite c (_ +oo 8 24) x)) infinite)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (fp.isNaN (ite c (_ NaN 8 24) x)) nan)
+  (= (fp.isNormal (ite c (_ +zero 8 24) x)) normal)
+  (= (fp.isInfinite (ite c (_ +oo 8 24) x)) infinite)
+  :precision precise :depth 1)
+)

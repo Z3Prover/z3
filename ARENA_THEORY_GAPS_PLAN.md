@@ -1,5 +1,7 @@
 # Closing the remaining arena theory gaps
 
+The source-stream instructions below are retained historical branch context, not instructions to change this arena checkout, its eight-worker ceiling or its one-minute integration schedule.
+
 Baseline: `fc383e092` on `arena`. Follow `.github/copilot-instructions.md`.
 This plan excludes arithmetic, bit-vector, and sequence/regex rewrite rules.
 Their existing semantic dependencies may be reused, but their rewrite engines,
@@ -34,7 +36,7 @@ Skipped busy ticks never advance the alternation; advance only after a pushed
 milestone's CoZ3 publication is verified. Stop only when both producer gaps and
 improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
-## Active arena1 milestone stream
+## Retained arena1 milestone context
 
 This checkout remains on `arena1`. Push only `origin/arena1`, publish with
 `arena_ref=arena1` and `refresh_nfv=false`, then integrate `origin arena`
@@ -138,12 +140,44 @@ rewriter, theory-plugin and sharing validation pass. Effective Boolean options
 are forwarded to both candidate reducers. Producer-only round `boolean-b1-18`
 keeps every measured replay record and the first 135 history frames exact;
 the unchanged 103-file producer receipt needs no regeneration or F* rerun.
-Finish its retention audit, arena1 publication and post-push arena pull before
-advancing back to acceptance.
+Its retention audit, arena1 publication and required post-push arena pull are
+now validated as described below; do not recount producer gains as ACCEPTs.
+
+B-1 is published as `e02887d8f`: publisher `49480703212`, exact-head Pages
+`49480756166` and all three committed/live asset hashes are verified for CoZ3
+`d873980e9`. The required integration at `3f49bc264` preserves all 1,145
+incoming case dictionaries exactly: **735 ACCEPT / 406 PARTIAL / 4 unsupported**,
+all six scoped receipts, 145 history frames and eighteen partial Boolean
+producer cells. All 107 incoming full-producer files match without regeneration.
+Both independent binder dispatchers and both control namespaces are retained;
+the original small implementation is now `BoundedDispatch`. The native cone
+passes 12 suites and all eighteen canonical producer fixtures; 26 focused
+binder/history harness tests pass. The complete 349-source proof gate and fresh
+scoped replay preserve 13 binder, 10 array-function and 20 PB ACCEPTs, the expected
+rational PB PARTIAL and all 77/54/103 controls. Six newly reached dependencies
+were normalized from existing CRLF worktrees to their staged LF bytes; initial
+gate/replay evidence remains archived rather than relabeled. Final audit checks
+480 exact staged/worktree source hashes and seven separate C++ source identities.
+Measured phase/retry timings and the remaining unchanged proof bottlenecks are
+in `ARENA_PROFILE.md`. Commit this validated integration locally, keep it
+unpushed until the next ten-improvement milestone, then change the next track
+to acceptance and re-triage against the retained 735-ACCEPT baseline.
 
 ## Concurrent arena3 proof-acceptance checkpoint
 
-The following checkpoint belongs to the separate `arena3` stream. Share at most 32
+The imported arena1 stream pushes only `origin/arena1`, publishes with
+`arena_ref=arena1` and `refresh_nfv=false`, then integrates `origin arena`.
+These are that stream's instructions, not permission to switch this arena3
+checkout. At its retained checkpoint, PB-2 publication and post-push
+integration were complete; FS-3 acceptance had ten genuine gains, all 34
+finite-set DAGs and 48 controls passing. Its next step was publication of
+`fs-fs3-10` and verified integration. The newer incoming full campaign below
+already includes those FS-3 closures; do not recount them or duplicate the
+overlapping array work.
+
+## Active arena3 proof-acceptance checkpoint
+
+This checkout follows the `arena3` stream. Share at most 32
 workers across builds and tests. Batch at least ten genuine new closures before
 expensive validation, push milestones only to `arena3`, then immediately pull
 `origin arena`. Keep the five-minute arena monitor active.
@@ -156,6 +190,14 @@ the separately labeled retained-union checkpoint brings the history to 118.
 This union is not a fresh replay or new gain. The array milestone's pinned
 publisher retry, actual Pages deployment and all three public Git-blob bytes
 have been verified.
+
+The next ten Int-function/lambda closures were pushed as `cf39fcdc6`.
+Pinned publisher `49447505040`, actual Pages `49447682288` and all three
+public Git-blob bytes are verified. The immediate pull of `e6ab22391`
+retains its 697-ACCEPT campaign and the ten exact arena3 dictionaries:
+**707 ACCEPT / 434 PARTIAL / 4 unsupported** across **127 records**.
+All 124 incoming and 119 arena3 records are retained exactly. This is a
+retained union, not another gain or fresh merged-source replay.
 
 1. **Validated: twenty integer PB closures.** Rows 1092-1100 and 1102-1112
    now pass actual native proof-DAG replay. Integer-sum semantics and a proved
@@ -210,6 +252,30 @@ have been verified.
    196/288/296/340 need genuine native arities or an explicit representation
    change, not checker acceptance of nonexistent ASTs. Keep these out of gain
    counts until their independent obligations are established.
+6. **Validated: eleven remaining binder obligations.** Rows 1133, 1134 and
+   1137-1145 now replay ACCEPT 0. Typed vacuity, substitution, lambda,
+   flattening and NNF-replay proofs cover unused-binder renumbering,
+   capture-aware Int-to-Bool beta, Boolean-bound absorption, distribution
+   and existential/universal DER, including dependent substitutions.
+   Int, Bool and supported uninterpreted carriers retain their real quantified
+   semantics, not sampled values. All 58 scoped controls, 99 retained cases,
+   2,022 shared controls, 327 production sources, 47 fixture roots and fresh
+   unscaled soundness proofs pass. All 452 working/staged hashes match.
+   The mixed total is 718 ACCEPT / 423 PARTIAL / 4 unsupported across 128
+   records; all 1,134 other cases and 127 prior records are retained exactly.
+   Four stale CRLF lambda inputs were normalized under existing LF attributes,
+   then the real verification/replay receipts were regenerated. Bounds remain
+   256 combined input occurrences, 512 output occurrences, sixteen
+   declaration/binder entries and eight normalization steps. Producer flags,
+   the last carrier-array row, nine finite-domain/recursive rows and BV
+   semantic boundaries are unchanged; 1135/1136 are not recounted.
+7. **Next inventory after the required arena pull.** Retain queued upstream
+   XNOR and arithmetic/sequence changes with their original evidence.
+   Reinspect actual residual native DAGs before choosing another coherent
+   batch of at least ten PARTIAL-to-ACCEPT obligations. In particular,
+   separate new XNOR semantics from a measured row closure, and do not pad a
+   nine-row finite-domain/recursive batch with unsupported native arities,
+   already accepted rows or the unresolved carrier-array obligation.
 
 ## Ordered milestones
 
@@ -239,6 +305,10 @@ Keep a ledger of delivered rows and explicit restrictions below.
 2. Verify the selected F* roots and their complete checked implementation closure
    with `checker_scope` and `verify_checker.py`, using up to four ready workers
    within the host's CPU/memory budget. Preserve strict warnings and solver pins.
+   Before expensive replays, compare every newly reached closure input's raw
+   worktree bytes with staged Git bytes. Existing Windows files can retain CRLF
+   despite LF attributes; normalize them before generating verification receipts,
+   never repair a mismatch by editing recorded provenance hashes.
 3. Only after the milestone reaches ten improvements, regenerate affected
    Custard-C producers through the real generator. Preverify its actual closure
    into the same cache. Never edit generated C or provenance hashes by hand.
@@ -264,14 +334,14 @@ Keep a ledger of delivered rows and explicit restrictions below.
    retain and label the older native/Pulse replay timestamp. Preserve all
    Carcara, sea, and repository Lean cells/receipts. Regenerate visuals only
    when publishing changed progress.
-7. Keep this milestone stream on `arena1`; commit and push milestones only to
-   `origin/arena1`, without force. After every push, pull `origin arena` into
-   `arena1` before starting the next milestone. Preserve concurrent changes and
+7. Keep this active milestone stream on `arena3`; commit and push milestones only to
+   `origin/arena3`, without force. Immediately after every push, pull `origin arena` into
+   `arena3` before starting the next milestone. Preserve concurrent changes and
    recheck only intersecting dependencies, not unchanged proofs or measurements.
-8. Immediately after every successful push, dispatch `update-coz3-pages.yml` in
-   `Z3Prover/bench` with `-f arena_ref=arena1`; verify its result, downstream Pages
-   deployment and exact live visuals. Then complete the arena pull before the
-   next milestone. Do not wait for the daily publication schedule.
+8. After that required pull, dispatch `update-coz3-pages.yml` in
+   `Z3Prover/bench` with `-f arena_ref=<exact-pushed-arena3-SHA>`; verify its result,
+   downstream Pages deployment and exact live Git-blob bytes before the next
+   milestone. Do not wait for the daily publication schedule.
 
 ## Execution ledger
 

@@ -1,0 +1,19 @@
+; Z3 native proof AST returned by the arena rewriter.
+; Variable declarations are in the corresponding .input.smt2.
+; Proof checker: PASS; discharged rewrite side conditions: 2
+(trans (monotonicity ((_ rewrite fp.to_sbv)
+                       (= ((_ fp.to_sbv 8)
+                            roundNearestTiesToEven
+                            (fp #b0 #x80 #b01000000000000000000000))
+                          #x02))
+                     (= (= ((_ fp.to_sbv 8)
+                             roundNearestTiesToEven
+                             (fp #b0 #x80 #b01000000000000000000000))
+                           #x02)
+                        (= #x02 #x02)))
+       ((_ rewrite =) (= (= #x02 #x02) true))
+       (= (= ((_ fp.to_sbv 8)
+               roundNearestTiesToEven
+               (fp #b0 #x80 #b01000000000000000000000))
+             #x02)
+          true))

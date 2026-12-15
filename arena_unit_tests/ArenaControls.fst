@@ -39,6 +39,7 @@ module GroundSequence = ArenaSequenceGroundTests
 module SearchSequence = ArenaSequenceSearchTests
 module GroundPredicateSequence = ArenaSequenceGroundPredicateTests
 module ElementSequence = ArenaSequenceElementTests
+module CharacterSequence = ArenaSequenceCharacterTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 module PB = ArenaPbTests
@@ -64,7 +65,11 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 18000 && I.v index < 18212) {
+  if (I.v index >= 23000 && I.v index < 23019) {
+    ArenaBinderTests.run index
+  } else if (I.v index >= 19000 && I.v index < 19212) {
+    ArenaBinderTests.run index
+  } else if (I.v index >= 18000 && I.v index < 18212) {
     ArenaArrayFunctionTests.run index
   } else if (I.v index >= 16000 && I.v index < 16203) {
     ArenaArrayBooleanTests.run index
@@ -74,6 +79,10 @@ fn run (index:I.t)
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
+  } else if (I.v index >= 10100 && I.v index < 10165) {
+    CharacterSequence.cases_length ();
+    let a, b = FStar.List.Tot.index CharacterSequence.cases (I.v index - 10100);
+    ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 10000 && I.v index < 10060) {
     ElementSequence.cases_length ();
     let a, b = FStar.List.Tot.index ElementSequence.cases (I.v index - 10000);
@@ -1652,6 +1661,9 @@ fn run (index:I.t)
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 17000 && I.v index < 17032) {
         let a, b = A.length_pair (I.v index - 17000);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 10700 && I.v index < 10722) {
+        let a, b = A.power_pair (I.v index - 10700);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
