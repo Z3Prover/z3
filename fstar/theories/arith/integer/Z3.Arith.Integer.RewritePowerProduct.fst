@@ -119,10 +119,54 @@ let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema)
     | None -> ()
   | _ -> ()
 
+let lemma_power_zero (x:int) (n:pos)
+  : Lemma ((K.power x n == 0) <==> (x == 0)) =
+  if x = 0 then K.power_zero_base n
+  else K.power_nonzero x n
+
+let lemma_zero_side (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (e x:expr)
+  : Lemma (requires D.scoped [] e /\ zero_side e == Some x)
+          (ensures D.scoped [] x /\ get_sort x == A.int_s /\
+            get_sort e == bool_sort /\
+            (T.truth s bc model other e <==>
+              AR.integer s bc model other [] (T.empty_environment (S.signature s)) x == 0)) =
+  let rho = T.empty_environment (S.signature s) in
+  match A.comparison e with
+  | Some (A.Eq, p, q) ->
+    AR.lemma_int_comparison s bc model other [] rho e A.Eq p q;
+    if AR.int_numeral 0 q then AR.lemma_int_numeral s bc model other [] rho 0 q
+    else AR.lemma_int_numeral s bc model other [] rho 0 p
+  | _ -> ()
+
+let lemma_zero_leaf (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ zero_leaf a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  reveal_opaque (`%zero_leaf) (zero_leaf a b);
+  match zero_side a, zero_side b with
+  | Some product, Some x ->
+    lemma_zero_side s bc model other a product;
+    lemma_zero_side s bc model other b x;
+    (match product with
+     | App _ xs ->
+       lemma_expanded s bc model other x product (L.length xs);
+       lemma_power_zero
+         (AR.integer s bc model other [] (T.empty_environment (S.signature s)) x)
+         (L.length xs);
+       T.lemma_boolean s bc (T.evaluate s bc model other a);
+       T.lemma_boolean s bc (T.evaluate s bc model other b)
+     | _ -> ())
+  | _ -> ()
+
 let lemma_check (#base:sort -> Type0) (s:S.checked_schema)
     (bc:S.boolean_carrier base) (model:T.scalar_model base)
     (other:V.interpretation base (S.signature s)) (a b:expr)
   : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ check a b)
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
   if leaf a b then lemma_leaf s bc model other a b
-  else lemma_leaf s bc model other b a
+  else if leaf b a then lemma_leaf s bc model other b a
+  else if zero_leaf a b then lemma_zero_leaf s bc model other a b
+  else lemma_zero_leaf s bc model other b a

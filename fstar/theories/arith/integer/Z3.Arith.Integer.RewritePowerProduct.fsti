@@ -36,9 +36,29 @@ let leaf (a b:expr) : bool =
      (match exponent y with Some n -> expanded x n b | None -> false)
    | _ -> false)
 
+let zero_side (e:expr) : option expr =
+  match A.comparison e with
+  | Some (A.Eq, x, y) ->
+    if get_sort x <> A.int_s then None
+    else if AR.int_numeral 0 y then Some x
+    else if AR.int_numeral 0 x then Some y
+    else None
+  | _ -> None
+
+[@@"opaque_to_smt"]
+let zero_leaf (a b:expr) : bool =
+  match zero_side a, zero_side b with
+  | Some product, Some x ->
+    (match product with
+     | App _ xs ->
+       let n = L.length xs in
+       n >= 2 && n <= 64 && expanded x n product
+     | _ -> false)
+  | _ -> false
+
 let check (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
-  (leaf a b || leaf b a)
+  (leaf a b || leaf b a || zero_leaf a b || zero_leaf b a)
 
 val lemma_check (#base:sort -> Type0) (s:S.checked_schema)
     (bc:S.boolean_carrier base) (model:T.scalar_model base)

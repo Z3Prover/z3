@@ -7,6 +7,7 @@ open Z3.Proof.Semantics
 module A = Z3.Arith.Linear.Syntax
 module O = Z3.Ast.Operators
 module P = Z3.Arith.Integer.RewritePowerProduct
+module C = Z3.Proof.Clause
 module I = FStar.UInt32
 module L = FStar.List.Tot
 
@@ -67,6 +68,34 @@ let bad_cases : list (expr & expr) = [
   (pow real_x (num 3), mul [real_x; real_x; real_x]);
   (pow x (num 4), mul [pow x (num 2); pow x (num 2)])
 ]
+let equal_zero (e:expr) = App (C.eq_decl A.int_s) [e; num 0]
+let zero_equal (e:expr) = App (C.eq_decl A.int_s) [num 0; e]
+let zero_cases : list (expr & expr) = [
+  (equal_zero (mul [x; x]), equal_zero x);
+  (equal_zero (mul (copies 5 x)), equal_zero x);
+  (equal_zero (mul (copies 64 x)), equal_zero x);
+  (equal_zero x, equal_zero (mul [x; x; x]));
+  (zero_equal (mul [x; x; x; x]), zero_equal x);
+  (equal_zero (mul [x; x; x]), zero_equal x);
+  (equal_zero (mul [sum; sum; sum]), equal_zero sum);
+  (equal_zero (mul [function_base; function_base]), equal_zero function_base)
+]
+let real_zero =
+  App { decl_name = "num"; domain = []; range = A.real_s;
+        interp = Some Z3.Ast.Tags.op_num_rational; int_params = [0; 1] } []
+let zero_bad_cases : list (expr & expr) = [
+  (equal_zero (mul [x; x; y]), equal_zero x);
+  (equal_zero (mul [x; x; x]), equal_zero y);
+  (App (C.eq_decl A.int_s) [mul [x; x; x]; num 1], equal_zero x);
+  (equal_zero (mul (copies 65 x)), equal_zero x);
+  (App (C.eq_decl A.real_s)
+     [App { (mul_decl [real_x; real_x]) with range = A.real_s } [real_x; real_x];
+      real_zero],
+   App (C.eq_decl A.real_s) [real_x; real_zero]);
+  (equal_zero (App (mul_decl [x; x]) [x; x; x]), equal_zero x);
+  (equal_zero (App { (mul_decl [x; x; x]) with interp = None } [x; x; x]), equal_zero x);
+  (App { (C.eq_decl A.int_s) with int_params = [1] } [mul [x; x; x]; num 0], equal_zero x)
+]
 
 fn run (index:I.t)
   requires emp
@@ -93,6 +122,16 @@ fn run (index:I.t)
   } else if (I.v index = 25202) {
     let bad = Rewrite (pow x (num 3)) (mul [x; x; y]);
     ArenaReplay.check (Trans bad (Sym bad)) (pow x (num 3)) (pow x (num 3))
+  } else if (I.v index >= 25300 && I.v index < 25308) {
+    match L.nth zero_cases (I.v index - 25300) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 25400 && I.v index < 25408) {
+    match L.nth zero_bad_cases (I.v index - 25400) {
+      Some pair -> { let a, b = pair; if (P.check a b) { 1ul } else { 0ul } }
+      None -> { 4294967294ul }
+    }
   } else {
     4294967294ul
   }

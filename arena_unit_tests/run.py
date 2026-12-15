@@ -1065,6 +1065,8 @@ ARITHMETIC_POWER_CONTROLS = {
     25200: ("power_product_wrong_advertised_root", 4294967295),
     25201: ("power_product_disconnected_transitivity", 4294967295),
     25202: ("power_product_shared_pending_occurrences", 2),
+    **{25300 + i: (f"power_product_zero_accept_{i}", 0) for i in range(8)},
+    **{25400 + i: (f"power_product_zero_classifier_reject_{i}", 0) for i in range(8)},
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},

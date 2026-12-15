@@ -5,6 +5,65 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Bounded repeated-product zero equality milestone: 2026-12-15
+
+Base: verified local merge `ca5d4fefa`. Normal-proof snapshot:
+`/home/nbjorner/z3-arith-a462/source-power-zero-v1`. Genuine receipt:
+`build\arena_power_zero_publish_v2\results.json`.
+
+| Successful phase | Seconds | Evidence |
+|---|---:|---|
+| Normal-limit arithmetic dispatcher closure, 64 sources, four workers | 22.71 | `build\arena_power_zero_math_v1.log` |
+| New power-zero / zero-side readback / zero-leaf lemmas, resource 10 | 0.011 / 0.166 / 0.111 | Same first-attempt normal proof log |
+| Extended dispatch wrapper | 0.075 | Same log |
+| Genuine production closure, 357 sources, four workers, retained warm receipt | 177.776 | Initial `build\arena_power_zero_pulse.log`; reused by the successful retry |
+| Exact row-146 / 45-control fixture gate, three modules | 18.063 | `build\arena_power_zero_publish_v2\results.json` |
+| Fixture dependency discovery, included in that gate | 3.488 | Output `fixture-dependencies.log.timing.json` |
+| Focused arithmetic-power fixture command | 5.495 | Output `arithmetic-power-verification.log.timing.json` |
+| Extraction / GCC 15 compilation | 10.909 / 32.135 | Output command timing sidecars |
+| Successful warm retry wrapper elapsed | 93.602 | `build\arena_power_zero_pulse_v2.timing.json` |
+| Source-rooted scoped-publication tests, seven | 2.537 | `build\arena_power_zero_harness_tests_v2.log` |
+| Generated-progress tests, thirteen, one browser skip | 2.835 | `build\arena_power_zero_progress_tests.log`; inherited browser cleanup warning after OK |
+
+```mermaid
+flowchart LR
+    M["64-source normal gate: 22.71s"] --> P["357-source production gate: 177.776s retained"]
+    P --> F["3-module fixture gate: 18.063s"]
+    F --> E["Extraction: 10.909s"]
+    E --> C["C compilation: 32.135s"]
+    C --> R["Row146 ACCEPT; 45 controls; frame153"]
+```
+
+The one-gain receipt closes the actual native transitivity/congruence DAG,
+not only a synthetic mathematical identity. The checker reuses the already
+checked product-to-power argument invariant and two existing scalar kernels;
+it separately proves numeric zero testing, typed comparison readback and
+Boolean value transport. New proofs retain resource limit 10 and no query
+needed a resource increase. Endpoint, canonical declaration, sort, exact
+multiplicity and degree guards remain executable.
+
+The first genuine preparation passed all 357 production dependencies but
+the fixture caught an unqualified `eq_decl` test constructor. Qualifying
+`Z3.Proof.Clause.eq_decl` fixes only the fixture; the mathematical source is
+unchanged. The successful retry uses the genuine retained production receipt:
+177.776s is not additional time spent inside its 93.602s wrapper. The initial
+Python test invocation also used an unsuitable package import; source-rooted
+discovery passes. An omitted publication-family argument was rejected before
+writing; the explicit `arithmetic-power` update succeeds. Logs are retained;
+none of these failed invocations is presented as a passing measurement.
+
+There are now twenty full-DAG acceptance controls, twenty-two classifier
+refusals and three graph-integrity/pending-occurrence controls in this private
+family. They remain disjoint from the 2,240 common controls. The generated
+mixed snapshot records **710 ACCEPT / 147 arithmetic ACCEPT**, retains all
+152 prior history dictionaries and every unselected case, and adds frame
+153. Producer coverage remains 26; all **113 producer hashes** and the
+archived native executable are unchanged from the measured integration,
+so no redundant native rebuild or producer regeneration is claimed.
+The common arithmetic/quotient fixture bottlenecks recorded below are not
+re-run for this focused leaf. Next are row147's direct odd-power sign rewrite
+and row148's power-sign reduction inside a product.
+
 ## arena2 post-power-expansion integration: 2026-12-15
 
 Inputs: `arena2` `b784d592c` and `arena`
