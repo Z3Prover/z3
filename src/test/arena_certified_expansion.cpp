@@ -547,6 +547,17 @@ void tst_arena_certified_expansion() {
             expr_ref r(m.mk_const(symbol("certified_re_r"), re_sort), m);
             expr_ref q(m.mk_const(symbol("certified_re_q"), re_sort), m);
             expr_ref none(seq.re.mk_empty(re_sort), m), all(seq.re.mk_full_seq(re_sort), m);
+            expr_ref reversed(seq.re.mk_reverse(r), m);
+            check(sequences, seq.re.mk_reverse(reversed), r);
+            check(sequences, seq.re.mk_reverse(none), none);
+            check(sequences, seq.re.mk_reverse(all), all);
+            check(sequences, reversed, nullptr);
+            sort* reverse_domain[] = {re_sort};
+            func_decl_ref reverse_namesake(m.mk_func_decl(symbol("re.reverse"), 1,
+                                                          reverse_domain, re_sort), m);
+            expr_ref opaque_reverse(m.mk_app(reverse_namesake, r.get()), m);
+            check(sequences, m.mk_app(reverse_namesake, reversed.get()), nullptr);
+            check(sequences, seq.re.mk_reverse(opaque_reverse), nullptr);
             expr_ref singleton(seq.re.mk_to_re(y), m);
             expr_ref member_equality(m.mk_eq(x, y), m);
             check(sequences, seq.re.mk_in_re(x, none), f);

@@ -23,6 +23,7 @@ discharge a checker leaf.
 | Seq-17: lexicographic order and character projection | 12 | Follow the list order in Lean `TotalOrder.lean`; prove strict/weak lexicographic duality and boundary rules by induction. Reflect bounded character codes, `from_code`/`to_code` and decimal-digit tests from primitive code-point meanings. Add guarded lexicographic producer cases; cover r0769-r0779 and r0994 without conflating String and arbitrary sequences. | Complete: 160/418 ACCEPT; three guarded producer schemas; full matching replay and artifact tests pass |
 | Seq-18: clipped lengths, nested windows and emptiness | 10 | Extend the primitive `drop`/`take` substring semantics in Lean `StrFuns.lean` to recognized prefix/suffix windows, symbolic emptiness and power-length reasoning. Reflect original native leaves and certify guarded length-clipping producers. | Complete: 170/418 ACCEPT; one new partial producer schema; full matching replay and artifact tests pass |
 | Seq-19: typed maps and elementary folds | 10 | Use finite-list map, indexed-map and fold meanings, and Lean `StrFuns.substr`'s signed `drop`/`take` specification, for r0594-r0595, r0604, r0747-r0749, r0752-r0753 and r0758-r0759. Initially reflect exact closed Int-sequence/function signatures and certify map-length producers. Preserve fallback for unsupported element sorts, shifted lambdas and out-of-range mapped `nth_i`. | Complete: 180/418 ACCEPT; two complete polymorphic length producer schemas; full matching replay and 3,512 artifact/runtime tests pass |
+| Seq-20: regex reversal and required constructor expansions | 11 | Use primitive reversed-word language membership and Lean `Regex.L`/EBA singleton classes. Target r0901, r0905, r0920-r0921, r0923-r0927 and r0929-r0930, including native plus/option expansion leaves. Add guarded double-reverse and empty/full reverse producers; retain fallback for loops, literal reversal and unsupported nested normalization. | Complete: 191/418 ACCEPT; three reversal producer schemas; full matching replay and 3,632 artifact/runtime tests pass |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -733,6 +734,73 @@ and staged Git blobs; neither parent's ACCEPTs or pending counts regress.
 SVG/XML, the **150-frame GIF**, actual inline HTML JavaScript syntax and
 checkout-pinned SMT/Python-DLL/help smokes pass.
 
+### Post-Seq-19 integration evidence
+
+The mandatory pull combines published `f376c7bd2` and arena `81a330c61`.
+Full matching replay passes **771 ACCEPT / 370 PARTIAL / four unsupported**,
+retaining **180/418** sequence ACCEPTs with no lost ACCEPT or increased
+pending count against either parent. Twelve inherited non-sequence gains
+are not counted as another owned milestone.
+
+All **417 production/producer closure files** match staged bytes before
+verification. The complete **365-source production closure**, **52 fixture
+modules**, **2,338 compiled controls**, **94-source default-budget producer
+closure** and **117 producer hashes** pass. Eight native suites and fresh
+native extraction pass; all **3,592 Linux artifact/runtime tests** pass with
+four optional skips. Higher-order sequences, incoming FP reflection and
+every independent binder engine remain enabled.
+
+SVG/GIF/HTML preserve **156 frozen histories** and add an integration frame.
+Production/fixture verification takes **468.99 / 195.69 seconds**; producer
+verification takes **324.60 seconds**, excluding extraction. These are
+warm-cache phase measurements, not controlled cold-build comparisons.
+All **74 report/provenance checks** pass with four optional skips; the
+**117 producer / 63 replay / 365 dependency** hashes match worktree and
+staged bytes. SVG/XML, the **157-frame GIF**, actual inline HTML JavaScript
+syntax and pinned SMT/Python-DLL/help smokes pass.
+Keep the integration local until the next qualifying milestone, preserve
+the separate priority-batch failure and do not claim arena4 Pages deployment.
+
+### Seq-20 evidence
+
+Against published `f376c7bd2`, exactly eleven rows newly ACCEPT:
+**r0901, r0905, r0920-r0921, r0923-r0927, r0929-r0930**.
+Coverage increases **180 -> 191/418**; full replay records **782 ACCEPT /
+359 PARTIAL / four unsupported**. Neither validated parent's ACCEPTs or
+pending counts regress. The preceding twelve inherited non-sequence gains
+are not counted toward this milestone.
+
+Primitive reversed-word languages and singleton EBA classes justify the
+new reflection; no rewrite equations are assumed. The certified arena
+producer simultaneously adds double reverse and empty/universal reversal,
+raising producer schemas **92 -> 95** and sequence producer rows
+**46 full / 26 partial -> 47 full / 27 partial**. The broad r0930 producer
+mark is limited to empty/universal; r0929 requires the generated producer.
+
+Focused checker/producer closures of **20/39 sources**, the **421-file
+staged-byte preflight**, **96-source default-budget regeneration**,
+eight native suites and fresh extraction pass. Full replay verifies
+**367 production dependencies**, **53 fixture modules** and **2,378 controls**;
+all **3,632 artifact/runtime tests** pass. Native coverage is **534 certified
+sequence applications / 266 fallback controls**. A mistakenly reflexive
+non-regex refusal was replaced with distinct Boolean atoms after the global
+Boolean checker correctly accepted it; the failed attempt remains separate.
+
+Production verification takes **511.87 seconds** and is reused with identical
+hashes on the corrected run; final fixture verification takes **197.64 seconds**.
+Full producer proof checking takes **63.16 seconds**. The failed/corrected
+campaigns take **1,064.39 / 533.97 seconds**, not a cold-build comparison.
+The refreshed visualization preserves **157 frozen histories** and separates
+eleven checker gains from three producer schemas. Loops, literal/singleton
+reverse and general nested normalization remain backlog; r0922 still needs
+concat/star commutation in its actual native DAG.
+
+All **74 report/provenance checks** pass with four optional skips. The
+**119 producer / 64 replay / 367 dependency** hashes match worktree and staged
+bytes. SVG/XML, the **158-frame GIF**, actual inline HTML JavaScript and pinned
+SMT/Python-DLL/help smokes pass. Publication remains arena4-only, followed
+immediately by the required arena integration.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
@@ -744,7 +812,7 @@ checkout-pinned SMT/Python-DLL/help smokes pass.
 | Remaining first/last occurrence search | Seq-14 proves primitive first/last recursion, offset clipping, empty/self needles, extraction bounds, length impossibility and bounded canonical-character search. Extend to symbolic concat skipping, contextual occurrence bounds and general element equality; preserve the `-1` failure convention and extremality. |
 | Sequence equality and compact ground utilities | Seq-15 adds bounded compact-power/concat equality and disequality, plus arbitrary-element length disequality and a symmetric empty-versus-unit producer. Add general endpoint cancellation, length-split disjunctions and larger or partially symbolic compact utilities using the checked length/literal foundation. |
 | Remaining string/character comparisons and conversions | Seq-17 covers primitive lexicographic self/empty/duality rules, bounded ground order, code-point conversions and singleton ASCII digit tests. Add numeric parsing/printing, remaining character operations and contextual comparison evidence; retain invalid-input conventions and the distinction between characters and arbitrary sequence elements. |
-| Regex loops, ranges and reverse | Repetition bounds, alphabet/code-point limits and congruence with complete language semantics. |
+| Regex loops, ranges and reverse | Seq-20 adds primitive reversal reflection, constructor expansions and guarded double/empty/universal reversal producers. Next prove repetition bounds, literal/singleton reversal, endpoint/code-point range laws and remaining concat/star congruence; retain complete language semantics and explicit normalization budgets. |
 | Nullability, derivatives, inclusion and ground matching | Certified recursive algorithms and termination/budget evidence, not assumed analysis answers. |
 | General replacement and conversion | Seq-8 covers basic first-replacement identities only; retain remaining search, replacement-all, numeric conversion and boundary work. |
 | Remaining higher-order maps and folds | Seq-19 adds closed Int map/mapi and elementary nonindexed folds, plus polymorphic certified map lengths. Extend checker carriers, indexed folds, shifted-index extraction/concat, lambda identities/compositions and checked beta/scoping; do not assume out-of-range mapped `nth_i` commutation. |

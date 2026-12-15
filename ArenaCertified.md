@@ -1697,6 +1697,8 @@ producer cells do not promote their other coverage claims.
   - [Post-Seq-17 arena integration](#post-seq-17-arena-integration)
   - [Post-Seq-18 arena integration](#post-seq-18-arena-integration)
   - [Seq-19: typed maps and elementary folds](#seq-19-typed-maps-and-elementary-folds)
+  - [Post-Seq-19 arena integration](#post-seq-19-arena-integration)
+  - [Seq-20: primitive regex reversal](#seq-20-primitive-regex-reversal)
 
 ## Proof progress
 
@@ -1744,6 +1746,7 @@ instead of claiming that proof replay was rerun.
 ### Measured rewrite unit tests
 
 Measured 2026-12-15T10:36:47.621154+00:00 against base revision `36dc20a6f2122f911717a180ab9a5a6b61126fba` and the source/binary hashes in `arena_unit_tests\results.json`.
+Measured 2026-12-15T10:24:14.746049+00:00 against base revision `aafd00e57d223b797a0f94c4813819bb9cd65541` and the source/binary hashes in `arena_unit_tests\results.json`.
 
 Each matrix row has a named `test_rNNNN` in `arena_unit_tests\test_rules.py`. The fixtures cover one representative guarded instance per row, not all branches. Native extraction checks the independently specified target (separately normalized unless an exact retained form is required), native proof structure, and the actual source/result conclusion. Targets allow alpha-renaming and, outside exact mode, associative/commutative ordering. Original native proofs and transported proof fixtures are saved under `build\arena_unit_tests\native`.
 
@@ -1770,6 +1773,23 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 22.402 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.408 |
 | **Total** | 1145 | 1141 | 1141 | 794 | 347 | 4 | 248.994 |
+**Timing:** milliseconds are medians of 5 warmed calls, including fixture construction, Pulse traversal, semantic leaf checks, and Python ctypes overhead; F* verification and C compilation are excluded. This is checker execution latency, not end-to-end solver time or a performance threshold. The generated fixture/control/adapter verification took 197.64 s; dependency verification took 511.87 s. Runtime: `Linux-6.18.64.2-microsoft-standard-WSL2-x86_64-with-glibc2.39`; compiler: `x86_64-linux-gnu-gcc-15 (Ubuntu 15.2.0-14ubuntu1~24~ppa1) 15.2.0`. F*: `F* 2026.12.06`; SMT: `Z3 version 5.5.0 - 64 bit - build hashcode aafd00e57d223b797a0f94c4813819bb9cd65541`. Verification uses strict warnings and an SMT resource-limit factor of 16, without admitting modules or disabling proof obligations.
+
+| Theory | Rows | Native matches | Proofs replayed | ACCEPT | PARTIAL | No replay | Sum ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Basic / Boolean rewrites | 64 | 64 | 64 | 58 | 6 | 0 | 11.701 |
+| Arithmetic / polynomial rewrites | 222 | 221 | 221 | 143 | 78 | 1 | 55.306 |
+| Bit-vector rewrites | 262 | 259 | 259 | 254 | 5 | 3 | 18.064 |
+| Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 4.705 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 191 | 227 | 0 | 121.372 |
+| Floating point and rounding modes | 44 | 44 | 44 | 12 | 32 | 0 | 10.196 |
+| Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 2.735 |
+| Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.872 |
+| Pseudo-Booleans / cardinality constraints | 21 | 21 | 21 | 20 | 1 | 0 | 1.001 |
+| Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.399 |
+| Finite domains and recursive functions | 9 | 9 | 9 | 0 | 9 | 0 | 23.152 |
+| Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.401 |
+| **Total** | 1145 | 1141 | 1141 | 782 | 359 | 4 | 257.904 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -1781,6 +1801,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 
 **Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2497 controls are executed by the generated Pulse entry point and by the Python unit suite.
 **Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2383 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2378 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -1975,6 +1996,8 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration 36dc20a6f | 254 | 0 | 0 | 5 | 794 | 23 | 0 | 135 (+0/-0) | 257 (+2/-0) | 1 (+0/-0) | 120 (+0/-0) |
 | arena1-retained-union-fp2-86627ea88 | 254 | 0 | 0 | 5 | 774 | 3 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 120 (+0/-0) |
 | floating-point-fp2-special-arithmetic | 254 | 0 | 0 | 5 | 774 | 0 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 130 (+10/-0) |
+| Post-Seq-19 arena integration | 254 | 0 | 0 | 5 | 771 | 12 | 0 | 135 (+0/-0) | 257 (+1/-0) | 1 (+0/-0) | 108 (+0/-0) |
+| Seq-20: 11 ACCEPTs + 3 certified reversal schemas | 254 | 0 | 0 | 5 | 782 | 11 | 0 | 135 (+0/-0) | 258 (+1/-0) | 1 (+0/-0) | 109 (+1/-0) |
 
 ###### Arithmetic certification by round
 
@@ -2155,6 +2178,8 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 **Latest round:** Fifteenth fixed-tip integration combines ten special-value FP arithmetic rewrites, ten typed-value/contextual rewrites, and ten higher-order sequence rewrites. FP arithmetic preserves exact native declarations, rounding sorts, NaN/signed-zero behavior, closed endpoints and256-node guards; finite rounding is deliberately unconstrained. Typed model-value equalities are relative to the explicitly collected finite admissible root context, not an injection from all ordinals into every carrier; context-free replay stays unchanged. Distinct/value-ITE/finite-domain/rational-PB checks retain typed declarations, bounded Boolean support, budgets and genuine refusal cases. Sequence map lengths are polymorphic; higher-order semantics retain their original guards. Twelve partial FP producer signatures and polymorphic sequence producers are separate producer evidence, not extra Pulse ACCEPTs. Genuine full producer verification/regeneration covers99 sources and124 exact source/generated hashes; all22 generated C/header bytes match the merged artifacts. Current production and arithmetic gates cover the complete386-source implementation closure behind all55 private fixtures; all247 sources behind eleven supplementary roots passed with genuine warm inputs. Total66 roots, exact native/Git/checked/tool/resource/binary identities and the restricted generated-artifact plus separately benchmarked/tested harness-only bridge are explicit. All3048 independent freshly compiled controls pass and are reexecuted by the strict attester; all2497 main IDs are registered exactly once. Preserve all96 controls across the three independent binder implementations, all124 FP controls,82 typed-value controls, standalone29 power controls and32 new higher-order sequence controls. Arithmetic17k, arrays18k, original binders19k, bounded binders23k, native binders25k and new value-ITE29k remain disjoint in the main dispatcher; an import-time duplicate-ID failure was repaired before proofs, not hidden. Current native incremental build, thirteen arena suites, producer-builder regressions,53 scope regressions including six real-F* dependency tests (nine PowerShell-only skips), public tactic fixtures and required CLI/SMT/Python smokes pass. Fresh complete actual native-DAG/Pulse replay supplies the measured matrix and preserves every prior ACCEPT. All168 merged history records, prior scoped evidence, explicit R11 narrative correction and measured search/scoped-NBE/64-row-dispatch/40-assertion proof improvements remain intact. The R14 CPU-matched producer-module improvement of34.3% is retained, not relabeled a new whole-build speedup. Matched relocated production-cache preparation takes102.444s versus2.916s (97.2% gate reduction), preserving the entire384-source/tool/checked identity, original proof duration and explicit retained-directory provenance. Changed/missing/tampered inputs still force full verification; regression tests fail precisely on the old relocation behavior. This is audited proof reuse, not a new kernel-proof or SMT speedup. A complete optimized replay rerun reproduces all1145 outcomes. No admissions, weakened contracts/provenance, raised limits or fabricated checked/cache stamps. Validation-only C compilation uses O1 with explicit tail-call optimization; see ARENA_PROFILE.md for measured build/runtime tradeoffs.
 | arena1-retained-union-fp2-86627ea88 | 146 | 3 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | floating-point-fp2-special-arithmetic | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Post-Seq-19 arena integration | 143 | 0 | 0 | 78 | 1 | 26 (+1/-0) | 0 (+0/-0) |
+| Seq-20: 11 ACCEPTs + 3 certified reversal schemas | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -2806,7 +2831,7 @@ For Certified ticks, retain these additional producer/checker restrictions:
 | Binary subtraction becomes addition of a negation | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | SUCCESS | 91.321 | SUCCESS | 93.228 | N/A | — |
 | SUB with more than two operands becomes the first operand plus negated remaining operands | ✓ | ✓ | — | — | UNAVAILABLE | N/A | — | N/A | — | N/A | — |
 | Negation distributes over ADD with at least two operands | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.015 | SUCCESS | 89.431 | SUCCESS | 93.785 | N/A | — |
-| General numeral ADD, MUL, SUB and NEG evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | SUCCESS | 94.196 | SUCCESS | 106.128 | N/A | — |
+| General numeral ADD, MUL, SUB and NEG evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.013 | SUCCESS | 94.196 | SUCCESS | 106.128 | N/A | — |
 | Negation lowers to multiplication by `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | SUCCESS | 96.136 | SUCCESS | 115.461 | N/A | — |
 | A normalized coefficient `ALL`, with `w>1`, renders as unary NEG | — | ✓ | partial | ✓ | ACCEPT 0; 0.010 | SUCCESS | 87.731 | SUCCESS | 98.880 | N/A | — |
 | ADD/MUL flattening at the first child, both arities at least two; legacy requires `flat` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | SUCCESS | 84.959 | SUCCESS | 93.137 | N/A | — |
@@ -2938,7 +2963,7 @@ not relabeled as evidence for the corrected rule.
 | Binary AND with `ALL` removes `ALL` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | SUCCESS | 84.490 | SUCCESS | 153.777 | N/A | — |
 | Binary OR/XOR with zero removes zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | SUCCESS | 83.549 | SUCCESS | 167.962 | N/A | — |
 | Binary `x XOR ALL=~x`, either order (generated arena path) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.023 | FAILURE | 84.322 | SUCCESS | 165.927 | N/A | — |
-| Binary AND of complementary operands gives zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.022 | FAILURE | 85.458 | SUCCESS | 159.106 | N/A | — |
+| Binary AND of complementary operands gives zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.023 | FAILURE | 85.458 | SUCCESS | 159.106 | N/A | — |
 | Binary OR/XOR of complementary operands gives `ALL` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.022 | FAILURE | 86.170 | SUCCESS | 164.456 | N/A | — |
 | Unary AND/OR/XOR application reduces to its operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | SUCCESS | 85.791 | SUCCESS | 157.631 | N/A | — |
 | N-ary AND/OR duplicate removal, beyond the binary schema | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.031 | FAILURE | 77.366 | SUCCESS | 162.689 | N/A | — |
@@ -3009,7 +3034,7 @@ Certified: producer `bitwise`; plans 1/3/5/100/146/147. Independent proofs: Comm
 | `zext_0(x)=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 83.714 | SUCCESS | 168.475 | N/A | — |
 | `sext_0(x)=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 82.324 | SUCCESS | 167.623 | N/A | — |
 | Same-kind extension nodes fuse, retaining an extension node; parameter sum and result width fit `M` for Certified | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | FAILURE | 84.752 | SUCCESS | 163.667 | N/A | — |
-| `sext_a(zext_b(x))=zext_(a+b)(x)` for `b>0`, retaining an extension node | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | FAILURE | 88.123 | SUCCESS | 166.947 | N/A | — |
+| `sext_a(zext_b(x))=zext_(a+b)(x)` for `b>0`, retaining an extension node | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | FAILURE | 88.123 | SUCCESS | 166.947 | N/A | — |
 | Positive zero extension expands to a zero prefix and the operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | FAILURE | 89.192 | SUCCESS | 159.978 | N/A | — |
 | Positive sign extension expands to repeated sign-bit fill and the operand with `elim_sign_ext=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.059 | FAILURE | 90.197 | SUCCESS | 224.295 | N/A | — |
 | General numeral sign extension folding | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.076 | FAILURE | 84.963 | SUCCESS | 362.745 | N/A | — |
@@ -4481,7 +4506,7 @@ before its general empty-source case.
 | `nth_i(map(f,s),i) = select(f,nth_i(s,i))` | ✓ | — | — | — | PARTIAL 1; 0.352 | N/A | — | N/A | — | N/A | — |
 | `nth_i(mapi(f,k,s),i) = select(f,k+i,nth_i(s,i))` | ✓ | — | — | — | PARTIAL 1; 0.355 | N/A | — | N/A | — | N/A | — |
 | In-bounds numeral `nth_i` on compact ground concat/power slices its element | ✓ | — | — | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
-| `nth_i(at(s,0),0) = nth_i(s,0)` | ✓ | — | — | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
+| `nth_i(at(s,0),0) = nth_i(s,0)` | ✓ | — | — | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
 | Unsigned numeral `nth_i` reaches element in leading generic units: return element | ✓ | — | partial | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
 | Unsigned numeral `nth_i` lies beyond exact-length sequence ITE piece: skip piece | ✓ | — | — | ✓ | ACCEPT 0; 0.213 | N/A | — | N/A | — | N/A | — |
 | Unsigned numeral `nth_i` falls inside exact-length ITE piece: ITE of indexed branches | ✓ | — | — | ✓ | ACCEPT 0; 0.071 | N/A | — | N/A | — | N/A | — |
@@ -4744,7 +4769,7 @@ the explicitly implemented symmetric operand orders.
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| Empty regex concatenated with anything gives empty regex | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
+| Empty regex concatenated with anything gives empty regex | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
 | Remove epsilon-regex concat factor | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
 | Unary regex concat gives argument | ✓ | ✓ | — | — | PARTIAL 1; 0.140 | N/A | — | N/A | — | N/A | — |
 | `T(s)·T(t) = T(s++t)` | ✓ | ✓ | — | — | PARTIAL 1; 0.184 | N/A | — | N/A | — | N/A | — |
@@ -4883,8 +4908,8 @@ interfaces delegate to `seq::derive`; this is not an inventory of that engine.
 | Reverse commutes with option | ✓ | — | — | — | PARTIAL 2; 0.504 | N/A | — | N/A | — | N/A | — |
 | Reverse commutes with complement | ✓ | — | — | — | PARTIAL 1; 0.232 | N/A | — | N/A | — | N/A | — |
 | Reverse commutes with parameterized bounded/unbounded loop | ✓ | — | — | — | PARTIAL 1; 0.287 | N/A | — | N/A | — | N/A | — |
-| Double regex reverse gives original regex | ✓ | — | — | — | PARTIAL 1; 0.242 | N/A | — | N/A | — | N/A | — |
-| Reverse preserves universal/empty/range/all-character/predicate regexes | ✓ | — | — | — | PARTIAL 1; 0.172 | N/A | — | N/A | — | N/A | — |
+| Double regex reverse gives original regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.242 | N/A | — | N/A | — | N/A | — |
+| Reverse preserves universal/empty/range/all-character/predicate regexes | ✓ | partial | partial | — | PARTIAL 1; 0.172 | N/A | — | N/A | — | N/A | — |
 | Reverse of singleton literal regex gives singleton regex of reversed literal | ✓ | — | — | — | PARTIAL 1; 0.144 | N/A | — | N/A | — | N/A | — |
 | Reverse of singleton unit regex gives operand | ✓ | — | — | — | PARTIAL 1; 0.167 | N/A | — | N/A | — | N/A | — |
 | Reverse of singleton concat regex reverses singleton factors and their order | ✓ | — | — | — | PARTIAL 1; 0.214 | N/A | — | N/A | — | N/A | — |
@@ -8747,3 +8772,100 @@ to 256 nodes. All ten gains and twelve retained FP DAGs pass, with 124 controls
 and the complete 363-source production implementation closure. Current raw
 artifacts are hashed byte-exactly; the ten historical Linux DAGs/source/targets
 match after CRLF-to-LF comparison only. No producer coverage is added.
+
+### Post-Seq-19 arena integration
+
+The mandatory pull combines published Seq-19 `f376c7bd2` with arena
+`81a330c61`. Full matching replay passes **771 ACCEPT / 370 PARTIAL / four
+unsupported**, retaining **180/418** sequence ACCEPTs and all ten Seq-19
+gains. The twelve additional whole-matrix ACCEPTs are inherited
+non-sequence coverage, not another owned milestone. Neither parent's
+ACCEPTs or pending counts regress.
+
+The combined checker keeps higher-order sequences, incoming floating-point
+reflection and all independent binder engines. The complete **365-source
+production closure**, **52 fixture modules** and **2,338 compiled controls**
+pass. Before verification, all **417 production/producer closure files**
+matched staged Git bytes, including newly discovered unchanged dependencies.
+Full default-budget producer regeneration passes its **94-source closure**
+and records **117 source/generated hashes**. Eight native suites and fresh
+extraction pass; all **3,592 Linux artifact/runtime tests** pass with four
+optional skips. Existing budgets, NBE and BV isolation remain unchanged.
+
+SVG/GIF/HTML retain **156 frozen parent histories** and add one integration
+frame. Production/fixture verification takes **468.99 / 195.69 seconds**;
+producer verification takes **324.60 seconds**, excluding C extraction.
+These are phase measurements with valid warm caches, not a cold comparison.
+All **74 report/provenance checks** pass with four optional skips. The
+**117 producer / 63 replay / 365 dependency** hashes match both worktree
+and staged Git bytes. Other producer C and all headers match a validated
+parent; the combined sequence C is authoritatively regenerated. SVG/XML,
+the **157-frame GIF**, actual inline HTML JavaScript syntax and pinned
+SMT/Python-DLL/help smokes pass.
+Keep this integration local until the next qualifying sequence milestone.
+The known checker-scope priority-batch failure remains separate, not rerun
+or claimed passing. No arena push or arena4 Pages deployment is claimed.
+
+### Seq-20: primitive regex reversal
+
+Full matching replay passes **782 ACCEPT / 359 PARTIAL / four unsupported**.
+Exactly eleven owned sequence/regex rows improve against published Seq-19
+`f376c7bd2`: **r0901, r0905, r0920-r0921, r0923-r0927, r0929-r0930**.
+Sequence coverage increases **180 -> 191/418**. The twelve non-sequence gains
+in the preceding integration are inherited, not part of this milestone.
+Neither integration parent's ACCEPTs or pending counts regress.
+
+`Z3.Regex.ReverseDispatch` proves reflection from primitive reversed-word
+membership, matching Lean `Regex.L` and singleton EBA classes. It handles
+concat order, closure operators, Boolean regex operators, complement, ITE,
+double reversal and singleton-character classes, with prerequisite general
+plus/option expansions. Range reversal uses only the singleton-word property,
+not an assumed endpoint-ordering rewrite. Closed-scope, exact declaration,
+sort and 512-node guards remain intact. Twenty positive and twenty refusal
+controls compile and run through production replay. An initially reflexive
+non-regex refusal was correctly accepted by the independent Boolean engine;
+it was replaced with distinct Boolean atoms, retaining the failed receipt.
+No semantic contract, budget, NBE setting or BV isolation was weakened.
+
+The generated arena path adds **three schemas**: double reversal, reverse
+empty and reverse universal. Primitive language reversal proves their
+existing-node plans, with ID, sort identity, link, arity and parameter guards.
+The shared ABI is unchanged. Producer schemas increase **92 -> 95**;
+sequence producer matrix rows increase **46 full / 26 partial -> 47 full /
+27 partial**. The broad r0930 producer mark covers empty/universal only,
+not ranges, all-character or predicate regexes. The r0929 fixture requires
+the generated producer. Native tests include proof reconstruction, arbitrary
+sequence element sorts and opaque namesake fallback.
+
+The **20-source checker** and **39-source producer** focused closures pass.
+All **421 production/producer closure files** matched staged bytes before
+publication verification. Default-budget full regeneration verifies
+**96 sources** and records **119 producer/source hashes**. Only the sequence
+generated C changes; other producer C and all headers match a validated parent.
+Eight native suites pass, exercising **534 certified sequence applications /
+266 fallback controls**. Fresh extraction passes **1,141 cases**, with four
+unsupported. The full **367-source production closure**, **53 fixture modules**
+and **2,378 compiled controls** pass, followed by **3,632 artifact/runtime tests**.
+
+Production verification takes **511.87 seconds** in the initial run and is
+reused with identical source/checked hashes after the control-only correction.
+The final fixture phase takes **197.64 seconds**, including the **4.35-second**
+new fixture; Cherry extraction/C compilation take **31.94 / 126.09 seconds**.
+The failed full attempt takes **1,064.39 seconds**; the corrected run takes
+**533.97 seconds**. These overlap in their retained proof evidence and are not
+a controlled cold-build comparison; do not sum worker times.
+
+SVG/GIF/HTML distinguish eleven checker gains from three producer schemas,
+preserving **157 frozen histories** and external-result columns.
+Parameterized loops, literal/singleton reversal and unsupported nested
+normalization remain fallback. Although a direct reverse/plus fixture passes,
+r0922's actual native DAG still needs concat/star commutation; its remaining
+pending leaf is not counted as ACCEPT. The known checker-scope priority-batch
+failure remains separate, not rerun or claimed fixed. Publish only arena4,
+immediately integrate arena, and do not claim arena4 Pages deployment.
+
+All **74 reporting/provenance checks** pass, with four optional skips.
+The **119 producer / 64 replay / 367 dependency** hashes match worktree and
+staged Git bytes. Both-parent preservation and the **158-frame GIF**, SVG/XML,
+actual inline HTML JavaScript and checkout-pinned SMT/Python-DLL/help smokes
+pass. The artifact/runtime suite's four unsupported-input skips are retained.
