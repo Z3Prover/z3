@@ -74,6 +74,25 @@ let real_ext (#u:TR.uninterpreted) (v w:TR.tvalue u sch real_s)
   TR.lemma_make_scalar #u #sigma real_s v;
   TR.lemma_make_scalar #u #sigma real_s w
 
+let root_sequence_length (u:TR.uninterpreted) (i:model u)
+    (element:sort) (xs:list (TR.carrier u element))
+  : Lemma (let s = SortApp SeqSymbol [element] in
+           let x = TR.make #u #sigma s xs in
+           int_v (i.application (Z3.Ast.Operators.length_decl element) [x]) == L.length xs) =
+  let s = SortApp SeqSymbol [element] in
+  let x = TR.make #u #sigma s xs in
+  assert_norm (TR.classify sigma (Z3.Ast.Operators.length_decl element) == TR.SeqLength);
+  TR.law_sequence_length i element (Z3.Ast.Operators.length_decl element) x
+
+let standard_sequence_length (u:TR.uninterpreted) (uf:TR.symbols u sch)
+    (element:sort) (xs:list (TR.carrier u element))
+  : Lemma (let s = SortApp SeqSymbol [element] in
+           let x = TR.make #u #sigma s xs in
+           int_v ((TR.standard u sch uf).application
+             (Z3.Ast.Operators.length_decl element) [x]) == L.length xs) =
+  TR.lemma_standard_root u sch uf;
+  root_sequence_length u (TR.standard u sch uf) element xs
+
 (* --- Production terms ---------------------------------------------------- *)
 
 let inum (n:int) : expr = App (TR.int_numeral n) []

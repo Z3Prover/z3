@@ -22,6 +22,7 @@ type operator =
   | BvudivI | BvuremI | BvsdivI | BvsremI | BvsmodI
   | Divisible
   | Abs
+  | SequenceLength
 
 type sort_view =
   | Base of string
@@ -182,6 +183,7 @@ let operator = function
   | Z3enums.OP_DIV -> Div | Z3enums.OP_IDIV -> IDiv | Z3enums.OP_MOD -> Mod
   | Z3enums.OP_REM -> Rem
   | Z3enums.OP_ABS -> Abs
+  | Z3enums.OP_SEQ_LENGTH -> SequenceLength
   | Z3enums.OP_LE -> Le | Z3enums.OP_LT -> Lt
   | Z3enums.OP_GE -> Ge | Z3enums.OP_GT -> Gt | Z3enums.OP_TO_REAL -> ToReal
   | Z3enums.OP_TO_INT -> ToInt | Z3enums.OP_IS_INT -> IsInt
@@ -368,7 +370,8 @@ let view_expression a =
              | "bvumulo" -> Bvumulo | "bvsmulo" -> Bvsmulo
              | _ -> Opaque)
         | kind -> operator kind in
-      let op = if (op = ToInt || op = IsInt || op = Abs) && Z3native.get_decl_num_parameters c d <> 0
+      let op = if (op = ToInt || op = IsInt || op = Abs || op = SequenceLength) &&
+                  Z3native.get_decl_num_parameters c d <> 0
                then Opaque else op in
       let numeral = if op = Rational || op = BvNumeral || op = FfNum
                     then Some (rational (Z3native.get_numeral_string c a))
