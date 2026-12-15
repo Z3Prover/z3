@@ -7,7 +7,7 @@ simplify
 arena-simplify
 (goals
 (goal
-  (= (+ (ite p (+ x y) (+ x z)) (* (- 1) r)) 0)
+  (ite p (= (+ x y (* (- 1) r)) 0) (= (+ x z (* (- 1) r)) 0))
   :precision precise :depth 1)
 )
 extra: push_ite_arith enabled, simplify
