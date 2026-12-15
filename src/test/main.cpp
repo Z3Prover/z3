@@ -171,6 +171,7 @@
     X(ff_solver) \
     X(ff_euf) \
     X(ff_native_proof) \
+    X(ff_unsat_cores) \
     X(finite_field) \
     X(flatten_clauses) \
     X(polynomial) \

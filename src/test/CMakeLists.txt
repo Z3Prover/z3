@@ -132,6 +132,7 @@ add_executable(test-z3
   ff_solver.cpp
   ff_euf.cpp
   ff_native_proof.cpp
+  ff_unsat_cores.cpp
   finite_field.cpp
   polynomial.cpp
   polynomial_factorization.cpp
