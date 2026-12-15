@@ -1648,6 +1648,9 @@ fn run (index:I.t)
       } else if (I.v index >= 9440 && I.v index < 9472) {
         let a, b = A.modular_inverse_pair (I.v index - 9440);
         ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 17000 && I.v index < 17032) {
+        let a, b = A.length_pair (I.v index - 17000);
+        ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
         let a = code % 256;
