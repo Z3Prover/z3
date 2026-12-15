@@ -5,6 +5,64 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 two-index Array producers: 2026-12-15 (baseline 39ab8ba8f)
+
+Ten genuine producer decline-to-PASS signatures, rows **549, 550, 552,
+555, 557-560, 562 and 563**, pass against the same frozen-binary inputs.
+Seven new partial producer marks and three broadened partial rows do not
+change **853 ACCEPT / 288 PARTIAL / 4 unsupported**. Preserve all 1,145
+case dictionaries, eleven scoped receipts and the 195-frame historical
+prefix; append producer-only frame 196. Evidence is under
+`build/arena-producer-array-tuples`.
+
+| Phase | Wall seconds | Scope/result |
+|---|---:|---|
+| Wiring-only baseline native build | 37.042 | Frozen old producer; all final ten decline |
+| Generation attempt 1 | 140.552 | Three proofs pass; wrapper then fails on missing helper `check` argument; no outputs published |
+| First verifier source walls | 15.51 / 60.64 / 51.65 | Interface / implementation / tests, serial total about 127.8; first enlarged-source pass |
+| Generation attempt 2 | 84.717 | Genuine Array C/header/provenance publication, four-worker private Linux directory |
+| Complete successful verifier | 54.140 | All three sources; no omitted implementation or test root |
+| Scheduler's measured verification interval | 53.690 | Implementation/tests overlap after the valid cached interface; no separate module walls captured |
+| Other generation work | 30.577 | Staging, discovery, extraction and provenance; disjoint from verifier wall |
+| Native build attempt 1 | 16.015 | Fails on a test variable shadowing the C++ `sort` type; retained log |
+| Native build attempt 2 | 16.251 | Passes after variable fix |
+| Native build attempt 3 | 16.201 | Final exact sources after removing unused equality-routing additions |
+| Final two native suites | 17.720 | `arena_certified_expansion`, `arena_rewriter`, two workers |
+| Generator unit tests | 2.096 | All 28 pass |
+| Explicit-order frozen/current extraction | 1.482 | Ten declines, ten certified passes, twenty ordinary before/after passes |
+| Final changed-native extraction | 0.789 | Ten certified passes; ten ordinary artifact sets unchanged |
+| Single visual render | 29.034 | Exact 196-frame prefix-preserving GIF/SVG/HTML |
+
+```mermaid
+pie title Successful scoped Array generation wall seconds
+    "Complete dependency-DAG verification" : 54.140
+    "Staging, discovery, extraction and provenance" : 30.577
+```
+
+Array-only generation now uses the existing byte-exact native Linux mirror
+and complete dependency-DAG scheduler, rather than a mounted-source serial
+loop. The first attempt verified successfully but failed afterward in the
+session caller; its source walls are not a successful publication or a
+strict controlled speedup benchmark. The second run also has changed proof
+decomposition and a warm, source-checked cache. Do not extrapolate its time
+to cold builds or add overlapping module walls.
+
+Split read/store cases and positive/link/shape/policy/nested controls instead
+of large normalization conjunctions. Keep limits unchanged. Actual query
+walls include distinct-point 0.072s, read 7.664s, store 4.872s, equality
+10.310s, order 3.119s, shadow 2.867s; controls 0.890/0.195/0.218/8.132/2.560s.
+The preexisting Boolean-shape obligation is still the largest at 21.295s:
+future work should isolate per-rule shape facts, not increase fuel or limits.
+
+Native structural store ordering is declaration-ID order, not numerical
+literal order. The first nine-PASS/one-decline extraction is retained.
+An explicit declaration-order fixture then gives ten real old declines,
+ten new passes and byte-identical ordinary native output on exactly the
+same inputs. Remove unused new harness branches before final validation.
+No native excluded engine, production kernel or proof transport changes
+are involved, so no unrelated 402-source replay, full matrix, bindings,
+CLI/help or solver smoke campaign is warranted.
+
 ## Arena1 retained algebra/closure integration: 2026-12-15 (0b8debde1)
 
 Published source **e1a3135d7** is independently verified through bench

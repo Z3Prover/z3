@@ -24,7 +24,7 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     auto view = [&](node_id id) {
         Z3_Arena_Array_Rewriter_node n{};
         n.id = n.arg0 = n.arg1 = n.arg2 = n.last = node_id::null_index;
-        n.kind = n.domain_kind = n.range_kind = 3;
+        n.kind = n.domain_kind = n.domain2_kind = n.range_kind = 3;
         if (id.index == node_id::null_index) return n;
         id = b.a.find(id);
         n.id = id.index;
@@ -37,6 +37,11 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
             auto* range = get_array_range(sort);
             n.domain = domain->get_id();
             n.domain_kind = b.m.is_bool(domain) ? 0 : b.arith.is_int(domain) ? 1 : 3;
+            if (n.dims > 1) {
+                auto* second = get_array_domain(sort, 1);
+                n.domain2 = second->get_id();
+                n.domain2_kind = b.m.is_bool(second) ? 0 : b.arith.is_int(second) ? 1 : 3;
+            }
             n.range = range->get_id();
             n.range_kind = b.m.is_bool(range) ? 0 : 3;
         }
@@ -102,13 +107,17 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     p.v = view(equality || !p.source.arity ? node_id{} : child(p.source, p.source.arity - 1));
     p.base = view(child(p.a, 0));
     p.si = view(child(p.a, 1));
-    p.sv = view(child(p.a, 2));
+    p.sv = view(child(p.a, p.a.arity ? p.a.arity - 1 : node_id::null_index));
     p.other0 = view(child(equality ? p.i : p.v, 0));
     p.other1 = view(child(p.v, 1));
     auto deep = p.source.op == 4 && p.source.arity == 2 ? p.other0 : p.base;
     p.deep0 = view(child(deep, 0));
     p.deep1 = view(child(deep, 1));
-    p.deep2 = view(child(deep, 2));
+    p.deep2 = view(child(deep, deep.arity ? deep.arity - 1 : node_id::null_index));
+    p.j = view(equality ? node_id{} : child(p.source, 2));
+    p.sj = view(child(p.a, 2));
+    p.oj = view(child(p.v, 2));
+    p.dj = view(child(deep, 2));
     if (equality) {
         p.source.op = 6;
         p.source.kind = 0;
@@ -127,11 +136,22 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     p.index_before = p.sort_store && p.source.op == 2 && p.a.op == 2 &&
         p.i.id != node_id::null_index && p.si.id != node_id::null_index &&
         p.i.arity == 0 && p.si.arity == 0 &&
-        b.compare({p.i.id}, {p.si.id}) < 0;
+        (p.source.dims == 1 ||
+         (p.j.id != node_id::null_index && p.sj.id != node_id::null_index &&
+          p.j.arity == 0 && p.sj.arity == 0)) &&
+        (b.compare({p.i.id}, {p.si.id}) < 0 ||
+         (p.source.dims == 2 && p.i.id == p.si.id &&
+          b.compare({p.j.id}, {p.sj.id}) < 0));
     auto code = Z3_Arena_Array_Rewriter_classify(p);
-    auto select = [&](node_id array, node_id index) { return b.mk(get_family_id(), OP_SELECT, {array, index}); };
-    auto store = [&](node_id array, node_id index, node_id value) {
-        return b.mk(get_family_id(), OP_STORE, {array, index, value});
+    auto select = [&](node_id array, node_id first, node_id second) {
+        return get_array_arity(b.a.get_sort(array)) == 1 ?
+            b.mk(get_family_id(), OP_SELECT, {array, first}) :
+            b.mk(get_family_id(), OP_SELECT, {array, first, second});
+    };
+    auto store = [&](node_id array, node_id first, node_id second, node_id value) {
+        return get_array_arity(b.a.get_sort(array)) == 1 ?
+            b.mk(get_family_id(), OP_STORE, {array, first, value}) :
+            b.mk(get_family_id(), OP_STORE, {array, first, second, value});
     };
     auto boolean_map = [&](decl_kind op, std::initializer_list<node_id> args) {
         ptr_buffer<sort, 2> domain;
@@ -142,24 +162,29 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
         return b.mk(get_family_id(), OP_ARRAY_MAP, args, 1, &function);
     };
     node_id a{p.a.id}, i{p.i.id}, v{p.v.id}, base{p.base.id}, si{p.si.id}, sv{p.sv.id};
+    node_id j{p.j.id}, sj{p.sj.id};
     switch (code) {
     case 0: return BR_FAILED;
     case 1: result = sv; break;
-    case 2: result = select(base, i); break;
+    case 2: result = select(base, i, j); break;
     case 3: {
         auto condition = b.mk_basic(OP_EQ, {si, i});
-        auto fallback = select(base, i);
+        if (p.a.dims == 2) {
+            auto second = b.mk_basic(OP_EQ, {sj, j});
+            condition = b.mk_basic(OP_AND, {condition, second});
+        }
+        auto fallback = select(base, i, j);
         result = b.mk_basic(OP_ITE, {condition, sv, fallback});
         break;
     }
     case 4: result = base; break;
     case 5: {
-        auto yes = select(si, i);
-        auto no = select(sv, i);
+        auto yes = select(si, i, j);
+        auto no = select(sv, i, j);
         result = b.mk_basic(OP_ITE, {base, yes, no});
         break;
     }
-    case 6: result = store(base, i, v); break;
+    case 6: result = store(base, i, j, v); break;
     case 7: case 8: case 12: result = a; break;
     case 9: {
         auto* f = arrays.get_map_func_decl(b.a.get_decl(lhs));
@@ -170,12 +195,12 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     }
     case 10: result = b.mk_basic(OP_EQ, {base, {p.other0.id}}); break;
     case 11: {
-        auto selected = select(base, si);
+        auto selected = select(base, si, sj);
         result = b.mk_basic(OP_EQ, {selected, sv});
         break;
     }
     case 13: {
-        auto selected = select(base, i);
+        auto selected = select(base, i, j);
         auto* f = arrays.get_map_func_decl(b.a.get_decl(a));
         result = b.mk_app(f, {selected});
         break;
@@ -186,13 +211,13 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
         break;
     }
     case 15: {
-        auto inner = store(base, i, v);
-        result = store(inner, si, sv);
+        auto inner = store(base, i, j, v);
+        result = store(inner, si, sj, sv);
         break;
     }
     case 16: {
-        auto inner = store({p.deep0.id}, si, sv);
-        result = store(inner, i, v);
+        auto inner = store({p.deep0.id}, si, sj, sv);
+        result = store(inner, i, j, v);
         break;
     }
     case 17: result = base; break;

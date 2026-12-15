@@ -9,6 +9,31 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+The next producer milestone adds ten genuine two-index Array signatures:
+**549, 550, 552, 555, 557-560, 562 and 563**. All decline the frozen
+pre-change producer and pass the new producer; all ten ordinary native
+artifact sets remain byte-identical. Seven previously unmarked rows become
+partial; three existing partial rows broaden. This is not ten new matrix
+marks or any new ACCEPTs. Both affected native suites and 28 generator
+regressions pass, along with the complete three-source Array proof closure.
+
+The private packet checks both Bool/Int coordinates, typed links, values,
+declarations and options. Other dimensions/index sorts retain fallback.
+Array-only generation now mirrors exact source bytes to native Linux storage
+and uses the existing dependency-DAG scheduler. Read/store and refusal goals
+are split into small lemmas, without increasing resource limits.
+The new genuine 142-file producer receipt retains its exact parent provenance.
+Preserve all 402 production proof sources, 1,145 measured case dictionaries,
+eleven scoped receipts and 195 previous frames; append producer-only frame 196.
+Counts remain **853 ACCEPT / 288 PARTIAL / 4 unsupported**.
+
+Publish only to `origin/arena1`, dispatch the pinned bench update, verify exact
+CoZ3/Pages/assets, then actually pull `origin arena` and validate its intersecting
+cone before advancing to **acceptance**. Do not rerun unrelated production
+replay, full matrix, bindings or solver smoke tests for this producer-only cone.
+
+### Previous published acceptance milestone and retained integration
+
 The ten native regex-algebra ACCEPT0s are published at **e1a3135d7**:
 **832, 834, 835, 838-841, 849, 888 and 900**. Bench **49564570006**,
 CoZ3 **8a9881dfa70e** and Pages **49564688141** are successful; all three

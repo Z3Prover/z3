@@ -151,7 +151,7 @@ def build(args):
     match = re.search(r"Z3 version (\d+\.\d+\.\d+)", version)
     if not match:
         raise RuntimeError(f"Cannot determine SMT backend version: {version}")
-    parallel = scope in ("all", "FiniteSet", "FloatingPoint", "Basic")
+    parallel = scope in ("all", "FiniteSet", "FloatingPoint", "Basic", "Array")
     directory = (stage_sources(ROOT / "fstar", output / "sources") if parallel else ROOT / "fstar")
     common = [fstar, "--message_format", "human", "--warn_error", "@1..999",
               "--cache_dir", cache, "--include", cache, *checker_scope.include_arguments(directory),

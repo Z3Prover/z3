@@ -187,6 +187,20 @@ complete metadata as the retention parent; repeated generation of the same
 scope keeps that parent stable. Never claim a restricted array signature as
 full row coverage, or loosen sort/link/option guards to match a fixture.
 
+Array generation now uses the same byte-exact native Linux source mirror,
+complete dependency closure and `--jobs` scheduler as finite sets. Split closed
+positive, link, shape, policy and nested refusal goals instead of grouping large
+normalization conjunctions. A-3 adds exactly two Bool/Int coordinates; preserve
+both domain/index links, the actual last store value and the private-store,
+expansion and sorting guards. Three-dimensional/non-Bool-or-Int indexed scalar
+rules still decline. Store order is declaration-ID structural order, not numeric
+literal order: create fixture numerals in an explicit order and preserve the
+same input in frozen-binary before/after comparisons.
+
+Byte preflight accepts raw bytes already equal to staged bytes, including
+deliberately retained CRLF files. Only otherwise compare a CRLF-to-LF view
+before normalizing a new input. Do not blanket-normalize retained attestations.
+
 A-2 extends that private Array ABI with unary read/map/as-array, literal store
 ordering, one intervening shadowed store and binary Boolean map/set laws.
 These remain partial Bool/Int-index signatures. Preserve `sort_store` and the

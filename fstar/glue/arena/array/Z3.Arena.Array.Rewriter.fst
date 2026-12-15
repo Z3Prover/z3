@@ -7,16 +7,26 @@ module U = FStar.UInt32
 let lemma_distinct (n m:node) (ix:U.t -> GTot index)
   : Lemma (requires distinct_index n m /\ literal n ix /\ literal m ix)
           (ensures ix n.id <> ix m.id) = ()
+let lemma_distinct_point (a i j si sj:node) (ix:U.t -> GTot index) =
+  if distinct_index i si then lemma_distinct i si ix
+  else lemma_distinct j sj ix
 let lemma_read (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
                (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool)
   : Lemma (requires applicable p r /\ U.gte r 1ul /\ U.lte r 5ul /\ faithful p av value ix condition)
-          (ensures av p.a.id (ix p.i.id) == read_target p r av value ix condition) =
-  if r = 2ul then lemma_distinct p.i p.si ix else ()
+          (ensures av p.a.id (point p.a ix p.i p.j) == read_target p r av value ix condition) =
+  if r = 1ul then ()
+  else if r = 2ul then lemma_distinct_point p.a p.i p.j p.si p.sj ix
+  else if r = 3ul then ()
+  else if r = 4ul then ()
+  else ()
 let lemma_store (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
                 (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool) (j:index)
   : Lemma (requires applicable p r /\ U.gte r 6ul /\ U.lte r 8ul /\ faithful p av value ix condition)
-          (ensures update (av p.a.id) (ix p.i.id) (value p.v.id) j == store_target p r av value ix j) =
-  if j = ix p.i.id then () else ()
+          (ensures update (av p.a.id) (point p.source ix p.i p.j) (value p.v.id) j == store_target p r av value ix j) =
+  if r = 6ul then
+    (if j = point p.source ix p.i p.j then () else ())
+  else if r = 7ul then ()
+  else ()
 let lemma_map (#b:Type0) (#c:Type0) (p:request) (av:U.t -> index -> GTot b)
               (value:U.t -> GTot b) (f:U.t -> b -> GTot c) (j:index)
   : Lemma (requires applicable p 9ul /\ (forall k. av p.a.id k == value p.base.id))
@@ -34,10 +44,10 @@ let lemma_equality (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
   : Lemma (requires applicable p r /\ (r = 10ul \/ r = 11ul) /\ faithful p av value ix condition)
           (ensures (forall j. av p.a.id j == av p.i.id j) <==>
             (if r = 10ul then value p.base.id == value p.other0.id
-             else av p.base.id (ix p.si.id) == value p.sv.id)) =
+             else av p.base.id (point p.a ix p.si p.sj) == value p.sv.id)) =
   if r = 10ul then
     lemma_equal_constants (av p.a.id) (av p.i.id) (value p.base.id) (value p.other0.id)
-  else lemma_equal_store (av p.a.id) (av p.base.id) (ix p.si.id) (value p.sv.id)
+  else lemma_equal_store (av p.a.id) (av p.base.id) (point p.a ix p.si p.sj) (value p.sv.id)
 let lemma_constant_read (#i:Type0) (#b:Type0) (point:i) (value:b)
   : Lemma ((fun (_:i) -> value) point == value) = ()
 let lemma_constant_equality (#i:Type0) (#b:Type0) (witness:i) (x y:b)
@@ -50,10 +60,10 @@ let lemma_unary_set (p:request) (value:bool)
 let lemma_select_map #b #c p base mapped f point = ()
 let lemma_select_as_array #b p array f point = ()
 let lemma_store_order #b p base ix value j =
-  lemma_distinct p.i p.si ix;
-  if j = ix p.i.id then () else if j = ix p.si.id then () else ()
+  lemma_distinct_point p.source p.i p.j p.si p.sj ix;
+  if j = point p.source ix p.i p.j then () else if j = point p.source ix p.si p.sj then () else ()
 let lemma_nonconsecutive_store #b p base ix value j =
-  if j = ix p.i.id then () else if j = ix p.si.id then () else ()
+  if j = point p.source ix p.i p.j then () else if j = point p.source ix p.si p.sj then () else ()
 let lemma_point_not (n:node) (av:U.t -> index -> GTot bool) (j:index)
   : Lemma (requires boolean_meaning n av /\ n.op = 4ul /\ n.function_op = 1ul)
           (ensures av n.id j == not (av n.arg0 j)) = ()

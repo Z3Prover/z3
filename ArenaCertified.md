@@ -1,3 +1,33 @@
+## Arena1 two-index Array producers: 2026-12-15
+
+Ten new bounded producer signatures cover **549, 550, 552, 555,
+557-560, 562 and 563**: same/different/symbolic read-over-store,
+unary read/map, conditional read, same-point overwrite, read-back store,
+lexicographic structural store ordering and nonconsecutive shadowing.
+Every exact fixture declines the frozen pre-change producer and passes
+the new certified producer; all ten ordinary native artifact sets are
+byte-identical. Seven new partial matrix marks and three broadened partial
+rows are not ten full-schema certifications or new replay ACCEPTs.
+
+The private Array ABI authenticates both Bool/Int coordinates and domains,
+arity, declarations, array/index/value links, and all policy flags.
+Pair-index semantic lemmas lift the existing primitive read/update model,
+not assumed rewrite equations. Non-Bool/Int coordinate sorts and three
+dimensions retain indexed scalar fallback; existing one-index and broader
+constant-array signatures remain. Store order uses the arena's structural
+comparison, not assumed numeric order. After detecting that distinction,
+the same explicitly ordered fixture was checked against both frozen and
+current binaries; the failed attempt remains recorded.
+
+The complete three-source Array closure verifies with unchanged limits.
+Actual scoped generation publishes the genuine C/header and 142-file
+producer receipt, retaining original provenance outside its scope.
+Both affected native suites pass in proof-on/off modes, with proof checking
+and semantic discharge; all 28 generator tests pass. No production replay
+kernel changes: preserve all 402 kernel sources, all 1,145 exact measured
+dictionaries, eleven scoped receipts and 195 exact historical frames.
+Producer-only frame 196 keeps **853 ACCEPT / 288 PARTIAL / 4 unsupported**.
+
 ## Arena1 retained regex-algebra/closure integration: 2026-12-15 (0b8debde1)
 
 The ten native regex-algebra ACCEPT0s are published at `e1a3135d7`.
@@ -2700,6 +2730,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | regex-language-algebra | 254 | 0 | 0 | 5 | 845 | 8 | 8 | 135 (+0/-0) | 261 (+0/-2) | 1 (+0/-0) | 152 (+10/-0) |
 | Four-branch integration 9c7dfade9 | 254 | 0 | 0 | 5 | 845 | 8 | 8 | 135 (+0/-0) | 263 (+2/-0) | 1 (+0/-0) | 152 (+0/-0) |
 | arena1-retained-union-regex-algebra-0b8debde1 | 254 | 0 | 0 | 5 | 853 | 8 | 0 | 135 (+0/-0) | 263 (+0/-0) | 1 (+0/-0) | 152 (+0/-0) |
+| array-typed-two-index-producers | 254 | 0 | 0 | 5 | 853 | 0 | 0 | 135 (+0/-0) | 263 (+0/-0) | 1 (+0/-0) | 159 (+7/-0) |
 
 ###### Arithmetic certification by round
 
@@ -2902,8 +2933,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | regex-language-algebra | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration 9c7dfade9 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | arena1-retained-union-regex-algebra-0b8debde1 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-typed-two-index-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Retain incoming regex-closure work, exact published native algebra/character cases, eleven scoped receipts, complete parent histories and intact verified 142-file producer receipt. Two overlapping ACCEPT rows are counted once. No incoming gain is a new local milestone.
+**Latest round:** Ten genuine certified producer decline-to-PASS signatures: 549,550,552,555,557-560,562,563. Two Bool/Int coordinates; typed links and option/refusal guards retained. Seven new partial marks and three broadened partial rows, not ten new matrix marks or ACCEPTs. Complete three-source Array closure verified and genuine private C/header regenerated; all 142 producer identities match, retained provenance preserved. Ten ordinary native artifact sets unchanged. All 1145 measured case dictionaries, eleven scoped receipts and 195 previous frames remain exact. Array verification uses byte-exact private Linux staging and dependency-DAG parallelism.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -4144,21 +4176,21 @@ measurements for the five newly supported arena subsets.
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| `select(store(a,i,v),i) = v`, including multidimensional indices | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | SUCCESS | 2445.311 |
-| `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — | SUCCESS | 2446.670 |
+| `select(store(a,i,v),i) = v`, including multidimensional indices | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | SUCCESS | 2445.311 |
+| `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — | SUCCESS | 2446.670 |
 | Skip a chain of stores at distinct indices | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.073 | N/A | — | N/A | — | SUCCESS | 2462.394 |
-| Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.089 | N/A | — | N/A | — | SUCCESS | 2785.882 |
+| Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.089 | N/A | — | N/A | — | SUCCESS | 2785.882 |
 | Expand select/store when indices are arbitrary model values / shared-array heuristics | ✓ | — | — | ✓ | ACCEPT 0; 0.052 | N/A | — | N/A | — | SUCCESS | 2461.930 |
 | `select(const(v),i) = v` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | SUCCESS | 2483.879 |
 | `select(map(f,as),i) = f(select(as,i))` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.067 | N/A | — | N/A | — | SUCCESS | 2474.572 |
 | `select(as-array(f),is) = f(is)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
-| Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.154 | N/A | — | N/A | — | SUCCESS | 2743.294 |
-| `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | SUCCESS | 2479.839 |
+| Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.154 | N/A | — | N/A | — | SUCCESS | 2743.294 |
+| `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | SUCCESS | 2479.839 |
 | Reorder stores at distinct indices (`sort_store`) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | FAILURE | 2523.786 |
 | Squash a shadowed store through intervening distinct stores (bounded legacy search) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.038 | N/A | — | N/A | — | FAILURE | 2527.103 |
 | `store(const(v),i,v) = const(v)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | SUCCESS | 2810.701 |
-| `store(a,i,select(a,i)) = a` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | SUCCESS | 2494.366 |
-| `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — | SUCCESS | 2582.506 |
+| `store(a,i,select(a,i)) = a` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | SUCCESS | 2494.366 |
+| `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — | SUCCESS | 2582.506 |
 | Map over stores at shared indices, allowing constant-array arguments | ✓ | — | — | ✓ | ACCEPT 0; 0.084 | N/A | — | N/A | — | SUCCESS | 2608.898 |
 | Map over lambdas/constant arrays becomes a lambda | ✓ | — | — | ✓ | ACCEPT 0; 0.072 | N/A | — | N/A | — | N/A | — |
 | Double pointwise Boolean complement cancels | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | SUCCESS | 2762.942 |

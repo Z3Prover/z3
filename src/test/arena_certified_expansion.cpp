@@ -7,6 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_arith_rewriter.h"
 #include "ast/arena/certified_bv_rewriter.h"
 #include "ast/arena/certified_seq_rewriter.h"
+#include "ast/arena/certified_array_rewriter.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/arena/rewrite_arena_bridge.h"
@@ -36,6 +37,7 @@ void tst_arena_certified_expansion() {
         arena::certified_arith_rewriter arithmetic(builder, params);
         arena::certified_bv_rewriter bitvectors(builder, params);
         arena::certified_seq_rewriter sequences(builder, params);
+        arena::certified_array_rewriter array_plugin(builder, params);
         auto check = [&](arena::certified_rewriter_plugin& plugin, expr* source, expr* expected) {
             expr_ref before(source, m), after(expected, m);
             auto mark = a.mark();
@@ -441,6 +443,92 @@ void tst_arena_certified_expansion() {
         }
         seq_util seq(m);
         array_util arrays(m);
+        {
+            sort_ref array_sort(arrays.mk_array_sort(arith.mk_int(), arith.mk_int(), arith.mk_int()), m);
+            expr_ref base(m.mk_const(symbol("tuple_array"), array_sort), m);
+            expr_ref other(m.mk_const(symbol("tuple_other"), array_sort), m);
+            expr_ref x(m.mk_const(symbol("tuple_x"), arith.mk_int()), m);
+            expr_ref y(m.mk_const(symbol("tuple_y"), arith.mk_int()), m);
+            expr_ref z(m.mk_const(symbol("tuple_z"), arith.mk_int()), m);
+            expr_ref zero(arith.mk_int(0), m), one(arith.mk_int(1), m), two(arith.mk_int(2), m);
+            auto select = [&](expr* array, expr* first, expr* second) {
+                expr* args[] = {array, first, second};
+                return expr_ref(arrays.mk_select(3, args), m);
+            };
+            auto store = [&](expr* array, expr* first, expr* second, expr* value) {
+                expr* args[] = {array, first, second, value};
+                return expr_ref(arrays.mk_store(4, args), m);
+            };
+            expr_ref saved = store(base, zero, one, x);
+            check(array_plugin, select(saved, zero, one), x);
+            expr_ref missed = select(base, zero, two);
+            check(array_plugin, select(saved, zero, two), missed);
+            expr_ref symbolic = store(base, x, y, z), fallback = select(base, zero, one);
+            expr_ref first(m.mk_eq(x, zero), m), second(m.mk_eq(y, one), m);
+            expr_ref guard(m.mk_and(first, second), m), expected(m.mk_ite(guard, z, fallback), m);
+            params_ref blast;
+            blast.set_bool("blast_select_store", true);
+            array_plugin.updt_params(blast);
+            check(array_plugin, select(symbolic, zero, one), expected);
+            blast.set_bool("arena_private_store", true);
+            array_plugin.updt_params(blast);
+            check(array_plugin, select(symbolic, zero, one), nullptr);
+            array_plugin.updt_params(params);
+            expr_ref changed = store(base, zero, one, y);
+            check(array_plugin, store(saved, zero, one, y), changed);
+            expr_ref read_back = select(base, x, y);
+            check(array_plugin, store(base, x, y, read_back), base);
+            expr_ref not_back = select(base, x, z);
+            check(array_plugin, store(base, x, y, not_back), nullptr);
+            expr_ref constant(arrays.mk_const_array(array_sort, x), m);
+            func_decl_ref function(m.mk_func_decl(symbol("tuple_map"), arith.mk_int(), arith.mk_int()), m);
+            parameter mapping(function.get());
+            expr* map_arg[] = {base};
+            expr_ref mapped(m.mk_app(arrays.get_family_id(), OP_ARRAY_MAP, 1, &mapping, 1, map_arg), m);
+            expr_ref application(m.mk_app(function, read_back.get()), m);
+            check(array_plugin, select(mapped, x, y), application);
+            map_arg[0] = constant;
+            mapped = m.mk_app(arrays.get_family_id(), OP_ARRAY_MAP, 1, &mapping, 1, map_arg);
+            expr_ref value(m.mk_app(function, x.get()), m);
+            expr_ref mapped_constant(arrays.mk_const_array(array_sort, value), m);
+            check(array_plugin, mapped, mapped_constant);
+            expr_ref choice(m.mk_ite(p, base, other), m);
+            expr_ref yes = select(base, x, y), no = select(other, x, y);
+            expr_ref selected(m.mk_ite(p, yes, no), m);
+            params_ref expand;
+            expand.set_bool("expand_select_ite", true);
+            array_plugin.updt_params(expand);
+            check(array_plugin, select(choice, x, y), selected);
+            expand.set_bool("expand_select_ite", false);
+            array_plugin.updt_params(expand);
+            check(array_plugin, select(choice, x, y), nullptr);
+            params_ref ordered;
+            ordered.set_bool("sort_store", true);
+            array_plugin.updt_params(ordered);
+            expr_ref ordered_base = store(base, zero, one, y);
+            expr_ref ordered_expected = store(ordered_base, zero, two, x);
+            expr_ref ordered_saved = store(base, zero, two, x);
+            check(array_plugin, store(ordered_saved, zero, one, y), ordered_expected);
+            array_plugin.updt_params(params);
+            check(array_plugin, store(ordered_saved, zero, one, y), nullptr);
+            expr_ref middle = store(saved, zero, two, y);
+            expr_ref shadow_base = store(base, zero, two, y);
+            expr_ref shadow_expected = store(shadow_base, zero, one, z);
+            check(array_plugin, store(middle, zero, one, z), shadow_expected);
+            sort_ref unsupported(arrays.mk_array_sort(arith.mk_int(), arith.mk_real(), arith.mk_int()), m);
+            expr_ref real_base(m.mk_const(symbol("tuple_real"), unsupported), m);
+            expr_ref real_index(m.mk_const(symbol("tuple_real_index"), arith.mk_real()), m);
+            expr* unsupported_args[] = {real_base, zero, real_index, x};
+            expr_ref unsupported_store(arrays.mk_store(4, unsupported_args), m);
+            check(array_plugin, select(unsupported_store, zero, real_index), nullptr);
+            sort* domains[] = {arith.mk_int(), arith.mk_int(), arith.mk_int()};
+            sort_ref three(arrays.mk_array_sort(3, domains, arith.mk_int()), m);
+            expr_ref three_base(m.mk_const(symbol("tuple_three"), three), m);
+            expr* store3[] = {three_base, zero, one, two, x};
+            expr_ref saved3(arrays.mk_store(5, store3), m);
+            expr* select3[] = {saved3, zero, one, two};
+            check(array_plugin, arrays.mk_select(4, select3), nullptr);
+        }
         for (sort* s : {seq.str.mk_string_sort(), seq.str.mk_seq(arith.mk_int())}) {
             expr_ref x(m.mk_const(symbol("certified_seq_x"), s), m);
             expr_ref y(m.mk_const(symbol("certified_seq_y"), s), m);

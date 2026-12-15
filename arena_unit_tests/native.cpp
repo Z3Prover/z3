@@ -8,6 +8,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_seq_rewriter.h"
 #include "ast/arena/certified_finite_set_rewriter.h"
 #include "ast/arena/certified_fpa_rewriter.h"
+#include "ast/arena/certified_array_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/array_decl_plugin.h"
@@ -1548,6 +1549,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 arena::certified_seq_rewriter sequences(builder, params);
                 arena::certified_finite_set_rewriter finite_sets(builder, params);
                 arena::certified_fpa_rewriter floating_point(builder, params);
+                arena::certified_array_rewriter arrays(builder, params);
                 auto id = bridge.import_expr(source);
                 auto family = to_app(source)->get_family_id();
                 arena::certified_rewriter_plugin* plugin = nullptr;
@@ -1562,6 +1564,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                     (fpa_util(m).is_float(to_app(source)->get_arg(0)->get_sort()) ||
                      fpa_util(m).is_rm(to_app(source)->get_arg(0)->get_sort()));
                 if (family == floating_point.get_family_id() || floating_point_equality) plugin = &floating_point;
+                if (family == arrays.get_family_id()) plugin = &arrays;
                 if (!plugin) throw std::runtime_error("no certified producer for fixture family");
                 arena::node_id target;
                 symbol label;
