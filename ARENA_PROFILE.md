@@ -5,6 +5,68 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Bounded direct odd-power sign milestone: 2026-12-15
+
+Base: verified merge `d0556b41f`. Normal-proof snapshot:
+`/home/nbjorner/z3-arith-a462/source-power-sign-v1`. Receipt:
+`build\arena_power_sign_publish_v2\results.json` (namespace-correct replay);
+the initial successful replay remains in `build\arena_power_sign_publish`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Normal arithmetic dispatcher closure, 64 sources, four workers | 22.14 | `build\arena_power_sign_math_v1.log` |
+| New scalar sign / typed comparison / sign-leaf proofs, resource10 | 0.018 / 0.102 / 0.334 | Same first-attempt log |
+| Extended wrapper | 0.080 | Same log |
+| Genuine complete production phase, 406 sources, four workers | 183.027 | Replay receipt; dependency scheduler itself 178.07s |
+| Initial four fixture roots / 59 runtime controls | 27.074 | First replay receipt |
+| Initial extraction / GCC15 compilation | 11.135 / 36.113 | First replay timing sidecars |
+| Initial genuine replay wrapper elapsed | 309.508 | `build\arena_power_sign_pulse.timing.json` |
+| Namespace-correct four fixture roots / 59 runtime controls | 19.119 | Final replay receipt |
+| Namespace-correct extraction / GCC15 compilation | 11.497 / 35.460 | Final replay timing sidecars |
+| Namespace-correct warm replay wrapper elapsed | 110.037 | `build\arena_power_sign_pulse_v2.timing.json` |
+| Final scoped-publication tests, seven | 2.602 | `build\arena_power_sign_harness_v2.log` |
+| Progress tests, 17, one browser-dependent skip | 2.793 | `build\arena_power_sign_progress_tests.log` |
+
+```mermaid
+flowchart LR
+    M["64-source normal gate:22.14s"] --> P["406-source production phase:183.027s"]
+    P --> F["4 fixture roots:27.074s"]
+    F --> E["Extraction:11.135s"]
+    E --> C["C compilation:36.113s"]
+    C --> N["Guard: live private IDs collide with incoming binder IDs"]
+    N --> W["40k namespace; warm replay:110.037s"]
+    W --> R["Row147 ACCEPT;59 controls;frame209"]
+```
+
+These are separate measured phases, not a claim that their sum equals the
+309.508s initial wrapper elapsed. The final replay legitimately reuses that
+successful production stamp: its inherited183.027s dependency field is not a
+second measurement. Its fresh four-root fixture gate is19.119s. No continuous
+end-to-end clock was recorded; the two wrapper durations are separate,
+nonoverlapping attempts, not their nested phases added together. Independent
+mathematical proof obligations use four workers. All new mathematical proofs
+keep resource limit10 and pass without proof retries or raised fuel/SMT budgets.
+
+The final guard found that the incoming common binder catalog now occupies
+part of the legacy private25k range. Only the live private arithmetic IDs moved
+to40000-40607, keeping all59 names/outcomes and every incoming/historical ID.
+The successful first replay and its six unpublished report artifacts were
+retained separately before regenerating the exact one-gain report from the
+unchanged208-frame baseline. The final fixture replay covers the new namespace;
+no receipt/source hash was rewritten to describe different bytes.
+
+The sign theorem splits nonnegative/negative bases, invoking the existing
+positive-power and parity kernels; typed readback and Boolean transport are
+separate. Native C++ and all142 attested producer inputs/artifacts are unchanged,
+so no redundant native build or producer regeneration is run. The same
+archived binary from the integration provides the fresh real native DAG.
+All59 private controls pass, including the old power/zero controls and new
+even-degree, malformed, Real and changed-threshold refusals. The mixed711/148
+arithmetic snapshot retains208 historical dictionaries and every unselected
+case; producer cells do not gain ticks. Row135's actual Real fixture is now
+correctly scheduled with Real powers. Next is row148's power-sign substitution
+inside a product, retaining zero cases rather than cancelling factors.
+
 ## arena2 post-zero-equality integration: 2026-12-15
 
 Inputs: pushed `d9c3d294f` and incoming

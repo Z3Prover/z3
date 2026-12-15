@@ -1178,13 +1178,15 @@ REGEX_STRUCTURAL_CONTROLS = {
 add_controls({index: control for index, control in REGEX_STRUCTURAL_CONTROLS.items()
               if 33000 <= index < 33040})
 ARITHMETIC_POWER_CONTROLS = {
-    **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
-    **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
-    25200: ("power_product_wrong_advertised_root", 4294967295),
-    25201: ("power_product_disconnected_transitivity", 4294967295),
-    25202: ("power_product_shared_pending_occurrences", 2),
-    **{25300 + i: (f"power_product_zero_accept_{i}", 0) for i in range(8)},
-    **{25400 + i: (f"power_product_zero_classifier_reject_{i}", 0) for i in range(8)},
+    **{40000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
+    **{40100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
+    40200: ("power_product_wrong_advertised_root", 4294967295),
+    40201: ("power_product_disconnected_transitivity", 4294967295),
+    40202: ("power_product_shared_pending_occurrences", 2),
+    **{40300 + i: (f"power_product_zero_accept_{i}", 0) for i in range(8)},
+    **{40400 + i: (f"power_product_zero_classifier_reject_{i}", 0) for i in range(8)},
+    **{40500 + i: (f"power_odd_sign_accept_{i}", 0) for i in range(6)},
+    **{40600 + i: (f"power_odd_sign_classifier_reject_{i}", 0) for i in range(8)},
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},

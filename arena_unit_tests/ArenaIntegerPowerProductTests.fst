@@ -96,39 +96,79 @@ let zero_bad_cases : list (expr & expr) = [
   (equal_zero (App { (mul_decl [x; x; x]) with interp = None } [x; x; x]), equal_zero x);
   (App { (C.eq_decl A.int_s) with int_params = [1] } [mul [x; x; x]; num 0], equal_zero x)
 ]
+let nonnegative (e:expr) =
+  App { decl_name = ">="; domain = [A.int_s; A.int_s]; range = bool_sort;
+        interp = Some Z3.Ast.Tags.op_arith_ge; int_params = [] } [e; num 0]
+let sign_cases : list (expr & expr) = [
+  (nonnegative (pow x (num 3)), nonnegative x);
+  (nonnegative (pow x (num 11)), nonnegative x);
+  (nonnegative x, nonnegative (pow x (num 3)));
+  (nonnegative (pow x (num 63)), nonnegative x);
+  (nonnegative (pow sum (num 3)), nonnegative sum);
+  (nonnegative (pow function_base (num 3)), nonnegative function_base)
+]
+let sign_bad_cases : list (expr & expr) = [
+  (nonnegative (pow x (num 4)), nonnegative x);
+  (nonnegative (pow x (num 65)), nonnegative x);
+  (nonnegative (pow x (num (-3))), nonnegative x);
+  (nonnegative (pow x y), nonnegative x);
+  (nonnegative (pow x (num 3)), nonnegative y);
+  (App { decl_name = ">="; domain = [A.int_s; A.int_s]; range = bool_sort;
+         interp = Some Z3.Ast.Tags.op_arith_ge; int_params = [] }
+     [pow x (num 3); num 1], nonnegative x);
+  (App { decl_name = ">="; domain = [A.int_s; A.int_s]; range = bool_sort;
+         interp = Some Z3.Ast.Tags.op_arith_ge; int_params = [1] }
+     [pow x (num 3); num 0], nonnegative x);
+  (App { decl_name = ">="; domain = [A.real_s; A.real_s]; range = bool_sort;
+         interp = Some Z3.Ast.Tags.op_arith_ge; int_params = [] }
+     [App { O.int_power_decl with domain = [A.real_s; A.real_s];
+            range = A.real_s; decl_name = "^" } [real_x; real_three]; real_zero],
+   App { decl_name = ">="; domain = [A.real_s; A.real_s]; range = bool_sort;
+         interp = Some Z3.Ast.Tags.op_arith_ge; int_params = [] } [real_x; real_zero])
+]
 
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 25000 && I.v index < 25012) {
-    match L.nth positive_cases (I.v index - 25000) {
+  if (I.v index >= 40000 && I.v index < 40012) {
+    match L.nth positive_cases (I.v index - 40000) {
       Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
       None -> { 4294967294ul }
     }
-  } else if (I.v index >= 25100 && I.v index < 25114) {
-    match L.nth bad_cases (I.v index - 25100) {
+  } else if (I.v index >= 40100 && I.v index < 40114) {
+    match L.nth bad_cases (I.v index - 40100) {
       Some pair -> { let a, b = pair; if (P.check a b) { 1ul } else { 0ul } }
       None -> { 4294967294ul }
     }
-  } else if (I.v index = 25200) {
+  } else if (I.v index = 40200) {
     ArenaReplay.check (Rewrite (pow x (num 3)) (mul [x; x; x]))
       (pow x (num 3)) (mul [x; x; y])
-  } else if (I.v index = 25201) {
+  } else if (I.v index = 40201) {
     ArenaReplay.check
       (Trans (Rewrite (pow x (num 3)) (mul [x; x; x])) (Refl y))
       (pow x (num 3)) y
-  } else if (I.v index = 25202) {
+  } else if (I.v index = 40202) {
     let bad = Rewrite (pow x (num 3)) (mul [x; x; y]);
     ArenaReplay.check (Trans bad (Sym bad)) (pow x (num 3)) (pow x (num 3))
-  } else if (I.v index >= 25300 && I.v index < 25308) {
-    match L.nth zero_cases (I.v index - 25300) {
+  } else if (I.v index >= 40300 && I.v index < 40308) {
+    match L.nth zero_cases (I.v index - 40300) {
       Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
       None -> { 4294967294ul }
     }
-  } else if (I.v index >= 25400 && I.v index < 25408) {
-    match L.nth zero_bad_cases (I.v index - 25400) {
+  } else if (I.v index >= 40400 && I.v index < 40408) {
+    match L.nth zero_bad_cases (I.v index - 40400) {
+      Some pair -> { let a, b = pair; if (P.check a b) { 1ul } else { 0ul } }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 40500 && I.v index < 40506) {
+    match L.nth sign_cases (I.v index - 40500) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 40600 && I.v index < 40608) {
+    match L.nth sign_bad_cases (I.v index - 40600) {
       Some pair -> { let a, b = pair; if (P.check a b) { 1ul } else { 0ul } }
       None -> { 4294967294ul }
     }

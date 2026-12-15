@@ -56,9 +56,24 @@ let zero_leaf (a b:expr) : bool =
      | _ -> false)
   | _ -> false
 
+let nonnegative_side (e:expr) : option expr =
+  match A.comparison e with
+  | Some (A.Ge, x, zero) ->
+    if get_sort x = A.int_s && AR.int_numeral 0 zero then Some x else None
+  | _ -> None
+
+[@@"opaque_to_smt"]
+let odd_sign_leaf (a b:expr) : bool =
+  match nonnegative_side a, nonnegative_side b with
+  | Some (App f [x; y]), Some z ->
+    I.classify f = I.Power && get_sort x = A.int_s && x = z &&
+    (match exponent y with Some n -> n % 2 = 1 | None -> false)
+  | _ -> false
+
 let check (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
-  (leaf a b || leaf b a || zero_leaf a b || zero_leaf b a)
+  (leaf a b || leaf b a || zero_leaf a b || zero_leaf b a ||
+   odd_sign_leaf a b || odd_sign_leaf b a)
 
 val lemma_check (#base:sort -> Type0) (s:S.checked_schema)
     (bc:S.boolean_carrier base) (model:T.scalar_model base)
