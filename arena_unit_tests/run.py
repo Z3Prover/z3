@@ -1057,10 +1057,22 @@ BINDER_CONTROLS = {
     19211: ("binder_source_over_budget", 1),
 }
 add_controls(BINDER_CONTROLS)
+FLOATING_POINT_CONTROLS = {
+    **{24000 + i: (f"floating_point_accept_{i}", 0) for i in range(44)},
+    **{24100 + i: (f"floating_point_reject_{i}", 1) for i in range(16)},
+    24200: ("floating_point_wrong_advertised_root", 4294967295),
+    24201: ("floating_point_disconnected_transitivity", 4294967295),
+    24202: ("floating_point_shared_pending_occurrences", 2),
+    24210: ("floating_point_endpoint_within_budget", 0),
+    24211: ("floating_point_endpoint_over_budget", 1),
+    24212: ("floating_point_open_endpoint", 1),
+}
+add_controls(FLOATING_POINT_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
                    "datatype": range(1113, 1124), "binder": range(1133, 1146),
+                   "floating-point": range(1000, 1044),
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
@@ -1358,6 +1370,7 @@ def prepare(args):
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "glue/proof/Z3.Proof.BinderGuard.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
@@ -1505,6 +1518,7 @@ def pulse(args):
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
                        "binder": "ArenaBinderTests",
+                       "floating-point": "ArenaFloatingPointTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -1523,6 +1537,7 @@ def pulse(args):
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
         (HERE / "ArenaBoundedBinderTests.fst", "bounded-binder-verification.log", []),
+        (HERE / "ArenaFloatingPointTests.fst", "floating-point-verification.log", []),
         (HERE / "ArenaBinderTests.fst", "binder-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
@@ -1612,6 +1627,7 @@ def pulse(args):
                            "pseudo-boolean": PB_CONTROLS,
                            "datatype": DATATYPE_CONTROLS,
                            "binder": BINDER_CONTROLS,
+                           "floating-point": FLOATING_POINT_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
@@ -2384,7 +2400,7 @@ def main():
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
     parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function",
-                                                       "pseudo-boolean", "pseudo-Boolean", "datatype", "binder"),
+                                                       "pseudo-boolean", "pseudo-Boolean", "datatype", "binder", "floating-point"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

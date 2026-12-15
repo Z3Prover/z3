@@ -26,6 +26,61 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Arena1 FP structural acceptance: 2026-12-15
+
+Baseline is local retained integration `16f0a8e6034677b34a5c5b0bece8e61ea0e9e810`.
+Rows **1008-1017, 1021 and 1027** change from genuine recorded PARTIAL to
+native proof-DAG **ACCEPT 0**. All twelve native source/actual/expected formulas
+and proof DAGs remain byte-identical to their pre-change diagnostics. Only
+authenticated FP/rounding transport and proved semantic leaf coverage change.
+All 66 controls pass, including wrong roots, disconnected transitivity,
+repeated pending occurrences, signed-zero/NaN mistakes, spoofed names,
+malformed declarations, mixed formats, invalid rounding modes and budget edges.
+
+| Phase | Wall seconds | Meaning |
+|---|---:|---|
+| Initial 18-source FP implementation diagnostic | 3.22 | Two-worker scheduler; 49.889 outer seconds including staging/discovery |
+| Initial native build | 29.567 | Failed ambiguous overload in a new regression test; archived separately |
+| Corrected native build | 15.920 | Four workers, only remaining native harness object/link |
+| Replay/FP fixture diagnostic | 23.837 | Both changed fixture roots pass against verified dependencies |
+| Complete 353-source production verification | 35.33 | Four-worker scheduler, valid warm checked dependencies |
+| Production verifier subprocess | 37.943 | Included in the 39.951-second production gate |
+| Three scoped fixtures and their dependency scan | 19.016 | Replay, FP controls and twelve actual native DAGs |
+| Cherry extraction | 10.755 | Real extracted runtime, not a surrogate checker |
+| GCC 15.2 compilation | 32.459 | Guaranteed-tail-call gate retained |
+| Final production/replay pipeline | 145.455 | Includes preparation, discovery, hashing and all four preceding phases |
+| Scoped report update and one visual render | 34.797 | Windows Python/Pillow, 146 retained/new frames |
+| Twelve progress/history regressions | 1.087 | Separate from the seven scoped-update tests |
+
+```mermaid
+flowchart LR
+    D["New FP closure: 3.22s"] --> P["Complete production gate: 39.95s warm"]
+    P --> F["Scoped fixtures: 19.02s"]
+    F --> E["Cherry: 10.76s"]
+    E --> C["GCC: 32.46s"]
+    C --> A["12 ACCEPT 0 + 66 controls"]
+```
+
+The value laws, constant evaluator links, literal link, directed rewrites and
+final checker wrapper are separate small proofs at fuel 2, ifuel 1 and rlimit
+10. The largest new diagnostic proof, `lemma_directed`, takes **351 ms**.
+No imported BV/arithmetic/sequence proof or rewrite engine changed. The
+353-source gate reused byte-valid existing checked modules: its improvement
+over the preceding 1111.300-second integration gate is **warm-cache reuse**,
+not a claimed optimization of those old BV proof bodies. Complete implementation
+closures, source stability, tool identities and checked-digest stamps remain
+enforced. Do not sum overlapping native/proof diagnostics as end-to-end time.
+
+Before that gate, all **485** production/replay/producer source bytes matched
+the index and all **107** producer files retained their exact provenance.
+An initial overly broad all-repository preflight refused unrelated, unreached
+CRLF worktrees; none was normalized. A scoped-update invocation missing its
+required explicit rows was refused before writing reports; the corrected
+invocation retains the complete prior snapshot. Seven focused harness tests
+passed in 2.187 seconds. Evidence is under `build\arena-accept-fp12`.
+No full solver campaign, unrelated native suite, binding smoke test or producer
+regeneration was run.
+
 ## Arena1 post-B-1 retained integration: 2026-12-15 (3f49bc264)
 
 Validated parents are published `e02887d8f49dea1287d9f9c264f9a00130c51098`

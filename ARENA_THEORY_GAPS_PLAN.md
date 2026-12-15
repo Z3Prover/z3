@@ -38,6 +38,21 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
 ## Retained arena1 milestone context
 
+The next arena1 acceptance milestone validates **twelve** structural FP rows:
+**1008-1017, 1021 and 1027**, previously valid native PASS / measured PARTIAL.
+The actual unchanged native DAGs now replay as **ACCEPT 0**, with 66 scoped
+controls and the complete 353-source production implementation closure passing.
+The mixed snapshot becomes **747 ACCEPT / 394 PARTIAL / 4 unsupported**,
+retaining all 1,133 unselected case dictionaries, six previous scoped receipts,
+145 historical frames and all producer/external/Lean evidence. IEEE special
+values, signed-zero distinctions, classification, strict comparison and
+rounding constants use concrete primitive semantics and small proved helpers.
+Finite numeral arithmetic, conversions, broader FP arithmetic, non-NaN min/max
+choices and unsupported signatures remain pending. No new arithmetic, BV or
+sequence rewrite rules are introduced. Publish this validated milestone only
+to `arena1`, immediately verify bench/CoZ3 publication, then pull `arena`
+locally before advancing back to the rewrite track.
+
 This checkout remains on `arena1`. Push only `origin/arena1`, publish with
 `arena_ref=arena1` and `refresh_nfv=false`, then integrate `origin arena`
 locally before the next milestone. The concurrent arena3 checkpoint below

@@ -325,6 +325,10 @@ class BoundedBinderScopedAcceptance(ScopedAcceptance):
     family = "binder"
     row_numbers = {1133, 1134, *range(1138, 1146)}
 
+class FloatingPointScopedAcceptance(ScopedAcceptance):
+    family = "floating-point"
+    row_numbers = {1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1021, 1027}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"
