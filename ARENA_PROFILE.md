@@ -5,6 +5,52 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Indexed integer zero-shift correctness milestone: 2026-12-15
+
+Source: `af3ebfeb32ae915af6ecfd0e2b267f27dc198c92` plus owned reducer,
+native regression and row278 fixture changes; documentation updated afterward.
+Branch `arena2`, following the immediately preceding pull of `origin/arena`.
+Reused the existing MSVC18/Ninja Release build with four bounded workers.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Regression-only baseline build | 35.710 | `arena_lshr_zero_baseline_build.log.timing.json`; includes CMake/version-object refresh |
+| Old reducer, distinguishing regression | 0.369 | `arena_lshr_zero_baseline_test.log.timing.json`; expected failure114 at symbolic width8 |
+| Fixed reducer, `test-z3` and `shell` build | 15.614 | `arena_lshr_zero_build.log.timing.json`; warm incremental four-step build |
+| `arith_rewriter` / `arena_theory_plugins` | 1.094 | `arena_lshr_zero_tests.log.timing.json`;2/2 pass |
+| Nine canonical-byte native fixtures271-279 | 0.895 | `arena_lshr_zero_extract_v2.log.timing.json`;9/9 pass |
+
+```mermaid
+flowchart LR
+    A["Baseline build:35.710s"] --> B["Regression catches raw operand:0.369s"]
+    B --> C["Normalize zero-shift operand;warm build:15.614s"]
+    C --> D["Two native suites:1.094s"]
+    D --> E["Nine native proof fixtures:0.895s"]
+```
+
+These phases ran sequentially, but no continuous end-to-end clock was recorded;
+the chart excludes investigation and editing. The first build reused existing
+component outputs, not a cold checkout build. The final build reused the freshly
+compiled regression and rebuilt the reducer, shell entry and two executable
+links. Native compilation/linking dominates this focused cone; no F* verification,
+extraction to C, producer regeneration or full matrix campaign was required.
+The harmless `vswhere.exe` setup diagnostic did not prevent successful MSVC
+compilation/linking. No dependency installation or speculative toolchain probing
+was performed.
+
+The initial nine-fixture receipt is retained separately in
+`build\arena_lshr_zero_extract`; the final receipt follows LF normalization
+of the changed fixture and the corrected table label. The measured executable
+is retained as `build\arena_lshr_zero_measured.exe`, SHA256
+`83ba1ac653385ab83adfb17c543f0f3a76b9850cc321f63ef0f99614e05e1e2c`.
+The existing unit suites and actual native proof-export path are the cone;
+unrelated theory suites were not run.
+
+This fixes a native semantic error exposed by certification work, not a new
+proof acceptance. All142 producer attestations and212 historical progress
+frames remain unchanged. Indexed transport still discards operator tags and
+widths; proving a raw-operand zero-shift identity would have been unsound.
+
 ## Native conditional Int common-base milestone: 2026-12-15
 
 Base: published `bbe2b9640`; immediately pulled `arena`, already current.

@@ -375,11 +375,12 @@ block(240, """
 (arena_shl8 x 2) => (mod (* 4 x) 256)
 (arena_shl8 0 x) => 0
 (arena_lshr8 16 2) => 4
-(arena_lshr8 x 0) => x
+(arena_lshr8 x 0) => (mod x 256)
 (arena_ashr8 240 2) => 252
 """, prelude=ARITH)
 CASES[254]["options"] = "expand_tan:true"
 CASES[275].update(expected="(mod (* x 4) 256)", exact=True)
+CASES[278]["exact"] = True
 COMPLEX = ARITH + "(declare-const C Complex)(declare-const D Complex)"
 block(280, """
 (+ (complex.make r s) (complex.make t 1.0)) => (complex.make (+ r t) (+ s 1.0))

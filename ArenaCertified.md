@@ -1,3 +1,26 @@
+## Indexed integer normalization correctness milestone: 2026-12-15
+
+The indexed-integer audit found a native correctness blocker in row **278**:
+`((_ lshr 8) x 0)` returned raw `x`, although both arithmetic solver backends
+normalize the operands modulo `2^width`. The reducer now returns
+`mod(x, 2^width)` and requests recursive simplification. For example,
+`((_ lshr 8) 259 0)` is **3**, not259. The exact native fixture now expects
+`(mod x 256)`; no checker theorem is added for the incorrect identity.
+
+A new public `th_rewriter` regression fails against the old reducer and
+passes after the fix. It covers symbolic operands at widths0/1/8/65/256,
+negative and out-of-range operands, and shift amounts0/256/-256.
+The `arith_rewriter` and `arena_theory_plugins` suites pass, as do all nine
+native indexed fixtures271-279. Receipts:
+`build\arena_lshr_zero_tests.log` and `build\arena_lshr_zero_extract_v2`.
+
+**No certification count or historical replay evidence changes.**
+The mixed snapshot remains714 ACCEPT /427 PARTIAL /4 unavailable, with
+151 arithmetic ACCEPT /70 PARTIAL /1 unavailable and212 history frames.
+Indexed operators still lack reflected checker tags and width parameters;
+the next step is faithful declaration transport followed by bounded,
+typed modulo/shift semantics and genuine selected native-DAG replay.
+
 ## Native conditional Int common-base milestone: 2026-12-15
 
 Row **115 now ACCEPTs** its actual native common-base rewrite, including
@@ -2912,7 +2935,7 @@ These indexed operations are arithmetic-family operations, not BV-plugin rules.
 | Indexed integer `shl`: numeral amount below width becomes multiplication modulo `2^width` | ✓ | — | — | — | PARTIAL 1; 0.840 | N/A | — | N/A | — | FAILURE | — |
 | Indexed integer `shl`: normalized zero left operand becomes zero | ✓ | — | — | — | PARTIAL 1; 0.194 | N/A | — | N/A | — | FAILURE | — |
 | Indexed integer `lshr`: numeral evaluation and normalized zero-left rule | ✓ | — | — | — | PARTIAL 1; 0.198 | N/A | — | N/A | — | FAILURE | — |
-| Indexed integer `lshr`: normalized zero shift amount returns operand | ✓ | — | — | — | PARTIAL 1; 0.200 | N/A | — | N/A | — | FAILURE | — |
+| Indexed integer `lshr`: normalized zero shift amount returns operand modulo `2^width` | ✓ | — | — | — | PARTIAL 1; 0.200 | N/A | — | N/A | — | FAILURE | — |
 | Indexed integer `ashr`: numeral evaluation and normalized zero-left rule | ✓ | — | — | — | PARTIAL 1; 0.197 | N/A | — | N/A | — | FAILURE | — |
 | Complex addition: componentwise decomposition | ✓ | — | — | — | PARTIAL 1; 0.219 | N/A | — | N/A | — | N/A | — |
 | Complex subtraction/unary negation: componentwise decomposition | ✓ | — | — | — | PARTIAL 1; 0.209 | N/A | — | N/A | — | N/A | — |
