@@ -70,6 +70,14 @@ rows 737-744 have `interp=None` and remain PARTIAL: no name-based semantic
 authentication, native rewrite/export change, producer regeneration or
 native build is claimed.
 
+Published source **5a4a71db9**; Bench **49663250473** completes in **3m12s**.
+Independent verification binds CoZ3 **5108a52779d7**, Pages **49663326193**
+and exact source/committed/live GIF/SVG/HTML bytes at **22:31:20Z**.
+The actual post-push arena pull is already up to date at **017708dfa**,
+**0.584s**. Retain publication and pull receipts in the evidence directory.
+This publication-only handoff stays local until the next genuine milestone;
+unchanged assets, proofs and tests are not regenerated or repeated.
+
 ## Arena1 two-coordinate Array function-read producers: 2026-12-15
 
 Baseline **22905a570**, evidence `build/arena-producer-array-binary-function`.

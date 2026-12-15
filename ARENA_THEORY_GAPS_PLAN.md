@@ -41,10 +41,20 @@ Rows **737-744** remain PARTIAL: their current `replace_all` export declarations
 have `interp=None`. They cannot be authenticated by their names and are not
 counted. No producer tick, plumbing control or historical relabel is a gain.
 
-Push only `origin/arena1`, immediately dispatch the Bench publisher, verify exact
-source/CoZ3/Pages/live assets, then actually pull `origin arena`. Flip to
-**rewrite** only after publication and pull both complete; retain the handoff
-locally until the next milestone.
+Published **5a4a71db9** to `origin/arena1`. Bench **49663250473**, CoZ3
+**5108a52779d7** and Pages **49663326193** pass independent exact
+source/committed/live GIF, SVG and HTML verification. The actual post-push
+`git pull --no-commit --no-ff origin arena` is already up to date at
+**017708dfa** in **0.584s**. Retain this documentation-only handoff locally;
+do not push it alone or repeat unchanged checks.
+
+The existing two-minute idle schedule advances to **rewrite**, requiring at
+least ten genuine report-linked producer improvements. Continue to push only
+`origin/arena1`, immediately publish/verify exact CoZ3/Pages assets, then
+actually pull `origin arena`. Keep the eight-worker ceiling and native
+arithmetic/BV/sequence/regex rewrite-engine exclusions. Preserve all 142 current
+producer identities until genuine affected-proof verification/regeneration
+justifies changing them; keep the authenticated 416-source checker cache warm.
 
 ### Two-coordinate Array function-read producers
 
