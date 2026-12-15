@@ -10,6 +10,7 @@ module N = Z3.Arena.Seq.ClippedLength
 module M = Z3.Arena.Seq.MapLength
 module E = Z3.Arena.Seq.Reverse
 module O = Z3.Arena.Seq.Loops
+module K = Z3.Arena.Seq.StarClosures
 module I = FStar.Int32
 
 let leaf : node = {
@@ -539,3 +540,29 @@ let controls_loops () : GTot bool =
   not (O.checked one { (failed ()) with rule = 400ul; kind = 1ul; result = one.factor.id })
 let lemma_loops () : Lemma True =
   assert_norm (controls_loops ())
+
+let controls_star_closures () : GTot bool =
+  let base = unary 109ul in
+  let allchar = { base with left = { base.left with op = 128ul } } in
+  let nested = unary 110ul in
+  let nested = { nested with
+    left = { nested.left with op = 110ul; arity = 1ul; arg0 = nested.factor.id } } in
+  (S.reduce allchar).kind = 304ul && (S.reduce allchar).number = I.one &&
+  (S.reduce nested).kind = 1ul && (S.reduce nested).result = nested.left.id &&
+  (S.reduce base).kind = 0ul &&
+  (S.reduce { allchar with source = { allchar.source with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { allchar with source = { allchar.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { allchar with source = { allchar.source with arity = 2ul } }).kind = 0ul &&
+  (S.reduce { allchar with source = { allchar.source with arg0 = 5ul } }).kind = 0ul &&
+  (S.reduce { allchar with source = { allchar.source with sort_tag = 5ul } }).kind = 0ul &&
+  (S.reduce { allchar with left = { allchar.left with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { allchar with left = { allchar.left with arity = 1ul } }).kind = 0ul &&
+  (S.reduce { allchar with left = { allchar.left with width = 21ul } }).kind = 0ul &&
+  (S.reduce { nested with left = { nested.left with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { nested with left = { nested.left with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { nested with factor = { nested.factor with width = 21ul } }).kind = 0ul &&
+  (S.reduce { nested with factor = { nested.factor with id = 4294967295ul } }).kind = 0ul &&
+  not (K.checked allchar { (S.reduce allchar) with number = I.zero }) &&
+  not (K.checked nested { (S.reduce nested) with result = nested.factor.id })
+let lemma_star_closures () : Lemma True =
+  assert_norm (controls_star_closures ())

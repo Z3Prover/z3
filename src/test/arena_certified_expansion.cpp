@@ -84,7 +84,11 @@ void tst_arena_certified_expansion() {
                             expr_ref negated(m.mk_not(simplified), m);
                             solver->assert_expr(negated);
                             scoped_rlimit limit(m.limit(), 1000000);
-                            ENSURE(solver->check_sat(0, nullptr) == l_false);
+                            auto outcome = solver->check_sat(0, nullptr);
+                            if (outcome != l_false)
+                                std::cerr << "Undischarged certified proof condition: " << mk_pp(condition, m)
+                                          << "\nSource: " << mk_pp(before, m) << "\n";
+                            ENSURE(outcome == l_false);
                         }
                     }
                 }
@@ -677,6 +681,17 @@ void tst_arena_certified_expansion() {
             func_decl_ref loop_namesake(m.mk_func_decl(symbol("re.loop"), 1,
                                                        reverse_domain, re_sort), m);
             check(sequences, m.mk_app(loop_namesake, r.get()), nullptr);
+            expr_ref allchar(seq.re.mk_full_char(re_sort), m);
+            expr_ref plus_allchar(seq.re.mk_plus(allchar), m);
+            check(sequences, seq.re.mk_star(allchar), all);
+            check(sequences, seq.re.mk_plus(plus_allchar), plus_allchar);
+            check(sequences, seq.re.mk_star(r), nullptr);
+            check(sequences, plus_allchar, nullptr);
+            expr_ref opaque_allchar(m.mk_const(symbol("re.allchar"), re_sort), m);
+            check(sequences, seq.re.mk_star(opaque_allchar), nullptr);
+            func_decl_ref plus_namesake(m.mk_func_decl(symbol("re.+"), 1, reverse_domain, re_sort), m);
+            expr_ref opaque_plus(m.mk_app(plus_namesake, r.get()), m);
+            check(sequences, seq.re.mk_plus(opaque_plus), nullptr);
             expr_ref singleton(seq.re.mk_to_re(y), m);
             expr_ref member_equality(m.mk_eq(x, y), m);
             check(sequences, seq.re.mk_in_re(x, none), f);

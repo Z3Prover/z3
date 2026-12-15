@@ -219,6 +219,7 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         case OP_SEQ_MAP: result.op = 117; break;
         case OP_SEQ_MAPI: result.op = 118; break;
         case OP_RE_REVERSE: result.op = 119; break;
+        case OP_RE_FULL_CHAR_SET: result.op = 128; break;
         case OP_RE_LOOP:
             if (result.parameters == 2 &&
                 decl->get_parameter(0).is_int() && decl->get_parameter(1).is_int() &&
