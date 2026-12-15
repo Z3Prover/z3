@@ -1,0 +1,16 @@
+simplify
+(goals
+(goal
+  (not nan)
+  normal
+  infinite
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (not nan)
+  normal
+  infinite
+  :precision precise :depth 1)
+)

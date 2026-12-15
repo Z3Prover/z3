@@ -8,6 +8,7 @@ module U = FStar.UInt32
 module L = FStar.List.Tot.Base
 module B = Z3.Arena.Seq.Bounds
 module A = Z3.Arena.Seq.AccessPrefix
+module X = Z3.Arena.Seq.Lex
 module P = Z3.Arena.Seq.Predicates
 module C = Z3.Arena.Seq.Closures
 module Q = Z3.Seq.Semantics
@@ -187,7 +188,7 @@ let candidate (p:request) : plan =
 let reduce (p:request)
   : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r \/ compact_checked p r \/ search_checked p r \/
            equality_checked p r \/
-           B.checked p r \/ A.checked p r \/ P.checked p r \/ C.checked p r} =
+           B.checked p r \/ A.checked p r \/ X.checked p r \/ P.checked p r \/ C.checked p r} =
   let r = candidate p in
   if checked p r then r
   else let r = compact_reduce p in
@@ -199,6 +200,8 @@ let reduce (p:request)
     else let r = B.reduce p in
     if r.kind <> 0ul then r
     else let r = A.reduce p in
+    if r.kind <> 0ul then r
+    else let r = X.reduce p in
     if r.kind <> 0ul then r
     else let r = P.reduce p in if r.kind <> 0ul then r else C.reduce p
 

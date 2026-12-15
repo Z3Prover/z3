@@ -33,6 +33,14 @@ module Z3.Ast.Operators
 open Z3.Ast.Syntax
 open Z3.Ast.Tags
 
+let int_power_decl : func_decl = {
+  decl_name = "**";
+  domain = [SortApp IntSymbol []; SortApp IntSymbol []];
+  range = SortApp IntSymbol [];
+  interp = Some op_power;
+  int_params = [];
+}
+
 let length_decl (element:sort) : func_decl = {
   decl_name = if element = SortApp CharSymbol [] then "str.len" else "seq.len";
   domain = [SortApp SeqSymbol [element]];

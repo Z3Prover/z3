@@ -837,6 +837,8 @@ add_controls({9900 + i: (f"sequence_ground_predicate_accept_{i}", 0) for i in ra
 add_controls({9924 + i: (f"sequence_ground_predicate_reject_{i}", 1) for i in range(24)})
 add_controls({10000 + i: (f"sequence_element_accept_{i}", 0) for i in range(26)})
 add_controls({10026 + i: (f"sequence_element_reject_{i}", 1) for i in range(34)})
+add_controls({10100 + i: (f"sequence_character_accept_{i}", 0) for i in range(30)})
+add_controls({10130 + i: (f"sequence_character_reject_{i}", 1) for i in range(35)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -1075,6 +1077,32 @@ BITVECTOR_CONTROLS.update({
     7803: ("bv_reflexive_root", 0),
 })
 add_controls({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
+
+
+add_controls({
+    10700: ("power_one_base", 0),
+    10701: ("power_zero_exponent_reverse", 0),
+    10702: ("power_one_exponent", 0),
+    10703: ("power_numeral", 0),
+    10704: ("power_numeral_degree_boundary", 0),
+    10705: ("power_negative_truncation", 0),
+    10706: ("power_negative_odd_unit", 0),
+    10707: ("power_zero_zero", 0),
+    10708: ("power_negative_even_unit", 0),
+    10709: ("power_zero_negative", 0),
+    10710: ("power_wrong_numeral", 1),
+    10711: ("power_wrong_identity_target", 1),
+    10712: ("power_symbolic_negative_not_zero", 1),
+    10713: ("power_real_not_integer", 1),
+    10714: ("power_uninterpreted_refusal", 1),
+    10715: ("power_wrong_name", 1),
+    10716: ("power_wrong_parameter", 1),
+    10717: ("power_wrong_tag", 1),
+    10718: ("power_wrong_arity", 1),
+    10719: ("power_numeral_degree_refusal", 1),
+    10720: ("power_endpoint_budget_refusal", 1),
+    10721: ("power_named_sort_refusal", 1),
+})
 
 
 def sha256(path):
@@ -1322,7 +1350,8 @@ def prepare(args):
             "theories/seq/Z3.Seq.SearchDispatch.fst",
             "theories/seq/Z3.Seq.GroundPredicateDispatch.fst",
             "theories/seq/Z3.Seq.ConditionalDispatch.fst",
-            "theories/seq/Z3.Seq.ElementDispatch.fst"])))
+            "theories/seq/Z3.Seq.ElementDispatch.fst",
+            "theories/seq/Z3.Seq.CharacterDispatch.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1483,6 +1512,7 @@ def pulse(args):
         (HERE / "ArenaSequenceSearchTests.fst", "sequence-search-verification.log", []),
         (HERE / "ArenaSequenceGroundPredicateTests.fst", "sequence-ground-predicate-verification.log", []),
         (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
+        (HERE / "ArenaSequenceCharacterTests.fst", "sequence-character-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),

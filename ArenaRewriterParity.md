@@ -383,3 +383,45 @@ and native proof checks are not new certified-producer or Pulse acceptance.
 The dated matrix cells remain historical; the native applicability follow-up
 is also recorded in `ArenaCertified.md`. Timings and retries are recorded in
 `ARENA_PROFILE.md`.
+
+### FP boundary, fallback and proof-object regressions
+
+On base `64d97dc2c`, sixteen `fp_edge_*` source/output pairs extend the public FP
+selection to 42 fixtures. They exercise all rounding modes, conversion ties and
+range limits, precision loss, tiny-format overflow/underflow and signed zeros,
+IEEE special encodings, exceptional/zero-addend FMA, and literal-branch ITE
+classification. Controls preserve unknown rounding modes, unspecified
+conversions, opposite-zero min/max, mixed symbolic ITE classification and
+unsafe symbolic identities; these are not promises of additional reductions.
+
+The native `arena_fpa_rewriter` suite adds independent expected rounding
+results, signed-zero/subnormal checks, negative-factor FMA cases and eleven
+fallback controls. Successful reductions retain proof-on/off, side-condition,
+rollback and zero import/export/materialization checks. Full-driver fallback
+checks require an unchanged term and, with proofs enabled, a reflexivity
+proof. The driver's step counter includes visits, not just successful rewrites.
+
+`arena_proofs` now checks 48 native proof objects and exports 28 new FP
+examples, each requiring its rewrite equality to normalize to `true`. These
+cover conversions (including the public-parser-supported internal aliases),
+comparison direction/infinities, classification and FMA. All 56 new saved
+SMT2 files replayed: inputs returned `sat`, negated proof equalities `unsat`.
+BV-to-rounding-mode decoding and `bv_wrap` retain in-process native proof
+coverage only: their internal operators are not exposed by the SMT2 parser.
+
+The generator also refreshed the earlier twenty native proof objects and
+their manifest counters. Existing dated F*/OCaml/native replay receipts remain
+historical, tied to their recorded revisions/hashes; in particular, the
+polynomial equality's current serialized normal form differs. No saved native
+proof AST was replayed through an external checker, and no certified/Pulse
+acceptance or matrix count was changed. The 42 public snapshots have ten
+legacy/arena textual differences, including four new equality/arithmetic/add
+ordering differences, not snapshot failures. Exact commands, timings and
+test-construction corrections are in `ARENA_PROFILE.md`.
+
+Before publication, test commit `c7596be70` was integrated with concurrent
+`origin/arena` `a19a20355`. The upstream literal FP subtraction fix and shared
+pre-dispatch were preserved. A rebuilt `shell test-z3` passed the FP,
+proof-object and shared-arena selectors, all 42 FP snapshots, and all 56 saved
+FP SMT2 replays. Only the intersecting native/public cone was rerun; upstream
+certification campaigns and their measured visuals remain historical evidence.

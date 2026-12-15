@@ -1,0 +1,36 @@
+; Z3 native proof AST returned by the arena rewriter.
+; Variable declarations are in the corresponding .input.smt2.
+; Proof checker: PASS; discharged rewrite side conditions: 3
+(let ((a!1 (= (fp.fma roundNearestTiesToEven
+                      (_ -zero 8 24)
+                      fp_x
+                      (fp #b0 #x7f #b00000000000000000000000))
+              (ite (not (or (fp.isNaN fp_x) (fp.isInfinite fp_x)))
+                   (fp #b0 #x7f #b00000000000000000000000)
+                   (_ NaN 8 24))))
+      (a!2 ((_ rewrite if)
+             (= (ite (not (or (fp.isNaN fp_x) (fp.isInfinite fp_x)))
+                     (fp #b0 #x7f #b00000000000000000000000)
+                     (_ NaN 8 24))
+                (ite (or (fp.isNaN fp_x) (fp.isInfinite fp_x))
+                     (_ NaN 8 24)
+                     (fp #b0 #x7f #b00000000000000000000000)))))
+      (a!3 (= (ite (or (fp.isNaN fp_x) (fp.isInfinite fp_x))
+                   (_ NaN 8 24)
+                   (fp #b0 #x7f #b00000000000000000000000))
+              (ite (or (fp.isNaN fp_x) (fp.isInfinite fp_x))
+                   (_ NaN 8 24)
+                   (fp #b0 #x7f #b00000000000000000000000)))))
+  (trans (monotonicity (trans ((_ rewrite fp.fma) a!1)
+                              a!2
+                              (= (fp.fma roundNearestTiesToEven
+                                         (_ -zero 8 24)
+                                         fp_x
+                                         (fp #b0 #x7f #b00000000000000000000000))
+                                 (ite (or (fp.isNaN fp_x) (fp.isInfinite fp_x))
+                                      (_ NaN 8 24)
+                                      (fp #b0 #x7f #b00000000000000000000000))))
+                       a!2
+                       (= a!1 a!3))
+         ((_ rewrite =) (= a!3 true))
+         (= a!1 true)))

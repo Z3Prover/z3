@@ -1,0 +1,26 @@
+simplify
+(goals
+(goal
+  (= a #x02)
+  (= b #x03)
+  (= ((_ fp.to_ubv 8) roundTowardPositive (fp #b0 #x86 #b11111111000000000000000))
+     c)
+  (= d #xff)
+  (= e #x00)
+  (= ((_ fp.to_ubv 8) roundTowardNegative (fp #b1 #x7e #b00000000000000000000000))
+     f)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= #x02 a)
+  (= #x03 b)
+  (= ((_ fp.to_ubv 8) roundTowardPositive (fp #b0 #x86 #b11111111000000000000000))
+     c)
+  (= #xff d)
+  (= #x00 e)
+  (= ((_ fp.to_ubv 8) roundTowardNegative (fp #b1 #x7e #b00000000000000000000000))
+     f)
+  :precision precise :depth 1)
+)

@@ -1,0 +1,20 @@
+simplify
+(goals
+(goal
+  (= (fp #b0 #b11010 #b0000000000) a)
+  (= (fp #b0 #b11010 #b0000000001) b)
+  (= (fp #b0 #b11010 #b0000000001) c)
+  (= (fp #b0 #b11010 #b0000000000) d)
+  (= (fp #b0 #b11010 #b0000000000) e)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (fp #b0 #b11010 #b0000000000) a)
+  (= (fp #b0 #b11010 #b0000000001) b)
+  (= (fp #b0 #b11010 #b0000000001) c)
+  (= (fp #b0 #b11010 #b0000000000) d)
+  (= (fp #b0 #b11010 #b0000000000) e)
+  :precision precise :depth 1)
+)

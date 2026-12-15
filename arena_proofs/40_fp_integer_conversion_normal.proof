@@ -1,0 +1,31 @@
+; Z3 native proof AST returned by the arena rewriter.
+; Variable declarations are in the corresponding .input.smt2.
+; Proof checker: PASS; discharged rewrite side conditions: 3
+(let ((a!1 (and (not (= x 0)) (not (or (>= x 15) (<= x (- 15))))))
+      (a!2 (and (not (= x 0)) (not (or (<= x (- 15)) (>= x 15))))))
+(let ((a!3 (monotonicity (monotonicity ((_ rewrite or)
+                                         (= (or (>= x 15) (<= x (- 15)))
+                                            (or (<= x (- 15)) (>= x 15))))
+                                       (= (not (or (>= x 15) (<= x (- 15))))
+                                          (not (or (<= x (- 15)) (>= x 15)))))
+                         (= a!1 a!2))))
+  (trans (monotonicity (trans ((_ rewrite fp.isNormal)
+                                (= (fp.isNormal ((_ to_fp 3 3)
+                                                  roundNearestTiesToEven
+                                                  (to_real x)))
+                                   a!1))
+                              a!3
+                              (= (fp.isNormal ((_ to_fp 3 3)
+                                                roundNearestTiesToEven
+                                                (to_real x)))
+                                 a!2))
+                       a!3
+                       (= (= (fp.isNormal ((_ to_fp 3 3)
+                                            roundNearestTiesToEven
+                                            (to_real x)))
+                             a!1)
+                          (= a!2 a!2)))
+         ((_ rewrite =) (= (= a!2 a!2) true))
+         (= (= (fp.isNormal ((_ to_fp 3 3) roundNearestTiesToEven (to_real x)))
+               a!1)
+            true))))

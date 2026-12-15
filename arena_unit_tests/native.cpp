@@ -291,6 +291,8 @@ struct exporter {
             params.push_back(std::to_string(character));
             return 423;
         }
+        if (d->get_family_id() == seq.get_char_family_id() && k == OP_CHAR_TO_INT)
+            return d->get_num_parameters() == 0 ? 434 : 0;
         if (d->get_family_id() == m.get_basic_family_id()) {
             switch (k) {
             case OP_NOT: return 1; case OP_EQ: return 7; case OP_TRUE: return 8;
@@ -347,6 +349,7 @@ struct exporter {
             case OP_IS_INT: return d->get_num_parameters() == 0 ? 36 : 0;
             case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
             case OP_ABS: return d->get_num_parameters() == 0 ? 39 : 0;
+            case OP_POWER: return d->get_num_parameters() == 0 ? 40 : 0;
             case OP_IDIVIDES:
                 if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_int())
                     return 0;
@@ -513,6 +516,11 @@ struct exporter {
             case OP_SEQ_NTH: return 426;
             case OP_SEQ_NTH_I: return 427;
             case OP_SEQ_NTH_U: return 428;
+            case OP_STRING_LT: return 429;
+            case OP_STRING_LE: return 430;
+            case OP_STRING_IS_DIGIT: return 431;
+            case OP_STRING_TO_CODE: return 432;
+            case OP_STRING_FROM_CODE: return 433;
             case OP_SEQ_TO_RE: return 401;
             case OP_RE_EMPTY_SET: return 402;
             case OP_RE_FULL_SEQ_SET: return 403;

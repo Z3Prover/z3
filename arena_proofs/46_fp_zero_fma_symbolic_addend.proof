@@ -1,0 +1,35 @@
+; Z3 native proof AST returned by the arena rewriter.
+; Variable declarations are in the corresponding .input.smt2.
+; Proof checker: PASS; discharged rewrite side conditions: 3
+(let ((a!1 (ite (not (or (fp.isNaN fp_x) (fp.isInfinite fp_x)))
+                (fp.add roundNearestTiesToEven
+                        (ite (fp.isNegative fp_x) (_ -zero 8 24) (_ +zero 8 24))
+                        fp_y)
+                (_ NaN 8 24)))
+      (a!2 (ite (or (fp.isNaN fp_x) (fp.isInfinite fp_x))
+                (_ NaN 8 24)
+                (fp.add roundNearestTiesToEven
+                        (ite (fp.isNegative fp_x) (_ -zero 8 24) (_ +zero 8 24))
+                        fp_y))))
+  (trans (monotonicity (trans ((_ rewrite fp.fma)
+                                (= (fp.fma roundNearestTiesToEven
+                                           (_ +zero 8 24)
+                                           fp_x
+                                           fp_y)
+                                   a!1))
+                              ((_ rewrite if) (= a!1 a!2))
+                              (= (fp.fma roundNearestTiesToEven
+                                         (_ +zero 8 24)
+                                         fp_x
+                                         fp_y)
+                                 a!2))
+                       ((_ rewrite if) (= a!1 a!2))
+                       (= (= (fp.fma roundNearestTiesToEven
+                                     (_ +zero 8 24)
+                                     fp_x
+                                     fp_y)
+                             a!1)
+                          (= a!2 a!2)))
+         ((_ rewrite =) (= (= a!2 a!2) true))
+         (= (= (fp.fma roundNearestTiesToEven (_ +zero 8 24) fp_x fp_y) a!1)
+            true)))

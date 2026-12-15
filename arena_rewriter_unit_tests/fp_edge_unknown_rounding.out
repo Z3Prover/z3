@@ -1,0 +1,16 @@
+simplify
+(goals
+(goal
+  (= ((_ to_fp 8 24) rm (/ 3.0 2.0)) x)
+  (= ((_ fp.to_sbv 8) rm (fp #b0 #x7f #b10000000000000000000000)) bits)
+  (= (fp.fma rm (_ +zero 8 24) x y) y)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= ((_ to_fp 8 24) rm (/ 3.0 2.0)) x)
+  (= ((_ fp.to_sbv 8) rm (fp #b0 #x7f #b10000000000000000000000)) bits)
+  (= (fp.fma rm (_ +zero 8 24) x y) y)
+  :precision precise :depth 1)
+)

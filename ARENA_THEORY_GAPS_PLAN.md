@@ -1,5 +1,7 @@
 # Closing the remaining arena theory gaps
 
+Imported source-stream instructions are historical context. The active arena3 checkpoint below retains the shared 32-worker ceiling and five-minute arena monitor.
+
 Baseline: `fc383e092` on `arena`. Follow `.github/copilot-instructions.md`.
 This plan excludes arithmetic, bit-vector, and sequence/regex rewrite rules.
 Their existing semantic dependencies may be reused, but their rewrite engines,
@@ -494,3 +496,16 @@ untouched pre-milestone binary (`ab0de0b6d5fac4ca8ac67ea7a16bd34aaaa6fb58`);
 this batch does not change that test or the finite-set theory solver.
 Native proof checks above validate proof structure and facts; their auxiliary
 semantic conditions are not a fresh Pulse/Lean/external replay claim.
+
+## Incoming tenth integration on arena3
+
+Pulled `3f49bc264` after saving the validated a19 merge as `8eb404ccd`.
+Its retained snapshot is 735 ACCEPT / 406 PARTIAL / 4 unsupported;
+all old arena3 ACCEPTs remain accepted. Preserve both parent histories
+and all incoming active case dictionaries; do not recount the incoming
+sequence-character and integer-power gains as new arena3 improvements.
+The approved finite-context implementation is safely retained in stash
+`4e29d83cdd73e69cb3399a97710b9ffebec59c65` until merge reconciliation
+finishes. Its contextual checker, two-element model witness and collision
+controls passed fresh factor-one F* verification before this pull;
+runtime context propagation and the complete ten-gap batch remain pending.
