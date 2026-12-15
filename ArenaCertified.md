@@ -1,3 +1,121 @@
+## Nineteenth full four-branch integration: 2026-12-15
+
+Validated native/replay source: `4ea8f9159a61c57902fe8322c9cf770a2c30ab85`.
+Original complete proof/regeneration source:
+`baca270dc533c728a02b766df677f8e6db8cbeb9`.
+Only genuine regenerated Protocol metadata bridges the revisions.
+All **26 generated C/header bytes** match the merged artifacts.
+Fixed tips: `arena1` `afc3694c765992e3f44e608757da780251fc1cf4`,
+`arena2` `b784d592c16d25981df20b67fe4197331b839b55`,
+`arena3` `96ad52f88f8f88c5ae3ffc76ec770d827403905f`, and
+`arena4` `36b47844d87fcae6294b2fdbbdee91fdd9f2b987`.
+
+The complete 1145-row replay retains **825 ACCEPT, 316 PARTIAL, four
+unsupported, zero REJECT**, with **no gains or losses** against published
+R18. The incoming **ten bounded typed Basic producer schemas are not ten
+extra replay ACCEPTs**. They cover restricted integer ITE selectors,
+integer reflexive/literal equality, binary distinct-to-negated-equality,
+duplicated ternary Int distinct and ternary Bool distinct.
+The existing proved Boolean cube checks at most three Boolean atoms,
+four integer leaves, 64 collected nodes, 32 nodes per selector program
+and depth12. Actual declaration/parameter/sort/identity links and UInt32
+numeral guards remain; Real, oversized, opaque nonreflexive and fourth-atom
+refusals retain rollback/fallback. Native packet reflection and abstract
+interpretation remain explicit trust boundaries, not general Basic parity.
+
+All **3902 replay tests** pass, four skips; all **3169 independently freshly
+compiled controls** pass and are reexecuted by strict attestation. All
+**2618 main IDs** occur once, retaining **173 FP**, **32 loop10500-10531**
+and **40 reverse10400-10439** controls. Separate forced **`engine=arena`**
+replay passes all **42 actual public FP DAGs** at **31 ACCEPT / 11 PARTIAL**;
+all 42 DAG SHA256 identities are identical to the R18 forced-arena evidence.
+
+All **936 tracked F* files** match Git in both Linux trees before proofs.
+Complete current **394-source production**, **67-source arithmetic**,
+**57-private-root / 396-source implementation** and **247-source /
+eleven-root supplementary** gates pass with genuine warm inputs and no
+omitted implementations. Full **111-source producer verification and real
+regeneration** attest **140 genuine source/generated hashes**. Final
+attestation covers **68 roots, 463 replay/checker hashes**, source/Git/
+checked/tool/resource/current binary identities and all runtime controls.
+Native Release build, **13 arena suites**, **27 builder regressions**,
+fresh **53 scope tests** (nine PowerShell-only skips, six real-F* dependency
+tests), **134 public native fixtures** and CLI/SMT/Python/help smokes pass.
+No standalone OCaml bridge run is claimed.
+
+Matched two-worker, fixed-affinity passing preparation gates take
+**115.596s without the parent stamp versus 3.386s with its genuine
+byte-for-byte transfer: 97.1% preparation reduction**. Identities and checked
+bytes match; existing guards still reject changed inputs. The monitor's
+private preparation caller now offers that stamp alongside checked files.
+This is audited orchestration reuse, not fresh kernel work or an SMT
+speedup; the actual current production gate still cost75.976s before adoption.
+
+Frame **183** preserves all **182 combined historical records** unchanged,
+including two incoming records and every prior dated/scoped receipt.
+R18 loop and FP conversion gains, the same-limit FP proof repair, all
+binder/array/PB engines and measured proof/cache/compiler optimizations
+remain. New Basic modules retain **fuel2/ifuel1/SMT10**; other modules keep
+their own contracts and limits. `ARENA_PROFILE.md` records current phases,
+the timing chart, the matched experiment and actual R18 publication times.
+
+## Eighteenth full four-branch integration: 2026-12-15
+
+Validated native/replay source: `5dad975b050ff84652025b6dab875bbbdbc517cf`.
+Original complete proof/regeneration source:
+`ce1e217dec458b35ad35022e4fd24388fbad83ec`.
+Only the genuine regenerated Protocol metadata bridges these revisions;
+all proof inputs and all 24 generated C/header bytes are identical.
+Fixed tips: `arena1` `ceee81e3519a7a9078e22def249e18d5db665ebd`,
+`arena2` `b784d592c16d25981df20b67fe4197331b839b55`,
+`arena3` `96ad52f88f8f88c5ae3ffc76ec770d827403905f`, and
+`arena4` `36b47844d87fcae6294b2fdbbdee91fdd9f2b987`.
+
+The complete 1145-row replay yields **825 ACCEPT, 316 PARTIAL, four
+unsupported, zero REJECT**. The **ten regex loop/power gains**, with
+**no losses** against published R17, are **906-910, 913, 914, 916, 922
+and 928**. All **3902 replay tests** pass, four skips; all **3169
+independently freshly compiled controls** pass and are reexecuted.
+All **2618 main control IDs** occur once. The **32 new controls10500-10531**
+remain separate from reverse controls10400-10439 and all earlier families.
+
+Authenticated loop/power declarations support exact nested repetition,
+empty/inverted/zero/unit intervals, numeral-bound normalization and
+reverse-loop language laws, with closed endpoints and a **512-node** loop
+checker budget. The independent language model and typed valuation
+assumptions remain explicit. Four guarded native bounded-loop producer
+schemas are producer evidence, not extra Pulse ACCEPTs. Unsupported
+signatures retain fallback; this is not blanket regex normalization.
+
+Complete current **394-source production**, **67-source arithmetic**,
+**57-private-fixture** and **247-source/eleven-root supplementary** gates
+pass with genuine warm inputs. The private implementation closure covers
+**396 sources with no omissions**. All **933 tracked F* files** match Git
+in both canonical and immutable producer trees before verification.
+Genuine full **108-source producer verification/regeneration** attests
+**135 source/generated hashes**. All **24 generated C/header files** match
+merged bytes; only genuine metadata needs transfer. Strict final attestation
+covers **68 roots, 463 replay/checker hashes**, original/current revisions,
+source/Git/checked/tool/resource identities and actual native binary hashes.
+
+Native Release build, **13 arena suites**, **24 builder regressions**,
+**134 public tactic fixtures**, CLI/SMT/Python/help smokes and the complete
+fresh **53-test scope suite** pass. Nine PowerShell-only tests are skipped;
+six real-F* dependency tests actually run. All **173 FP controls** remain.
+Separate forced **`engine=arena`** replay preserves all **42 parsed public
+FP cases** at **31 ACCEPT / 11 PARTIAL / zero REJECT**.
+No general IEEE rounding or exceptional FP conversion coverage is added.
+
+Frame **180** preserves all **179 merged historical records** unchanged,
+including every dated/scoped receipt. Earlier FP proof repairs,
+typed/contextual checks, three binder implementations, all array/PB engines
+and measured proof/cache/compiler optimizations remain. New loop modules
+keep their incoming **fuel3/ifuel1/SMT50** options; earlier modules retain
+their own limits and contracts. `ARENA_PROFILE.md` records current phase
+timings, a disjoint time chart, remaining hotspots and actual R17
+publication times. Warm checked copies and original parent durations are
+not counted as fresh kernel work.
+
 ## Seventeenth full four-branch integration: 2026-12-15
 
 Validated native, production, private and replay source:
@@ -57,6 +175,62 @@ search/scoped-NBE/dispatch/assertion/cache/compiler optimizations remain.
 `ARENA_PROFILE.md` records current timings, the disjoint Pulse chart,
 remaining hotspots and actual R16 publication times. Copied checked files
 and their original durations are never counted as fresh kernel work.
+## Arena1 restricted typed Basic producers: 2026-12-15
+
+On local integration `7931a5127`, ten previously declined real certified
+fixtures at **34-38, 47, 53 and 59-61** now pass: Int-valued ITE constants,
+equal branches, negated guards, repeated guards and shared-leaf merging;
+Int reflexive/literal equality; duplicate Int distinctness, three-Boolean
+distinctness and binary Int distinctness. These are **partial producer**
+gains, not new ACCEPTs. All 1,145 measured case dictionaries and nine scoped
+receipts remain exact: **815 ACCEPT / 326 PARTIAL / 4 unsupported**.
+All ten ordinary native artifact sets are byte-identical before and after;
+no changed proof DAG requires replay.
+
+The separate generated kernel reuses the existing proved PB truth-table
+semantics for at most three Boolean atoms and four arbitrary Int leaves.
+Each of four selectors has at most 32 nodes and depth 12. Small independent
+lemmas cover primitive equality and distinctness; literal magnitudes fit
+UInt32, and other carriers, larger signatures and unsupported parameters
+retain native fallback. Native AST-to-packet compilation and extraction/C
+compilation remain explicit trust boundaries. No arithmetic, BV or
+sequence/regex rewrite engine is developed. The complete four-source producer
+closure, byte-identical regeneration, focused native direct/public/proof/
+rollback checks and 27 generator tests pass; existing producer bytes and all
+131 prior provenance identities except the changed generator are retained.
+
+## Arena1 retained post-FP-conversion integration: 2026-12-15 (24ced64a4)
+
+The required local pull preserves all 805 incoming ACCEPTs and ten independently
+published FP conversion ACCEPT0s: **815 ACCEPT / 326 PARTIAL / 4 unsupported**.
+All 1,135 unselected incoming case dictionaries, ten exact published FP records,
+nine prior scoped receipts and 176 distinct exact inherited history frames
+survive. Eleven incoming regex ACCEPTs are retained, not developed or counted
+again by this stream. Both exact Git parents remain authoritative. The
+unmodified incoming 131-file producer receipt covers every merged producer
+byte; it is not a manually combined attestation. This historical union is not
+a new full-matrix replay or another improvement milestone. Keep the validated
+integration local until the next producer milestone.
+
+## Arena1 exact FP conversion acceptance: 2026-12-15
+
+On local integration `e9069f3ab`, ten authentic native proof DAGs at rows
+**1020, 1031-1037, 1039 and 1041** change from PARTIAL to **ACCEPT 0**.
+The mixed retained snapshot is **804 ACCEPT / 337 PARTIAL / 4 unsupported**;
+the other 1,135 measured case dictionaries remain historical and unchanged.
+All 173 FP controls pass against the complete 388-source production closure.
+No certified-producer cell or excluded rewrite engine gains coverage.
+
+The independent bounded IEEE model authenticates finite literals, field
+construction, exact BV/real/format conversions, in-range integral conversion,
+non-NaN IEEE encoding, finite real values and the actual predicate/ITE
+intermediate native leaf. Formats are bounded to exponent widths 2-8 and
+significand widths 2-64. Non-exact rounding, unspecified NaN payloads,
+invalid/nonfinite conversions and opposite-zero minimum ties remain pending.
+Native AST transport, extraction/compiler and the existing primitive semantic
+interpretations remain trust boundaries; rewrite-law axioms and fresh solver
+queries are not acceptance evidence. The 129-file producer receipt, eight
+older scoped receipts and 172 prior history frames are retained exactly.
 
 ## Sixteenth full four-branch integration: 2026-12-15
 
@@ -1696,13 +1870,6 @@ and external/Lean evidence remain unchanged at 761 ACCEPTs. This producer-only
 frame retains all 154 earlier frames and does not claim another Pulse campaign.
 <!-- arena-fp-producer-fp1:end -->
 
-
-
-
-
-
-
-
 <!-- arena-fp-producer-fp2:start -->
 ## FP-2: ten special-arithmetic producer schemas
 
@@ -1855,6 +2022,7 @@ producer cells do not promote their other coverage claims.
   - [Seq-21: primitive regex loops, powers and reversal normalization](#seq-21-primitive-regex-loops-powers-and-reversal-normalization)
   - [Post-Seq-21 arena integration](#post-seq-21-arena-integration)
   - [Seq-22: regex closures pass 50% Strings ACCEPT coverage](#seq-22-regex-closures-pass-50-strings-accept-coverage)
+  - [Post-Seq-22 arena integration: retained proof evidence](#post-seq-22-arena-integration-retained-proof-evidence)
 
 ## Proof progress
 
@@ -2138,10 +2306,15 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Post-Seq-20 arena merge: retain 191 Seq ACCEPTs | 254 | 0 | 0 | 5 | 785 | 11 | 20 | 135 (+0/-0) | 258 (+1/-0) | 1 (+0/-0) | 109 (+1/-22) |
 | Four-branch integration 1f52c4625 | 254 | 0 | 0 | 5 | 805 | 20 | 0 | 135 (+0/-0) | 258 (+0/-0) | 1 (+0/-0) | 131 (+22/-0) |
 | floating-point-exact-conversions | 254 | 0 | 0 | 5 | 804 | 10 | 11 | 135 (+0/-0) | 257 (+0/-1) | 1 (+0/-0) | 130 (+0/-1) |
-| Seq-21: 10 ACCEPTs + 4 certified bounded-loop schemas | 254 | 0 | 0 | 5 | 815 | 21 | 10 | 135 (+0/-0) | 261 (+4/-0) | 1 (+0/-0) | 122 (+2/-10) |
+| arena1-retained-union-fp-conversion-24ced64a4 | 254 | 0 | 0 | 5 | 815 | 11 | 0 | 135 (+0/-0) | 258 (+1/-0) | 1 (+0/-0) | 131 (+1/-0) |
+| Seq-21: 10 ACCEPTs + 4 certified bounded-loop schemas | 254 | 0 | 0 | 5 | 815 | 10 | 10 | 135 (+0/-0) | 261 (+3/-0) | 1 (+0/-0) | 122 (+1/-10) |
 | Four-branch integration 1ba2f632b | 254 | 0 | 0 | 5 | 815 | 10 | 10 | 135 (+0/-0) | 258 (+0/-3) | 1 (+0/-0) | 131 (+10/-1) |
 | Post-Seq-21 arena merge: retain 201 Seq ACCEPTs | 254 | 0 | 0 | 5 | 815 | 10 | 10 | 135 (+0/-0) | 261 (+3/-0) | 1 (+0/-0) | 132 (+1/-0) |
-| Seq-22: 10 ACCEPTs + 2 certified closure schemas | 254 | 0 | 0 | 5 | 835 | 20 | 0 | 135 (+0/-0) | 263 (+2/-0) | 1 (+0/-0) | 132 (+0/-0) |
+| basic-typed-choice-producers | 254 | 0 | 0 | 5 | 815 | 10 | 10 | 135 (+0/-0) | 258 (+0/-3) | 1 (+0/-0) | 141 (+10/-1) |
+| Four-branch integration 5dad975b0 | 254 | 0 | 0 | 5 | 825 | 10 | 0 | 135 (+0/-0) | 261 (+3/-0) | 1 (+0/-0) | 132 (+1/-10) |
+| Four-branch integration 4ea8f9159 | 254 | 0 | 0 | 5 | 825 | 0 | 0 | 135 (+0/-0) | 261 (+0/-0) | 1 (+0/-0) | 142 (+10/-0) |
+| Seq-22: 10 ACCEPTs + 2 certified closure schemas | 254 | 0 | 0 | 5 | 835 | 10 | 0 | 135 (+0/-0) | 263 (+2/-0) | 1 (+0/-0) | 132 (+0/-10) |
+| Post-Seq-22 Basic integration: retained F* replay | 254 | 0 | 0 | 5 | 835 | 0 | 0 | 135 (+0/-0) | 263 (+0/-0) | 1 (+0/-0) | 142 (+10/-0) |
 
 ###### Arithmetic certification by round
 
@@ -2326,12 +2499,17 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Post-Seq-20 arena merge: retain 191 Seq ACCEPTs | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration 1f52c4625 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | floating-point-exact-conversions | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-fp-conversion-24ced64a4 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | Seq-21: 10 ACCEPTs + 4 certified bounded-loop schemas | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration 1ba2f632b | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | Post-Seq-21 arena merge: retain 201 Seq ACCEPTs | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| basic-typed-choice-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 5dad975b0 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 4ea8f9159 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | Seq-22: 10 ACCEPTs + 2 certified closure schemas | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Post-Seq-22 Basic integration: retained F* replay | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Strings 201->211/418 (50.5%): ten owned regex closure ACCEPTs and two full producer rows; ten FP conversion gains inherited from arena. Complete matching combined-source replay; 180 frozen parent histories retained.
+**Latest round:** Required arena 2132e4d42 merge. Complete four-source Basic producer closure and six native suites pass. All fresh native DAG hashes and 70/398 replay/proof hashes match Seq-22; attested checker re-executes 1141 DAGs and 2658 controls unchanged. Original F* receipt/timestamp retained; no new ACCEPTs claimed.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -2401,10 +2579,7 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 **`binder-accept-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (binder); replayed 2026-12-15T05:17:16.446471+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`floating-point-structural-12`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T08:05:03.345025+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`floating-point-special-arithmetic-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T09:46:20.401496+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`floating-point-exact-conversions`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T11:44:52.701997+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arithmetic-int-power-expansion`**: 3 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T08:17:16.343225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
@@ -2422,6 +2597,11 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
+**`floating-point-structural-12`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T08:05:03.345025+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`floating-point-special-arithmetic-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T09:46:20.401496+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`floating-point-exact-conversions`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T11:44:52.701997+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 <!-- arena-scoped-acceptance:end -->
 
 <!-- arena-rule-matrix:start -->
@@ -2524,11 +2704,11 @@ checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
 | `ite(true,p,q) = p`, Boolean branches | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | SUCCESS | 78.235 | SUCCESS | 90.912 | SUCCESS | 2433.419 |
 | `ite(false,p,q) = q`, Boolean branches | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | SUCCESS | 80.664 | SUCCESS | 88.335 | SUCCESS | 2638.678 |
 | `ite(c,p,p) = p`, Boolean branches | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | SUCCESS | 78.064 | SUCCESS | 100.190 | SUCCESS | 2556.597 |
-| Constant condition, non-Boolean ITE | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | SUCCESS | 2556.143 |
-| Equal branches, non-Boolean ITE | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | SUCCESS | 2540.365 |
-| `ite(not(c),x,y) = ite(c,y,x)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | SUCCESS | 2910.657 |
-| `ite(c,ite(c,x,y),z) = ite(c,x,z)` and else-branch dual | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.118 | N/A | — | N/A | — | SUCCESS | 2649.983 |
-| Merge shared then/else ITE leaves using OR/AND conditions (arena sharing/size guards) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.081 | N/A | — | N/A | — | SUCCESS | 2654.771 |
+| Constant condition, non-Boolean ITE | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | SUCCESS | 2556.143 |
+| Equal branches, non-Boolean ITE | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | SUCCESS | 2540.365 |
+| `ite(not(c),x,y) = ite(c,y,x)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | SUCCESS | 2910.657 |
+| `ite(c,ite(c,x,y),z) = ite(c,x,z)` and else-branch dual | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.118 | N/A | — | N/A | — | SUCCESS | 2649.983 |
+| Merge shared then/else ITE leaves using OR/AND conditions (arena sharing/size guards) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.081 | N/A | — | N/A | — | SUCCESS | 2654.771 |
 | Merge common opposite ITE leaf using a complemented inner condition | ✓ | — | — | ✓ | ACCEPT 0; 0.085 | N/A | — | N/A | — | SUCCESS | 2675.004 |
 | Merge two nested ITE branches with equal or exchanged leaf pairs | ✓ | — | — | ✓ | ACCEPT 0; 0.478 | N/A | — | N/A | — | SUCCESS | 3361.025 |
 | `ite(c,true,false) = c`; `ite(c,false,true) = not(c)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.014 | FAILURE | 79.123 | SUCCESS | 113.985 | SUCCESS | 3234.135 |
@@ -2537,21 +2717,21 @@ checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
 | Complementary Boolean ITE branches lowered to equality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.022 | FAILURE | 78.536 | SUCCESS | 98.036 | SUCCESS | 2901.509 |
 | Arbitrary Boolean ITE lowered to disjunctive normal form (`elim_ite`, arena) | — | ✓ | partial | ✓ | ACCEPT 0; 0.030 | SUCCESS | 81.273 | SUCCESS | 101.584 | SUCCESS | 2548.997 |
 | Composite `ite(not(p),ite(q,x,y),y) = ite(or(p,not(q)),y,x)` | ✓ | — | — | ✓ | ACCEPT 0; 0.094 | N/A | — | N/A | — | SUCCESS | 2568.775 |
-| `x = x` becomes true | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | SUCCESS | 2523.777 |
+| `x = x` becomes true | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | SUCCESS | 2523.777 |
 | Boolean equality with true/false becomes operand/negation | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.016 | FAILURE | 83.792 | SUCCESS | 91.326 | SUCCESS | 2771.290 |
 | `(not(p) = not(q)) = (p = q)`; complementary operands give false | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.023 | SUCCESS | 83.368 | SUCCESS | 95.406 | SUCCESS | 2557.700 |
 | `(not(p) = q) = not(p = q)` | ✓ | — | — | ✓ | ACCEPT 0; 0.032 | SUCCESS | 81.826 | SUCCESS | 93.319 | SUCCESS | 2565.743 |
 | Nested IFFs differing by exactly one complemented operand give false | ✓ | — | — | ✓ | ACCEPT 0; 0.053 | FAILURE | 86.019 | SUCCESS | 94.334 | SUCCESS | 2551.298 |
 | Orient equality (`sort_eq`) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.019 | SUCCESS | 78.027 | SUCCESS | 94.214 | SUCCESS | 3311.933 |
-| Evaluate literal Boolean/Int/BV equalities | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | SUCCESS | 3150.696 |
+| Evaluate literal Boolean/Int/BV equalities | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | SUCCESS | 3150.696 |
 | Detect distinct arbitrary model values beyond arena literal/theory hooks | ✓ | — | — | ✓ | ACCEPT 0; 0.002 | N/A | — | N/A | — | FAILURE | — |
 | Equality of an ITE with a branch, when the other branch is distinct | ✓ | — | — | ✓ | ACCEPT 0; 0.086 | N/A | — | N/A | — | SUCCESS | 3197.926 |
 | ITE/value equality: one branch matches or is distinct | ✓ | — | — | ✓ | ACCEPT 0; 0.062 | N/A | — | N/A | — | SUCCESS | 3221.608 |
 | Equality of a value with an ITE tree whose leaves are all distinct from it = false | ✓ | — | — | ✓ | ACCEPT 0; 0.171 | N/A | — | N/A | — | SUCCESS | 2973.603 |
 | Equality of two value-leaf ITEs expanded into guarded equalities | ✓ | — | — | ✓ | ACCEPT 0; 0.402 | N/A | — | N/A | — | SUCCESS | 2703.985 |
-| `distinct()` / `distinct(x)` = true; duplicate operand gives false | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | SUCCESS | 2551.336 |
-| More than two Boolean arguments to distinct gives false | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.016 | FAILURE | 81.035 | SUCCESS | 92.011 | SUCCESS | 2666.581 |
-| Binary distinct = negated equality | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.077 | N/A | — | N/A | — | SUCCESS | 2815.052 |
+| `distinct()` / `distinct(x)` = true; duplicate operand gives false | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | SUCCESS | 2551.336 |
+| More than two Boolean arguments to distinct gives false | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.016 | FAILURE | 81.035 | SUCCESS | 92.011 | SUCCESS | 2666.581 |
+| Binary distinct = negated equality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.077 | N/A | — | N/A | — | SUCCESS | 2815.052 |
 | All distinct literal Boolean/Int/BV values give true | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | SUCCESS | 2596.250 |
 | All pairwise-distinct general values give true | ✓ | — | — | ✓ | ACCEPT 0; 0.002 | N/A | — | N/A | — | FAILURE | — |
 | Blast distinct into pairwise disequalities (legacy threshold; arena option) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.191 | N/A | — | N/A | — | SUCCESS | 2715.123 |
@@ -9211,3 +9391,36 @@ not a claim that the arena-pinned Pages publisher deploys that branch.
 All **79 reporting/provenance checks** pass with four optional skips. The
 **181-frame GIF**, SVG/XML, rendered HTML's actual inline JavaScript and
 checkout-pinned SMT, Python-DLL/model and command-line-help checks pass.
+
+### Post-Seq-22 arena integration: retained proof evidence
+
+The required immediate pull integrates arena `2132e4d42` into published
+`e2897134f`. It adds the separately certified bounded typed Basic producer,
+not new sequence ACCEPTs. Both parents' **185 immutable historical records**
+and external columns are retained. The integration stays local on `arena4`
+until the next qualifying sequence milestone.
+
+The complete **465-file** producer/checker closure matches staged bytes.
+Real `--basic-only` generation verifies its complete **four-source** closure
+and records **142 current producer/artifact hashes**. Its retained-parent
+SHA256 is exactly the published Seq-22 receipt
+`bd4642280d4c583a5ab3b9c4dfe293627b4df2e99ccd9d7ea370d08744b66f19`.
+Every existing generated kernel is unchanged; the Basic Choice C/header match
+the incoming validated parent. Six affected native suites pass, including
+200 Basic/arithmetic applications and 88 fallbacks, while sequence tests
+retain **562 applications and 298 fallbacks** in both proof modes.
+
+Fresh complete native extraction passes **1,141 cases**, with four unchanged
+unsupported inputs. All native artifact hashes, all **70 replay sources** and
+all **398 proof dependencies** exactly match published Seq-22. Its attested
+compiled checker is genuinely executed again on the identical fresh inputs:
+**1,141 DAGs and 2,658 controls** pass with every pending count unchanged.
+The separate `retained-replay-check.json` links the fresh extraction,
+unchanged library and original results hashes. No old receipt or production
+stamp is edited and no new full F* campaign is claimed.
+
+Accordingly, **835 ACCEPT / 306 PARTIAL / four unsupported** and
+**211/418 Strings** remain the dated full F* measurement from
+**2026-12-15 13:32:46 UTC**. The producer-only SVG/GIF/HTML integration frame
+explicitly retains that timestamp rather than manufacturing a new replay
+time or counting producer ticks as checker gains.

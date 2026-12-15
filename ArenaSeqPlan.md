@@ -34,6 +34,15 @@ matching replay, the eight-source FP-only producer closure, five affected
 native suites, ten explicit public-arena FP proof replays and 3,841
 artifact/runtime tests pass. Both parents' 176 frozen histories are retained.
 
+Seq-22 is published as `e2897134f`, with ten new regex ACCEPTs,
+**211/418 Strings** and two full producer rows. Its required pull of arena
+`2132e4d42` adds bounded typed Basic producers, not owned sequence gains.
+The four-source Basic closure, six native suites, exact identity of all fresh
+DAG artifacts and unchanged 70/398 replay/proof hashes pass. The attested
+checker executes again on 1,141 DAGs and 2,658 controls with identical pending
+counts. The integration preserves the original 13:32:46 UTC full-proof
+receipt, 185 frozen histories and an explicitly producer-only visual frame.
+
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
 schemas. Check unmodified native endpoint/leaf ASTs before an expensive full
