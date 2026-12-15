@@ -26,6 +26,133 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Completed local validation: 2026-12-15, seventh integration
+
+Full-matrix validated source: `8b0f0e987e89498ae0efd6f1b14b9b4dcaf14ca3`.
+Integrated arena1 `2bf5fe0d1` and arena4 `646f1d298`; arena2 `53b488837`
+and arena3 `8bc9c9787` were already merged. The subsequent proof-only
+optimization is committed at `f27efe38aca9494d88fbae37fac747a6597a4893`.
+All **374 replay/checker input hashes** remain identical to the full campaign;
+all optimized producer inputs and the genuine **86-hash** regenerated receipt
+match Git. Every generated C/header byte is unchanged by the optimization.
+
+Result: **697 ACCEPT, 444 PARTIAL, 4 unsupported, zero REJECT**.
+The exact gains over the sixth full integration are sequence rows
+**591, 611, 650-651, 653-654, 657-661** and finite-set rows **1067, 1069-1077**:
+**21 gains, no losses**. All **3147 runtime/harness tests** passed with four
+skips, and all **2426 independent compiled controls** passed. History round
+**124** preserves all **123 preceding dictionaries exactly**.
+
+The full runtime campaign completed at **02:06:33.915 UTC**. The optimization's
+additional validation and report generation followed that measurement rather
+than being silently included in it. Native, proof and compilation pools
+shared an **eight-worker ceiling**; each checked cache had one writer.
+These phase durations overlap and must not be summed as end-to-end wall time.
+
+| Phase | Seconds | Scope and cache interpretation |
+|---|---:|---|
+| Initial producer proof gate | 91.31 | Complete 64-source closure, warm valid dependencies; new producer and tests verified |
+| Initial genuine producer regeneration | 46.35 | Full generator; all 86 source/generated hashes checked, not metadata editing |
+| Native CMake configuration | 1.42 | Genuine producer/protocol hash guards |
+| Native incremental build | 59.73 | Changed producer/adapter/exporter; `shell`, `test-z3`, `libz3`, four workers |
+| Six affected native suites | 30.80 | Public certified expansion, sequence, theory plugins, finite set and arena lifecycle |
+| Producer-builder tests | 0.39 | All 18 tests passed |
+| CLI, help and Python smokes | 1.98 | Fresh executable/library; real native transport self-tests also passed |
+| Private production preparation | 90.36 | Complete 319-source closure in isolated warm cache |
+| Private fixture-theory gate | 50.84 | Complete 320-source closure, including implementations behind interfaces |
+| Private fixture gate | 58.57 | All 43 current immediate replay fixture roots |
+| Legacy closed-input attestation | 2.41 | Genuine prior 232-source/eight-root proofs reused only after exact input equality |
+| Final native matrix extraction | 4.18 | Complete 1145-row input with authentic sequence-element transport |
+| Full Pulse pipeline | 382.91 | Includes the nested phases below and harness overhead |
+| Of which: dependency refresh | 40.87 | Independently prepared 319-source identity after physical 398-file cache snapshot |
+| Of which: replay verification | 186.90 | Fixture dependencies, static roots and generated matrix |
+| Of which: generated matrix verification | 167.47 | Nested within 186.90 s, not additional time |
+| Of which: Cherry extraction | 28.14 | Complete replay entry point |
+| Of which: GCC compilation | 117.48 | C11/O1/tail-call/PIC/shared/CHERRY_DEBUG; native Release flags unchanged |
+| Source-rooted runtime/harness suite | 7.44 | 3147 tests, four skips; no stale CMake-copied tests |
+| Matched baseline normalization probe | 25.22 | Fresh single-module proof of the same 18 search checks |
+| Matched isolated-goal probe | 21.08 | Same dependencies, toolchain, proof limits and sequential measurement |
+| Optimized producer proof follow-up | 53.47 | Complete 64-source closure in separate physical warm-cache copy |
+| Optimized genuine regeneration | 31.20 | All 86 hashes verified; all C/headers byte-identical to the validated producer |
+| Post-optimization CMake guard | 0.93 | Committed proof/test metadata verified; no runtime source changed |
+| Report/visual generation and transfer | 18.72 | Exactly one appended frame; all 123 prior records preserved |
+| Renderer regressions | 0.46 | 13 tests passed; one optional browser test skipped |
+
+This pie partitions only the **single sequential 382.91 s full Pulse pipeline**.
+The 9.52 s remainder is discovery/staging and other harness overhead, not
+unmeasured SMT time. Native work, independent controls, earlier proofs and the
+optimization experiments are outside this partition.
+
+```mermaid
+pie showData
+    title Seventh integration - full Pulse pipeline, 382.91 seconds
+    "Production dependency refresh" : 40.87
+    "Replay verification" : 186.90
+    "Cherry extraction" : 28.14
+    "GCC compilation" : 117.48
+    "Other harness overhead" : 9.52
+```
+
+All seven control libraries were freshly verified, extracted, compiled and
+executed. Their concurrent per-group elapsed durations are not additive:
+
+| Control library | Controls | Seconds |
+|---|---:|---:|
+| Main | 1910 | 107.83 |
+| Finite field | 25 | 78.60 |
+| Finite set | 50 | 81.74 |
+| Bit-vector | 191 | 78.29 |
+| Array | 147 | 58.03 |
+| Original PB | 69 | 56.69 |
+| Exhaustive PB | 34 | 57.26 |
+
+**Implemented source improvement.** Fresh declaration profiling identified
+`Z3.Arena.Seq.RewriterTests.lemma_search` at **42.089 s**. Isolating its three
+normalization assertions into separate proof lemmas preserves all **18**
+offset/boundary/rejection checks and the public aggregate lemma. Matched
+fresh probes improved **25.2246 -> 21.0790 s (16.4%)**, using identical checked
+dependency snapshots and unchanged fuel/ifuel/rlimit. This percentage applies
+to the probe, not the complete build. The optimized source's fresh helper
+declaration times total **15.864 s**, including its 1 ms aggregate; differing
+load/context makes comparison with the earlier 42.089 s profile non-matched.
+The full optimized producer closure and genuine regeneration passed. The
+53.47/31.20 s warm follow-up is additional validation work, not a claimed
+91.31/46.35 s matched speedup. No global NBE change or higher proof limit was used.
+
+**Implemented build improvement.** Recomputed the entire supplementary
+eight-root closure and matched all **232** current source/Git hashes, roots,
+pinned F*/SMT identities and resource factor 16 against successful prior
+proofs. A **2.41 s** attestation avoids repeating the **1630.61 s** gate;
+this is redundant-work elimination, not fresh proof or an end-to-end speedup.
+Exact **51-root coverage** is the union of **43 current private fixtures**
+and those eight unchanged supplementary roots. Production and current private
+fixtures were not skipped. Stable physical cache copies, not hardlinks or
+fabricated stamps, separate concurrent writers. All replay/checker input hashes
+and generated C/headers were re-attested after the proof-only optimization, so
+unaffected native/Pulse runtime campaigns were not unnecessarily repeated.
+
+**Remaining hotspots and ownership.** Generated matrix verification takes
+**167.47/186.90 s** of verification; GCC adds **117.48 s**. At the **build layer**,
+retain exact closed-input reuse, remove avoidable orchestration gaps and avoid
+redundant unaffected targets. The **40.87 s** warm production refresh remains
+overhead; finer-grained stamps must cover transitive implementations and checked
+digests. At the **F* source layer**, isolated normalization goals now have measured
+benefit; investigate bounded matrix/extraction sharding while retaining every
+case and control. At the **F* system layer**, profile repeated initialization,
+dependency loading, normalization and Cherry output size before changing cache
+granularity or adding persistent sessions. Command/declaration wall time is not
+SMT-only time. These remaining opportunities are not implemented speedups.
+
+Receipts: `/root/arena-pilot-round7`, `/root/arena-controls-round7`,
+`/root/arena-replay-round7`, `/root/arena-search-profile-round7`,
+`/root/arena-search-candidate-round7`, command timing sidecars,
+`fixture-coverage.json`, `legacy-reuse.json` and `integration-delta.json`.
+No failed build/proof attempt is included in the successful timings.
+The sixth integration's completed publication is now measured: publisher
+**232 s**, Pages build **91 s**, deploy **47 s**, exact live hashes verified;
+complete integration elapsed **1761.124 s**. Seventh-integration publication
+follows this pre-push snapshot and is not predicted here.
+
 ## Completed local validation: 2026-12-15, sixth integration
 
 Validated source: `54b47f07675cc6cf04a3edc2dfc5993fb2ef8168`.
