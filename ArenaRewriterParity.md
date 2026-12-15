@@ -329,3 +329,21 @@ All 98 public snapshots matched; after the allocation-light traversal
 refinement, the four distinctness fixtures matched again. These warm timings
 exclude the earlier test-construction compile retry. Generated producers,
 F* contracts and historical certification measurements are unchanged.
+
+### Structured parameter and builder API follow-up
+
+On base `a8fb0afc6`, `src\params\arena_params.hpp` declares structured common,
+equation, linear and sharing controls. Arena consumers and native certified
+adapters use typed accessors; existing Boolean/arithmetic/polynomial/BV options
+reuse their existing parameter classes. Defaults and names are preserved,
+including the explicit opt-in for full Boolean ITE expansion. Standard
+`rewriter`-module settings now provide fallback, and explicit local values win.
+The model-reconstructing simplifier's drop-definitions default is flagged so
+an explicit global or local setting can override it.
+
+The value predicate is now named `rewrite_builder::distinct`, paired with
+`equal`; all native callers and tests were renamed. Array-backed set operations
+use a single flat dispatch with a shared map constructor. Arena cancellation
+checks use `ast_manager::inc()` without changing resource accounting.
+Focused regressions, shared/certified selections and all 98 public snapshots
+passed; exact selectors, timings and retry scope are in `ARENA_PROFILE.md`.

@@ -2,6 +2,8 @@
 Copyright (c) 2026 Microsoft Corporation
 
 --*/
+#include "params/bool_rewriter_params.hpp"
+#include "params/bv_rewriter_params.hpp"
 #include "ast/arena/bv_rewriter.h"
 #include <algorithm>
 #include <limits>
@@ -97,7 +99,7 @@ node_id bv_rewriter::extract(unsigned high, unsigned low, node_id n) {
                 trim = false;
                 break;
             }
-    if (trim || ((bitop || arithmetic) && m_params->get_bool("bv_extract_prop", false))) {
+    if (trim || ((bitop || arithmetic) && bv_rewriter_params(*m_params).bv_extract_prop())) {
         vector<node_id> args;
         for (auto child : b.args_view(n)) args.push_back(extract(high, low, child));
         return b.mk_bv(kind, args);
@@ -116,7 +118,7 @@ node_id bv_rewriter::extension(bool sign, unsigned count, node_id n) {
     if (sign && b.is_bv(n, OP_ZERO_EXT) && b.a.get_decl(n)->get_parameter(0).get_int() > 0)
         return extension(false, count + b.a.get_decl(n)->get_parameter(0).get_int(), b.a.arg(n, 0));
     if (!sign) return concat({b.bv_number(rational(0), count), n});
-    if (m_params->get_bool("elim_sign_ext", true)) {
+    if (bv_rewriter_params(*m_params).elim_sign_ext()) {
         auto msb = extract(width(n) - 1, width(n) - 1, n);
         parameter repeat(count);
         auto fill = count == 1 ? msb : b.mk_bv(OP_REPEAT, {msb}, 1, &repeat);
@@ -177,7 +179,7 @@ node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
             constant = kind == OP_BAND ? bitwise_and(constant, value) : kind == OP_BOR ? bitwise_or(constant, value) : bitwise_xor(constant, value);
             continue;
         }
-        if (b.is_bv(n, kind) && m_params->get_bool("flat", true) && b.can_flatten(n)) {
+        if (b.is_bv(n, kind) && bool_rewriter_params(*m_params).flat() && b.can_flatten(n)) {
             for (unsigned i = b.a.num_args(n); i > 0; --i) todo.push_back(b.a.arg(n, i - 1));
             continue;
         }
@@ -209,7 +211,7 @@ node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
                 if (value.is_zero()) return b.bv_number(rational(0), w);
                 unsigned bits = 0;
                 while (bits < w - zeros && !value.get_bit(bits)) {
-                    if (!(bits & 255) && !b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    if (!(bits & 255) && !b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                     ++bits;
                 }
                 zeros += bits;
@@ -219,7 +221,7 @@ node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
         }
     bool identity = kind == OP_BAND ? constant == all : constant.is_zero();
     if (!identity || symbolic.empty()) symbolic.push_back(b.bv_number(constant, w));
-    if (m_params->get_bool("bv_sort_ac", true))
+    if (bv_rewriter_params(*m_params).bv_sort_ac())
         std::sort(symbolic.begin(), symbolic.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
     return symbolic.size() == 1 ? symbolic[0] : b.mk_bv(kind, symbolic);
 }
@@ -233,7 +235,7 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
         if (coefficient.is_one()) return body;
         if (coefficient + rational(1) == modulus) return b.mk_bv(OP_BNEG, {body});
         unsigned shift;
-        if (m_params->get_bool("mul2concat", false) && coefficient.is_power_of_two(shift)) {
+        if (bv_rewriter_params(*m_params).mul2concat() && coefficient.is_power_of_two(shift)) {
             auto low = extract(w - shift - 1, 0, body);
             return concat({low, b.bv_number(rational(0), shift)});
         }
@@ -263,7 +265,7 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
     structural_index index(b);
     std::unordered_map<uint64_t, vector<unsigned>> buckets;
     while (!todo.empty()) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto current = todo.back(); todo.pop_back();
         if ((b.is_bv(current.n, OP_BADD) || b.is_bv(current.n, OP_BSUB)) && b.can_flatten(current.n)) {
             bool subtract = b.is_bv(current.n, OP_BSUB);
@@ -292,7 +294,7 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
     vector<node_id> result;
     for (auto const& term : terms) if (!term.coefficient.is_zero()) result.push_back(render(term));
     if (result.empty()) return b.bv_number(rational(0), w);
-    if (m_params->get_bool("bv_sort_ac", true)) std::sort(result.begin(), result.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
+    if (bv_rewriter_params(*m_params).bv_sort_ac()) std::sort(result.begin(), result.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
     return result.size() == 1 ? result[0] : b.mk_bv(OP_BADD, result);
 }
 
@@ -301,7 +303,7 @@ br_status bv_rewriter::divide(decl_kind kind, node_id lhs, node_id rhs, node_id&
     rational x, y;
     bool nx = b.bv_numeral(lhs, x), ny = b.bv_numeral(rhs, y);
     bool regular = kind == OP_BUDIV || kind == OP_BSDIV || kind == OP_BUREM || kind == OP_BSREM || kind == OP_BSMOD;
-    bool hardware = !regular || m_params->get_bool("hi_div0", true);
+    bool hardware = !regular || bv_rewriter_params(*m_params).hi_div0();
     bool signed_op = kind == OP_BSDIV || kind == OP_BSDIV_I || kind == OP_BSREM || kind == OP_BSREM_I || kind == OP_BSMOD || kind == OP_BSMOD_I;
     bool quotient = kind == OP_BUDIV || kind == OP_BUDIV_I || kind == OP_BSDIV || kind == OP_BSDIV_I;
     auto fixed_kind = kind == OP_BUDIV ? OP_BUDIV_I : kind == OP_BSDIV ? OP_BSDIV_I : kind == OP_BUREM ? OP_BUREM_I : kind == OP_BSREM ? OP_BSREM_I : OP_BSMOD_I;
@@ -480,12 +482,12 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
             return BR_REWRITE_FULL;
         }
     }
-    if (w == 1 && ny && m_params->get_bool("bit2bool", true)) {
+    if (w == 1 && ny && bv_rewriter_params(*m_params).bit2bool()) {
         auto value = bit(lhs, 0);
         result = y.is_one() ? value : b.negate(value);
         return BR_REWRITE_FULL;
     }
-    if (m_params->get_bool("split_concat_eq", false) && (b.is_bv(lhs, OP_CONCAT) || b.is_bv(rhs, OP_CONCAT))) {
+    if (bv_rewriter_params(*m_params).split_concat_eq() && (b.is_bv(lhs, OP_CONCAT) || b.is_bv(rhs, OP_CONCAT))) {
         vector<node_id> pieces;
         auto sides = b.args_view(b.is_bv(lhs, OP_CONCAT) ? lhs : rhs);
         auto opposite = b.is_bv(lhs, OP_CONCAT) ? rhs : lhs;
@@ -543,7 +545,7 @@ bool bv_rewriter::apply_candidate(node_id n, unsigned id, node_id& result, symbo
         auto child = b.a.arg(n, 0);
         sbuffer<node_id, 3> children;
         for (auto operand : b.args_view(child)) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             children.push_back(b.mk_bv(OP_EXTRACT, {operand}, 2, b.a.get_decl(n)->get_parameters()));
         }
         result = b.mk_bv(b.a.get_decl(child)->get_decl_kind(), children);
@@ -560,10 +562,10 @@ bool bv_rewriter::apply_candidate(node_id n, unsigned id, node_id& result, symbo
             if (!b.is_bv(child, OP_CONCAT)) continue;
             unsigned offset = w;
             for (auto part : b.args_view(child)) {
-                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 offset -= width(part);
                 cuts.push_back(offset);
-                if (cuts.size() > m_params->get_uint("arena_lookahead_max_nodes", 256)) return false;
+                if (cuts.size() > arena_params(*m_params).lookahead_max_nodes()) return false;
             }
         }
         std::sort(cuts.begin(), cuts.end());
@@ -573,7 +575,7 @@ bool bv_rewriter::apply_candidate(node_id n, unsigned id, node_id& result, symbo
             parameter bounds[] = {parameter(cuts[i] - 1), parameter(cuts[i - 1])};
             sbuffer<node_id, 3> children;
             for (auto operand : b.args_view(n)) {
-                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 children.push_back(b.mk_bv(OP_EXTRACT, {operand}, 2, bounds));
             }
             pieces.push_back(b.mk_bv(b.a.get_decl(n)->get_decl_kind(), children));
@@ -636,7 +638,7 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
     case OP_BNOT:
         if (b.bv_numeral(args[0], x)) result = b.bv_number(bitwise_not(width(n), x), width(n));
         else if (b.is_bv(args[0], OP_BNOT)) result = b.a.arg(args[0], 0);
-        else if (m_params->get_bool("bv_not_simpl", false) && b.is_bv(args[0], OP_CONCAT)) {
+        else if (bv_rewriter_params(*m_params).bv_not_simpl() && b.is_bv(args[0], OP_CONCAT)) {
             vector<node_id> pieces;
             for (auto child : b.args_view(args[0])) pieces.push_back(b.mk_bv(OP_BNOT, {child}));
             result = concat(pieces);

@@ -26,6 +26,56 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Structured arena parameters and API cleanup: 2026-12-15
+
+Source base: `a8fb0afc638a835fda5fb855df081a146a4ee378`, plus the native
+changes in the commit containing this receipt. Reused the existing Windows
+ARM64 MSVC 14.52.37025 CMake/Ninja Release tree, with four build workers and
+two native test workers. These phases ran sequentially.
+
+| Selected warm phase | Seconds | Scope |
+|---|---:|---|
+| Final incremental build after API rename | 77.17 | `shell test-z3` |
+| Final parameter/distinctness regressions | 10.37 | `arena_rewriter arena_theory_plugins` |
+| Additional shared/certified suites, before rename | 0.48 | `rewrite_arena arena_bv_sharing arena_seq_rewriter arena_theory_plugins arena_certified_expansion arena_certified_array` |
+| Final public tactic snapshots | 5.87 | All 98 paired fixtures; zero failures |
+
+```mermaid
+pie showData
+    title Selected warm validation phases - not total development time
+    "Final build" : 77.166
+    "Final native regressions" : 10.373
+    "Additional native suites" : 0.476
+    "Final snapshots" : 5.867
+```
+
+Receipts are `build\arena-params-rename-build.log.timing.json`,
+`build\arena-params-rename-tests.log.timing.json`,
+`build\arena-params-suites.log.timing.json`, and
+`build\arena-params-final-fixtures.log.timing.json`. The first build failed
+after 63.91 s on two test-construction errors; the corrected build took
+25.48 s and its `arena_rewriter` run took 11.28 s. An earlier public replay
+took 8.15 s. Those attempts, earlier switch-only checks, editing, and publication
+are excluded from the visualization; this is not end-to-end elapsed time.
+The final rebuild/replay followed the requested API rename and additional
+global-option regression, not an unchanged validation rerun.
+
+Implemented changes centralize arena parameter names/defaults/descriptions,
+reuse existing structured theory parameters, and honor the standard
+`rewriter`-module fallback while giving explicit local values precedence.
+The engine retains definitions by default; the model-reconstructing simplifier
+uses an overridable default to drop them. Regressions exercise global fallback,
+local overrides and updates, native/certified agreement, and those contextual
+defaults. `rewrite_builder::distinct` now matches the naming of `equal`;
+arena resource checks use `ast_manager::inc()`, and array/set dispatch is flat.
+
+Header fan-out and executable linking dominate the observed final build; no
+per-object timing or solver-speedup claim is made. Keeping the warm tree and
+limiting rebuild targets remain useful. No F* source, generated producer,
+extraction input or proof contract changed, so F*/extraction campaigns and
+their optimization opportunities are outside this round. Historical matrix
+measurements and certification marks are unchanged.
+
 ## Native assertion scans and value distinctness: 2026-12-15
 
 Source base: `0e65dab3e0ac9c8367bde34091a57fa0fac40335`, plus the native

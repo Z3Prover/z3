@@ -42,7 +42,7 @@ node_id fpa_rewriter::number(mpf const& value) {
 
 br_status fpa_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto args = b.args_view(n);
     auto k = b.a.get_decl(n)->get_decl_kind();
     if (args.empty()) return BR_FAILED;
@@ -163,7 +163,7 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
 
 br_status fpa_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     if (b.a.get_sort(lhs) != b.a.get_sort(rhs)) return BR_FAILED;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     if (u.is_rm(b.a.get_sort(lhs))) {
         mpf_rounding_mode x, y;
         if (!rounding(lhs, x) || !rounding(rhs, y)) return BR_FAILED;

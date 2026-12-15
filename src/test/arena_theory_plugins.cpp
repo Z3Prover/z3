@@ -300,7 +300,7 @@ void distinct_values(ast_manager& m) {
     auto verify = [&](expr* lhs, expr* rhs, bool distinct) {
         auto left = bridge.import_expr(lhs), right = bridge.import_expr(rhs);
         stats = {};
-        ENSURE(b.are_distinct(left, right) == distinct && b.are_distinct(right, left) == distinct);
+        ENSURE(b.distinct(left, right) == distinct && b.distinct(right, left) == distinct);
         ENSURE(stats.import_visits == 0 && stats.export_visits == 0 && stats.materializations == 0);
         if (distinct) {
             expr_ref equality(m.mk_eq(lhs, rhs), m), disequality(m.mk_not(equality), m);
@@ -326,11 +326,11 @@ void distinct_values(ast_manager& m) {
     auto variable = bridge.import_expr(x), value = bridge.import_expr(one), same = bridge.import_expr(two);
     auto mark = a.mark();
     a.replace(variable, value, symbol("test.distinct"));
-    ENSURE(b.are_distinct(left, right));
+    ENSURE(b.distinct(left, right));
     a.rollback(mark);
-    ENSURE(!b.are_distinct(left, right));
+    ENSURE(!b.distinct(left, right));
     a.replace(variable, same, symbol("test.equal"));
-    ENSURE(!b.are_distinct(left, right));
+    ENSURE(!b.distinct(left, right));
     a.rollback(mark);
     for (unsigned i = 0; i < 128; ++i) {
         left = b.mk_app(cons, {variable, left});
@@ -339,10 +339,10 @@ void distinct_values(ast_manager& m) {
     bool canceled = false;
     {
         scoped_rlimit limit(m.limit(), 1);
-        try { b.are_distinct(left, right); }
+        try { b.distinct(left, right); }
         catch (rewriter_exception const&) { canceled = true; }
     }
-    ENSURE(canceled && !b.are_distinct(left, right));
+    ENSURE(canceled && !b.distinct(left, right));
     a.set_statistics(nullptr);
 
     expr_ref base(m.mk_const("distinct_array", array_sort), m);
