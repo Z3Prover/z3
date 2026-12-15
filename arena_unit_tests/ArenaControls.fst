@@ -45,6 +45,7 @@ module HigherOrderSequence = ArenaSequenceHigherOrderTests
 module ReverseRegex = ArenaRegexReverseTests
 module LoopRegex = ArenaRegexLoopTests
 module ClosureRegex = ArenaRegexClosureTests
+module MembershipRegex = ArenaRegexMembershipTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 module PB = ArenaPbTests
@@ -92,6 +93,10 @@ fn run (index:I.t)
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
+  } else if (I.v index >= 32000 && I.v index < 32040) {
+    MembershipRegex.cases_length ();
+    let a, b = FStar.List.Tot.index MembershipRegex.cases (I.v index - 32000);
+    ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 10600 && I.v index < 10640) {
     ClosureRegex.cases_length ();
     let a, b = FStar.List.Tot.index ClosureRegex.cases (I.v index - 10600);

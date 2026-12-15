@@ -784,6 +784,7 @@ struct exporter {
             case OP_RE_FULL_CHAR_SET: return 439;
             case OP_RE_LOOP: return 440;
             case OP_RE_POWER: return 441;
+            case OP_SEQ_IN_RE: return 442;
             case OP_SEQ_TO_RE: return 401;
             case OP_RE_EMPTY_SET: return 402;
             case OP_RE_FULL_SEQ_SET: return 403;
@@ -1402,6 +1403,31 @@ void test_finite_domain_transport() {
         throw std::runtime_error("uninterpreted finite-domain lookalike acquired a builtin tag");
 }
 
+void test_regex_membership_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    seq_util seq(m);
+    arith_util arith(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (sort* s : {seq.str.mk_string_sort(), seq.str.mk_seq(arith.mk_int())}) {
+        sort* re = seq.re.mk_re(s);
+        expr_ref x(m.mk_const(symbol("membership-word"), s), m);
+        expr_ref r(m.mk_const(symbol("membership-language"), re), m);
+        expr_ref membership(seq.re.mk_in_re(x, r), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(membership), parameters) != 442 || !parameters.empty())
+            throw std::runtime_error("incorrect regex membership transport");
+        sort* domain[] = {s, re};
+        func_decl_ref named(m.mk_func_decl(symbol("str.in_re"), 2, domain, m.mk_bool_sort()), m);
+        expr* args[] = {x.get(), r.get()};
+        expr_ref lookalike(m.mk_app(named.get(), 2u, args), m);
+        parameters.clear();
+        if (e.tag(to_app(lookalike), parameters) != 0)
+            throw std::runtime_error("uninterpreted membership namesake acquired a builtin tag");
+    }
+}
+
 void test_bit_predicate_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -1423,6 +1449,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     if (i + 2 >= argc) throw std::runtime_error("arena_unit_tests needs cases.tsv and output-directory");
     test_rotation_parameters();
     test_bit_predicate_parameters();
+    test_regex_membership_transport();
     test_arithmetic_cast_transport();
     test_floating_point_transport();
     test_finite_field_transport();

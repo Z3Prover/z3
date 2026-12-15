@@ -6576,3 +6576,107 @@ Python bindings or broad suite is in the reporting-only merge cone. Audit
 the union and final staged/worktree source identities, render once, and
 retain this integration locally before advancing to acceptance.
 Evidence: `build/arena-merge-basic-equality-917db5278`.
+
+## 2026-12-15 post-Seq-22 Basic integration: retained checker evidence
+
+Integration sources: published `e2897134f` plus arena `2132e4d42`.
+The incoming bounded typed Basic producer is the only new proof/kernel cone;
+all 70 replay sources, 398 checker dependencies and freshly extracted native
+artifact sets exactly match the published sequence milestone.
+
+| Phase | Wall seconds | Scope |
+|---|---:|---|
+| Complete staged-byte preflight | 165.00 | 465 producer/checker closure files |
+| Real Basic-only producer generation | 71.12 | Complete four-source verification 13.56s included; 142 current hashes |
+| Four-worker native build | 49.72 | Test executable, shell, library and configured bindings |
+| Six affected native suites | 20.72 | All pass; sequence counts remain 562 applications / 298 fallbacks |
+| Complete fresh native extraction | 24.20 | 1,141 PASS, four unchanged unsupported |
+| Artifact identity and retained-library execution | 138.03 | All six native artifact hashes, 1,141 DAGs and 2,658 controls |
+
+```text
+preflight            165.00s  #################
+artifact/runtime     138.03s  ##############
+Basic generation      71.12s  #######
+native build          49.72s  #####
+```
+
+The last row includes mounted-filesystem hash reads and compiled checker
+execution; it is not SMT time. Every pending count matches Seq-22. No full
+production/fixture proof gate or checker C compilation is repeated for
+byte-identical inputs. Its historical F* timestamp and measurements remain
+**2026-12-15T13:32:46.556143+00:00**, **604.91s** production and **235.40s**
+fixtures, not new integration costs. The production stamp is not modified or
+reused with a different SMT identity: native rebuilding changed the executable
+hash, so a future genuine `prepare` still enforces its normal revalidation gate.
+
+Basic-only generation retains the exact published metadata parent
+`bd4642280d4c583a5ab3b9c4dfe293627b4df2e99ccd9d7ea370d08744b66f19`.
+This is normal cone-scoped preservation, not a new compilation-optimization
+project or a relaxation of source, toolchain, proof or provenance checks.
+The independent original complete Seq-22 receipt remains unmodified.
+
+Final integration checks pass: 82 targeted reporting/provenance/generator tests
+(four optional skips), exact worktree/index equality to the published compact
+results receipt, both-parent preservation audit, 186-frame SVG/GIF/HTML assets
+with the retained replay timestamp, actual inline JavaScript syntax, pinned
+native/Python-library solving, help and staged conflict/whitespace scans.
+## 2026-12-15 Seq-23: primitive membership and Boolean composition
+
+Validated sources: `6219b98a1` plus arena `917db5278` and this milestone.
+Full replay measures **855 ACCEPT / 286 PARTIAL / four unsupported** and
+**231/418 Strings**. Exactly ten owned membership gains are separate from
+ten inherited character gains. Two producer schemas add one full producer
+row; producer progress is not counted as another checker gain.
+
+| Phase | Wall seconds | Scope |
+|---|---:|---|
+| Initial focused diagnostic | 49.55 | Failed on missing implementation-module aliases; retained separately |
+| Complete focused verification | 159.52 | 63 sources and standalone positive/negative controls; scheduler 98.93s included |
+| Corrected typed-contract verification | 57.38 | Complete 24-source closure; scheduler 26.40s included |
+| Default-budget producer generation | 285.74 | Complete 113-source proof gate 163.70s included; 142 hashes |
+| Initial preflight diagnostic | 1.28 | New control IDs collided with existing arithmetic controls; only new IDs moved |
+| Complete staged-byte preflight | 165.54 | All 469 production/producer closure files |
+| Initial native build | 49.52 | Failed on an MSVC test-call overload ambiguity |
+| Successful native build retry | 21.63 | Four workers; explicit pointer/count arguments fix both new call sites |
+| Four affected native suites | 20.88 | All pass; 570 sequence applications / 314 fallback controls |
+| Initial full native extraction | 25.05 | 1,141 PASS / four unsupported |
+| Final source-matching extraction | 21.93 | Refreshed after typed-interface correction, same native binary |
+| Full production preparation | 564.84 | Complete 402-source gate; dependency command 562.40s included |
+| Production verifier scheduling | 267.34 | Included above, not additive; discovery/orchestration is outside this timer |
+| Full fixture verification | 243.80 | All 60 modules, including 40 new membership controls |
+| Checker C extraction | 33.07 | Source-matching Custard C |
+| Checker C compilation | 130.03 | GCC 15; ordinary unchanged compiler flags |
+| Full strict replay command | 1163.16 | Includes the preceding production/fixture/extraction/compilation phases and 2,750 controls |
+
+```text
+Measured nested phases (approximately one # per 25 wall seconds):
+production preparation  ####################### 564.84
+  verifier scheduling   ###########             267.34 (included)
+producer generation     ###########             285.74
+fixture gate            ##########              243.80
+checker C compilation   #####                   130.03
+```
+
+These are warm/cache-aware measurements, not controlled cold-build
+comparisons. Discovery, source mirroring and orchestration are material:
+the verifier's own scheduler timer is smaller than the complete production
+command. Do not sum included timers or treat unchanged checked files as a
+fresh cold verification.
+
+The first full campaign was deliberately superseded when review found that
+requiring primitive Boolean semantics directly of the typed evaluator's
+open-term default could make the theorem precondition vacuous. Its logs and
+partial output remain under `build/arena-seq23-initial-typed`; its elapsed time
+was not separately captured and is not invented here. The corrected theorem
+uses an external primitive interpretation with explicit closed-term
+coherence. All 1,006 tracked proof/interface/fixture files match staged bytes
+after correction. The final complete campaign alone supplies the new counts
+and timestamp; no production stamp or receipt is hand-edited.
+
+Compilation optimization remains complete at `d5721e091`; this round adds no
+new optimization project, relaxed proof budget or weakened closure gate.
+
+The source-rooted Linux artifact/runtime suite passes **4,041 tests** in
+**152.90s**, with four optional skips. The refreshed reporting, history,
+external-column, provenance and producer-generator suite passes **82 tests**
+in **6.82s**, also with four optional skips.

@@ -848,6 +848,8 @@ add_controls({10420 + i: (f"regex_reverse_reject_{i}", 1) for i in range(20)})
 add_controls({10500 + i: (f"regex_loop_accept_{i}", 0) for i in range(16)})
 add_controls({10516 + i: (f"regex_loop_reject_{i}", 1) for i in range(16)})
 add_controls({10600 + i: (f"regex_closure_accept_{i}", 0) for i in range(20)})
+add_controls({32000 + i: (f"regex_membership_accept_{i}", 0) for i in range(20)})
+add_controls({32020 + i: (f"regex_membership_refuse_{i}", 1) for i in range(20)})
 add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
@@ -1560,7 +1562,8 @@ def prepare(args):
             "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
             "theories/regex/Z3.Regex.ReverseDispatch.fst",
             "theories/regex/Z3.Regex.LoopDispatch.fst",
-            "theories/regex/Z3.Regex.ClosureDispatch.fst"], verification_directory), verification_directory))
+            "theories/regex/Z3.Regex.ClosureDispatch.fst",
+            "theories/regex/Z3.Regex.MembershipDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1762,6 +1765,7 @@ def pulse(args):
         (HERE / "ArenaRegexLoopTests.fst", "regex-loop-verification.log", []),
         (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
         (HERE / "ArenaRegexAlgebraTests.fst", "regex-algebra-verification.log", []),
+        (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
