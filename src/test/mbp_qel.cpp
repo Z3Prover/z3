@@ -512,15 +512,30 @@ static void test_array_read_indices_bv() {
     check_array_projection(m, "test_array_read_indices_bv", vars, fml, m.mk_true(), refuted);
 }
 
+// Evaluate an SMT-LIB2 script in a fresh context. The resource limit is set
+// in the script: no global parameter is changed, and a regression cannot
+// make the test run long.
+static std::string eval_smtlib2(char const* rlimit, std::string const& script) {
+    std::string spec = "(set-option :rlimit " + std::string(rlimit) + ")" + script;
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
+    Z3_del_context(ctx);
+    return response;
+}
+
 // Issue #12128: Spacer answered unsat on a satisfiable HORN problem where two
 // arrays occur only in the body of a clause, because the projection of the
 // arrays dropped the constraints on the indices they are read at, so that
 // reach facts contained unreachable states. The clauses are the input of the
 // issue; they are satisfied by
 //   c0 = r /\ c1 = r /\ r <=u ka /\ r <=u kb /\ kb <u nb.
-// $BV is the sort of the indices and counters: 64 bits in the issue, and 4
-// bits for a version that Spacer solves. The resource limit keeps the test
-// from running long, so unknown is accepted, but unsat never is.
+// $BV is the sort of the indices and counters. It is 64 bits in the issue;
+// Spacer does not find the invariant of that version in reasonable time, so
+// the test uses 4 bits, where it does. The answer was unsat for both. The
+// resource limit is several times what the sat answer needs; unknown is
+// accepted, unsat is not.
 static void test_horn_array_in_body() {
     std::string clauses = R"(
 (set-logic HORN)
@@ -573,29 +588,88 @@ static void test_horn_array_in_body() {
         for (size_t pos = s.find(from); pos != std::string::npos; pos = s.find(from, pos + to.size()))
             s.replace(pos, from.size(), to);
     };
-    struct instance { unsigned width; char const* max; char const* rlimit; };
-    instance instances[] = { { 4, "#x7", "50000000" }, { 64, "#x7fffffffffffffff", "5000000" } };
-    for (auto const& [width, max, rlimit] : instances) {
-        std::string w = std::to_string(width);
-        std::string spec = "(set-option :rlimit " + std::string(rlimit) + ")" + clauses;
-        replace_all(spec, "$BV", "(_ BitVec " + w + ")");
-        replace_all(spec, "$ZERO", "(_ bv0 " + w + ")");
-        replace_all(spec, "$ONE", "(_ bv1 " + w + ")");
-        replace_all(spec, "$MAX", max);
-        Z3_config cfg = Z3_mk_config();
-        Z3_context ctx = Z3_mk_context(cfg);
-        Z3_del_config(cfg);
-        std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
-        Z3_del_context(ctx);
-        std::cout << "test_horn_array_in_body: " << width << " bits: " << response;
-        VERIFY(response == "sat\n" || response == "unknown\n");
-    }
+    replace_all(clauses, "$BV", "(_ BitVec 4)");
+    replace_all(clauses, "$ZERO", "(_ bv0 4)");
+    replace_all(clauses, "$ONE", "(_ bv1 4)");
+    replace_all(clauses, "$MAX", "#x7");
+    std::string response = eval_smtlib2("50000000", clauses);
+    std::cout << "test_horn_array_in_body: 4 bits: " << response;
+    VERIFY(response == "sat\n" || response == "unknown\n");
+}
+
+// Small clause sets of the same kind that Spacer decides: the counter r
+// cannot pass the position k of the terminator, because A[k] = 0 and
+// A[r] != 0 imply r != k, so r <= k is invariant and the query is not
+// reachable. With the index constraint missing from the reach facts the
+// answer was unsat. The resource limits are a guard against a hang; they are
+// more than 30 times what the sat answers need.
+static void test_horn_array_in_body_small() {
+    std::string response = eval_smtlib2("100000000", R"(
+(set-logic HORN)
+(declare-fun I (Int Int) Bool)
+(assert (forall ((k Int)) (=> (>= k 0) (I k 0))))
+(assert (forall ((A (Array Int Int)) (k Int) (r Int))
+  (=> (and (I k r) (= (select A k) 0) (not (= (select A r) 0))) (I k (+ r 1)))))
+(assert (forall ((k Int) (r Int)) (=> (and (I k r) (>= r 2) (<= k 1)) false)))
+(check-sat)
+)");
+    std::cout << "test_horn_array_in_body_small: integers: " << response;
+    VERIFY(response == "sat\n");
+
+    response = eval_smtlib2("100000000", R"(
+(set-logic HORN)
+(declare-fun I ((_ BitVec 64) (_ BitVec 64)) Bool)
+(assert (forall ((k (_ BitVec 64))) (I k (_ bv0 64))))
+(assert (forall ((A (Array (_ BitVec 64) (_ BitVec 8))) (k (_ BitVec 64)) (r (_ BitVec 64)))
+  (=> (and (I k r) (bvult r (_ bv5 64)) (= (select A k) #x00) (not (= (select A r) #x00)))
+      (I k (bvadd r (_ bv1 64))))))
+(assert (forall ((k (_ BitVec 64)) (r (_ BitVec 64)))
+  (=> (and (I k r) (bvuge r (_ bv2 64)) (bvule k (_ bv1 64))) false)))
+(check-sat)
+)");
+    std::cout << "test_horn_array_in_body_small: 64-bit vectors: " << response;
+    VERIFY(response == "sat\n");
+}
+
+// qsat uses the same projection (smt.qsat_use_qel, default true):
+//   forall i j . exists A . A[i] = 0 /\ A[j] = 1               is false (i = j)
+//   exists i j . forall A . not (A[i] = 0 /\ A[j] = 1)         is true  (i = j)
+//   forall i j x y . exists M . M[i][x] = 0 /\ M[j][y] = 1     is false (i = j, x = y)
+// The answers were sat, unsat and sat.
+static void test_qsat_array_read_indices() {
+    std::string response = eval_smtlib2("10000000", R"(
+(assert (forall ((i Int) (j Int))
+  (exists ((A (Array Int Int))) (and (= (select A i) 0) (= (select A j) 1)))))
+(check-sat-using qsat)
+)");
+    std::cout << "test_qsat_array_read_indices: forall-exists: " << response;
+    VERIFY(response == "unsat\n");
+
+    response = eval_smtlib2("10000000", R"(
+(declare-const i Int)
+(declare-const j Int)
+(assert (forall ((A (Array Int Int))) (not (and (= (select A i) 0) (= (select A j) 1)))))
+(check-sat-using qsat)
+)");
+    std::cout << "test_qsat_array_read_indices: exists-forall: " << response;
+    VERIFY(response == "sat\n");
+
+    response = eval_smtlib2("10000000", R"(
+(assert (forall ((i Int) (j Int) (x Int) (y Int))
+  (exists ((M (Array Int (Array Int Int))))
+    (and (= (select (select M i) x) 0) (= (select (select M j) y) 1)))))
+(check-sat-using qsat)
+)");
+    std::cout << "test_qsat_array_read_indices: nested arrays: " << response;
+    VERIFY(response == "unsat\n");
 }
 
 void tst_mbp_qel() {
     test_array_read_indices();
     test_array_read_indices_bv();
     test_horn_array_in_body();
+    test_horn_array_in_body_small();
+    test_qsat_array_read_indices();
     test_dt_accessor_past_end();
     test_dt_accessor_past_end_depth2();
     test_dt_multiple_vars();
