@@ -137,7 +137,7 @@ fn native_run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  match I.v index {
+  match (I.v index - 2000) {
     23000 -> { ArenaReplay.check (Rewrite native_quantified native_distributed) native_quantified native_distributed }
     23001 -> { ArenaReplay.check (Rewrite native_negative_source native_negative_target) native_negative_source native_negative_target }
     23002 -> { ArenaReplay.check (Rewrite native_existential (native_pred native_x)) native_existential (native_pred native_x) }
@@ -167,7 +167,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 19000 && I.v index < 19032) {
+  if (I.v index >= 23000 && I.v index < 23019) {
+    ArenaBoundedBinderTests.run index
+  } else if (I.v index >= 19000 && I.v index < 19032) {
     let offset = I.v index - 19000;
     match L.nth cases (offset / 2) {
       Some pair -> {

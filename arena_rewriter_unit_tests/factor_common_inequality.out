@@ -1,0 +1,22 @@
+simplify
+(goals
+(goal
+  (not (<= (* x y) (* x z)))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (> (+ (* x y) (* (- 1.0) x z)) 0.0)
+  :precision precise :depth 1)
+)
+extra: opt-in factor across both sides
+(goals
+(goal
+  (not (= (+ (* (- 1.0) z) y) 0.0))
+  (not (= x 0.0))
+  (let ((a!1 (and (< x 0.0) (< (+ (* (- 1.0) z) y) 0.0)))
+        (a!2 (and (> x 0.0) (< (+ z (* (- 1.0) y)) 0.0))))
+    (or a!1 a!2))
+  :precision precise :depth 1)
+)

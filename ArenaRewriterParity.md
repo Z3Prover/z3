@@ -425,3 +425,30 @@ pre-dispatch were preserved. A rebuilt `shell test-z3` passed the FP,
 proof-object and shared-arena selectors, all 42 FP snapshots, and all 56 saved
 FP SMT2 replays. Only the intersecting native/public cone was rerun; upstream
 certification campaigns and their measured visuals remain historical evidence.
+
+### Opt-in syntactic factor plugin
+
+On base `9b0bb9256`, `arena::factor_rewriter` ports the legacy syntactic
+common-factor and product-sign reductions over Int/Real arena nodes. It is
+composed with the arithmetic plugin, preserving the one-plugin-per-family
+registration contract and certified-first dispatch. Enable it using the
+structured `arena_factor` parameter (default `false`), for example
+`(apply (using-params arena-simplify :arena_factor true))`.
+This is not general polynomial factorization.
+
+The port flattens signed sums/products, extracts common factors with
+multiplicity, and builds zero-factor/sign cases for equality and all four
+inequalities. Stable arena ordering replaces the legacy pointer-map order;
+`BR_REWRITE_FULL` normalizes the generated Boolean/arithmetic expressions.
+No AST import/export or legacy reducer calls occur in the implementation.
+Cancellation uses `ast_manager::inc()`.
+
+Validation: `arena_factor_rewriter`, `arena_rewriter`,
+`arena_theory_plugins`, and six paired `factor_*` snapshots passed. Tests
+compare against the legacy reducer semantically in both proof modes and both
+numeric sorts; check zero import/export/materialization, rollback, defaults,
+parameter updates/cache invalidation, global/local precedence and typed
+binders. The new comparison tests distinguish equality from `<=` despite
+their overlapping family-local operator numbers. This is native proof-checker
+evidence, not a new F*/producer/Pulse certification campaign; dated matrix
+cells remain unchanged. Timings and corrected attempts are in `ARENA_PROFILE.md`.

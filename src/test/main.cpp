@@ -70,12 +70,14 @@
     X(arena_bv_sharing) \
     X(arena_seq_rewriter) \
     X(arena_fpa_rewriter) \
+    X(arena_factor_rewriter) \
     X(arena_theory_plugins) \
     X(arena_certified_expansion) \
     X(arena_certified_finite_set) \
     X(arena_certified_array) \
     X(arena_certified_datatype) \
     X(arena_certified_ff) \
+    X(arena_certified_fp) \
     X(arena_certified_pb) \
     X(optional) \
     X(bit_vector) \

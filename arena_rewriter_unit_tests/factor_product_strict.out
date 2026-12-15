@@ -1,0 +1,20 @@
+simplify
+(goals
+(goal
+  (not (<= 0 (* x x y)))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (<= (* x x y) (- 1))
+  :precision precise :depth 1)
+)
+extra: opt-in strict integer product
+(goals
+(goal
+  (not (= x 0))
+  (not (= y 0))
+  (<= y (- 1))
+  :precision precise :depth 1)
+)

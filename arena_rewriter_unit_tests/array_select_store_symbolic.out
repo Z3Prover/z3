@@ -19,7 +19,8 @@ extra: blast_select_store enabled, simplify
 extra: blast_select_store enabled, arena-simplify
 (goals
 (goal
-  (let ((a!1 (ite (= (+ i (* (- 1) j)) 0) x (select a j))))
-    (= (+ a!1 (* (- 1) y)) 0))
+  (ite (= (+ i (* (- 1) j)) 0)
+       (= (+ x (* (- 1) y)) 0)
+       (= (+ (select a j) (* (- 1) y)) 0))
   :precision precise :depth 1)
 )

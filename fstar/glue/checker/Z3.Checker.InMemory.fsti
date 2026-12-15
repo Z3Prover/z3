@@ -79,6 +79,10 @@ module BitVector = Z3.Bv.RewriteDispatch
 module BvRewrite = Z3.Checker.BvRewrite
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
+module ReverseRegex = Z3.Regex.ReverseDispatch
+module LoopRegex = Z3.Regex.LoopDispatch
+module ClosureRegex = Z3.Regex.ClosureDispatch
+module MembershipRegex = Z3.Regex.MembershipDispatch
 module Sequence = Z3.Seq.RewriteDispatch
 module ScalarSequence = Z3.Seq.ScalarDispatch
 module PredicateSequence = Z3.Seq.PredicateDispatch
@@ -91,6 +95,7 @@ module ConditionalSequence = Z3.Seq.ConditionalDispatch
 module ElementSequence = Z3.Seq.ElementDispatch
 module CharacterSequence = Z3.Seq.CharacterDispatch
 module BoundarySequence = Z3.Seq.BoundaryDispatch
+module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
 
 fn check_sequence_rewrite (source target:expr)
   requires emp
@@ -100,21 +105,25 @@ fn check_sequence_rewrite (source target:expr)
                             WindowSequence.check source target || GroundSequence.check source target ||
                             SearchSequence.check source target || GroundPredicateSequence.check source target ||
                             ConditionalSequence.check source target || ElementSequence.check source target ||
-                            CharacterSequence.check source target || BoundarySequence.check source target))
+                            CharacterSequence.check source target || BoundarySequence.check source target ||
+                            HigherOrderSequence.check source target))
 {
   Sequence.check source target || ScalarSequence.check source target || PredicateSequence.check source target ||
   TraversalSequence.check source target || WindowSequence.check source target || GroundSequence.check source target ||
   SearchSequence.check source target || GroundPredicateSequence.check source target ||
   ConditionalSequence.check source target || ElementSequence.check source target || CharacterSequence.check source target ||
-  BoundarySequence.check source target
+  BoundarySequence.check source target || HigherOrderSequence.check source target
 }
 
 fn check_regex_rewrite (source target:expr)
   requires emp
   returns accepted:bool
-  ensures pure (accepted == Regex.check source target)
+  ensures pure (accepted == (Regex.check source target || ReverseRegex.check source target ||
+                            LoopRegex.check source target || ClosureRegex.check source target ||
+                            MembershipRegex.check source target))
 {
-  Regex.check source target
+  Regex.check source target || ReverseRegex.check source target ||
+  LoopRegex.check source target || ClosureRegex.check source target || MembershipRegex.check source target
 }
 
 fn check_basic_rewrite (source target:expr)

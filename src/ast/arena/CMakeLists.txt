@@ -3,6 +3,7 @@ z3_add_component(arena
     arena_der_rewriter.cpp
     arena_rewriter.cpp
     arith_rewriter.cpp
+    factor_rewriter.cpp
     array_rewriter.cpp
     basic_rewriter.cpp
     bv_rewriter.cpp
@@ -16,6 +17,7 @@ z3_add_component(arena
     certified_datatype_rewriter.cpp
     certified_ff_rewriter.cpp
     certified_pb_rewriter.cpp
+    certified_fpa_rewriter.cpp
     certified_rewrite_builder.cpp
     cross_theory_rewriter.cpp
     datatype_rewriter.cpp
@@ -25,6 +27,7 @@ z3_add_component(arena
     fpa_rewriter.cpp
     lookahead_rewriter.cpp
     generated/Z3_Arena_Bool_Rewriter.c
+    generated/Z3_Arena_Bool_Choice.c
     generated/Z3_Arena_Arith_Rewriter.c
     generated/Z3_Arena_Bv_Rewriter.c
     generated/Z3_Arena_Seq_Rewriter.c
@@ -33,6 +36,8 @@ z3_add_component(arena
     generated/Z3_Arena_Datatype_Rewriter.c
     generated/Z3_Arena_FiniteField_Rewriter.c
     generated/Z3_Arena_Pb_Rewriter.c
+    generated/Z3_Arena_FloatingPoint_Rewriter.c
+    generated/Z3_Arena_FloatingPoint_Arithmetic.c
     generated/Z3_Arena_Protocol.c
     proof_trace.cpp
     pb_rewriter.cpp

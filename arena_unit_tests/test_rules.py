@@ -9,6 +9,7 @@ import json
 import copy
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -163,6 +164,103 @@ class VerificationMirror(unittest.TestCase):
             self.assertFalse((self.mirror / "theory" / "Proof.fst").exists())
 
 
+class ProductionCache(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        self.source = self.directory / "source"
+        (self.source / "fstar").mkdir(parents=True)
+        self.proof = self.source / "fstar" / "Proof.fst"
+        self.proof.write_bytes(b"module Proof\n")
+        self.smt = self.directory / "smt"
+        self.smt.write_bytes(b"test backend")
+        self.fstar_version = "test F* version"
+        self.verifications = []
+        self.fail_verification = False
+        helper = SimpleNamespace(
+            source_directories=lambda source: [source],
+            dependency_command=lambda *args: [],
+            verification_closure=lambda *args: {"Proof.fst"})
+        self.addCleanup(setattr, sys, "path", sys.path[:])
+        for context in (patch.object(run, "ROOT", self.source),
+                        patch.object(sys, "platform", "linux"),
+                        patch.dict(sys.modules, {"checker_scope": helper}),
+                        patch.object(run, "command", side_effect=self.command)):
+            context.start()
+            self.addCleanup(context.stop)
+        self.original = self.arguments("original")
+        self.provenance, _ = run.prepare(self.original)
+        self.original_stamp = (self.original.cache / "arena-dependencies.json").read_bytes()
+
+    def arguments(self, name):
+        return SimpleNamespace(
+            output=self.directory / name,
+            cache=self.directory / name / "dependencies", jobs=2,
+            fstar=self.directory / "fstar.exe", smt=self.smt)
+
+    def command(self, arguments, **kwargs):
+        if "--version" in arguments:
+            return "Z3 version 5.5.0" if arguments[0] == self.smt else self.fstar_version
+        self.verifications.append(arguments)
+        if self.fail_verification:
+            raise RuntimeError("test verification failed")
+        cache = Path(arguments[arguments.index("--cache-dir") + 1])
+        (cache / "Proof.fst.checked").write_bytes(b"unit-test checked fixture")
+
+    def relocated(self, name):
+        args = self.arguments(name)
+        shutil.copytree(self.original.cache, args.cache)
+        return args
+
+    def test_relocation_retains_checked_bytes_and_original_proof_time(self):
+        args = self.relocated("relocated")
+        checked = run.sha256(args.cache / "Proof.fst.checked")
+        provenance, _ = run.prepare(args)
+        stamp = json.loads((args.cache / "arena-dependencies.json").read_text())
+        self.assertEqual(len(self.verifications), 1)
+        self.assertEqual(provenance, self.provenance)
+        self.assertEqual(run.sha256(args.cache / "Proof.fst.checked"), checked)
+        self.assertEqual(stamp["identity"]["verification_directory"],
+                         str(args.cache / "arena-production-sources"))
+        self.assertEqual(stamp["retained_verification_directory"],
+                         str(self.original.cache / "arena-production-sources"))
+        self.assertEqual((self.original.cache / "arena-dependencies.json").read_bytes(),
+                         self.original_stamp)
+
+    def test_changed_sources_tools_or_checked_files_require_verification(self):
+        for mutation in ("source", "smt", "fstar", "checked", "missing"):
+            with self.subTest(mutation=mutation):
+                args = self.relocated("changed-" + mutation)
+                self.proof.write_bytes(b"module Proof\n")
+                self.smt.write_bytes(b"test backend")
+                self.fstar_version = "test F* version"
+                if mutation == "source":
+                    self.proof.write_bytes(b"module Proof\nlet changed = true\n")
+                elif mutation == "smt":
+                    self.smt.write_bytes(b"changed backend")
+                elif mutation == "fstar":
+                    self.fstar_version = "changed F* version"
+                elif mutation == "checked":
+                    (args.cache / "Proof.fst.checked").write_bytes(b"changed checked file")
+                else:
+                    (args.cache / "Proof.fst.checked").unlink()
+                before = len(self.verifications)
+                run.prepare(args)
+                self.assertEqual(len(self.verifications), before + 1)
+                stamp = json.loads((args.cache / "arena-dependencies.json").read_text())
+                self.assertNotIn("retained_verification_directory", stamp)
+
+    def test_failed_reverification_does_not_replace_original_stamp(self):
+        args = self.relocated("failure")
+        (args.cache / "Proof.fst.checked").write_bytes(b"changed checked file")
+        self.fail_verification = True
+        with self.assertRaisesRegex(RuntimeError, "test verification failed"):
+            run.prepare(args)
+        self.assertEqual((args.cache / "arena-dependencies.json").read_bytes(),
+                         self.original_stamp)
+
+
 class ControlRegistration(unittest.TestCase):
     def test_overlapping_groups_are_rejected_without_losing_controls(self):
         controls = {}
@@ -172,6 +270,33 @@ class ControlRegistration(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Duplicate replay control IDs"):
                 run.add_controls({1: ("bv_reject", 1), 3: ("new_control", 0)})
         self.assertEqual(controls, {1: ("field_accept", 0), 2: ("sequence_accept", 0)})
+
+
+class GroupedContextReplay(unittest.TestCase):
+    def test_contextual_checker_is_retained_across_fixture_groups(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            cases = [dict(row=i, id=str(i), status="PASS", artifacts_sha256={},
+                          options="fixture_model_values:true" if i == 65 else "")
+                     for i in range(1, 66)]
+            (output / "extracted.json").write_text(json.dumps(dict(cases=cases)))
+            fragment = output / "fixture.fst.inc"
+            fragment.write_text("")
+            args = SimpleNamespace(output=output, cache=output / "cache",
+                                   fstar=Path("fstar"), smt=Path("z3"), jobs=2)
+            with patch.object(run.sys, "platform", "linux"), \
+                 patch.dict(sys.modules, checker_scope=SimpleNamespace(include_arguments=lambda _: [])), \
+                 patch.object(run, "validate_sources"), \
+                 patch.object(run, "validate_artifact", return_value=fragment), \
+                 patch.object(run, "prepare", return_value=({}, "5.5.0")), \
+                 patch.object(run, "verify_fixtures", side_effect=RuntimeError("generated")):
+                with self.assertRaisesRegex(RuntimeError, "^generated$"):
+                    run.pulse(args)
+            text = (output / "generated" / "ArenaCases.fst").read_text()
+            self.assertIn("fn run_group_1", text)
+            self.assertIn("let p, a, b = fixture_65 ();\n      ArenaContextReplay.check p a b", text)
+            self.assertIn("let p, a, b = fixture_1 ();\n      ArenaReplay.check p a b", text)
+            self.assertEqual(text.count("ArenaContextReplay.check p a b"), 1)
 
 
 class ScopedAcceptance(unittest.TestCase):
@@ -308,6 +433,10 @@ class FiniteFieldScopedAcceptance(ScopedAcceptance):
     family = "finite-field"
     row_numbers = set(range(1078, 1091))
 
+class TypedValueScopedAcceptance(ScopedAcceptance):
+    family = "typed-value"
+    row_numbers = {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}
+
 
 class PbScopedAcceptance(ScopedAcceptance):
     family = "pseudo-boolean"
@@ -326,9 +455,25 @@ class DatatypeScopedAcceptance(ScopedAcceptance):
 class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
     row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
 
-class BinderScopedAcceptance(ScopedAcceptance):
+class BoundedBinderScopedAcceptance(ScopedAcceptance):
     family = "binder"
     row_numbers = {1133, 1134, *range(1138, 1146)}
+
+class FloatingPointScopedAcceptance(ScopedAcceptance):
+    family = "floating-point"
+    row_numbers = {1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1021, 1027}
+
+class CharacterScopedAcceptance(ScopedAcceptance):
+    family = "character"
+    row_numbers = {986, 990, 991, 992, 993, 995, 996, 997, 998, 999}
+
+class RegexAlgebraScopedAcceptance(ScopedAcceptance):
+    family = "regex-algebra"
+    row_numbers = {832, 834, 835, 838, 839, 840, 841, 849, 888, 900}
+
+class RegexStructuralScopedAcceptance(ScopedAcceptance):
+    family = "regex-structural"
+    row_numbers = {829, 833, 848, 850, 865, 866, 867, 872, 873, 878}
 
 
 class BvScopedAcceptance(ScopedAcceptance):

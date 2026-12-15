@@ -3,7 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #pragma once
-#include "ast/arena/rewriter_plugin.h"
+#include "ast/arena/factor_rewriter.h"
 #include "util/params.h"
 
 namespace arena {
@@ -15,6 +15,7 @@ class arith_rewriter : public rewriter_plugin {
         vector<node_id> factors;
     };
     rewrite_builder& b;
+    factor_rewriter factor;
     void collect(node_id n, rational const& coefficient, vector<monomial>& terms);
     node_id render(vector<monomial> const& terms, sort* s);
     node_id sum(argument_view args, sort* s);
@@ -29,10 +30,11 @@ class arith_rewriter : public rewriter_plugin {
     br_status transcendental(decl_kind kind, node_id arg, node_id& result);
     bool algebraic(node_id n, node_id& result);
 public:
-    explicit arith_rewriter(rewrite_builder& builder, params_ref const& params = params_ref()): rewriter_plugin(params), b(builder) {}
+    explicit arith_rewriter(rewrite_builder& builder, params_ref const& params = params_ref()):
+        rewriter_plugin(params), b(builder), factor(builder) {}
     family_id get_family_id() const override { return b.arith.get_family_id(); }
     br_status reduce(node_id n, node_id& result) override;
-    br_status reduce_eq(node_id lhs, node_id rhs, node_id& result) override { return comparison(equality_kind, lhs, rhs, result); }
+    br_status reduce_eq(node_id lhs, node_id rhs, node_id& result) override;
 };
 
 }
