@@ -19,6 +19,7 @@ discharge a checker leaf.
 | Seq-13: literal content and bounded ground evaluation | 11 | Transport exact Z3 character code points; prove literal/unit conversion, compact powers and lengths, extraction and `at` from primitive list semantics. Extend certified producers with binary empty/unit concat lengths and numeral powers of empty/unit sequences. | Complete: 115/418 ACCEPT; six guarded producer schemas; full matching replay and artifact tests pass |
 | Seq-14: first/last occurrence search | 12 | Follow Lean `StrFuns.indexOf`: primitive first/last occurrence recursion, offset clipping, empty/self needles and length impossibility; reflect exact native search declarations. Add guarded search-boundary producers without changing the packet ABI. | Complete: 127/418 ACCEPT; five guarded producer schemas; full matching replay and artifact tests pass |
 | Seq-15: bounded ground predicates and compact equality | 10 | Reflect containment/prefix and compact ground equality from primitive list meanings and canonical-character injectivity. Prove known concat-chunk containment and prefix extension past unknown suffixes. Certify symmetric empty-versus-unit equality from sequence lengths. | Complete: 137/418 ACCEPT; one symmetric producer schema; full matching replay and artifact tests pass |
+| Seq-16: conditional length and typed element access | 11 | Reflect exact conditional lengths, exhausted conditional slices, bounded unit/literal/power/concat access and public `nth` expansion. Keep interpreted out-of-range and `nth_u` values separate and sort-indexed. Certify selection of the second unit from direct or right-nested concat prefixes. | Complete: 148/418 ACCEPT; one guarded producer schema; full matching replay and artifact tests pass |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -432,11 +433,58 @@ verification takes **525.39 seconds**. Byte-equivalent LF formatting precedes
 the matching campaign, not a change to proof semantics or resource limits.
 Keep this integration local until the next qualifying milestone push.
 
+### Seq-16 evidence
+
+The complete source-matching campaign ACCEPTs eleven new sequence rows:
+r0591, r0611, r0650-r0651, r0653-r0654 and r0657-r0661. Coverage increases
+**137 -> 148/418** against published Seq-15 `159a6ecf4`; whole-matrix results
+are **641 ACCEPT / 500 PARTIAL / 4 unsupported**. No ACCEPT is lost and no
+pending count increases against Seq-15, local integration `12b620be2`, or
+integrated arena `d8084dceb`. The 37 inherited non-sequence gains since
+Seq-15 are not counted toward this milestone.
+
+`Z3.Seq.ConditionalDispatch` proves equal-branch conditional lengths,
+exhausted extraction/`at`, and binary concat hoisting from primitive list
+and conditional meanings. `Z3.Seq.ElementDispatch` proves bounded element
+selection and the public `nth` guard from those same meanings, following
+Lean's `StrFuns.substr`/`strAt` clipping conventions and derived list lookup.
+Internal out-of-bounds access and `nth_u` are independent arbitrary functions
+indexed by sequence sort. `nth_u` gains conditional congruence only; it is
+never evaluated as in-range list access. Conditional branches, declarations,
+sorts and all existing evaluation budgets remain checked.
+
+One guarded second-unit prefix producer schema increases **85 -> 86**.
+It checks direct binary/ternary or canonical right-nested binary concat,
+literal index one, two leading units and every descriptor link and sort.
+An arbitrary remaining tail is permitted; unknown or conditional leading
+pieces and unsupported indices retain fallback. Producer matrix coverage is
+**41 full / 25 partial** rows: r0659 is newly partial, not fully certified.
+
+All **21 original native rewrite leaves**, **26 positive/34 negative new
+controls**, the complete **68-source focused checker closure**, **62-source
+producer closure**, **309 production sources**, **41 fixtures**, **1,642
+compiled controls** and **2,839 artifact/runtime tests** pass. Real producer
+regeneration uses the unchanged default resource factor; all 18 existing
+search controls remain in smaller normalization groups. All **82** producer
+hashes match worktree and index, and all **18** generated C/header files
+match the already-tested native code. Three affected native suites pass,
+including **486** Seq/regex applications and **220** fallback controls.
+Native extraction retains 1,141 passing cases and four unsupported inputs.
+The campaign records **1,294.69 seconds** for production dependency
+verification and **496.41 seconds** for fixture verification; these are not
+controlled cold-build comparisons.
+
+The publication refresh distinguishes eleven checker gains from one producer
+schema and retains all **103** preceding frozen history entries and external
+columns. All **70** final reporting/provenance checks pass, with four optional
+skips; pinned SMT/Python/help smokes pass. No arena-only Pages dispatch or
+arena4 deployment is claimed.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
 |---|---|
-| Length arithmetic and in-bounds element access | Seq-13 adds bounded literal/compact ground length evaluation. Extend beyond these budgets and add conditional length normalization and typed `nth`/`nth_i` projections with explicit bounds; keep `nth_u` uninterpreted. |
+| Length arithmetic and in-bounds element access | Seq-16 adds exact equal-branch conditional lengths, bounded typed `nth`/`nth_i` selection, public guards and conditional congruence. Extend beyond the existing evaluation budgets to symbolic bounds and general vector traversal; keep `nth_u` independent and uninterpreted. |
 | Remaining contains, prefix, suffix and membership | Seq-15 adds bounded ground contains/prefix reflection, known concat-chunk containment and prefix extension past unknown suffixes. Extend the Seq-10 cancellation patterns to general vector traversal, suffix reflection, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
 | Remaining concat normalization and literal folding | Seq-13 adds exact String code-point transport and bounded fully ground folding. Add partial literal coalescing among unknown concat pieces (r0587), general producer literal packets and ordering evidence. |
 | Nested slicing, compact powers and concat traversal | Seq-12 adds numeric window composition, bounded leading-unit windows and prefix reassembly. Add signed symbolic suffix/prefix trims, general minimum/maximum bounds and compact powers with overflow-free host-side indices; the full traversal algorithms remain unproved. |
