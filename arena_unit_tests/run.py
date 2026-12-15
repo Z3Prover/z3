@@ -714,38 +714,38 @@ add_controls({
     9397: ("native_unary_real_division_binary_refusal", 1),
     9398: ("native_same_sort_to_real_binary_refusal", 1),
     9399: ("native_same_sort_to_int_binary_refusal", 1),
-    17000: ("length_string_negative_upper_bound", 0),
-    17001: ("length_reverse_rewrite", 0),
-    17002: ("length_strict_zero_upper_bound", 0),
-    17003: ("length_reversed_strict_zero_bound", 0),
-    17004: ("length_nonnegative_lower_bound", 0),
-    17005: ("length_reversed_nonnegative_bound", 0),
-    17006: ("length_strict_negative_lower_bound", 0),
-    17007: ("length_reversed_negative_lower_bound", 0),
-    17008: ("length_integer_sequence", 0),
-    17009: ("length_array_element_sequence", 0),
-    17010: ("length_boolean_sequence", 0),
-    17011: ("length_large_negative_bound", 0),
-    17012: ("length_zero_upper_bound_refusal", 1),
-    17013: ("length_positive_lower_bound_refusal", 1),
-    17014: ("length_strict_positive_claim_refusal", 1),
-    17015: ("length_positive_upper_bound_refusal", 1),
-    17016: ("length_wrong_boolean_result_refusal", 1),
-    17017: ("length_untagged_refusal", 1),
-    17018: ("length_wrong_tag_refusal", 1),
-    17019: ("length_wrong_name_refusal", 1),
-    17020: ("length_parameter_refusal", 1),
-    17021: ("length_integer_operand_refusal", 1),
-    17022: ("length_real_result_refusal", 1),
-    17023: ("length_opaque_result_sort_refusal", 1),
-    17024: ("length_nullary_refusal", 1),
-    17025: ("length_string_name_refusal", 1),
-    17026: ("length_sequence_name_refusal", 1),
-    17027: ("length_comparison_parameter_refusal", 1),
-    17028: ("length_untagged_comparison_refusal", 1),
-    17029: ("length_fractional_integer_refusal", 1),
-    17030: ("length_comparison_tag_refusal", 1),
-    17031: ("length_endpoint_budget_refusal", 1),
+    19000: ("length_string_negative_upper_bound", 0),
+    19001: ("length_reverse_rewrite", 0),
+    19002: ("length_strict_zero_upper_bound", 0),
+    19003: ("length_reversed_strict_zero_bound", 0),
+    19004: ("length_nonnegative_lower_bound", 0),
+    19005: ("length_reversed_nonnegative_bound", 0),
+    19006: ("length_strict_negative_lower_bound", 0),
+    19007: ("length_reversed_negative_lower_bound", 0),
+    19008: ("length_integer_sequence", 0),
+    19009: ("length_array_element_sequence", 0),
+    19010: ("length_boolean_sequence", 0),
+    19011: ("length_large_negative_bound", 0),
+    19012: ("length_zero_upper_bound_refusal", 1),
+    19013: ("length_positive_lower_bound_refusal", 1),
+    19014: ("length_strict_positive_claim_refusal", 1),
+    19015: ("length_positive_upper_bound_refusal", 1),
+    19016: ("length_wrong_boolean_result_refusal", 1),
+    19017: ("length_untagged_refusal", 1),
+    19018: ("length_wrong_tag_refusal", 1),
+    19019: ("length_wrong_name_refusal", 1),
+    19020: ("length_parameter_refusal", 1),
+    19021: ("length_integer_operand_refusal", 1),
+    19022: ("length_real_result_refusal", 1),
+    19023: ("length_opaque_result_sort_refusal", 1),
+    19024: ("length_nullary_refusal", 1),
+    19025: ("length_string_name_refusal", 1),
+    19026: ("length_sequence_name_refusal", 1),
+    19027: ("length_comparison_parameter_refusal", 1),
+    19028: ("length_untagged_comparison_refusal", 1),
+    19029: ("length_fractional_integer_refusal", 1),
+    19030: ("length_comparison_tag_refusal", 1),
+    19031: ("length_endpoint_budget_refusal", 1),
     9440: ("modular_inverse_positive", 0),
     9441: ("modular_inverse_negative_modulus", 0),
     9442: ("modular_inverse_negative_multivariable", 0),
@@ -1068,6 +1068,48 @@ BINDER_CONTROLS = {
 }
 BINDER_CONTROLS.update(NATIVE_BINDER_CONTROLS)
 add_controls(BINDER_CONTROLS)
+MODEL_VALUE_CONTROLS = {
+    22000: ("model_value_equality", 0),
+    22001: ("model_value_reverse_equality", 0),
+    22002: ("model_value_distinctness", 0),
+    22003: ("model_value_congruence", 0),
+    22004: ("model_value_wrong_truth", 1),
+    22005: ("model_value_identical_points", 1),
+    22006: ("model_value_negative_ordinal", 4294967295),
+    22007: ("model_value_uninterpreted_lookalike", 1),
+    22008: ("model_value_shared_pending_occurrences", 2),
+    22009: ("model_value_wrong_advertised_root", 4294967295),
+    22010: ("model_value_missing_congruence", 4294967295),
+    22011: ("model_value_nonnullary_application", 4294967295),
+    22012: ("model_value_unsigned_ordinal_boundary", 0),
+    22013: ("model_value_interpreted_sort", 4294967295),
+    22014: ("model_value_context_free_preserved", 1),
+    22015: ("model_value_context_over_budget", 4294967295),
+    22016: ("model_value_context_within_budget", 0),
+}
+add_controls(MODEL_VALUE_CONTROLS)
+add_controls({
+    28000 + i: (f"distinct_rewrite_{i}", 0 if i in {0, 1, 3, 4, 6, 7, 12, 14, 16} else 1)
+    for i in range(18)
+})
+add_controls({
+    29000 + i: (f"value_ite_{i}", 0 if i in {0, 1, 2, 4, 5, 6, 7, 12, 14} else 1)
+    for i in range(15)
+})
+add_controls({
+    26000 + i: (f"finite_domain_{i}", 0 if i < 8 else 1)
+    for i in range(16)
+})
+add_controls({
+    27000 + i: (f"rational_pb_{i}", 0 if i < 6 or i >= 14 else 1)
+    for i in range(16)
+})
+TYPED_VALUE_CONTROLS = {
+    index: CONTROLS[index]
+    for group in (range(22000, 22017), range(28000, 28018), range(29000, 29015),
+                  range(26000, 26016), range(27000, 27016))
+    for index in group
+}
 FLOATING_POINT_CONTROLS = {
     **{24000 + i: (f"floating_point_accept_{i}", 0) for i in range(44)},
     **{24100 + i: (f"floating_point_reject_{i}", 1) for i in range(16)},
@@ -1100,7 +1142,8 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
                    "datatype": range(1113, 1124), "binder": range(1133, 1146),
                    "floating-point": range(1000, 1044),
-                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}}
+                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
+                   "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1451,8 +1494,13 @@ def prepare(args):
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/array/Z3.Array.BooleanDispatch.fst",
             "theories/array/Z3.Array.FunctionDispatch.fst",
-            "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
+            "semantics/Z3.Semantics.FiniteContextTests.fst",
+            "glue/proof/Z3.Proof.DistinctRewriteTests.fst",
+            "glue/proof/Z3.Proof.ValueIteTests.fst",
+            "glue/proof/Z3.Proof.FiniteDomainRewriteTests.fst",
+            "theories/pb/Z3.PseudoBoolean.RationalTests.fst",
             "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
+            "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1583,6 +1631,7 @@ def pulse(args):
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
+                       "typed-value": "ArenaValueTests",
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
@@ -1592,8 +1641,16 @@ def pulse(args):
     for number, group in enumerate(groups):
         text += [f"fn run_group_{number} (index:I.t)", *header, "  match I.v index {"]
         for item in group:
+            contextual = "fixture_model_values:true" in item.get("options", "").split()
+            entry = "ArenaContextReplay.check" if contextual else "ArenaReplay.check"
+            if contextual:
+                item["semantic_context"] = {
+                    "kind": "checked-finite-native-model-values",
+                    "max_points": 16,
+                    "contract": "Z3.Semantics.FiniteContext.admissible",
+                }
             text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
-                     "      ArenaReplay.check p a b", "    }"]
+                     f"      {entry} p a b", "    }"]
         text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     text += ["fn run (index:I.t)", *header]
     for number, group in enumerate(groups):
@@ -1614,6 +1671,9 @@ def pulse(args):
     start = time.perf_counter()
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+        (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
+        (HERE / "ArenaModelValueTests.fst", "model-value-verification.log", []),
+        (HERE / "ArenaValueTests.fst", "typed-value-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
@@ -1668,9 +1728,10 @@ def pulse(args):
         (HERE / "ArenaControls.fst", "control-verification.log", []),
         (source, "fixture-verification.log", []),
     ]
-    if scoped:
+    if scoped and family != "typed-value":
         checks = [
             (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+            (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
             (HERE / (controls_module + ".fst"), family + "-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
@@ -1714,6 +1775,7 @@ def pulse(args):
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
+                           "typed-value": TYPED_VALUE_CONTROLS,
                            "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)

@@ -4009,3 +4009,181 @@ stopped before verification; explicit read-only Git-directory selection fixed
 the path mismatch without changing repository/global Git configuration.
 Evidence is in `build\arena-merge-fp12-062a`; publication evidence remains in
 `build\arena-accept-fp12`.
+
+## arena3 retained integration of 81a330c61
+
+The current working branch is arena3; older branch-specific instructions below
+are historical. Local a3da0cc6c retains ten typed-value gains and integrates
+81a330c61, yielding **771 ACCEPT / 370 PARTIAL / 4 unsupported**. All incoming
+active case dictionaries except those ten remain exact; those ten retain the
+exact local measurements. Both complete histories, scoped receipts and parent
+hashes are retained. The incoming 22 gains are not new arena3 improvements.
+
+Concurrent FP transport owns tags 900-921 and controls 24000-24212. The merged
+typed-value implementation therefore uses model tag 930, finite-domain tags
+940/941 and distinct controls 28000-28017. Historical receipts keep their exact
+old IDs and source hashes. Original binder controls remain 18000-18211, native
+binder controls 23000-23018 and length controls 19000-19031. Contextual replay
+is preserved in the incoming grouped-fixture generator.
+
+This is a retained union, not a fresh full campaign or additional gains.
+Merged-source validation passes all 376 production dependencies (40.709s),
+54 clients (67.794s), ten typed-value DAGs and 82 controls. The twelve incoming
+FP DAGs and all 66 FP controls also pass (four clients, 16.817s).
+A separate initially empty project cache passes all 69 value/FP implementation
+sources at factor one with fresh solvers in 34.871s using 32 workers.
+Receipts are in `build\arena_value_integrated` and `build\arena_fp_integrated`;
+the active snapshot records these as zero-gain integration revalidations.
+All 113 incoming producer hashes retain their exact working and staged bytes,
+including seven intentionally CRLF `-text` inputs. Earlier LF-only diagnostics
+are not the published integration evidence.
+Native `/a` passes 161 tests in 59.5s; shell/model/help and rebuilt Python
+bindings pass their smoke checks. Push only arena3 and immediately pull arena.
+## arena3 typed-value acceptance milestone
+
+Ten actual native DAGs now reach ACCEPT 0: 54, 58, 59, 62, 63, 64, 1101
+and 1124-1126. The retained snapshot is **749 ACCEPT / 392 PARTIAL /
+four unsupported**. All 1,135 unselected case dictionaries, five previous
+scoped receipts and 150 preceding history frames are unchanged; the new
+scoped receipt and 151st frame record this milestone.
+
+Fresh factor-one checks pass DISTINCT soundness and 18 controls, scalar-ITE
+soundness and 15 controls, finite-domain soundness and 16 controls with a
+constructive bounded-carrier model witness, and exact rational PB evaluation
+with 16 controls. Native rational parameters retain separate exact numerators
+and positive denominators; the proof checks all Boolean valuations against
+the integral target rather than replacing the source. Rational PB remains
+bounded to eight terms, three Boolean atoms and magnitude/denominator 128.
+Finite-domain transport retains actual sort identity, cardinality, literals
+and order; its theorem states the bounded-rank semantic contract explicitly.
+
+The 32-worker shell/test-z3 build and all 1,145 native exports pass
+(1,141 replayable / four unsupported). The focused harness/renderer run passes
+121 tests in 28.952 seconds, with one optional browser skip. The final genuine
+366-source canonical-byte production gate takes 207.957 seconds;
+all 51 affected client modules pass in 233.267 seconds. Cherry extraction takes
+10.163 seconds and GCC 15 compilation 33.017 seconds. All 82 scoped controls
+pass; five warmed calls measure 0.002-0.366 milliseconds per selected DAG.
+Logs and receipts are under `build\arena_value_canonical`.
+
+The initial broad diagnostic exposed an implicit FD scope fact, then a
+misstated negative-control expectation and the real ITE proof's unsimplified
+guarded integer equalities. Explicit scope/rank lemmas and sound lowering
+inside Boolean skeletons address those obligations. The mixed-sort FD control
+is refused with one pending leaf, not structural rejection. Earlier diagnostics
+are not relabeled as the successful scoped campaign. Rows 54/63 explicitly
+retain their checked-finite-native-model-values contract; arbitrary carriers
+are not assumed infinite. Publication and the queued `arena` integration remain
+pending at this local checkpoint.
+
+The final staged-byte audit detected inherited CRLF worktree bytes in both
+Swine Power proof files, whose Git bytes were LF. Formatting only those two
+files was followed by a genuine canonical-byte production/client/native replay.
+The superseded unpublished measurement and original input bytes are retained
+under `build\arena_value_scoped`; no hash or verification stamp was repaired.
+The original 150 published history dictionaries remain exact.
+Fresh factor-one verification with fresh solvers and an initially empty project
+cache then passed the complete 65-source feature implementation/test cone in
+35.895 seconds with 32 workers. Its immutable source-hash receipt is
+`build\arena_value_canonical\20261215T090731-fresh-feature-cone.json`.
+## arena3 retained eleventh integration
+
+Local `eb885b57f` pulled `a399887c8`. The incoming recorded campaign retains
+739 ACCEPT / 402 PARTIAL / four unsupported, all earlier arena3 ACCEPTs,
+all 1,145 active incoming case dictionaries, and both complete histories
+(146 incoming / 143 arena3 records; 150 frames after the retained union).
+No incoming gains are recounted and no historical receipt is relabeled.
+
+The active binder IDs remain 18000-18211; preserve the additional native-binder
+IDs 23000-23018 without colliding with length IDs 19000-19031. Both binder
+engines, bounded/exhaustive PB dispatchers and all incoming producers remain.
+The contextual implementation is restored separately from this integration
+checkpoint, with backup stash `0a09a3609c2d270dc1b1fe6367c7f3e93f193c0e`
+retained. Focused harness and renderer checks pass 114 tests in 25.606 seconds,
+with one optional browser skip. All 107 producer hashes match both working
+and staged bytes. All 51 previously verified finite-context sources remain
+byte-identical after this pull. The restored runtime registers 2,217 disjoint
+main control IDs, including 17 contextual controls; registration is not runtime
+replay. Full native/proof-client replay remains deferred until the next complete
+ten-improvement batch.
+## arena3 retained tenth integration
+
+Local merge `8eb404ccd` pulled `3f49bc264`. The incoming recorded campaign
+contains **735 ACCEPT / 406 PARTIAL / 4 unsupported** and preserves every
+previously accepted arena3 row. Its 140 historical records and all 136 arena3
+records are preserved exactly, yielding 142 retained records and one explicitly
+labeled integration frame (143 total). All 1,145 active case dictionaries are
+the exact incoming measurements; both parent snapshots remain pinned by their
+commit and result/history hashes. No old receipt is relabeled as this merge.
+
+The incoming binder control relocation collided with active length controls.
+Keep array-function IDs 17000-17211, binder IDs 18000-18211, and length IDs
+19000-19031, preserving historical receipt IDs unchanged. Retain the incoming
+sequence-character dispatcher and typed integer-power semantics.
+
+This reconciliation is not a new improvement milestone or a fresh merged-source
+proof replay. All 107 incoming producer hashes match both worktree and staged
+bytes. The focused harness passes 100 tests (25.328 seconds); renderer tests pass
+13 tests with one optional browser skip (0.231 seconds). All 2,141 main control
+registrations are disjoint. The saved finite-context work is restored.
+Native rebuilding and full proof/client campaigns remain deferred until the
+next complete ten-improvement batch.
+
+Before this pull, the finite-context interface, body and tests passed fresh
+factor-one verification in 8.083, 21.105 and 9.318 seconds respectively, with
+private caches and fresh solvers. This includes contextual equality/distinctness
+soundness, malformed registration rejection, a two-element carrier witness and
+a colliding third-point control. These are development diagnostics, not ten
+closed report rows; incoming shared semantic dependencies changed, so the
+pre-pull proof receipts are not verification of the newly merged source.
+
+After restoring that work, the separate `ArenaContextReplay` entry point,
+native-fixture routing and 17 runtime controls were implemented. The focused
+Python harness passes 100 tests in 24.678 seconds and registers 2,158 disjoint
+main controls. This does not claim that the new Pulse entry point or controls
+have been verified, extracted, compiled or replayed; those checks remain
+pending with the complete batch. Existing context-free callers are unchanged.
+
+The merged finite-context semantic dependency cone now passes all **51
+sources** with four workers in **21.297 seconds** (verification scheduler
+20.62 seconds; excludes closure enumeration and source staging). Its strengthened
+theorem proves semantic value equality, sufficient for congruence, as well as
+truth equality. A subsequent private-cache, fresh-solver, factor-one check
+passes the interface/body/tests in **8.536 / 22.088 / 9.246 seconds**.
+The first fresh-root attempt correctly rejected the old shared Tags cache
+with warning 241; the successful attempt uses only copied, genuinely verified
+post-merge dependencies, excluding all three root checked files. No stamp,
+source hash or proof limit was repaired. Dependency parsing also passes for
+both new Pulse modules; their complete typechecking/runtime cone remains
+deferred. Logs and receipts are under `build\arena_value_context`.
+## arena3 retained a19 integration: 2026-12-15
+
+Source: local validated integration `5f399131d` pulling `a19a20355`.
+All 132 incoming and 131 arena3 records are retained exactly; the union
+contains 136 records and **721 ACCEPT / 420 PARTIAL / 4 unsupported**.
+The eleven arena3-only binder dictionaries and 1,134 incoming dictionaries
+are unchanged. Incoming XNOR rows 341/342 are retained, not counted again.
+
+| Successful local phase | Seconds | Scope |
+|---|---:|---|
+| Incremental shell/test-z3 build | 36.07 | 32 workers; new finite-set producers, equality hook and FP subtraction |
+| Twelve affected native suites | 17.66 | Twelve ready jobs; runner wall time 17.3 seconds |
+| Focused harness tests | 23.512 | 100 tests, excluding the full matrix runtime class |
+
+All 114 selected native exports pass, including the corrected 341/342 XNOR
+fixtures and FP row 1001, which retains one honest pending leaf. This is native
+extraction, not a new Pulse result. Active array-function controls remain
+17000-17211, binder controls 18000-18211, and length controls 19000-19031;
+all 2,054 control registrations are disjoint. Both scoped arithmetic and
+binder dispatchers are retained.
+
+All **103** incoming producer source/artifact hashes match working and staged
+bytes. Preflight caught stale CRLF bytes in `fstar\tools\verify_checker.py`;
+its LF-normalized bytes already matched both parents and the incoming receipt.
+The file is now normalized and pinned LF before validation; no provenance hash,
+checked stamp, generated producer or historical receipt was repaired by hand.
+Native logs and timing sidecars are under `build\arena_a19_integration`.
+
+The next expensive merged proof/client replay remains deferred to a complete
+ten-improvement batch. Imported full campaigns keep their own dated sources;
+the retained union and these native checks are not a fresh merged full replay.

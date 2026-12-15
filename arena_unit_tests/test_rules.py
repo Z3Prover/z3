@@ -174,6 +174,33 @@ class ControlRegistration(unittest.TestCase):
         self.assertEqual(controls, {1: ("field_accept", 0), 2: ("sequence_accept", 0)})
 
 
+class GroupedContextReplay(unittest.TestCase):
+    def test_contextual_checker_is_retained_across_fixture_groups(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            cases = [dict(row=i, id=str(i), status="PASS", artifacts_sha256={},
+                          options="fixture_model_values:true" if i == 65 else "")
+                     for i in range(1, 66)]
+            (output / "extracted.json").write_text(json.dumps(dict(cases=cases)))
+            fragment = output / "fixture.fst.inc"
+            fragment.write_text("")
+            args = SimpleNamespace(output=output, cache=output / "cache",
+                                   fstar=Path("fstar"), smt=Path("z3"), jobs=2)
+            with patch.object(run.sys, "platform", "linux"), \
+                 patch.dict(sys.modules, checker_scope=SimpleNamespace(include_arguments=lambda _: [])), \
+                 patch.object(run, "validate_sources"), \
+                 patch.object(run, "validate_artifact", return_value=fragment), \
+                 patch.object(run, "prepare", return_value=({}, "5.5.0")), \
+                 patch.object(run, "verify_fixtures", side_effect=RuntimeError("generated")):
+                with self.assertRaisesRegex(RuntimeError, "^generated$"):
+                    run.pulse(args)
+            text = (output / "generated" / "ArenaCases.fst").read_text()
+            self.assertIn("fn run_group_1", text)
+            self.assertIn("let p, a, b = fixture_65 ();\n      ArenaContextReplay.check p a b", text)
+            self.assertIn("let p, a, b = fixture_1 ();\n      ArenaReplay.check p a b", text)
+            self.assertEqual(text.count("ArenaContextReplay.check p a b"), 1)
+
+
 class ScopedAcceptance(unittest.TestCase):
     family = "finite-set"
     row_numbers = {1044, 1045, 1046, 1047, 1049, 1050, 1051,
@@ -307,6 +334,10 @@ class ArithmeticPowerScopedAcceptance(ScopedAcceptance):
 class FiniteFieldScopedAcceptance(ScopedAcceptance):
     family = "finite-field"
     row_numbers = set(range(1078, 1091))
+
+class TypedValueScopedAcceptance(ScopedAcceptance):
+    family = "typed-value"
+    row_numbers = {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}
 
 
 class PbScopedAcceptance(ScopedAcceptance):

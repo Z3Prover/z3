@@ -66,7 +66,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 24000 && I.v index < 24213) {
+  if (ArenaValueTests.selected (I.v index)) {
+    ArenaValueTests.run index
+  } else if (I.v index >= 24000 && I.v index < 24213) {
     ArenaFloatingPointTests.run index
   } else if ((I.v index >= 19000 && I.v index < 19212) ||
              (I.v index >= 23000 && I.v index < 23019) ||
