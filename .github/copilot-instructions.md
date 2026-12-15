@@ -314,9 +314,11 @@ endpoint budget, exact declarations, lambda sorts and de Bruijn scope checks.
 Constant/implication/disjunction guards must be binder-independent; point
 filters require equal bounds or the checked bijective projection. The nested
 filter law needs an actual finite witness and a proved maximum, not integer
-sampling or infinite-predicate reasoning. Keep all 48 finite-set controls.
-Datatype tags 600-604 overlap finite-set tags: canonicalize datatype names only
-after checking the native declaration family. Split ground membership, filter
+sampling or infinite-predicate reasoning. Keep all 48 original finite-set
+controls and both legacy-datatype-tag rejection controls. Datatype operators
+use tags 800-804; their sort-schema descriptor remains ExtensionSymbol600.
+Canonicalize datatype names only after checking the native declaration family.
+Split ground membership, filter
 extensionality, environment independence and extrema from dispatch bridges;
 the new semantic closure verified in 4.34s without raising global limits.
 
@@ -331,9 +333,9 @@ Pseudo-Boolean acceptance uses `--acceptance-family pseudo-Boolean`,
 `ArenaPseudoBooleanTests` and rows 1092-1112. The first ten conversions are
 1092-1100 and 1102; do not relabel the rational-coefficient row 1101.
 Current native transport uses canonical tags 500-504 and the Shannon checker
-described below. Historical tags 550-552 remain isolated in
-`Z3.PseudoBoolean.BoundedDispatch`; do not overwrite either independently
-proved protocol when integrating branches. The historical semantic checker
+described below. The independent `Z3.PseudoBoolean.ExhaustiveDispatch`
+retains historical tags 550-552 and canonical-native compatibility; do not
+overwrite either proved engine or its control namespace. The exhaustive checker
 enumerates every valuation of three Boolean atoms and independently checks
 coverage, types, coefficient arity, eight-term/magnitude-128 limits and
 128-node endpoints. Retain all 29 original controls and the canonical-native
