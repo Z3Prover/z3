@@ -38,7 +38,8 @@ void tst_arena_certified_expansion() {
         arena::certified_bv_rewriter bitvectors(builder, params);
         arena::certified_seq_rewriter sequences(builder, params);
         arena::certified_array_rewriter array_plugin(builder, params);
-        auto check = [&](arena::certified_rewriter_plugin& plugin, expr* source, expr* expected) {
+        auto check = [&](arena::certified_rewriter_plugin& plugin, expr* source, expr* expected,
+                         bool equality = false) {
             expr_ref before(source, m), after(expected, m);
             auto mark = a.mark();
             auto id = bridge.import_expr(before);
@@ -50,7 +51,10 @@ void tst_arena_certified_expansion() {
             auto asts = m.get_num_asts();
             arena::node_id result;
             symbol label;
-            auto status = plugin.reduce(id, result, label);
+            if (equality) label = to_app(before)->get_decl()->get_name();
+            auto status = equality
+                ? plugin.reduce_eq(a.arg(id, 0), a.arg(id, 1), result, label)
+                : plugin.reduce(id, result, label);
             ENSURE(statistics.import_visits == imports && statistics.export_visits == exports);
             ENSURE(statistics.materializations == materializations && m.get_num_asts() == asts);
             if (!expected) {
@@ -879,11 +883,34 @@ void tst_arena_certified_expansion() {
             check(sequences, seq.re.mk_in_re(x, r), nullptr);
             expr_ref star(seq.re.mk_star(r), m);
             expr_ref optional(seq.re.mk_opt(r), m);
+            for (auto const& witness : {star, singleton}) {
+                expr_ref forward(m.mk_eq(witness, none), m);
+                expr_ref backward(m.mk_eq(none, witness), m);
+                check(sequences, forward, f);
+                check(sequences, backward, f);
+                check(sequences, forward, f, true);
+                check(sequences, backward, f, true);
+                arena::arena_rewriter public_rewriter(m, params);
+                for (auto const& equality : {forward, backward}) {
+                    expr_ref actual(m);
+                    proof_ref proof(m);
+                    public_rewriter(equality, actual, proof);
+                    ENSURE(m.is_false(actual));
+                    if (proofs) ENSURE(m.get_fact(proof) == m.mk_eq(equality, actual));
+                }
+            }
+            check(sequences, m.mk_eq(r, none), nullptr);
+            check(sequences, m.mk_eq(r, none), nullptr, true);
+            check(sequences, m.mk_eq(opaque_singleton, none), nullptr);
+            func_decl_ref star_namesake(m.mk_func_decl(symbol("re.*"), 1, reverse_domain, re_sort), m);
+            expr_ref opaque_star(m.mk_app(star_namesake, r.get()), m);
+            check(sequences, m.mk_eq(opaque_star, none), nullptr);
             check(sequences, seq.re.mk_in_re(empty, star), t);
             check(sequences, seq.re.mk_in_re(empty, optional), t);
             check(sequences, seq.re.mk_in_re(x, star), nullptr);
             check(sequences, seq.re.mk_in_re(x, optional), nullptr);
             expr_ref positive(seq.re.mk_plus(r), m);
+            check(sequences, m.mk_eq(positive, none), nullptr);
             check(sequences, seq.re.mk_in_re(empty, positive), nullptr);
             sort* member_domain[] = {s, re_sort};
             func_decl_ref member_namesake(m.mk_func_decl(symbol("str.in_re"), 2,

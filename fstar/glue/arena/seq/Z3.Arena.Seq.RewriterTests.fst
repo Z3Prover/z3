@@ -633,3 +633,46 @@ let controls_union_membership () : GTot bool =
   not (K.union_membership_checked p { (S.reduce p) with number = I.zero })
 let lemma_union_membership () : Lemma True =
   assert_norm (controls_union_membership ())
+
+let nonempty (singleton swap:bool) =
+  let p = binary 51ul in
+  let body = { p.factor with sort_tag = (if singleton then 5ul else 6ul);
+    width = (if singleton then 10ul else 20ul); high = 10ul } in
+  let witness = { p.left with op = (if singleton then 105ul else 109ul);
+    arity = 1ul; arg0 = body.id; high = 10ul } in
+  let empty = { p.right with op = 92ul; high = 10ul; parameters = 1ul } in
+  let left = if swap then empty else witness in
+  let right = if swap then witness else empty in
+  { p with source = { p.source with sort_tag = 0ul; width = 0ul };
+    left = { left with id = p.left.id }; right = { right with id = p.right.id };
+    factor = body; right0 = body }
+let controls_nonempty () : GTot bool =
+  let p = nonempty false false in
+  let q = nonempty true false in
+  let reversed = nonempty false true in
+  let reversed_singleton = nonempty true true in
+  (S.reduce p).kind = 4ul && (S.reduce p).number = I.zero &&
+  (S.reduce q).kind = 4ul && (S.reduce q).number = I.zero &&
+  (S.reduce reversed).kind = 4ul && (S.reduce reversed_singleton).kind = 4ul &&
+  (S.reduce { p with left = { p.left with id = 0ul };
+    source = { p.source with arg0 = 0ul } }).kind = 4ul &&
+  (S.reduce { p with source = { p.source with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arity = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg1 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with width = 20ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with sort_tag = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with op = 110ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with op = 93ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with parameters = 2ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { q with factor = { q.factor with width = 11ul } }).kind = 0ul &&
+  (S.reduce { q with factor = { q.factor with sort_tag = 6ul } }).kind = 0ul &&
+  (S.reduce { reversed with right0 = { reversed.right0 with high = 11ul } }).kind = 0ul &&
+  not (K.nonempty_checked p { (S.reduce p) with number = I.one })
+let lemma_nonempty () : Lemma True =
+  assert_norm (controls_nonempty ())

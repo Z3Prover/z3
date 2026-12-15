@@ -85,3 +85,37 @@ val lemma_union_membership_sound (#a:eqtype) (p:request) (r:plan)
       (subject_singleton p p.right1 ==>
         language p.right1.id == R.re_to_re (word p.left.id)))
           (ensures R.mem (word p.left.id) (language p.right.id) /\ r.number == I.one)
+
+let empty_language_node (n:node) =
+  n.op = 92ul && n.arity = 0ul && U.lte n.parameters 1ul
+let witness_link (n child:node) =
+  valid_id n && n.sort_tag = 6ul && n.arg0 = child.id &&
+  ((unary n 109ul && same_sort child n && child.high = n.high) ||
+   (unary n 105ul && valid_id child && child.sort_tag = 5ul && child.width = n.high))
+let nonempty_checked (p:request) (r:plan) =
+  r.rule = 400ul && r.kind = 4ul && r.number = I.zero &&
+  valid_id p.source && binary p.source 51ul &&
+  p.source.sort_tag = 0ul && p.source.width = 0ul &&
+  valid_id p.left && p.left.sort_tag = 6ul && same_sort p.right p.left &&
+  p.right.high = p.left.high &&
+  p.source.arg0 = p.left.id && p.source.arg1 = p.right.id &&
+  ((empty_language_node p.right && witness_link p.left p.factor) ||
+   (empty_language_node p.left && witness_link p.right p.right0))
+let nonempty_reduce (p:request)
+  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ nonempty_checked p r} =
+  let r = { (failed ()) with rule = 400ul; kind = 4ul; number = I.zero } in
+  if nonempty_checked p r then r else failed ()
+let witness_law (#a:eqtype) (n child:node)
+    (word:U.t -> GTot (list a)) (language:U.t -> GTot (R.lang a)) : GTot prop =
+  language n.id == (if n.op = 109ul then R.re_star (language child.id)
+                   else R.re_to_re (word child.id))
+let nonempty_model (#a:eqtype) (p:request)
+    (word:U.t -> GTot (list a)) (language:U.t -> GTot (R.lang a)) : GTot prop =
+  (empty_language_node p.left ==> language p.left.id == R.re_empty) /\
+  (empty_language_node p.right ==> language p.right.id == R.re_empty) /\
+  (witness_link p.left p.factor ==> witness_law p.left p.factor word language) /\
+  (witness_link p.right p.right0 ==> witness_law p.right p.right0 word language)
+val lemma_nonempty_sound (#a:eqtype) (p:request) (r:plan)
+    (word:U.t -> GTot (list a)) (language:U.t -> GTot (R.lang a))
+  : Lemma (requires nonempty_checked p r /\ nonempty_model p word language)
+          (ensures ~(R.equiv (language p.left.id) (language p.right.id)) /\ r.number == I.zero)

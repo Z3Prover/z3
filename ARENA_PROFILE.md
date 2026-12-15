@@ -5886,6 +5886,69 @@ results receipt, both-parent preservation audit, 186-frame SVG/GIF/HTML assets
 with the retained replay timestamp, actual inline JavaScript syntax, pinned
 native/Python-library solving, help and staged conflict/whitespace scans.
 
+## 2026-12-15 Seq-25: ranges, emptiness and native equality dispatch
+
+Fresh complete replay at **20:35:56 UTC** measures **893 ACCEPT / 248
+PARTIAL / four unsupported**, **269/418 Strings**, ten genuinely owned
+gains beyond merged baseline `4ba3f70ee`. Producer coverage adds two schemas
+and one partial row: **107 schemas / 53 full / 30 partial Strings rows**.
+Inherited structural gains are excluded from this milestone.
+
+| Measured phase | Wall seconds | Scope |
+|---|---:|---|
+| Closed-shape diagnostic retry | 251.07 | Range/empty-test proofs pass; two full/epsilon witness obligations fail |
+| Explicit-witness diagnostic retry | 401.66 | All semantic proofs pass; final typed-reflection automation fails |
+| Successful focused closure/controls | 144.92 | 34 complete sources, 40 controls; typed bridge split explicitly |
+| Full producer regeneration | 300.93 | Complete 113-source closure, real C extraction, 142 exact hashes |
+| Initial native build | 67.43 | `test-z3` and `shell`, four workers |
+| Four affected native suites | 20.48 | Equality adapter, sequence, shared dispatch and rewriter |
+| Public tactic fixtures | 14.52 | All 140 pass; saved textual differences unchanged |
+| Initial full native extraction | 25.28 | Fails only r0978: fixture router chooses Basic for regex equality |
+| Equality-caller/test rebuild | 19.50 | Two test objects and link; producer sources unchanged |
+| Actual arena equality regression | 0.61 | Both orientations/carriers/proof modes; certified expansion passes |
+| Corrected complete native extraction | 22.37 | 1,141 PASS / four unsupported; r0978 certified engine |
+| Exact staged-byte preflight | 181.00 | Complete 477-file production/producer closure |
+| Complete strict replay command | 1326.28 | 410 dependencies, 64 fixtures, 2,912 compiled controls |
+| Report/history/visual update | 28.87 | New measured 211st frame; owned checker/producer gains distinguished |
+| Source-rooted artifact/runtime regressions | 104.74 | 4,217 tests, 103.599 runner seconds; four optional skips |
+| Targeted reporting/provenance regressions | 7.73 | 83 tests, 6.840 runner seconds; four optional skips |
+| Final staged publication audit | 1.97 | Exact 142/76/410 hashes, frozen histories and parent preservation |
+
+Nested replay phases, not additional wall time:
+
+```text
+production proof phase  ########################## 655.53s
+fixture/control phase   ###########                275.70s
+GCC compilation         ######                     141.03s
+Cherry C extraction     #                           36.09s
+```
+
+One `#` represents about 25 seconds. The production verification subprocess
+is **650.01s**, within its **655.53s** phase. Command start to that
+subprocess launch is **176.69s**, including staging/dependency discovery;
+it is not an isolated discovery benchmark. Phase totals omit other command
+overhead and must not be added again to the full wall.
+
+Explicit closed-sort facts cut successful range-rewrite proof diagnostics
+from roughly 68-72 seconds to 1.2-1.4 seconds. The failed **269.00s** typed
+bridge becomes a successful **0.443s** proof after separating Boolean and
+regex projection reasoning at *lower* fuel/ifuel. These are development
+diagnostics, not controlled cold/warm benchmarks. The successful combined
+emptiness proof remains a roughly **51.5s** local hotspot.
+
+All proof/compiler/native pools run serially with at most four workers.
+Warm caches retain exact source/tool/checked identities. Earlier Seq-25
+diagnostic logs and timing sidecars are retained separately; the table does
+not claim an exhaustive end-to-end development total. No proof contract,
+resource limit, ABI or retained kernel is weakened, and the completed
+compilation-optimization project is not reopened.
+
+All final gates pass. Exact source/index hashes, both-parent ACCEPT/pending
+preservation, unchanged external columns and unrelated generated kernels
+are audited. All **210 frozen histories**, **211 GIF frames**, SVG/XML
+and actual inline JavaScript syntax/embedded data pass. Final validation
+pools run serially; no unmeasured end-to-end or Pages deployment is claimed.
+
 ## 2026-12-15 Post-Seq-24: factor, Array and structural-regex integration
 
 The mandatory integration of arena `c2af5dc29` into published `97f175c58`

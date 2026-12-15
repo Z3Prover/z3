@@ -1584,6 +1584,10 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 if (family == arith_util(m).get_family_id()) plugin = &arithmetic;
                 if (family == bv_util(m).get_family_id()) plugin = &bitvectors;
                 if (family == seq_util(m).get_family_id()) plugin = &sequences;
+                bool sequence_equality = m.is_eq(source) &&
+                    (seq_util(m).is_seq(to_app(source)->get_arg(0)->get_sort()) ||
+                     seq_util(m).is_re(to_app(source)->get_arg(0)->get_sort()));
+                if (sequence_equality) plugin = &sequences;
                 bool finite_set_equality = m.is_eq(source) &&
                     finite_set_util(m).is_finite_set(to_app(source)->get_arg(0)->get_sort());
                 if (family == finite_sets.get_family_id() || finite_set_equality) plugin = &finite_sets;
@@ -1595,7 +1599,8 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 if (!plugin) throw std::runtime_error("no certified producer for fixture family");
                 arena::node_id target;
                 symbol label;
-                auto status = finite_set_equality || floating_point_equality ?
+                if (sequence_equality) label = to_app(source)->get_decl()->get_name();
+                auto status = sequence_equality || finite_set_equality || floating_point_equality ?
                     plugin->reduce_eq(a.arg(id, 0), a.arg(id, 1), target, label) :
                     plugin->reduce(id, target, label);
                 if (status == BR_FAILED) throw std::runtime_error("certified producer declined fixture");
