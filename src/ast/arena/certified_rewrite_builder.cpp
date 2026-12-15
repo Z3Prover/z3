@@ -97,6 +97,9 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
     else if (b.is_arith(n, OP_LE)) result.op = 7;
     else if (b.is_arith(n, OP_SUB)) result.op = 80;
     else if (b.is_arith(n, OP_UMINUS)) result.op = 81;
+    else if (b.is_arith(n, OP_POWER) && result.sort_tag == 1 && decl->get_arity() == 2 &&
+             b.arith.is_int(decl->get_domain(0)) && b.arith.is_int(decl->get_domain(1)))
+        result.op = 115;
     else if (b.is_basic(n, OP_EQ)) result.op = 51;
     else if (b.is_basic(n, OP_ITE)) result.op = 52;
     else if (b.is_basic(n, OP_TRUE)) result.op = 82;

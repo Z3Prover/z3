@@ -5,6 +5,148 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Int-power unit producer milestone: 2026-12-15
+
+Base: validated merge `0ab7be8e2` plus this milestone's recorded producer
+sources and generated hashes. Private build/cache:
+`/home/nbjorner/z3-arith-a462/seventh-producer-full`.
+
+| Successful phase | Seconds | Evidence |
+|---|---:|---|
+| Complete 84-source producer closure, four workers, warm cache | 23.61 | Private `verification-power-units-initial.log` |
+| New child-plan unit proof, normal resource limit 10 | 0.501 | Same log |
+| New zero-exponent literal proof, normal resource limit 10 | 2.017 | Same log |
+| New positive packet controls | 0.159 | First generation log, independently passed fixture body |
+| New malformed-packet refusals | 0.102 | Same log |
+| New domain/numeral refusals | 5.102 | Same log |
+| Incremental native `test-z3 shell` build, four workers | 47.612 | `build\arena_power_units_producer\native.timing.json` |
+| Three affected native suites | 18.228 | Same sidecar |
+| All 134 public tactic fixtures | 9.807 | Same sidecar |
+| LF-publication complete 84-source gate, four workers | 216.26 | Final private `verification.log` |
+| LF-publication native tests, three suites | 18.050 | `native-canonical.timing.json` |
+| LF-publication public fixtures, 134 | 11.265 | Same sidecar |
+| Final generator regression tests, 19 | 0.660 | Canonical publication test output |
+| Final reporting/scheduler tests, 22 | 1.014 | Canonical publication test output |
+
+```mermaid
+flowchart LR
+    P["84-source warm producer gate: 23.61s"] --> G["Genuine C / 107-hash receipt"]
+    G --> N["Native build: 47.612s"]
+    N --> T["3 suites: 18.228s"]
+    T --> U["134 public fixtures: 9.807s"]
+    U --> L["Canonical 84-source gate: 216.26s"]
+    L --> C["Canonical native rebuild: untimed"]
+    C --> T2["3 suites: 18.050s"]
+    T2 --> U2["134 public fixtures: 11.265s"]
+    U2 --> V["Producer-only history / SVG / GIF / HTML"]
+```
+
+The new proof is split into child-result and literal-result lemmas using
+already-proved integer power units, rather than asking SMT to rediscover power
+laws in the large reducer proof. Concrete packet controls are separate small
+blocks. The preceding incomplete generation caught F* interface ordering:
+the literal helper appeared before its prerequisite declarations were in
+scope. Moving it below those prerequisites fixed the failure. Its fixture
+module had passed independently, but the failed full gate is not claimed as a
+successful producer verification. Logs are retained as
+`build\arena_power_unit_producer_generation.log`, the successful `_v2.log`
+and the final `_lf.log`. The initial proof log is archived privately as
+`verification-power-units-initial.log`.
+
+The warm 84-source gate is not a controlled speedup comparison with the
+preceding cold 80-source integration. Extraction/publication enclosing time,
+the failed attempt's enclosing time and visualization time were not separately
+measured. Existing arithmetic expansion controls still take 73.836s in the
+first attempt; the new controls do not extend that large proof block.
+
+Native evidence adds ten unit applications and twenty-two refusal checks
+across both proof modes, including Real fallback, `0**0`, arbitrary-exponent
+base one, nonunit numeral powers and negative exponents. The arithmetic suite
+totals 94 applications and 70 fallbacks. Proof conclusions, side conditions,
+rollback and no AST materialization remain checked. Only row 216 gains a
+producer tick: arithmetic producer coverage is 26. The producer-only progress
+snapshot retains the dated 706-ACCEPT / 143-arithmetic-ACCEPT replay; no new
+whole-matrix Pulse campaign is claimed.
+
+The staged-byte gate caught CRLF/LF differences in the newly hashed
+`Z3.Arith.Swine.Power.fst/.fsti` dependencies. Their LF bytes exactly match
+the existing Git blobs. Genuine canonical regeneration rechecks the affected
+closure, with final unit helper timings 0.462s / 1.969s and new fixture block
+timings 0.157s / 0.100s / 4.889s. Existing expansion normalization takes
+71.913s. This source/cache invalidation is not a speedup comparison.
+
+Only those two source hashes differ between the first and final producer
+receipts; every generated C/header byte is identical. The metadata-triggered
+native rebuild nevertheless changed the executable identity, so the exact
+publication binary was retested rather than assumed identical. Both binaries,
+the initial producer receipt and final native logs are retained under the
+milestone output directory. The two producer frames preserve all 135 earlier
+records; the LF-publication frame adds no replay or producer-coverage gain.
+
+## arena2 post-conditional-power integration: 2026-12-15
+
+Inputs are published `arena2` `8eff6bf5a` and incoming `arena`
+`9b0bb92569ceb996f7ee5d2235382ee1fa305327`. This is a scoped integration
+gate, not a new whole-matrix campaign. The 135-round union and dated complete
+706-ACCEPT receipt/visualizations remain immutable. The private snapshot
+`source-seventh-integration` preserves the proof inputs.
+
+| Successful phase | Seconds | Evidence |
+|---|---:|---|
+| Full producer closure, 80 sources, four workers, new local cache | 1124.63 | `seventh-producer-full/verification-seventh-integration.log` |
+| Normal-limit merged proof closure, 128 sources, four workers | 250.07 | `build\arena_seventh_integration_math.log` |
+| Incremental native `test-z3 shell` build, four workers | 67.664 | `build\arena_seventh_native.timing.json` |
+| Seven affected native suites | 18.528 | Same sidecar; seven pass |
+| Public tactic snapshots | 11.167 | Same sidecar; 133 fixtures, zero failures |
+| Replay production closure, 331 sources | 443.315 | `build\arena_seventh_routing_v2\results.json` |
+| Replay fixture gate, 46 modules, four workers | 819.293 | Same receipt; 2,058 controls pass |
+| Generator regression tests, 19 | 0.688 | Post-regeneration test output |
+| Reporting/scheduler/mirror tests, 22 | 1.134 | Merged harness test output |
+
+```mermaid
+flowchart LR
+    P["Full producer closure: 1124.63s"] --> M["Merged math: 250.07s"]
+    P --> N["Native build: 67.664s"]
+    N --> T["7 suites: 18.528s"]
+    T --> U["133 public fixtures: 11.167s"]
+    M --> R["331 replay dependencies: 443.315s"]
+    U --> R
+    R --> F["46 fixtures / 2058 controls: 819.293s"]
+```
+
+Producer regeneration also performs extraction and artifact/provenance checks;
+its enclosing extraction/publication time was not separately measured. Native
+builds and normal proof verification overlap; do not sum overlapping durations
+or infer an end-to-end total. The replay uses the existing harness resource
+policy; the separate normal-limit closure does not use that multiplier.
+
+The initial finite-set-only attempt correctly refused genuinely changed shared
+AST dependencies. Thirteen other newly hashed inputs differed only in line
+endings. Only those inputs were normalized; genuine full regeneration retains
+all guards and the shared ABI. All 103 generated/source hashes match staged
+Git blobs as well as worktree bytes. Pinning `verify_checker.py` LF prevents
+Windows checkout conversion from silently invalidating its new attestation.
+
+The first 24-row extraction found one native mismatch: incoming row 342 used
+the legacy nested XNOR expected form for the arena engine. Restoring the arena
+parent's flat odd-arity XOR expectation gives 24 native passes and real replay
+**20 ACCEPT / 4 PARTIAL**. The first failed extraction remains in
+`build\arena_seventh_routing`; the successful receipt and archived measured
+native executable are in `build\arena_seventh_routing_v2`. FP row 1001 now has
+one pending leaf; arithmetic 222-224 remain partial. No unselected coverage
+gain is inferred.
+
+Inherited producer hotspots include BV `extended_binary_six_sound` (253.691s),
+`extra_equality_sound` (162.093s), `extra_overflow_sound` (103.500s) and
+`extra_shift_values` (91.824s). Existing arithmetic fixture normalization
+`lemma_arithmetic_expansion_controls` takes 76.356s; finite-set
+`lemma_equality_simple_lowering` takes 66.132s. A read-only BV query-logging
+diagnostic was stopped after the genuine producer gate passed; it is not
+claimed as another successful proof. No limits, contracts, retention guards
+or cache checks were weakened. New arithmetic obligations should use small
+unit lemmas and concrete packet fixtures rather than extending these large
+normalization blocks.
+
 ## Measurement conventions
 
 Times are elapsed seconds unless stated otherwise, not CPU-seconds. Proof

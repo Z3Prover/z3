@@ -16,8 +16,9 @@ static bool Z3_Arena_Arith_Rewriter_arithmetic(Z3_Arena_Protocol_node n);
 static bool Z3_Arena_Arith_Rewriter_selects(Z3_Arena_Protocol_plan r, Z3_Arena_Protocol_node n);
 static bool Z3_Arena_Arith_Rewriter_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r);
 static bool Z3_Arena_Arith_Rewriter_binary_arithmetic(Z3_Arena_Protocol_request p);
-static bool Z3_Arena_Arith_Rewriter_cancelling(Z3_Arena_Protocol_request p);
+static bool Z3_Arena_Arith_Rewriter_integer_power(Z3_Arena_Protocol_request p);
 static Z3_Arena_Protocol_plan Z3_Arena_Arith_Rewriter_literal_plan(int32_t n);
+static bool Z3_Arena_Arith_Rewriter_cancelling(Z3_Arena_Protocol_request p);
 static bool Z3_Arena_Arith_Rewriter_numeric(Z3_Arena_Protocol_node n);
 static int64_t Z3_Arena_Arith_Rewriter_machine_result(Z3_Arena_Protocol_request p);
 static Z3_Arena_Protocol_plan Z3_Arena_Arith_Rewriter_literal_candidate(Z3_Arena_Protocol_request p);
@@ -140,7 +141,12 @@ static bool Z3_Arena_Arith_Rewriter_checked(Z3_Arena_Protocol_request p, Z3_Aren
           _ct1 = (((Z3_Arena_Arith_Rewriter_one(p.left) || Z3_Arena_Protocol_zero(p.right)) && Z3_Arena_Arith_Rewriter_selects(r, p.right)) || ((Z3_Arena_Arith_Rewriter_one(p.right) || Z3_Arena_Protocol_zero(p.left)) && Z3_Arena_Arith_Rewriter_selects(r, p.left)));
         }
         else {
-          _ct1 = (((p.source.op == 80) && Z3_Arena_Protocol_zero(p.right)) && Z3_Arena_Arith_Rewriter_selects(r, p.left));
+          if (p.source.op == 115) {
+            _ct1 = (((p.source.sort_tag == 1) && (Z3_Arena_Arith_Rewriter_one(p.left) || Z3_Arena_Arith_Rewriter_one(p.right))) && Z3_Arena_Arith_Rewriter_selects(r, p.left));
+          }
+          else {
+            _ct1 = (((p.source.op == 80) && Z3_Arena_Protocol_zero(p.right)) && Z3_Arena_Arith_Rewriter_selects(r, p.left));
+          }
         }
       }
       else {
@@ -156,13 +162,17 @@ static bool Z3_Arena_Arith_Rewriter_binary_arithmetic(Z3_Arena_Protocol_request 
   return ((((((((Z3_Arena_Arith_Rewriter_arithmetic(p.source) && Z3_Arena_Arith_Rewriter_arithmetic(p.left)) && Z3_Arena_Arith_Rewriter_arithmetic(p.right)) && (p.source.parameters == 0)) && (p.source.arity == 2)) && (p.source.arg0 == p.left.id)) && (p.source.arg1 == p.right.id)) && (p.source.sort_tag == p.left.sort_tag)) && (p.source.sort_tag == p.right.sort_tag));
 }
 
-static bool Z3_Arena_Arith_Rewriter_cancelling(Z3_Arena_Protocol_request p) {
-  return ((Z3_Arena_Protocol_unary(p.left, 81) && (p.left.arg0 == p.right.id)) || (Z3_Arena_Protocol_unary(p.right, 81) && (p.right.arg0 == p.left.id)));
+static bool Z3_Arena_Arith_Rewriter_integer_power(Z3_Arena_Protocol_request p) {
+  return ((Z3_Arena_Arith_Rewriter_binary_arithmetic(p) && (p.source.sort_tag == 1)) && (p.source.op == 115));
 }
 
 static Z3_Arena_Protocol_plan Z3_Arena_Arith_Rewriter_literal_plan(int32_t n) {
   Z3_Arena_Protocol_plan r = Z3_Arena_Protocol_failed();
   return (Z3_Arena_Protocol_plan){ .rule = 302, .kind = 302, .result = r.result, .operand = r.operand, .number = n, .opcode = r.opcode, .second = r.second, .third = r.third, .width = r.width, .high = r.high, .low = r.low };
+}
+
+static bool Z3_Arena_Arith_Rewriter_cancelling(Z3_Arena_Protocol_request p) {
+  return ((Z3_Arena_Protocol_unary(p.left, 81) && (p.left.arg0 == p.right.id)) || (Z3_Arena_Protocol_unary(p.right, 81) && (p.right.arg0 == p.left.id)));
 }
 
 static bool Z3_Arena_Arith_Rewriter_numeric(Z3_Arena_Protocol_node n) {
@@ -191,37 +201,42 @@ static int64_t Z3_Arena_Arith_Rewriter_machine_result(Z3_Arena_Protocol_request 
 }
 
 static Z3_Arena_Protocol_plan Z3_Arena_Arith_Rewriter_literal_candidate(Z3_Arena_Protocol_request p) {
-  if (Z3_Arena_Arith_Rewriter_binary_arithmetic(p) && (((p.source.op == 80) && (p.left.id == p.right.id)) || ((p.source.op == 2) && Z3_Arena_Arith_Rewriter_cancelling(p)))) {
-    return Z3_Arena_Arith_Rewriter_literal_plan(0);
+  if (Z3_Arena_Arith_Rewriter_integer_power(p) && Z3_Arena_Protocol_zero(p.right)) {
+    return Z3_Arena_Arith_Rewriter_literal_plan(1);
   }
   else {
-    if ((!(Z3_Arena_Arith_Rewriter_numeric(p.left))) || ((p.source.op != 81) && (!(Z3_Arena_Arith_Rewriter_numeric(p.right))))) {
-      return Z3_Arena_Protocol_failed();
+    if (Z3_Arena_Arith_Rewriter_binary_arithmetic(p) && (((p.source.op == 80) && (p.left.id == p.right.id)) || ((p.source.op == 2) && Z3_Arena_Arith_Rewriter_cancelling(p)))) {
+      return Z3_Arena_Arith_Rewriter_literal_plan(0);
     }
     else {
-      int64_t n = Z3_Arena_Arith_Rewriter_machine_result(p);
-      if ((n >= -2147483648LL) && (n <= 2147483647LL)) {
-        int32_t _ct1;
-        if (p.source.op == 81) {
-          _ct1 = (0 - p.left.number);
-        }
-        else {
-          if (p.source.op == 2) {
-            _ct1 = (p.left.number + p.right.number);
-          }
-          else {
-            if (p.source.op == 80) {
-              _ct1 = (p.left.number - p.right.number);
-            }
-            else {
-              _ct1 = (p.left.number * p.right.number);
-            }
-          }
-        }
-        return Z3_Arena_Arith_Rewriter_literal_plan(_ct1);
+      if ((!(Z3_Arena_Arith_Rewriter_numeric(p.left))) || ((p.source.op != 81) && (!(Z3_Arena_Arith_Rewriter_numeric(p.right))))) {
+        return Z3_Arena_Protocol_failed();
       }
       else {
-        return Z3_Arena_Protocol_failed();
+        int64_t n = Z3_Arena_Arith_Rewriter_machine_result(p);
+        if ((n >= -2147483648LL) && (n <= 2147483647LL)) {
+          int32_t _ct1;
+          if (p.source.op == 81) {
+            _ct1 = (0 - p.left.number);
+          }
+          else {
+            if (p.source.op == 2) {
+              _ct1 = (p.left.number + p.right.number);
+            }
+            else {
+              if (p.source.op == 80) {
+                _ct1 = (p.left.number - p.right.number);
+              }
+              else {
+                _ct1 = (p.left.number * p.right.number);
+              }
+            }
+          }
+          return Z3_Arena_Arith_Rewriter_literal_plan(_ct1);
+        }
+        else {
+          return Z3_Arena_Protocol_failed();
+        }
       }
     }
   }
@@ -231,15 +246,20 @@ static bool Z3_Arena_Arith_Rewriter_literal_checked(Z3_Arena_Protocol_request p,
   bool _csc2 = ((r.rule == 302) && (r.kind == 302));
   if (_csc2) {
     bool _ct1;
-    if ((((Z3_Arena_Protocol_unary(p.source, 81) && Z3_Arena_Arith_Rewriter_arithmetic(p.source)) && Z3_Arena_Arith_Rewriter_arithmetic(p.left)) && (p.source.arg0 == p.left.id)) && (p.source.sort_tag == p.left.sort_tag)) {
-      _ct1 = (Z3_Arena_Arith_Rewriter_numeric(p.left) && ((int64_t)r.number == Z3_Arena_Arith_Rewriter_machine_result(p)));
+    if (Z3_Arena_Arith_Rewriter_integer_power(p)) {
+      _ct1 = (Z3_Arena_Protocol_zero(p.right) && (r.number == 1));
     }
     else {
-      if (Z3_Arena_Arith_Rewriter_binary_arithmetic(p)) {
-        _ct1 = (((r.number == 0) && (((p.source.op == 80) && (p.left.id == p.right.id)) || ((p.source.op == 2) && Z3_Arena_Arith_Rewriter_cancelling(p)))) || (((Z3_Arena_Arith_Rewriter_numeric(p.left) && Z3_Arena_Arith_Rewriter_numeric(p.right)) && (((p.source.op == 2) || (p.source.op == 80)) || (p.source.op == 3))) && ((int64_t)r.number == Z3_Arena_Arith_Rewriter_machine_result(p))));
+      if ((((Z3_Arena_Protocol_unary(p.source, 81) && Z3_Arena_Arith_Rewriter_arithmetic(p.source)) && Z3_Arena_Arith_Rewriter_arithmetic(p.left)) && (p.source.arg0 == p.left.id)) && (p.source.sort_tag == p.left.sort_tag)) {
+        _ct1 = (Z3_Arena_Arith_Rewriter_numeric(p.left) && ((int64_t)r.number == Z3_Arena_Arith_Rewriter_machine_result(p)));
       }
       else {
-        _ct1 = false;
+        if (Z3_Arena_Arith_Rewriter_binary_arithmetic(p)) {
+          _ct1 = (((r.number == 0) && (((p.source.op == 80) && (p.left.id == p.right.id)) || ((p.source.op == 2) && Z3_Arena_Arith_Rewriter_cancelling(p)))) || (((Z3_Arena_Arith_Rewriter_numeric(p.left) && Z3_Arena_Arith_Rewriter_numeric(p.right)) && (((p.source.op == 2) || (p.source.op == 80)) || (p.source.op == 3))) && ((int64_t)r.number == Z3_Arena_Arith_Rewriter_machine_result(p))));
+        }
+        else {
+          _ct1 = false;
+        }
       }
     }
     _csc2 = _ct1;
