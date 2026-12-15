@@ -50,8 +50,7 @@ jobs:
       - name: Checkout Z3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Temporarily exercise the independent checker from Z3Prover/z3#11718.
-          ref: ${{ (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') && 'feat/fstar-independent-proof-checker' || github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') && 'arena' || github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Prepare build report directory
@@ -173,7 +172,7 @@ jobs:
           ], check=True)
           source = Path(os.environ["REPORT_DIR"]) / "source.json"
           metadata = json.loads(source.read_text())
-          metadata.update(source_ref="feat/fstar-independent-proof-checker",
+          metadata.update(source_ref="arena",
                           ocaml_checker="independent-definition")
           source.write_text(json.dumps(metadata) + "\n")
           (source.parent / "build.json").write_text(json.dumps({
