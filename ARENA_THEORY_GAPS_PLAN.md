@@ -9,6 +9,21 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+The opaque-index milestone is published at **9891c264f**. Bench
+**49595078587**, CoZ3 **18ea4fee162e** and Pages **49595163678**
+pass independent exact committed/live asset checks. The mandatory actual pull
+obtained **40fb060c7**; it adds no implementation changes or ACCEPT gains.
+Retain all 1,145 local case dictionaries, twelve receipts and 206 distinct
+parent frames; union frame **207** follows them. Keep the published genuine
+Array receipt unchanged: incoming full metadata predates four opaque-index
+identities. All 580 published audit identities remain exact.
+
+The empty implementation cone validates all 406 production source/checked
+digests and unchanged tools/resources in **8.662s**, without staging, dependency
+discovery or verification. Keep this integration local until the next milestone.
+After its local commit, the next existing two-minute idle track is **accept**,
+requiring at least ten real native-DAG PARTIAL-to-ACCEPT0 conversions.
+
 ### Opaque-index Array producer milestone
 
 Ten genuine frozen-binary decline-to-PASS signatures broaden rows **549, 550,

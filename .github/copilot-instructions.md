@@ -221,6 +221,15 @@ into its own lemma. A local record alias made one Array control fail after
 Capture `CalledProcessError.stdout` and `.stderr` in private build wrappers;
 a traceback alone hides the actual verifier failure. Preserve failed receipts.
 
+For a metadata/history-only merge, first establish that every published proof,
+native, runtime and harness input is unchanged, including proof-root definitions.
+Then validate the existing successful stamp's complete source/checked digests,
+tools and resource identity directly; do not restage all sources or rediscover
+an unchanged closure. The 406-source empty-cone check takes 8.662s versus
+34.507s with staging/discovery. Changed sources, roots or tool identities still
+require the normal complete-closure path; never relabel retained verification
+as a fresh proof run.
+
 Byte preflight accepts raw bytes already equal to staged bytes, including
 deliberately retained CRLF files. Only otherwise compare a CRLF-to-LF view
 before normalizing a new input. Do not blanket-normalize retained attestations.
