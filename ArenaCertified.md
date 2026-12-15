@@ -2886,7 +2886,7 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [Regex interval and word-language acceptance](#regex-interval-and-word-language-acceptance)
+  - [Sequence equality and prefix cancellation acceptance](#sequence-equality-and-prefix-cancellation-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -3078,7 +3078,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Arithmetic / polynomial rewrites | 222 | 221 | 221 | 146 | 75 | 1 | 51.475 |
 | Bit-vector rewrites | 262 | 259 | 259 | 254 | 5 | 3 | 14.366 |
 | Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 3.767 |
-| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 279 | 139 | 0 | 93.774 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 291 | 127 | 0 | 90.135 |
 | Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 7.308 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 3.160 |
 | Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.019 |
@@ -3086,7 +3086,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.584 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 21.702 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.455 |
-| **Total** | 1145 | 1141 | 1141 | 903 | 238 | 4 | 209.061 |
+| **Total** | 1145 | 1141 | 1141 | 915 | 226 | 4 | 205.422 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -3335,6 +3335,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | array-two-coordinate-boolean-producers | 254 | 0 | 0 | 5 | 893 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | regex-interval-word-languages | 254 | 0 | 0 | 5 | 903 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-indexed-store-equality-producers | 254 | 0 | 0 | 5 | 903 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| sequence-equality-cancellation | 254 | 0 | 0 | 5 | 915 | 12 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3557,8 +3558,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | array-two-coordinate-boolean-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | regex-interval-word-languages | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-indexed-store-equality-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-equality-cancellation | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten actual old-Array-classifier certified declines become PASS on report row 575: opaque unary indices and all nine Bool/Int/opaque index-pair combinations. The baseline uses the original authenticated 142-identity classifier with the same corrected Array-equality native harness route as the candidate; two previously supported unary Bool/Int controls pass before and after. Initial Basic-dispatch declines are retained as calibration, not evidence of Array gains. Broaden only rule 11 from single to indexed; generic equality proof, ABI and native adapter are unchanged. Both orientations, foreign bases and three-index refusals are tested: 262 direct/public checks and 100 refusal controls in both proof modes. All sixty legacy and sixty public raw artifact files remain byte-identical; zero new public normalizations, matrix marks or ACCEPTs. Complete three-source Array proof/genuine regeneration, two native suites and 28 generator regressions pass. All 412 source/checked/tool production identities authenticate without reverification. Preserve all 1145 case dictionaries, fifteen historical scoped receipts and 214 exact frames. Native SHA256 f111fafd0a938776fd087870f7c9107f86e27efd5eec5eeea24b429b22a92b79.
+**Latest round:** Twelve unchanged actual native DAGs move compiled PARTIAL1 to ACCEPT0: common sequence prefix/suffix cancellation, unit equality obligations, literal-edge trimming, unequal-unit contradictions and common-prefix/mismatching-prefix predicates. The semantic normalizer is proved from primitive concat/unit/string/equality/prefix/conjunction meanings and literal distinctness, never assumed rewrite equations. All 97 scoped compiled controls (48 new semantic, three root/DAG guards, two retained plumbing and 44 retained algebra controls), five explicit fixture roots and the complete 414-source production closure pass. Small independent lemmas keep fuel3/ifuel1/rlimit50 unchanged. All 72 raw native artifacts, the native binary and genuine 142-identity producer receipt remain exact. Preserve 1133 unselected dictionaries, fifteen receipts and 215 frames. No native arithmetic/BV/sequence/regex rewrite engine changes.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3645,6 +3647,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`regex-interval-word-languages`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-interval-word); replayed 2026-12-15T20:21:38.948933+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`sequence-equality-cancellation`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-equality); replayed 2026-12-15T21:30:35.575449+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3661,39 +3665,41 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-### Regex interval and word-language acceptance
+### Sequence equality and prefix cancellation acceptance
 
-The `regex-interval-word-languages` scoped receipt converts ten unchanged
-actual native DAGs, rows 830, 859, 862-863, 876, 935, 943 and 946-948,
-from independently compiled PARTIAL1 baselines to ACCEPT0. The checker
-proves overlapping/adjacent interval union, nonempty interval intersection,
-prefix-clipping interval difference, singleton-word concatenation, empty-word
-concatenation membership, conditional singleton membership and epsilon-union
-membership from standard primitive meanings. It assumes no rewrite equations.
+The `sequence-equality-cancellation` scoped receipt converts twelve unchanged
+actual native DAGs, rows 688, 690, 692, 810-815 and 821-823, from independently
+compiled PARTIAL1 baselines to ACCEPT0. The checker independently normalizes
+sequence equality and prefix predicates using common-prefix/suffix cancellation,
+unit-element equality obligations, canonical string expansion and unequal-unit
+contradictions. Its small lemmas prove these transformations from primitive
+concat, unit, string, equality, prefix and conjunction meanings, with standard
+literal distinctness; no accepted rewrite equation is assumed.
 
-All 476 compiled controls (48 new, 428 retained), thirteen explicit fixture
-roots and the complete 412-source production closure pass. Pure interval
-congruence, authenticated shapes and narrow primitive-value lemmas keep
-fuel3/ifuel1/rlimit10 unchanged. Conditional membership verification falls
-from 7.818s to 0.480s; the focused 38-source closure falls from 31.25s to
-21.00s. Ground words remain bounded by 32 characters and endpoints by
-512 nodes. Invalid bounds, disconnected ranges, unsupported middle cuts,
-malformed declarations, bad sorts and free variables continue to decline.
+All 97 compiled scoped controls pass: 20 positive and 28 refusal fixtures,
+three advertised-root/transitivity/shared-DAG guards, two retained plumbing
+controls and 44 retained sequence algebra controls. The five explicit fixture
+roots and complete 414-source production closure pass. New controls stay
+family-local; the global catalog and dispatcher remain unchanged.
 
-All sixty fresh before/after raw artifact files, the native binary and the
-entire genuine 142-identity producer receipt remain exact; canonical historical
-LF hashes also match. All 1,135 unselected dictionaries, fourteen prior scoped
-receipts and 213 historical frames are preserved. Rows 825/919 remain outside
-this batch. Row 934's derivative is exported as an uninterpreted declaration,
-so it is excluded rather than authenticated by its name. No native arithmetic,
-BV, sequence or regex rewrite engine is changed.
+The complete 32-source local proof closure verifies in 7.80s with four workers,
+42.020s including staging/dependency discovery. Separate append, cancellation,
+tokenization, element-comparison and normalization lemmas retain existing
+fuel3/ifuel1/rlimit50 limits; the largest new helper takes 1.411s. The final
+native-DAG pipeline takes 106.044s, including 14.260s scoped fixture verification,
+10.528s extraction and 37.333s C compilation. The remaining 43.923s includes
+native extraction, preparation/authentication and runtime/receipt work, not a
+separately measured proof phase. The receipt's 50.786s dependency-verification
+field is retained from the earlier successful full production verification,
+not work repeated by this warm run. Replay medians range from 0.092ms to 0.223ms.
 
-The 48 new controls remain family-local, following the arithmetic-power
-family pattern. The global control catalog and dispatcher are unchanged.
-All thirteen scoped fixture checked artifacts are present, without missing
-dependency or unwritten-cache warnings. An exploratory global-routing
-experiment was superseded rather than expanding this regex-only milestone
-into unrelated legacy normalization; its receipts are retained separately.
+All 72 fresh before/after raw native artifacts, historical LF hashes, the native
+binary and genuine 142-identity producer receipt remain exact. Preserve all
+1,133 unselected dictionaries, fifteen prior scoped receipts and 215 historical
+frames. Counts become 915 ACCEPT / 226 PARTIAL / 4 unsupported, with frame 216.
+No native rewrite engine, producer generation or native build is changed.
+Retain the failed initial fixture syntax probe and focused correction receipts;
+the final gate has no missing/stale dependency or unwritten-cache warnings.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -6005,11 +6011,11 @@ Evidence: **L:2907-3151; A:356-361**.
 | Identical candidate and source gives true | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | N/A | — |
 | Empty source: candidate equals empty | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.024 | N/A | — | N/A | — | N/A | — |
 | Fold seed is candidate; lambda retains accumulator at corresponding concat edge: true | ✓ | — | — | — | PARTIAL 2; 0.697 | N/A | — | N/A | — | N/A | — |
-| Compatible leading literals in prefix check: remove matched portion and continue | ✓ | — | — | — | PARTIAL 1; 0.417 | N/A | — | N/A | — | N/A | — |
+| Compatible leading literals in prefix check: remove matched portion and continue | ✓ | — | — | ✓ | ACCEPT 0; 0.223 | N/A | — | N/A | — | N/A | — |
 | Prefix candidate consumed within source's leading literal: true | ✓ | — | — | ✓ | ACCEPT 0; 0.035 | N/A | — | N/A | — | N/A | — |
-| Required literal conflicts with source literal, or source ends before longer required literal: false | ✓ | — | — | — | PARTIAL 1; 0.327 | N/A | — | N/A | — | N/A | — |
+| Required literal conflicts with source literal, or source ends before longer required literal: false | ✓ | — | — | ✓ | ACCEPT 0; 0.098 | N/A | — | N/A | — | N/A | — |
 | Matching front/back concat pieces cancel | ✓ | — | — | ✓ | ACCEPT 0; 0.049 | N/A | — | N/A | — | N/A | — |
-| Aligned pieces are `are_distinct`: false | ✓ | — | — | — | PARTIAL 1; 0.325 | N/A | — | N/A | — | N/A | — |
+| Aligned pieces are `are_distinct`: false | ✓ | — | — | ✓ | ACCEPT 0; 0.108 | N/A | — | N/A | — | N/A | — |
 | Aligned unequal units accumulate equality obligations | ✓ | — | — | ✓ | ACCEPT 0; 0.098 | N/A | — | N/A | — | N/A | — |
 | Candidate exhausted by cancellation: conjunction of accumulated equalities | ✓ | — | — | ✓ | ACCEPT 0; 0.096 | N/A | — | N/A | — | N/A | — |
 | Source exhausted: remaining candidate pieces must be empty | ✓ | — | — | ✓ | ACCEPT 0; 0.218 | N/A | — | N/A | — | N/A | — |
@@ -6186,20 +6192,20 @@ Compact ground operations are bounded. Reversal rows describe callable
 | `at(s,i)=ε` becomes `len(s)<=i or i<0` | ✓ | — | — | ✓ | ACCEPT 0; 0.118 | N/A | — | N/A | — | N/A | — |
 | `s^n=s^k`: empty base, both nonpositive, or equal positive exponents | ✓ | — | — | ✓ | ACCEPT 0; 0.353 | N/A | — | N/A | — | N/A | — |
 | Single-character literal `replace_all` equals literal string: singleton-regex membership obligation | ✓ | — | — | — | PARTIAL 1; 0.524 | N/A | — | N/A | — | N/A | — |
-| Cancel identical proper concat prefixes/suffixes from equality | ✓ | — | — | — | PARTIAL 1; 0.382 | N/A | — | N/A | — | N/A | — |
-| Aligned units at concat edges emit element equality obligations and residual equality | ✓ | — | — | — | PARTIAL 1; 0.801 | N/A | — | N/A | — | N/A | — |
-| Distinct aligned unit elements at concat edges give false | ✓ | — | — | — | PARTIAL 1; 0.327 | N/A | — | N/A | — | N/A | — |
-| Symbolic unit aligned with literal edge: character equality and trimmed literal | ✓ | — | — | — | PARTIAL 1; 0.735 | N/A | — | N/A | — | N/A | — |
-| Compatible shared literal prefix/suffix: trim shared part | ✓ | — | — | — | PARTIAL 1; 0.415 | N/A | — | N/A | — | N/A | — |
-| Conflicting aligned literal characters give false | ✓ | — | — | — | PARTIAL 1; 0.306 | N/A | — | N/A | — | N/A | — |
+| Cancel identical proper concat prefixes/suffixes from equality | ✓ | — | — | ✓ | ACCEPT 0; 0.108 | N/A | — | N/A | — | N/A | — |
+| Aligned units at concat edges emit element equality obligations and residual equality | ✓ | — | — | ✓ | ACCEPT 0; 0.161 | N/A | — | N/A | — | N/A | — |
+| Distinct aligned unit elements at concat edges give false | ✓ | — | — | ✓ | ACCEPT 0; 0.101 | N/A | — | N/A | — | N/A | — |
+| Symbolic unit aligned with literal edge: character equality and trimmed literal | ✓ | — | — | ✓ | ACCEPT 0; 0.130 | N/A | — | N/A | — | N/A | — |
+| Compatible shared literal prefix/suffix: trim shared part | ✓ | — | — | ✓ | ACCEPT 0; 0.126 | N/A | — | N/A | — | N/A | — |
+| Conflicting aligned literal characters give false | ✓ | — | — | ✓ | ACCEPT 0; 0.092 | N/A | — | N/A | — | N/A | — |
 | `itos(n)` equals canonical nonempty decimal literal: `n=literal_integer` | ✓ | — | — | — | PARTIAL 1; 0.363 | N/A | — | N/A | — | N/A | — |
 | `itos(n)` equals nondigit or multi-character leading-zero literal: false | ✓ | — | — | — | PARTIAL 1; 0.272 | N/A | — | N/A | — | N/A | — |
 | Exact length below opposite minimum length: false | ✓ | — | — | ✓ | ACCEPT 0; 0.030 | N/A | — | N/A | — | N/A | — |
 | Positive exact length equals opposite minimum length: set unknown zero-minimum pieces empty and retain remaining equality | ✓ | — | — | — | PARTIAL 1; 1.283 | N/A | — | N/A | — | N/A | — |
 | Unit run nonoverlapping with opposite all-unit sequence according to `non_overlap`: false | ✓ | — | — | — | PARTIAL 1; 0.340 | N/A | — | N/A | — | N/A | — |
-| After removing identical pieces, unmatched left pieces remain and all unmatched pieces are unit values: false | ✓ | — | — | — | PARTIAL 1; 0.326 | N/A | — | N/A | — | N/A | — |
-| Shorter operand vector injectively matches longer by identity/unit matching: unmatched longer pieces must be empty | ✓ | — | — | — | PARTIAL 1; 0.413 | N/A | — | N/A | — | N/A | — |
-| Such unmatched piece has positive minimum length: false | ✓ | — | — | — | PARTIAL 1; 0.335 | N/A | — | N/A | — | N/A | — |
+| After removing identical pieces, unmatched left pieces remain and all unmatched pieces are unit values: false | ✓ | — | — | ✓ | ACCEPT 0; 0.103 | N/A | — | N/A | — | N/A | — |
+| Shorter operand vector injectively matches longer by identity/unit matching: unmatched longer pieces must be empty | ✓ | — | — | ✓ | ACCEPT 0; 0.120 | N/A | — | N/A | — | N/A | — |
+| Such unmatched piece has positive minimum length: false | ✓ | — | — | ✓ | ACCEPT 0; 0.100 | N/A | — | N/A | — | N/A | — |
 | Proper prefix/suffix operand multisets match: split equality | ✓ | — | — | — | PARTIAL 1; 0.929 | N/A | — | N/A | — | N/A | — |
 | Concrete-sequence reversal helper reverses literals/concat order and preserves units/empties | ✓ | — | — | — | PARTIAL 1; 0.228 | N/A | — | N/A | — | N/A | — |
 | Concrete-sequence reversal helper reverses power base and preserves exponent | ✓ | — | — | — | PARTIAL 1; 0.178 | N/A | — | N/A | — | N/A | — |

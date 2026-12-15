@@ -5,6 +5,60 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 sequence equality and prefix cancellation acceptance: 2026-12-15
+
+Baseline **96d41c1bd**, evidence `build/arena-accept-sequence-equality`.
+Twelve actual frozen native DAGs move compiled PARTIAL1 to ACCEPT0:
+rows **688, 690, 692, 810-815, 821-823**. Counts become **915 / 226 / 4**;
+all 1,133 unselected dictionaries, fifteen scoped receipts and 215 prior frames
+are preserved, with scoped receipt sixteen and frame 216.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Initial 21-candidate native extraction and historical comparison | 0.972 |
+| Independently compiled twelve-PARTIAL1 baseline, four workers | 100.002 |
+| Complete 32-source local proof closure, four workers | 7.800 |
+| That focused gate including staging/dependency discovery | 42.020 |
+| Complete 414-source production verification command | 42.960 |
+| Full production stamp's verification-plus-identity duration | 50.786 |
+| Corrected four-root isolated fixture gate, four workers | 18.961 |
+| Final native-DAG pipeline with warm production authentication | 106.044 |
+| Scoped five-root fixture verification within that pipeline | 14.260 |
+| Cherry extraction within that pipeline | 10.528 |
+| GCC 15 C compilation within that pipeline | 37.333 |
+| Thirty-three affected Python tests, including runner setup | 5.019 |
+| Single 216-frame GIF/SVG/HTML render | 47.245 |
+
+```mermaid
+pie title Final sequence equality replay pipeline only
+    "Scoped fixture verification" : 14.260
+    "Cherry extraction" : 10.528
+    "C compilation" : 37.333
+    "Native extraction, preparation and remaining runtime/receipts" : 43.923
+```
+
+The 43.923s remainder is subtraction from the measured pipeline, not a separately
+timed proof phase. On warm replay, `dependency_verification_seconds=50.786`
+is the retained earlier successful production stamp, not repeated verification.
+The production command's 42.960s and stamp duration overlap; do not sum them,
+the focused gate, fixture worker durations or the final pipeline together.
+
+All 97 scoped compiled controls pass: 48 new semantic fixtures, three root/DAG
+guards, two retained plumbing controls and 44 retained sequence algebra controls.
+Five explicit fixture roots and all 414 production source/checked/tool identities
+authenticate. Final replay medians are 0.092-0.223ms. Keep the 90.150s first replay
+failure (fixture syntax after successful production verification), 0.268s second
+syntax probe and 2.524s stale-cache probe separately; the corrected complete
+fixture gate and final pipeline pass without warnings 241/247.
+
+Use independent append, left/right cancellation, tokenization, element-comparison
+and Boolean-normalization lemmas instead of a monolithic solver query. The
+largest new helper takes 1.411s and all proof limits remain fuel3/ifuel1/rlimit50.
+All 72 native artifacts, historical LF hashes, the binary and the entire genuine
+142-identity producer receipt remain exact. New controls stay family-local;
+global controls stay unchanged. No native rewrite engine, producer generation,
+native build or unrelated test suite is changed/run.
+
 ## Arena1 indexed Array store-equality producers: 2026-12-15
 
 Baseline **3e0f9f0cb**, evidence `build/arena-producer-array-store-equality`.

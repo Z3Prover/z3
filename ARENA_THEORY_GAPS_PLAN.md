@@ -9,6 +9,36 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Sequence equality and prefix cancellation acceptance
+
+Baseline **96d41c1bd**, evidence `build/arena-accept-sequence-equality`.
+Twelve unchanged actual native DAGs, rows **688, 690, 692, 810-815, 821-823**,
+move from independently compiled PARTIAL1 baselines to ACCEPT0. Counts become
+**915 ACCEPT / 226 PARTIAL / 4 unsupported**. Preserve all 1,133 unselected
+dictionaries, fifteen scoped receipts and 215 exact historical frames; append
+scoped receipt sixteen and frame **216**. All 72 raw native artifacts,
+historical LF hashes, the native binary and all 142 producer identities stay exact.
+
+An independent semantic normalizer proves common prefix/suffix cancellation,
+unit-element obligations, canonical string-edge trimming and unequal-unit
+contradictions for sequence equality/prefix predicates. Its model contains only
+primitive meanings and literal distinctness, not accepted rewrite equations.
+The complete 32-source local proof closure passes in **7.80s**, **42.020s**
+including staging/dependency discovery. Separate small lemmas keep existing
+fuel3/ifuel1/rlimit50; the largest new helper takes 1.411s.
+
+All **97 scoped compiled controls**, five explicit fixture roots and the complete
+**414-source production closure** pass. Controls remain family-local; global
+catalog and dispatcher stay exact. The final pipeline takes **106.044s** and
+all **33 affected Python tests** pass in 5.019s including runner setup. No native
+rewrite-engine changes, producer regeneration or native build is performed.
+Retain the independently compiled baseline and failed syntax/stale-cache probes.
+
+Push this validated milestone only to `origin/arena1`, immediately dispatch the
+Bench publisher, independently verify exact source/CoZ3/Pages/live assets, then
+actually pull `origin arena`. Flip to **rewrite** only after both publication
+and pull complete; retain any integration handoff locally for the next milestone.
+
 ### Indexed Array store-equality producer milestone
 
 Baseline **3e0f9f0cb**, evidence `build/arena-producer-array-store-equality`.

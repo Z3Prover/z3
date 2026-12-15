@@ -150,6 +150,20 @@ dispatcher. Adding IDs alone does not add forwarding branches: update those
 branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
 the compiled library rather than counting classifier verification as runtime.
 
+On warm replay, `dependency_verification_seconds` retains the last successful
+production-proof stamp's duration; it is not that run's preparation wall time.
+Use fresh command timing sidecars and distinguish cache authentication, retained
+proof time and unpartitioned pipeline remainder instead of adding them together.
+
+Sequence equality acceptance uses `--acceptance-family sequence-equality`,
+`ArenaSequenceEqualityTests`, 97 compiled controls, five explicit fixture roots
+and the complete 414-source production closure. Keep controls family-local.
+Prove tokenization, concat cancellation, element comparisons and Boolean
+normalization separately; the 32-source proof closure checks in 7.80s at existing
+fuel3/ifuel1/rlimit50. Only canonical primitive meanings/literal distinctness
+belong in its model, never accepted rewrite equations. Keep unknown atoms,
+malformed declarations, open variables and bounded-work refusals conservative.
+
 For certified equality fixtures, authenticate the selected theory dispatcher:
 Array equality must call the Array producer's `reduce_eq`, not Basic `reduce`.
 Before counting new declines, run retained positive controls through that same
