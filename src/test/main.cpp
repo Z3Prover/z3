@@ -70,6 +70,7 @@
     X(arena_bv_sharing) \
     X(arena_seq_rewriter) \
     X(arena_fpa_rewriter) \
+    X(arena_factor_rewriter) \
     X(arena_theory_plugins) \
     X(arena_certified_expansion) \
     X(arena_certified_finite_set) \

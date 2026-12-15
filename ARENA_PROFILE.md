@@ -26,6 +26,49 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Opt-in arena factor plugin: 2026-12-15
+
+Source base `9b0bb92569ceb996f7ee5d2235382ee1fa305327`, plus the native
+factor plugin, arithmetic composition, structured option, tests and reports
+in the current worktree. Reused the Windows ARM64 MSVC 14.52.37025 Release
+CMake/Ninja tree with four build workers and two native test workers.
+
+| Final successful phase | Seconds | Scope |
+|---|---:|---|
+| Incremental build | 24.433 | `cmake --build build --target shell test-z3 --parallel 4` |
+| Native selection | 11.503 | `.\build\test-z3.exe /j:2 arena_factor_rewriter arena_rewriter arena_theory_plugins` |
+| New snapshots | 0.945 | Public runner `--case 'factor_*' --update` |
+| Snapshot replay | 0.518 | Same six cases without `--update` |
+
+```mermaid
+pie showData
+    title Final warm factor validation - not total development time
+    "Build" : 24.433
+    "Native suites" : 11.503
+    "New snapshots" : 0.945
+    "Public replay" : 0.518
+```
+
+Receipts: `build\arena-factor-final-{build,native}.log.timing.json`,
+`build\arena-factor-{snapshots,public}.log.timing.json`. These final phases
+were sequential. Earlier measured attempts are excluded: the 83.486 s initial
+build compiled most of the structured-parameter dependency cone but failed on
+a misplaced test-function brace; a 25.522 s successful retry was followed by
+a 0.378 s failed semantic regression run. That run caught the new plugin's
+use of overlapping basic-equality/arithmetic-`<=` operator numbers. A separate
+equality sentinel fixed the implementation; no test claim or proof condition
+was weakened. Editing, review and Row-196 investigation are not measured here.
+
+The native factor/proof/rollback tests, shared arithmetic driver selection,
+parameter/cache/binder tests and all six new public snapshots passed. All six
+default legacy/arena pairs differ textually; the snapshots separately record
+the opt-in plugin result, not a promise of default textual parity. Factoring
+is off by default and uses no whole-term AST bridge. Compilation/linking is
+the measured hotspot; the broad arena selection accounts for most native
+runtime. No solver performance gain or cold-build timing is claimed.
+No F* source, producer artifact, proof contract or certification count changed,
+so no proof/extraction/matrix campaign was run.
+
 ## FP tests integrated with concurrent arena updates: 2026-12-15
 
 Validated tree: test commit `c7596be70b4da73aa40d0b921c531c36bdfc6bb6`

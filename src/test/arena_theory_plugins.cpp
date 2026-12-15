@@ -2,6 +2,7 @@
 Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/arena/fpa_rewriter.h"
+#include "ast/arena/factor_rewriter.h"
 #include "ast/arena/dl_rewriter.h"
 #include "ast/arena/pb_rewriter.h"
 #include "ast/arena/recfun_rewriter.h"
@@ -18,6 +19,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/recfun_replace.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/fpa_rewriter.h"
+#include "ast/rewriter/factor_rewriter.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "ast/for_each_expr.h"
 #include "ast/proofs/proof_checker.h"
@@ -66,7 +68,7 @@ void valid(ast_manager& m, expr* formula, params_ref const& params) {
 }
 
 template<class Plugin>
-void check(ast_manager& m, expr* source, expr* expected, params_ref const& params = params_ref()) {
+void check(ast_manager& m, expr* source, expr* expected, params_ref const& params = params_ref(), bool exact = true) {
     expr_ref before(source, m), want(expected, m);
     arena::rewrite_arena a(m);
     arena::rewrite_builder b(a);
@@ -83,8 +85,15 @@ void check(ast_manager& m, expr* source, expr* expected, params_ref const& param
     if (!expected) { ENSURE(status == BR_FAILED); ENSURE(a.check_invariant()); return; }
     ENSURE(status != BR_FAILED);
     expr_ref after = bridge.export_expr(result);
-    if (after != want) std::cerr << "arena theory result: " << mk_pp(before, m) << " -> " << mk_pp(after, m) << ", expected " << mk_pp(want, m) << '\n';
-    ENSURE(after == want);
+    if (exact) {
+        if (after != want) std::cerr << "arena theory result: " << mk_pp(before, m) << " -> " << mk_pp(after, m) << ", expected " << mk_pp(want, m) << '\n';
+        ENSURE(after == want);
+    }
+    else {
+        ENSURE(after != before);
+        expr_ref expected_equality(m.mk_eq(after, want), m);
+        valid(m, expected_equality, params);
+    }
     // Independent legacy normalization checks the equality, not just the chosen shape.
     expr_ref equality(m.mk_eq(before, after), m);
     valid(m, equality, params);
@@ -461,6 +470,47 @@ void fpa_fallback_rules(ast_manager& m) {
     }
 }
 
+void factor_rules(ast_manager& m) {
+    arith_util arith(m);
+    ::factor_rewriter reference(m);
+    auto port = [&](expr* source) {
+        expr_ref before(source, m), expected(m);
+        auto* app = to_app(before);
+        ENSURE(reference.mk_app_core(app->get_decl(), app->get_num_args(), app->get_args(), expected) != BR_FAILED);
+        check<arena::factor_rewriter>(m, before, expected, params_ref(), false);
+    };
+    for (bool integer : {false, true}) {
+        sort* s = integer ? arith.mk_int() : arith.mk_real();
+        expr_ref x(m.mk_const("factor_x", s), m), y(m.mk_const("factor_y", s), m);
+        expr_ref z(m.mk_const("factor_z", s), m), zero(arith.mk_numeral(rational(0), s), m);
+        expr_ref minus_two(arith.mk_numeral(rational(-2), s), m);
+        expr_ref xx(arith.mk_mul(x, x), m), xy(arith.mk_mul(x, y), m), xz(arith.mk_mul(x, z), m);
+        expr_ref xxy(arith.mk_mul(xx, y), m), sum(arith.mk_add(xy, xz), m);
+        expr_ref negative(arith.mk_mul(minus_two, xy), m);
+        port(m.mk_eq(xy, zero));
+        port(m.mk_eq(sum, zero));
+        port(m.mk_eq(xy, xz));
+        port(m.mk_eq(xy, xy));
+        expr_ref difference(arith.mk_sub(sum, xy), m), negated(arith.mk_uminus(difference), m);
+        port(m.mk_eq(negated, zero));
+        for (auto kind : {OP_LE, OP_GE, OP_LT, OP_GT}) {
+            port(m.mk_app(arith.get_family_id(), kind, xx.get(), zero.get()));
+            port(m.mk_app(arith.get_family_id(), kind, xxy.get(), zero.get()));
+            port(m.mk_app(arith.get_family_id(), kind, sum.get(), zero.get()));
+            port(m.mk_app(arith.get_family_id(), kind, xy.get(), xz.get()));
+            port(m.mk_app(arith.get_family_id(), kind, negative.get(), zero.get()));
+        }
+        check<arena::factor_rewriter>(m, arith.mk_le(x, zero), nullptr);
+        expr_ref unmatched(arith.mk_add(x, y), m);
+        check<arena::factor_rewriter>(m, m.mk_eq(unmatched, z), nullptr);
+        check<arena::factor_rewriter>(m, arith.mk_mul(x, y), nullptr);
+        check<arena::factor_rewriter>(m, arith.mk_lt(zero, zero), m.mk_false());
+        check<arena::factor_rewriter>(m, arith.mk_le(zero, zero), m.mk_true());
+    }
+    expr_ref p(m.mk_const("factor_p", m.mk_bool_sort()), m), q(m.mk_const("factor_q", m.mk_bool_sort()), m);
+    check<arena::factor_rewriter>(m, m.mk_eq(p, q), nullptr);
+}
+
 void dl_rules(ast_manager& m) {
     datalog::dl_decl_util u(m);
     sort_ref s(u.mk_sort(symbol("arena_domain"), 4), m);
@@ -821,5 +871,13 @@ void tst_arena_fpa_rewriter() {
         fpa_integer_boundaries(m);
         fpa_rounding_boundaries(m);
         fpa_fallback_rules(m);
+    }
+}
+
+void tst_arena_factor_rewriter() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        factor_rules(m);
     }
 }

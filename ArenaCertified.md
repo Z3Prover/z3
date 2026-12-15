@@ -10,6 +10,104 @@ its evidence and intentionally partial matrix coverage are tracked in the
 Certification of a group does not imply complete parity with every native
 rule or parameter.
 
+## Native proof-rule additions: 2026-12-15
+
+The following supplemental rows detail the new FP proof regressions and the
+opt-in factor plugin. FP evidence is committed in `c7596be70`, integrated at
+`9b0bb9256`; factor evidence is in the current uncommitted worktree based on
+that integration. These are native rewrite/proof-object checks, **not new
+F*-verified producer rules or Pulse ACCEPT results**.
+
+The `FP-N` and `FACTOR-N` identifiers are local evidence identifiers, outside
+the numbered replay matrix. Some specialize schemas already present there;
+they are not an additional unique-rule count. The 1145 measured row identities,
+certification ticks, replay outcomes/timings and dated campaign totals remain
+unchanged. Existing Arena cells below are refreshed where the new native
+implementation supports the stated guarded rule.
+
+### FP native proof-rule detail
+
+Names beginning `fp_` in the table refer to saved examples in
+`src\test\arena_rewriter.cpp`, `tst_arena_proofs`; `fpa_*` names refer to
+direct-plugin helpers in `src\test\arena_theory_plugins.cpp`.
+The 28 new FP examples
+require their asserted rewrite equalities to normalize to `true`, bringing
+the complete saved native corpus to 48 proof objects. Internal BV2RM and
+BVWRAP operators have in-process proof checks in
+`src\test\arena_theory_plugins.cpp`, but no standalone SMT2 export because
+the public parser does not expose them. The 42 public FP snapshots include
+16 `fp_edge_*` cases alongside the earlier `fp_port_*` and original cases.
+Rounded literal conversions, integer overflow/normal classification and
+zero-multiplicand FMA lowering require concrete rounding modes and supported
+formats. Structural ordering, symbolic comparison and literal-ITE
+classification do not require a concrete rounding mode; FP-N13 explicitly
+allows a symbolic one.
+
+| Evidence ID | Guarded rewrite / proof case | Native evidence |
+|---|---|---|
+| FP-N01 | Literal IEEE BV bit-pattern reinterpretation as FP, with matching total width | `fp_to_fp_ieee` |
+| FP-N02 | Literal Real-to-FP conversion with concrete rounding mode | `fp_to_fp_real` |
+| FP-N03 | Literal FP precision conversion with concrete rounding mode | `fp_to_fp_precision`; precision-tie boundary controls |
+| FP-N04 | Literal signed BV-to-FP conversion | `fp_to_fp_signed_bv` |
+| FP-N05 | Literal unsigned BV-to-FP conversion | `fp_to_fp_unsigned_bv` |
+| FP-N06 | Scaled literal Real/Int-to-FP conversion, in both supported argument orders | `fp_to_fp_scaled_real`, `fp_to_fp_scaled_integer_first` |
+| FP-N07 | FP conversion from literal sign/exponent/significand BV fields | `fp_to_fp_three_bv` |
+| FP-N08 | In-range literal FP-to-signed-BV conversion after rounding | `fp_to_sbv_rounding`; tie and signed-boundary controls |
+| FP-N09 | In-range literal FP-to-unsigned-BV conversion after rounding | `fp_to_ubv_rounding`; tie and unsigned-boundary controls |
+| FP-N10 | Internal IEEE-BV, Real, signed-BV and unsigned-BV conversion aliases, retaining the corresponding conversion guards | `fp_to_ieee_bv_internal`, `fp_to_real_internal`, `fp_to_sbv_internal`, `fp_to_ubv_internal` |
+| FP-N11 | Reverse symbolic `fp.gt` / `fp.ge` to `fp.lt` / `fp.le` | `fp_gt_direction`, `fp_ge_direction` |
+| FP-N12 | Strict comparison against infinity, excluding NaN and the equal infinity | `fp_strict_infinity` |
+| FP-N13 | Real-to-FP conversion cannot produce NaN, including symbolic rounding mode | `fp_real_conversion_not_nan` |
+| FP-N14 | Integer-to-FP infinity classification using the format/rounding-specific overflow bound | `fp_integer_conversion_infinite`; `fpa_integer_boundaries` |
+| FP-N15 | Integer-to-FP normal classification using nonzero and no overflow | `fp_integer_conversion_normal`; `fpa_integer_boundaries` |
+| FP-N16 | `isNaN` through an ITE of FP literals | `fp_nan_ite` |
+| FP-N17 | `isInf` through an ITE of FP literals | `fp_infinity_ite` |
+| FP-N18 | `isNormal` through an ITE of FP literals | `fp_normal_ite` |
+| FP-N19 | Zero-multiplicand FMA with finite literal other factor lowers to signed-zero addition | `fp_zero_fma_finite_factor` |
+| FP-N20 | Zero-multiplicand FMA with nonzero non-NaN literal addend lowers to a finiteness ITE | `fp_zero_fma_literal_addend` |
+| FP-N21 | General zero-multiplicand FMA preserves factor sign, signed zero, finiteness and rounded addition | `fp_zero_fma_symbolic_addend` |
+| FP-N22 | Zero-multiplicand FMA with infinite other factor produces NaN | `fp_zero_fma_infinite_factor`; exceptional-FMA controls |
+| FP-N23 | Structural operand ordering of symbolic `fp.add` | `fp_add_ordering` |
+| FP-N24 | Decode literal BV rounding-mode encoding with legacy-compatible treatment of all eight three-bit patterns | `fpa_conversion_rules`, in-process proof checks |
+| FP-N25 | Reconstruct `bvwrap(fp(extracts(x)))` only for exact field positions and matching source/total widths | `fpa_conversion_rules`, including wrong-slice rejection |
+| FP-N26 | Choose zero for unspecified FP-to-BV conversion only under `hi_fp_unspecified` | `fpa_conversion_rules`, NaN/infinity/out-of-range/large-exponent controls |
+| FP-N27 | Choose the hardware NaN-to-IEEE-BV payload only under `hi_fp_unspecified` | `fpa_conversion_rules`, configured payload check |
+
+`arena_fpa_rewriter` exercises the direct plugin in proof-on/off runs;
+`arena_proofs` checks the saved objects. The native checker checks facts and
+proof structure, and its semantic side conditions are validated by the native
+test helpers, including legacy normalization and SMT where needed. This is
+not independent F*/Pulse replay of FP semantics. Unknown rounding, unsupported
+formats, default unspecified conversions and malformed wrapper slices retain
+fallback; negative controls do not earn positive certification ticks.
+
+### Factor native proof-rule detail
+
+Source: `src\ast\arena\factor_rewriter.cpp`, composed inside the arithmetic
+plugin. Public use requires `arena_factor=true` (default `false`), for example
+`(apply (using-params arena-simplify :arena_factor true))`. These are syntactic
+common-factor/sign reductions over Int/Real, not general polynomial
+factorization. Multiplicity and zero cases are retained.
+
+| Evidence ID | Guarded rewrite / proof case | Native evidence |
+|---|---|---|
+| FACTOR-N01 | Product or common-factor sum equal to zero becomes zero-factor alternatives | `factor_rules`; `factor_common_equality.smt2` |
+| FACTOR-N02 | Common factors on both sides of equality, e.g. `x*y=x*z`, retain the common-factor-zero alternative | `factor_rules`, both Int and Real |
+| FACTOR-N03 | Common-factor extraction from a sum/difference inside `<`, `<=`, `>` or `>=` | `factor_rules`; `factor_common_inequality.smt2` |
+| FACTOR-N04 | Strict product comparisons use nonzero factor-sign cases, including negative numeral factors | `factor_rules`; `factor_product_strict.smt2` |
+| FACTOR-N05 | Non-strict product comparisons additionally preserve zero-factor alternatives | `factor_rules`; `factor_product_nonpositive.smt2` |
+| FACTOR-N06 | Repeated factors use multiplicity parity for signs without losing their zero cases | `factor_rules`; `factor_repeated_factors.smt2` |
+
+`factor_rules` runs in `arena_factor_rewriter` with proofs off/on and both
+numeric sorts. It validates semantic equivalence with the legacy
+`factor_rewriter`, checks generated proof objects and their side conditions,
+and verifies rollback and absence of AST bridge operations during reduction.
+`factor_backend_rules` in `arena_rewriter` checks opt-in dispatch,
+parameter/cache behavior and typed binders; `factor_under_binders.smt2`
+adds the public binder fixture. The three selected native suites and six
+paired factor snapshots passed. This does not claim new generated producer,
+Pulse or external-checker coverage for the factor plugin.
+
 ## Ninth integration, concurrent follow-up: 2026-12-15
 
 Validated source: `9815404ca442965ebeeb5acde387bab4474c09fa`.
@@ -1766,7 +1864,7 @@ For sign rows, “recognized nonnegative” means the implementation’s paired-
 | Bare power against zero in an inequality: positive integral exponent greater than two reduces to base when odd, square when even | ✓ | ✓ | — | — | PARTIAL 1; 0.476 | N/A | — | N/A | — | N/A | — |
 | Apply that inequality degree reduction to powered factors inside a product | ✓ | — | — | — | PARTIAL 2; 2.140 | N/A | — | N/A | — | N/A | — |
 | Factor a common nonlinear factor out of a zero equality into zero alternatives | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.263 | N/A | — | N/A | — | SUCCESS | 6916.697 |
-| Factor nonlinear zero inequalities using factor signs and zero alternatives | ✓ | — | — | ✓ | ACCEPT 0; 0.364 | N/A | — | N/A | — | SUCCESS | 7475.997 |
+| Factor nonlinear zero inequalities using factor signs and zero alternatives | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.364 | N/A | — | N/A | — | SUCCESS | 7475.997 |
 | Eliminate eligible Real-to-Int predicate coercions under `elim_to_real`; arena recursively recognizes integral factors | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.197 | N/A | — | N/A | — | SUCCESS | 5349.032 |
 | Real: compare numeral-branch ITE to numeral when the alternative branch is not itself an ITE | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.294 | N/A | — | N/A | — | SUCCESS | 4627.572 |
 | Int: same numeral-branch ITE comparison schema | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.301 | N/A | — | N/A | — | SUCCESS | 4414.683 |
@@ -4167,13 +4265,18 @@ large-exponent overflow guard. Wrapper reconstruction additionally checks exact
 extract positions; arbitrary equal-width slices are not reconstructed.
 
 Evidence: `arena_fpa_rewriter`, `arena_theory_plugins`, `arena_rewriter`,
-and 26 paired public FP fixtures, including 19 new `fp_port_*` cases. The native
+and, at that port's validation point, 26 paired public FP fixtures, including
+19 new `fp_port_*` cases. The native
 suite independently checks 2,160 integer/classification boundary instances
 against `mpf_manager` in proof-on/off runs. Four new public pairs differ only
 in surrounding Boolean/arithmetic normal forms or equality orientation.
 This is native applicability evidence, **not** regenerated producer, Pulse or
-external replay evidence. Matrix row identities and all dated cells below are
-retained unchanged; no full-matrix improvement count is claimed.
+external replay evidence. The later
+[native proof-rule additions](#native-proof-rule-additions-2026-12-15) expand
+the proof-object and edge-case coverage. Arena implementation cells below
+reflect the native port; matrix row identities and all dated certification,
+replay and external-checker evidence are retained unchanged. No full-matrix
+improvement count is claimed.
 
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
@@ -4197,32 +4300,32 @@ retained unchanged; no full-matrix improvement count is claimed.
 | Literal isNaN/isInf/isZero/isNormal/isSubnormal/isNegative/isPositive | ✓ | ✓ | — | — | PARTIAL 1; 0.215 | N/A | — | N/A | — | N/A | — |
 | Literal SMT equality, distinguishing signed zeros and identifying NaNs | ✓ | ✓ | — | — | PARTIAL 1; 0.231 | N/A | — | N/A | — | N/A | — |
 | Equality of concrete rounding modes | ✓ | ✓ | — | — | PARTIAL 1; 0.230 | N/A | — | N/A | — | N/A | — |
-| Canonical operand ordering for `fp.add` | ✓ | — | — | — | PARTIAL 1; 0.144 | N/A | — | N/A | — | N/A | — |
+| Canonical operand ordering for `fp.add` | ✓ | ✓ | — | — | PARTIAL 1; 0.144 | N/A | — | N/A | — | N/A | — |
 | Symbolic `fp.sub(rm,x,y) = fp.add(rm,x,fp.neg(y))` | ✓ | ✓ | — | — | PARTIAL 1; 0.143 | N/A | — | N/A | — | N/A | — |
 | Literal `fp.min` / `fp.max` except opposite signed zeros | ✓ | ✓ | — | — | PARTIAL 3; 0.368 | N/A | — | N/A | — | N/A | — |
 | `fp.min/max(NaN,x) = x` and symmetric cases | ✓ | ✓ | — | — | PARTIAL 1; 0.126 | N/A | — | N/A | — | N/A | — |
-| Zero-multiplicand FMA with NaN addend / NaN or infinite other factor = NaN | ✓ | — | — | — | PARTIAL 1; 0.146 | N/A | — | N/A | — | N/A | — |
-| Zero-multiplicand FMA with concrete finite other factor lowered to add | ✓ | — | — | — | PARTIAL 3; 0.416 | N/A | — | N/A | — | N/A | — |
-| Zero-multiplicand FMA with nonzero non-NaN literal addend lowered to a finiteness ITE | ✓ | — | — | — | PARTIAL 2; 0.477 | N/A | — | N/A | — | N/A | — |
-| General zero-multiplicand FMA lowered to signed-zero choice and add | ✓ | — | — | — | PARTIAL 2; 0.783 | N/A | — | N/A | — | N/A | — |
-| Strict comparison against infinities reduced to false / non-NaN disequality | ✓ | — | — | — | PARTIAL 1; 0.811 | N/A | — | N/A | — | N/A | — |
-| Symbolic `fp.gt/ge(x,y) = fp.lt/le(y,x)` | ✓ | — | — | — | PARTIAL 1; 0.291 | N/A | — | N/A | — | N/A | — |
-| `isNaN(to_fp(rm,real_or_int)) = false` | ✓ | — | — | — | PARTIAL 1; 0.228 | N/A | — | N/A | — | N/A | — |
-| `isInf(to_fp(rm,to_real(i)))` lowered to an integer overflow condition | ✓ | — | — | — | PARTIAL 1; 0.732 | N/A | — | N/A | — | N/A | — |
-| `isNormal(to_fp(rm,to_real(i)))` lowered to nonzero and no overflow | ✓ | — | — | — | PARTIAL 1; 1.143 | N/A | — | N/A | — | N/A | — |
-| isNaN/isInf/isNormal through an ITE of FP literals | ✓ | — | — | — | PARTIAL 2; 0.716 | N/A | — | N/A | — | N/A | — |
-| BV bit-pattern reinterpretation as a float, literal argument | ✓ | — | — | — | PARTIAL 1; 0.129 | N/A | — | N/A | — | N/A | — |
-| Concrete Real / FP format / signed BV / unsigned BV conversion to FP | ✓ | — | — | — | PARTIAL 1; 0.135 | N/A | — | N/A | — | N/A | — |
-| Concrete scaled Real/Int conversion to FP | ✓ | — | — | — | PARTIAL 1; 0.133 | N/A | — | N/A | — | N/A | — |
-| FP construction from literal sign/exponent/significand fields | ✓ | — | — | — | PARTIAL 1; 0.129 | N/A | — | N/A | — | N/A | — |
-| Literal BV-to-rounding-mode conversion | ✓ | — | — | — | PARTIAL 1; 0.117 | N/A | — | N/A | — | FAILURE | — |
-| Literal FP-to-signed/unsigned-BV conversion, in range | ✓ | — | — | — | PARTIAL 2; 0.320 | N/A | — | N/A | — | N/A | — |
-| Unspecified FP-to-BV conversion replaced by zero (`hi_fp_unspecified`) | ✓ | — | — | — | PARTIAL 1; 0.204 | N/A | — | N/A | — | N/A | — |
+| Zero-multiplicand FMA with NaN addend / NaN or infinite other factor = NaN | ✓ | ✓ | — | — | PARTIAL 1; 0.146 | N/A | — | N/A | — | N/A | — |
+| Zero-multiplicand FMA with concrete finite other factor lowered to add | ✓ | ✓ | — | — | PARTIAL 3; 0.416 | N/A | — | N/A | — | N/A | — |
+| Zero-multiplicand FMA with nonzero non-NaN literal addend lowered to a finiteness ITE | ✓ | ✓ | — | — | PARTIAL 2; 0.477 | N/A | — | N/A | — | N/A | — |
+| General zero-multiplicand FMA lowered to signed-zero choice and add | ✓ | ✓ | — | — | PARTIAL 2; 0.783 | N/A | — | N/A | — | N/A | — |
+| Strict comparison against infinities reduced to false / non-NaN disequality | ✓ | ✓ | — | — | PARTIAL 1; 0.811 | N/A | — | N/A | — | N/A | — |
+| Symbolic `fp.gt/ge(x,y) = fp.lt/le(y,x)` | ✓ | ✓ | — | — | PARTIAL 1; 0.291 | N/A | — | N/A | — | N/A | — |
+| `isNaN(to_fp(rm,real_or_int)) = false` | ✓ | ✓ | — | — | PARTIAL 1; 0.228 | N/A | — | N/A | — | N/A | — |
+| `isInf(to_fp(rm,to_real(i)))` lowered to an integer overflow condition | ✓ | ✓ | — | — | PARTIAL 1; 0.732 | N/A | — | N/A | — | N/A | — |
+| `isNormal(to_fp(rm,to_real(i)))` lowered to nonzero and no overflow | ✓ | ✓ | — | — | PARTIAL 1; 1.143 | N/A | — | N/A | — | N/A | — |
+| isNaN/isInf/isNormal through an ITE of FP literals | ✓ | ✓ | — | — | PARTIAL 2; 0.716 | N/A | — | N/A | — | N/A | — |
+| BV bit-pattern reinterpretation as a float, literal argument | ✓ | ✓ | — | — | PARTIAL 1; 0.129 | N/A | — | N/A | — | N/A | — |
+| Concrete Real / FP format / signed BV / unsigned BV conversion to FP | ✓ | ✓ | — | — | PARTIAL 1; 0.135 | N/A | — | N/A | — | N/A | — |
+| Concrete scaled Real/Int conversion to FP | ✓ | ✓ | — | — | PARTIAL 1; 0.133 | N/A | — | N/A | — | N/A | — |
+| FP construction from literal sign/exponent/significand fields | ✓ | ✓ | — | — | PARTIAL 1; 0.129 | N/A | — | N/A | — | N/A | — |
+| Literal BV-to-rounding-mode conversion | ✓ | ✓ | — | — | PARTIAL 1; 0.117 | N/A | — | N/A | — | FAILURE | — |
+| Literal FP-to-signed/unsigned-BV conversion, in range | ✓ | ✓ | — | — | PARTIAL 2; 0.320 | N/A | — | N/A | — | N/A | — |
+| Unspecified FP-to-BV conversion replaced by zero (`hi_fp_unspecified`) | ✓ | ✓ | — | — | PARTIAL 1; 0.204 | N/A | — | N/A | — | N/A | — |
 | Literal non-NaN FP-to-IEEE-BV encoding | ✓ | ✓ | — | — | PARTIAL 2; 0.262 | N/A | — | N/A | — | N/A | — |
-| NaN-to-IEEE-BV canonical payload (`hi_fp_unspecified`) | ✓ | — | — | — | PARTIAL 1; 0.187 | N/A | — | N/A | — | N/A | — |
+| NaN-to-IEEE-BV canonical payload (`hi_fp_unspecified`) | ✓ | ✓ | — | — | PARTIAL 1; 0.187 | N/A | — | N/A | — | N/A | — |
 | Finite literal FP-to-Real conversion | ✓ | ✓ | — | — | PARTIAL 2; 0.306 | N/A | — | N/A | — | N/A | — |
 | Nonfinite FP-to-Real replaced by zero (`hi_fp_unspecified`) | ✓ | ✓ | — | — | PARTIAL 1; 0.136 | N/A | — | N/A | — | N/A | — |
-| `bvwrap(fp(extracts(x))) = x` for matching source/total widths | ✓ | — | — | — | PARTIAL 1; 0.169 | N/A | — | N/A | — | FAILURE | — |
+| `bvwrap(fp(extracts(x))) = x` for matching source/total widths | ✓ | ✓ | — | — | PARTIAL 1; 0.169 | N/A | — | N/A | — | FAILURE | — |
 
 </div>
 

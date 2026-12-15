@@ -5227,9 +5227,54 @@ static void public_parity_rules() {
     }
 }
 
+static void factor_backend_rules() {
+    struct reset_globals { ~reset_globals() { gparams::reset(); } } reset;
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        arith_util arith(m);
+        expr_ref x(m.mk_const("factor_backend_x", arith.mk_real()), m);
+        expr_ref y(m.mk_const("factor_backend_y", arith.mk_real()), m);
+        expr_ref product(arith.mk_mul(x, y), m), zero(arith.mk_real(0), m);
+        expr_ref source(arith.mk_le(product, zero), m), baseline(m), factored(m), restored(m);
+        params_ref enabled, disabled;
+        enabled.set_bool("arena_factor", true);
+        disabled.set_bool("arena_factor", false);
+        arena_rewriter rewrite(m);
+        rewrite(source, baseline);
+        rewrite.updt_params(enabled);
+        rewrite(source, factored);
+        ENSURE(factored != baseline);
+        for (auto* term : subterms::all(factored)) ENSURE(!arith.is_mul(term));
+        check(m, source, factored, enabled);
+        rewrite.updt_params(disabled);
+        rewrite(source, restored);
+        ENSURE(restored == baseline);
+        gparams::set("rewriter.arena_factor", "true");
+        arena_rewriter global(m), local(m, disabled);
+        global(source, restored);
+        ENSURE(restored == factored);
+        local(source, restored);
+        ENSURE(restored == baseline);
+        gparams::reset();
+
+        for (sort* s : {arith.mk_int(), arith.mk_real()}) {
+            expr_ref a(m.mk_var(0, s), m), b(m.mk_var(1, s), m);
+            expr_ref ab(arith.mk_mul(a, b), m), z(arith.mk_numeral(rational(0), s), m);
+            expr_ref le(arith.mk_le(ab, z), m), gt(arith.mk_gt(ab, z), m);
+            expr_ref body(m.mk_or(le, gt), m);
+            sort* sorts[] = {s, s};
+            symbol names[] = {symbol("a"), symbol("b")};
+            quantifier_ref all(m.mk_forall(2, sorts, names, body), m);
+            check(m, all, nullptr, enabled);
+        }
+    }
+}
+
 void tst_arena_rewriter() {
     structured_arena_parameters();
     structured_arena_drop_definitions();
+    factor_backend_rules();
     arena_equation_assertion_scans();
     xnor_bit_blaster_semantics();
     public_parity_rules();
