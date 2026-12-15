@@ -904,6 +904,7 @@ PSEUDO_BOOLEAN_CONTROLS = {
     7930: ("pb_native_cardinality_unit_coefficients", 0),
     7931: ("pb_native_malformed_cardinality", 1),
     7932: ("pb_native_wrong_literal", 1),
+    7933: ("pb_exhaustive_deep_boolean_equivalence", 0),
 }
 ARRAY_PRIMITIVE_CONTROLS = {
     **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(26)},

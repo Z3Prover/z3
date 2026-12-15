@@ -124,6 +124,11 @@ fn run (index:I.t)
     }
     7931 -> { refused (native_pb "at-most" 504 [0; 1] [p]) R.true_expr }
     7932 -> { refused (native_pb "pbge" 500 [3; 2; 2] [R.true_expr; p]) q }
+    7933 -> {
+      let a = nested 5;
+      let b = R.mk_not_expr p;
+      ArenaReplay.check (Rewrite a b) a b
+    }
     _ -> { 4294967295ul }
   }
 }
