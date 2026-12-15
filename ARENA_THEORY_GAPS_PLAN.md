@@ -38,10 +38,20 @@ The genuine 142-identity receipt changes exactly four Array identities, retainin
 the exact original parent. All **414** production source/checked/tool identities
 authenticate in **32.949s**, with no production proof or checker rebuild.
 
-Push only `origin/arena1`, immediately dispatch the Bench publisher, verify exact
-source/CoZ3/Pages/live assets, then actually pull `origin arena`. Flip to
-**accept** only after publication and pull both complete; retain the handoff
-locally until the next milestone.
+Published **bdcb2ad60** to `origin/arena1`. Bench **49657618960**, CoZ3
+**b20a70efd86f** and Pages **49657688077** pass independent exact
+source/committed/live GIF, SVG and HTML verification. The actual post-push
+`git pull --no-commit --no-ff origin arena` is already up to date at
+**017708dfa** in **0.555s**. Retain this documentation-only handoff locally;
+do not push it alone or repeat unchanged checks.
+
+The existing two-minute idle schedule advances to **accept**, requiring at
+least ten genuine current compiled native-DAG PARTIAL-to-ACCEPT0 conversions.
+Reuse the authenticated 414-source checker cache; do not infer acceptance
+from historical labels or count producer gains as ACCEPTs. Push only
+`origin/arena1`, immediately publish/verify exact CoZ3/Pages assets, then
+actually pull `origin arena`. Keep the eight-worker ceiling and native
+arithmetic/BV/sequence/regex rewrite-engine exclusions.
 
 ### Sequence equality and prefix cancellation acceptance
 

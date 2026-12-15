@@ -56,6 +56,14 @@ parent. All 414 production proof/source/checked/tool identities authenticate
 without reverification. Its retained 50.786s prior proof stamp is not new work.
 No native arithmetic/BV/sequence/regex rewrite engine or unrelated suite changes.
 
+Published source **bdcb2ad60**; Bench **49657618960** completes in **3m4s**.
+Independent verification binds CoZ3 **b20a70efd86f**, Pages **49657688077**
+and exact source/committed/live GIF/SVG/HTML bytes at **22:02:01Z**.
+The actual post-push arena pull is already up to date at **017708dfa**,
+**0.555s**. Retain publication and pull receipts in the evidence directory.
+This publication-only handoff stays local until the next genuine milestone;
+unchanged assets, proofs and tests are not regenerated or repeated.
+
 ## Arena1 sequence equality and prefix cancellation acceptance: 2026-12-15
 
 Baseline **96d41c1bd**, evidence `build/arena-accept-sequence-equality`.
