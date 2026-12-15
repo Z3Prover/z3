@@ -26,7 +26,7 @@ private:
     };
     struct value { node_id node; unsigned reason = proof_trace::none; };
     rewrite_builder& b;
-    params_ref const& params;
+    arena_params params;
     unsigned tried = 0, accepted = 0, over_budget = 0, replay_mismatches = 0;
     cost measure(node_id root, node_set* frontier = nullptr, svector<unsigned>* shape = nullptr,
                  ast_ref_vector* declarations = nullptr);

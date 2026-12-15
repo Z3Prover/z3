@@ -1,0 +1,8 @@
+(declare-const x (_ FloatingPoint 8 24))
+(declare-const p Bool)
+(assert (= (fp.lt (_ -oo 8 24) x) p))
+(assert (= (fp.lt x (_ +oo 8 24)) p))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

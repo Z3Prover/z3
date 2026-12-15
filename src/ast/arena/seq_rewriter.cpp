@@ -12,7 +12,7 @@ bool seq_rewriter::value(node_id n, zstring& s) const {
         vector<node_id> todo{n};
         zstring result, chunk;
         while (!todo.empty()) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             auto current = todo.back(); todo.pop_back();
             if (is(current, OP_SEQ_CONCAT)) {
                 auto args = b.args_view(current);
@@ -48,7 +48,7 @@ node_id seq_rewriter::string(zstring const& s) {
     if (!s.empty() && !seq_rewriter_params(*m_params).coalesce_chars()) {
         vector<node_id> units;
         for (auto c : s) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             parameter p(c);
             auto ch = b.mk(seq.get_char_family_id(), OP_CHAR_CONST, {}, 1, &p);
             units.push_back(mk(OP_SEQ_UNIT, {ch}));
@@ -74,7 +74,7 @@ br_status seq_rewriter::concat(node_id n, node_id& result) {
         if (!pending.empty()) { flat.push_back(string(pending)); pending.reset(); }
     };
     while (!todo.empty()) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto x = todo.back(); todo.pop_back();
         if (is(x, OP_SEQ_CONCAT)) {
             auto nested = b.args_view(x);
@@ -103,7 +103,7 @@ br_status seq_rewriter::concat(node_id n, node_id& result) {
 lbool seq_rewriter::matches(node_id re, zstring const& s, unsigned depth, unsigned& budget) const {
     if (!budget || depth > 128) return l_undef;
     --budget;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     if (b.a.get_kind(re) != AST_APP || b.a.get_decl(re)->get_family_id() != get_family_id()) return l_undef;
     auto args = b.args_view(re);
     auto eval = [&](node_id r, zstring const& text) { return matches(r, text, depth + 1, budget); };
@@ -191,7 +191,7 @@ br_status seq_rewriter::regex(node_id n, node_id& result) {
             unsigned budget = 4096;
             while (!todo.empty()) {
                 if (!budget--) return BR_FAILED;
-                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 auto arg = todo.back(); todo.pop_back();
                 // Under Kleene closure, repetitions within a union add no words.
                 if (is(arg, OP_RE_STAR) || is(arg, OP_RE_PLUS)) {
@@ -341,7 +341,7 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
             vector<node_id> todo{args[0]};
             zstring run;
             while (!todo.empty()) {
-                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 auto arg = todo.back(); todo.pop_back();
                 if (is(arg, OP_SEQ_CONCAT)) {
                     auto children = b.args_view(arg);
@@ -389,7 +389,7 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
                 zstring out;
                 unsigned offset = 0;
                 for (int pos; (pos = s.indexofu(t, offset)) >= 0;) {
-                    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                     out += s.extract(offset, pos - offset);
                     out += u;
                     offset = pos + t.length();
@@ -417,7 +417,7 @@ br_status seq_rewriter::reduce(node_id n, node_id& result) {
         if (s.empty()) i = rational(-1);
         for (auto c : s) {
             if (c < '0' || c > '9') { i = rational(-1); break; }
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             i = i * rational(10) + rational(c - '0');
         }
         result = integer(i);

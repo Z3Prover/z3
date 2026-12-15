@@ -148,15 +148,30 @@ retained union, not another gain or fresh merged-source replay.
    is published and public-byte verified. Its immediate pull of `a8fb0afc6`
    retains **719 ACCEPT / 422 PARTIAL / 4 unsupported** across 131 records,
    not a fresh gain. The merged-source native build, five native suites and
-   focused harness pass.    The production closure of 329 sources and fresh unscaled binder proofs pass.
+   focused harness pass. The production closure of 329 sources and fresh
+   unscaled binder proofs pass.
    The 112-case Pulse replay and all 2,054 shared controls pass. All 454
    working/staged hashes match, including 86 retained producer/artifact entries.
    BV 341 now measures ACCEPT 0; hold it for a later batch of at least ten,
    without changing the retained snapshot or publishing a one-gain milestone.
-   The monitor fetched `4af44d6d0`, then `64d97dc2c` (native floating-point
-   rewrites). Integrate the newest queued tip after the active frozen
-   validation releases its inputs, without discarding the resolved merge.
-8. **Next batch: authentic finite-domain/definition transport.** A one-worker
+   The integration was saved locally as `c78c971ad`, without a progress push,
+   then the queued `64d97dc2c` parameter/native-FP changes were pulled.
+   Its native build, twelve affected suites and nineteen public FP fixtures pass.
+   All 648 artifact hashes across the 112 selected rows reproduce exactly;
+   checker/harness sources are unchanged, so no expensive proof replay repeats.
+8. **Next ten-row batch: typed values and distinctness.** Combine the held
+   new XNOR closure 341 with Boolean rows 54/58/59/62/63/64 and finite-domain
+   rows 1124-1126. All nine remaining candidates export actual native proofs,
+   recorded under `arena_value_transport_diagnostic` and
+   `arena_fd_rec_diagnostic`. Prove authenticated model-value equality and
+   distinctness, scalar value-ITE equality expansion, duplicate/literal/n-ary
+   distinctness, and finite-domain ordering. The finite-domain transport must
+   preserve native sort cardinality, values and operators, not identify them
+   by names or assume the carrier infinite. Carry actual meanings into the
+   typed model, retain unsupported fallback, and reject malformed/cross-sort
+   metadata. Finish these nine checks before expensive validation; only their
+   real ACCEPT 0 results plus the held 341 may form the ten-gain milestone.
+9. **Later definition/rational/carrier obligations.** A one-worker
    diagnostic export of all nine rows 1124-1132 passes native extraction, under
    `build\arena_fd_rec_diagnostic`. The actual finite-domain fixture terms
    currently export opaque `BaseSort` declarations with `interp = None`;
@@ -173,17 +188,15 @@ retained union, not another gain or fresh merged-source replay.
    not the missing definition-environment correspondence.
    The one-worker residual export also passes 1101: its rational source PB
    declaration loses its interpreted tag and parameters, while the integer
-   target retains tag 500 and `[3; 1; 2; 2]`. Select 1101 with the nine rows
-   above as ten semantic-transport candidates, not ten achieved closures.
+   target retains tag 500 and `[3; 1; 2; 2]`.
    Preserve the rational numerator/positive-denominator data and prove scaling
    with all inequality directions; do not make the exported source reflexive
-   by silently normalizing away the obligation. Build all ten genuine checks
-   before another expensive replay, and count only measured ACCEPT 0 gains.
-   If a candidate remains blocked, find an independently proved replacement,
-   not an unsupported native arity, old acceptance or metadata-only change.
+   by silently normalizing away the obligation. Combine these six recursive
+   rows, 1101 and any carrier-array work with other genuine closures before
+   expensive validation; count only measured ACCEPT 0 gains.
    Additional native-only inventory is retained for 580 (five pending leaves
-   over an actual uninterpreted carrier) and Boolean rows 54/58/59/62/63/64;
-   none has a new semantic-replay result or gain claim.
+   over an actual uninterpreted carrier). None of these later candidates has a
+   new semantic-replay result or gain claim.
 
 ## Ordered milestones
 

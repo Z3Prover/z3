@@ -1,0 +1,23 @@
+simplify
+(goals
+(goal
+  (= ((_ fp.to_sbv 8) roundNearestTiesToEven (_ NaN 8 24)) x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= ((_ fp.to_sbv 8) roundNearestTiesToEven (_ NaN 8 24)) x)
+  :precision precise :depth 1)
+)
+extra: hardware unspecified conversion
+(goals
+(goal
+  (= x #x00)
+  :precision precise :depth 1)
+)
+(goals
+(goal
+  (= #x00 x)
+  :precision precise :depth 1)
+)

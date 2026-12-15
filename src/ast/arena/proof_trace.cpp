@@ -44,7 +44,7 @@ proof_ref proof_trace::extract(unsigned id) {
     while (!todo.empty()) {
         auto& s = *steps[todo.back()];
         if (s.value) { todo.pop_back(); continue; }
-        if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         bool ready = true;
         for (auto premise : s.premises)
             if (!steps[premise]->value) { todo.push_back(premise); ready = false; }

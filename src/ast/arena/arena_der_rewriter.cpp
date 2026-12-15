@@ -20,7 +20,7 @@ struct der {
 
     explicit der(rewrite_builder& b): b(b), a(b.a) {}
 
-    void tick() { if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG); }
+    void tick() { if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG); }
 
     unsigned add_depth(unsigned depth, unsigned amount) {
         if (depth > std::numeric_limits<unsigned>::max() - amount)

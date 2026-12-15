@@ -59,7 +59,7 @@ rewrite_arena::node_id rewrite_arena_bridge::import_expr(expr* e) {
     try {
         while (!todo.empty()) {
             m_arena.count(&rewrite_arena::statistics::import_visits);
-            if (!m_manager.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!m_manager.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             expr* current = todo.back();
             if (m_import.contains(current)) {
                 todo.pop_back();

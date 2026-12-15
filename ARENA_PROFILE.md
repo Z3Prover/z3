@@ -153,6 +153,28 @@ The monitor fetched newer arena tip `4af44d6d0` at 04:40 UTC, then
 frozen validation inputs remain active; neither has been silently included
 in these measurements.
 
+### Subsequent native-only pull: 64d97dc2c
+
+The verified `a8fb0afc6` integration was saved locally as `c78c971ad`, without
+a progress push, so the queued `64d97dc2c` could be pulled safely. The sole
+profile conflict is resolved by retaining both streams' complete sections.
+Results/history remain the 719-ACCEPT / 131-record retained union.
+
+| Phase | Seconds | Scope |
+|---|---:|---|
+| Incremental shell/test-z3 build | 64.34 | 32 workers; parameter API and native FP changes |
+| Twelve affected native suites | 17.86 | 12 ready jobs within the 32-worker ceiling; runner wall time 17.5 seconds |
+| Nineteen public FP fixtures | 1.21 | Zero fixture failures; four expected default-pair textual differences |
+
+Fresh native extraction passes all 112 retained selected rows and reproduces
+all **648** previous DAG/formula/fixture artifact hashes exactly. The retained
+checker/dependency source hashes still validate, and no F* or harness source
+changed in this pull. The completed 112-case/2,054-control proof replay is
+therefore retained with its original provenance, not rerun or relabeled as a
+new-source campaign. No generated producer or proof receipt was rewritten.
+Build/test/fixture timing sidecars and new native exports are under
+`build\arena_64d_integration`.
+
 ## arena3 Int-function and lambda acceptance batch: 2026-12-15
 
 Source: `8bc9c9787` integrating `be24e0491`, plus this checker/transport
@@ -228,6 +250,112 @@ case dictionaries and the ten exact function/lambda dictionaries. The
 resolved merge passes 93 focused harness tests in 22.82 seconds and retains
 all 86 incoming canonical producer/artifact hashes. These checks do not
 relabel the older scoped replay as a fresh merged-source campaign.
+
+## Native floating-point parity port: 2026-12-15
+
+Source base: `4af44d6d086f47b06516fbeefc8083d3fc36bfc0`, plus the native
+FP implementation/tests, 19 paired public fixtures and reports in the commit
+containing this receipt. Reused the Windows ARM64 MSVC 14.52.37025 CMake/Ninja
+Release tree, with four build workers and two native test workers.
+
+| Selected successful warm phase | Seconds | Scope |
+|---|---:|---|
+| Final incremental build | 17.43 | `shell test-z3` |
+| Native FP and integration suites | 11.09 | `arena_fpa_rewriter arena_theory_plugins arena_rewriter` |
+| New snapshot generation | 1.85 | Only the 19 new `fp_port_*` cases |
+| Public FP replay | 1.96 | All 26 `fp*` snapshots, zero failures |
+
+```mermaid
+pie showData
+    title Final warm FP validation phases - not total development time
+    "Build" : 17.430
+    "Native suites" : 11.095
+    "New snapshots" : 1.853
+    "FP replay" : 1.962
+```
+
+Receipts: `build\fpa-port-final-build.log.timing.json`,
+`build\fpa-port-final-native.log.timing.json`,
+`build\fpa-port-new-fixtures.log.timing.json`, and
+`build\fpa-port-public.log.timing.json`. These final phases were sequential.
+The earlier cleanup publisher/Pages checks ran independently during FP
+development and are not included or added to these local wall times.
+
+Earlier attempts are excluded: a 30.88 s build failed on test overload
+ambiguities, followed by a 15.00 s successful build and an 8.04 s failed run
+caused by an invalid oversized test format. A later fixture-correction build
+took 15.97 s; its 0.23 s failed run exposed a one-step NaN-encoding shape
+expectation (the native result was already a BV numeral). Two diagnostic
+builds/runs and the subsequent PB-ordering failure were untimed. The
+initial public probe also exposed two unsupported legacy local-option spellings;
+those fixtures now use the registered global option. Editing and publication
+are excluded; this is not total development time or a cold-build measurement.
+
+The implementation ports active legacy FP branches without whole-term
+import/export. The new isolated selector checks semantic/proof/rollback
+behavior and 2,160 concrete integer-classification boundary instances across
+four formats and all five rounding modes. Six of the 26 public pairs differ
+textually, including four new pairs with equivalent surrounding normal forms;
+zero snapshot failures does not mean identical legacy/arena text.
+
+The broad integration selector remains the longest observed runtime phase
+(10.8 s runner time); the FP/public checks are small. A private FP selector
+avoids unrelated allocation-order-sensitive PB fixtures and permits focused
+future rounds. No per-function solver speedup is claimed. No F* source,
+producer artifact, extraction input or proof contract changed, so no F*
+verification/extraction campaign was run or bypassed. Historical certification
+counts and timings remain unchanged; this native port is not a measured
+whole-matrix certification gain.
+
+## Structured arena parameters and API cleanup: 2026-12-15
+
+Source base: `a8fb0afc638a835fda5fb855df081a146a4ee378`, plus the native
+changes in the commit containing this receipt. Reused the existing Windows
+ARM64 MSVC 14.52.37025 CMake/Ninja Release tree, with four build workers and
+two native test workers. These phases ran sequentially.
+
+| Selected warm phase | Seconds | Scope |
+|---|---:|---|
+| Final incremental build after API rename | 77.17 | `shell test-z3` |
+| Final parameter/distinctness regressions | 10.37 | `arena_rewriter arena_theory_plugins` |
+| Additional shared/certified suites, before rename | 0.48 | `rewrite_arena arena_bv_sharing arena_seq_rewriter arena_theory_plugins arena_certified_expansion arena_certified_array` |
+| Final public tactic snapshots | 5.87 | All 98 paired fixtures; zero failures |
+
+```mermaid
+pie showData
+    title Selected warm validation phases - not total development time
+    "Final build" : 77.166
+    "Final native regressions" : 10.373
+    "Additional native suites" : 0.476
+    "Final snapshots" : 5.867
+```
+
+Receipts are `build\arena-params-rename-build.log.timing.json`,
+`build\arena-params-rename-tests.log.timing.json`,
+`build\arena-params-suites.log.timing.json`, and
+`build\arena-params-final-fixtures.log.timing.json`. The first build failed
+after 63.91 s on two test-construction errors; the corrected build took
+25.48 s and its `arena_rewriter` run took 11.28 s. An earlier public replay
+took 8.15 s. Those attempts, earlier switch-only checks, editing, and publication
+are excluded from the visualization; this is not end-to-end elapsed time.
+The final rebuild/replay followed the requested API rename and additional
+global-option regression, not an unchanged validation rerun.
+
+Implemented changes centralize arena parameter names/defaults/descriptions,
+reuse existing structured theory parameters, and honor the standard
+`rewriter`-module fallback while giving explicit local values precedence.
+The engine retains definitions by default; the model-reconstructing simplifier
+uses an overridable default to drop them. Regressions exercise global fallback,
+local overrides and updates, native/certified agreement, and those contextual
+defaults. `rewrite_builder::distinct` now matches the naming of `equal`;
+arena resource checks use `ast_manager::inc()`, and array/set dispatch is flat.
+
+Header fan-out and executable linking dominate the observed final build; no
+per-object timing or solver-speedup claim is made. Keeping the warm tree and
+limiting rebuild targets remain useful. No F* source, generated producer,
+extraction input or proof contract changed, so F*/extraction campaigns and
+their optimization opportunities are outside this round. Historical matrix
+measurements and certification marks are unchanged.
 
 ## Native assertion scans and value distinctness: 2026-12-15
 

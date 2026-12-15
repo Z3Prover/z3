@@ -14,7 +14,7 @@ namespace arena {
 uint64_t structural_index::hash(node_id n) {
     vector<node_id> todo{b.a.find(n)};
     while (!todo.empty()) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto current = todo.back();
         if (m_hashes.contains(current.index)) { todo.pop_back(); continue; }
         bool ready = true;
@@ -81,7 +81,7 @@ bool rewrite_builder::bv_numeral(node_id n, rational& value) const {
     return true;
 }
 
-bool rewrite_builder::are_distinct(node_id x, node_id y) const {
+bool rewrite_builder::distinct(node_id x, node_id y) const {
     struct pair { node_id x, y; };
     sbuffer<pair, 8> todo;
     todo.push_back({x, y});
@@ -159,7 +159,7 @@ bool rewrite_builder::equal(node_id x, node_id y) const {
             continue;
         seen.insert(key, true);
         a.count(&rewrite_arena::statistics::comparison_pairs);
-        if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         if (a.get_sort(p.x) != a.get_sort(p.y) || a.get_kind(p.x) != a.get_kind(p.y) ||
             a.num_args(p.x) != a.num_args(p.y))
             return false;
@@ -200,7 +200,7 @@ int rewrite_builder::compare(node_id x, node_id y) const {
             continue;
         seen.insert(key, true);
         a.count(&rewrite_arena::statistics::comparison_pairs);
-        if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto kx = a.get_kind(p.x), ky = a.get_kind(p.y);
         if (kx != ky)
             return kx < ky ? -1 : 1;
@@ -240,7 +240,7 @@ node_id rewrite_builder::mk_shared(family_id family, decl_kind kind, argument_vi
 
 node_id rewrite_builder::mk_core(bool shared, family_id family, decl_kind kind, argument_view args,
                                 unsigned num_params, parameter const* params, sort* range) {
-    if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     ptr_buffer<sort, 3> domain;
     sbuffer<node_id, 3> children;
     for (auto arg : args)

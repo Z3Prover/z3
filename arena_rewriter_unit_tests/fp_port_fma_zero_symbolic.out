@@ -1,0 +1,22 @@
+simplify
+(goals
+(goal
+  (let ((a!1 (ite (or (fp.isNaN x) (fp.isInfinite x))
+                  (_ NaN 8 24)
+                  (fp.add roundTowardNegative
+                          z
+                          (ite (fp.isNegative x) (_ +zero 8 24) (_ -zero 8 24))))))
+    (= a!1 y))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (let ((a!1 (ite (or (fp.isNaN x) (fp.isInfinite x))
+                  (_ NaN 8 24)
+                  (fp.add roundTowardNegative
+                          z
+                          (ite (fp.isNegative x) (_ +zero 8 24) (_ -zero 8 24))))))
+    (= a!1 y))
+  :precision precise :depth 1)
+)

@@ -103,7 +103,7 @@ br_status certified_finite_set_rewriter::extend(node_id lhs, node_id rhs, bool e
     }
     auto code = Z3_Arena_FiniteSet_Rewriter_classify_extension(p);
     if (!code) return BR_FAILED;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     node_id left{q.left.id}, right{q.right.id};
     node_id lo{q.factor.id}, hi{q.atom.id}, r0{q.right0.id}, r1{q.right1.id};
     auto mk = [&](decl_kind op, std::initializer_list<node_id> args) {
