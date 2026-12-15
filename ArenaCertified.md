@@ -1387,6 +1387,37 @@ publication.
 |---|---|---|
 | ARITH-S01 | Left-associative Int `div` and Real `/` for at least two operands, preserving binary zero-divisor choices | `Z3.Arith.NaryDivision` and `Z3.Arith.NaryDivisionTests`; complete three-source closure verified; production model/checker unchanged |
 
+### N-ary bit-vector subtraction semantic foundation
+
+`fstar\theories\bv\Z3.Bv.NarySubtraction.{fsti,fst}` defines subtraction on
+lists of at least two equal-width bit-vectors by left-folding the existing
+`Z3.Bv.Semantics.bvsub`. Widths are positive and retained by the types; there
+is no new unary or nullary `bvsub` convention. The proved modular value is
+`(head - sum(tail)) % 2^width`, not right-associated subtraction. Binary
+compatibility, stepwise lowering, fold concatenation and reducing the tail
+sum modulo the width are proved for arbitrary finite operand lists.
+
+The registered `Z3.Bv.NarySubtractionTests.fst` distinguishes left from right
+association and exercises underflow, overflowing tail sums, repeated/zero
+operands, four-argument and append lowering, symbolic arbitrary-tail
+aggregation, and widths 1, 8, 65 and 256. The complete five-source closure
+(including the existing semantic interface and implementation) passed strict
+F* 2026.12.06 with checkout Z3 5.5.0 and two workers: 3.07 s verification,
+4.25 s including dependency analysis. This final receipt attests the exact
+staged Git bytes; the earlier successful run over CRLF copies of the shared
+semantic sources is retained separately. No axioms, admissions or increased
+proof limits were introduced.
+
+This is a reusable semantic foundation for future certified `bvsub`
+checkers. Native declarations and the existing AST/root-model recognizer
+remain binary; checker dispatch, producer artifacts and recorded replay
+outcomes are unchanged. Source base: `6d4133b29`, plus the new module, test,
+manifest entries and supplemental visualization support in this publication.
+
+| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |
+|---|---|---|
+| BV-S01 | Left-fold subtraction of at least two positive, equal-width bit-vectors, with modular head-minus-tail-sum semantics | `Z3.Bv.NarySubtraction` and `Z3.Bv.NarySubtractionTests`; complete five-source closure verified; production model/checker unchanged |
+
 ### FP native proof-rule detail
 
 Names beginning `fp_` in the table refer to saved examples in

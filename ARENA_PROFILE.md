@@ -2784,6 +2784,69 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## N-ary BV subtraction foundation: 2026-12-15
+
+Source base `6d4133b29`, plus `Z3.Bv.NarySubtraction.{fsti,fst}`,
+its registered test, manifest entries, report and BV supplemental badge support.
+The native binary declaration/recognizer, production dispatch and producer
+inputs are unchanged. The regenerated graphics retain 1145 matrix identities
+and 207 historical rounds, with 33 native cases and two semantic foundations
+outside replay and producer totals.
+
+| Phase | Seconds | Scope / outcome |
+|---|---:|---|
+| Initial proof command wall time | 4.492 | New local cache; driver 4.058 s, nested two-worker scheduler 2.660 s; passed |
+| Renderer regressions | 0.801 | 17 tests: 16 passed, optional Python Playwright dependency skipped |
+| SVG/GIF/HTML regeneration | 16.552 | 35 separate supplemental badges; all 207 measured frames |
+| Final exact-Git-byte proof command | 4.615 | Warm cache after LF normalization; driver 4.246 s, nested scheduler 3.070 s; passed |
+
+```mermaid
+pie showData
+    title Final BV subtraction validation command times
+    "F* proof command" : 4.615
+    "Renderer regressions" : 0.801
+    "SVG GIF HTML generation" : 16.552
+```
+
+Commands were `python <session-files>\verify_nary_subtraction.py`,
+`python -m unittest discover -s scripts\tests -p test_arena_progress.py`,
+and `python scripts\arena_progress.py`. The proof driver computes the
+complete `checker_scope` verification closure before calling
+`verify_checker.verify(..., jobs=2)`. Its roots, five source hashes, tool
+paths, outcome and dependency-inclusive timing are recorded in session
+`nary-subtraction-{scope,verification}.json`; the proof command has its
+`nary-subtraction-verification.log.timing.json` sidecar. Rendering/test
+sidecars are `build\arena-bsub-{renderer-tests,graphics}.log.timing.json`.
+
+The proof uses F* 2026.12.06
+(`0d8280a1334fbb451565ec9936b718e430631d51`, Windows x64) and checkout
+`build\z3.exe` 5.5.0. Its dedicated local cache was new; the toolchain's
+prechecked standard library was reused. No whole-machine cold-cache claim is
+made. The initial proof passed, but the staged-blob audit found pre-existing
+CRLF copies of both shared `Z3.Bv.Semantics` sources. Only their line endings
+were restored to the exact staged LF bytes (no Git content change), and the
+complete five-source closure was reverified. The initial receipt/log/timing
+remain under the session `nary-subtraction-before-eol-*` names; the final
+receipt attests both worktree and staged hashes. No warning or limit changed.
+The tests distinguish left/right association and cover underflow, overflowing
+tail sums, zero/repeated operands, symbolic arbitrary-length lowering and
+widths 1/8/65/256.
+
+The command phases were sequential; their elapsed times are not worker
+CPU totals. Editing, inspection and publication were not instrumented, so no
+end-to-end total is inferred. No extraction, C compilation, native build or
+matrix-wide campaign is required for this definitions-only cone.
+The renderer's animation remains the measured hotspot; the initial run's
+slowest new proof/test declaration was 167 ms. Reusing the existing binary BV
+semantics and modular-arithmetic lemmas kept the proof closure to five
+sources and avoided new assumptions or broader verifier work. BV evidence
+now uses the same separate, history-preserving visualization as arithmetic;
+it is not represented as a new replay ACCEPT.
+
+The preceding graphics publication is attested by publisher `49629551631`,
+CoZ3 `08b5ff9f60847fb3ab26e65162f69eb54adc3267` and successful Pages run
+`49629602819`; its live SVG, GIF and HTML hashes all matched `6d4133b29`.
+
 ## Supplemental rule visualization: 2026-12-15
 
 Source base `c2af5dc29`, plus the supplemental inventory renderer, focused

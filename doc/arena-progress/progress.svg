@@ -8585,178 +8585,183 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="1266.06" cy="734.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <text x="24" y="865" font-size="17">Supplemental rule evidence - separate from the measured matrix</text>
-<text x="24" y="888" font-size="14">Supplemental evidence: 33 native proof cases; 1 semantic foundation. Not additional matrix rules or replay ACCEPTs.</text>
+<text x="24" y="888" font-size="14">Supplemental evidence: 33 native proof cases; 2 semantic foundations. Not additional matrix rules or replay ACCEPTs.</text>
 <text x="24" y="910" font-size="13" fill="#94a3b8">Blue: native proof checked | violet: F* semantics verified, production checker unchanged</text>
 <g data-evidence="ARITH-S01"><title>ARITH-S01: Left-associative Int `div` and Real `/` for at least two operands, preserving binary zero-divisor choices
 F* semantics verified; production checker unchanged
 `Z3.Arith.NaryDivision` and `Z3.Arith.NaryDivisionTests`; complete three-source closure verified; production model/checker unchanged</title>
 <circle cx="32" cy="933" r="4" fill="#a78bfa"/>
 <text x="42" y="937" font-size="12">ARITH-S01</text></g>
+<g data-evidence="BV-S01"><title>BV-S01: Left-fold subtraction of at least two positive, equal-width bit-vectors, with modular head-minus-tail-sum semantics
+F* semantics verified; production checker unchanged
+`Z3.Bv.NarySubtraction` and `Z3.Bv.NarySubtractionTests`; complete five-source closure verified; production model/checker unchanged</title>
+<circle cx="150" cy="933" r="4" fill="#a78bfa"/>
+<text x="160" y="937" font-size="12">BV-S01</text></g>
 <g data-evidence="FP-N01"><title>FP-N01: Literal IEEE BV bit-pattern reinterpretation as FP, with matching total width
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_to_fp_ieee`</title>
-<circle cx="150" cy="933" r="4" fill="#38bdf8"/>
-<text x="160" y="937" font-size="12">FP-N01</text></g>
+<circle cx="268" cy="933" r="4" fill="#38bdf8"/>
+<text x="278" y="937" font-size="12">FP-N01</text></g>
 <g data-evidence="FP-N02"><title>FP-N02: Literal Real-to-FP conversion with concrete rounding mode
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_to_fp_real`</title>
-<circle cx="268" cy="933" r="4" fill="#38bdf8"/>
-<text x="278" y="937" font-size="12">FP-N02</text></g>
+<circle cx="386" cy="933" r="4" fill="#38bdf8"/>
+<text x="396" y="937" font-size="12">FP-N02</text></g>
 <g data-evidence="FP-N03"><title>FP-N03: Literal FP precision conversion with concrete rounding mode
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_to_fp_precision`; precision-tie boundary controls</title>
-<circle cx="386" cy="933" r="4" fill="#38bdf8"/>
-<text x="396" y="937" font-size="12">FP-N03</text></g>
+<circle cx="504" cy="933" r="4" fill="#38bdf8"/>
+<text x="514" y="937" font-size="12">FP-N03</text></g>
 <g data-evidence="FP-N04"><title>FP-N04: Literal signed BV-to-FP conversion
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_to_fp_signed_bv`</title>
-<circle cx="504" cy="933" r="4" fill="#38bdf8"/>
-<text x="514" y="937" font-size="12">FP-N04</text></g>
+<circle cx="622" cy="933" r="4" fill="#38bdf8"/>
+<text x="632" y="937" font-size="12">FP-N04</text></g>
 <g data-evidence="FP-N05"><title>FP-N05: Literal unsigned BV-to-FP conversion
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_to_fp_unsigned_bv`</title>
-<circle cx="622" cy="933" r="4" fill="#38bdf8"/>
-<text x="632" y="937" font-size="12">FP-N05</text></g>
+<circle cx="740" cy="933" r="4" fill="#38bdf8"/>
+<text x="750" y="937" font-size="12">FP-N05</text></g>
 <g data-evidence="FP-N06"><title>FP-N06: Scaled literal Real/Int-to-FP conversion, in both supported argument orders
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_to_fp_scaled_real`, `fp_to_fp_scaled_integer_first`</title>
-<circle cx="740" cy="933" r="4" fill="#38bdf8"/>
-<text x="750" y="937" font-size="12">FP-N06</text></g>
+<circle cx="858" cy="933" r="4" fill="#38bdf8"/>
+<text x="868" y="937" font-size="12">FP-N06</text></g>
 <g data-evidence="FP-N07"><title>FP-N07: FP conversion from literal sign/exponent/significand BV fields
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_to_fp_three_bv`</title>
-<circle cx="858" cy="933" r="4" fill="#38bdf8"/>
-<text x="868" y="937" font-size="12">FP-N07</text></g>
+<circle cx="976" cy="933" r="4" fill="#38bdf8"/>
+<text x="986" y="937" font-size="12">FP-N07</text></g>
 <g data-evidence="FP-N08"><title>FP-N08: In-range literal FP-to-signed-BV conversion after rounding
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_to_sbv_rounding`; tie and signed-boundary controls</title>
-<circle cx="976" cy="933" r="4" fill="#38bdf8"/>
-<text x="986" y="937" font-size="12">FP-N08</text></g>
+<circle cx="1094" cy="933" r="4" fill="#38bdf8"/>
+<text x="1104" y="937" font-size="12">FP-N08</text></g>
 <g data-evidence="FP-N09"><title>FP-N09: In-range literal FP-to-unsigned-BV conversion after rounding
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_to_ubv_rounding`; tie and unsigned-boundary controls</title>
-<circle cx="1094" cy="933" r="4" fill="#38bdf8"/>
-<text x="1104" y="937" font-size="12">FP-N09</text></g>
+<circle cx="1212" cy="933" r="4" fill="#38bdf8"/>
+<text x="1222" y="937" font-size="12">FP-N09</text></g>
 <g data-evidence="FP-N10"><title>FP-N10: Internal IEEE-BV, Real, signed-BV and unsigned-BV conversion aliases, retaining the corresponding conversion guards
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_to_ieee_bv_internal`, `fp_to_real_internal`, `fp_to_sbv_internal`, `fp_to_ubv_internal`</title>
-<circle cx="1212" cy="933" r="4" fill="#38bdf8"/>
-<text x="1222" y="937" font-size="12">FP-N10</text></g>
+<circle cx="1330" cy="933" r="4" fill="#38bdf8"/>
+<text x="1340" y="937" font-size="12">FP-N10</text></g>
 <g data-evidence="FP-N11"><title>FP-N11: Reverse symbolic `fp.gt` / `fp.ge` to `fp.lt` / `fp.le`
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_gt_direction`, `fp_ge_direction`</title>
-<circle cx="1330" cy="933" r="4" fill="#38bdf8"/>
-<text x="1340" y="937" font-size="12">FP-N11</text></g>
+<circle cx="32" cy="963" r="4" fill="#38bdf8"/>
+<text x="42" y="967" font-size="12">FP-N11</text></g>
 <g data-evidence="FP-N12"><title>FP-N12: Strict comparison against infinity, excluding NaN and the equal infinity
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_strict_infinity`</title>
-<circle cx="32" cy="963" r="4" fill="#38bdf8"/>
-<text x="42" y="967" font-size="12">FP-N12</text></g>
+<circle cx="150" cy="963" r="4" fill="#38bdf8"/>
+<text x="160" y="967" font-size="12">FP-N12</text></g>
 <g data-evidence="FP-N13"><title>FP-N13: Real-to-FP conversion cannot produce NaN, including symbolic rounding mode
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_real_conversion_not_nan`</title>
-<circle cx="150" cy="963" r="4" fill="#38bdf8"/>
-<text x="160" y="967" font-size="12">FP-N13</text></g>
+<circle cx="268" cy="963" r="4" fill="#38bdf8"/>
+<text x="278" y="967" font-size="12">FP-N13</text></g>
 <g data-evidence="FP-N14"><title>FP-N14: Integer-to-FP infinity classification using the format/rounding-specific overflow bound
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_integer_conversion_infinite`; `fpa_integer_boundaries`</title>
-<circle cx="268" cy="963" r="4" fill="#38bdf8"/>
-<text x="278" y="967" font-size="12">FP-N14</text></g>
+<circle cx="386" cy="963" r="4" fill="#38bdf8"/>
+<text x="396" y="967" font-size="12">FP-N14</text></g>
 <g data-evidence="FP-N15"><title>FP-N15: Integer-to-FP normal classification using nonzero and no overflow
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_integer_conversion_normal`; `fpa_integer_boundaries`</title>
-<circle cx="386" cy="963" r="4" fill="#38bdf8"/>
-<text x="396" y="967" font-size="12">FP-N15</text></g>
+<circle cx="504" cy="963" r="4" fill="#38bdf8"/>
+<text x="514" y="967" font-size="12">FP-N15</text></g>
 <g data-evidence="FP-N16"><title>FP-N16: `isNaN` through an ITE of FP literals
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_nan_ite`</title>
-<circle cx="504" cy="963" r="4" fill="#38bdf8"/>
-<text x="514" y="967" font-size="12">FP-N16</text></g>
+<circle cx="622" cy="963" r="4" fill="#38bdf8"/>
+<text x="632" y="967" font-size="12">FP-N16</text></g>
 <g data-evidence="FP-N17"><title>FP-N17: `isInf` through an ITE of FP literals
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_infinity_ite`</title>
-<circle cx="622" cy="963" r="4" fill="#38bdf8"/>
-<text x="632" y="967" font-size="12">FP-N17</text></g>
+<circle cx="740" cy="963" r="4" fill="#38bdf8"/>
+<text x="750" y="967" font-size="12">FP-N17</text></g>
 <g data-evidence="FP-N18"><title>FP-N18: `isNormal` through an ITE of FP literals
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_normal_ite`</title>
-<circle cx="740" cy="963" r="4" fill="#38bdf8"/>
-<text x="750" y="967" font-size="12">FP-N18</text></g>
+<circle cx="858" cy="963" r="4" fill="#38bdf8"/>
+<text x="868" y="967" font-size="12">FP-N18</text></g>
 <g data-evidence="FP-N19"><title>FP-N19: Zero-multiplicand FMA with finite literal other factor lowers to signed-zero addition
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_zero_fma_finite_factor`</title>
-<circle cx="858" cy="963" r="4" fill="#38bdf8"/>
-<text x="868" y="967" font-size="12">FP-N19</text></g>
+<circle cx="976" cy="963" r="4" fill="#38bdf8"/>
+<text x="986" y="967" font-size="12">FP-N19</text></g>
 <g data-evidence="FP-N20"><title>FP-N20: Zero-multiplicand FMA with nonzero non-NaN literal addend lowers to a finiteness ITE
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_zero_fma_literal_addend`</title>
-<circle cx="976" cy="963" r="4" fill="#38bdf8"/>
-<text x="986" y="967" font-size="12">FP-N20</text></g>
+<circle cx="1094" cy="963" r="4" fill="#38bdf8"/>
+<text x="1104" y="967" font-size="12">FP-N20</text></g>
 <g data-evidence="FP-N21"><title>FP-N21: General zero-multiplicand FMA preserves factor sign, signed zero, finiteness and rounded addition
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_zero_fma_symbolic_addend`</title>
-<circle cx="1094" cy="963" r="4" fill="#38bdf8"/>
-<text x="1104" y="967" font-size="12">FP-N21</text></g>
+<circle cx="1212" cy="963" r="4" fill="#38bdf8"/>
+<text x="1222" y="967" font-size="12">FP-N21</text></g>
 <g data-evidence="FP-N22"><title>FP-N22: Zero-multiplicand FMA with infinite other factor produces NaN
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_zero_fma_infinite_factor`; exceptional-FMA controls</title>
-<circle cx="1212" cy="963" r="4" fill="#38bdf8"/>
-<text x="1222" y="967" font-size="12">FP-N22</text></g>
+<circle cx="1330" cy="963" r="4" fill="#38bdf8"/>
+<text x="1340" y="967" font-size="12">FP-N22</text></g>
 <g data-evidence="FP-N23"><title>FP-N23: Structural operand ordering of symbolic `fp.add`
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fp_add_ordering`</title>
-<circle cx="1330" cy="963" r="4" fill="#38bdf8"/>
-<text x="1340" y="967" font-size="12">FP-N23</text></g>
+<circle cx="32" cy="993" r="4" fill="#38bdf8"/>
+<text x="42" y="997" font-size="12">FP-N23</text></g>
 <g data-evidence="FP-N24"><title>FP-N24: Decode literal BV rounding-mode encoding with legacy-compatible treatment of all eight three-bit patterns
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fpa_conversion_rules`, in-process proof checks</title>
-<circle cx="32" cy="993" r="4" fill="#38bdf8"/>
-<text x="42" y="997" font-size="12">FP-N24</text></g>
+<circle cx="150" cy="993" r="4" fill="#38bdf8"/>
+<text x="160" y="997" font-size="12">FP-N24</text></g>
 <g data-evidence="FP-N25"><title>FP-N25: Reconstruct `bvwrap(fp(extracts(x)))` only for exact field positions and matching source/total widths
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fpa_conversion_rules`, including wrong-slice rejection</title>
-<circle cx="150" cy="993" r="4" fill="#38bdf8"/>
-<text x="160" y="997" font-size="12">FP-N25</text></g>
+<circle cx="268" cy="993" r="4" fill="#38bdf8"/>
+<text x="278" y="997" font-size="12">FP-N25</text></g>
 <g data-evidence="FP-N26"><title>FP-N26: Choose zero for unspecified FP-to-BV conversion only under `hi_fp_unspecified`
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fpa_conversion_rules`, NaN/infinity/out-of-range/large-exponent controls</title>
-<circle cx="268" cy="993" r="4" fill="#38bdf8"/>
-<text x="278" y="997" font-size="12">FP-N26</text></g>
+<circle cx="386" cy="993" r="4" fill="#38bdf8"/>
+<text x="396" y="997" font-size="12">FP-N26</text></g>
 <g data-evidence="FP-N27"><title>FP-N27: Choose the hardware NaN-to-IEEE-BV payload only under `hi_fp_unspecified`
 Native proof checked; no Pulse result is attributed to this evidence entry
 `fpa_conversion_rules`, configured payload check</title>
-<circle cx="386" cy="993" r="4" fill="#38bdf8"/>
-<text x="396" y="997" font-size="12">FP-N27</text></g>
+<circle cx="504" cy="993" r="4" fill="#38bdf8"/>
+<text x="514" y="997" font-size="12">FP-N27</text></g>
 <g data-evidence="FACTOR-N01"><title>FACTOR-N01: Product or common-factor sum equal to zero becomes zero-factor alternatives
 Native proof checked; no Pulse result is attributed to this evidence entry
 `factor_rules`; `factor_common_equality.smt2`</title>
-<circle cx="504" cy="993" r="4" fill="#38bdf8"/>
-<text x="514" y="997" font-size="12">FACTOR-N01</text></g>
+<circle cx="622" cy="993" r="4" fill="#38bdf8"/>
+<text x="632" y="997" font-size="12">FACTOR-N01</text></g>
 <g data-evidence="FACTOR-N02"><title>FACTOR-N02: Common factors on both sides of equality, e.g. `x*y=x*z`, retain the common-factor-zero alternative
 Native proof checked; no Pulse result is attributed to this evidence entry
 `factor_rules`, both Int and Real</title>
-<circle cx="622" cy="993" r="4" fill="#38bdf8"/>
-<text x="632" y="997" font-size="12">FACTOR-N02</text></g>
+<circle cx="740" cy="993" r="4" fill="#38bdf8"/>
+<text x="750" y="997" font-size="12">FACTOR-N02</text></g>
 <g data-evidence="FACTOR-N03"><title>FACTOR-N03: Common-factor extraction from a sum/difference inside `&lt;`, `&lt;=`, `&gt;` or `&gt;=`
 Native proof checked; no Pulse result is attributed to this evidence entry
 `factor_rules`; `factor_common_inequality.smt2`</title>
-<circle cx="740" cy="993" r="4" fill="#38bdf8"/>
-<text x="750" y="997" font-size="12">FACTOR-N03</text></g>
+<circle cx="858" cy="993" r="4" fill="#38bdf8"/>
+<text x="868" y="997" font-size="12">FACTOR-N03</text></g>
 <g data-evidence="FACTOR-N04"><title>FACTOR-N04: Strict product comparisons use nonzero factor-sign cases, including negative numeral factors
 Native proof checked; no Pulse result is attributed to this evidence entry
 `factor_rules`; `factor_product_strict.smt2`</title>
-<circle cx="858" cy="993" r="4" fill="#38bdf8"/>
-<text x="868" y="997" font-size="12">FACTOR-N04</text></g>
+<circle cx="976" cy="993" r="4" fill="#38bdf8"/>
+<text x="986" y="997" font-size="12">FACTOR-N04</text></g>
 <g data-evidence="FACTOR-N05"><title>FACTOR-N05: Non-strict product comparisons additionally preserve zero-factor alternatives
 Native proof checked; no Pulse result is attributed to this evidence entry
 `factor_rules`; `factor_product_nonpositive.smt2`</title>
-<circle cx="976" cy="993" r="4" fill="#38bdf8"/>
-<text x="986" y="997" font-size="12">FACTOR-N05</text></g>
+<circle cx="1094" cy="993" r="4" fill="#38bdf8"/>
+<text x="1104" y="997" font-size="12">FACTOR-N05</text></g>
 <g data-evidence="FACTOR-N06"><title>FACTOR-N06: Repeated factors use multiplicity parity for signs without losing their zero cases
 Native proof checked; no Pulse result is attributed to this evidence entry
 `factor_rules`; `factor_repeated_factors.smt2`</title>
-<circle cx="1094" cy="993" r="4" fill="#38bdf8"/>
-<text x="1104" y="997" font-size="12">FACTOR-N06</text></g>
+<circle cx="1212" cy="993" r="4" fill="#38bdf8"/>
+<text x="1222" y="997" font-size="12">FACTOR-N06</text></g>
 <text x="24" y="1038" font-size="14">One core per measured matrix rule; supplemental badges are separate evidence, not extra replay ACCEPTs.</text>
 <text x="24" y="1065" font-size="14">External results are a dated snapshot, not an external-checker time series. Open the HTML for rule details and replay.</text>
 </g></svg>
