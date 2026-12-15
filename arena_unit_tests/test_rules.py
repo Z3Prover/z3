@@ -324,6 +324,9 @@ class CertificationProgress(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))
         self.history = json.loads((run.HERE / "certification_rounds.json").read_text(encoding="utf-8"))
+        # Merged histories can end at another branch's earlier replay snapshot.
+        self.history = run.certification_history(
+            self.data, "Test: current replay baseline", history=self.history)
 
     def test_round_deltas_and_idempotence(self):
         previous = copy.deepcopy(self.history)

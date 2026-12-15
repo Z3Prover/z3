@@ -472,7 +472,7 @@ struct exporter {
             if (op == 417) declaration_name = "seq.power";
             if (op == 422) declaration_name = "String";
             if (op == 423) declaration_name = "Char";
-            if (op >= 600 && op <= 604) {
+            if (a->get_decl()->get_family_id() == datatypes.get_family_id() && op >= 600 && op <= 604) {
                 char const* names[] = {"dt.constructor", "dt.symbolic-is", "dt.is", "dt.accessor", "dt.update"};
                 declaration_name = names[op - 600];
             }
