@@ -9,6 +9,7 @@ module X = Z3.Arena.Seq.Lex
 module N = Z3.Arena.Seq.ClippedLength
 module M = Z3.Arena.Seq.MapLength
 module E = Z3.Arena.Seq.Reverse
+module O = Z3.Arena.Seq.Loops
 module I = FStar.Int32
 
 let leaf : node = {
@@ -508,3 +509,33 @@ let controls_reverse () : GTot bool =
 
 let lemma_reverse () : Lemma True =
   assert_norm (controls_reverse ())
+
+let loop (lo hi:FStar.UInt32.t) =
+  let p = unary 127ul in
+  { p with source = { p.source with parameters = 2ul; high = lo; low = hi } }
+let controls_loops () : GTot bool =
+  let inverted = loop 4ul 2ul in
+  let zero = loop 0ul 0ul in
+  let one = loop 1ul 1ul in
+  let empty_zero = none_left (loop 0ul 4ul) in
+  let empty_positive = none_left (loop 2ul 4ul) in
+  (S.reduce inverted).kind = 304ul && (S.reduce inverted).number = I.zero &&
+  (S.reduce zero).kind = 311ul &&
+  (S.reduce one).kind = 1ul && (S.reduce one).result = one.left.id &&
+  (S.reduce empty_zero).kind = 311ul &&
+  (S.reduce empty_positive).kind = 304ul &&
+  (S.reduce (loop 2ul 4ul)).kind = 0ul &&
+  (S.reduce { zero with source = { zero.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { zero with source = { zero.source with parameters = 3ul } }).kind = 0ul &&
+  (S.reduce { zero with source = { zero.source with arity = 2ul } }).kind = 0ul &&
+  (S.reduce { zero with source = { zero.source with arg0 = 5ul } }).kind = 0ul &&
+  (S.reduce { zero with source = { zero.source with sort_tag = 5ul } }).kind = 0ul &&
+  (S.reduce { zero with source = { zero.source with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { zero with left = { zero.left with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { zero with left = { zero.left with width = 21ul } }).kind = 0ul &&
+  (S.reduce { empty_zero with left = { empty_zero.left with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { empty_zero with left = { empty_zero.left with arity = 1ul } }).kind = 0ul &&
+  not (O.checked inverted { (failed ()) with rule = 400ul; kind = 311ul }) &&
+  not (O.checked one { (failed ()) with rule = 400ul; kind = 1ul; result = one.factor.id })
+let lemma_loops () : Lemma True =
+  assert_norm (controls_loops ())

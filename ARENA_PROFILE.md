@@ -5065,3 +5065,102 @@ edit receipts to make them match. No native build, producer generation or
 native suite is repeated for that proof-source-only correction. The final
 audit covers **536 exact staged/worktree source identities**, all 96 retained
 binder entries, 124 real FP controls and both exact historical parents.
+
+## Seq-21 on arena4: 2026-12-15
+
+Source: local `8a57f3498` plus arena `122d075fc` and the staged Seq-21
+loop/power/reversal implementation. The combined campaign, rather than a
+second full baseline campaign followed by another replay, validates this
+exact merged source cone. Results: **815 ACCEPT / 326 PARTIAL / four
+unsupported**, **201/418 Strings**; ten genuinely owned Strings gains and
+23 inherited non-sequence gains against published Seq-20 `15c556053`.
+No ACCEPT or pending-count regression occurs against either parent.
+
+| Phase | Wall seconds | Evidence and scope |
+|---|---:|---|
+| Focused checker closure | 15.80 | 24 sources; warm local toolchain |
+| Focused producer/client closure | 67.81 | 57 sources after fixing a test's invalid-ID sentinel |
+| Full default-budget producer generation | 266.10 | Four workers; 130 source/generated hashes |
+| Incremental native build | 68.63 | Four workers; test-z3, shell, libz3 and Python bindings |
+| Affected native suites | 19.7 | Eight suites; test runner's reported wall time |
+| Fresh native extraction | 23.84 | 1,141 PASS, four unsupported |
+| Production F* gate | 582.29 | Complete 390-source implementation closure |
+| Fixture F* gate | 223.28 | 57 modules, up to four workers |
+| Full replay command | 1,145.04 | Includes preparation, proof gates, C compilation and 2,569 controls |
+
+```text
+Recorded dominant phases (approximately one # per 25 wall seconds):
+production F*  ####################### 582.29
+generation     ###########             266.10
+fixture F*     #########               223.28
+native build   ###                      68.63
+```
+
+Receipts: `build\seq21-{generation,build,extract,pulse}.log.timing.json`,
+the focused logs, and `build\arena-seq21-certified`. Production and fixture
+times are nested within the full replay command: **do not sum overlapping
+or nested durations**. These are incremental/warm-cache measurements, not
+controlled cold-build comparisons. C compilation was not separately timed
+by this command. Earlier failed proof-development attempts remain in their
+logs and are not represented as successful campaign time.
+
+The implementation keeps exact source/index preflight and default producer
+budgets, splits small power-composition laws from dispatcher proofs, and
+batches the startup merge with the milestone's full campaign. Compilation
+optimization completed at `d5721e091` is not restarted; incoming byte-identical
+cache relocation remains intact. Complete production verification remains
+the largest measured component. Artifact/runtime audit: **3,841 tests**,
+four optional skips, four isolated workers.
+Publication validation also passes **78 reporting/provenance tests** with
+four optional skips, all staged/worktree hash comparisons, both-parent
+preservation, 172 frozen histories, the 173-frame GIF/SVG/actual HTML
+JavaScript and checkout-pinned SMT/Python-DLL/help smokes.
+## Post-Seq-20 arena integration: 2026-12-15
+
+The mandatory pull combines published `15c556053` and arena `86627ea88`.
+Source/tool identities are retained in `build\arena-seq20-post-push-certified`.
+Full replay passes **785 ACCEPT / 356 PARTIAL / four unsupported**, retaining
+**191/418** sequence ACCEPTs. Additional r0222-r0224 ACCEPTs are inherited
+arithmetic; no new owned sequence milestone is claimed.
+
+| Phase | Seconds | Boundary |
+|---|---:|---|
+| Full producer generation | 362.53 | Includes verification and extraction |
+| Producer verification, 96 sources | 181.10 | Included in generation, not additive |
+| Native build | 48.53 | Four requested targets |
+| Eight native suites | 20.11 | Runner reports 19.7 s |
+| Production verification, 369 sources | 663.74 | Complete implementation closure |
+| Fixture verification, 53 modules | 418.93 | Parallel phase, not worker-time sum |
+| Cherry extraction | 44.77 | Independent command receipt |
+| C compilation | 126.74 | Independent command receipt |
+| Complete replay command | 1457.17 | Includes discovery/orchestration and the replay phases |
+
+```text
+Production check  ################################# 663.74 s
+Fixtures          #####################             418.93 s
+Producer check    #########                         181.10 s
+C compilation     ######                            126.74 s
+Native build      ##                                 48.53 s
+Cherry extraction ##                                 44.77 s
+```
+
+Producer checking is contained within generation; other tabled phases also
+belong to complete commands and must not be added twice. These are partially
+cached source-matching measurements, not controlled cold-build comparisons.
+The longer production/fixture phases are retained honestly; no budget, proof
+contract, NBE or BV isolation change is made to reduce them. Native processes
+and proof pools run sequentially within the shared-host worker ceiling.
+
+All **423 staged proof-dependency files**, **2,378 compiled controls**, fresh
+native cases and **3,639 artifact/runtime tests** pass. Both-parent acceptance
+and pending counts are preserved. Incoming checker-scope regression tests
+pass on Linux (**53 tests, 16 optional tool/platform skips**), including its
+upstream priority-batch fix. All frozen parent histories are retained; this
+integration-only commit remains local until the next owned milestone.
+
+All **81 reporting/provenance checks** pass with four optional skips. The
+**119 producer / 65 replay / 369 dependency** hashes match worktree and staged
+bytes. SVG/XML, the **161-frame GIF**, actual inline HTML JavaScript and pinned
+SMT/Python-DLL/help smokes pass. Generated sequence C is unchanged from the
+published milestone; every other generated producer C/header matches a
+validated parent.

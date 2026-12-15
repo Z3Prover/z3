@@ -58,9 +58,10 @@ PROOFS += [ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Semantics.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.ClippedLength.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.MapLength.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.Reverse.fst",
+           MODULE.parent / "seq" / "Z3.Arena.Seq.Loops.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.Predicates.fst"]
 PROOFS += [*[ROOT / "fstar" / "theories" / "regex" / f"Z3.Regex.{name}.fst"
-             for name in ("Semantics", "Rewrites")],
+             for name in ("Semantics", "Rewrites", "LoopLaws")],
            MODULE.parent / "seq" / "Z3.Arena.Seq.Closures.fst"]
 FINITE_SET_PROOFS = [ROOT / "fstar" / "theories" / "finite_set" / name
                      for name in ("Z3.FiniteSet.Semantics.fst", "Z3.FiniteSet.EqualityDispatch.fst")]
