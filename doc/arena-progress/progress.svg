@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">Four-branch integration b10184884: 749 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">2026-12-15T08:03:52.748371+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">Four-branch integration 9e43f7a57: 761 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">2026-12-15T08:29:29.375783+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 255 (+3/-0) full, 108 (+19/-0) partial | Checker ACCEPT: 749 (+43/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 255 (+1/-0) full, 108 (+1/-0) partial | Checker ACCEPT: 761 (+14/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -20,7 +20,7 @@
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
 <text x="22" y="426" font-size="12" fill="#94a3b8">F* 170/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
-<text x="387" y="426" font-size="12" fill="#94a3b8">F* 0/44 matching rules checked</text>
+<text x="387" y="426" font-size="12" fill="#94a3b8">F* 12/44 matching rules checked</text>
 <text x="752" y="407" font-size="15">Finite sets (not array-backed sets)</text>
 <text x="752" y="426" font-size="12" fill="#94a3b8">F* 34/34 matching rules checked</text>
 <text x="1117" y="407" font-size="15">Finite fields</text>
@@ -7775,94 +7775,74 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="550.12" cy="512.13" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1008"><title>Row 1008: Literal negation / absolute value
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M581.43 526.06l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="586.43" cy="531.06" r="1" fill="#fb923c"/>
 <path d="M581.43 521.56a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M581.43 521.56a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="581.43" cy="526.06" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="581.43" cy="526.06" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1009"><title>Row 1009: `fp.neg(fp.neg(x)) = x`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M537.7 526.77l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="542.7" cy="531.77" r="1" fill="#fb923c"/>
 <path d="M537.7 522.27a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M537.7 522.27a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="537.7" cy="526.77" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="537.7" cy="526.77" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1010"><title>Row 1010: `fp.abs(fp.abs(x)) = fp.abs(x)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M570.75 510.09l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="575.75" cy="515.0899999999999" r="1" fill="#fb923c"/>
 <path d="M570.75 505.59a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M570.75 505.59a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="570.75" cy="510.09" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="570.75" cy="510.09" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1011"><title>Row 1011: Literal IEEE comparisons, including `fp.eq`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M567.94 535.14l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="572.94" cy="540.14" r="1" fill="#fb923c"/>
 <path d="M567.94 530.64a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M567.94 530.64a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="567.94" cy="535.14" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="567.94" cy="535.14" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1012"><title>Row 1012: Strict/non-strict ordering with a NaN operand = false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M536.06 514.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="541.06" cy="519.8" r="1" fill="#fb923c"/>
 <path d="M536.06 510.29999999999995a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M536.06 510.29999999999995a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="536.06" cy="514.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="536.06" cy="514.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1013"><title>Row 1013: `fp.eq(NaN,x) = false`, symbolic other operand
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M588.08 518.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="593.08" cy="523.8" r="1" fill="#fb923c"/>
 <path d="M588.08 514.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M588.08 514.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="588.08" cy="518.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="588.08" cy="518.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1014"><title>Row 1014: `fp.lt(x,x) = fp.gt(x,x) = false`, symbolic `x`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M542.86 534.65l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="547.86" cy="539.65" r="1" fill="#fb923c"/>
 <path d="M542.86 530.15a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M542.86 530.15a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="542.86" cy="534.65" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="542.86" cy="534.65" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1015"><title>Row 1015: Literal isNaN/isInf/isZero/isNormal/isSubnormal/isNegative/isPositive
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M556.04 506.15l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="561.04" cy="511.15" r="1" fill="#fb923c"/>
 <path d="M556.04 501.65a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M556.04 501.65a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="556.04" cy="506.15" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="556.04" cy="506.15" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1016"><title>Row 1016: Literal SMT equality, distinguishing signed zeros and identifying NaNs
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M584.31 532.63l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="589.31" cy="537.63" r="1" fill="#fb923c"/>
 <path d="M584.31 528.13a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M584.31 528.13a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="584.31" cy="532.63" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="584.31" cy="532.63" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1017"><title>Row 1017: Equality of concrete rounding modes
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M527.29 522.7l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="532.29" cy="527.7" r="1" fill="#fb923c"/>
 <path d="M527.29 518.2a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M527.29 518.2a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="527.29" cy="522.7" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="527.29" cy="522.7" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1018"><title>Row 1018: Canonical operand ordering for `fp.add`
 F*: PARTIAL; producer: none; pending: 1
@@ -7892,13 +7872,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="537.3" cy="507.89" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1021"><title>Row 1021: `fp.min/max(NaN,x) = x` and symmetric cases
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M595.96 524.51l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="600.96" cy="529.51" r="1" fill="#fb923c"/>
 <path d="M595.96 520.01a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M595.96 520.01a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="595.96" cy="524.51" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="595.96" cy="524.51" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1022"><title>Row 1022: Zero-multiplicand FMA with NaN addend / NaN or infinite other factor = NaN
 F*: PARTIAL; producer: none; pending: 1
@@ -7946,13 +7924,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="596.57" cy="513.23" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1027"><title>Row 1027: Symbolic `fp.gt/ge(x,y) = fp.lt/le(y,x)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M544.16 541.64l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="549.16" cy="546.64" r="1" fill="#fb923c"/>
 <path d="M544.16 537.14a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M544.16 537.14a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="544.16" cy="541.64" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="544.16" cy="541.64" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1028"><title>Row 1028: `isNaN(to_fp(rm,real_or_int)) = false`
 F*: PARTIAL; producer: none; pending: 1

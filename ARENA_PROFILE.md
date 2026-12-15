@@ -5,6 +5,124 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Thirteenth full integration: 2026-12-15
+
+Validated source: `9e43f7a57668da8ad9fda583121d2b8e71286530`.
+Fixed tips: `arena1` `50ae597a76d4d81e453b6024213c02507a01e432`,
+`arena2` `5191f4232549907aee9a0f077826c516485cd592`,
+`arena3` `2edbfd6834cafc0cc83a97225b7cdeb41611e9be`, and
+`arena4` `4586e80164e658fa4acacda6d61499fd2a35468f`.
+Round started **08:13:56.588 UTC**. The complete current native-DAG/Pulse
+campaign measured **761 ACCEPT / 380 PARTIAL / 4 unsupported / 0 REJECT**:
+twelve gains, no losses. All **3572 tests** passed with four skips and
+all **2828 independently compiled controls** passed. The new 66 FP controls
+retain signed-zero/NaN, declaration, sort, parameter, scope and budget guards.
+Frame **154** preserves the exact 153-record merged prefix.
+
+### Measured current work
+
+Times are wall seconds from phase receipts under `/root/arena-controls-round13`,
+`/root/arena-native-round13` and `/root/arena-replay-round13`. Native and proof
+preparation overlap; independent controls and the campaign also overlap.
+**Do not sum these rows into end-to-end elapsed time.** At most eight workers
+were used in aggregate, with separate writable native Linux caches.
+
+| Phase | Wall seconds | Scope |
+|---|---:|---|
+| Native configure | 1.576 | Existing CMake/Ninja Release tree |
+| Native incremental build | 44.882 | Shell, test-z3 and libz3; eleven compile/link actions |
+| Affected native suites | 0.293 | `arena_fpa_rewriter`, `arena_theory_plugins` |
+| Required CLI/SMT/Python smokes | 0.207 | Actual checkout executable, bindings and library |
+| Production preparation | 65.885 | Complete 361-source implementation-aware gate, warm inputs |
+| Arithmetic regression closure | 8.676 | 67-source closure |
+| All private fixtures | 69.410 | 50 modules; full private F* closure independently audited at 364 sources |
+| Fresh native matrix extraction | 3.517 | All 1145 rows and authenticated exporter self-tests |
+| Full current Pulse pipeline | 388.277 | Dependencies, fixture proofs, Cherry and C compilation |
+| Replay/harness unit tests | 9.369 | 3572 tests, four skips |
+| Provenance/control attestation | 5.536 | Exact identities and all 2828 controls reexecuted |
+| Six certification/visual artifacts | 23.81 | 423 replay/checker hashes, 61 roots |
+
+The pipeline pie partitions **one serial pipeline**, not overlapping tasks.
+The fixture segment includes its internal four-worker schedule; its generated
+`ArenaCases` proof alone took **103.579 s**, already included in **137.003 s**.
+
+```mermaid
+pie showData
+  title R13 full Pulse pipeline wall seconds
+  "Dependency verification" : 91.992
+  "Fixture proof schedule" : 137.003
+  "Cherry extraction" : 26.547
+  "C compilation" : 122.367
+  "Other pipeline overhead" : 10.368
+```
+
+Independent control libraries provide a second view of compilation cost.
+Each bar is a complete library gate; the bars overlap and are **not additive**.
+
+```mermaid
+xychart-beta
+  title "R13 independent control-library wall seconds"
+  x-axis [Main, FF, FS, BV, Array, PB, ExhaustivePB]
+  y-axis "seconds" 0 --> 160
+  bar [150.76, 104.05, 106.78, 108.05, 75.83, 74.51, 73.21]
+```
+
+### Hotspots, improvements and remaining opportunities
+
+**Build orchestration:** the main control library spends **116.293 s** in
+C compilation, **28.604 s** in Cherry extraction and **3.944 s** in cached
+verification. Its total is **150.76 s**. The full replay's C compilation is
+**122.367 s**. These are currently larger costs than the new FP fixture's
+cached campaign check (**3.749 s**); increasing SMT limits is not a remedy.
+Future source/tool/flags/complete-cone-keyed extraction and object reuse could
+avoid repeated lowering of unchanged dependencies. No unsafe object or checked
+stamp reuse was introduced, and no new matched C-compiler speedup is claimed.
+The previously measured validation-only O1/TCO policy remains unchanged.
+
+This round implements the actionable warm-cache/preflight repair: require a
+nonempty known genuine cache, compare native proof bytes with Git before work,
+and copy actual checked inputs into isolated caches. The current campaign
+received **448 genuine physical copies**, not invented fresh proofs.
+The entire unchanged **245-source/eleven-root supplementary closure** was
+rediscovered and matched against its genuine R12 proof, including source/Git,
+checked, tool and resource identities. Its original **139.043 s** remains
+historical, not a current verification time. The unchanged **90-source
+producer proof / 113 hashes** is likewise exactly retained; **no producer
+regeneration** was needed. R12's **1823.962 s cold producer gate** is historical
+context, not a matched speedup or a claim that those sources were reproved now.
+
+**F* sources:** retain the measured 64-row dispatcher partitioning
+(matched R11 workload **357.406 -> 219.421 s**, **38.6% module improvement**),
+the scoped checker-test NBE proof and three search-proof helpers. Keep both
+existing binder engines and all 77 controls, the incoming bounded implementation,
+four array engines, three PB engines and sequence-boundary rules. No new proof
+weakening or unmeasured normalization change was adopted. The new FP primitive
+lemmas are small; the evidence does not justify another FP proof rewrite.
+
+**F* system:** dependency validation and repeated checker startup still cost
+**91.992 s** in the campaign despite genuine warm inputs; fixture scheduling
+costs **137.003 s**. Finer implementation/interface-aware checked dependency
+reuse and reusable verified extraction intermediates are opportunities for
+F*/Cherry, provided strict warning/resource/source/tool invariants survive.
+These are analysis, not implemented system changes or whole-build speedups.
+
+**Guarded failures and accounting:** an initial shell-quoted native clean guard
+stopped before fetching; literal WSL arguments then synchronized the clean tree.
+An initial post-build assertion incorrectly assumed unchanged solver source
+implied identical binary hashes. The actual build relinked all three binaries.
+Successful phase sidecars and the as-run script are preserved; finalization
+records actual hashes, repeats only tiny smokes and requires the separate fresh
+complete campaign. No native build was repeated or stale replay carried forward.
+
+**Previous publication, now fully accounted:** R12 arena `062a6a2f4` publisher
+`49494350489` succeeded: **201 s job**, **207 s created-to-updated workflow span**.
+Exact CoZ3 `4f137870cdc161d174e27c89ac51a11dd014a0cf` Pages `49494412803`
+succeeded with **102 s build / 74 s deploy / 4 s report**; overlapping jobs
+are not summed. All three live HTTP assets matched their Git blobs and SHA256s.
+R12 completed at **08:12:18.4626536 UTC**, **2996.379654 s** after its start.
+Current push/publication durations will be archived after exact live verification
+and carried into the next profile update, avoiding a publication-only commit loop.
+
 ## Twelfth full integration: 2026-12-15
 
 Validated native/replay source: `b10184884902f49ab8e2cc68be1d7ce53f6c4b06`.
