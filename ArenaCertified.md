@@ -53,6 +53,33 @@ See [ARENA_PROFILE.md](ARENA_PROFILE.md) for phase timings, confirmation
 measurements, charts, rejected experiments and remaining build/source/F*
 bottlenecks. Historical evidence and the explicit R12/R11 scope correction
 remain unchanged.
+**Floating-point arithmetic replay scope.** The `floating-point-special-arithmetic-10`
+milestone converts the actual native DAGs for **1000-1007, 1019 and 1022**:
+IEEE NaN/infinity/signed-zero constant cases, subtraction as addition of negation,
+and NaN FMA propagation. This is not a proof of finite numeral rounding or the
+entire named arithmetic rows. Authenticated plugin tags 922-929 carry exact
+rounding-mode/operand/result sorts, arities and parameter checks. Small proved
+helpers interpret primitive special-value arithmetic; unconstrained finite
+fallbacks overapproximate the unverified cases, rather than assuming rewrite
+conclusions. Endpoints remain closed, identically sorted, and jointly bounded
+to 256 nodes. All ten gains and twelve retained FP DAGs pass, with 124 controls
+and the complete 363-source production implementation closure. Current raw
+artifacts are hashed byte-exactly; the ten historical Linux DAGs/source/targets
+match after CRLF-to-LF comparison only. No producer coverage is added.
+
+## Arena1 retained post-FP-1 integration: 2026-12-15 (81a330c61)
+
+FP-1 is published as `975e958af`: bench publisher **49506029624**,
+exact-head Pages **49506097732**, CoZ3 `a7a83f4f2619d46955161d2755342e404a2dbf4d`;
+all three committed/live asset hashes are verified. The required pull retains
+all 1,145 incoming full-snapshot case dictionaries, all seven scoped receipts,
+both exact histories and twelve published FP partial producer cells. Counts
+remain **761 ACCEPT / 380 PARTIAL / 4 unsupported**. All three binder engines
+and 96 controls keep their distinct 19000/23000/25000 namespaces. Solver, proof,
+harness and generated-producer sources resolve byte-identically to published
+FP-1; the 120-file producer receipt is unchanged. This union is not a new
+replay, producer milestone or acceptance gain. Keep it local until the next
+validated milestone, and resume the acceptance track only after its audit.
 
 ## Thirteenth full four-branch integration: 2026-12-15
 
@@ -1354,13 +1381,6 @@ case records and external/Lean evidence remain unchanged at 720 ACCEPTs.
 This producer-only history frame preserves all 135 earlier frames.
 <!-- arena-boolean-b1:end -->
 
-
-
-
-
-
-
-
 **Floating-point structural replay scope.** The twelve-row
 `floating-point-structural-12` cohort uses authenticated native FP formats,
 special values, primitive operator declarations and the five rounding-mode
@@ -1375,6 +1395,43 @@ remain opaque. The 66 controls cover both rewrite directions, refusals,
 native-DAG root/link guards and exact budget boundaries. Native transport,
 extraction and compilation remain trust boundaries; this is neither a fresh
 satisfiability query nor a new certified producer.
+
+
+
+
+
+
+
+
+<!-- arena-fp-producer-fp1:start -->
+## FP-1: twelve guarded floating-point producer schemas
+
+Rows **1008-1017, 1021 and 1027** gain **partial** certified production,
+separate from their retained native proof-DAG ACCEPTs. All twelve exact report
+fixtures pass both the generated certified producer and the public arena;
+the archived pre-change binary lacks or declines all twelve producers.
+The private fixed-word checker authenticates source/target links, declaration
+families, sorts, arities, parameters, FP dimensions and rounding constants.
+IEEE primitive semantics prove special-value negation/absolute value,
+double negation/absolute idempotence, comparisons, NaN and strict-self
+ordering, classifiers, distinct signed-zero SMT equality, rounding equality,
+NaN min/max elimination and greater-than/greater-equal operand swapping.
+
+The signature is restricted to exponent widths 2-16 and significands 2-128.
+NaN, signed infinities and signed zeros are the supported concrete FP values;
+opaque well-sorted FP operands support only the checked structural cases.
+Finite numeral arithmetic, conversions, non-NaN min/max choices and all other
+unsupported signatures retain native fallback. Native candidates are accepted
+only after the generated classifier approves; refusal and exceptions roll back.
+The complete five-source implementation/test closure passes at fuel 2,
+ifuel 1 and rlimit 10, with zero-fuel proof composition. Real Custard extraction,
+byte-identical regeneration, all 120 provenance hashes, 23 generator controls
+and five affected native suites pass. Native controls include proofs on/off,
+26 direct/public applications, 12 refusals, cancellation rollback and malformed
+generated packets. All 1,145 measured case dictionaries, seven scoped receipts
+and external/Lean evidence remain unchanged at 761 ACCEPTs. This producer-only
+frame retains all 154 earlier frames and does not claim another Pulse campaign.
+<!-- arena-fp-producer-fp1:end -->
 
 ## Table of contents
 
@@ -1576,7 +1633,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 - `r0296`: N-ary OP_BSUB cannot be a well-sorted AST with the genuine fixed-binary, non-associative BV declaration. Plugin and AST constructors reject its arity, and the arena independently checks it. legacy-bv-local can test the reducer's argument-vector branch but cannot supply a well-sorted n-ary SUB source for the required extracted equality proof without a declaration/AST representation change.
 - `r0340`: N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.
 
-**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2306 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2325 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -1756,6 +1813,9 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arithmetic-int-power-expansion | 254 | 0 | 0 | 5 | 709 | 7 | 45 | 135 (+0/-0) | 255 (+1/-0) | 1 (+0/-0) | 107 (+0/-0) |
 | Four-branch integration 9e43f7a57 | 254 | 0 | 0 | 5 | 761 | 55 | 3 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 108 (+1/-0) |
 | Four-branch integration 8ddde9e9d | 254 | 0 | 0 | 5 | 764 | 3 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 108 (+0/-0) |
+| arena1-retained-union-fp12-062a6a2f4 | 254 | 0 | 0 | 5 | 761 | 14 | 0 | 135 (+0/-0) | 255 (+1/-0) | 1 (+0/-0) | 108 (+1/-0) |
+| floating-point-fp1-12 | 254 | 0 | 0 | 5 | 761 | 0 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 120 (+12/-0) |
+| arena1-retained-union-fp1-81a330c61 | 254 | 0 | 0 | 5 | 761 | 0 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 120 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -1921,6 +1981,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration 8ddde9e9d | 146 | 3 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** Fourteenth fixed-tip integration adds typed repeated-factor Int-power replay for exponents2..64 with exact factor identities, sorts and256-node endpoint budgets. All29 standalone controls25000-25202 are independently compiled and executed, including classifier refusals that correctly return0 rather than pretending to be pending-leaf rejection. Private producer opcode117 now matches native reflection; genuine full producer verification/regeneration covers90 sources and113 exact source/generated hashes. All20 generated C/header bytes are unchanged from the merged artifacts. Current production and arithmetic gates, all51 private fixtures and their complete366-source implementation closure pass. Shared arithmetic dispatch invalidates old supplementary reuse: the complete247-source/eleven-root current gate genuinely passed with source-validated warm inputs. Original proof revisions and any independently verified producer-proof-only source bridge remain explicit. Total62 roots, exact source/Git/checked/tool/resource identities, current native build, twelve arena suites, builder and checker-scope regressions, all public tactic fixtures and required CLI/SMT/Python smokes pass. Complete actual native-DAG/Pulse replay and all2857 independently compiled controls supply this frame; all2306 main control IDs remain registered once. Both original binder engines/all77 controls, incoming bounded binder fixture, all66 FP controls, four array engines, three PB engines, sequence boundaries and measured search/scoped-NBE/64-row-dispatch optimizations remain. All155 merged historical records and the explicit R12 correction of the old R11 narrative are preserved unchanged. No admissions, weakened contracts or provenance, raised limits, invented caches or producer-only Pulse gains. Isolating the SAME40 closed producer-test assertions into helpers of at most four retains every original proposition, local binding, wrapper and source fuel/ifuel/SMT option. Matched fresh whole-module proofs with the same89 genuine checked dependencies take411.537s versus213.679s (48.1% module reduction, not whole-build). Targeted declarations total210.580s versus73.645s. Full current90-source producer gate and genuine regeneration then reuse the independently freshly proved candidate as a source/tool-validated warm input. All20 generated C/header bytes remain identical; only genuine producer-test provenance changes. Neither rejected explicit-NBE experiment is adopted; no normalization or runtime policy changes. Validation-only C compilation uses O1 with explicit tail-call optimization; see ARENA_PROFILE.md for measured build/runtime tradeoffs.
+| arena1-retained-union-fp12-062a6a2f4 | 143 | 4 | 0 | 78 | 1 | 26 (+1/-0) | 0 (+0/-0) |
+| floating-point-fp1-12 | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-fp1-81a330c61 | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -1991,6 +2054,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`floating-point-structural-12`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T08:05:03.345025+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 **`arithmetic-int-power-expansion`**: 3 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T08:17:16.343225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`floating-point-special-arithmetic-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T09:46:20.401496+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
@@ -4833,26 +4898,26 @@ retained unchanged; no full-matrix improvement count is claimed.
 | Literal `fp.sqrt` with concrete rounding mode | ✓ | ✓ | — | — | PARTIAL 1; 0.132 | N/A | — | N/A | — | N/A | — |
 | Literal round-to-integral with concrete rounding mode | ✓ | ✓ | — | — | PARTIAL 1; 0.138 | N/A | — | N/A | — | N/A | — |
 | Literal `fp.rem` | ✓ | ✓ | — | — | PARTIAL 1; 0.132 | N/A | — | N/A | — | N/A | — |
-| Literal negation / absolute value | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | N/A | — |
-| `fp.neg(fp.neg(x)) = x` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
-| `fp.abs(fp.abs(x)) = fp.abs(x)` | — | ✓ | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
-| Literal IEEE comparisons, including `fp.eq` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.049 | N/A | — | N/A | — | N/A | — |
-| Strict/non-strict ordering with a NaN operand = false | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.068 | N/A | — | N/A | — | N/A | — |
-| `fp.eq(NaN,x) = false`, symbolic other operand | — | ✓ | — | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
-| `fp.lt(x,x) = fp.gt(x,x) = false`, symbolic `x` | — | ✓ | — | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
-| Literal isNaN/isInf/isZero/isNormal/isSubnormal/isNegative/isPositive | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.037 | N/A | — | N/A | — | N/A | — |
-| Literal SMT equality, distinguishing signed zeros and identifying NaNs | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
-| Equality of concrete rounding modes | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
+| Literal negation / absolute value | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | N/A | — |
+| `fp.neg(fp.neg(x)) = x` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
+| `fp.abs(fp.abs(x)) = fp.abs(x)` | — | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
+| Literal IEEE comparisons, including `fp.eq` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.049 | N/A | — | N/A | — | N/A | — |
+| Strict/non-strict ordering with a NaN operand = false | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.068 | N/A | — | N/A | — | N/A | — |
+| `fp.eq(NaN,x) = false`, symbolic other operand | — | ✓ | partial | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
+| `fp.lt(x,x) = fp.gt(x,x) = false`, symbolic `x` | — | ✓ | partial | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
+| Literal isNaN/isInf/isZero/isNormal/isSubnormal/isNegative/isPositive | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.037 | N/A | — | N/A | — | N/A | — |
+| Literal SMT equality, distinguishing signed zeros and identifying NaNs | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
+| Equality of concrete rounding modes | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
 | Canonical operand ordering for `fp.add` | ✓ | — | — | — | PARTIAL 1; 0.166 | N/A | — | N/A | — | N/A | — |
 | Symbolic `fp.sub(rm,x,y) = fp.add(rm,x,fp.neg(y))` | ✓ | ✓ | — | — | PARTIAL 1; 0.160 | N/A | — | N/A | — | N/A | — |
 | Literal `fp.min` / `fp.max` except opposite signed zeros | ✓ | ✓ | — | — | PARTIAL 3; 0.397 | N/A | — | N/A | — | N/A | — |
-| `fp.min/max(NaN,x) = x` and symmetric cases | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
+| `fp.min/max(NaN,x) = x` and symmetric cases | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
 | Zero-multiplicand FMA with NaN addend / NaN or infinite other factor = NaN | ✓ | — | — | — | PARTIAL 1; 0.149 | N/A | — | N/A | — | N/A | — |
 | Zero-multiplicand FMA with concrete finite other factor lowered to add | ✓ | — | — | — | PARTIAL 3; 0.465 | N/A | — | N/A | — | N/A | — |
 | Zero-multiplicand FMA with nonzero non-NaN literal addend lowered to a finiteness ITE | ✓ | — | — | — | PARTIAL 2; 0.535 | N/A | — | N/A | — | N/A | — |
 | General zero-multiplicand FMA lowered to signed-zero choice and add | ✓ | — | — | — | PARTIAL 2; 0.932 | N/A | — | N/A | — | N/A | — |
 | Strict comparison against infinities reduced to false / non-NaN disequality | ✓ | — | — | — | PARTIAL 1; 0.842 | N/A | — | N/A | — | N/A | — |
-| Symbolic `fp.gt/ge(x,y) = fp.lt/le(y,x)` | ✓ | — | — | ✓ | ACCEPT 0; 0.062 | N/A | — | N/A | — | N/A | — |
+| Symbolic `fp.gt/ge(x,y) = fp.lt/le(y,x)` | ✓ | — | partial | ✓ | ACCEPT 0; 0.062 | N/A | — | N/A | — | N/A | — |
 | `isNaN(to_fp(rm,real_or_int)) = false` | ✓ | — | — | — | PARTIAL 1; 0.234 | N/A | — | N/A | — | N/A | — |
 | `isInf(to_fp(rm,to_real(i)))` lowered to an integer overflow condition | ✓ | — | — | — | PARTIAL 1; 0.763 | N/A | — | N/A | — | N/A | — |
 | `isNormal(to_fp(rm,to_real(i)))` lowered to nonzero and no overflow | ✓ | — | — | — | PARTIAL 1; 1.165 | N/A | — | N/A | — | N/A | — |

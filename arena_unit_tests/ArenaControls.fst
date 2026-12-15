@@ -69,7 +69,8 @@ fn run (index:I.t)
   if (I.v index >= 24000 && I.v index < 24213) {
     ArenaFloatingPointTests.run index
   } else if ((I.v index >= 19000 && I.v index < 19212) ||
-             (I.v index >= 23000 && I.v index < 23019)) {
+             (I.v index >= 23000 && I.v index < 23019) ||
+             (I.v index >= 25000 && I.v index < 25019)) {
     ArenaBinderTests.run index
   } else if (I.v index >= 18000 && I.v index < 18212) {
     ArenaArrayFunctionTests.run index

@@ -7,6 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_bv_rewriter.h"
 #include "ast/arena/certified_seq_rewriter.h"
 #include "ast/arena/certified_finite_set_rewriter.h"
+#include "ast/arena/certified_fpa_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/array_decl_plugin.h"
@@ -311,6 +312,28 @@ struct exporter {
             if (floats.is_pzero(a)) return 903;
             if (floats.is_nzero(a)) return 904;
             return 0;
+        }
+        if (f->get_num_parameters() == 0) {
+            unsigned op = 0, arity = 3;
+            bool rounded = true;
+            switch (f->get_decl_kind()) {
+            case OP_FPA_ADD: op = 922; break;
+            case OP_FPA_SUB: op = 923; break;
+            case OP_FPA_MUL: op = 924; break;
+            case OP_FPA_DIV: op = 925; break;
+            case OP_FPA_FMA: op = 926; arity = 4; break;
+            case OP_FPA_SQRT: op = 927; arity = 2; break;
+            case OP_FPA_ROUND_TO_INTEGRAL: op = 928; arity = 2; break;
+            case OP_FPA_REM: op = 929; arity = 2; rounded = false; break;
+            default: break;
+            }
+            if (op) {
+                if (count != arity || !floats.is_float(f->get_range()) ||
+                    (rounded && !floats.is_rm(a->get_arg(0)))) return 0;
+                for (unsigned i = rounded ? 1 : 0; i < count; ++i)
+                    if (a->get_arg(i)->get_sort() != f->get_range()) return 0;
+                return op;
+            }
         }
         if (f->get_num_parameters() != 0 || !floats.is_float(a->get_arg(0)))
             return 0;
@@ -1246,6 +1269,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 arena::certified_bv_rewriter bitvectors(builder, params);
                 arena::certified_seq_rewriter sequences(builder, params);
                 arena::certified_finite_set_rewriter finite_sets(builder, params);
+                arena::certified_fpa_rewriter floating_point(builder, params);
                 auto id = bridge.import_expr(source);
                 auto family = to_app(source)->get_family_id();
                 arena::certified_rewriter_plugin* plugin = nullptr;
@@ -1256,10 +1280,14 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 bool finite_set_equality = m.is_eq(source) &&
                     finite_set_util(m).is_finite_set(to_app(source)->get_arg(0)->get_sort());
                 if (family == finite_sets.get_family_id() || finite_set_equality) plugin = &finite_sets;
+                bool floating_point_equality = m.is_eq(source) &&
+                    (fpa_util(m).is_float(to_app(source)->get_arg(0)->get_sort()) ||
+                     fpa_util(m).is_rm(to_app(source)->get_arg(0)->get_sort()));
+                if (family == floating_point.get_family_id() || floating_point_equality) plugin = &floating_point;
                 if (!plugin) throw std::runtime_error("no certified producer for fixture family");
                 arena::node_id target;
                 symbol label;
-                auto status = finite_set_equality ?
+                auto status = finite_set_equality || floating_point_equality ?
                     plugin->reduce_eq(a.arg(id, 0), a.arg(id, 1), target, label) :
                     plugin->reduce(id, target, label);
                 if (status == BR_FAILED) throw std::runtime_error("certified producer declined fixture");

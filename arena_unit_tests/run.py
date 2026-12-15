@@ -1030,13 +1030,21 @@ DATATYPE_CONTROLS = {
     15202: ("datatype_shared_pending_occurrences", 2),
 }
 add_controls(DATATYPE_CONTROLS)
-NATIVE_BINDER_CONTROLS = {
+BOUNDED_BINDER_CONTROLS = {
     **{23000 + i: (f"binder_accept_{i}", 0) for i in range(7)},
     **{23007 + i: (f"binder_reject_{i}", 1) for i in range(8)},
     23015: ("binder_wrong_advertised_root", 4294967295),
     23016: ("binder_symmetric_distribution", 0),
     23017: ("binder_wrong_quantifier", 1),
     23018: ("binder_unsupported_lambda", 1),
+}
+NATIVE_BINDER_CONTROLS = {
+    **{25000 + i: (f"native_binder_accept_{i}", 0) for i in range(7)},
+    **{25007 + i: (f"native_binder_reject_{i}", 1) for i in range(8)},
+    25015: ("native_binder_wrong_advertised_root", 4294967295),
+    25016: ("native_binder_symmetric_distribution", 0),
+    25017: ("native_binder_wrong_quantifier", 1),
+    25018: ("native_binder_unsupported_lambda", 1),
 }
 ARRAY_FUNCTION_CONTROLS = {
     **{18000 + i: (f"array_function_accept_{i}", 0) for i in range(24)},
@@ -1049,6 +1057,7 @@ ARRAY_FUNCTION_CONTROLS = {
 }
 add_controls(ARRAY_FUNCTION_CONTROLS)
 BINDER_CONTROLS = {
+    **BOUNDED_BINDER_CONTROLS,
     **{19000 + i: (f"binder_accept_{i}", 0) for i in range(32)},
     **{19100 + i: (f"binder_reject_{i}", 1) for i in range(21)},
     19200: ("binder_wrong_advertised_root", 4294967295),
@@ -1068,6 +1077,14 @@ FLOATING_POINT_CONTROLS = {
     24210: ("floating_point_endpoint_within_budget", 0),
     24211: ("floating_point_endpoint_over_budget", 1),
     24212: ("floating_point_open_endpoint", 1),
+    24203: ("floating_point_arithmetic_endpoint_within_budget", 0),
+    24204: ("floating_point_arithmetic_endpoint_over_budget", 1),
+    24205: ("floating_point_arithmetic_changed_rounding_mode", 1),
+    **{24044 + i: (f"floating_point_arithmetic_accept_{i}", 0) for i in range(36)},
+    **{24080 + i: (f"floating_point_arithmetic_reject_{i}", 1) for i in range(16)},
+    24096: ("floating_point_arithmetic_wrong_advertised_root", 4294967295),
+    24097: ("floating_point_arithmetic_disconnected_transitivity", 4294967295),
+    24098: ("floating_point_arithmetic_shared_pending_occurrences", 2),
 }
 add_controls(FLOATING_POINT_CONTROLS)
 ARITHMETIC_POWER_CONTROLS = {
@@ -1081,10 +1098,9 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
-                   "datatype": range(1113, 1124),
+                   "datatype": range(1113, 1124), "binder": range(1133, 1146),
                    "floating-point": range(1000, 1044),
-                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
-                   "binder": {1133, 1134, *range(1137, 1146)}}
+                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1420,9 +1436,10 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "glue/proof/Z3.Proof.BinderGuard.fst",
-            "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
+            "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",

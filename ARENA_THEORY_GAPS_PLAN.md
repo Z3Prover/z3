@@ -1,6 +1,6 @@
 # Closing the remaining arena theory gaps
 
-The source-stream instructions below are retained historical branch context, not instructions to change this arena checkout, its eight-worker ceiling or its one-minute integration schedule.
+The source-stream instructions below are retained historical branch context, not instructions to change this arena1 checkout, its eight-worker ceiling or its two-minute idle schedule.
 
 Baseline: `fc383e092` on `arena`. Follow `.github/copilot-instructions.md`.
 This plan excludes arithmetic, bit-vector, and sequence/regex rewrite rules.
@@ -38,7 +38,56 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
 ## Retained arena1 milestone context
 
-The next arena1 acceptance milestone validates **twelve** structural FP rows:
+The next acceptance milestone validates ten genuine native-DAG gains at
+**1000-1007, 1019 and 1022**: special-value FP arithmetic, definitional
+subtraction and NaN FMA propagation. This does not claim finite rounding or
+whole-row producer support. The complete 363-source production closure, 22
+actual FP DAGs, all 124 scoped controls and 21 focused Python tests pass.
+Small proof helpers each verify in at most 0.227s; closure orchestration and
+C compilation dominate. The gain-only receipt links the unchanged broader
+library and independently replays all gains/controls. The mixed snapshot is
+**771 ACCEPT / 370 PARTIAL / 4 unsupported**, eight scoped receipts and 158
+frames, preserving all other measured evidence and exact 120-file producer
+provenance. Publish only to `arena1`, verify exact bench/CoZ3/Pages/assets, then
+pull `arena` locally before flipping to rewrite. Do not count the retained
+twelve structural FP ACCEPTs or any incoming gains again.
+
+FP-1 is published as `975e958af`: bench publisher **49506029624**, exact-head
+Pages **49506097732**, CoZ3 `a7a83f4f2619d46955161d2755342e404a2dbf4d`;
+all three committed/live asset hashes are verified. The required local pull
+of `81a330c61` retains all 1,145 incoming case dictionaries, seven scoped
+receipts, both exact histories (156 inherited frames plus one union), twelve
+published FP producer cells, all three binder engines and 96 controls.
+Solver, proof, harness and generated sources are byte-identical to published
+FP-1; do not rebuild or rerun unchanged native/proof campaigns for this union.
+The affected 35 harness/history tests pass. Keep the integration local until
+the next validated milestone; after its retention audit and local merge commit,
+the next scheduled track is **acceptance**, not another FP producer batch.
+
+FP-1 is validated on local merge `80c162017`: twelve genuinely new partial
+certified producers at **1008-1017, 1021 and 1027**, not another count of their
+existing Pulse ACCEPTs. All twelve exact fixtures pass the real generated
+producer and public arena; the archived baseline lacks/declines every producer.
+The complete five-source proof/test closure, byte-identical Custard regeneration,
+120-file provenance gate, 23 generator tests and five affected native suites
+pass. Guards restrict formats and special-value/structural signatures; finite
+arithmetic/conversions and unsupported min/max retain fallback. The mixed replay
+snapshot remains **761 ACCEPT / 380 PARTIAL / 4 unsupported**, with seven scoped
+receipts; the producer-only frame preserves all 154 earlier frames. Its
+publication and post-push integration are recorded above.
+
+FP acceptance is published as `50ae597a7`: publisher **49494876937**, exact-head
+Pages **49494960107**, CoZ3 `bc72faedc27fa7f8cb186fc5bc4d9ddd24e71187`,
+and all three committed/live asset hashes are verified. The required pull at
+`062a6a2f4` retains **761 ACCEPT / 380 PARTIAL / 4 unsupported**, seven scoped
+receipts, 154 retained/union frames and the exact incoming 113-file producer
+receipt. Fresh preservation passes all twelve FP and thirteen binder DAGs,
+66/96 controls and the complete 361-source production closure. Four affected
+native suites, 35 focused harness tests, fourteen incoming native fixtures and
+eighteen retained Boolean producer fixtures pass. That earlier integration was
+retained locally until FP-1. Do not recount incoming or retained gains.
+
+The published arena1 acceptance milestone validates **twelve** structural FP rows:
 **1008-1017, 1021 and 1027**, previously valid native PASS / measured PARTIAL.
 The actual unchanged native DAGs now replay as **ACCEPT 0**, with 66 scoped
 controls and the complete 353-source production implementation closure passing.
@@ -49,9 +98,8 @@ values, signed-zero distinctions, classification, strict comparison and
 rounding constants use concrete primitive semantics and small proved helpers.
 Finite numeral arithmetic, conversions, broader FP arithmetic, non-NaN min/max
 choices and unsupported signatures remain pending. No new arithmetic, BV or
-sequence rewrite rules are introduced. Publish this validated milestone only
-to `arena1`, immediately verify bench/CoZ3 publication, then pull `arena`
-locally before advancing back to the rewrite track.
+sequence rewrite rules are introduced. Publication and post-push integration
+receipts are summarized above; keep that integration local until the next milestone.
 
 This checkout remains on `arena1`. Push only `origin/arena1`, publish with
 `arena_ref=arena1` and `refresh_nfv=false`, then integrate `origin arena`
