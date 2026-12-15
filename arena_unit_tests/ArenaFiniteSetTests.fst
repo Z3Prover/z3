@@ -121,6 +121,20 @@ let v = Var 0 int_sort
 let v1 = Var 1 int_sort
 let greater = App (E.decl 30 ">" [int_sort; int_sort] bool_sort) [v; x]
 let normalized_greater = R.mk_not_expr (E.le v x)
+let difference (coefficient:int) (bound:expr) =
+  let product = App (E.decl 17 "*" [int_sort; int_sort] int_sort) [E.number coefficient; bound] in
+  App (E.decl 2 "+" [int_sort; int_sort] int_sort) [v; product]
+let normalized_guard (coefficient threshold:int) (bound:expr) =
+  App (E.decl 29 ">=" [int_sort; int_sort] bool_sort) [difference coefficient bound; E.number threshold]
+let canonical_guard = normalized_guard (-1) 1 x
+let unbound_guard = App (E.decl 30 ">" [int_sort; int_sort] bool_sort) [v1; x]
+let scoped_guard_refusals () : Lemma
+  (not (Z3.Proof.BinderGuard.check [] greater canonical_guard) /\
+   not (Z3.Proof.BinderGuard.check [SortApp RealSymbol []] greater canonical_guard) /\
+   not (Z3.Proof.BinderGuard.check [int_sort] unbound_guard canonical_guard)) =
+  assert_norm (not (Z3.Proof.BinderGuard.check [] greater canonical_guard));
+  assert_norm (not (Z3.Proof.BinderGuard.check [SortApp RealSymbol []] greater canonical_guard));
+  assert_norm (not (Z3.Proof.BinderGuard.check [int_sort] unbound_guard canonical_guard))
 let point_body = conjoin (E.le x v) (E.le v x)
 let box = SortApp (DatatypeSymbol 901) [SortApp (ExtensionSymbol 600 0) [int_sort]]
 let box_set = SortApp FiniteSetSymbol [box]
@@ -205,6 +219,36 @@ fn equality_run (index:I.t)
   ensures emp
 {
   match I.v index {
+    7050 -> {
+      let target = normalized_guard (-1) 1 x;
+      ArenaReplay.check (QuantIntro Lambda_k [int_sort] (Rewrite greater target))
+        (lambda int_sort greater) (lambda int_sort target)
+    }
+    7051 -> {
+      let target = normalized_guard (-1) 0 x;
+      ArenaReplay.check (QuantIntro Lambda_k [int_sort] (Rewrite greater target))
+        (lambda int_sort greater) (lambda int_sort target)
+    }
+    7052 -> {
+      let target = normalized_guard (-1) 2 x;
+      ArenaReplay.check (QuantIntro Lambda_k [int_sort] (Rewrite greater target))
+        (lambda int_sort greater) (lambda int_sort target)
+    }
+    7053 -> {
+      let target = normalized_guard (-2) 1 x;
+      ArenaReplay.check (QuantIntro Lambda_k [int_sort] (Rewrite greater target))
+        (lambda int_sort greater) (lambda int_sort target)
+    }
+    7054 -> {
+      let target = normalized_guard (-1) 1 y;
+      ArenaReplay.check (QuantIntro Lambda_k [int_sort] (Rewrite greater target))
+        (lambda int_sort greater) (lambda int_sort target)
+    }
+    7055 -> {
+      let target = normalized_guard (-1) 1 x;
+      ArenaReplay.check (QuantIntro Lambda_k [int_sort] (Rewrite target greater))
+        (lambda int_sort target) (lambda int_sort greater)
+    }
     7040 -> {
       let left, right = equality_fixture 7025;
       ArenaReplay.check (Rewrite left right) left R.true_expr
@@ -275,7 +319,7 @@ fn run (index:I.t)
       ArenaReplay.check (Trans q (Sym q)) (size range) (size range)
     }
     _ -> {
-      if (I.v index >= 7020 && I.v index <= 7049) { equality_run index }
+      if (I.v index >= 7020 && I.v index <= 7055) { equality_run index }
       else { 4294967295ul }
     }
   }

@@ -398,10 +398,12 @@ let focused_arithmetic_rewrite_checked () : Lemma (
    | Some (_, pending) -> pending == 0 | None -> false) /\
   (match K.check_node_cached schema [] focused_distribution_wrong with
    | Some (_, pending) -> pending > 0 | None -> false)) =
-  assert_norm (match K.check_node_cached schema [] focused_distribution_node with
-               | Some (_, pending) -> pending == 0 | None -> false);
-  assert_norm (match K.check_node_cached schema [] focused_distribution_wrong with
-               | Some (_, pending) -> pending > 0 | None -> false)
+  assert (match K.check_node_cached schema [] focused_distribution_node with
+               | Some (_, pending) -> pending == 0 | None -> false) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (match K.check_node_cached schema [] focused_distribution_wrong with
+               | Some (_, pending) -> pending > 0 | None -> false) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let integer_semantics_is_not_the_carrier_representation ()
   : Lemma (T.evaluate schema booleans shifted_integers

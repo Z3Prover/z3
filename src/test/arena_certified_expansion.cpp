@@ -123,13 +123,96 @@ void tst_arena_certified_expansion() {
         check(basic, m.mk_ite(p, q, q), q);
         check(basic, m.mk_and(p, q), nullptr);
         check(basic, m.mk_or(p, q), nullptr);
-        check(basic, m.mk_xor(p, t), nullptr);
-        check(basic, m.mk_implies(p, q), nullptr);
-        check(basic, m.mk_ite(p, t, q), nullptr);
+        expr_ref not_p(m.mk_not(p), m), not_q(m.mk_not(q), m);
+        expr_ref pq(m.mk_and(p, q), m), p_or_q(m.mk_or(p, q), m);
+        expr_ref implication(m.mk_or(not_p, q), m);
+        check(basic, m.mk_xor(p, t), not_p);
+        check(basic, m.mk_implies(p, q), implication);
+        check(basic, m.mk_ite(p, t, q), p_or_q);
         expr* conjuncts[] = {p, t, q};
-        check(basic, m.mk_and(conjuncts), nullptr);
+        check(basic, m.mk_and(conjuncts), pq);
+
+        params_ref boolean_params;
+        auto boolean_check = [&](expr* source, expr* expected) {
+            expr_ref before(source, m), after(expected, m), actual(m);
+            check(basic, before, after);
+            arena::arena_rewriter rw(m, boolean_params);
+            proof_ref proof(m);
+            rw(before, actual, proof);
+            if (proofs) ENSURE(m.get_fact(proof) == m.mk_eq(before, actual));
+            th_rewriter canonical(m);
+            canonical(actual);
+            canonical(after);
+            ENSURE(actual == after);
+        };
+        expr_ref r(m.mk_const(symbol("expansion_r"), m.mk_bool_sort()), m);
+        expr* duplicates[] = {p, t, q, p};
+        boolean_check(m.mk_and(duplicates), pq);
+        expr* complement[] = {p, q, not_p};
+        boolean_check(m.mk_and(complement), f);
+        expr_ref qr(m.mk_and(q, r), m);
+        expr* flattened[] = {p, q, r};
+        boolean_check(m.mk_and(p, qr), m.mk_and(flattened));
+        {
+            params_ref nested_params;
+            nested_params.set_bool("flat", false);
+            arena::arena_rewriter options(m, nested_params);
+            expr_ref nested(m.mk_and(p, qr), m), actual(m);
+            options.set_flat_and_or(false);
+            options(nested, actual);
+            ENSURE(actual == nested);
+            options.set_flat_and_or(true);
+            options(nested, actual);
+            expr_ref flat(m.mk_and(flattened), m);
+            ENSURE(actual == flat);
+        }
+        boolean_check(m.mk_and(p, p_or_q), p);
+        expr_ref not_pq(m.mk_not(pq), m);
+        expr* whole_complement[] = {p, q, not_pq};
+        boolean_check(m.mk_and(whole_complement), f);
+        expr_ref iff(m.mk_eq(p, q), m), not_iff(m.mk_not(iff), m);
+        boolean_check(m.mk_xor(p, q), not_iff);
+        boolean_check(m.mk_ite(p, t, f), p);
+        boolean_check(m.mk_ite(p, p, q), p_or_q);
+        boolean_check(m.mk_eq(p, t), p);
+        boolean_check(m.mk_eq(not_p, not_q), iff);
+        expr_ref qr_ite(m.mk_ite(p, q, r), m), swapped_ite(m.mk_ite(p, r, q), m);
+        boolean_check(m.mk_ite(not_p, q, r), swapped_ite);
+        boolean_check(m.mk_ite(p, qr_ite, r), qr_ite);
+
+        boolean_params.set_bool("sort_disjunctions", true);
+        basic.updt_params(boolean_params);
+        boolean_check(m.mk_or(q, p), p_or_q);
+        boolean_params.set_bool("sort_disjunctions", false);
+        boolean_params.set_bool("elim_and", true);
+        basic.updt_params(boolean_params);
+        expr_ref negative_or(m.mk_or(not_p, not_q), m), de_morgan(m.mk_not(negative_or), m);
+        boolean_check(pq, de_morgan);
+        expr_ref negated_junction(m.mk_and(not_p, not_q), m), not_or(m.mk_not(p_or_q), m);
+        boolean_check(negated_junction, not_or);
+        boolean_params.set_bool("elim_and", false);
+        basic.updt_params(boolean_params);
+        check(basic, pq, nullptr);
+        boolean_params.set_bool("elim_ite", true);
+        basic.updt_params(boolean_params);
+        expr_ref not_p_and_r(m.mk_and(not_p, r), m);
+        expr_ref expanded_ite(m.mk_or(pq, not_p_and_r), m);
+        boolean_check(qr_ite, expanded_ite);
+        expr_ref complemented_ite(m.mk_ite(p, not_q, q), m);
+        expr_ref complemented_iff(m.mk_eq(p, not_q), m);
+        boolean_check(complemented_ite, complemented_iff);
+        basic.updt_params(params);
+
+        expr_ref fourth(m.mk_const(symbol("expansion_fourth"), m.mk_bool_sort()), m);
+        expr* too_many[] = {p, t, q, r, fourth};
+        check(basic, m.mk_and(too_many), nullptr);
+        expr_ref deep(p, m);
+        for (unsigned i = 0; i < 13; ++i) deep = m.mk_not(deep);
+        check(basic, m.mk_implies(deep, q), nullptr);
 
         arith_util arith(m);
+        expr_ref integer_atom(m.mk_const(symbol("boolean_integer_refusal"), arith.mk_int()), m);
+        check(basic, m.mk_eq(integer_atom, integer_atom), nullptr);
         for (bool integer : {true, false}) {
             auto* s = integer ? arith.mk_int() : arith.mk_real();
             expr_ref x(m.mk_const(symbol("expansion_x"), s), m);
@@ -250,6 +333,22 @@ void tst_arena_certified_expansion() {
             expr_ref y(m.mk_const(symbol("certified_seq_y"), s), m);
             expr_ref empty(seq.str.mk_empty(s), m);
             expr_ref zero(arith.mk_int(0), m), one(arith.mk_int(1), m);
+            if (s == seq.str.mk_string_sort()) {
+                expr_ref literal_empty(seq.str.mk_string(""), m);
+                check(sequences, seq.str.mk_lex_lt(x, x), f);
+                check(sequences, seq.str.mk_lex_le(x, x), t);
+                check(sequences, seq.str.mk_lex_lt(x, empty), f);
+                check(sequences, seq.str.mk_lex_lt(x, literal_empty), f);
+                check(sequences, seq.str.mk_lex_lt(empty, empty), f);
+                check(sequences, seq.str.mk_lex_le(empty, empty), t);
+                check(sequences, seq.str.mk_lex_lt(x, y), nullptr);
+                check(sequences, seq.str.mk_lex_le(x, y), nullptr);
+                check(sequences, seq.str.mk_lex_lt(empty, x), nullptr);
+                check(sequences, seq.str.mk_lex_le(x, empty), nullptr);
+                sort* domain[] = {s, s};
+                func_decl_ref namesake(m.mk_func_decl(symbol("str.<"), 2, domain, m.mk_bool_sort()), m);
+                check(sequences, m.mk_app(namesake.get(), x.get(), x.get()), nullptr);
+            }
             expr* unary[] = {x};
             check(sequences, m.mk_app(seq.get_family_id(), OP_SEQ_CONCAT, 1, unary), x);
             check(sequences, seq.str.mk_concat(empty, x), x);

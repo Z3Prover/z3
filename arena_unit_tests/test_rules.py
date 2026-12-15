@@ -148,6 +148,20 @@ class VerificationMirror(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "escapes its directory"):
             run.mirror_verification_sources(self.source, self.mirror, {"../outside.fst": "unused"})
 
+    def test_dependency_discovery_snapshot_refreshes_registered_sources(self):
+        helper = SimpleNamespace(source_directories=lambda source: [source / "theory"])
+        (self.source / "theory" / "notes.txt").write_bytes(b"not a proof source")
+        with patch.dict(sys.modules, {"checker_scope": helper}):
+            run.stage_checker_sources(self.source, self.mirror)
+            self.assertEqual((self.mirror / "theory" / "Proof.fst").read_bytes(), self.path.read_bytes())
+            self.assertFalse((self.mirror / "theory" / "notes.txt").exists())
+            self.path.write_bytes(b"module Proof\nlet changed = true\n")
+            run.stage_checker_sources(self.source, self.mirror)
+            self.assertEqual((self.mirror / "theory" / "Proof.fst").read_bytes(), self.path.read_bytes())
+            self.path.unlink()
+            run.stage_checker_sources(self.source, self.mirror)
+            self.assertFalse((self.mirror / "theory" / "Proof.fst").exists())
+
 
 class ControlRegistration(unittest.TestCase):
     def test_overlapping_groups_are_rejected_without_losing_controls(self):
@@ -307,6 +321,10 @@ class DatatypeScopedAcceptance(ScopedAcceptance):
 class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
     row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
 
+class BinderScopedAcceptance(ScopedAcceptance):
+    family = "binder"
+    row_numbers = {1133, 1134, *range(1138, 1146)}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"
@@ -327,6 +345,11 @@ class ArrayBooleanScopedAcceptance(ScopedAcceptance):
 class ArrayFunctionScopedAcceptance(ScopedAcceptance):
     family = "array-function"
     row_numbers = {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}
+
+
+class BinderScopedAcceptance(ScopedAcceptance):
+    family = "binder"
+    row_numbers = {1133, 1134, *range(1137, 1146)}
 
 
 class CertificationProgress(unittest.TestCase):
@@ -658,7 +681,10 @@ def control_test(index, expected):
 for _row in ROWS:
     setattr(RewriteRules, f"test_r{_row['row']:04}", rule_test(_row))
 for _index, (_name, _expected) in run.CONTROLS.items():
-    setattr(RewriteRules, "test_control_" + _name, control_test(_index, _expected))
+    _method = "test_control_" + _name
+    if hasattr(RewriteRules, _method):
+        _method += f"_{_index}"
+    setattr(RewriteRules, _method, control_test(_index, _expected))
 
 
 if __name__ == "__main__":
