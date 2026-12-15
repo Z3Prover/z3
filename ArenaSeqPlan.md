@@ -26,6 +26,7 @@ discharge a checker leaf.
 | Seq-20: regex reversal and required constructor expansions | 11 | Use primitive reversed-word language membership and Lean `Regex.L`/EBA singleton classes. Target r0901, r0905, r0920-r0921, r0923-r0927 and r0929-r0930, including native plus/option expansion leaves. Add guarded double-reverse and empty/full reverse producers; retain fallback for loops, literal reversal and unsupported nested normalization. | Complete: 191/418 ACCEPT; three reversal producer schemas; full matching replay and 3,632 artifact/runtime tests pass |
 | Seq-21: bounded regex loops, powers and reversal normalization | 10 | Use primitive finite repetition and Lean `Regex.loopL`/`powL`. Target r0906-r0910, r0913-r0914, r0916, r0922 and r0928. Prove nested exact repetition by power composition, authenticate loop parameters and numeral-bound forms, and certify inverted/zero/one/empty-body bounded loops. Retain fallback for negative expression bounds and unsupported nested unbounded loops. | Complete: 201/418 ACCEPT; four bounded-loop producer schemas, three full and one partial new producer rows; full matching replay and 3,841 artifact/runtime tests pass |
 | Seq-22: regex closure absorption and conditionals | 10 | Target r0888-r0891, r0893-r0897 and r0900 using primitive star/plus repetition, union membership and conditional selection. Prove star-union-plus absorption and star of a universal-prefix language; independently reflect the exact native leaves. Certify star(allchar) and nested-plus producers with strict packet guards. Keep n-ary normalization r0892 outside this batch. | Complete: 211/418 ACCEPT (past 50%); two closure producer schemas; full matching replay and 3,930 artifact/runtime tests pass |
+| Seq-23: primitive membership and Boolean composition | 10 | Target r0936-r0938, r0957 and r0960-r0965 from primitive language membership, singleton equality, zero repetitions and Boolean operations. Authenticate the native membership declaration, including element sorts; reflect actual unary-wrapper leaves rather than changing fixtures. Add certified empty-subject star/option membership producers. Preserve incoming r0986, r0990-r0993 and r0995-r0999 separately from owned gains. | Complete: 231/418 ACCEPT, including ten inherited character gains; two producer schemas and one full producer row; matching strict replay passes |
 
 The mandatory post-Seq-21 merge of arena `24ced64a4` into published
 `36b47844d` retains **201/418 Strings ACCEPTs** and **815 total ACCEPTs**.
@@ -845,6 +846,48 @@ The **119 producer / 65 replay / 369 dependency** hashes match staged and
 worktree bytes. All **81 focused reporting/provenance checks** pass with four
 optional skips. Both-parent preservation, SVG/XML, the **161-frame GIF**,
 actual inline HTML JavaScript and pinned SMT/Python-DLL/help smokes pass.
+
+### Seq-23 evidence
+
+The combined `6219b98a1` / arena `917db5278` source set plus this milestone
+passes full matching replay: **855 ACCEPT / 286 PARTIAL / four unsupported**.
+Exactly ten owned rows newly ACCEPT against both the last published sequence
+baseline and the incoming parent: **r0936-r0938, r0957 and r0960-r0965**.
+Ten incoming character gains, **r0986, r0990-r0993 and r0995-r0999**, are
+preserved but excluded from that milestone count. Strings coverage is
+**231/418**, with no parent ACCEPT lost or pending count increased.
+
+The checker follows primitive membership and Boolean language meanings in
+Lean `Regex.L`, with zero repetitions justified directly rather than assumed
+nullable answers. Native transport tag 442 authenticates genuine membership;
+same-name uninterpreted functions remain opaque. Exact source/target
+declarations, sorts, parameters, roots, 512-node budgets and closed scopes
+remain checked. Actual unary-wrapper proof leaves are handled without
+changing source/expected formulas or normalization options.
+
+The typed theorem uses an external primitive Boolean interpretation and
+explicit agreement with typed evaluation on closed Boolean expressions.
+It does not impose primitive semantics on the evaluator's open-term default:
+the initial campaign was superseded before counting results when that
+vacuous-precondition risk was found. The corrected complete 24-source closure
+passes; the earlier combined 63-source checker/producer/control closure also
+passes. All **1,006 tracked F* proof/interface/fixture files** match staged
+bytes after correction; the complete production/producer closure has
+**469 files**.
+
+Default-budget producer generation verifies **113 sources**, with
+**142 producer hashes**. Empty-subject star and option add two schemas
+(**101 -> 103**) and the full r0957 producer row (**52 -> 53 full**,
+**28 partial unchanged**). Four affected native suites pass, including
+**570 sequence/regex applications and 314 fallback controls**. Fresh complete
+native extraction, **402 production dependencies**, **60 fixture modules**
+and **2,750 compiled controls** pass. Only generated sequence C changes;
+all other kernels remain matched to a validated parent.
+
+The refreshed visualization preserves all **189 frozen parent histories**,
+separates ten owned ACCEPTs from ten inherited character gains, and visibly
+records the two producer schemas. Publication remains arena4-only; its assets
+are not a claim of deployment by the arena-pinned Pages workflow.
 
 ## Remaining dependency-ordered backlog
 

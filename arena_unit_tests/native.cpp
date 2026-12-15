@@ -500,8 +500,29 @@ struct exporter {
             params.push_back(std::to_string(character));
             return 423;
         }
-        if (d->get_family_id() == seq.get_char_family_id() && k == OP_CHAR_TO_INT)
-            return d->get_num_parameters() == 0 ? 434 : 0;
+        if (d->get_family_id() == seq.get_char_family_id()) {
+            if (d->get_num_parameters() || d->get_arity() != a->get_num_args()) return 0;
+            for (unsigned i = 0; i < a->get_num_args(); ++i)
+                if (d->get_domain(i) != a->get_arg(i)->get_sort()) return 0;
+            if (k == OP_CHAR_TO_INT)
+                return a->get_num_args() == 1 && seq.is_char(a->get_arg(0)) &&
+                    arith.is_int(a->get_sort()) ? 434 : 0;
+            if (seq.max_char() != 196607) return 0;
+            if (k == OP_CHAR_LE)
+                return a->get_num_args() == 2 && seq.is_char(a->get_arg(0)) &&
+                    seq.is_char(a->get_arg(1)) && m.is_bool(a) ? 980 : 0;
+            if (a->get_num_args() != 1) return 0;
+            auto* x = a->get_arg(0);
+            if (k == OP_CHAR_TO_BV)
+                return seq.is_char(x) && bv.is_bv_sort(a->get_sort()) &&
+                    bv.get_bv_size(a->get_sort()) == 18 ? 981 : 0;
+            if (k == OP_CHAR_FROM_BV)
+                return bv.is_bv_sort(x->get_sort()) && bv.get_bv_size(x->get_sort()) == 18 &&
+                    seq.is_char(a) ? 982 : 0;
+            if (k == OP_CHAR_IS_DIGIT)
+                return seq.is_char(x) && m.is_bool(a) ? 983 : 0;
+            return 0;
+        }
         if (d->get_family_id() == m.get_basic_family_id()) {
             switch (k) {
             case OP_NOT: return 1; case OP_EQ: return 7; case OP_TRUE: return 8;
@@ -763,6 +784,7 @@ struct exporter {
             case OP_RE_FULL_CHAR_SET: return 439;
             case OP_RE_LOOP: return 440;
             case OP_RE_POWER: return 441;
+            case OP_SEQ_IN_RE: return 442;
             case OP_SEQ_TO_RE: return 401;
             case OP_RE_EMPTY_SET: return 402;
             case OP_RE_FULL_SEQ_SET: return 403;
@@ -1381,6 +1403,31 @@ void test_finite_domain_transport() {
         throw std::runtime_error("uninterpreted finite-domain lookalike acquired a builtin tag");
 }
 
+void test_regex_membership_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    seq_util seq(m);
+    arith_util arith(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (sort* s : {seq.str.mk_string_sort(), seq.str.mk_seq(arith.mk_int())}) {
+        sort* re = seq.re.mk_re(s);
+        expr_ref x(m.mk_const(symbol("membership-word"), s), m);
+        expr_ref r(m.mk_const(symbol("membership-language"), re), m);
+        expr_ref membership(seq.re.mk_in_re(x, r), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(membership), parameters) != 442 || !parameters.empty())
+            throw std::runtime_error("incorrect regex membership transport");
+        sort* domain[] = {s, re};
+        func_decl_ref named(m.mk_func_decl(symbol("str.in_re"), 2, domain, m.mk_bool_sort()), m);
+        expr* args[] = {x.get(), r.get()};
+        expr_ref lookalike(m.mk_app(named.get(), 2u, args), m);
+        parameters.clear();
+        if (e.tag(to_app(lookalike), parameters) != 0)
+            throw std::runtime_error("uninterpreted membership namesake acquired a builtin tag");
+    }
+}
+
 void test_bit_predicate_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -1402,6 +1449,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     if (i + 2 >= argc) throw std::runtime_error("arena_unit_tests needs cases.tsv and output-directory");
     test_rotation_parameters();
     test_bit_predicate_parameters();
+    test_regex_membership_transport();
     test_arithmetic_cast_transport();
     test_floating_point_transport();
     test_finite_field_transport();
