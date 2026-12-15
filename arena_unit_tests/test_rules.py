@@ -329,6 +329,11 @@ class ArrayFunctionScopedAcceptance(ScopedAcceptance):
     row_numbers = {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}
 
 
+class BinderScopedAcceptance(ScopedAcceptance):
+    family = "binder"
+    row_numbers = {1133, 1134, *range(1137, 1146)}
+
+
 class CertificationProgress(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))

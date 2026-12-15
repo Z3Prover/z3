@@ -1030,11 +1030,22 @@ ARRAY_FUNCTION_CONTROLS = {
     18211: ("array_function_normal_output_over_budget", 1),
 }
 add_controls(ARRAY_FUNCTION_CONTROLS)
+BINDER_CONTROLS = {
+    **{19000 + i: (f"binder_accept_{i}", 0) for i in range(32)},
+    **{19100 + i: (f"binder_reject_{i}", 1) for i in range(21)},
+    19200: ("binder_wrong_advertised_root", 4294967295),
+    19201: ("binder_disconnected_transitivity", 4294967295),
+    19202: ("binder_shared_pending_occurrences", 2),
+    19210: ("binder_source_within_budget", 0),
+    19211: ("binder_source_over_budget", 1),
+}
+add_controls(BINDER_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
                    "datatype": range(1113, 1124),
-                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}}
+                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
+                   "binder": {1133, 1134, *range(1137, 1146)}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1327,6 +1338,7 @@ def prepare(args):
             "theories/array/Z3.Array.BooleanDispatch.fst",
             "theories/array/Z3.Array.FunctionDispatch.fst",
             "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
+            "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1462,6 +1474,7 @@ def pulse(args):
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
+                       "binder": "ArenaBinderTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -1479,6 +1492,7 @@ def pulse(args):
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
+        (HERE / "ArenaBinderTests.fst", "binder-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
         (HERE / "ArenaPseudoBooleanTests.fst", "pb-exhaustive-verification.log", []),
@@ -1563,6 +1577,7 @@ def pulse(args):
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
+                           "binder": BINDER_CONTROLS,
                            "pseudo-Boolean": PSEUDO_BOOLEAN_CONTROLS}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
@@ -1753,6 +1768,13 @@ def update_scoped(args):
                   "Opaque terms must be closed; source occurrences, conditional distribution and "
                   "normal-form output are bounded independently. Other index carriers and broader "
                   "function signatures remain outside this scope.", ""]
+    if any(entry["replay"]["replay_scope"] == "binder" for entry in mixed["scoped_replays"]):
+        notes += ["Binder replay reuses typed capture-avoiding substitution and quantifier semantics "
+                  "for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, "
+                  "Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted "
+                  "carriers retain universal/existential semantics, never finite sampling. Native "
+                  "declaration identities, scope/sort checks, bounded normalization and independent "
+                  "source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.", ""]
     if any(entry["replay"]["replay_scope"] == "datatype" for entry in mixed["scoped_replays"]):
         notes += ["Datatype replay carries native sort/constructor identity, complete bounded "
                   "constructor shapes and checked recognizer/accessor/update associations. "
@@ -2324,7 +2346,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function",
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function", "binder",
                                                        "pseudo-boolean", "pseudo-Boolean", "datatype"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,

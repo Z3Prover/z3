@@ -577,6 +577,156 @@ Pages build **89 s**, deploy **47 s**, exact live hashes verified, and complete
 round elapsed **2250.610 s**. Eighth-round deployment and final elapsed time
 follow this pre-push snapshot and are not predicted here.
 
+## arena3 binder acceptance batch: 2026-12-15
+
+Source: `cf39fcdc6` integrating `e6ab22391`, plus this binder checker batch.
+Eleven PARTIAL rows (1133, 1134, 1137-1145) reach ACCEPT 0, yielding
+718 ACCEPT / 423 PARTIAL / 4 unsupported across 128 records. All 1,134
+unselected case dictionaries and 127 preceding records are unchanged.
+Pools share at most 32 workers, with one writer per checked cache.
+The monitor's newer arena tip `a8fb0afc6` is queued for the immediate
+post-push pull, not included in these frozen replay inputs.
+
+| Phase | Seconds | Scope and cache interpretation |
+|---|---:|---|
+| Native diagnostic build | 34.62 | Incremental merged-source test-z3 build, 32 workers |
+| Three merged native integration suites | 0.1 | Expansion, theory plugins and sequence rewriter; runner-reported wall time |
+| Canonical parent verification | 249.83 | Complete 112-source binder parent closure, valid warm caches |
+| Fresh unscaled binder interface/body | 30.98 / 35.57 | Private cache, factor one, fresh solvers, local rlimit 10 |
+| Production verifier command | 13.15 | Complete 327-source production closure, warm checked dependencies |
+| Production dependency-phase receipt | 15.16 | Includes verifier orchestration, not added to the nested command |
+| Scoped fixture gate | 327.73 | Three roots; includes 85.36-second dependency discovery |
+| Scoped Cherry extraction | 84.04 | Eleven native cases and 58 controls |
+| Scoped GCC compilation | 30.27 | GCC 15, retained O1/tail-call/debug flags |
+| Scoped runtime per row | 0.0000245-0.0000917 | Warmed medians, not campaign elapsed |
+| Shared-client fixture gate | 501.07 | 47 roots; includes 90.10-second dependency discovery |
+| Regression Cherry extraction | 93.32 | 99 retained cases and 2,022 shared controls |
+| Regression GCC compilation | 51.71 | Same retained flags; all runtime outcomes pass |
+| Regression runtime per row | 0.0000109-0.0005697 | Warmed medians, not campaign elapsed |
+| Focused harness tests | 27.20 | 100 tests, excluding the full-matrix-only runtime class |
+
+```mermaid
+pie showData
+    title Binder final gates - selected elapsed phases, not end-to-end time
+    "Scoped fixture gate" : 327.73
+    "Scoped Cherry" : 84.04
+    "Scoped GCC" : 30.27
+    "Shared fixture gate" : 501.07
+    "Regression Cherry" : 93.32
+    "Regression GCC" : 51.71
+```
+
+Receipts and sidecars are in `build\arena_binder` and
+`build\arena_binder_regression`. Regression preparation reuses the valid
+production stamp; its saved 15.16 seconds are not another verification run.
+All 452 canonical working/staged hashes match, including 86 retained
+producer/artifact entries. All 44 native proof/formula artifacts match the
+retained baseline after newline normalization, with raw hashes independently
+checked. Native extraction inputs and producer flags are unchanged.
+
+The bounded binder normalizer reuses typed vacuity, substitution, lambda,
+quantifier and NNF-replay semantics. Explicit scope, Boolean-domain and
+binary-fold facts discharge the soundness proof without new rewrite axioms,
+admissions or higher limits. It checks 256 combined input occurrences,
+512 output occurrences, sixteen declaration/binder entries and eight
+normalization steps. Int, Bool and supported uninterpreted carriers retain
+their actual quantified meanings; no finite samples replace those meanings.
+
+Diagnostics are separate from the final gates. An initial missing-parent
+dependency probe failed after 32.12 seconds, the strict-warning interface
+probe after 12.59 seconds, and six body probes after 28.27-35.00 seconds.
+The first successful interface/body pair took 13.01/35.85 seconds. Its
+replay passed 11/99 rows and 58/2,022 controls, but the canonical audit found
+four newly reached lambda sources with stale CRLF worktree bytes despite
+existing LF attributes. Those first replay fixture gates took 298.27/502.11
+seconds, Cherry 85.02/91.93 and GCC 30.12/51.48; their receipts remain under
+`pre-normalization`, not final publication evidence. The first 112-parent
+gate took 250.03 seconds. LF normalization changed no source tokens or
+native extraction inputs. The parent gate, fresh proofs and both replays
+were genuinely regenerated; no provenance hash or checked stamp was edited.
+
+Dependency discovery, fixture startup/checking and extraction dominate
+elapsed time. Preserve complete closures and the single-writer cache rule.
+Preflight newly reached worktree/staged bytes before expensive replays to
+avoid this normalization retry. Nested and overlapping durations above
+must not be summed as implementation or end-to-end publication time.
+
+## arena3 Int-function and lambda acceptance batch: 2026-12-15
+
+Source: `8bc9c9787` integrating `be24e0491`, plus this checker/transport
+batch. Ten PARTIAL rows (555, 556, 563-565, 578, 579, 581, 1135, 1136)
+reach ACCEPT 0: 686 ACCEPT / 455 PARTIAL / 4 unsupported across 119 records.
+All 1,135 unselected cases and 118 preceding records are retained exactly.
+The monitor fetched newer arena tip `e6ab22391` during validation; it is
+queued for the required post-push pull, not included in these frozen inputs.
+Pools share at most 32 workers; the native build used 31 alongside one
+isolated proof worker. No shared-cache writers overlap.
+
+| Phase | Seconds | Scope and cache interpretation |
+|---|---:|---|
+| Native test-z3 build | 53.98 | Incremental CMake/Ninja, 31 workers |
+| Three affected native suites | 0.19 | PB, theory plugins and certified expansion |
+| Fresh unscaled function interface/body | 21.31 / 24.44 | Factor one, fresh solvers, valid parent caches |
+| Production verifier command | 146.68 | Complete 315-source closure, warm checked dependencies |
+| Production preparation receipt | 151.97 | Includes verifier orchestration; not added to the preceding nested phase |
+| Scoped fixture gate | 334.44 | Three roots; includes 84.02-second dependency discovery |
+| Scoped Cherry extraction | 112.39 | Ten native cases and 54 controls |
+| Scoped GCC compilation | 31.64 | Retained O1/tail-call/debug flags, GCC 15 |
+| Scoped runtime per row | 0.0000205-0.0001942 | Warmed medians, not campaign elapsed |
+| Shared-client fixture gate | 681.32 | 45 roots; includes 124.72-second dependency discovery |
+| Regression Cherry extraction | 123.82 | 68 retained native cases and 1,904 shared controls |
+| Regression GCC compilation | 48.04 | Same retained flags; all runtime outcomes pass |
+| Regression runtime per row | 0.0000122-0.0005293 | Warmed medians, not campaign elapsed |
+| Focused harness tests | 22.04 | 93 tests, excluding the full-matrix-only runtime class |
+
+```mermaid
+pie showData
+    title Function-array final gates - selected elapsed phases, not end-to-end time
+    "Scoped fixture gate" : 334.44
+    "Scoped Cherry" : 112.39
+    "Scoped GCC" : 31.64
+    "Shared fixture gate" : 681.32
+    "Regression Cherry" : 123.82
+    "Regression GCC" : 48.04
+```
+
+Receipts and command sidecars are in `build\arena_array_function` and
+`build\arena_array_function_regression`. Regression preparation reused the
+valid production stamp: its saved 151.97 seconds are not a second proof run.
+All 436 canonical working/staged source hashes match, including 84 retained
+producer/artifact entries. New Windows native proofs/formulas match the
+retained Linux baseline after newline normalization; their raw CRLF hashes
+remain checked independently. Producer flags and BV semantic boundaries do
+not change.
+
+Earlier diagnostics are excluded from the diagram. A Windows executable
+called with WSL artifact paths failed before producing evidence. Reserved
+syntax, hidden structural-child termination evidence and interface export
+order were repaired before verification. Two isolated soundness-body probes
+failed after 21.21/22.16 seconds; explicit list/conditional evaluation facts
+then proved the body without raising its local resource limit of 10 or
+leaving admissions. Timestamped probe logs retain these costs separately.
+
+Shared fixture checking and source/dependency discovery dominate measured
+time. The 45-module parallel gate's 681.32 seconds are wall time, not the
+sum of worker durations; neither the diagram nor nested sidecars represent
+end-to-end implementation/publication time. Retain the complete dependency
+closure and investigate discovery/startup costs before changing proof
+limits. The function normalizer's occurrence/output/distribution bounds
+control expansion rather than extending claims to unsupported carriers.
+
+Published as `cf39fcdc6` on arena3. Pinned publisher `49447505040` and actual
+Pages run `49447682288` succeeded at CoZ3 commit
+`6da132ac1b977fcf2c65b8b6e7349ee2504d2ae3`. All three public assets match
+the pushed Git blobs exactly; the receipt is
+`build\arena_array_function\publication.json`. The immediate pull of
+`e6ab22391` retains 707 ACCEPTs across 127 records, not another replay.
+All 124 incoming and 119 arena3 records are preserved, as are 1,135 incoming
+case dictionaries and the ten exact function/lambda dictionaries. The
+resolved merge passes 93 focused harness tests in 22.82 seconds and retains
+all 86 incoming canonical producer/artifact hashes. These checks do not
+relabel the older scoped replay as a fresh merged-source campaign.
+
 ## Completed local validation: 2026-12-15, seventh integration
 
 Full-matrix validated source: `8b0f0e987e89498ae0efd6f1b14b9b4dcaf14ca3`.
@@ -873,6 +1023,7 @@ end-to-end implementation/publication time. Retain the complete dependency
 closure and investigate discovery/startup costs before changing proof
 limits. The function normalizer's occurrence/output/distribution bounds
 control expansion rather than extending claims to unsupported carriers.
+
 
 ## arena3 Boolean/constant-array acceptance batch: 2026-12-15
 

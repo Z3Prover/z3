@@ -205,6 +205,110 @@ and real C++/Pulse transport are covered by the stated gates.
 History round **126** preserves all **125 preceding dictionaries exactly**.
 See [ARENA_PROFILE.md](ARENA_PROFILE.md) for phase timings, the pipeline pie
 chart, fresh proof hotspots, exact reuse and build/F*/system analysis.
+## arena3 retained integration after the function milestone
+
+After pushing `cf39fcdc6`, arena3 immediately pulled incoming `e6ab22391`.
+Its full campaign measured 697 ACCEPTs, including 21 sequence/finite-set rows
+absent from arena3's previous snapshot. Retaining the ten independently
+verified Int-function/lambda closures yields **707 ACCEPT / 434 PARTIAL /
+4 unsupported** across **127 records**. This is a retained evidence union,
+not a fresh merged-source replay or another ten-gain milestone.
+All 124 incoming records and both missing arena3 records are preserved;
+the separately labeled retained-union checkpoint retains both parents'
+canonical result/history hashes and scoped receipts. The dated measurements
+below refer to their original validated sources, not this merged working tree.
+
+## Eleven binder proof closures
+
+The arena3 binder batch converts rows 1133, 1134 and 1137-1145 from PARTIAL
+to **ACCEPT 0** on their actual native proof DAGs. The retained snapshot is
+**718 ACCEPT / 423 PARTIAL / 4 unsupported** across **128 records**.
+All 1,134 unselected case dictionaries and all 127 preceding records remain
+unchanged. This is a scoped replay, not a fresh full-matrix campaign.
+
+`Z3.Quantifier.RewriteDispatch` composes existing typed vacuity, substitution,
+lambda, quantifier and NNF-replay soundness results. It covers unused-binder
+renumbering, capture-avoiding Int-to-Bool beta, universal flattening,
+Boolean-bound absorption, distribution and existential/universal DER,
+including dependent substitutions. Int, Bool and supported uninterpreted
+carriers retain their actual quantified meanings. The proof uses standard
+primitive semantic models, not rewrite-equivalence axioms or finite samples.
+
+All 58 scoped controls and all 99 retained regressions pass, together with
+2,022 shared controls, the complete 327-source production closure, 47 shared
+fixture roots and fresh factor-one interface/implementation proofs. Controls
+reject capture, cyclic or wrong witnesses, free variables, wrong sorts,
+malformed declarations/proofs and resource overruns. Limits are 256 combined
+input occurrences, 512 normalized output occurrences, sixteen declaration
+or binder entries and eight normalization steps.
+
+All 452 working/staged source and artifact hashes match, including 86
+retained producer/artifact entries. Four newly reached lambda inputs with
+stale CRLF worktree bytes were normalized under existing LF attributes;
+verification and replay receipts were genuinely regenerated afterward.
+All 44 native proof/formula artifacts retain their baseline identities
+after newline normalization. Producer flags and BV semantic boundaries are
+unchanged. Previously accepted lambda rows 1135/1136 are not new gains.
+Measured phases and the separate retry costs are in `ARENA_PROFILE.md`.
+
+## Ten Int-function and lambda proof closures
+
+The scoped native replay closes rows **555, 556, 563-565, 578, 579, 581,
+1135 and 1136** as **ACCEPT 0**. The mixed snapshot is **686 ACCEPT /
+455 PARTIAL / 4 unsupported**, with **119 records**. All **1,135 unselected
+case dictionaries** and **118 preceding records** are unchanged, including
+the retained integration described below. Producer-certification flags are
+unchanged; these are ten proof-acceptance gains, not new producer ticks.
+
+Native transport authenticates unary/binary uninterpreted Int-function
+declarations, their identities and exact signatures for calls, maps and
+unary as-array. The proved symbolic normalizer handles Int-array reads,
+stores, constants, maps, lambdas and pointwise equality, including matching
+single-Int universal scalar equalities. Its symbolic index denotes every Int;
+there is no finite sampling, new rewrite axiom or runtime solver query.
+Closed opaque terms, capture/scope guards, bounded conditional distribution,
+256 combined source occurrences and 512 combined normal-form nodes retain
+conservative refusal. This is not arbitrary-carrier or unrestricted binder
+coverage: array row **580** and the existing BV semantic blockers remain open.
+
+All **54 scoped controls**, **68 retained native regressions** and **1,904
+shared controls** pass, together with the complete **315-source production
+closure**, **45 fixture roots**, fresh factor-one interface/body proofs,
+three affected native suites and 93 focused harness tests. All **436 attested
+sources**, including **84 producer/artifact entries**, match working and
+staged Git bytes. The ten native proofs and their source/actual/expected
+formulas match the retained PARTIAL baseline exactly after CRLF-to-LF
+normalization; raw Windows artifact hashes remain independently attested.
+This is a scoped milestone, not a new whole-matrix campaign. Measured phases
+and diagnostic costs are recorded in `ARENA_PROFILE.md`.
+
+
+## arena3 retained integration after the array milestone
+
+After pushing `8bc9c9787`, arena3 immediately pulled incoming `be24e0491`.
+The incoming full campaign measured 666 ACCEPTs, including modular-arithmetic
+rows 159-161 absent from arena3's previous snapshot. Retaining the ten verified
+array closures from `8bc9c9787` yields **676 ACCEPT / 465 PARTIAL / 4 unsupported**.
+This is a retained evidence union, not a fresh replay or another ten-gain batch.
+All 115 incoming records and both missing arena3 records are preserved exactly;
+the separately labeled retained-union checkpoint brings the history to 118.
+Both parents' canonical result/history hashes and scoped receipts are retained.
+The following dated array and full-integration sections describe their original
+validated sources, not fresh measurements of this merged working tree.
+
+
+## Third integration: retained evidence
+
+The incoming `d8084dceb` full campaign measured 620 ACCEPT rows. This
+integration additionally retains the twenty PB ACCEPTs measured on `arena3`
+at 2026-12-14T21:22:12Z, with their original case dictionaries and complete
+scoped receipt. The mixed baseline is **640 ACCEPT / 501 PARTIAL /
+4 unsupported**. This evidence union is not a new whole-matrix replay and
+does not count the PB closures again as new gains. All 100 incoming historical
+rounds and the one missing PB round are preserved, for 101 historical rounds;
+the additional retained-union checkpoint is not a new replay.
+
+
 
 ## Seventh full four-branch integration: 2026-12-15
 
@@ -571,7 +675,6 @@ All **420 attested files**, including **80 producer/artifact entries**, match
 both the working bytes and staged Git blobs. Thirteen renderer tests and
 the focused harness/history tests pass.
 
-## Third integration: retained evidence
 
 The incoming `d8084dceb` full campaign measured 620 ACCEPT rows. This
 integration additionally retains the twenty PB ACCEPTs measured on `arena3`
@@ -666,9 +769,6 @@ remain unchanged.
 
 
 
-
-
-
 Rounds retain their measured branch snapshots. The arithmetic-polynomial and
 15-rule BV milestones were verified in parallel; apparent regressions between
 those historical snapshots are not removal of proofs. The merged replay
@@ -748,7 +848,28 @@ new proven scoped checker. The narrower equality checker's independent
 
 
 
+The metadata-gated native build completed all 19 steps, and seven affected
+native suites passed in 0.23 s. The complete 295-source production closure
+passed in 193.03 s; an additional complete 231-source theory/test closure
+(34 sources outside production) passed in 1281.53 s. All 42 static/theory
+fixtures passed, with the subsequently corrected main fixture reverified.
+The fresh 1145-row replay passed in 376.51 s with **595 ACCEPT, 546 PARTIAL,
+4 unsupported, and zero REJECT**: 45 more ACCEPTs than the preceding full
+integration campaign. All 2595 runtime/harness tests passed with 4 skips.
+Independent compiled controls passed all 1394 main, 25 finite-field,
+8 finite-set, 191 BV and 16 array checks, totaling **1634 controls**.
+Round 93 preserves all 92 previous measured round records unchanged.
 
+Two explicit modular-idempotence proof steps fixed the finite-field
+`lemma_difference_sem` timeout: 92.975 s before timing out, versus a fresh
+isolated successful verification in 1.826 s, followed by the complete
+production gate. This is not a successful-before speed comparison.
+Contracts, applicability guards and production resource limits are unchanged.
+Main control registration now rejects overlapping IDs atomically; BV, field
+and sequence controls retain disjoint IDs. Runtime concat boundary fixtures
+now check acceptance at 4096 bits and rejection at 4097 bits, matching the
+new proven scoped checker. The narrower equality checker's independent
+257-bit rejection test remains intact.
 
 **2026-12-14 third four-branch integration (`e5bafc831`).** This round
 integrates `arena1` at `50395a2a6`, `arena2` at `eaf9564e8`, `arena3` at
@@ -1444,6 +1565,10 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arena3-array-function-10-2026-12-15`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (array-function); replayed 2026-12-15T02:12:32.601514+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arena3-array-function-10-2026-12-15`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (array-function); replayed 2026-12-15T02:12:32.601514+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3-binder-11-2026-12-15`**: 11 native proof checks changed from PARTIAL to ACCEPT 0 (binder); replayed 2026-12-15T04:08:01.235262+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -1488,8 +1613,11 @@ Array replay currently covers one Int index and Int elements, with exact select/
 Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact integer bounds and coefficients, including implicit unit cardinality weights. The checker proves equality of signed mathematical sum predicates for every valuation of at most three Boolean atoms, independently checks atom coverage, and preserves native proof-DAG structural/root checks. Each endpoint has at most 128 nodes, each constraint at most eight terms, and coefficients/bounds have magnitude at most 128. Unsupported signatures, nonintegral transport and malformed parameters remain pending. This is exhaustive semantics, not sampled PB predicates, rewrite-law axioms or fresh SMT solving.
 Int-array/function replay authenticates unary/binary uninterpreted Int-function declaration identities and signatures in maps, as-array and scalar calls. A proved symbolic pointwise normalizer interprets reads, stores, constants, Int lambdas and universal scalar equalities over every Int index, not samples. Opaque terms must be closed; source occurrences, conditional distribution and normal-form output are bounded independently. Other index carriers and broader function signatures remain outside this scope.
 
+Int-array/function replay authenticates unary/binary uninterpreted Int-function declaration identities and signatures in maps, as-array and scalar calls. A proved symbolic pointwise normalizer interprets reads, stores, constants, Int lambdas and universal scalar equalities over every Int index, not samples. Opaque terms must be closed; source occurrences, conditional distribution and normal-form output are bounded independently. Other index carriers and broader function signatures remain outside this scope.
+
+Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
+
 Datatype replay carries native sort/constructor identity, complete bounded constructor shapes and checked recognizer/accessor/update associations. The checker proves normalization over concrete tagged products with ordinary recognition, field projection, guarded updates and structural equality. It supports one or two constructors with at most two Int fields each and 64 combined AST nodes, in closed scope. Wrong-constructor accessors retain an arbitrary primitive fallback; no unconditional accessor/update law, producer-certification assumption or fresh solver query is used.
-Historical pseudo-Boolean tags 550-552 remain supported by BoundedDispatch, separately from the current canonical native tags 500-504 and their Shannon compiler. The historical protocol carries exact integer bounds and coefficients, including implicit unit cardinality weights. The checker proves equality of signed mathematical sum predicates for every valuation of at most three Boolean atoms, independently checks atom coverage, and preserves native proof-DAG structural/root checks. Each endpoint has at most 128 nodes, each constraint at most eight terms, and coefficients/bounds have magnitude at most 128. Unsupported signatures, nonintegral transport and malformed parameters remain pending. This is exhaustive semantics, not sampled PB predicates, rewrite-law axioms or fresh SMT solving.
 
 <!-- arena-scoped-acceptance:end -->
 
