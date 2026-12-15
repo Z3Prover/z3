@@ -56,6 +56,14 @@ Mixed nonconstant inputs, ternary maps and three-index arrays refuse.
 No native arithmetic/BV/sequence/regex rewrite-engine changes, unrelated
 campaigns, full suites or language-binding/CLI smoke tests run.
 
+Published source **02920f123**. Bench **49677015498**, CoZ3 **cf39f469089f**
+and Pages **49677109676** pass independent exact source/committed/live
+GIF/SVG/HTML verification at **23:50:12Z**. The actual post-push arena pull
+is already up to date at **017708dfa**, **0.562s**. The strict audit passes
+**599 attested identities / 607 staged-worktree byte checks**. Retain this
+documentation-only handoff locally until the next genuine acceptance milestone;
+do not repeat unchanged validation or push it alone.
+
 ## Arena1 symbolic and singleton sequence search acceptance: 2026-12-15
 
 Baseline **7beb34b0a**, evidence `build/arena-accept-sequence-search-extended`.

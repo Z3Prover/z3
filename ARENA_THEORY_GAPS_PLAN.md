@@ -43,6 +43,16 @@ CoZ3/Pages assets, then actually pull `origin arena`. Only after both complete,
 advance the existing two-minute idle schedule to **accept**, requiring at least
 ten actual native-DAG PARTIAL-to-ACCEPT0 conversions, not this producer frame.
 
+Published **02920f123** to `origin/arena1`. Bench **49677015498**, CoZ3
+**cf39f469089f** and Pages **49677109676** pass independent exact
+source/committed/live GIF, SVG and HTML verification at **23:50:12Z**.
+The actual post-push `git pull --no-commit --no-ff origin arena` is already
+up to date at **017708dfa**, **0.562s**. The strict audit binds **599 source
+identities / 607 staged-worktree byte checks**. Retain the publication/pull
+receipts and this documentation-only handoff locally until the next genuine
+acceptance milestone. The existing two-minute idle schedule advances to
+**accept**; do not repeat unchanged generation, builds, tests or rendering.
+
 ### Symbolic-offset and singleton sequence search acceptance
 
 Baseline **7beb34b0a**, evidence `build/arena-accept-sequence-search-extended`.
