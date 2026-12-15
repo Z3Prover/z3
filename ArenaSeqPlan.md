@@ -20,6 +20,7 @@ discharge a checker leaf.
 | Seq-14: first/last occurrence search | 12 | Follow Lean `StrFuns.indexOf`: primitive first/last occurrence recursion, offset clipping, empty/self needles and length impossibility; reflect exact native search declarations. Add guarded search-boundary producers without changing the packet ABI. | Complete: 127/418 ACCEPT; five guarded producer schemas; full matching replay and artifact tests pass |
 | Seq-15: bounded ground predicates and compact equality | 10 | Reflect containment/prefix and compact ground equality from primitive list meanings and canonical-character injectivity. Prove known concat-chunk containment and prefix extension past unknown suffixes. Certify symmetric empty-versus-unit equality from sequence lengths. | Complete: 137/418 ACCEPT; one symmetric producer schema; full matching replay and artifact tests pass |
 | Seq-16: conditional length and typed element access | 11 | Reflect exact conditional lengths, exhausted conditional slices, bounded unit/literal/power/concat access and public `nth` expansion. Keep interpreted out-of-range and `nth_u` values separate and sort-indexed. Certify selection of the second unit from direct or right-nested concat prefixes. | Complete: 148/418 ACCEPT; one guarded producer schema; full matching replay and artifact tests pass |
+| Seq-17: lexicographic order and character projection | 12 | Follow the list order in Lean `TotalOrder.lean`; prove strict/weak lexicographic duality and boundary rules by induction. Reflect bounded character codes, `from_code`/`to_code` and decimal-digit tests from primitive code-point meanings. Add guarded lexicographic producer cases; cover r0769-r0779 and r0994 without conflating String and arbitrary sequences. | Complete: 160/418 ACCEPT; three guarded producer schemas; full matching replay and artifact tests pass |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -527,6 +528,45 @@ Keep this merge local until the next qualifying
 sequence milestone, then continue the remaining dependency-ordered gap
 within this already-started round.
 
+### Seq-17 completion receipt
+
+The complete source-matching campaign ACCEPTs **12 genuine new sequence/character
+rows**, r0769-r0779 and r0994, against published Seq-16 `646f1d298`.
+Coverage increases **148 -> 160/418**; whole-matrix results are **699 ACCEPT /
+442 PARTIAL / 4 unsupported**. No ACCEPT is lost and no pending count increases
+against Seq-16, local integration `f66f3ac55`, or integrated arena `ae13e2009`.
+Inherited non-sequence gains do not count toward this milestone.
+
+Strict and weak lexicographic orders are independently recursive, following
+Lean `TotalOrder.lean`, with duality and boundary equations proved by induction.
+The independent checker reflects primitive bounded character codes,
+`from_code`, `to_code`, `char.to_int` and singleton ASCII digit tests.
+Codes 0 through 196607 include surrogate-valued codes. String operators require
+the exact String sort; malformed declarations and arbitrary sequence sorts
+retain fallback. Existing depth, element and endpoint budgets are unchanged.
+
+Three guarded producer schemas increase **86 -> 89**: strict self-comparison,
+weak self-comparison, and strict comparison with empty on the right.
+Producer coverage becomes **44 full / 25 partial** rows; r0772, r0774 and r0775
+are newly full. Descriptor links, arities, parameters, IDs and opaque operand
+sort identities remain checked; the existing Boolean-plan ABI is reused.
+
+All **30 positive/35 negative new controls**, the complete **68-source producer
+closure**, default-budget real regeneration, **321 production sources**,
+**46 fixtures**, **1,975 compiled controls** and **3,200 artifact/runtime tests**
+pass, with four optional artifact skips. Four affected native suites pass,
+including **498** Seq/regex applications and **230** fallback controls.
+All **90 producer**, **56 replay** and **321 dependency** raw/index hashes
+match, retaining 82 unchanged parent producer hashes and auditing 20 generated
+C/header outputs. Recorded production/fixture verification takes
+**416.99/279.81 seconds**, not a controlled cold-build comparison.
+
+SVG/GIF/HTML distinguish twelve checker gains and three producer schemas,
+preserving **123 frozen history entries** and external columns. Publication
+goes only to arena4 and is followed immediately by the required arena merge;
+no arena-only Pages dispatch or arena4 deployment is claimed. The known
+checker-scope priority-batch failure remains separate.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
@@ -537,7 +577,7 @@ within this already-started round.
 | Nested slicing, compact powers and concat traversal | Seq-12 adds numeric window composition, bounded leading-unit windows and prefix reassembly. Add signed symbolic suffix/prefix trims, general minimum/maximum bounds and compact powers with overflow-free host-side indices; the full traversal algorithms remain unproved. |
 | Remaining first/last occurrence search | Seq-14 proves primitive first/last recursion, offset clipping, empty/self needles, extraction bounds, length impossibility and bounded canonical-character search. Extend to symbolic concat skipping, contextual occurrence bounds and general element equality; preserve the `-1` failure convention and extremality. |
 | Sequence equality and compact ground utilities | Seq-15 adds bounded compact-power/concat equality and disequality, plus arbitrary-element length disequality and a symmetric empty-versus-unit producer. Add general endpoint cancellation, length-split disjunctions and larger or partially symbolic compact utilities using the checked length/literal foundation. |
-| String/character comparisons and conversions | Lexicographic order, code-point limits, numeric parsing/printing and invalid-input conventions; preserve the distinction between characters and arbitrary sequence elements. |
+| Remaining string/character comparisons and conversions | Seq-17 covers primitive lexicographic self/empty/duality rules, bounded ground order, code-point conversions and singleton ASCII digit tests. Add numeric parsing/printing, remaining character operations and contextual comparison evidence; retain invalid-input conventions and the distinction between characters and arbitrary sequence elements. |
 | Regex loops, ranges and reverse | Repetition bounds, alphabet/code-point limits and congruence with complete language semantics. |
 | Nullability, derivatives, inclusion and ground matching | Certified recursive algorithms and termination/budget evidence, not assumed analysis answers. |
 | General replacement, conversion, map and folds | Seq-8 covers basic first-replacement identities only; retain the remaining search, replacement-all, higher-order/array and boundary work. |

@@ -5,6 +5,7 @@ module Z3.Arena.Seq.RewriterTests
 open Z3.Arena.Protocol
 module S = Z3.Arena.Seq.Rewriter
 module A = Z3.Arena.Seq.AccessPrefix
+module X = Z3.Arena.Seq.Lex
 module I = FStar.Int32
 
 let leaf : node = {
@@ -360,3 +361,36 @@ let lemma_sort_controls () : Lemma True =
 
 let lemma_fallback_controls () : Lemma True =
   assert_norm (controls_fallback_controls ())
+
+let lex (op:FStar.UInt32.t) : request =
+  let p = binary op in
+  { p with source = { p.source with sort_tag = 0ul; width = 0ul };
+           left = { p.left with sort_tag = 5ul };
+           right = { p.right with sort_tag = 5ul } }
+
+let controls_lex () : GTot bool =
+  let lt = self (lex 115ul) in
+  let le = self (lex 116ul) in
+  let p = lex 115ul in
+  let e = { p with right = { p.right with op = 88ul } } in
+  (S.reduce lt).kind = 4ul && (S.reduce lt).number = I.zero &&
+  (S.reduce le).kind = 4ul && (S.reduce le).number = I.one &&
+  (S.reduce e).kind = 4ul && (S.reduce e).number = I.zero &&
+  (S.reduce { e with right = { e.right with parameters = 1ul } }).kind = 4ul &&
+  not (X.checked lt { (S.reduce lt) with number = I.one }) &&
+  not (X.checked le { (S.reduce le) with number = I.zero }) &&
+  not (X.checked lt { (S.reduce lt) with kind = 302ul }) &&
+  (S.reduce p).kind = 0ul && (S.reduce (lex 116ul)).kind = 0ul &&
+  (S.reduce { e with right = { e.right with parameters = 2ul } }).kind = 0ul &&
+  (S.reduce { lt with source = { lt.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { lt with source = { lt.source with arity = 1ul } }).kind = 0ul &&
+  (S.reduce { lt with source = { lt.source with sort_tag = 1ul } }).kind = 0ul &&
+  (S.reduce { lt with source = { lt.source with width = 1ul } }).kind = 0ul &&
+  (S.reduce { lt with source = { lt.source with arg1 = 9ul } }).kind = 0ul &&
+  (S.reduce { lt with right = { lt.right with width = 21ul } }).kind = 0ul &&
+  (S.reduce { lt with left = { lt.left with sort_tag = 1ul } }).kind = 0ul &&
+  (S.reduce { lt with source = { lt.source with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { e with right = { e.right with id = 4294967295ul } }).kind = 0ul
+
+let lemma_lex () : Lemma True =
+  assert_norm (controls_lex ())

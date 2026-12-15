@@ -41,11 +41,13 @@ PROOFS = [MODULE.parent / "bv" / f"Z3.Arena.Bv.{name}.fst" for name in (
     "OperatorCertificates", "Certificates")]
 PROOFS += [ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Semantics.fst",
            ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Search.fst",
+           ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Character.fst",
            ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.PredicateLaws.fst",
            ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Rewrites.fst",
            ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.TraversalLaws.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.Bounds.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.AccessPrefix.fst",
+           MODULE.parent / "seq" / "Z3.Arena.Seq.Lex.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.Predicates.fst"]
 PROOFS += [*[ROOT / "fstar" / "theories" / "regex" / f"Z3.Regex.{name}.fst"
              for name in ("Semantics", "Rewrites")],
