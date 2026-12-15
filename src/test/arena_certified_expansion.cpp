@@ -317,6 +317,19 @@ void tst_arena_certified_expansion() {
                 expr* args[] = {source, offset, count};
                 return expr_ref(m.mk_app(seq.get_family_id(), OP_SEQ_EXTRACT, 3, args), m);
             };
+            for (int count : {0, 5, 2147483647}) {
+                expr_ref n(arith.mk_int(count), m);
+                expr_ref prefix(extract(x, zero, n), m);
+                expr_ref condition(arith.mk_le(length, n), m);
+                expr_ref expected(m.mk_ite(condition, length, n), m);
+                check(sequences, seq.str.mk_length(prefix), expected);
+            }
+            for (expr* count : {negative.get(), huge.get(), huge_negative.get(), length.get()}) {
+                expr_ref prefix(extract(x, zero, count), m);
+                check(sequences, seq.str.mk_length(prefix), nullptr);
+            }
+            expr_ref nonzero_prefix(extract(x, one, three), m);
+            check(sequences, seq.str.mk_length(nonzero_prefix), nullptr);
             check(sequences, extract(empty, zero, length), empty);
             check(sequences, extract(x, negative, length), empty);
             check(sequences, extract(x, length, zero), empty);
