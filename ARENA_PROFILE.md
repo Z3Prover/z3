@@ -5,6 +5,191 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Fifteenth full integration: 2026-12-15
+
+Validated replay/harness source: `36dc20a6f2122f911717a180ab9a5a6b61126fba`.
+Actual native build/test source: `8a539fb41f510958b93e57b49b540dac3ad34f80`.
+Original producer/private/supplementary proof source:
+`363887e2b2169d786988acb15e254fe456c1a768`.
+Only genuine regenerated Protocol metadata, then the separately tested Python
+cache harness and its regression tests, bridge these revisions. Every actual
+F* proof input and compiled native input is byte-identical across its bridge;
+actual binary hashes, not inferred binary identities, are attested.
+
+Fixed tips: `arena1` `fcebba4f2cdd8ac61d2fce3127fbf3f4faa9774f`,
+`arena2` `b784d592c16d25981df20b67fe4197331b839b55`,
+`arena3` `96ad52f88f8f88c5ae3ffc76ec770d827403905f`, and
+`arena4` `f376c7bd2b22eb33e9c1a507394f6c4cf672b288`.
+Round started **09:54:53.449 UTC**, after the previous live-verified round and
+178.966 seconds of cooldown. Both complete current campaigns produce
+**794 ACCEPT / 347 PARTIAL / 4 unsupported / 0 REJECT**, with **30 gains and
+no losses**. The final optimized campaign passes **3781 tests**, four skips,
+and matches all **1145** baseline outcomes exactly. All **3048 independently
+compiled controls** pass and are reexecuted by attestation. Frame **169**
+preserves the exact **168-record merged history prefix**.
+
+### Measured current work
+
+Receipts live under `/root/arena-{controls,supplementary,pilot,native}-round15`,
+`/root/arena-replay-round15{,-optimized}`, `/root/arena-cache-profile-round15`
+and `/root/arena-seq-profile-round15`. These are **wall seconds**, not CPU
+seconds. Independent proof pools, controls and diagnostics overlap; **do not
+sum this table into elapsed time**. The shared-host ceiling is eight aggregate
+workers, with no more than four for the final replay and two for its overlapping
+cache diagnostic.
+
+| Phase | Wall seconds | Scope |
+|---|---:|---|
+| Complete production preparation | 109.368 | 384-source implementation-aware gate, genuine warm inputs |
+| Arithmetic regression closure | 9.628 | 67-source current closure |
+| All private fixtures | 87.744 | 55 roots; complete implementation closure independently audited at 386 sources |
+| Complete supplementary gate | 71.671 | 247 sources, eleven roots, two workers; genuine warm inputs |
+| Full producer verification/regeneration | 130.426 | 99 sources, 124 genuine source/generated hashes, 90 genuine earlier warm checked copies |
+| Native configure | 1.363 | Genuine current CMake provenance guards |
+| Native incremental build | 50.613 | CMake/Ninja Release shell, test-z3 and libz3; two workers |
+| Native checker suites | 17.648 | All thirteen pass, including arena_certified_fp |
+| Complete native unit-test supplement | 76.382 | test-z3 /a passes; exact previously validated binary |
+| Producer-builder regressions | 0.344 | 23 tests pass |
+| Source-rooted checker-scope suite | 132.893 | 53 tests, nine PowerShell-only skips; six real-F* dependency tests actually run |
+| Public native tactic fixtures | 8.206 | Imported fixture set passes |
+| Required CLI/SMT/Python/help smokes | 0.167 | Native checkout bindings and actual current binaries |
+| Unoptimized full extraction / Pulse / tests | 2.865 / 343.380 / 14.575 | Full1145-row baseline; 3778 tests, four skips |
+| Optimized full extraction / Pulse / tests | 2.937 / 273.286 / 11.206 | Full1145-row rerun; 3781 tests, four skips |
+| Final fixture/adapter DAG verification | 108.189 | Measured wall interval, not sum of parallel module durations |
+| Final Cherry extraction | 28.685 | Current complete generated replay |
+| Final C11/O1/TCO compilation | 125.149 | Fresh validation library; native Release flags unchanged |
+| Final source/cache/runtime/orchestration remainder | 11.263 | Serial Pulse remainder, not attributed to fresh dependency proof |
+| Strict final attestation/control execution | 6.466 | 66 roots, 451 replay/checker hashes, all3048 controls and binary/tool/checked identities |
+| Reports and visual generation/transfer | 26.402 | Six artifacts; exact history-prefix and byte checks |
+| Matched relocated-cache preparation, before / after | 102.444 / 2.916 | Identical genuine384-source parent stamp/checked inputs, same tools/options and two-worker ceiling |
+| Unchanged whole sequence producer-test diagnostic | 35.551 | Same98 genuine checked dependencies; one non-exclusive CPU |
+
+The final **273.286-second serial Pulse** interval has disjoint components:
+
+```mermaid
+pie title R15 final complete Pulse wall seconds
+    "Fixture and adapter DAG verification" : 108.189
+    "Cherry extraction" : 28.685
+    "Fresh validation C compilation" : 125.149
+    "Cache audit, sources, runtime and orchestration" : 11.263
+```
+
+Independent control libraries are also freshly compiled, not borrowed binaries:
+
+| Library | Verify | Cherry | C compile | Total seconds |
+|---|---:|---:|---:|---:|
+| Main2497 controls | 3.552 | 20.668 | 96.778 | 122.631 |
+| Finite field25 | 3.094 | 14.937 | 63.129 | 81.635 |
+| Finite set56 | 3.053 | 15.011 | 63.382 | 81.923 |
+| Bit-vector191 | 3.080 | 15.258 | 65.772 | 84.634 |
+| Array147 | 3.704 | 13.098 | 48.504 | 65.435 |
+| Bounded PB69 | 3.484 | 13.030 | 48.078 | 64.651 |
+| Exhaustive PB34 | 2.944 | 12.698 | 47.629 | 63.307 |
+| Standalone power29 | 2.512 | 11.238 | 40.043 | 53.835 |
+
+The eight library groups overlap. Their totals include small orchestration/runtime
+costs omitted from the three phase columns. Numeric IDs belong to their module:
+standalone power25k is separate from main-dispatch native binder25k.
+
+### Adopted optimization: retain byte-identical relocated proof caches
+
+`arena_unit_tests/run.py` previously included the absolute production mirror
+directory in semantic cache identity. Moving a successful cache to an isolated
+round directory therefore triggered complete re-verification even when every
+source, tool, resource setting and checked-file digest was identical.
+The adopted change excludes **only that physical directory** from comparison.
+It still stages/audits the current sources, computes the complete closure, and
+compares every source/tool/resource identity and every required checked digest.
+A changed source, F* version, SMT binary, missing checked file or tampered checked
+file still forces the whole gate; failures cannot replace the successful stamp.
+Retained stamps explicitly record the previous verification directory and keep
+the original proof duration. No stamp or checked proof is invented.
+
+Matched isolated copies of the **same genuine successful384-source cache**
+take **102.444492200 / 2.915551317 seconds**, a **97.2% preparation-gate
+reduction**, not a faster fresh kernel proof or SMT search. All original checked
+bytes remain equal. The three focused regression tests pass; the old code fails
+precisely the new relocation test. The complete optimized replay rerun retains
+all1145 outcomes and passes the enlarged3781-test suite.
+
+```mermaid
+xychart-beta
+    title "R15 matched relocated production-cache preparation"
+    x-axis ["Before", "Audited retention"]
+    y-axis "Wall seconds" 0 --> 110
+    bar [102.444, 2.916]
+```
+
+The observed complete Pulse interval changes **343.380 -> 273.286 seconds**
+(20.4%), but workload scheduling and shared-host contention also differ:
+**this is not a controlled whole-build speedup claim**. The controlled claim
+is the matched cache-preparation comparison above. In the generated replay
+timing narrative, the saved dependency figure **105.852 seconds** is the
+original parent proof-verification duration, **not** current cache lookup time
+and **not** a fresh verification in the optimized campaign.
+
+### Hotspots and what can be improved
+
+**Build/orchestration.** Fresh C compilation is125.149 seconds of the final
+Pulse interval, versus28.685 for Cherry. Main-control C compilation alone is
+96.778 of122.631 seconds. Repeated compilation of shared Cherry/runtime pieces
+is the next measured build target: test separately compiled reusable objects
+or content-addressed artifacts keyed by exact generated C/header bytes,
+compiler identity, flags and runtime headers. Do not mark the current eight
+libraries reused: all were genuinely freshly compiled. Checker-scope tests
+also take132.893 seconds because the six real-F* dependency tests are enabled;
+batching or caching dependency discovery must preserve their mutation guards.
+The cache relocation waste is addressed now; native Release settings and the
+validation-only O1/TCO policy remain unchanged.
+
+**F* sources.** A fresh unchanged whole sequence producer-test proof takes
+35.551 seconds on one non-exclusive CPU. Its existing search-offset,
+search-boundary and search-rejection helpers take4.733,6.825 and12.627 seconds
+(24.185 combined), while the new polymorphic map proof takes only0.281 seconds.
+The new map lemma is not the bottleneck; no speculative sequence rewrite is
+adopted. Largest private-fixture preparations include main controls38.506,
+finite-set15.805 and replay14.028 seconds. Earlier measured search helpers,
+scoped NBE and64-row replay groups remain. The R14 same40-assertion helper
+optimization retains its CPU-matched **34.3% module improvement**; it is not
+reported as a new R15 improvement.
+
+**F* system.** Preserve detailed per-declaration/process timing from the
+multi-module verifier: the producer generator currently retains aggregate
+113.79-second verification output, motivating the separate declaration-level
+diagnostic. Incremental dependency discovery, persistent/batched verifier
+startup and finer reusable Cherry compilation units are system-level targets.
+Any cross-round artifact reuse must retain source/tool/checked identities,
+the implementation behind interfaces, original proof provenance and explicit
+fresh-versus-retained labeling. No resource increase, broad NBE policy,
+admission or unsupported global-normalizer claim is adopted.
+
+**Integration failure retained as evidence.** The first import preflight
+correctly failed on duplicate19000-series controls before proof validation.
+Repair preserves arithmetic17k, arrays18k, original binders19k, bounded
+binders23k and native binders25k; new value-ITE controls move to29k. The final
+2497 main IDs are registered exactly once, including all96 binder,124 FP and
+82 typed-value controls. All3048 independent controls actually execute.
+
+### Actual preceding publication; current publication accounting
+
+R14 published `86627ea880ea796bed05916de12fb4470574436b`, publisher
+**49511097001**, own CoZ3 commit
+`fe679c2466e0040aeeccb0a4934fdf632cc4c5ca`, and matching ordinary dynamic
+Pages **49511164513**. Publisher job: **181 seconds**; workflow span:
+**189 seconds** (09:45:32-09:48:41 UTC). Pages build/deploy/report jobs:
+**93 / 71 / 4 seconds**; workflow span **176 seconds**
+(09:45:54-09:48:50 UTC). These spans/jobs overlap and must not be added.
+All three CoZ3 Git blobs and live HTTP200/no-cache/identity SHA256 byte checks
+passed. Completion was **09:51:54.483137 UTC**, actual end-to-end
+**4346.258137 seconds**, including integration, validation and live publication.
+
+This pre-push R15 snapshot cannot yet know its own publisher/Pages duration.
+The exact-source run, matching Pages head and three live asset hashes must pass
+before the monitor unlocks. Archive actual publication/end-to-end timings in
+the durable completion receipt and carry them into the next profile push;
+do not fabricate future measurements or create a publication-only push loop.
+All earlier dated profiles below remain unchanged.
+
 ## Fourteenth full integration: 2026-12-15
 
 Validated source: `8ddde9e9df28a3ba9c9a1fbc9be06fa2058fa023`.
