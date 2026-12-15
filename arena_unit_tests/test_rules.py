@@ -179,8 +179,9 @@ class GroupedContextReplay(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             cases = [dict(row=i, id=str(i), status="PASS", artifacts_sha256={},
-                          options="fixture_model_values:true" if i == 65 else "")
-                     for i in range(1, 66)]
+                          options="fixture_model_values:true" if i == 65 else
+                          "hi_div0:false" if i == 66 else "hi_div0:true")
+                     for i in range(1, 67)]
             (output / "extracted.json").write_text(json.dumps(dict(cases=cases)))
             fragment = output / "fixture.fst.inc"
             fragment.write_text("")
@@ -199,6 +200,26 @@ class GroupedContextReplay(unittest.TestCase):
             self.assertIn("let p, a, b = fixture_65 ();\n      ArenaContextReplay.check p a b", text)
             self.assertIn("let p, a, b = fixture_1 ();\n      ArenaReplay.check p a b", text)
             self.assertEqual(text.count("ArenaContextReplay.check p a b"), 1)
+            self.assertIn("let p, a, b = fixture_66 ();\n      ArenaLegacyBvReplay.check p a b", text)
+            self.assertEqual(text.count("ArenaLegacyBvReplay.check p a b"), 1)
+
+    def test_incompatible_semantic_profiles_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            case = dict(row=517, id="r0517", status="PASS", artifacts_sha256={},
+                        options="fixture_model_values:true hi_div0:false")
+            (output / "extracted.json").write_text(json.dumps(dict(cases=[case])))
+            fragment = output / "fixture.fst.inc"
+            fragment.write_text("")
+            args = SimpleNamespace(output=output, cache=output / "cache",
+                                   fstar=Path("fstar"), smt=Path("z3"), jobs=2)
+            with patch.object(run.sys, "platform", "linux"), \
+                 patch.dict(sys.modules, checker_scope=SimpleNamespace()), \
+                 patch.object(run, "validate_sources"), \
+                 patch.object(run, "validate_artifact", return_value=fragment), \
+                 patch.object(run, "prepare", return_value=({}, "5.5.0")):
+                with self.assertRaisesRegex(ValueError, "cannot be combined"):
+                    run.pulse(args)
 
 
 class ScopedAcceptance(unittest.TestCase):

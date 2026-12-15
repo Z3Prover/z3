@@ -31,41 +31,50 @@ Native `/a` passes all 161 tests, and CLI/Python smoke checks pass.
 All 113 producer hashes remain exact. Push only arena3, immediately pull arena,
 and verify the pinned publication and all three exact live asset bytes.
 
-### Next milestone: remaining BV semantics
+### Validated milestone: indexed integers and configured BV semantics
 
 Source investigation after integrating `86627ea88` (retained 774/367/4,
 163 history frames) establishes a semantic decision, not just missing tags:
 `Z3.Bv.Semantics.bvudiv/bvurem` use standard totalized SMT-LIB semantics.
 Native `bv_rewriter.cpp:1210-1213,1250-1255` instead introduces arbitrary unary
-div0 functions when `hi_div0=false`; those constructors currently lack native
+div0 functions when `hi_div0=false`; those constructors previously lacked native
 replay transport tags. The producer's existing
 `Z3.Arena.Bv.CertificateModel.fsti:89-97` already distinguishes these modes
 through a separate `external0` interpretation. Do not silently change the
 standard checker to use that interpretation.
 
-An explicitly separate legacy-div0 checker could target 517/520/524/526,
+An explicitly separate legacy-div0 checker now covers 517/520/524/526,
 leaving standard replay unchanged and retaining a named semantic contract.
 Row 527 needs separate treatment: native SMOD with zero dividend becomes UREM
 before the zero-divisor case (`bv_rewriter.cpp:1465-1473`). With independent
 arbitrary SMOD0/UREM0 functions, their values at zero need not agree. Merely
 adding legacy tags or assuming this rewrite is sound would not prove it.
 Keep 527 pending unless a source-enforced correspondence is established.
-Pending approval for a separate legacy semantic profile, do not implement it;
-if approved, combine its four genuine closures with six complementary gains
-before expensive validation/publication. No new acceptance is claimed here.
+The user approved the separate legacy profile. Implement the eight-bit,
+value-indexed arbitrary-zero-function contract in `Z3.Bv.LegacyDiv0.model`,
+with no fallback to standard BV division. Pair rows 517/520/524/526 with
+indexed-Int rows 271/272/274/276/277/279, retaining authenticated widths and
+primitive modular bitwise/shift meanings. Prove constructive model witnesses,
+refusal controls and the actual native intermediates before the ten-row
+validation/publication gate. Row 527 remains pending; no new acceptance is
+claimed until genuine native-DAG replay succeeds.
 
-The retained BV section has 254 ACCEPT, five PARTIAL and three unsupported
-rows. Prioritize 517/520/524/526/527: authenticate native div0/internal
-declarations, model the configured zero-divisor behavior (including unary
-div0 functions), then prove each actual native intermediate rather than
-substituting high-level SMT division semantics. Add wrong-mode, wrong-symbol,
-zero/nonzero divisor and endpoint-budget refusal controls.
+All ten selected native DAGs now replay as ACCEPT 0, with 35 positive,
+refusal, mode, root, disconnected-proof and shared-leaf controls passing.
+The initially empty 60-source feature cone verifies at factor one with fresh
+solvers; all 384 production dependencies and all 56 replay clients verify.
+The native suite passes 161/161 tests; CLI and rebuilt Python smoke tests pass.
+The retained snapshot is 784 ACCEPT / 357 PARTIAL / 4 unsupported, preserving
+all 1,135 unselected dictionaries, 163 prior history frames and old receipts.
+All 525 attested source hashes and 113 producer inputs match staged/worktree
+bytes. Receipts are in `build\arena_indexed_legacy`.
+The BV section now has 258 ACCEPT, one PARTIAL (527) and three unsupported rows.
 
 Rows 288/296/340 are native unsupported-arity obligations, not proved rewrites;
 do not manufacture acceptance by replacing their source operations. Preserve
-the left-folded binary-XNOR boundary for 342. Pair genuine closures of the five
-remaining BV partials with at least five additional source-grounded gains before
-an expensive campaign/publication; no sub-ten batch or recounted incoming gains.
+the left-folded binary-XNOR boundary for 342. Future batches still require ten
+genuine source-grounded gains before an expensive campaign/publication; no
+sub-ten batch, assumed SMOD0/UREM0 coherence or recounted incoming gains.
 Recursive rows 1127-1132 still require definition correspondence, and array 580
 must preserve possibly finite or singleton carriers.
 

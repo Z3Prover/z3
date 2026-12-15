@@ -1119,7 +1119,18 @@ ARITHMETIC_POWER_CONTROLS = {
     25201: ("power_product_disconnected_transitivity", 4294967295),
     25202: ("power_product_shared_pending_occurrences", 2),
 }
+INDEXED_LEGACY_CONTROLS = {
+    **{29000 + i: (f"indexed_integer_{i}", 0 if i < 9 else 1) for i in range(14)},
+    **{29100 + i: (f"legacy_bv_div0_{i}", 0 if i < 7 else 1) for i in range(16)},
+    29116: ("legacy_wrong_advertised_root", 4294967295),
+    29117: ("legacy_disconnected_transitivity", 4294967295),
+    29118: ("legacy_shared_pending_occurrences", 2),
+    29119: ("legacy_not_standard_semantics", 1),
+    29120: ("legacy_reflexive_root", 0),
+}
+add_controls(INDEXED_LEGACY_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "indexed-legacy": {271, 272, 274, 276, 277, 279, 517, 520, 524, 526},
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
@@ -1484,6 +1495,8 @@ def prepare(args):
             "theories/pb/Z3.PseudoBoolean.RationalTests.fst",
             "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
             "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
+            "theories/arith/integer/Z3.Arith.Integer.IndexedBitwiseTests.fst",
+            "theories/bv/Z3.Bv.LegacyDiv0Tests.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1615,6 +1628,7 @@ def pulse(args):
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
                        "typed-value": "ArenaValueTests",
+                       "indexed-legacy": "ArenaIndexedLegacyTests",
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
@@ -1626,6 +1640,17 @@ def pulse(args):
         for item in group:
             contextual = "fixture_model_values:true" in item.get("options", "").split()
             entry = "ArenaContextReplay.check" if contextual else "ArenaReplay.check"
+            legacy = "hi_div0:false" in item.get("options", "").split()
+            if legacy:
+                if contextual:
+                    raise ValueError("Legacy BV and finite-model semantic profiles cannot be combined")
+                entry = "ArenaLegacyBvReplay.check"
+                item["semantic_context"] = {
+                    "kind": "native-bv-legacy-div0-eight-bit",
+                    "width": 8,
+                    "zero_functions": "arbitrary-value-indexed",
+                    "contract": "Z3.Bv.LegacyDiv0.model",
+                }
             if contextual:
                 item["semantic_context"] = {
                     "kind": "checked-finite-native-model-values",
@@ -1655,6 +1680,8 @@ def pulse(args):
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
+        (HERE / "ArenaLegacyBvReplay.fst", "legacy-bv-replay-verification.log", []),
+        (HERE / "ArenaIndexedLegacyTests.fst", "indexed-legacy-verification.log", []),
         (HERE / "ArenaModelValueTests.fst", "model-value-verification.log", []),
         (HERE / "ArenaValueTests.fst", "typed-value-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
@@ -1734,6 +1761,8 @@ def pulse(args):
                 (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
                 (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
             ]
+    if scoped and any("hi_div0:false" in item.get("options", "").split() for item in successful):
+        checks.insert(1, (HERE / "ArenaLegacyBvReplay.fst", "legacy-bv-replay-verification.log", []))
     verify_fixtures(common, checks, output, args.jobs)
     verification_seconds = time.perf_counter() - start
     command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
@@ -1759,6 +1788,7 @@ def pulse(args):
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
                            "typed-value": TYPED_VALUE_CONTROLS,
+                           "indexed-legacy": INDEXED_LEGACY_CONTROLS,
                            "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
