@@ -418,3 +418,10 @@ acceptance or matrix count was changed. The 42 public snapshots have ten
 legacy/arena textual differences, including four new equality/arithmetic/add
 ordering differences, not snapshot failures. Exact commands, timings and
 test-construction corrections are in `ARENA_PROFILE.md`.
+
+Before publication, test commit `c7596be70` was integrated with concurrent
+`origin/arena` `a19a20355`. The upstream literal FP subtraction fix and shared
+pre-dispatch were preserved. A rebuilt `shell test-z3` passed the FP,
+proof-object and shared-arena selectors, all 42 FP snapshots, and all 56 saved
+FP SMT2 replays. Only the intersecting native/public cone was rerun; upstream
+certification campaigns and their measured visuals remain historical evidence.

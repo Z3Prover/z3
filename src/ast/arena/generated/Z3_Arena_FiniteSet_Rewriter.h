@@ -11,6 +11,14 @@
 extern "C" {
 #endif
 
+typedef struct Z3_Arena_FiniteSet_Rewriter_equality_node_s Z3_Arena_FiniteSet_Rewriter_equality_node;
+typedef struct Z3_Arena_FiniteSet_Rewriter_equality_packet_s Z3_Arena_FiniteSet_Rewriter_equality_packet;
+typedef struct Z3_Arena_FiniteSet_Rewriter_equality_decision_s Z3_Arena_FiniteSet_Rewriter_equality_decision;
+typedef struct FStar_Pervasives_Native_tuple2__uint32_uint32_s FStar_Pervasives_Native_tuple2__uint32_uint32;
+typedef struct Z3_Arena_FiniteSet_Rewriter_equality_ground_s Z3_Arena_FiniteSet_Rewriter_equality_ground;
+typedef struct FStar_Pervasives_Native_tuple3__bool_bool_bool_s FStar_Pervasives_Native_tuple3__bool_bool_bool;
+typedef struct FStar_Pervasives_Native_tuple2__equality_ground_equality_ground_s FStar_Pervasives_Native_tuple2__equality_ground_equality_ground;
+typedef struct FStar_Pervasives_Native_tuple2__equality_node_equality_node_s FStar_Pervasives_Native_tuple2__equality_node_equality_node;
 typedef struct Z3_Arena_FiniteSet_Rewriter_node_s Z3_Arena_FiniteSet_Rewriter_node;
 typedef struct Z3_Arena_FiniteSet_Rewriter_request_s Z3_Arena_FiniteSet_Rewriter_request;
 typedef struct Z3_Arena_FiniteSet_Rewriter_extension_s Z3_Arena_FiniteSet_Rewriter_extension;
@@ -19,6 +27,84 @@ typedef struct Z3_Arena_Protocol_request_s Z3_Arena_Protocol_request;
 typedef struct Z3_Arena_FiniteSet_Rewriter_sort_ids_s Z3_Arena_FiniteSet_Rewriter_sort_ids;
 typedef struct Z3_Arena_Protocol_plan_s Z3_Arena_Protocol_plan;
 
+struct Z3_Arena_FiniteSet_Rewriter_equality_node_s {
+  uint32_t operation;
+  uint32_t carrier;
+  uint32_t left;
+  uint32_t right;
+  uint32_t identity;
+  int32_t literal;
+};
+struct Z3_Arena_FiniteSet_Rewriter_equality_packet_s {
+  Z3_Arena_FiniteSet_Rewriter_equality_node n0;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n1;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n2;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n3;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n4;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n5;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n6;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n7;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n8;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n9;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n10;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n11;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n12;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n13;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n14;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n15;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n16;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n17;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n18;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n19;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n20;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n21;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n22;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n23;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n24;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n25;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n26;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n27;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n28;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n29;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n30;
+  Z3_Arena_FiniteSet_Rewriter_equality_node n31;
+  uint32_t source;
+  uint32_t target;
+  int32_t value0;
+  int32_t value1;
+  int32_t value2;
+};
+struct Z3_Arena_FiniteSet_Rewriter_equality_decision_s {
+  uint32_t kind;
+  uint32_t operand;
+  uint32_t domain;
+  uint32_t guard;
+  uint32_t tail;
+  uint32_t binder;
+};
+struct FStar_Pervasives_Native_tuple2__uint32_uint32_s {
+  uint32_t _1;
+  uint32_t _2;
+};
+struct Z3_Arena_FiniteSet_Rewriter_equality_ground_s {
+  bool supported;
+  bool member0;
+  bool member1;
+  bool member2;
+};
+struct FStar_Pervasives_Native_tuple3__bool_bool_bool_s {
+  bool _1;
+  bool _2;
+  bool _3;
+};
+struct FStar_Pervasives_Native_tuple2__equality_ground_equality_ground_s {
+  Z3_Arena_FiniteSet_Rewriter_equality_ground _1;
+  Z3_Arena_FiniteSet_Rewriter_equality_ground _2;
+};
+struct FStar_Pervasives_Native_tuple2__equality_node_equality_node_s {
+  Z3_Arena_FiniteSet_Rewriter_equality_node _1;
+  Z3_Arena_FiniteSet_Rewriter_equality_node _2;
+};
 struct Z3_Arena_FiniteSet_Rewriter_node_s {
   uint32_t id;
   uint32_t op;
@@ -108,6 +194,7 @@ struct Z3_Arena_Protocol_plan_s {
   uint32_t low;
 };
 
+Z3_Arena_FiniteSet_Rewriter_equality_decision Z3_Arena_FiniteSet_Rewriter_classify_equality(Z3_Arena_FiniteSet_Rewriter_equality_packet p);
 uint32_t Z3_Arena_FiniteSet_Rewriter_classify_extension(Z3_Arena_FiniteSet_Rewriter_extension p);
 Z3_Arena_Protocol_plan Z3_Arena_FiniteSet_Rewriter_transport(Z3_Arena_Protocol_request p, Z3_Arena_FiniteSet_Rewriter_sort_ids ids);
 
