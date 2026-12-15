@@ -37,6 +37,15 @@ TESTS += [FINITE_FIELD.with_name("Z3.Arena.FiniteField.RewriterTests.fst")]
 PB = MODULE.parent / "pb" / "Z3.Arena.Pb.Rewriter.fst"
 PRODUCERS += [PB]
 TESTS += [PB.with_name("Z3.Arena.Pb.RewriterTests.fst")]
+FLOATING_POINT = MODULE.parent / "fp" / "Z3.Arena.FloatingPoint.Rewriter.fst"
+PRODUCERS += [FLOATING_POINT]
+TESTS += [FLOATING_POINT.with_name("Z3.Arena.FloatingPoint.RewriterTests.fst")]
+FLOATING_POINT_ARITHMETIC = FLOATING_POINT.with_name("Z3.Arena.FloatingPoint.Arithmetic.fst")
+PRODUCERS += [FLOATING_POINT_ARITHMETIC]
+TESTS += [FLOATING_POINT_ARITHMETIC.with_name("Z3.Arena.FloatingPoint.ArithmeticTests.fst")]
+BASIC_CHOICE = MODULE.parent / "bool" / "Z3.Arena.Bool.Choice.fst"
+PRODUCERS += [BASIC_CHOICE]
+TESTS += [BASIC_CHOICE.with_name("Z3.Arena.Bool.ChoiceTests.fst")]
 PROOFS = [MODULE.parent / "bv" / f"Z3.Arena.Bv.{name}.fst" for name in (
     "Semantics", "CertificateModel", "CoreCertificates", "StructuralCertificates",
     "OperatorCertificates", "Certificates")]
@@ -50,9 +59,13 @@ PROOFS += [ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Semantics.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.AccessPrefix.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.Lex.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.ClippedLength.fst",
+           MODULE.parent / "seq" / "Z3.Arena.Seq.MapLength.fst",
+           MODULE.parent / "seq" / "Z3.Arena.Seq.Reverse.fst",
+           MODULE.parent / "seq" / "Z3.Arena.Seq.Loops.fst",
+           MODULE.parent / "seq" / "Z3.Arena.Seq.StarClosures.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.Predicates.fst"]
 PROOFS += [*[ROOT / "fstar" / "theories" / "regex" / f"Z3.Regex.{name}.fst"
-             for name in ("Semantics", "Rewrites")],
+             for name in ("Semantics", "Rewrites", "LoopLaws")],
            MODULE.parent / "seq" / "Z3.Arena.Seq.Closures.fst"]
 FINITE_SET_PROOFS = [ROOT / "fstar" / "theories" / "finite_set" / name
                      for name in ("Z3.FiniteSet.Semantics.fst", "Z3.FiniteSet.EqualityDispatch.fst")]
@@ -99,16 +112,22 @@ def build(args):
     generated.mkdir(parents=True, exist_ok=True)
     fstar = args.fstar.resolve()
     smt = args.smt.resolve()
-    scope = ("Pb" if getattr(args, "pb_only", False) else
+    scope = ("Basic" if getattr(args, "basic_only", False) else
+             "FloatingPoint" if getattr(args, "floating_point_only", False) else
+             "Pb" if getattr(args, "pb_only", False) else
              "FiniteField" if getattr(args, "finite_field_only", False) else
              "Datatype" if getattr(args, "datatype_only", False) else
              "Array" if getattr(args, "array_only", False) else "FiniteSet" if args.finite_set_only else "all")
     incremental = scope != "all"
-    selected = (PB if scope == "Pb" else FINITE_FIELD if scope == "FiniteField" else DATATYPE if scope == "Datatype"
+    selected = (BASIC_CHOICE if scope == "Basic" else
+                FLOATING_POINT if scope == "FloatingPoint" else PB if scope == "Pb" else
+                FINITE_FIELD if scope == "FiniteField" else DATATYPE if scope == "Datatype"
                 else ARRAY if scope == "Array" else FINITE_SET)
     producers = [selected] if incremental else PRODUCERS
-    tests = [producers[0].with_name(producers[0].stem + "Tests.fst")] if incremental else TESTS
-    modules = (*(() if scope in ("Array", "Datatype", "FiniteField", "Pb") else (MODULE,)),
+    if scope == "FloatingPoint":
+        producers.append(FLOATING_POINT_ARITHMETIC)
+    tests = [producer.with_name(producer.stem + "Tests.fst") for producer in producers] if incremental else TESTS
+    modules = (*(() if scope in ("Array", "Datatype", "FiniteField", "Pb", "FloatingPoint", "Basic") else (MODULE,)),
                *(() if incremental else PROOFS),
                *(FINITE_SET_PROOFS if scope == "FiniteSet" else ()), *producers, *tests)
     sources = [source for module in modules for source in (module.with_suffix(".fsti"), module)
@@ -132,7 +151,7 @@ def build(args):
     match = re.search(r"Z3 version (\d+\.\d+\.\d+)", version)
     if not match:
         raise RuntimeError(f"Cannot determine SMT backend version: {version}")
-    parallel = scope in ("all", "FiniteSet")
+    parallel = scope in ("all", "FiniteSet", "FloatingPoint", "Basic", "Array")
     directory = (stage_sources(ROOT / "fstar", output / "sources") if parallel else ROOT / "fstar")
     common = [fstar, "--message_format", "human", "--warn_error", "@1..999",
               "--cache_dir", cache, "--include", cache, *checker_scope.include_arguments(directory),
@@ -162,7 +181,7 @@ def build(args):
     for module in extracted:
         entries = (["Z3.Arena.Protocol.classify", "Z3.Arena.Protocol.check", "Z3.Arena.Protocol.failed"]
                    if module == MODULE else
-                   [f"{module.stem}.{'transport' if module == FINITE_SET else 'check' if module in (FINITE_FIELD, PB) else 'classify' if module in (ARRAY, DATATYPE) else 'reduce'}"])
+                   [f"{module.stem}.{'transport' if module == FINITE_SET else 'check' if module in (FINITE_FIELD, PB, BASIC_CHOICE) else 'classify' if module in (ARRAY, DATATYPE, FLOATING_POINT, FLOATING_POINT_ARITHMETIC) else 'reduce'}"])
         if module == FINITE_SET:
             entries.append(f"{module.stem}.classify_extension")
             entries.append(f"{module.stem}.classify_equality")
@@ -186,7 +205,7 @@ def build(args):
     for module in extracted:
         header = (generated / output_name(module, "h")).read_text(encoding="utf-8")
         layout = dict(re.findall(r"struct (Z3_Arena_Protocol_\w+_s) (\{.*?\};)", header, re.S))
-        if module in (ARRAY, DATATYPE, FINITE_FIELD, PB):
+        if module in (ARRAY, DATATYPE, FINITE_FIELD, PB, FLOATING_POINT, FLOATING_POINT_ARITHMETIC, BASIC_CHOICE):
             if layout:
                 raise RuntimeError("Private checker shadows the shared protocol ABI")
             continue
@@ -248,7 +267,7 @@ if __name__ == "__main__":
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--jobs", type=int, default=4,
-                        help="Bounded proof workers for finite-set/full implementation closures")
+                        help="Bounded proof workers for complete implementation closures")
     parser.add_argument("--finite-set-only", action="store_true",
                         help="Verify/extract only finite sets; reject changed retained dependencies")
     parser.add_argument("--array-only", action="store_true",
@@ -259,10 +278,15 @@ if __name__ == "__main__":
                         help="Verify/extract only finite fields; reject changed retained dependencies")
     parser.add_argument("--pb-only", action="store_true",
                         help="Verify/extract only pseudo-Booleans; reject changed retained dependencies")
+    parser.add_argument("--floating-point-only", action="store_true",
+                        help="Verify/extract only floating point and its complete proof closure")
+    parser.add_argument("--basic-only", action="store_true",
+                        help="Verify/extract only typed Basic choices and their complete proof closure")
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error("--jobs must be positive")
-    if sum((args.array_only, args.finite_set_only, args.datatype_only, args.finite_field_only, args.pb_only)) > 1:
+    if sum((args.array_only, args.finite_set_only, args.datatype_only, args.finite_field_only,
+            args.pb_only, args.floating_point_only, args.basic_only)) > 1:
         parser.error("Choose one incremental producer")
     try:
         build(args)

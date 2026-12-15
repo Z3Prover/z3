@@ -41,6 +41,12 @@ module GroundPredicateSequence = ArenaSequenceGroundPredicateTests
 module ElementSequence = ArenaSequenceElementTests
 module CharacterSequence = ArenaSequenceCharacterTests
 module BoundarySequence = ArenaSequenceBoundaryTests
+module HigherOrderSequence = ArenaSequenceHigherOrderTests
+module ReverseRegex = ArenaRegexReverseTests
+module LoopRegex = ArenaRegexLoopTests
+module ClosureRegex = ArenaRegexClosureTests
+module MembershipRegex = ArenaRegexMembershipTests
+module StructuralRegex = ArenaRegexStructuralTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 module PB = ArenaPbTests
@@ -68,14 +74,19 @@ fn run (index:I.t)
 {
   if (ArenaIndexedLegacyTests.selected (I.v index)) {
     ArenaIndexedLegacyTests.run index
+  } else if (I.v index >= 31000 && I.v index < 31300) {
+    ArenaRegexAlgebraTests.run index
+  } else if (I.v index >= 30000 && I.v index < 30300) {
+    ArenaCharacterTests.run index
   } else if (ArenaValueTests.selected (I.v index)) {
     ArenaValueTests.run index
-  } else if (I.v index >= 24000 && I.v index < 24213) {
+  } else if (I.v index >= 24000 && I.v index < 24383) {
     ArenaFloatingPointTests.run index
-  } else if ((I.v index >= 18000 && I.v index < 18212) ||
-             (I.v index >= 23000 && I.v index < 23019)) {
+  } else if ((I.v index >= 19000 && I.v index < 19212) ||
+             (I.v index >= 23000 && I.v index < 23019) ||
+             (I.v index >= 25000 && I.v index < 25019)) {
     ArenaBinderTests.run index
-  } else if (I.v index >= 17000 && I.v index < 17212) {
+  } else if (I.v index >= 18000 && I.v index < 18212) {
     ArenaArrayFunctionTests.run index
   } else if (I.v index >= 16000 && I.v index < 16203) {
     ArenaArrayBooleanTests.run index
@@ -85,6 +96,28 @@ fn run (index:I.t)
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
+  } else if (I.v index >= 33000 && I.v index < 33040) {
+    StructuralRegex.run index
+  } else if (I.v index >= 32000 && I.v index < 32040) {
+    MembershipRegex.cases_length ();
+    let a, b = FStar.List.Tot.index MembershipRegex.cases (I.v index - 32000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 10600 && I.v index < 10640) {
+    ClosureRegex.cases_length ();
+    let a, b = FStar.List.Tot.index ClosureRegex.cases (I.v index - 10600);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 10500 && I.v index < 10532) {
+    LoopRegex.cases_length ();
+    let a, b = FStar.List.Tot.index LoopRegex.cases (I.v index - 10500);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 10400 && I.v index < 10440) {
+    ReverseRegex.cases_length ();
+    let a, b = FStar.List.Tot.index ReverseRegex.cases (I.v index - 10400);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 10300 && I.v index < 10332) {
+    HigherOrderSequence.cases_length ();
+    let a, b = FStar.List.Tot.index HigherOrderSequence.cases (I.v index - 10300);
+    ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 10200 && I.v index < 10240) {
     BoundarySequence.cases_length ();
     let a, b = FStar.List.Tot.index BoundarySequence.cases (I.v index - 10200);
@@ -1669,8 +1702,8 @@ fn run (index:I.t)
       } else if (I.v index >= 9440 && I.v index < 9472) {
         let a, b = A.modular_inverse_pair (I.v index - 9440);
         ArenaReplay.check (Rewrite a b) a b
-      } else if (I.v index >= 19000 && I.v index < 19032) {
-        let a, b = A.length_pair (I.v index - 19000);
+      } else if (I.v index >= 17000 && I.v index < 17032) {
+        let a, b = A.length_pair (I.v index - 17000);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 10700 && I.v index < 10722) {
         let a, b = A.power_pair (I.v index - 10700);

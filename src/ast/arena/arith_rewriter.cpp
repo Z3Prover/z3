@@ -6,6 +6,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/arith_rewriter.h"
 #include "math/polynomial/algebraic_numbers.h"
 #include "params/arith_rewriter_params.hpp"
+#include "params/arena_params.hpp"
 #include <algorithm>
 
 namespace arena {
@@ -888,8 +889,20 @@ br_status arith_rewriter::transcendental(decl_kind kind, node_id arg, node_id& r
     return BR_FAILED;
 }
 
+br_status arith_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+    if (arena_params(*m_params).factor()) {
+        auto status = factor.reduce_eq(lhs, rhs, result);
+        if (status != BR_FAILED) return status;
+    }
+    return comparison(equality_kind, lhs, rhs, result);
+}
+
 br_status arith_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.arith.get_family_id()) return BR_FAILED;
+    if (arena_params(*m_params).factor()) {
+        auto status = factor.reduce(n, result);
+        if (status != BR_FAILED) return status;
+    }
     if (algebraic(n, result)) return BR_DONE;
     auto args = b.args_view(n);
     auto kind = b.a.get_decl(n)->get_decl_kind();

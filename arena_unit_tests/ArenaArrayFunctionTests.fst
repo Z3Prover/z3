@@ -101,18 +101,18 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index = 17200) {
+  if (I.v index = 18200) {
     ArenaReplay.check (Rewrite read_map read_call) read_map y
-  } else if (I.v index = 17201) {
+  } else if (I.v index = 18201) {
     ArenaReplay.check (Trans (Rewrite read_map read_call) (Refl y)) read_map y
-  } else if (I.v index = 17202) {
+  } else if (I.v index = 18202) {
     let bad = Rewrite read_map y;
     ArenaReplay.check (Trans bad (Sym bad)) read_map read_map
-  } else if (I.v index = 17210 || I.v index = 17211) {
-    let e = doubling (if I.v index = 17210 then 7 else 8);
+  } else if (I.v index = 18210 || I.v index = 18211) {
+    let e = doubling (if I.v index = 18210 then 7 else 8);
     if (F.check e e) { 0ul } else { 1ul }
-  } else if (I.v index >= 17000 && I.v index < 17024) {
-    let offset = I.v index - 17000;
+  } else if (I.v index >= 18000 && I.v index < 18024) {
+    let offset = I.v index - 18000;
     match L.nth cases (offset / 2) {
       Some pair -> {
         let s, t = pair;
@@ -121,8 +121,8 @@ fn run (index:I.t)
       }
       None -> { 4294967295ul }
     }
-  } else if (I.v index >= 17100 && I.v index < 17125) {
-    match L.nth negatives (I.v index - 17100) {
+  } else if (I.v index >= 18100 && I.v index < 18125) {
+    match L.nth negatives (I.v index - 18100) {
       Some pair -> { let s, t = pair; ArenaReplay.check (Rewrite s t) s t }
       None -> { 4294967295ul }
     }

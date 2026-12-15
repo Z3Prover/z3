@@ -137,7 +137,7 @@ fn native_run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  match I.v index {
+  match (I.v index - 2000) {
     23000 -> { ArenaReplay.check (Rewrite native_quantified native_distributed) native_quantified native_distributed }
     23001 -> { ArenaReplay.check (Rewrite native_negative_source native_negative_target) native_negative_source native_negative_target }
     23002 -> { ArenaReplay.check (Rewrite native_existential (native_pred native_x)) native_existential (native_pred native_x) }
@@ -167,8 +167,10 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 18000 && I.v index < 18032) {
-    let offset = I.v index - 18000;
+  if (I.v index >= 23000 && I.v index < 23019) {
+    ArenaBoundedBinderTests.run index
+  } else if (I.v index >= 19000 && I.v index < 19032) {
+    let offset = I.v index - 19000;
     match L.nth cases (offset / 2) {
       Some pair -> {
         let a, b = pair;
@@ -177,20 +179,20 @@ fn run (index:I.t)
       }
       None -> { 4294967295ul }
     }
-  } else if (I.v index >= 18100 && I.v index < 18121) {
-    match L.nth negatives (I.v index - 18100) {
+  } else if (I.v index >= 19100 && I.v index < 19121) {
+    match L.nth negatives (I.v index - 19100) {
       Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
       None -> { 4294967295ul }
     }
-  } else if (I.v index = 18200) {
+  } else if (I.v index = 19200) {
     ArenaReplay.check (Rewrite dependent (ur (next u) u)) dependent p
-  } else if (I.v index = 18201) {
+  } else if (I.v index = 19201) {
     ArenaReplay.check (Trans (Rewrite dependent (ur (next u) u)) (Refl p)) dependent p
-  } else if (I.v index = 18202) {
+  } else if (I.v index = 19202) {
     let bad = Rewrite dependent p;
     ArenaReplay.check (Trans bad (Sym bad)) dependent dependent
-  } else if (I.v index = 18210 || I.v index = 18211) {
-    let e = chain (if I.v index = 18210 then 127 else 128) p;
+  } else if (I.v index = 19210 || I.v index = 19211) {
+    let e = chain (if I.v index = 19210 then 127 else 128) p;
     if (Q.check e e) { 0ul } else { 1ul }
   } else { native_run index }
 }

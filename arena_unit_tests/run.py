@@ -714,38 +714,38 @@ add_controls({
     9397: ("native_unary_real_division_binary_refusal", 1),
     9398: ("native_same_sort_to_real_binary_refusal", 1),
     9399: ("native_same_sort_to_int_binary_refusal", 1),
-    19000: ("length_string_negative_upper_bound", 0),
-    19001: ("length_reverse_rewrite", 0),
-    19002: ("length_strict_zero_upper_bound", 0),
-    19003: ("length_reversed_strict_zero_bound", 0),
-    19004: ("length_nonnegative_lower_bound", 0),
-    19005: ("length_reversed_nonnegative_bound", 0),
-    19006: ("length_strict_negative_lower_bound", 0),
-    19007: ("length_reversed_negative_lower_bound", 0),
-    19008: ("length_integer_sequence", 0),
-    19009: ("length_array_element_sequence", 0),
-    19010: ("length_boolean_sequence", 0),
-    19011: ("length_large_negative_bound", 0),
-    19012: ("length_zero_upper_bound_refusal", 1),
-    19013: ("length_positive_lower_bound_refusal", 1),
-    19014: ("length_strict_positive_claim_refusal", 1),
-    19015: ("length_positive_upper_bound_refusal", 1),
-    19016: ("length_wrong_boolean_result_refusal", 1),
-    19017: ("length_untagged_refusal", 1),
-    19018: ("length_wrong_tag_refusal", 1),
-    19019: ("length_wrong_name_refusal", 1),
-    19020: ("length_parameter_refusal", 1),
-    19021: ("length_integer_operand_refusal", 1),
-    19022: ("length_real_result_refusal", 1),
-    19023: ("length_opaque_result_sort_refusal", 1),
-    19024: ("length_nullary_refusal", 1),
-    19025: ("length_string_name_refusal", 1),
-    19026: ("length_sequence_name_refusal", 1),
-    19027: ("length_comparison_parameter_refusal", 1),
-    19028: ("length_untagged_comparison_refusal", 1),
-    19029: ("length_fractional_integer_refusal", 1),
-    19030: ("length_comparison_tag_refusal", 1),
-    19031: ("length_endpoint_budget_refusal", 1),
+    17000: ("length_string_negative_upper_bound", 0),
+    17001: ("length_reverse_rewrite", 0),
+    17002: ("length_strict_zero_upper_bound", 0),
+    17003: ("length_reversed_strict_zero_bound", 0),
+    17004: ("length_nonnegative_lower_bound", 0),
+    17005: ("length_reversed_nonnegative_bound", 0),
+    17006: ("length_strict_negative_lower_bound", 0),
+    17007: ("length_reversed_negative_lower_bound", 0),
+    17008: ("length_integer_sequence", 0),
+    17009: ("length_array_element_sequence", 0),
+    17010: ("length_boolean_sequence", 0),
+    17011: ("length_large_negative_bound", 0),
+    17012: ("length_zero_upper_bound_refusal", 1),
+    17013: ("length_positive_lower_bound_refusal", 1),
+    17014: ("length_strict_positive_claim_refusal", 1),
+    17015: ("length_positive_upper_bound_refusal", 1),
+    17016: ("length_wrong_boolean_result_refusal", 1),
+    17017: ("length_untagged_refusal", 1),
+    17018: ("length_wrong_tag_refusal", 1),
+    17019: ("length_wrong_name_refusal", 1),
+    17020: ("length_parameter_refusal", 1),
+    17021: ("length_integer_operand_refusal", 1),
+    17022: ("length_real_result_refusal", 1),
+    17023: ("length_opaque_result_sort_refusal", 1),
+    17024: ("length_nullary_refusal", 1),
+    17025: ("length_string_name_refusal", 1),
+    17026: ("length_sequence_name_refusal", 1),
+    17027: ("length_comparison_parameter_refusal", 1),
+    17028: ("length_untagged_comparison_refusal", 1),
+    17029: ("length_fractional_integer_refusal", 1),
+    17030: ("length_comparison_tag_refusal", 1),
+    17031: ("length_endpoint_budget_refusal", 1),
     9440: ("modular_inverse_positive", 0),
     9441: ("modular_inverse_negative_modulus", 0),
     9442: ("modular_inverse_negative_multivariable", 0),
@@ -841,6 +841,16 @@ add_controls({10100 + i: (f"sequence_character_accept_{i}", 0) for i in range(30
 add_controls({10130 + i: (f"sequence_character_reject_{i}", 1) for i in range(35)})
 add_controls({10200 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(28)})
 add_controls({10228 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
+add_controls({10300 + i: (f"sequence_higher_order_accept_{i}", 0) for i in range(16)})
+add_controls({10316 + i: (f"sequence_higher_order_reject_{i}", 1) for i in range(16)})
+add_controls({10400 + i: (f"regex_reverse_accept_{i}", 0) for i in range(20)})
+add_controls({10420 + i: (f"regex_reverse_reject_{i}", 1) for i in range(20)})
+add_controls({10500 + i: (f"regex_loop_accept_{i}", 0) for i in range(16)})
+add_controls({10516 + i: (f"regex_loop_reject_{i}", 1) for i in range(16)})
+add_controls({10600 + i: (f"regex_closure_accept_{i}", 0) for i in range(20)})
+add_controls({32000 + i: (f"regex_membership_accept_{i}", 0) for i in range(20)})
+add_controls({32020 + i: (f"regex_membership_refuse_{i}", 1) for i in range(20)})
+add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -1030,7 +1040,7 @@ DATATYPE_CONTROLS = {
     15202: ("datatype_shared_pending_occurrences", 2),
 }
 add_controls(DATATYPE_CONTROLS)
-NATIVE_BINDER_CONTROLS = {
+BOUNDED_BINDER_CONTROLS = {
     **{23000 + i: (f"binder_accept_{i}", 0) for i in range(7)},
     **{23007 + i: (f"binder_reject_{i}", 1) for i in range(8)},
     23015: ("binder_wrong_advertised_root", 4294967295),
@@ -1038,24 +1048,33 @@ NATIVE_BINDER_CONTROLS = {
     23017: ("binder_wrong_quantifier", 1),
     23018: ("binder_unsupported_lambda", 1),
 }
+NATIVE_BINDER_CONTROLS = {
+    **{25000 + i: (f"native_binder_accept_{i}", 0) for i in range(7)},
+    **{25007 + i: (f"native_binder_reject_{i}", 1) for i in range(8)},
+    25015: ("native_binder_wrong_advertised_root", 4294967295),
+    25016: ("native_binder_symmetric_distribution", 0),
+    25017: ("native_binder_wrong_quantifier", 1),
+    25018: ("native_binder_unsupported_lambda", 1),
+}
 ARRAY_FUNCTION_CONTROLS = {
-    **{17000 + i: (f"array_function_accept_{i}", 0) for i in range(24)},
-    **{17100 + i: (f"array_function_reject_{i}", 1) for i in range(25)},
-    17200: ("array_function_wrong_advertised_root", 4294967295),
-    17201: ("array_function_disconnected_transitivity", 4294967295),
-    17202: ("array_function_shared_pending_occurrences", 2),
-    17210: ("array_function_normal_output_within_budget", 0),
-    17211: ("array_function_normal_output_over_budget", 1),
+    **{18000 + i: (f"array_function_accept_{i}", 0) for i in range(24)},
+    **{18100 + i: (f"array_function_reject_{i}", 1) for i in range(25)},
+    18200: ("array_function_wrong_advertised_root", 4294967295),
+    18201: ("array_function_disconnected_transitivity", 4294967295),
+    18202: ("array_function_shared_pending_occurrences", 2),
+    18210: ("array_function_normal_output_within_budget", 0),
+    18211: ("array_function_normal_output_over_budget", 1),
 }
 add_controls(ARRAY_FUNCTION_CONTROLS)
 BINDER_CONTROLS = {
-    **{18000 + i: (f"binder_accept_{i}", 0) for i in range(32)},
-    **{18100 + i: (f"binder_reject_{i}", 1) for i in range(21)},
-    18200: ("binder_wrong_advertised_root", 4294967295),
-    18201: ("binder_disconnected_transitivity", 4294967295),
-    18202: ("binder_shared_pending_occurrences", 2),
-    18210: ("binder_source_within_budget", 0),
-    18211: ("binder_source_over_budget", 1),
+    **BOUNDED_BINDER_CONTROLS,
+    **{19000 + i: (f"binder_accept_{i}", 0) for i in range(32)},
+    **{19100 + i: (f"binder_reject_{i}", 1) for i in range(21)},
+    19200: ("binder_wrong_advertised_root", 4294967295),
+    19201: ("binder_disconnected_transitivity", 4294967295),
+    19202: ("binder_shared_pending_occurrences", 2),
+    19210: ("binder_source_within_budget", 0),
+    19211: ("binder_source_over_budget", 1),
 }
 BINDER_CONTROLS.update(NATIVE_BINDER_CONTROLS)
 add_controls(BINDER_CONTROLS)
@@ -1084,7 +1103,7 @@ add_controls({
     for i in range(18)
 })
 add_controls({
-    25000 + i: (f"value_ite_{i}", 0 if i in {0, 1, 2, 4, 5, 6, 7, 12, 14} else 1)
+    29000 + i: (f"value_ite_{i}", 0 if i in {0, 1, 2, 4, 5, 6, 7, 12, 14} else 1)
     for i in range(15)
 })
 add_controls({
@@ -1097,7 +1116,7 @@ add_controls({
 })
 TYPED_VALUE_CONTROLS = {
     index: CONTROLS[index]
-    for group in (range(22000, 22017), range(28000, 28018), range(25000, 25015),
+    for group in (range(22000, 22017), range(28000, 28018), range(29000, 29015),
                   range(26000, 26016), range(27000, 27016))
     for index in group
 }
@@ -1110,8 +1129,54 @@ FLOATING_POINT_CONTROLS = {
     24210: ("floating_point_endpoint_within_budget", 0),
     24211: ("floating_point_endpoint_over_budget", 1),
     24212: ("floating_point_open_endpoint", 1),
+    24203: ("floating_point_arithmetic_endpoint_within_budget", 0),
+    24204: ("floating_point_arithmetic_endpoint_over_budget", 1),
+    24205: ("floating_point_arithmetic_changed_rounding_mode", 1),
+    **{24044 + i: (f"floating_point_arithmetic_accept_{i}", 0) for i in range(36)},
+    **{24080 + i: (f"floating_point_arithmetic_reject_{i}", 1) for i in range(16)},
+    24096: ("floating_point_arithmetic_wrong_advertised_root", 4294967295),
+    24097: ("floating_point_arithmetic_disconnected_transitivity", 4294967295),
+    24098: ("floating_point_arithmetic_shared_pending_occurrences", 2),
+    **{24300 + i: (f"floating_point_conversion_accept_{i}", 0) for i in range(30)},
+    **{24350 + i: (f"floating_point_conversion_reject_{i}", 1) for i in range(16)},
+    24380: ("floating_point_conversion_wrong_advertised_root", 4294967295),
+    24381: ("floating_point_conversion_disconnected_transitivity", 4294967295),
+    24382: ("floating_point_conversion_shared_pending_occurrences", 2),
 }
 add_controls(FLOATING_POINT_CONTROLS)
+CHARACTER_CONTROLS = {
+    **{30000 + i: (f"character_accept_{i}", 0) for i in range(28)},
+    **{30100 + i: (f"character_reject_{i}", 1) for i in range(18)},
+    30200: ("character_wrong_advertised_root", 4294967295),
+    30201: ("character_disconnected_transitivity", 4294967295),
+    30202: ("character_shared_pending_occurrences", 2),
+    30210: ("character_endpoint_within_budget", 0),
+    30211: ("character_endpoint_over_budget", 1),
+    30212: ("character_open_endpoint", 1),
+}
+add_controls(CHARACTER_CONTROLS)
+REGEX_ALGEBRA_CONTROLS = {
+    **{index: control for index, control in CONTROLS.items()
+       if 6000 <= index < 6400 or 10400 <= index < 10532 or
+          10600 <= index < 10640 or 32000 <= index < 32040},
+    **{31000 + i: (f"regex_algebra_accept_{i}", 0) for i in range(20)},
+    **{31100 + i: (f"regex_algebra_reject_{i}", 1) for i in range(16)},
+    31200: ("regex_algebra_wrong_advertised_root", 4294967295),
+    31201: ("regex_algebra_disconnected_transitivity", 4294967295),
+    31202: ("regex_algebra_shared_pending_occurrences", 2),
+    31210: ("regex_algebra_within_budget", 0),
+    31211: ("regex_algebra_over_budget", 1),
+    31212: ("regex_algebra_open_term", 1),
+}
+add_controls({index: control for index, control in REGEX_ALGEBRA_CONTROLS.items()
+              if 31000 <= index < 32000})
+REGEX_STRUCTURAL_CONTROLS = {
+    **REGEX_ALGEBRA_CONTROLS,
+    **{33000 + i: (f"regex_structural_accept_{i}", 0) for i in range(20)},
+    **{33020 + i: (f"regex_structural_refuse_{i}", 1) for i in range(20)},
+}
+add_controls({index: control for index, control in REGEX_STRUCTURAL_CONTROLS.items()
+              if 33000 <= index < 33040})
 ARITHMETIC_POWER_CONTROLS = {
     **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
     **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
@@ -1120,13 +1185,13 @@ ARITHMETIC_POWER_CONTROLS = {
     25202: ("power_product_shared_pending_occurrences", 2),
 }
 INDEXED_LEGACY_CONTROLS = {
-    **{29000 + i: (f"indexed_integer_{i}", 0 if i < 9 else 1) for i in range(14)},
-    **{29100 + i: (f"legacy_bv_div0_{i}", 0 if i < 7 else 1) for i in range(16)},
-    29116: ("legacy_wrong_advertised_root", 4294967295),
-    29117: ("legacy_disconnected_transitivity", 4294967295),
-    29118: ("legacy_shared_pending_occurrences", 2),
-    29119: ("legacy_not_standard_semantics", 1),
-    29120: ("legacy_reflexive_root", 0),
+    **{40000 + i: (f"indexed_integer_{i}", 0 if i < 9 else 1) for i in range(14)},
+    **{40100 + i: (f"legacy_bv_div0_{i}", 0 if i < 7 else 1) for i in range(16)},
+    40116: ("legacy_wrong_advertised_root", 4294967295),
+    40117: ("legacy_disconnected_transitivity", 4294967295),
+    40118: ("legacy_shared_pending_occurrences", 2),
+    40119: ("legacy_not_standard_semantics", 1),
+    40120: ("legacy_reflexive_root", 0),
 }
 add_controls(INDEXED_LEGACY_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
@@ -1135,9 +1200,12 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
                    "datatype": range(1113, 1124),
-                   "floating-point": range(1000, 1044),
-                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "binder": {1133, 1134, *range(1137, 1146)},
+                   "floating-point": range(1000, 1044),
+                   "character": range(986, 1000),
+                   "regex-algebra": {832, 834, 835, 838, 839, 840, 841, 849, 888, 900},
+                   "regex-structural": {829, 833, 848, 850, 865, 866, 867, 872, 873, 878},
+                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
@@ -1474,9 +1542,13 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "glue/proof/Z3.Proof.BinderGuard.fst",
-            "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.ConversionDispatch.fst",
+            "theories/seq/Z3.Char.NativeDispatch.fst",
+            "theories/regex/Z3.Regex.AlgebraDispatch.fst",
+            "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
@@ -1508,7 +1580,13 @@ def prepare(args):
             "theories/seq/Z3.Seq.ConditionalDispatch.fst",
             "theories/seq/Z3.Seq.ElementDispatch.fst",
             "theories/seq/Z3.Seq.CharacterDispatch.fst",
-            "theories/seq/Z3.Seq.BoundaryDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.BoundaryDispatch.fst",
+            "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
+            "theories/regex/Z3.Regex.ReverseDispatch.fst",
+            "theories/regex/Z3.Regex.LoopDispatch.fst",
+            "theories/regex/Z3.Regex.ClosureDispatch.fst",
+            "theories/regex/Z3.Regex.MembershipDispatch.fst",
+            "theories/regex/Z3.Regex.StructuralDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1522,7 +1600,11 @@ def prepare(args):
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
     checked = {name: sha256(cache / (Path(name).name + ".checked")) for name in sources
                if (cache / (Path(name).name + ".checked")).is_file()}
-    if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
+    previous_identity = dict(previous.get("identity") or {})
+    previous_directory = previous_identity.pop("verification_directory", None)
+    current_identity = {key: value for key, value in identity.items()
+                        if key != "verification_directory"}
+    if previous_identity != current_identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
         wrapper = cache / "arena-verify-fstar"
@@ -1537,6 +1619,10 @@ def prepare(args):
             raise ValueError("Production proof sources changed during verification; no stamp written")
         previous = dict(identity=identity, seconds=time.perf_counter() - start,
                         checked={name: sha256(cache / (Path(name).name + ".checked")) for name in sources})
+        stamp.write_text(json.dumps(previous, indent=2) + "\n")
+    elif previous_directory != str(verification_directory):
+        previous = dict(previous, identity=identity,
+                        retained_verification_directory=previous_directory)
         stamp.write_text(json.dumps(previous, indent=2) + "\n")
     return dict(dependencies_sha256=hashes, fstar=identity["fstar"], smt=version,
                 z3rlimit_factor=16, dependency_verification_seconds=previous["seconds"]), match.group(1)
@@ -1631,6 +1717,9 @@ def pulse(args):
                        "indexed-legacy": "ArenaIndexedLegacyTests",
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
+                       "character": "ArenaCharacterTests",
+                       "regex-algebra": "ArenaRegexAlgebraTests",
+                       "regex-structural": "ArenaRegexStructuralTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
     ordered = sorted(successful, key=lambda item: item["row"])
@@ -1689,6 +1778,7 @@ def pulse(args):
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
         (HERE / "ArenaBoundedBinderTests.fst", "bounded-binder-verification.log", []),
         (HERE / "ArenaFloatingPointTests.fst", "floating-point-verification.log", []),
+        (HERE / "ArenaCharacterTests.fst", "character-verification.log", []),
         (HERE / "ArenaBinderTests.fst", "binder-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
@@ -1708,6 +1798,13 @@ def pulse(args):
         (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
         (HERE / "ArenaSequenceCharacterTests.fst", "sequence-character-verification.log", []),
         (HERE / "ArenaSequenceBoundaryTests.fst", "sequence-boundary-verification.log", []),
+        (HERE / "ArenaSequenceHigherOrderTests.fst", "sequence-higher-order-verification.log", []),
+        (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
+        (HERE / "ArenaRegexLoopTests.fst", "regex-loop-verification.log", []),
+        (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
+        (HERE / "ArenaRegexAlgebraTests.fst", "regex-algebra-verification.log", []),
+        (HERE / "ArenaRegexStructuralTests.fst", "regex-structural-verification.log", []),
+        (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1761,6 +1858,17 @@ def pulse(args):
                 (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
                 (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
             ]
+        if family in {"regex-algebra", "regex-structural"}:
+            checks[1:1] = [
+                (HERE / "ArenaSeqTests.fst", "regex-base-verification.log", []),
+                (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
+                (HERE / "ArenaRegexLoopTests.fst", "regex-loop-verification.log", []),
+                (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
+                (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
+            ]
+            if family == "regex-structural":
+                checks.insert(1, (HERE / "ArenaRegexAlgebraTests.fst",
+                                  "regex-algebra-verification.log", []))
     if scoped and any("hi_div0:false" in item.get("options", "").split() for item in successful):
         checks.insert(1, (HERE / "ArenaLegacyBvReplay.fst", "legacy-bv-replay-verification.log", []))
     verify_fixtures(common, checks, output, args.jobs)
@@ -1784,6 +1892,9 @@ def pulse(args):
                            "datatype": DATATYPE_CONTROLS,
                            "binder": BINDER_CONTROLS,
                            "floating-point": FLOATING_POINT_CONTROLS,
+                           "character": CHARACTER_CONTROLS,
+                           "regex-algebra": REGEX_ALGEBRA_CONTROLS,
+                           "regex-structural": REGEX_STRUCTURAL_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,

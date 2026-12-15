@@ -1,0 +1,8 @@
+(assert (forall ((x Real) (y Real)) (<= (* x y) 0.0)))
+(assert (forall ((x Int) (y Int)) (> (* x x y) 0)))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)
+(echo "extra: opt-in factor under typed binders")
+(apply (using-params arena-simplify :arena_factor true))

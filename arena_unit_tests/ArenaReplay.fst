@@ -29,6 +29,12 @@ module Distinct = Z3.Proof.DistinctRewrite
 module ValueIte = Z3.Proof.ValueIte
 module FiniteDomain = Z3.Proof.FiniteDomainRewrite
 module Regex = Z3.Regex.RewriteDispatch
+module ReverseRegex = Z3.Regex.ReverseDispatch
+module LoopRegex = Z3.Regex.LoopDispatch
+module ClosureRegex = Z3.Regex.ClosureDispatch
+module AlgebraRegex = Z3.Regex.AlgebraDispatch
+module MembershipRegex = Z3.Regex.MembershipDispatch
+module StructuralRegex = Z3.Regex.StructuralDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
 module ExtendedSets = Z3.FiniteSet.ExtendedDispatch
 module EqualitySets = Z3.FiniteSet.EqualityDispatch
@@ -47,8 +53,12 @@ module GroundPredicateSequence = Z3.Seq.GroundPredicateDispatch
 module ConditionalSequence = Z3.Seq.ConditionalDispatch
 module ElementSequence = Z3.Seq.ElementDispatch
 module CharacterSequence = Z3.Seq.CharacterDispatch
-module BoundarySequence = Z3.Seq.BoundaryDispatch
+module NativeCharacter = Z3.Char.NativeDispatch
 module FloatingPoint = Z3.FloatingPoint.RewriteDispatch
+module FloatingPointArithmetic = Z3.FloatingPoint.ArithmeticDispatch
+module FloatingPointConversion = Z3.FloatingPoint.ConversionDispatch
+module BoundarySequence = Z3.Seq.BoundaryDispatch
+module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -58,21 +68,27 @@ let empty_schema : S.checked_schema =
 let leaf_pending_in (scope:list sort) (a b:expr) : nat =
   if ScopedConcat.check scope a b || ScopedArithmetic.check scope a b ||
      IndexedBitwise.check a b ||
-     BinderGuard.check scope a b || Binders.check a b || NativeBinders.check a b ||
-     BoundedBinders.check a b ||
+     BinderGuard.check scope a b || BoundedBinders.check a b ||
+     Binders.check a b || NativeBinders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
      Basic.check a b || Distinct.check a b || ValueIte.check a b ||
      FiniteDomain.check a b ||
-     A.check 64 a b || B.check a b || Regex.check a b ||
+     A.check 64 a b || B.check a b || Regex.check a b || ReverseRegex.check a b || LoopRegex.check a b ||
+     ClosureRegex.check a b ||
+     AlgebraRegex.check a b ||
+     MembershipRegex.check a b ||
+     StructuralRegex.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
      ConditionalSequence.check a b || ElementSequence.check a b || CharacterSequence.check a b ||
-     BoundarySequence.check a b ||
+     BoundarySequence.check a b || HigherOrderSequence.check a b ||
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||
-     BoundedPB.check a b || PseudoBoolean.check a b || FloatingPoint.check a b then 0
+     BoundedPB.check a b || PseudoBoolean.check a b || FloatingPoint.check a b ||
+     FloatingPointArithmetic.check a b || FloatingPointConversion.check a b ||
+     NativeCharacter.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with
