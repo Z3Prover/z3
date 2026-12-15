@@ -9,6 +9,62 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+The ten partial Basic producer gains are published at `afc3694c7`, verified
+through bench `49541904786`, CoZ3 `1e429b395`, Pages `49541985393` and all
+three exact committed/live assets. The mandatory local pull retains incoming
+`528740240`: all 1,145 fresh full-campaign measurements, nine earlier scoped
+receipts, 179 exact inherited frames and one local union frame. Counts remain
+**815 ACCEPT / 326 PARTIAL / 4 unsupported**. All implementation and proof
+bytes are unchanged, including the complete 390-source production closure;
+keep the exact verified 136-file producer receipt. Validate exact staged bytes
+and preserve this reporting-only integration locally, with no duplicate
+native/proof campaign. The next scheduled track is **acceptance**, requiring
+ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions outside excluded engines.
+All older branch-specific statements below remain historical, not active routing.
+
+## arena3 retained integration of 81a330c61
+
+The current working branch is arena3; older branch-specific instructions below
+are historical. Local a3da0cc6c retains ten typed-value gains and integrates
+81a330c61, yielding **771 ACCEPT / 370 PARTIAL / 4 unsupported**. All incoming
+active case dictionaries except those ten remain exact; those ten retain the
+exact local measurements. Both complete histories, scoped receipts and parent
+hashes are retained. The incoming 22 gains are not new arena3 improvements.
+
+Concurrent FP transport owns tags 900-921 and controls 24000-24212. The merged
+typed-value implementation therefore uses model tag 930, finite-domain tags
+940/941 and distinct controls 28000-28017. Historical receipts keep their exact
+old IDs and source hashes. Original binder controls remain 18000-18211, native
+binder controls 23000-23018 and length controls 19000-19031. Contextual replay
+is preserved in the incoming grouped-fixture generator.
+
+This is a retained union, not a fresh full campaign or additional gains.
+The merged 376-source gate, 54 clients, 22 actual native DAGs and 148 controls
+pass. Fresh factor-one verification passes the complete 69-source value/FP
+implementation cone with an initially empty project cache and fresh solvers.
+Native `/a` passes all 161 tests, and CLI/Python smoke checks pass.
+All 113 producer hashes remain exact. Push only arena3, immediately pull arena,
+and verify the pinned publication and all three exact live asset bytes.
+
+### Next milestone: remaining BV semantics
+
+The retained BV section has 254 ACCEPT, five PARTIAL and three unsupported
+rows. Prioritize 517/520/524/526/527: authenticate native div0/internal
+declarations, model the configured zero-divisor behavior (including unary
+div0 functions), then prove each actual native intermediate rather than
+substituting high-level SMT division semantics. Add wrong-mode, wrong-symbol,
+zero/nonzero divisor and endpoint-budget refusal controls.
+
+Rows 288/296/340 are native unsupported-arity obligations, not proved rewrites;
+do not manufacture acceptance by replacing their source operations. Preserve
+the left-folded binary-XNOR boundary for 342. Pair genuine closures of the five
+remaining BV partials with at least five additional source-grounded gains before
+an expensive campaign/publication; no sub-ten batch or recounted incoming gains.
+Recursive rows 1127-1132 still require definition correspondence, and array 580
+must preserve possibly finite or singleton carriers.
+
+## Earlier arena1 continuation
+
 The next producer milestone on `7931a5127` adds ten genuine partial producers:
 **34-38, 47, 53 and 59-61**. Every exact fixture declines the archived baseline
 and passes the new independent typed Basic kernel. The complete four-source
