@@ -71,7 +71,13 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 30000 && I.v index < 30300) {
+  if (I.v index >= 33000 && I.v index < 33040) {
+    ArenaRegexMembershipStructureTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaRegexMembershipStructureTests.cases (I.v index - 33000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 31000 && I.v index < 31300) {
+    ArenaRegexAlgebraTests.run index
+  } else if (I.v index >= 30000 && I.v index < 30300) {
     ArenaCharacterTests.run index
   } else if (ArenaValueTests.selected (I.v index)) {
     ArenaValueTests.run index
@@ -91,9 +97,9 @@ fn run (index:I.t)
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
-  } else if (I.v index >= 31000 && I.v index < 31040) {
+  } else if (I.v index >= 32000 && I.v index < 32040) {
     MembershipRegex.cases_length ();
-    let a, b = FStar.List.Tot.index MembershipRegex.cases (I.v index - 31000);
+    let a, b = FStar.List.Tot.index MembershipRegex.cases (I.v index - 32000);
     ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 10600 && I.v index < 10640) {
     ClosureRegex.cases_length ();

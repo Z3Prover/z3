@@ -195,7 +195,7 @@ let reduce (p:request)
            equality_checked p r \/
            B.checked p r \/ A.checked p r \/ X.checked p r \/ P.checked p r \/
            C.checked p r \/ N.checked p r \/ M.checked p r \/ E.checked p r \/ O.checked p r \/
-           K.checked p r \/ K.membership_checked p r} =
+           K.checked p r \/ K.membership_checked p r \/ K.union_membership_checked p r} =
   let r = candidate p in
   if checked p r then r
   else let r = compact_reduce p in
@@ -221,7 +221,8 @@ let reduce (p:request)
     else let r = E.reduce p in
     if r.kind <> 0ul then r
     else let r = O.reduce p in if r.kind <> 0ul then r
-    else let r = K.reduce p in if r.kind <> 0ul then r else K.membership_reduce p
+    else let r = K.reduce p in if r.kind <> 0ul then r
+    else let r = K.membership_reduce p in if r.kind <> 0ul then r else K.union_membership_reduce p
 
 let faithful_seq (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot prop =
   (empty_seq p.left ==> v p.left.id == []) /\

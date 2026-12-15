@@ -56,3 +56,32 @@ val lemma_membership_sound (#a:eqtype) (p:request) (r:plan)
       language p.right.id == (if p.right.op = 109ul then R.re_star (language p.right0.id)
                              else R.re_opt (language p.right0.id)))
           (ensures R.mem (word p.left.id) (language p.right.id) /\ r.number == I.one)
+
+let subject_singleton (p:request) (n:node) =
+  same_sort n p.right && unary n 105ul &&
+  n.high = p.left.width && n.arg0 = p.left.id
+let union_membership_checked (p:request) (r:plan) =
+  r.rule = 400ul && r.kind = 4ul && r.number = I.one &&
+  valid_id p.source && binary p.source 104ul &&
+  p.source.sort_tag = 0ul && p.source.width = 0ul &&
+  valid_id p.left && p.left.sort_tag = 5ul &&
+  valid_id p.right && p.right.sort_tag = 6ul && p.right.high = p.left.width &&
+  binary p.right 94ul &&
+  same_sort p.right0 p.right && same_sort p.right1 p.right &&
+  p.right0.high = p.left.width && p.right1.high = p.left.width &&
+  p.right.arg0 = p.right0.id && p.right.arg1 = p.right1.id &&
+  p.source.arg0 = p.left.id && p.source.arg1 = p.right.id &&
+  (subject_singleton p p.right0 || subject_singleton p p.right1)
+let union_membership_reduce (p:request)
+  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ union_membership_checked p r} =
+  let r = { (failed ()) with rule = 400ul; kind = 4ul; number = I.one } in
+  if union_membership_checked p r then r else failed ()
+val lemma_union_membership_sound (#a:eqtype) (p:request) (r:plan)
+    (word:U.t -> GTot (list a)) (language:U.t -> GTot (R.lang a))
+  : Lemma (requires union_membership_checked p r /\
+      language p.right.id == R.re_union (language p.right0.id) (language p.right1.id) /\
+      (subject_singleton p p.right0 ==>
+        language p.right0.id == R.re_to_re (word p.left.id)) /\
+      (subject_singleton p p.right1 ==>
+        language p.right1.id == R.re_to_re (word p.left.id)))
+          (ensures R.mem (word p.left.id) (language p.right.id) /\ r.number == I.one)

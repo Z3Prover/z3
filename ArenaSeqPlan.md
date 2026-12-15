@@ -27,6 +27,7 @@ discharge a checker leaf.
 | Seq-21: bounded regex loops, powers and reversal normalization | 10 | Use primitive finite repetition and Lean `Regex.loopL`/`powL`. Target r0906-r0910, r0913-r0914, r0916, r0922 and r0928. Prove nested exact repetition by power composition, authenticate loop parameters and numeral-bound forms, and certify inverted/zero/one/empty-body bounded loops. Retain fallback for negative expression bounds and unsupported nested unbounded loops. | Complete: 201/418 ACCEPT; four bounded-loop producer schemas, three full and one partial new producer rows; full matching replay and 3,841 artifact/runtime tests pass |
 | Seq-22: regex closure absorption and conditionals | 10 | Target r0888-r0891, r0893-r0897 and r0900 using primitive star/plus repetition, union membership and conditional selection. Prove star-union-plus absorption and star of a universal-prefix language; independently reflect the exact native leaves. Certify star(allchar) and nested-plus producers with strict packet guards. Keep n-ary normalization r0892 outside this batch. | Complete: 211/418 ACCEPT (past 50%); two closure producer schemas; full matching replay and 3,930 artifact/runtime tests pass |
 | Seq-23: primitive membership and Boolean composition | 10 | Target r0936-r0938, r0957 and r0960-r0965 from primitive language membership, singleton equality, zero repetitions and Boolean operations. Authenticate the native membership declaration, including element sorts; reflect actual unary-wrapper leaves rather than changing fixtures. Add certified empty-subject star/option membership producers. Preserve incoming r0986, r0990-r0993 and r0995-r0999 separately from owned gains. | Complete: 231/418 ACCEPT, including ten inherited character gains; two producer schemas and one full producer row; matching strict replay passes |
+| Seq-24: structural membership, nullability and explicit witnesses | 10 | Target r0935, r0943-r0948, r0954, r0956 and r0958 from Lean `Regex.L` concatenation/union/complement and primitive list/conditional meanings. Reflect exact native prefix/suffix, ITE and nullability leaves. Add two sort-linked singleton-in-union producer orientations. Preserve incoming algebra rows r0832/r0834-r0835/r0838-r0841/r0849 as inherited, not owned gains. | Complete: 249/418 ACCEPT, including eight inherited algebra gains; two producer schemas and one partial producer row; matching strict replay passes |
 
 The mandatory post-Seq-21 merge of arena `24ced64a4` into published
 `36b47844d` retains **201/418 Strings ACCEPTs** and **815 total ACCEPTs**.
@@ -899,6 +900,56 @@ with zero pending leaves on the three changed proofs and no parent regression.
 All 194 parent histories and exact generated kernels are preserved; the new
 195-frame integration history records the actual 15:29:23 UTC replay.
 The integration-only merge remains local until the next qualifying milestone.
+
+### Seq-24 evidence
+
+The combined `89ca90d41` / arena `3dc59d737` source set plus this milestone
+passes full matching replay at **2026-12-15 17:19:48 UTC**:
+**873 ACCEPT / 268 PARTIAL / four unsupported**. Exactly ten owned rows
+newly ACCEPT against both parents: **r0935, r0943-r0948, r0954, r0956 and
+r0958**. Eight inherited algebra gains, **r0832, r0834-r0835, r0838-r0841
+and r0849**, are excluded from that count. Strings coverage increases
+**231 -> 249/418**, with no parent ACCEPT lost or pending count increased.
+
+The new structural membership checker derives concat nullability, singleton
+prefix/suffix, conditional singletons and explicit empty-word membership
+witnesses from Lean `Regex.L` and primitive list/Boolean/integer meanings.
+Its bounded witness search preserves unknown results rather than assuming
+nullable, derivative, ground-matching or contextual answers. Exact
+declarations, carrier sorts, parameters, closed endpoints and 512-node
+budgets remain. The typed-value bridge retains explicit closed-term
+coherence and Boolean projection injectivity.
+
+Complete focused checker/producer verification passes for **65 sources**;
+the corrected conditional checker has a complete **28-source** closure.
+All **20 positive / 20 negative** structural controls pass, including native
+`if` declaration spelling, refusal of `ite` namesakes, String/Int carriers
+and wrong scope/sort/operand/target controls. An earlier full campaign
+honestly found only seven owned gains because the checker constructed the
+wrong ITE name. Its receipt remains separate; only the corrected full
+campaign supplies the ten-rule milestone.
+
+Certified singleton-in-union membership in either orientation adds
+**103 -> 105 producer schemas** and the **partial** r0954 producer row:
+**53 full / 28 partial -> 53 full / 29 partial Strings rows**. This does
+not certify the broad ground union matcher. Primitive union and singleton
+meanings prove the producer; no rewrite equation is assumed. The default
+**113-source producer** verifies and regenerates with **142 provenance
+hashes**; only generated sequence C changes relative to the parents.
+Four affected native suites pass, including **578 sequence/regex certified
+applications and 326 fallback controls** in both proof modes.
+
+The final **473-file staged-byte preflight**, fresh **1,141 native proofs**,
+**406 proof dependencies**, **62 fixture modules** and **2,832 compiled
+controls** pass. The measured reporting update preserves **199 frozen
+parent histories** and external columns; SVG/GIF/HTML distinguish ten owned
+checker gains, eight inherited gains and two producer schemas. Publication
+is arena4-only, not deployment by the arena-pinned Pages publisher.
+
+All **4,130 source-rooted artifact/runtime tests** and **82 targeted
+reporting/provenance tests** pass, with four optional skips in each suite.
+The exact staged/worktree hash audit, both-parent preservation, 200-frame
+GIF/SVG and actual inline HTML JavaScript syntax checks pass.
 
 ## Remaining dependency-ordered backlog
 

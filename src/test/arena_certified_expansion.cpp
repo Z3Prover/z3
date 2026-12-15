@@ -693,6 +693,21 @@ void tst_arena_certified_expansion() {
             expr_ref opaque_plus(m.mk_app(plus_namesake, r.get()), m);
             check(sequences, seq.re.mk_plus(opaque_plus), nullptr);
             expr_ref singleton(seq.re.mk_to_re(y), m);
+            expr_ref subject_singleton(seq.re.mk_to_re(x), m);
+            for (bool swap : {false, true}) {
+                expr_ref accepting(seq.re.mk_union(swap ? r.get() : subject_singleton.get(),
+                                                   swap ? subject_singleton.get() : r.get()), m);
+                check(sequences, seq.re.mk_in_re(x, accepting), t);
+                check(sequences, seq.re.mk_in_re(y, accepting), nullptr);
+            }
+            sort* singleton_domain[] = {s};
+            func_decl_ref singleton_namesake(m.mk_func_decl(
+                symbol(seq.is_string(s) ? "str.to_re" : "seq.to.re"),
+                1, singleton_domain, re_sort), m);
+            expr* singleton_args[] = {x.get()};
+            expr_ref opaque_singleton(m.mk_app(singleton_namesake.get(), 1u, singleton_args), m);
+            expr_ref opaque_accepting(seq.re.mk_union(r, opaque_singleton), m);
+            check(sequences, seq.re.mk_in_re(x, opaque_accepting), nullptr);
             expr_ref member_equality(m.mk_eq(x, y), m);
             check(sequences, seq.re.mk_in_re(x, none), f);
             check(sequences, seq.re.mk_in_re(x, all), t);

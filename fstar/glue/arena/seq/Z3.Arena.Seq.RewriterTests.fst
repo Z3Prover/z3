@@ -595,3 +595,41 @@ let controls_empty_membership () : GTot bool =
   not (K.membership_checked p { (S.reduce p) with number = I.zero })
 let lemma_empty_membership () : Lemma True =
   assert_norm (controls_empty_membership ())
+
+let union_membership (swap:bool) =
+  let p = empty_membership 109ul in
+  let witness = { p.right0 with op = 105ul; arity = 1ul; arg0 = p.left.id; high = 10ul } in
+  let other = { p.right0 with op = 0ul; arity = 0ul; high = 10ul } in
+  let a = if swap then other else witness in
+  let b = if swap then witness else other in
+  { p with left = { p.left with op = 0ul; parameters = 0ul };
+           right = { p.right with op = 94ul; arity = 2ul; arg0 = 4ul; arg1 = 5ul };
+           right0 = { a with id = 4ul }; right1 = { b with id = 5ul } }
+let controls_union_membership () : GTot bool =
+  let p = union_membership false in
+  let q = union_membership true in
+  let generic = { p with left = { p.left with width = 30ul };
+    right = { p.right with width = 40ul; high = 30ul };
+    right0 = { p.right0 with width = 40ul; high = 30ul };
+    right1 = { p.right1 with width = 40ul; high = 30ul } } in
+  (S.reduce p).kind = 4ul && (S.reduce p).number = I.one &&
+  (S.reduce q).kind = 4ul && (S.reduce q).number = I.one &&
+  (S.reduce generic).kind = 4ul &&
+  (S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arity = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg1 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with sort_tag = 5ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with op = 95ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with right0 = { p.right0 with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with right0 = { p.right0 with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with right0 = { p.right0 with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with right1 = { p.right1 with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with right1 = { p.right1 with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with right1 = { p.right1 with id = 4294967295ul } }).kind = 0ul &&
+  not (K.union_membership_checked p { (S.reduce p) with number = I.zero })
+let lemma_union_membership () : Lemma True =
+  assert_norm (controls_union_membership ())

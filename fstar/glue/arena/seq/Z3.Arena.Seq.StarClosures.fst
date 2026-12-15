@@ -12,3 +12,5 @@ let lemma_sound (#a:eqtype) p r v =
 let lemma_membership_sound (#a:eqtype) p r word language =
   if p.right.op = 109ul then
     FStar.Classical.exists_intro (fun n -> R.mem [] (R.re_pow (language p.right0.id) n)) 0
+
+let lemma_union_membership_sound (#a:eqtype) p r word language = ()
