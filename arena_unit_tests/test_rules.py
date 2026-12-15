@@ -495,6 +495,10 @@ class SequenceReplacementScopedAcceptance(ScopedAcceptance):
     family = "sequence-replacement"
     row_numbers = {676, 677, 678, 724, 729, 731, 732, 733, 735, 736}
 
+class SequenceSearchExtendedScopedAcceptance(ScopedAcceptance):
+    family = "sequence-search-extended"
+    row_numbers = {707, 708, 710, 712, 713, 715, 716, 717, 722, 723}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"

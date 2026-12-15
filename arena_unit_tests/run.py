@@ -1216,6 +1216,15 @@ SEQUENCE_REPLACEMENT_CONTROLS = {
     38051: ("sequence_replacement_disconnected_transitivity", 4294967295),
     38052: ("sequence_replacement_shared_pending_occurrences", 2),
 }
+SEQUENCE_SEARCH_EXTENDED_CONTROLS = {
+    **SEQUENCE_REPLACEMENT_CONTROLS,
+    **{index: CONTROLS[index] for index in range(9800, 9849)},
+    **{39000 + i: (f"sequence_search_extended_accept_{i}", 0) for i in range(20)},
+    **{39020 + i: (f"sequence_search_extended_refuse_{i}", 1) for i in range(28)},
+    39050: ("sequence_search_extended_wrong_advertised_root", 4294967295),
+    39051: ("sequence_search_extended_disconnected_transitivity", 4294967295),
+    39052: ("sequence_search_extended_shared_pending_occurrences", 2),
+}
 ARITHMETIC_POWER_CONTROLS = {
     **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
     **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
@@ -1238,6 +1247,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "regex-interval-word": {830, 859, 862, 863, 876, 935, 943, 946, 947, 948},
                    "sequence-equality": {688, 690, 692, *range(810, 816), 821, 822, 823},
                    "sequence-replacement": {676, 677, 678, 724, 729, 731, 732, 733, 735, 736},
+                   "sequence-search-extended": {707, 708, 710, 712, 713, 715, 716, 717, 722, 723},
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
@@ -1615,6 +1625,7 @@ def prepare(args):
             "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
             "theories/seq/Z3.Seq.EqualityDispatch.fst",
             "theories/seq/Z3.Seq.ReplacementDispatch.fst",
+            "theories/seq/Z3.Seq.SearchExtendedDispatch.fst",
             "theories/regex/Z3.Regex.ReverseDispatch.fst",
             "theories/regex/Z3.Regex.LoopDispatch.fst",
             "theories/regex/Z3.Regex.ClosureDispatch.fst",
@@ -1760,6 +1771,7 @@ def pulse(args):
                        "regex-interval-word": "ArenaRegexIntervalWordTests",
                        "sequence-equality": "ArenaSequenceEqualityTests",
                        "sequence-replacement": "ArenaSequenceReplacementTests",
+                       "sequence-search-extended": "ArenaSequenceSearchExtendedTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
     ordered = sorted(successful, key=lambda item: item["row"])
@@ -1888,12 +1900,17 @@ def pulse(args):
                 (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
                 (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
             ]
-        if family in {"sequence-equality", "sequence-replacement"}:
+        if family in {"sequence-equality", "sequence-replacement", "sequence-search-extended"}:
             checks.insert(1, (HERE / "ArenaSequenceAlgebraTests.fst",
                               "sequence-algebra-verification.log", []))
-        if family == "sequence-replacement":
+        if family in {"sequence-replacement", "sequence-search-extended"}:
             checks.insert(2, (HERE / "ArenaSequenceEqualityTests.fst",
                               "sequence-equality-verification.log", []))
+        if family == "sequence-search-extended":
+            checks.insert(3, (HERE / "ArenaSequenceReplacementTests.fst",
+                              "sequence-replacement-verification.log", []))
+            checks.insert(4, (HERE / "ArenaSequenceSearchTests.fst",
+                              "sequence-search-verification.log", []))
         if family in {"regex-algebra", "regex-structural", "regex-ground", "regex-language",
                       "regex-interval-word"}:
             checks[1:1] = [
@@ -1944,6 +1961,7 @@ def pulse(args):
                            "regex-interval-word": REGEX_INTERVAL_WORD_CONTROLS,
                            "sequence-equality": SEQUENCE_EQUALITY_CONTROLS,
                            "sequence-replacement": SEQUENCE_REPLACEMENT_CONTROLS,
+                           "sequence-search-extended": SEQUENCE_SEARCH_EXTENDED_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,

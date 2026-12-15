@@ -173,6 +173,16 @@ model; a separate shape lemma reduces the bridge from timeout to 503ms at
 unchanged limits. Current `replace_all` exports have `interp=None`; never
 authenticate their semantics by declaration name.
 
+Extended sequence search uses `--acceptance-family sequence-search-extended`,
+248 compiled controls, eight explicit fixture roots and a 418-source production
+closure. Freeze actual intermediate ITE/sequence-equality/length leaves, not
+just final normal forms. Separate declaration-shape, primitive Boolean-meaning
+and semantic-case lemmas: this reduces the large dispatcher from 53.615s to
+692ms and the complete 40-source focused check from 64.94s to 21.13s at unchanged
+fuel3/ifuel1/rlimit50. Explicitly apply concat right-identity before unit-head
+reasoning; pattern-match singleton/list witnesses instead of using nonexistent
+`FStar.Classical.choose`. Never add accepted equations to the primitive model.
+
 For certified equality fixtures, authenticate the selected theory dispatcher:
 Array equality must call the Array producer's `reduce_eq`, not Basic `reduce`.
 Before counting new declines, run retained positive controls through that same

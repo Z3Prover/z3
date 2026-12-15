@@ -350,6 +350,8 @@
     "theories/seq/Z3.Seq.EqualityDispatch.fst",
     "theories/seq/Z3.Seq.ReplacementDispatch.fsti",
     "theories/seq/Z3.Seq.ReplacementDispatch.fst",
+    "theories/seq/Z3.Seq.SearchExtendedDispatch.fsti",
+    "theories/seq/Z3.Seq.SearchExtendedDispatch.fst",
     "theories/seq/Z3.Seq.ElementDispatch.fsti",
     "theories/seq/Z3.Seq.ElementDispatch.fst",
     "theories/regex/Z3.Regex.Semantics.fsti",

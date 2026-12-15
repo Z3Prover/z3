@@ -9,6 +9,44 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Symbolic-offset and singleton sequence search acceptance
+
+Baseline **7beb34b0a**, evidence `build/arena-accept-sequence-search-extended`.
+Ten unchanged actual native DAGs, rows **707-708, 710, 712-713, 715-717,
+722-723**, move from independently compiled PARTIAL1 to ACCEPT0. Counts become
+**935 ACCEPT / 206 PARTIAL / 4 unsupported**. Preserve all 1,135 unselected
+dictionaries, seventeen scoped receipts and 219 exact historical frames;
+append receipt eighteen and frame **220**. All sixty selected native raw
+artifacts, original LF hashes, native binary and 142 producer identities stay exact.
+
+Independent semantic lemmas cover symbolic-offset empty/self search,
+unit-headed offset-zero/one recursion, distinct-head prefix exclusion,
+symbolic singleton first/last search and harmless singleton replacement under
+first search. Actual intermediate sequence-equality, ITE and length leaves
+are accepted, not just simplified final equations. Only existing primitive
+meanings and canonical literal distinctness enter the model. Unknown, malformed,
+open, length-changing and over-budget cases remain refused.
+
+All **248 compiled controls**, eight explicit fixture roots and the complete
+**418-source production closure** pass. Controls remain family-local, retaining
+all 197 earlier controls and the unchanged global catalog. Explicit list-case,
+declaration-shape, primitive Boolean-meaning and semantic-case lemmas reduce
+the passing dispatcher from **53.615s to 692ms** and the complete **40-source**
+focused proof closure from **64.94s to 21.13s**, **54.919s** with staging/discovery.
+No final lemma exceeds **3.852s**; fuel3/ifuel1/rlimit50 stay unchanged.
+All nineteen affected Python tests pass. The complete native-DAG pipeline takes
+**172.696s**, including the genuinely verified new 418-source production gate.
+Retain failed proof probes and the zero-test-selector receipt separately.
+No native rewrite engine, export, producer regeneration or native build changes.
+
+Publish only to `origin/arena1`, immediately dispatch and independently verify
+CoZ3/Pages and exact committed/live GIF/SVG/HTML, then actually pull `origin arena`.
+After publication and integration complete, advance the existing two-minute
+idle schedule to **rewrite**, requiring at least ten genuine report-linked
+producer improvements, not checker plumbing or another history-only tick.
+Keep the eight-worker ceiling and native arithmetic/BV/sequence/regex
+rewrite-engine exclusions; reuse the authenticated 418-source production cache.
+
 ### Binary Array map-read producers
 
 Baseline **e4f4a565b**, evidence `build/arena-producer-array-binary-map`.

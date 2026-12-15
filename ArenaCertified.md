@@ -2943,7 +2943,7 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [First sequence replacement and containment acceptance](#first-sequence-replacement-and-containment-acceptance)
+  - [Symbolic-offset and singleton sequence search acceptance](#symbolic-offset-and-singleton-sequence-search-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -3135,7 +3135,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Arithmetic / polynomial rewrites | 222 | 221 | 221 | 146 | 75 | 1 | 51.475 |
 | Bit-vector rewrites | 262 | 259 | 259 | 254 | 5 | 3 | 14.366 |
 | Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 3.767 |
-| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 301 | 117 | 0 | 88.048 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 311 | 107 | 0 | 83.962 |
 | Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 7.308 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 3.160 |
 | Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.019 |
@@ -3143,7 +3143,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.584 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 21.702 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.455 |
-| **Total** | 1145 | 1141 | 1141 | 925 | 216 | 4 | 203.335 |
+| **Total** | 1145 | 1141 | 1141 | 935 | 206 | 4 | 199.249 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -3396,6 +3396,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | array-binary-function-read-producers | 254 | 0 | 0 | 5 | 915 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-first-replacement-and-containment | 254 | 0 | 0 | 5 | 925 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-binary-map-read-producers | 254 | 0 | 0 | 5 | 925 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| sequence-symbolic-and-singleton-search | 254 | 0 | 0 | 5 | 935 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3622,8 +3623,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | array-binary-function-read-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-first-replacement-and-containment | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-binary-map-read-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-symbolic-and-singleton-search | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Eighteen actual frozen-binary certified Array declines become PASS on report row 555: binary map reads for all nine Bool/Int/opaque index pairs with Bool/opaque results and heterogeneous Int/opaque mapped-function value domains. Three retained unary map-read controls pass on the same route before and after. Rule13 authenticates both operand identities/index domains, mapped-function arity, both domain/operand-range links and the result sort. A separate generic binary pointwise lemma preserves the explicit unary contract; malformed links, ternary maps and three-index arrays refuse. Genuine three-source proof/regeneration passes at unchanged limits, the node/header ABI stays exact, and two native suites pass 334 direct/public checks and148 refusals in both proof modes with proof checking and rollback. All28 generator regressions pass. All108 legacy/108 public/18 retained unary raw files remain exact; zero public normalization gains, matrix marks or ACCEPTs. The genuine142-identity receipt changes four Array identities while its original parent remains exact. All416 production source/checked/tool identities authenticate without reverification. Preserve all1145 case dictionaries, seventeen scoped receipts and218 exact frames. Native SHA256 de653fd0164e084aa836124d821068250435e1bb5220e9fc9b4a7b8f79dd2a1b.
+**Latest round:** Ten unchanged actual native DAGs move compiled PARTIAL1 to ACCEPT0: symbolic-offset empty/self search, unit-headed offset-zero/one recursion, distinct-head prefix exclusion, symbolic singleton first/last search and harmless singleton replacement under first search. Independent primitive semantic/list-shape lemmas preserve actual intermediate ITE/equality/length leaves; no accepted rewrite equation is assumed. All248 scoped compiled controls, eight explicit fixture roots and the complete418-source production closure pass at unchanged fuel3/ifuel1/rlimit50. All60 selected native raw artifacts, native binary and142 genuine producer identities remain exact. Preserve1135 unselected dictionaries, seventeen receipts and219 frames. No native rewrite/export/producer changes or unrelated test campaigns.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3714,6 +3716,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`sequence-first-replacement-and-containment`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-replacement); replayed 2026-12-15T22:23:29.526429+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`sequence-symbolic-and-singleton-search`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-search-extended); replayed 2026-12-15T23:23:10.835115+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3730,37 +3734,35 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-### First sequence replacement and containment acceptance
+### Symbolic-offset and singleton sequence search acceptance
 
-The `sequence-first-replacement-and-containment` scoped receipt converts ten
-unchanged actual native DAGs, rows 676-678, 724, 729, 731-733 and 735-736, from
-independently compiled PARTIAL1 baselines to ACCEPT0. An independent semantic
-normalizer handles first replacement on literal/unit prefixes, known-distinct
-leading units, opaque matching prefixes and first-character deletion.
-A per-position singleton-membership marker proves harmless singleton
-replacement elimination under containment, concatenation and extraction.
-Both replaced/replacement elements must be demonstrably different from the
-queried element; length-changing, unknown and malformed cases remain refused.
-Only primitive meanings and canonical literal distinctness enter the model,
-never the accepted rewrite equations.
+The `sequence-symbolic-and-singleton-search` scoped receipt converts ten
+unchanged actual native DAGs, rows 707-708, 710, 712-713, 715-717 and 722-723,
+from independently compiled PARTIAL1 baselines to ACCEPT0. Independent
+semantic lemmas handle empty source/needle and self search at symbolic
+offsets, unit-headed offset-zero/one recursion, distinct-head prefix exclusion,
+symbolic singleton first/last search and harmless singleton replacement under
+first search. Actual intermediate sequence-equality, ITE and length leaves
+are accepted, not just simplified final equations.
 
-All 148 compiled controls pass: twenty positive and twenty-eight refusal
-fixtures, three new advertised-root/transitivity/shared-DAG guards and all
-97 retained sequence equality/algebra/plumbing/root controls. New controls
-remain family-local; the global catalog and dispatcher are unchanged.
-Six explicit fixture roots and the complete 416-source production closure
-pass. The complete 34-source focused proof closure checks in 13.98s with
-four workers, 42.084s including staging/discovery. A separate shape-decoding
-lemma changes the timed-out containment bridge to 503ms, keeping existing
-fuel3/ifuel1/rlimit50. Retain the failed proof/syntax/fixture probes.
+Only existing primitive sequence, integer, Boolean and search meanings,
+plus canonical literal distinctness, enter the model. Accepted rewrite
+equations are never assumptions. Explicit list-case, declaration-shape and
+primitive Boolean-meaning lemmas keep proof queries separate at unchanged
+fuel3/ifuel1/rlimit50. Unknown, malformed, open, length-changing and
+over-budget cases remain conservative.
 
-All sixty native raw artifacts, original LF hashes, the native binary and
-142 producer identities remain exact. Preserve 1,135 unselected dictionaries,
-sixteen earlier scoped receipts and 217 historical frames. Counts become
-925 ACCEPT / 216 PARTIAL / 4 unsupported; append receipt seventeen and frame
-218. Rows 737-744 remain PARTIAL: their current `replace_all` exports have
-`interp=None` and are not authenticated by their names. No native rewrite
-engine, native export, producer regeneration or native build changes.
+All 248 compiled controls pass: twenty positives, twenty-eight refusals,
+three new advertised-root/transitivity/shared-DAG guards, and all 197
+retained replacement/equality/algebra/search/plumbing/root controls. Controls
+remain family-local; the global catalog is unchanged. Eight explicit fixture
+roots and the complete 418-source production closure pass. Preserve all
+sixty selected native raw artifacts, original LF hashes, the native binary,
+142 genuine producer identities, 1,135 unselected dictionaries, seventeen
+prior receipts and 219 exact historical frames. Counts become
+935 ACCEPT / 206 PARTIAL / 4 unsupported; append receipt eighteen and frame
+220. No native rewrite engine, export, producer regeneration, native build
+or unrelated validation campaign changes.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -6103,23 +6105,23 @@ Evidence: **L:1915-2197; A:363-375**. Length comparisons below use
 | Negative numeral offset gives `-1` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
 | Empty needle and zero numeral offset gives zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
 | Identical source/needle and zero numeral offset gives zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
-| Empty needle, arbitrary offset: `ite(0<=i and i<=len(s),i,-1)` | ✓ | — | — | — | PARTIAL 1; 0.375 | N/A | — | N/A | — | N/A | — |
-| Empty source: `ite(i=0 and needle=ε,0,-1)` | ✓ | — | — | — | PARTIAL 1; 0.368 | N/A | — | N/A | — | N/A | — |
+| Empty needle, arbitrary offset: `ite(0<=i and i<=len(s),i,-1)` | ✓ | — | — | ✓ | ACCEPT 0; 0.087 | N/A | — | N/A | — | N/A | — |
+| Empty source: `ite(i=0 and needle=ε,0,-1)` | ✓ | — | — | ✓ | ACCEPT 0; 0.078 | N/A | — | N/A | — | N/A | — |
 | Identical source/needle, nonzero numeral offset: `-1` | ✓ | partial | partial | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
-| Identical source/needle, symbolic offset: `ite(i=0,0,-1)` | ✓ | — | — | — | PARTIAL 1; 0.307 | N/A | — | N/A | — | N/A | — |
+| Identical source/needle, symbolic offset: `ite(i=0,0,-1)` | ✓ | — | — | ✓ | ACCEPT 0; 0.062 | N/A | — | N/A | — | N/A | — |
 | Source extract's numeral requested length below numeral search offset: `-1` | ✓ | — | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
-| Positive numeral offset consumes leading units: search remainder and restore skipped count only on success | ✓ | — | — | — | PARTIAL 1; 0.579 | N/A | — | N/A | — | N/A | — |
-| Zero offset, leading units distinct from needle's first unit: skip them and restore count on success | ✓ | — | — | — | PARTIAL 1; 0.756 | N/A | — | N/A | — | N/A | — |
+| Positive numeral offset consumes leading units: search remainder and restore skipped count only on success | ✓ | — | — | ✓ | ACCEPT 0; 0.110 | N/A | — | N/A | — | N/A | — |
+| Zero offset, leading units distinct from needle's first unit: skip them and restore count on success | ✓ | — | — | ✓ | ACCEPT 0; 0.163 | N/A | — | N/A | — | N/A | — |
 | Source classified shorter than needle, zero offset: `-1` | ✓ | — | — | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
-| Equal-length operands: guarded source equality and zero-offset result, otherwise `-1` | ✓ | — | — | — | PARTIAL 1; 1.806 | N/A | — | N/A | — | N/A | — |
-| Zero offset and unit-headed source: test needle prefix, otherwise recurse on tail with success offset adjustment | ✓ | — | — | — | PARTIAL 1; 0.940 | N/A | — | N/A | — | N/A | — |
-| Concrete unit needle unaffected by bounded recursive replacement elimination: search simplified source | ✓ | — | — | — | PARTIAL 1; 0.302 | N/A | — | N/A | — | N/A | — |
+| Equal-length operands: guarded source equality and zero-offset result, otherwise `-1` | ✓ | — | — | ✓ | ACCEPT 0; 1.100 | N/A | — | N/A | — | N/A | — |
+| Zero offset and unit-headed source: test needle prefix, otherwise recurse on tail with success offset adjustment | ✓ | — | — | ✓ | ACCEPT 0; 0.142 | N/A | — | N/A | — | N/A | — |
+| Concrete unit needle unaffected by bounded recursive replacement elimination: search simplified source | ✓ | — | — | ✓ | ACCEPT 0; 0.096 | N/A | — | N/A | — | N/A | — |
 | Concrete source/needle: evaluated last index | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.020 | N/A | — | N/A | — | N/A | — |
 | Identical last-index source/needle gives zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
 | Empty last-index needle gives source length | ✓ | — | — | ✓ | ACCEPT 0; 0.019 | N/A | — | N/A | — | N/A | — |
 | Last-index source classified shorter gives `-1` | ✓ | — | — | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
-| Last-index operands classified equal length: `ite(source=needle,0,-1)` | ✓ | — | — | — | PARTIAL 1; 0.405 | N/A | — | N/A | — | N/A | — |
-| Last-index source classified longer and suffix-vector comparison succeeds after definite mismatches: preceding-prefix length | ✓ | — | — | — | PARTIAL 1; 0.318 | N/A | — | N/A | — | N/A | — |
+| Last-index operands classified equal length: `ite(source=needle,0,-1)` | ✓ | — | — | ✓ | ACCEPT 0; 0.126 | N/A | — | N/A | — | N/A | — |
+| Last-index source classified longer and suffix-vector comparison succeeds after definite mismatches: preceding-prefix length | ✓ | — | — | ✓ | ACCEPT 0; 0.107 | N/A | — | N/A | — | N/A | — |
 
 </div>
 

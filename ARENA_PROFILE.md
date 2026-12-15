@@ -5,6 +5,67 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 symbolic and singleton sequence search acceptance: 2026-12-15
+
+Baseline **7beb34b0a**, evidence `build/arena-accept-sequence-search-extended`.
+Ten unchanged actual native DAGs, rows **707-708, 710, 712-713, 715-717,
+722-723**, move independently compiled PARTIAL1 to ACCEPT0. Counts become
+**935 / 206 / 4**, with eighteen scoped receipts and **220** history frames.
+All 1,135 unselected dictionaries, seventeen receipts and 219 prior frames
+remain exact; 248 compiled controls retain all 197 earlier controls.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Current compiled ten-PARTIAL baseline and 197 controls | 119.718 |
+| Focused attempt 1, concat right-identity missing | 67.431 |
+| Focused attempt 2, unavailable classical choice helper | 47.173 |
+| Focused attempt 3, four large-dispatcher queries time out | 255.822 |
+| First successful complete 40-source closure, four workers | 64.940 |
+| Same successful focused helper including staging/discovery | 95.992 |
+| Final split-case complete 40-source closure, four workers | 21.130 |
+| Final focused helper including staging/discovery | 54.919 |
+| Final complete 418-source production verification command | 44.606 |
+| Eight-root scoped fixture gate including discovery | 39.914 |
+| Cherry extraction | 10.212 |
+| GCC 15 native checker compilation | 39.449 |
+| Native, preparation, authentication and runtime remainder | 38.515 |
+| Final native-DAG pipeline: ten ACCEPT0s and 248 controls | 172.696 |
+| Nineteen affected Python tests including runner setup | 4.543 |
+| Evidence-bound 220-frame progress render | 47.437 |
+
+```mermaid
+pie title Final extended search native-DAG pipeline only
+    "Production verification command" : 44.606
+    "Scoped fixture gate" : 39.914
+    "Cherry extraction" : 10.212
+    "GCC 15 compilation" : 39.449
+    "Native, preparation, authentication and runtime remainder" : 38.515
+```
+
+Only the final 172.696s command is partitioned. Other entries overlap or
+contain one another; do not sum worker durations, proof/helper times or retries
+as an end-to-end wall time. The production runner reports **41.77s** inside
+its 44.606s command, while preparation records **46.845s** including additional
+stamp work. Those are not additional pipeline phases. Pools use four proof
+workers within the aggregate eight-worker ceiling; no native solver build runs.
+
+Explicit concat right-identity reduces the timed-out unit-head proof to
+**552ms**. Separate primitive comparison/equality/prefix/conjunction facts
+check in **156-276ms**. Arithmetic adjustment falls from **9.105s to 147ms**.
+Separating semantic cases from declaration decoding reduces the passing large
+dispatcher from **53.615s to 692ms**, and the focused closure from **64.94s
+to 21.13s**. No final lemma exceeds **3.852s**. Keep fuel3/ifuel1/rlimit50
+unchanged. Replace unavailable `FStar.Classical.choose` with explicit list-case
+lemmas, not axioms, larger limits or assumed accepted rewrite equations.
+
+All sixty selected native raw artifacts, original LF hashes, native binary,
+transport and 142 genuine producer identities remain exact. The complete
+418-source production gate and all eight explicit fixture roots pass.
+The global control catalog stays unchanged; new controls remain family-local.
+Retain every failed proof/zero-test-selector receipt. Only the corrected
+explicit Python class selection counts as nineteen passing tests. No native
+rewrite/export change, producer regeneration, unrelated suite or API smoke.
+
 ## Arena1 binary Array map-read producers: 2026-12-15
 
 Baseline **e4f4a565b**, evidence `build/arena-producer-array-binary-map`.
