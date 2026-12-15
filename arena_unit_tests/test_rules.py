@@ -404,6 +404,7 @@ class ScopedAcceptance(unittest.TestCase):
         self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
 
     def test_smaller_batch_requires_explicit_threshold(self):
+        vars(self.args).pop("minimum_gains", None)
         self.select_seven()
         with self.assertRaisesRegex(ValueError, "at least 10 genuine"):
             self.update()
@@ -422,6 +423,15 @@ class ScopedAcceptance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must be positive"):
             self.update()
         self.publish.assert_not_called()
+
+
+class ArithmeticIndexedScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-indexed"
+    row_numbers = set(range(271, 280))
+
+    def setUp(self):
+        super().setUp()
+        self.args.minimum_gains = len(self.numbers)
 
 
 class ArithmeticPowerScopedAcceptance(ScopedAcceptance):

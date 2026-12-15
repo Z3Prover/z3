@@ -33,6 +33,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <iostream>
 #include <map>
 #include <set>
 #include <sstream>
@@ -594,6 +595,15 @@ struct exporter {
             case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
             case OP_ABS: return d->get_num_parameters() == 0 ? 39 : 0;
             case OP_POWER: return d->get_num_parameters() == 0 ? 40 : 0;
+            case OP_ARITH_BAND: case OP_ARITH_SHL: case OP_ARITH_LSHR: case OP_ARITH_ASHR:
+                if (!binary_int || d->get_arity() != 2 || d->get_num_parameters() != 1 ||
+                    !d->get_parameter(0).is_int() || d->get_parameter(0).get_int() < 0)
+                    return 0;
+                for (unsigned i = 0; i < 2; ++i)
+                    if (!arith.is_int(a->get_arg(i)) || d->get_domain(i) != a->get_arg(i)->get_sort())
+                        return 0;
+                params = {std::to_string(d->get_parameter(0).get_int())};
+                return k == OP_ARITH_BAND ? 41 : k == OP_ARITH_SHL ? 42 : k == OP_ARITH_LSHR ? 43 : 44;
             case OP_IDIVIDES:
                 if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_int())
                     return 0;
@@ -834,6 +844,10 @@ struct exporter {
             for (expr* arg : *a) args.push_back(expr_name(arg));
             unsigned op = tag(a, params);
             std::string declaration_name = a->get_decl()->get_name().str();
+            if (op >= 41 && op <= 44) {
+                char const* names[] = {"int.band", "int.shl", "int.lshr", "int.ashr"};
+                declaration_name = names[op - 41];
+            }
             if (op == 400) declaration_name = "seq.empty";
             if (op == 417) declaration_name = "seq.power";
             if (op == 422) declaration_name = "String";
@@ -1429,6 +1443,53 @@ void test_regex_membership_transport() {
     }
 }
 
+void test_indexed_integer_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    sort* integer = arith.mk_int();
+    sort* domains[] = {integer, integer};
+    expr_ref x(m.mk_const("indexed-x", integer), m), y(m.mk_const("indexed-y", integer), m);
+    expr_ref_vector exported(m);
+    struct sample { decl_kind kind; unsigned tag; char const* name; };
+    for (auto const& s : {sample{OP_ARITH_BAND, 41, "int.band"},
+                          sample{OP_ARITH_SHL, 42, "int.shl"},
+                          sample{OP_ARITH_LSHR, 43, "int.lshr"},
+                          sample{OP_ARITH_ASHR, 44, "int.ashr"}}) {
+        for (unsigned width : {0u, 1u, 8u, 65u, 4096u}) {
+            parameter index(width);
+            func_decl_ref declaration(m.mk_func_decl(arith.get_family_id(), s.kind, 1, &index,
+                                                     2, domains, integer), m);
+            expr_ref term(m.mk_app(declaration.get(), x.get(), y.get()), m);
+            exported.push_back(term);
+            std::vector<std::string> parameters;
+            if (e.tag(to_app(term), parameters) != s.tag ||
+                parameters != std::vector<std::string>{std::to_string(width)})
+                throw std::runtime_error("incorrect indexed integer parameter transport");
+            e.expr_name(term);
+            if (output.str().find(std::string("decl_name = \"") + s.name + "\"") == std::string::npos)
+                throw std::runtime_error("incorrect indexed integer canonical name");
+        }
+        parameter negative_width(-1);
+        func_decl_ref invalid(m.mk_func_decl(arith.get_family_id(), s.kind, 1, &negative_width,
+                                            2, domains, integer), m);
+        expr_ref invalid_term(m.mk_app(invalid.get(), x.get(), y.get()), m);
+        std::vector<std::string> invalid_parameters;
+        if (e.tag(to_app(invalid_term), invalid_parameters) != 0 || !invalid_parameters.empty())
+            throw std::runtime_error("negative indexed width was interpreted");
+        for (char const* name : {s.name, s.name + 4}) {
+            func_decl_ref declaration(m.mk_func_decl(symbol(name), 2, domains, integer), m);
+            expr_ref term(m.mk_app(declaration.get(), x.get(), y.get()), m);
+            std::vector<std::string> parameters;
+            if (e.tag(to_app(term), parameters) != 708 ||
+                parameters != std::vector<std::string>{std::to_string(declaration->get_id())})
+                throw std::runtime_error("uninterpreted name spoofed indexed integer transport");
+        }
+    }
+}
+
 void test_bit_predicate_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -1449,6 +1510,13 @@ void test_bit_predicate_parameters() {
 void tst_arena_unit_tests(char** argv, int argc, int& i) {
     if (i + 2 >= argc) throw std::runtime_error("arena_unit_tests needs cases.tsv and output-directory");
     test_rotation_parameters();
+    try {
+        test_indexed_integer_transport();
+    }
+    catch (std::exception const& ex) {
+        std::cerr << ex.what() << std::endl;
+        throw;
+    }
     test_bit_predicate_parameters();
     test_regex_membership_transport();
     test_arithmetic_cast_transport();

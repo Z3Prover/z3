@@ -5,6 +5,62 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Checked indexed-integer transport milestone: 2026-12-15
+
+Source: `969d1704c` plus owned native exporter/control, indexed replay-family
+and scoped harness changes. Reused the MSVC18/Ninja build, native Linux
+F*2026.12.06/SMT5.5.0 (`5b7ff75a`) cache and GCC15; four bounded workers.
+Final receipt: `build\arena_indexed_transport_publish\results.json`,
+completed `2026-12-15T22:01:06.050173+00:00`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Initial regression build, compile failure | 30.059 | `arena_indexed_transport_baseline_build.log.timing.json`; fixed ambiguous AST-reference conversions |
+| Compiling corrected regression against old exporter | 16.002 | `arena_indexed_transport_baseline_build_v2.log.timing.json`; runtime control fails as expected |
+| First export implementation / lifetime retry / diagnostic builds | 16.227 / 16.188 / 16.387 | Separate retained build receipts; failed runtime receipts are not replaced |
+| Final incremental `test-z3` build | 16.238 | `arena_indexed_transport_build_v3.log.timing.json` |
+| Final nine native exports and native transport controls | 0.910 | `arena_indexed_transport_publish.log.timing.json` |
+| Fourteen arithmetic scoped-publication tests | 5.160 | Command wall time; runner reports4.380s |
+| Production406-source gate | Reused | Prior successful187.612s stamp, not a fresh187.612s measurement |
+| Four selected fixture roots | 16.798 | Fresh `verification_seconds` |
+| F* extraction / GCC15 compilation | 11.645 / 35.846 | Command timing sidecars in the final output |
+| Genuine scoped replay wrapper | 122.002 | `arena_indexed_transport_pulse.log.timing.json` |
+
+```mermaid
+flowchart LR
+    A["Final warm native build:16.238s"] --> B["Native controls + nine exports:0.910s"]
+    B --> C["Reuse attested production stamp"]
+    C --> D["Four fixture roots:16.798s"]
+    D --> E["Extraction:11.645s;GCC15:35.846s"]
+    E --> F["Nine PARTIAL1;16 controls;wrapper122.002s"]
+```
+
+The122.002s wrapper contains the replay phases and preparation/discovery
+overhead; do not add the retained187.612s production measurement.
+No continuous investigation-to-publication clock was recorded. All native
+builds were sequential; their separate retry timings are retained rather
+than presented as one successful build.
+
+The native regression initially reused collected AST IDs across independent
+samples; exported samples now stay live for the exporter's lifetime.
+The next diagnostic identified a test assumption, not a transport defect:
+opaque Int functions already use tag708 with declaration identity, rather
+than tag0. The final control checks that exact retained generic-function
+representation while excluding indexed interpretation. Neither correction
+weakens operator-family, signature or width guards.
+
+GCC15 is the largest separately measured successful replay phase. The new
+scope avoids compiling unrelated fixture families; production cache and
+byte-checked native source mirror reuse remain intact. Unattributed wrapper
+overhead is not assigned speculatively to SMT or filesystem work.
+No producer input, generated C or proof contract changed. The new primitive
+tags still have no indexed semantic rule: nine PARTIAL1 results are honest
+preservation evidence, not nine conversions. All142 producer attestations,
+the retained snapshot and212 historical frames remain unchanged.
+The measured native executable is retained as
+`build\arena_indexed_transport_measured.exe`, SHA256
+`86941bb43e3fd2d747d8f1d0139b5f907890e2c3e8b704913899640891fff4d6`.
+
 ## Indexed integer zero-shift correctness milestone: 2026-12-15
 
 Source: `af3ebfeb32ae915af6ecfd0e2b267f27dc198c92` plus owned reducer,
