@@ -5809,3 +5809,99 @@ campaigns for this reporting-only integration. Raw native artifacts, both
 parents' measurements and original receipt identities remain authoritative.
 Keep this integration local until the next acceptance milestone. Evidence is
 under `build/arena-merge-basic-choice-528740240`.
+
+## Post-Seq-21 arena integration: 2026-12-15
+
+Validated sources: published `36b47844d` plus required incoming arena
+`24ced64a4`. Fresh matching replay retains **815 ACCEPT / 326 PARTIAL /
+four unsupported**, **201/418 Strings**, with no parent regression and no
+new owned milestone gains. All default native artifact sets and all
+status/pending counts are identical to the published Seq-21 campaign.
+
+| Phase | Wall seconds | Scope |
+|---|---:|---|
+| FP-only producer generation | 77.37 | Eight-source closure; proof gate 25.72 s; exact retained Seq-21 receipt |
+| Native incremental build | 33.51 | Four workers; current test-z3, shell, libz3 and bindings |
+| Affected native suites | 19.9 | Five suites; runner's reported wall time |
+| Fresh default extraction | 21.48 | 1,141 PASS / four unsupported; all artifacts match Seq-21 |
+| Full production F* gate | 544.14 | 390 sources |
+| Full fixture F* gate | 105.98 | 57 modules, four workers |
+| Full replay command | 1,019.84 | Includes proof gates, compilation and 2,569 controls |
+| Explicit public FP preservation | 253.43 | Ten arena-engine ACCEPTs, 124 scoped controls; same production stamp reused |
+| Public FP fixture gate | 27.99 | Four modules; included in preceding command |
+
+```text
+Recorded dominant phases (approximately one # per 25 wall seconds):
+production F*  ###################### 544.14
+public FP      ##########             253.43
+fixture F*     ####                   105.98
+FP generation  ###                     77.37
+```
+
+Receipts: `build\seq21-post-push-*.log.timing.json`,
+`build\arena-seq21-post-push-certified` and the separate
+`build\arena-seq21-post-push-public-fp` receipt. The latter explicitly records
+the public engine override and extraction-driver hash. Its copied 544.14-second
+production measurement belongs to the preceding successful full gate, not a
+second verification. Do not sum nested timings or treat warm measurements
+as cold-build comparisons. Scoped elapsed time also includes source mirroring,
+dependency discovery and C compilation, not just its fixture gate.
+
+FP-only generation avoids regenerating unrelated producers and retains
+their exact verified metadata parent. All existing generated artifacts match
+a validated parent, including byte-identical Seq-21 C. Production verification
+remains the largest measured proof phase; no new compilation-optimization
+project or weakened proof/cache checks are introduced. Artifact/runtime audit:
+**3,841 tests**, four optional skips, four isolated workers.
+The final integration audit also passes **79 reporting/provenance tests**
+with four optional skips, exact staged/retained-parent hashes, both-parent
+preservation, 176 frozen histories, the 177-frame GIF/SVG/actual HTML
+JavaScript and checkout-pinned SMT/Python-DLL/help smokes.
+## 2026-12-15 Seq-22: regex closures and combined arena integration
+
+Sources are the staged `arena4` changes over `1e8f69851`, merged with arena
+`528740240`. Compilation optimization at `d5721e091` is retained, not repeated.
+The new source-matching full campaign records 835 ACCEPTs, including exactly
+ten owned sequence gains (201 -> 211/418) and ten inherited FP gains.
+
+| Phase | Wall seconds | Scope and evidence |
+|---|---:|---|
+| Final focused proof/fixture pass | 144.13 | Complete 61-source implementation closure plus standalone 40-case controls; proof scheduler itself 87.69s |
+| Staged-byte preflight | 155.58 | Complete dynamically discovered 462-file producer/production closure |
+| Full default-budget producer generation | 282.59 | 110-source closure, verification 164.51s included; 137 hashes; only sequence C changes |
+| Initial native build, failed | 50.27 | Ambiguous zero-argument constructor in the new namesake test; retained failure log |
+| Successful native build | 20.76 | Test executable, shell, library and configured Python bindings |
+| Initial eight-suite native pass, one failure | 20.14 | Seven pass; ordinary SMT cannot discharge opaque-regex nested-plus condition |
+| Diagnostic native rebuild/run | Not separately timed | Retained exact failure; no proof contract or test assertion weakened |
+| Final targeted native rebuild | 19.08 | Canonical matrix signature in the expansion test |
+| Final expansion-suite retry | 0.50 | Pass; 562 sequence/regex applications, 298 fallbacks |
+| Complete native extraction | 24.23 | 1,141 PASS, four unchanged unsupported |
+| Full strict Pulse command | 1,218.22 | Fresh complete combined-source replay, 2,658 controls |
+| Production verification | 604.91 | Included in Pulse elapsed time; 398 complete implementation dependencies |
+| Fixture verification | 235.40 | Included in Pulse elapsed time; 58 fixture modules |
+| Four isolated artifact/runtime workers | 37.76 | 3,930 tests pass, four optional skips |
+| History/report/SVG/GIF/HTML refresh | 29.55 | 181 frames; +10 owned ACCEPTs and +2 full producer rows |
+| Reporting/provenance tests | 7.40 | 79 tests pass, four optional skips |
+| Batched publication audit | 1.54 | Both-parent preservation, 180 frozen records and all staged hashes |
+
+```text
+Nested full-Pulse phase measurements (not additive with command total)
+production verification  604.91s  ####################
+fixture verification     235.40s  ########
+full command elapsed    1218.22s  ########################################
+```
+
+Verification, fixture compilation/extraction and native runtime work run
+sequentially with one bounded resource pool. Four F* workers reuse the existing
+cache; source/interface and SMT-executable changes still require genuine gate
+revalidation. The full command also includes dependency discovery, Cherry
+extraction, C compilation and compiled replay; its unbroken remainder is not
+attributed speculatively. Earlier failed proof/harness experiments remain in
+separate logs and are not represented as a successful end-to-end total.
+
+The new primitive closure lemmas each verify below 0.2s in the focused pass.
+The case-composition dispatcher takes 9.53s across its branches; retained
+computational producer tests still account for larger focused-proof costs.
+No fuel, SMT limits, NBE/BV isolation, dependency closure or provenance gate
+was relaxed. Splitting primitive facts into a small interface keeps them
+independent of AST reflection and the generated producer.
