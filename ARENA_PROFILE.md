@@ -6059,3 +6059,112 @@ computational producer tests still account for larger focused-proof costs.
 No fuel, SMT limits, NBE/BV isolation, dependency closure or provenance gate
 was relaxed. Splitting primitive facts into a small interface keeps them
 independent of AST reflection and the generated producer.
+
+## Arena1 bounded Basic equality producers: 2026-12-15
+
+On local integration `a6340020d`, ten exact certified fixtures previously
+declined and now pass: **39, 40, 50, 51, 55-58, 62 and 64**. These are partial
+producer gains, not new proof ACCEPTs. All 1,145 measured case dictionaries,
+ten scoped receipts and 186 earlier history frames stay exact; add one
+producer-only frame (187 total). Counts remain **835 ACCEPT / 306 PARTIAL /
+4 unsupported**. All ten ordinary native artifact sets are byte-identical.
+
+Only the native Basic AST-to-packet compiler, checked proposal construction,
+parameter forwarding and focused native regressions change. The existing
+three-atom, 32-node, depth-12 Boolean kernels and four-selector Int kernel
+are reused without modification. All 140 producer-file identities and the
+complete 396-source production proof closure remain exact. No F* verification,
+regeneration, full matrix campaign, unrelated bindings or replay was needed.
+
+| Phase | Wall seconds | Result |
+|---|---:|---|
+| Initial six build attempts | 112.369 | Five successful incremental builds and one test-compilation failure; four workers |
+| Final exact-byte native build | 23.613 | Changed C++ files aligned to staged LF bytes before building, four workers |
+| Final native suites | 17.749 | arena_certified_expansion and arena_rewriter, both pass |
+| Final exact extraction/comparison | 1.085 | Ten real certified PASSes; ten unchanged ordinary native artifact sets |
+| One progress render | 36.639 | 187 frames, retaining 186 exact earlier frame records |
+| Earlier public regression failure | 16.016 | Nested symbolic-choice fallback boundary identified and preserved |
+| New F*/generated work | 0 | All proof/kernel/source identities unchanged |
+
+```text
+Earlier build attempts112.37s |################################|
+One progress render    36.64s |##########                      |
+Final native build     23.61s |#######                         |
+Final native suites    17.75s |#####                           |
+Exact native probes     1.09s |                                |
+New proof compilation   0.00s |                                |
+```
+
+These are measured phases, not an invented end-to-end interval. Development
+retries dominate this round: the initial test used a private conjunction
+overload; subsequent tests caught complemented-equality orientation, a
+temporary native candidate affecting sharing checks, and stale result IDs
+after rollback. The final code discards unproductive candidates before
+sharing checks and resets their status before inspecting results. The
+public suite also preserved fallback for nested choices containing unresolved
+values. All failures and superseded binaries remain separately archived;
+no failed receipt was overwritten or promoted.
+The strict staged-byte audit then caught Windows CRLF in the three newly
+changed C++ files. Only those files were formatted to their already staged
+LF blobs before the final build and probes; preserve the earlier CRLF receipts
+as separate attempts, not as evidence for the final commit.
+
+New syntax/equality inspections stop after 64 visits, preserve the existing
+packet limits and share one Boolean-atom budget for guards and opaque Int
+equalities. Only concrete nested Int choices and single-level symbolic choices
+are newly proposed. Complemented equality keeps the established orientation;
+disabled ITE rules, larger literals, unsupported carriers and over-budget
+signatures retain fallback. Native AST-to-packet compilation remains a trust
+boundary; no new solver or rewrite-law axiom is used in the producer.
+Evidence is under `build/arena-producer-basic-equality`.
+## Arena1 retained character integration: 2026-12-15 (2132e4d42)
+
+Published character source `80eeaa4be` is independently verified through
+bench `49547744368`, CoZ3 `7d67fcce7`, Pages `49547993949` and all three
+committed/live assets. The mandatory pull advanced beyond the initially
+inspected `68edd67e7` to `2132e4d42`, which already includes the Basic
+producers and their complete verified regeneration. Its intact 140-file
+producer receipt matches every merged byte, avoiding another generator run.
+The local union retains 1,135 exact incoming dictionaries, ten exact published
+character dictionaries, all ten scoped receipts and 185 exact inherited
+frames, plus one explicit union frame: **835 ACCEPT / 306 PARTIAL /
+4 unsupported**. Incoming regex gains are not new local improvements.
+
+| Phase | Wall seconds | Actual merged cone |
+|---|---:|---|
+| Native incremental build | 38.931 | Four workers, existing test-z3 target and exact CMake provenance gate |
+| Two native suites | 0.510 | arena_certified_expansion and arena_seq_rewriter |
+| Native extraction/comparison | 0.918 | Eleven raw character artifact sets unchanged; ten incoming regex sets match explicit CRLF-to-LF comparison views |
+| Scoped harness/history tests | 3.889 | 25 source-rooted tests |
+| Production preparation | 92.027 | Complete 396-source implementation gate; verifier 43.80s, four workers |
+| Preservation replay pipeline | 97.616 | Ten native character ACCEPT0s, 52 runtime controls, five fixture modules, five runtime repetitions |
+| Replay client proof | 10.506 | Shared structural/semantic client |
+| Incoming classifier proof | 0.537 | All 32 positive/refusal regex-loop classifier controls |
+| Cherry extraction | 9.925 | Scoped integration replay |
+| GCC 15 compilation | 34.794 | Largest separately measured replay phase |
+| Progress rendering | 36.115 | One render, all 186 frames retained |
+
+```text
+Preservation pipeline 97.62s |################################|
+Production preparation92.03s |##############################  |
+  production verifier43.80s |##############                  |
+Native build         38.93s |#############                   |
+Progress rendering   36.11s |############                    |
+GCC compilation      34.79s |###########                     |
+Replay client proof  10.51s |###                             |
+```
+
+Independent native/proof work overlaps within eight workers; pipeline
+subphases are not additive elapsed time. The five-module verification adds
+the unchanged incoming classifier assertions to the scoped character clients,
+not the full control library. Fresh extraction confirms that neither parent's
+native DAG changed. No full matrix campaign, unrelated bindings or producer
+regeneration was run. Reports and every historical hash/receipt stay exact.
+Only three new, unattested merge-source files needed worktree EOL alignment
+to their already merged Git blobs before expensive checks; no historical
+attestation or producer file was normalized. A scratch comparison was corrected
+to retain the incoming native/producer column gains instead of asserting they
+were unchanged. No implementation/proof guard was weakened.
+Evidence is under `build/arena-merge-character-2132e4d42`. Keep the validated
+merge local until the next ten-gain producer milestone; the idle two-minute
+schedule returns to that track only after this integration is complete.

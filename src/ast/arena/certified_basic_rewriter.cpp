@@ -5,8 +5,10 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_basic_rewriter.h"
 #include "ast/arena/generated/Z3_Arena_Bool_Rewriter.h"
 #include "ast/arena/generated/Z3_Arena_Pb_Rewriter.h"
+#include "params/bool_rewriter_params.hpp"
 #include <algorithm>
 #include <functional>
+#include <map>
 #include <unordered_map>
 
 // Custard headers repeat imported record definitions.
@@ -81,6 +83,49 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
     auto mark = b.a.mark();
     try {
         auto status = m_native.reduce(n, result);
+        bool_rewriter_params params(*m_params);
+        if ((status == BR_FAILED || b.equal(n, result)) && source.kind == 1 &&
+            params.ite_extra_rules() && params.elim_ite() && !params.elim_and()) {
+            b.a.rollback(mark);
+            status = BR_FAILED;
+            auto c = b.a.arg(n, 0), t = b.a.arg(n, 1), e = b.a.arg(n, 2);
+            auto single_use = [&](node_id id) {
+                id = b.a.find(id);
+                if (!b.can_flatten(id) || b.a.query_uses(id) > 1) return false;
+                for (unsigned i = 0; i < b.a.num_root_slots(); ++i)
+                    if (b.a.root(i) == id) return false;
+                if (b.a.query_uses(id)) return true;
+                unsigned uses = 0;
+                for (auto const& use : b.a.uses(id)) {
+                    (void)use;
+                    if (++uses > 1) return false;
+                }
+                return true;
+            };
+            if (b.is_basic(t, OP_ITE) && b.a.num_args(t) == 3 && single_use(t)) {
+                auto p = b.a.arg(t, 0), x = b.a.arg(t, 1), y = b.a.arg(t, 2);
+                if (b.equal(x, e)) {
+                    auto negative = b.negate(p);
+                    auto condition = b.mk_basic(OP_AND, {c, negative});
+                    result = b.mk_basic(OP_ITE, {condition, y, e});
+                    status = BR_REWRITE_FULL;
+                }
+                else if (b.is_basic(e, OP_ITE) && b.a.num_args(e) == 3 && single_use(e)) {
+                    auto q = b.a.arg(e, 0), u = b.a.arg(e, 1), v = b.a.arg(e, 2);
+                    bool same = b.equal(x, u) && b.equal(y, v);
+                    bool exchanged = b.equal(x, v) && b.equal(y, u);
+                    if (same || exchanged) {
+                        if (exchanged) q = b.negate(q);
+                        auto negative = b.negate(c);
+                        auto left = b.mk_basic(OP_AND, {c, p});
+                        auto right = b.mk_basic(OP_AND, {negative, q});
+                        auto condition = b.mk_basic(OP_OR, {left, right});
+                        result = b.mk_basic(OP_ITE, {condition, x, y});
+                        status = BR_REWRITE_FULL;
+                    }
+                }
+            }
+        }
         if (status == BR_FAILED || b.equal(n, result)) {
             b.a.rollback(mark);
             return BR_FAILED;
@@ -253,7 +298,7 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
         !b.is_bool(n) || b.a.get_decl(n)->get_num_parameters()) return BR_FAILED;
     switch (b.a.get_decl(n)->get_decl_kind()) {
     case OP_NOT: case OP_AND: case OP_OR: case OP_XOR:
-    case OP_IMPLIES: case OP_EQ: case OP_ITE: break;
+    case OP_IMPLIES: case OP_EQ: case OP_ITE: case OP_DISTINCT: break;
     default: return BR_FAILED;
     }
     auto mark = b.a.mark();
@@ -283,7 +328,52 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
             return emit(5, left, right);
         };
         std::unordered_map<unsigned, unsigned> encoded, variables;
-        std::function<unsigned(node_id, unsigned)> encode = [&](node_id id, unsigned depth) -> unsigned {
+        std::map<std::pair<unsigned, unsigned>, unsigned> relations;
+        unsigned atoms = 0, equality_steps = 0;
+        auto variable = [&](auto& table, auto key) {
+            auto [it, fresh] = table.emplace(key, atoms);
+            if (fresh) ++atoms;
+            if (it->second >= 3) { valid = false; return 0u; }
+            return emit(2, 0, 0, it->second);
+        };
+        auto conditional = [&](unsigned condition, unsigned yes, unsigned no) {
+            auto negative = emit(3, condition);
+            auto left = emit(4, condition, yes), right = emit(4, negative, no);
+            return emit(5, left, right);
+        };
+        std::function<unsigned(node_id, unsigned)> encode;
+        std::function<unsigned(node_id, node_id, unsigned)> equality =
+            [&](node_id x, node_id y, unsigned depth) -> unsigned {
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                x = b.a.find(x); y = b.a.find(y);
+                if (!valid || depth > 12 || ++equality_steps > 64 ||
+                    !b.arith.is_int(b.a.get_sort(x)) || b.a.get_sort(x) != b.a.get_sort(y)) {
+                    valid = false; return 0;
+                }
+                if (x == y) return emit(1);
+                rational a, c;
+                bool literal_x = b.numeral(x, a), literal_y = b.numeral(y, c);
+                auto bounded = [](rational value) {
+                    if (value.is_neg()) value.neg();
+                    return value.is_unsigned();
+                };
+                if ((literal_x && !bounded(a)) || (literal_y && !bounded(c))) {
+                    valid = false; return 0;
+                }
+                if (literal_x && literal_y) return emit(a == c ? 1 : 0);
+                if (!b.is_basic(x, OP_ITE) && b.is_basic(y, OP_ITE)) std::swap(x, y);
+                if (b.is_basic(x, OP_ITE)) {
+                    if (b.a.num_args(x) != 3 || b.a.get_decl(x)->get_num_parameters()) {
+                        valid = false; return 0;
+                    }
+                    auto condition = encode(b.a.arg(x, 0), depth + 1);
+                    auto yes = equality(b.a.arg(x, 1), y, depth + 1);
+                    auto no = equality(b.a.arg(x, 2), y, depth + 1);
+                    return conditional(condition, yes, no);
+                }
+                return variable(relations, std::minmax(x.index, y.index));
+            };
+        encode = [&](node_id id, unsigned depth) -> unsigned {
             if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             id = b.a.find(id);
             if (!valid || depth > 12 || !b.is_bool(id)) { valid = false; return 0; }
@@ -324,11 +414,25 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                     break;
                 case OP_EQ: case OP_IMPLIES:
                     if (args.size() != 2) valid = false;
+                    else if (b.is_basic(id, OP_EQ) && !b.is_bool(args[0]))
+                        out = equality(args[0], args[1], depth + 1);
                     else {
                         auto left = encode(args[0], depth + 1);
                         auto right = encode(args[1], depth + 1);
                         if (b.is_basic(id, OP_EQ)) out = equivalent(left, right, true);
                         else { auto negative = emit(3, left); out = emit(5, negative, right); }
+                    }
+                    break;
+                case OP_DISTINCT:
+                    if (args.size() < 2 || args.size() > 3) valid = false;
+                    else {
+                        out = emit(1);
+                        for (unsigned i = 0; valid && i < args.size(); ++i)
+                            for (unsigned j = 0; valid && j < i; ++j) {
+                                auto equal = equality(args[j], args[i], depth + 1);
+                                auto different = emit(3, equal);
+                                out = emit(4, out, different);
+                            }
                     }
                     break;
                 case OP_ITE:
@@ -344,23 +448,130 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                     }
                     break;
                 default: {
-                    auto [it, fresh] = variables.emplace(id.index, static_cast<unsigned>(variables.size()));
-                    if (it->second >= 3) valid = false;
-                    else out = emit(2, 0, 0, it->second);
+                    out = variable(variables, id.index);
                     break;
                 }
                 }
             }
             else {
-                auto [it, fresh] = variables.emplace(id.index, static_cast<unsigned>(variables.size()));
-                if (it->second >= 3) valid = false;
-                else out = emit(2, 0, 0, it->second);
+                out = variable(variables, id.index);
             }
             if (valid) encoded.emplace(id.index, out);
             return out;
         };
         p.source = encode(n, 0);
         status = valid ? m_native.reduce(n, result) : BR_FAILED;
+        if (valid && (status == BR_FAILED || b.equal(result, n)) && b.is_basic(n, OP_EQ)) {
+            b.a.rollback(mark);
+            status = BR_FAILED;
+            auto x = b.a.arg(n, 0), y = b.a.arg(n, 1);
+            if (b.is_bool(x)) {
+                bool left_not = b.is_basic(x, OP_NOT), right_not = b.is_basic(y, OP_NOT);
+                if (left_not != right_not) {
+                    auto left = b.a.arg(left_not ? x : y, 0);
+                    auto right = left_not ? y : x;
+                    auto equal = b.mk_basic(OP_EQ, {left, right});
+                    result = b.negate(equal);
+                    status = BR_REWRITE_FULL;
+                }
+                else if (b.is_basic(x, OP_EQ) && b.is_basic(y, OP_EQ)) {
+                    auto a = b.a.arg(x, 0), c = b.a.arg(x, 1);
+                    auto u = b.a.arg(y, 0), v = b.a.arg(y, 1);
+                    auto complement = [&](node_id first, node_id second) {
+                        return (b.is_basic(first, OP_NOT) && b.equal(b.a.arg(first, 0), second)) ||
+                               (b.is_basic(second, OP_NOT) && b.equal(b.a.arg(second, 0), first));
+                    };
+                    if ((b.equal(a, u) && complement(c, v)) ||
+                        (b.equal(a, v) && complement(c, u)) ||
+                        (b.equal(c, u) && complement(a, v)) ||
+                        (b.equal(c, v) && complement(a, u))) {
+                        result = b.boolean(false);
+                        status = BR_REWRITE_FULL;
+                    }
+                }
+            }
+            else if (bool_rewriter_params(*m_params).ite_extra_rules() &&
+                     bool_rewriter_params(*m_params).elim_ite() &&
+                     (b.is_basic(x, OP_ITE) || b.is_basic(y, OP_ITE))) {
+                bool nested = false, symbolic = false;
+                unsigned inspected = 0;
+                std::function<void(node_id, unsigned)> inspect = [&](node_id id, unsigned depth) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    if (!valid) return;
+                    if (++inspected > 64) { valid = false; return; }
+                    if (b.is_basic(id, OP_ITE)) {
+                        nested |= depth > 0;
+                        inspect(b.a.arg(id, 1), depth + 1);
+                        inspect(b.a.arg(id, 2), depth + 1);
+                    }
+                    else {
+                        rational value;
+                        symbolic |= !b.numeral(id, value);
+                    }
+                };
+                inspect(x, 0); inspect(y, 0);
+                // Preserve fallback for nested choices containing unresolved values.
+                if (!valid || (nested && symbolic)) {
+                    b.a.rollback(mark);
+                    return BR_FAILED;
+                }
+                auto choose = [&](node_id condition, node_id yes, node_id no) {
+                    if (b.equal(yes, no)) return yes;
+                    if (b.is_true(yes)) {
+                        if (b.is_false(no)) return condition;
+                        return b.mk_basic(OP_OR, {condition, no});
+                    }
+                    if (b.is_false(no)) return b.mk_basic(OP_AND, {condition, yes});
+                    auto negative = b.negate(condition);
+                    if (b.is_false(yes)) {
+                        if (b.is_true(no)) return negative;
+                        return b.mk_basic(OP_AND, {negative, no});
+                    }
+                    if (b.is_true(no)) return b.mk_basic(OP_OR, {negative, yes});
+                    return b.mk_basic(OP_ITE, {condition, yes, no});
+                };
+                unsigned steps = 0;
+                std::function<node_id(node_id, node_id)> propose = [&](node_id left, node_id right) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    if (++steps > 64) { valid = false; return left; }
+                    if (b.equal(left, right)) return b.boolean(true);
+                    rational a, c;
+                    if (b.numeral(left, a) && b.numeral(right, c)) return b.boolean(a == c);
+                    if (!b.is_basic(left, OP_ITE) && b.is_basic(right, OP_ITE)) std::swap(left, right);
+                    if (!b.is_basic(left, OP_ITE)) return b.mk_basic(OP_EQ, {left, right});
+                    auto condition = b.a.arg(left, 0), yes = b.a.arg(left, 1), no = b.a.arg(left, 2);
+                    auto yes_equal = propose(yes, right);
+                    if (!valid) return left;
+                    auto no_equal = propose(no, right);
+                    if (!valid) return left;
+                    return choose(condition, yes_equal, no_equal);
+                };
+                bool literal_pair = b.is_basic(x, OP_ITE) && b.is_basic(y, OP_ITE);
+                rational values[4];
+                node_id conditions[2], leaves[4];
+                if (literal_pair) {
+                    conditions[0] = b.a.arg(x, 0); conditions[1] = b.a.arg(y, 0);
+                    for (unsigned i = 0; i < 2; ++i) {
+                        leaves[i] = b.a.arg(x, i + 1);
+                        leaves[i + 2] = b.a.arg(y, i + 1);
+                    }
+                    for (unsigned i = 0; i < 4; ++i)
+                        literal_pair &= b.numeral(leaves[i], values[i]);
+                }
+                if (literal_pair) {
+                    vector<node_id> clauses;
+                    auto not_left = b.negate(conditions[0]), not_right = b.negate(conditions[1]);
+                    for (unsigned i = 0; i < 2; ++i)
+                        for (unsigned j = 0; j < 2; ++j)
+                            if (values[i] != values[j + 2])
+                                clauses.push_back(b.mk_basic(OP_OR, {
+                                    i ? conditions[0] : not_left, j ? conditions[1] : not_right}));
+                    result = clauses.empty() ? b.boolean(true) : b.mk_basic(OP_AND, clauses);
+                }
+                else result = propose(x, y);
+                status = BR_REWRITE_FULL;
+            }
+        }
         if (status != BR_FAILED && !b.equal(result, n)) {
             p.target = encode(result, 0);
             if (valid && Z3_Arena_Pb_Rewriter_check(p)) {
