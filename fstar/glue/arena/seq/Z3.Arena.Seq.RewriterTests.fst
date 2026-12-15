@@ -4,6 +4,7 @@ module Z3.Arena.Seq.RewriterTests
 
 open Z3.Arena.Protocol
 module S = Z3.Arena.Seq.Rewriter
+module A = Z3.Arena.Seq.AccessPrefix
 module I = FStar.Int32
 
 let leaf : node = {
@@ -38,10 +39,7 @@ let demorgan (op:FStar.UInt32.t) =
   { p with left = { p.left with op = op; arity = 2ul; arg0 = 4ul; arg1 = 5ul };
            atom = { leaf with id = 5ul } }
 
-let double_complement : request =
-  { (unary 96ul) with left = { leaf with op = 96ul; arity = 1ul; arg0 = 4ul } }
-
-let search (n:I.t) : request =
+unfold let search (n:I.t) : request =
   let p = binary 113ul in
   { p with source = { p.source with sort_tag = 1ul; width = 0ul; arity = 3ul; arg2 = 4ul };
            left = { p.left with sort_tag = 5ul };
@@ -49,17 +47,21 @@ let search (n:I.t) : request =
            third = { leaf with id = 4ul; op = (if n = I.zero then 5ul else 6ul);
                                sort_tag = 1ul; width = 0ul; parameters = 2ul;
                                number_valid = true; number = n } }
-let controls_search () : GTot bool =
-  let p = search I.zero in let negative = search (-1l) in
+let controls_search_offsets () : GTot bool =
+  let negative = search (-1l) in
   let minimum = search (-2147483648l) in let maximum = self (search 2147483647l) in
+  (S.reduce negative).kind = 302ul && (S.reduce negative).number = -1l &&
+  (S.reduce minimum).number = -1l && (S.reduce maximum).number = -1l
+let controls_search_boundaries () : GTot bool =
+  let p = search I.zero in
   let same = self p in
   let empty = { p with right = { p.right with op = 88ul } } in
   let last = { same with source = { same.source with op = 114ul; arity = 2ul } } in
-  (S.reduce negative).kind = 302ul && (S.reduce negative).number = -1l &&
-  (S.reduce minimum).number = -1l && (S.reduce maximum).number = -1l &&
   (S.reduce same).number = I.zero && (S.reduce same).kind = 302ul &&
   (S.reduce empty).kind = 302ul && (S.reduce empty).number = I.zero &&
-  (S.reduce last).kind = 302ul && (S.reduce last).number = I.zero &&
+  (S.reduce last).kind = 302ul && (S.reduce last).number = I.zero
+let controls_search_rejections () : GTot bool =
+  let p = search I.zero in let negative = search (-1l) in let same = self p in
   (S.reduce p).kind = 0ul &&
   (S.reduce { negative with third = { negative.third with number_valid = false } }).kind = 0ul &&
   (S.reduce { same with right = { same.right with width = 21ul } }).kind = 0ul &&
@@ -69,8 +71,9 @@ let controls_search () : GTot bool =
   (S.reduce { same with third = { same.third with sort_tag = 0ul } }).kind = 0ul &&
   not (S.search_checked negative { (failed ()) with rule = 400ul; kind = 302ul; number = I.zero })
 let lemma_search () : Lemma True =
-  assert (controls_search ()) by
-    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.smt ())
+  assert_norm (controls_search_offsets ());
+  assert_norm (controls_search_boundaries ());
+  assert_norm (controls_search_rejections ())
 
 let controls_boundary_equality () : GTot bool =
   let base = binary 51ul in
@@ -91,6 +94,69 @@ let controls_boundary_equality () : GTot bool =
   (S.reduce { p with right = { p.right with op = 0ul; arity = 0ul } }).kind = 0ul &&
   not (S.equality_checked p { (failed ()) with rule = 400ul; kind = 4ul; number = I.one })
 let lemma_boundary_equality () : Lemma True = assert_norm (controls_boundary_equality ())
+
+let prefix_access (nary:bool) : request =
+  let p = binary 103ul in
+  { p with
+    source = { p.source with sort_tag = 1ul; width = 0ul };
+    left = { p.left with sort_tag = 5ul; op = 90ul;
+                         arity = (if nary then 3ul else 2ul);
+                         arg0 = 4ul; arg1 = 5ul; arg2 = 7ul };
+    right = { p.right with sort_tag = 1ul; width = 0ul; op = 6ul;
+                           parameters = 2ul; number_valid = true; number = I.one };
+    factor = { leaf with id = 4ul; sort_tag = 5ul; op = 89ul; arity = 1ul; arg0 = 8ul };
+    atom = { leaf with id = 5ul; sort_tag = 5ul; op = 89ul; arity = 1ul; arg0 = 6ul };
+    bound = { leaf with id = 6ul; sort_tag = 1ul; width = 0ul };
+    third = { leaf with id = 7ul; sort_tag = 5ul } }
+let nested_prefix_access () : request =
+  let p = prefix_access false in
+  { p with
+    atom = { p.atom with op = 90ul; arity = 2ul; arg0 = 7ul; arg1 = 9ul };
+    third = { p.atom with id = 7ul };
+    right0 = { leaf with id = 9ul; sort_tag = 5ul } }
+let controls_prefix_access () : GTot bool =
+  let p = prefix_access false in
+  let q = prefix_access true in
+  let n = nested_prefix_access () in
+  (S.reduce p).kind = 1ul && (S.reduce p).result = 6ul &&
+  (S.reduce q).kind = 1ul && (S.reduce q).result = 6ul &&
+  (S.reduce { p with source = { p.source with op = 102ul } }).result = 6ul &&
+  (S.reduce { q with source = { q.source with op = 102ul } }).result = 6ul &&
+  (S.reduce n).kind = 1ul && (S.reduce n).result = 6ul &&
+  (S.reduce { n with source = { n.source with op = 102ul } }).result = 6ul &&
+  (S.reduce { n with left = { n.left with arity = 3ul } }).kind = 0ul &&
+  (S.reduce { n with atom = { n.atom with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { n with atom = { n.atom with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { n with atom = { n.atom with arg1 = 7ul } }).kind = 0ul &&
+  (S.reduce { n with third = { n.third with op = 0ul } }).kind = 0ul &&
+  (S.reduce { n with third = { n.third with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { n with third = { n.third with width = 21ul } }).kind = 0ul &&
+  (S.reduce { n with third = { n.third with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { n with right0 = { n.right0 with id = 7ul } }).kind = 0ul &&
+  (S.reduce { n with right0 = { n.right0 with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arity = 3ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg1 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with sort_tag = 0ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arity = 4ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with atom = { p.atom with op = 0ul; arity = 0ul } }).kind = 0ul &&
+  (S.reduce { p with atom = { p.atom with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with number = 2l } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with number_valid = false } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with width = 1ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with sort_tag = 0ul } }).kind = 0ul &&
+  (S.reduce { q with third = { q.third with width = 21ul } }).kind = 0ul &&
+  (S.reduce { q with third = { q.third with id = 9ul } }).kind = 0ul &&
+  not (A.checked p (existing 400ul p.factor.id))
+let lemma_prefix_access () : Lemma True = assert_norm (controls_prefix_access ())
+
+let double_complement : request =
+  { (unary 96ul) with left = { leaf with op = 96ul; arity = 1ul; arg0 = 4ul } }
 
 let controls_boolean_regex_producers () : GTot bool =
   ((S.reduce (complementary (binary 94ul))).number = I.one) && (

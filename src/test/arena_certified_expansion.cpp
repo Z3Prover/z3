@@ -60,7 +60,11 @@ void tst_arena_certified_expansion() {
                 seq_fallbacks += &plugin == &sequences;
             }
             else {
-                ENSURE(status != BR_FAILED && bridge.export_expr(result) == after);
+                bool reduced = status != BR_FAILED && bridge.export_expr(result) == after;
+                if (!reduced)
+                    std::cerr << "Missing certified reduction: " << mk_pp(before, m)
+                              << "\nExpected: " << mk_pp(after, m) << "\n";
+                ENSURE(reduced);
                 ENSURE(label == to_app(before)->get_decl()->get_name());
                 a.replace(id, result, label);
                 ENSURE(a.find(id) == a.find(result) && a.check_invariant());
@@ -315,6 +319,30 @@ void tst_arena_certified_expansion() {
             check(sequences, seq.str.mk_nth(unit, one), nullptr);
             check(sequences, seq.str.mk_nth_i(unit, one), nullptr);
             check(sequences, seq.str.mk_nth_u(unit, zero), nullptr);
+            expr_ref second_element(m.mk_const(symbol("certified_prefix_second"),
+                                               to_sort(s->get_parameter(0).get_ast())), m);
+            expr_ref second_unit(seq.str.mk_unit(second_element), m);
+            expr_ref unit_pair(seq.str.mk_concat(unit, second_unit), m);
+            expr* prefix_args[] = {unit, second_unit, x};
+            expr_ref unit_prefix(m.mk_app(seq.get_family_id(), OP_SEQ_CONCAT, 3, prefix_args), m);
+            for (expr* prefix : {unit_pair.get(), unit_prefix.get()}) {
+                check(sequences, seq.str.mk_nth(prefix, one), second_element);
+                check(sequences, seq.str.mk_nth_i(prefix, one), second_element);
+                check(sequences, seq.str.mk_nth_u(prefix, one), nullptr);
+                check(sequences, seq.str.mk_nth(prefix, zero), nullptr);
+                check(sequences, seq.str.mk_nth_i(prefix, two), nullptr);
+            }
+            expr_ref unknown_head(seq.str.mk_concat(x, second_unit), m);
+            expr_ref unknown_second(seq.str.mk_concat(unit, x), m);
+            expr_ref conditional_unit(m.mk_ite(p, unit, second_unit), m);
+            expr_ref conditional_prefix(seq.str.mk_concat(conditional_unit, unit), m);
+            expr* wide_args[] = {unit, second_unit, unit, x};
+            expr_ref wide_prefix(m.mk_app(seq.get_family_id(), OP_SEQ_CONCAT, 4, wide_args), m);
+            check(sequences, seq.str.mk_nth_i(unknown_head, one), nullptr);
+            check(sequences, seq.str.mk_nth_i(unknown_second, one), nullptr);
+            check(sequences, seq.str.mk_nth_i(conditional_prefix, one), nullptr);
+            check(sequences, seq.str.mk_nth_i(wide_prefix, one), second_element);
+            check(sequences, seq.str.mk_nth_i(unit_pair, huge), nullptr);
             check(sequences, seq.str.mk_at(unit, huge), nullptr);
             check(sequences, extract(x, zero, other_length), nullptr);
             check(sequences, extract(x, one, length), nullptr);
