@@ -84,6 +84,7 @@ let lemma_numeric_agreement (sch:S.checked_schema) (f:func_decl)
   | I.Divisible _ -> ()
   | I.Absolute -> ()
   | I.SequenceLength -> ()
+  | I.Power -> ()
   | I.Other -> ()
 
 (* On the Sorted integer layer's domain (the core classifier says Other),
@@ -276,6 +277,16 @@ let lemma_integer_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp
        lemma_int_ext sch (i.V.application f [x]) (TR.sequence_length u x)
      | _ -> ())
   | I.Other -> lemma_datatype_layer u sch i f xs
+  | I.Power ->
+    lemma_integer_classify sch f;
+    (match xs with
+     | [x; y] ->
+       lemma_number sch x;
+       lemma_number sch y;
+       TR.law_int_power i f x y;
+       lemma_int_ext sch (i.V.application f [x; y])
+         (Z3.Arith.Integer.Power.exp (TR.int_of sch x) (TR.int_of sch y))
+     | _ -> ())
 
 (* Core layer (Z3.Semantics.Core.application), one lemma per operation class. *)
 let lemma_connective_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp u sch)

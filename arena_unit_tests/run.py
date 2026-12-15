@@ -1055,6 +1055,32 @@ BITVECTOR_CONTROLS.update({
 add_controls({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
 
 
+add_controls({
+    10700: ("power_one_base", 0),
+    10701: ("power_zero_exponent_reverse", 0),
+    10702: ("power_one_exponent", 0),
+    10703: ("power_numeral", 0),
+    10704: ("power_numeral_degree_boundary", 0),
+    10705: ("power_negative_truncation", 0),
+    10706: ("power_negative_odd_unit", 0),
+    10707: ("power_zero_zero", 0),
+    10708: ("power_negative_even_unit", 0),
+    10709: ("power_zero_negative", 0),
+    10710: ("power_wrong_numeral", 1),
+    10711: ("power_wrong_identity_target", 1),
+    10712: ("power_symbolic_negative_not_zero", 1),
+    10713: ("power_real_not_integer", 1),
+    10714: ("power_uninterpreted_refusal", 1),
+    10715: ("power_wrong_name", 1),
+    10716: ("power_wrong_parameter", 1),
+    10717: ("power_wrong_tag", 1),
+    10718: ("power_wrong_arity", 1),
+    10719: ("power_numeral_degree_refusal", 1),
+    10720: ("power_endpoint_budget_refusal", 1),
+    10721: ("power_named_sort_refusal", 1),
+})
+
+
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 

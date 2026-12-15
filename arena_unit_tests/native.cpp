@@ -303,6 +303,7 @@ struct exporter {
             case OP_IS_INT: return d->get_num_parameters() == 0 ? 36 : 0;
             case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
             case OP_ABS: return d->get_num_parameters() == 0 ? 39 : 0;
+            case OP_POWER: return d->get_num_parameters() == 0 ? 40 : 0;
             case OP_IDIVIDES:
                 if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_int())
                     return 0;
