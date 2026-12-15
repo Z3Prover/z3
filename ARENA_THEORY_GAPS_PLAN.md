@@ -53,6 +53,20 @@ Do not count the retained union as another acceptance milestone. The thirteen ar
 candidates below overlap concurrent arena3 work; do not duplicate them or
 recount the twenty already accepted PB rows.
 
+The next rewrite milestone, FS-3, now validates ten restricted equality/filter
+producers at rows 1067 and 1069-1077, including nine new arena subsets.
+All ten exact fixtures pass through both the generated producer and public
+arena. The full 23-source proof closure, real Custard extraction, shared ABI,
+retained hashes, nineteen generator controls, nine affected native suites and
+substitution/proof-dependency regression pass. The native suite records 214
+direct/public applications and 64 fallbacks. Coverage remains `partial` for
+Int/checked boxed Int, 32 nodes, 128 occurrences, depth 32, at most three Int32
+ground values and exact bounded-filter signatures. An early certified equality
+hook preserves those signatures before ordinary child normalization, without
+adding arithmetic rewrites. Round `finite-set-fs3-10` keeps all replay/external/
+Lean results and all 118 earlier frames unchanged. Publish this milestone and
+complete the required arena pull before advancing to acceptance.
+
 ## Concurrent arena3 proof-acceptance checkpoint
 
 The following checkpoint belongs to the separate `arena3` stream. Share at most 32

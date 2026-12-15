@@ -714,6 +714,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration 4590461fd | 252 | 0 | 0 | 7 | 666 | 14 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 78 (+0/-0) |
 | fs-fs3-10 | 252 | 0 | 0 | 7 | 662 | 10 | 14 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 78 (+0/-0) |
 | arena1-retained-union-fs3-be24e0491 | 252 | 0 | 0 | 7 | 676 | 14 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 78 (+0/-0) |
+| finite-set-fs3-10 | 252 | 0 | 0 | 7 | 676 | 0 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 88 (+10/-0) |
 
 ###### Arithmetic certification by round
 
@@ -839,8 +840,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration 4590461fd | 136 | 3 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | fs-fs3-10 | 133 | 0 | 3 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arena1-retained-union-fs3-be24e0491 | 136 | 3 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| finite-set-fs3-10 | 136 | 0 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Retained union after the required arena pull: incoming full 666-case acceptance and ten previously published FS-3 gains. Not a new replay or acceptance milestone.
+**Latest round:** Ten bounded finite-set equality/filter producers (rows 1067,1069-1077), nine new arena subsets; 23-source proof closure, real Custard extraction, 214 direct/public cases, 64 fallbacks, substitution proof/dependency controls and both ten-row fixture paths pass. Int/checked boxed Int, 32 nodes/128 occurrences/depth32, ground at most three Int32 literals. Producer-only: retain all dated replay/external/Lean results.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3604,6 +3606,27 @@ size cases. All ten actual report fixtures pass on the arena path; fifteen
 generator/provenance controls pass. This producer-only evidence does not
 change any historical Pulse, Carcara, sea or repository Lean result.
 
+**FS-3 certified equality producer:** Rows 1067 and 1069-1077 gain ten
+`partial` producer entries, including nine newly implemented arena subsets.
+The private packet supports Int and checked one-constructor/one-Int-field
+boxed carriers, 32 nodes, 128 input occurrences and depth 32. Ground equality
+uses complete membership over at most three distinct Int32 literals, not
+sampled valuations. Point filters require equality or opposing bounds at the
+same independent Int atom/literal; extrema require the exact finite-maximum
+nested filter over a closed set atom. Boolean guards are closed atoms; a
+constant-array predicate is accepted only for a closed Boolean atom/constant.
+Other carriers, open intervals, free binders and oversized inputs retain
+fallback. These restricted signatures do not earn full-schema ticks.
+
+The generated classifier reuses the checked finite-set equality semantics.
+Native equality gets a certified pre-child opportunity so ordinary arithmetic
+and lambda normalization cannot erase these signatures; other producers keep
+their existing ordering. Proof tracing, substitution dependencies, annotations,
+depth/resource limits and failed-attempt rollback remain enforced. The complete
+23-source implementation/test closure and Custard extraction pass; the final
+zero-fuel proof wrapper takes 54ms. This producer-only round retains every
+dated replay measurement and does not count new Pulse ACCEPTs.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
@@ -3631,17 +3654,17 @@ change any historical Pulse, Carcara, sea or repository Lean result.
 | Filter of empty set = empty | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | N/A | — |
 | Filter of singleton = predicate-controlled singleton/empty ITE | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.043 | N/A | — | N/A | — | N/A | — |
 | Filter distributed over union/intersection/difference | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
-| Equality of empty and singleton = false; empty = empty gives true | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
+| Equality of empty and singleton = false; empty = empty gives true | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
 | `singleton(x) = singleton(y)` becomes `x = y`, symbolic elements | — | ✓ | partial | ✓ | ACCEPT 0; 0.104 | N/A | — | N/A | — | N/A | — |
-| Normalize unions of finite unique values for equality | ✓ | — | — | ✓ | ACCEPT 0; 0.066 | N/A | — | N/A | — | N/A | — |
-| Evaluate intersection/difference of finite unique-value sets during equality | ✓ | — | — | ✓ | ACCEPT 0; 0.068 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality over empty domain = true | ✓ | — | — | ✓ | ACCEPT 0; 0.057 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality with binder-independent predicate | ✓ | — | — | ✓ | ACCEPT 0; 0.078 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality at an equality/opposing-bound point | ✓ | — | — | ✓ | ACCEPT 0; 0.084 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality at a single-field datatype projection point | ✓ | — | — | ✓ | ACCEPT 0; 0.099 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality expressing finite arithmetic extrema | ✓ | — | — | ✓ | ACCEPT 0; 0.100 | N/A | — | N/A | — | N/A | — |
-| Extract binder-independent implication guard from universal filter equality | ✓ | — | — | ✓ | ACCEPT 0; 0.120 | N/A | — | N/A | — | N/A | — |
-| Extract independent OR/AND terms from bounded universal/negated-existential filters | ✓ | — | — | ✓ | ACCEPT 0; 0.116 | N/A | — | N/A | — | N/A | — |
+| Normalize unions of finite unique values for equality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.066 | N/A | — | N/A | — | N/A | — |
+| Evaluate intersection/difference of finite unique-value sets during equality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.068 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality over empty domain = true | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.057 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality with binder-independent predicate | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.078 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality at an equality/opposing-bound point | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.084 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality at a single-field datatype projection point | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.099 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality expressing finite arithmetic extrema | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.100 | N/A | — | N/A | — | N/A | — |
+| Extract binder-independent implication guard from universal filter equality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.120 | N/A | — | N/A | — | N/A | — |
+| Extract independent OR/AND terms from bounded universal/negated-existential filters | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.116 | N/A | — | N/A | — | N/A | — |
 
 </div>
 

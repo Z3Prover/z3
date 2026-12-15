@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import time
 
 import checker_scope
@@ -49,7 +50,8 @@ PROOFS += [ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Semantics.fst",
 PROOFS += [*[ROOT / "fstar" / "theories" / "regex" / f"Z3.Regex.{name}.fst"
              for name in ("Semantics", "Rewrites")],
            MODULE.parent / "seq" / "Z3.Arena.Seq.Closures.fst"]
-FINITE_SET_PROOFS = [ROOT / "fstar" / "theories" / "finite_set" / "Z3.FiniteSet.Semantics.fst"]
+FINITE_SET_PROOFS = [ROOT / "fstar" / "theories" / "finite_set" / name
+                     for name in ("Z3.FiniteSet.Semantics.fst", "Z3.FiniteSet.EqualityDispatch.fst")]
 PROOFS += FINITE_SET_PROOFS
 
 
@@ -65,6 +67,24 @@ def run(command):
     command = [str(arg) for arg in command]
     print("+", " ".join(command), flush=True)
     return subprocess.run(command, check=True, text=True, capture_output=True).stdout
+
+
+def stage_sources(directory, destination):
+    destination.mkdir(parents=True, exist_ok=True)
+    selected = set()
+    for parent in checker_scope.source_directories(directory):
+        for source in parent.iterdir():
+            if source.is_file() and source.suffix in (".fst", ".fsti"):
+                relative = source.relative_to(directory)
+                selected.add(relative)
+                target = destination / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if not target.is_file() or digest(source) != digest(target):
+                    shutil.copyfile(source, target)
+    for target in destination.rglob("*"):
+        if target.is_file() and target.suffix in (".fst", ".fsti") and target.relative_to(destination) not in selected:
+            target.unlink()
+    return destination
 
 
 def build(args):
@@ -108,27 +128,49 @@ def build(args):
     match = re.search(r"Z3 version (\d+\.\d+\.\d+)", version)
     if not match:
         raise RuntimeError(f"Cannot determine SMT backend version: {version}")
+    parallel = scope in ("all", "FiniteSet")
+    directory = (stage_sources(ROOT / "fstar", output / "sources") if parallel else ROOT / "fstar")
     common = [fstar, "--message_format", "human", "--warn_error", "@1..999",
-              "--cache_dir", cache, "--include", cache, *checker_scope.include_arguments(ROOT / "fstar"),
+              "--cache_dir", cache, "--include", cache, *checker_scope.include_arguments(directory),
               "--smt", smt, "--z3version", match.group(1)]
     log = [run([fstar, "--version"]).strip(), version]
-    for module in sources:
+    verifier = Path(__file__).with_name("verify_checker.py").resolve()
+    if parallel:
+        roots = [source.relative_to(ROOT / "fstar") for source in sources]
+        closure = checker_scope.verification_closure(
+            checker_scope.dependency_command(fstar, roots, directory), directory)
+        sources = [ROOT / "fstar" / name for name in sorted(closure)]
         start = time.monotonic()
-        log.append(run([*common, "--query_stats", "--cache_checked_modules", module]))
-        timing = f"Verified {module.name} in {time.monotonic() - start:.2f}s"
+        log.append(run([sys.executable, verifier, "--fstar", fstar, "--smt", smt,
+                        "--z3version", match.group(1), "--cache-dir", cache,
+                        "--jobs", str(getattr(args, "jobs", 4)), "--directory", directory,
+                        *sorted(closure)]))
+        timing = f"Verified complete {len(sources)}-source producer closure in {time.monotonic() - start:.2f}s"
         log.append(timing)
         print(timing, flush=True)
+    else:
+        for module in sources:
+            start = time.monotonic()
+            log.append(run([*common, "--query_stats", "--cache_checked_modules", module]))
+            timing = f"Verified {module.name} in {time.monotonic() - start:.2f}s"
+            log.append(timing)
+            print(timing, flush=True)
     for module in extracted:
         entries = (["Z3.Arena.Protocol.classify", "Z3.Arena.Protocol.check", "Z3.Arena.Protocol.failed"]
                    if module == MODULE else
                    [f"{module.stem}.{'transport' if module == FINITE_SET else 'check' if module in (FINITE_FIELD, PB) else 'classify' if module in (ARRAY, DATATYPE) else 'reduce'}"])
         if module == FINITE_SET:
             entries.append(f"{module.stem}.classify_extension")
+            entries.append(f"{module.stem}.classify_equality")
         command = [*common, "--codegen", "C", "--odir", generated,
                    "-o", generated / output_name(module, "c")]
         for entry in entries:
             command += ["--custard_entry", entry]
-        log.append(run([*command, module]))
+        source = directory / module.relative_to(ROOT / "fstar") if parallel else module
+        log.append(run([*command, source]))
+    if parallel and any(digest(source) != digest(directory / source.relative_to(ROOT / "fstar"))
+                        for source in sources):
+        raise RuntimeError("Producer sources changed after staging; regenerate from a stable snapshot")
     for name in names:
         if name.endswith(".c") and "custard_init_globals" in (generated / name).read_text(encoding="utf-8"):
             raise RuntimeError(f"{name} requires mutable global initialization")
@@ -148,7 +190,8 @@ def build(args):
                 or (module != FINITE_SET and layout != base)):
             raise RuntimeError("Generated theory modules disagree on the shared view/plan C ABI")
     files = {path.relative_to(ROOT).as_posix(): digest(path)
-             for path in (*sources, Path(__file__).resolve(), Path(checker_scope.__file__).resolve())}
+             for path in (*sources, Path(__file__).resolve(), Path(checker_scope.__file__).resolve(),
+                          *((verifier,) if parallel else ()))}
     files.update({(DESTINATION / name).relative_to(ROOT).as_posix(): digest(generated / name)
                   for name in names})
     retained = {}
@@ -200,6 +243,8 @@ if __name__ == "__main__":
     parser.add_argument("--smt", type=Path, required=True)
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--jobs", type=int, default=4,
+                        help="Bounded proof workers for finite-set/full implementation closures")
     parser.add_argument("--finite-set-only", action="store_true",
                         help="Verify/extract only finite sets; reject changed retained dependencies")
     parser.add_argument("--array-only", action="store_true",
@@ -211,6 +256,8 @@ if __name__ == "__main__":
     parser.add_argument("--pb-only", action="store_true",
                         help="Verify/extract only pseudo-Booleans; reject changed retained dependencies")
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     if sum((args.array_only, args.finite_set_only, args.datatype_only, args.finite_field_only, args.pb_only)) > 1:
         parser.error("Choose one incremental producer")
     try:

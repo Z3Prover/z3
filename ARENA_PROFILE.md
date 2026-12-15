@@ -1092,3 +1092,105 @@ and all control expectations. Preservation receipt SHA256 values are
 (finite sets) and
 `e6e34ec3e36d99db0834ad7f80ea8b7dfc9893a598e8a2097fb8861b9abf44d8`
 (PB); the machine-readable audit is `build\arena-merge-fs3-be24\integration-audit.json`.
+
+## FS-3 producer milestone - 2026-12-15
+
+Base `cb08a5949` on `arena1`; rows 1067 and 1069-1077 gain ten restricted
+generated equality/filter producers and nine new native arena subsets.
+These are producer gains, not new ACCEPT conversions. All 1,145 dated replay,
+external and Lean case records, five scoped receipts and 118 previous history
+frames remain unchanged; the producer-only snapshot adds frame 119.
+
+The private runtime ABI carries only UInt32/Int32 fields. Checked Int or
+one-constructor/one-Int-field boxed sorts, all node/child/sort links, literal
+coverage, native binder scope and resource bounds remain mandatory: 32 nodes,
+128 input occurrences, depth 32 and at most three distinct Int32 ground values.
+The semantic bridge reuses the already checked equality dispatcher, including
+the constructive finite-maximum proof. No arithmetic/BV/sequence rewrite was
+added. All new report entries remain `partial`.
+
+### Measurements
+
+| Phase | Wall seconds | Meaning |
+|---|---:|---|
+| Initial proof diagnostic | 162.73 | Failed implementation declaration order and three non-concrete fixtures; no extraction |
+| Second diagnostic | 326.85 | Failed combined lowering and symbolic local refusal fixtures |
+| Contract-syntax diagnostic | 32.20 | Dependency scan stopped at syntax error |
+| Fourth diagnostic | 227.84 | All fixtures passed; abstract point reduction exposed missing nonempty-syntax premise |
+| Final changed-proof generation | 206.13 | Complete closure plus real extraction and publication of generated C/provenance |
+| Complete 23-source gate within that generation | 167.69 | Included above, not an additional phase |
+| Warm byte-for-byte regeneration check | 21.91 | Same sources/toolchain/cache; no generated-file mutation |
+| Complete closure within warm check | 3.80 | Included above; cache reuse, not fresh proof speed |
+| Native build after early-hook change | 27.97 | Eight compiler workers |
+| Nine affected native suites | 19.03 | Four test workers; includes generic normalization/sharing/proof invariants |
+| Focused fixture-correction build | 17.15 | The finite-set suite then passed |
+| Final declaration-guard build | 13.66 | Final archived executable |
+| Final two finite-set suites | 0.477 | Producer, legacy reducer and substitution/proof controls |
+| Ten public-arena report fixtures | 1.047 | Fresh native extraction against the final archived executable |
+| Ten direct certified report fixtures | 0.150 | All ten genuinely use the generated producer |
+| Producer-only visualization | 18.97 | Windows Python/Pillow; 119 frames |
+
+```mermaid
+flowchart LR
+    P["Changed-proof generation: 206.13s"] -. "distinct cache states; not an isolated A/B test" .-> W["Warm reproducibility: 21.91s"]
+    G["23-source changed-proof gate: 167.69s"] -. "same complete closure, warm checked cache" .-> H["Warm gate: 3.80s"]
+    B["Native hook build: 27.97s"] --> T["Nine cone suites: 19.03s"]
+    F["Final guard build: 13.66s"] --> A["Ten arena fixtures: 1.047s"]
+    A --> C["Ten generated-producer fixtures: 0.150s"]
+    C --> V["Producer visuals: 18.97s"]
+```
+
+These are measured phases, not cumulative end-to-end time. The nineteen
+generator tests took 1.302s and overlapped the first native build; do not add
+their durations. Native retries measured 31.073s (fixture compile failure),
+16.243s, 20.843s, 20.212s and 18.188s. Two temporary tracing builds and a
+substitution-diagnostic build were not separately timed. No claimed total
+includes invented times for those investigations.
+
+### Proof/build improvements and remaining hotspots
+
+Finite-set/full generation now discovers and verifies the entire local
+implementation closure rather than only the old selected roots. It schedules
+ready modules with four workers and snapshots proof sources byte-for-byte onto
+the private Linux filesystem, avoiding repeated Windows-mounted include-tree
+resolution. Original-source hashes are compared against the snapshot before
+generated artifacts can be installed. Retained producers and the shared ABI
+are checked independently. The warmed reproduction confirms exact generated C
+and provenance, not merely a successful build.
+
+The 152.137s failed refusal-normalization block was replaced by concrete,
+top-level packet fixtures; the complete fixture module subsequently passed.
+Shape, point reduction, ground membership and maximum lowering are separate
+lemmas. The largest successful new helper is maximum lowering at 40.561s;
+point recognition takes 28.392s, point lowering 22.331s and filter shape
+15.869s. Ground membership/pair proofs take 4.020/4.750s. The final lowering
+and semantic wrappers take 56/54ms with zero unfolding fuel. These timings
+were read from the initial successful verification log before the warm check
+replaced it; they are not timings from the warmed cache. Further local shape
+splits remain possible, but no global fuel, SMT limit or contract was weakened.
+
+The native public-path test caught arithmetic normalization erasing point
+signatures before finite-set equality. A default-no-op early certified
+equality hook, implemented only for finite sets, now tries those guarded
+signatures before rewriting children. Existing substitution, depth,
+annotation, proof, resource-limit, rollback and fallback handling remain in
+force. The nine relevant suites passed; finite-set controls additionally check
+substitution dependencies and proof conclusions in both proof modes.
+
+Native validation records 214 direct/public applications and 64 fallbacks,
+including exact 32/33-node and 128/excess-occurrence boundaries, an extra
+literal, Int32 overflow, free binders, unsupported intervals and excess depth.
+An array-constant predicate is accepted only with its actual function sort and
+a closed Boolean atom/constant. A fixture originally passed an element sort to
+the array-constant constructor; that test-only error and explicit datatype
+pointer conversions were corrected. The `arena_proofs` suite's 22 regenerated
+tracked artifacts were archived under the milestone build directory and
+restored to their pre-test bytes, preserving historical sample proofs.
+
+Durable validation outputs are in `build\arena-finite-set-fs3`: archived
+`native-test-z3.exe`, public `extracted.json`, direct `certified-receipt.json`,
+both native artifact directories and logs. Private F* diagnostics and warm
+cache are under
+`/home/nbjorner/.cache/copilot-runs/arena-producer-fs3-bb11b4ed`.
+No unrelated full checker campaign, solver/binding smoke test or full unit
+suite was run. Publication and the post-push arena pull remain the next gate.

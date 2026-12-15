@@ -146,6 +146,19 @@ The newly hashed finite-set semantic sources are pinned LF in `.gitattributes`.
 Before committing, compare metadata hashes against staged Git blobs as well as
 worktree bytes: Windows CRLF may otherwise pass locally and fail on Linux.
 
+FS-3 adds `classify_equality` and the existing equality-dispatch semantic
+implementation; the generator discovers their complete 23-source closure.
+Finite-set/full generation stages byte-exact proof sources under the private
+build directory, then uses the dependency-graph scheduler with `--jobs`.
+Put that build directory on native Linux storage in WSL. Source changes during
+verification reject publication, and removed staged sources are pruned.
+Retain all three finite-set entries and the unchanged shared ABI. Closed
+computational fixtures should use concrete word literals and top-level packet
+definitions: symbolic local records made refusal normalization take 152 seconds
+and produce enormous diagnostics. Keep shape/reduction lemmas separate; the
+final wrapper remains zero-fuel. The warmed complete closure checks in 3.80s;
+byte-for-byte regeneration/provenance validation takes 21.91s on this host.
+
 Array-only producer edits use `build_arena_pilot.py --array-only` with a private
 warm output/cache. Its independent ABI needs only the array interface,
 implementation and tests; retain the exact existing producer hashes and their
