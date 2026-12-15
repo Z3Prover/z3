@@ -1,0 +1,6 @@
+(declare-const x Real)
+(assert (= (fp.to_real (fp #b0 #x7f #b00000000000000000000000)) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

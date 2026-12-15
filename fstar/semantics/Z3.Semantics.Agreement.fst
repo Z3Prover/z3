@@ -71,10 +71,20 @@ let lemma_numeric_agreement (sch:S.checked_schema) (f:func_decl)
   : Lemma (int_op (I.classify f) == int_part (TR.numeric (S.signature sch) f)) =
   lemma_int_primitive sch;
   lemma_integer_sorts f.domain;
-  if f = A.int_abs_decl then (
+  if Z3.Ast.Operators.canonical_length f then (
+    assert (I.classify f == I.SequenceLength);
+    assert (TR.numeric (S.signature sch) f == TR.SeqLength))
+  else if f = A.int_abs_decl then (
     assert_norm (I.classify A.int_abs_decl == I.Absolute);
     assert (TR.numeric (S.signature sch) f == TR.IntAbs))
-  else ()
+  else match I.classify f with
+  | I.Numeral _ -> ()
+  | I.Calculate _ -> ()
+  | I.Compare _ -> ()
+  | I.Divisible _ -> ()
+  | I.Absolute -> ()
+  | I.SequenceLength -> ()
+  | I.Other -> ()
 
 (* On the Sorted integer layer's domain (the core classifier says Other),
    the Sorted integer classifier is exactly the Int part of the root
@@ -257,6 +267,13 @@ let lemma_integer_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp
        lemma_number sch x;
        TR.law_int_abs i f x;
        lemma_int_ext sch (i.V.application f [x]) (abs (TR.int_of sch x))
+     | _ -> ())
+  | I.SequenceLength ->
+    lemma_integer_classify sch f;
+    (match f.domain, xs with
+     | [SortApp SeqSymbol [element]], [x] ->
+       TR.law_sequence_length i element f x;
+       lemma_int_ext sch (i.V.application f [x]) (TR.sequence_length u x)
      | _ -> ())
   | I.Other -> lemma_datatype_layer u sch i f xs
 

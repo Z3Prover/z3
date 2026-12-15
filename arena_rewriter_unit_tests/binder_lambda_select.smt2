@@ -1,0 +1,7 @@
+(declare-const x Int)
+(declare-const y Int)
+(assert (= (select (lambda ((i Int)) (+ i 1)) x) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

@@ -8,10 +8,13 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/finite_set_rewriter.h"
 #include "ast/arena/ff_rewriter.h"
 #include "ast/arena/datatype_rewriter.h"
+#include "ast/arena/array_rewriter.h"
+#include "ast/arena/basic_rewriter.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
 #include "ast/rewriter/recfun_replace.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/expr_safe_replace.h"
@@ -127,6 +130,22 @@ void fpa_rules(ast_manager& m) {
     check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_EQ, x, x), nullptr);
     check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MIN, pz, nz), nullptr);
     check<arena::fpa_rewriter>(m, m.mk_eq(modes.get(0), modes.get(1)), m.mk_false());
+    bv_util bv(m);
+    arith_util arith(m);
+    expr_ref sign(bv.mk_numeral(rational(0), 1), m);
+    expr_ref exponent(bv.mk_numeral(rational(127), 8), m);
+    expr_ref significand(bv.mk_numeral(rational(0), 23), m);
+    expr_ref bits(bv.mk_numeral(rational(1065353216), 32), m);
+    check<arena::fpa_rewriter>(m, u.mk_fp(sign, exponent, significand), v1);
+    check<arena::fpa_rewriter>(m, u.mk_to_ieee_bv(v1), bits);
+    check<arena::fpa_rewriter>(m, u.mk_to_ieee_bv(nan), nullptr);
+    check<arena::fpa_rewriter>(m, u.mk_to_real(v1), arith.mk_real(1));
+    check<arena::fpa_rewriter>(m, u.mk_to_real(pos_inf), nullptr);
+    check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MIN, v2, v1), v1);
+    check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MAX, v2, v1), v2);
+    check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MIN, nan, x), x);
+    expr_ref negative(u.mk_neg(v1), m);
+    check<arena::fpa_rewriter>(m, u.mk_sub(modes.get(0), x, v1), u.mk_add(modes.get(0), x, negative));
 }
 
 void dl_rules(ast_manager& m) {
@@ -235,8 +254,11 @@ void datatype_rules(ast_manager& m) {
     check<arena::datatype_rewriter>(m, m.mk_app(is_cons.get(), a.get()), m.mk_true());
     check<arena::datatype_rewriter>(m, m.mk_app(is_nil.get(), a.get()), m.mk_false());
     check<arena::datatype_rewriter>(m, m.mk_eq(a, empty), m.mk_false());
-    expr* eqs[] = {m.mk_eq(one, two), m.mk_eq(empty, empty)};
-    check<arena::datatype_rewriter>(m, m.mk_eq(a, c), m.mk_and(eqs[0], eqs[1]));
+    check<arena::datatype_rewriter>(m, m.mk_eq(a, c), m.mk_false());
+    expr_ref x(m.mk_const("arena_list_x", ar.mk_int()), m);
+    expr_ref symbolic(m.mk_app(cons.get(), x.get(), empty.get()), m);
+    expr* eqs[] = {m.mk_eq(one, x), m.mk_eq(empty, empty)};
+    check<arena::datatype_rewriter>(m, m.mk_eq(a, symbolic), m.mk_and(eqs[0], eqs[1]));
     parameter update(head.get());
     expr* update_args[] = {a, two};
     check<arena::datatype_rewriter>(m, m.mk_app(u.get_family_id(), OP_DT_UPDATE_FIELD, 1, &update, 2, update_args), c);
@@ -244,6 +266,103 @@ void datatype_rules(ast_manager& m) {
     check<arena::datatype_rewriter>(m, m.mk_app(u.get_family_id(), OP_DT_UPDATE_FIELD, 1, &update, 2, update_args), empty);
     check<arena::datatype_rewriter>(m, m.mk_app(head.get(), empty.get()), nullptr);
     check<arena::datatype_rewriter>(m, a, nullptr);
+}
+
+void distinct_values(ast_manager& m) {
+    datatype_util dt(m);
+    arith_util ar(m);
+    seq_util seq(m);
+    array_util arrays(m);
+    finite_set_util sets(m);
+    func_decl_ref cons(m), is_cons(m), head(m), tail(m), nil(m), is_nil(m);
+    sort_ref list = dt.mk_list_datatype(ar.mk_int(), symbol("arena_distinct_list"), cons, is_cons, head, tail, nil, is_nil);
+    expr_ref one(ar.mk_int(1), m), two(ar.mk_int(2), m), x(m.mk_const("distinct_x", ar.mk_int()), m);
+    expr_ref y(m.mk_const("distinct_y", ar.mk_int()), m), empty(m.mk_const(nil), m);
+    expr_ref first(m.mk_app(cons.get(), x.get(), empty.get()), m);
+    expr_ref second(m.mk_app(cons.get(), y.get(), empty.get()), m);
+    expr_ref longer(m.mk_app(cons.get(), y.get(), second.get()), m);
+    expr_ref v1(m.mk_app(cons.get(), one.get(), empty.get()), m);
+    expr_ref v2(m.mk_app(cons.get(), two.get(), empty.get()), m);
+    expr_ref s1(seq.str.mk_string(zstring("a")), m), s2(seq.str.mk_string(zstring("b")), m);
+    expr_ref unit1(seq.str.mk_unit(v1), m), unit2(seq.str.mk_unit(v2), m);
+    expr_ref empty_seq(seq.str.mk_empty(unit1->get_sort()), m);
+    expr_ref singleton1(sets.mk_singleton(v1), m), singleton2(sets.mk_singleton(v2), m);
+    expr_ref empty_set(sets.mk_empty(singleton1->get_sort()), m);
+    sort_ref array_sort(arrays.mk_array_sort(list, ar.mk_int()), m);
+    expr_ref constant1(arrays.mk_const_array(array_sort, one), m), constant2(arrays.mk_const_array(array_sort, two), m);
+    func_decl_ref function(m.mk_func_decl(symbol("distinct_f"), ar.mk_int(), ar.mk_int()), m);
+    expr_ref f1(m.mk_app(function, one.get()), m), f2(m.mk_app(function, two.get()), m);
+    arena::rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    arena::rewrite_arena_bridge bridge(a);
+    arena::rewrite_arena::statistics stats;
+    a.set_statistics(&stats);
+    auto verify = [&](expr* lhs, expr* rhs, bool distinct) {
+        auto left = bridge.import_expr(lhs), right = bridge.import_expr(rhs);
+        stats = {};
+        ENSURE(b.are_distinct(left, right) == distinct && b.are_distinct(right, left) == distinct);
+        ENSURE(stats.import_visits == 0 && stats.export_visits == 0 && stats.materializations == 0);
+        if (distinct) {
+            expr_ref equality(m.mk_eq(lhs, rhs), m), disequality(m.mk_not(equality), m);
+            valid(m, disequality, params_ref());
+        }
+    };
+    verify(one, two, true);
+    verify(s1, s2, true);
+    verify(empty, first, true);
+    verify(first, longer, true);
+    verify(v1, v2, true);
+    verify(unit1, unit2, true);
+    verify(empty_seq, unit1, true);
+    verify(singleton1, singleton2, true);
+    verify(empty_set, singleton1, true);
+    verify(constant1, constant2, true);
+    verify(first, second, false);
+    verify(f1, f2, false);
+    verify(x, y, false);
+    verify(first, first, false);
+    verify(one, empty, false);
+    auto left = bridge.import_expr(first), right = bridge.import_expr(v2);
+    auto variable = bridge.import_expr(x), value = bridge.import_expr(one), same = bridge.import_expr(two);
+    auto mark = a.mark();
+    a.replace(variable, value, symbol("test.distinct"));
+    ENSURE(b.are_distinct(left, right));
+    a.rollback(mark);
+    ENSURE(!b.are_distinct(left, right));
+    a.replace(variable, same, symbol("test.equal"));
+    ENSURE(!b.are_distinct(left, right));
+    a.rollback(mark);
+    for (unsigned i = 0; i < 128; ++i) {
+        left = b.mk_app(cons, {variable, left});
+        right = b.mk_app(cons, {variable, right});
+    }
+    bool canceled = false;
+    {
+        scoped_rlimit limit(m.limit(), 1);
+        try { b.are_distinct(left, right); }
+        catch (rewriter_exception const&) { canceled = true; }
+    }
+    ENSURE(canceled && !b.are_distinct(left, right));
+    a.set_statistics(nullptr);
+
+    expr_ref base(m.mk_const("distinct_array", array_sort), m);
+    expr* store_args[] = {base, first, one};
+    expr_ref stored(arrays.mk_store(3, store_args), m);
+    expr_ref read(arrays.mk_select(stored, longer), m), fallback(arrays.mk_select(base, longer), m);
+    params_ref params;
+    params.set_bool("expand_select_store", false);
+    check<arena::array_rewriter>(m, read, fallback, params);
+    read = arrays.mk_select(stored, empty);
+    fallback = arrays.mk_select(base, empty);
+    check<arena::array_rewriter>(m, read, fallback, params);
+    read = arrays.mk_select(stored, second);
+    check<arena::array_rewriter>(m, read, nullptr, params);
+    expr* distinct_args[] = {empty, first, longer};
+    expr_ref distinct(m.mk_distinct(3, distinct_args), m);
+    check<arena::basic_rewriter>(m, distinct, m.mk_true());
+    distinct_args[2] = second;
+    distinct = m.mk_distinct(3, distinct_args);
+    check<arena::basic_rewriter>(m, distinct, nullptr);
 }
 
 void recfun_rules(ast_manager& m) {
@@ -375,6 +494,6 @@ void tst_arena_theory_plugins() {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         fpa_rules(m); dl_rules(m); pb_rules(m); ff_rules(m);
-        finite_set_rules(m); datatype_rules(m); recfun_rules(m); recfun_cache_context(m);
+        finite_set_rules(m); datatype_rules(m); distinct_values(m); recfun_rules(m); recfun_cache_context(m);
     }
 }

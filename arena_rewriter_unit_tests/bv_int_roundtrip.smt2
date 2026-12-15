@@ -1,0 +1,7 @@
+(declare-const x Int)
+(declare-const y Int)
+(assert (= (ubv_to_int ((_ int_to_bv 8) x)) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

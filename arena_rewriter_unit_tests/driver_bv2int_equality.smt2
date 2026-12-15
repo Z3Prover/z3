@@ -1,0 +1,6 @@
+(declare-const x (_ BitVec 8))
+(assert (= (ubv_to_int x) 5))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

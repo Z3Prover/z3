@@ -203,6 +203,8 @@ struct der {
     node_id eliminate_one(node_id n) {
         auto* q = a.get_quantifier_template(n);
         if (is_lambda(q)) return n;
+        auto body = a.arg(n, 0);
+        if (b.is_true(body) || b.is_false(body)) return body;
         bool existential = is_exists(q);
         unsigned count = a.num_decls(n);
         vector<node_id> definitions(count), literals, todo{a.arg(n, 0)};
@@ -359,6 +361,27 @@ node_id arena_der_rewriter::shift_vars(node_id n, unsigned amount) {
     return d.transform(n, [&](node_id v, unsigned depth) {
         unsigned index = b.a.get_var_index(v);
         return index < depth ? v : b.mk_var(d.add_depth(index, amount), b.a.get_sort(v));
+    });
+}
+
+node_id arena_der_rewriter::instantiate(node_id body, argument_view bindings) {
+    der d(b);
+    u64_map<node_id> shifted;
+    return d.transform(body, [&](node_id v, unsigned depth) {
+        unsigned index = b.a.get_var_index(v);
+        if (index < depth) return v;
+        unsigned slot = index - depth;
+        if (slot >= bindings.size()) return b.mk_var(index - bindings.size(), b.a.get_sort(v));
+        if (!depth) return bindings[slot];
+        uint64_t key = (uint64_t(slot) << 32) | depth;
+        node_id result;
+        if (shifted.find(key, result)) return result;
+        result = d.transform(bindings[slot], [&](node_id n, unsigned cutoff) {
+            unsigned i = b.a.get_var_index(n);
+            return i < cutoff ? n : b.mk_var(d.add_depth(i, depth), b.a.get_sort(n));
+        });
+        shifted.insert(key, result);
+        return result;
     });
 }
 

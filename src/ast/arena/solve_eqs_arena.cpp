@@ -23,7 +23,7 @@ struct solve_eqs_arena::trial {
 
 solve_eqs_arena::solve_eqs_arena(ast_manager& m, params_ref const& p):
     m_arena(m), b(m_arena, p), m_assertions(m, m_arena), m_rewriter(m_arena, p), m_params(p) {
-    register_solve_eqs_plugins(m_plugins);
+    register_solve_eqs_plugins(m_plugins, p);
 }
 
 solve_eqs_arena::checkpoint solve_eqs_arena::mark() const {
@@ -83,16 +83,26 @@ void solve_eqs_arena::step() {
     ++m_steps;
 }
 
-bool solve_eqs_arena::ground(node_id n) const {
-    vector<node_id> todo{n};
-    node_set seen;
+bool solve_eqs_arena::ground(node_id n, bool binders) const {
+    struct item { node_id n; unsigned depth; };
+    vector<item> todo{{n, 0}};
+    u64_map<bool> seen;
     while (!todo.empty()) {
         if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        auto n = todo.back(); todo.pop_back();
-        if (seen.contains(n)) continue;
-        seen.insert(n);
-        if (m_arena.get_kind(n) != AST_APP) return false;
-        for (auto child : b.args_view(n)) todo.push_back(child);
+        auto [n, depth] = todo.back(); todo.pop_back();
+        uint64_t key = (uint64_t(n.index) << 32) | depth;
+        if (seen.contains(key)) continue;
+        seen.insert(key, true);
+        auto kind = m_arena.get_kind(n);
+        if (kind == AST_VAR) {
+            if (m_arena.get_var_index(n) >= depth) return false;
+            continue;
+        }
+        if (kind == AST_QUANTIFIER) {
+            if (!binders || depth > UINT_MAX - m_arena.num_decls(n)) return false;
+            depth += m_arena.num_decls(n);
+        }
+        for (auto child : b.args_view(n)) todo.push_back({child, depth});
     }
     return true;
 }
@@ -145,11 +155,48 @@ void solve_eqs_arena::collect_symbols(node_id root, ptr_vector<func_decl>& symbo
 
 vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
     vector<proposal> result;
+    u_map<uint64_t> total_uses;
+    u64_map<uint64_t> owner_uses;
+    bool indexed = false;
+    auto atom_uses = [&](node_id variable, unsigned except) {
+        if (!indexed) {
+            for (unsigned i = 0; i < num_assertions(); ++i) {
+                auto const& v = m_assertions.at(m_assertions.current(i));
+                if (v.retained) continue;
+                vector<node_id> todo{m_arena.find(v.node)};
+                node_set seen;
+                while (!todo.empty()) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    ++m_stats.atom_use_visits;
+                    auto n = todo.back(); todo.pop_back();
+                    // Count repeated atom edges before deduplicating shared parents.
+                    if (is_variable(n)) {
+                        unsigned symbol = m_arena.get_decl(n)->get_id();
+                        auto& total = total_uses.insert_if_not_there(symbol, 0);
+                        auto& local = owner_uses.insert_if_not_there((uint64_t(symbol) << 32) | i, 0);
+                        if (total == UINT64_MAX) throw std::overflow_error("arena atom use count overflow");
+                        ++total;
+                        ++local;
+                        continue;
+                    }
+                    if (seen.contains(n)) continue;
+                    seen.insert(n);
+                    for (auto child : b.args_view(n)) todo.push_back(child);
+                }
+            }
+            indexed = true;
+        }
+        unsigned symbol = m_arena.get_decl(variable)->get_id();
+        uint64_t total = 0, local = 0;
+        total_uses.find(symbol, total);
+        owner_uses.find((uint64_t(symbol) << 32) | except, local);
+        return static_cast<unsigned>(std::min<uint64_t>(UINT_MAX, total - local));
+    };
     for (unsigned i = 0; i < num_assertions(); ++i) {
         auto const& v = m_assertions.at(m_assertions.current(i));
         if (v.retained) continue;
         auto n = m_arena.find(v.node);
-        if (!ground(n) || b.is_true(n) || b.is_false(n)) continue;
+        if (!ground(n, true) || b.is_true(n) || b.is_false(n)) continue;
         for (unsigned j = 0; j < m_plugins.size(); ++j) {
             vector<solve_eqs_plugin::candidate> choices;
             m_plugins[j]->get_candidates(b, n, choices);
@@ -158,7 +205,7 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
                 bool atom = is_variable(p.candidate.variable);
                 if (atom) p.tag = get_policy(m_arena.get_decl(p.candidate.variable));
                 if (p.tag == policy::keep) continue;
-                p.uses = uses(p.candidate.variable, i);
+                p.uses = atom ? atom_uses(p.candidate.variable, i) : uses(p.candidate.variable, i);
                 if (!p.uses && !(atom && (p.tag == policy::must || m_params.get_bool("arena_solve_eqs_drop_defs", false))))
                     continue;
                 m_plugins[j]->term_leaves(b, n, p.candidate, p.leaves);
@@ -418,11 +465,13 @@ solve_eqs_arena::cost solve_eqs_arena::current_cost() const {
 solve_eqs_arena::cost solve_eqs_arena::measure(bool projected) const {
     auto add = query_cost::add;
     auto drop = projected ? droppable() : svector<bool>();
+    svector<bool> skip(num_assertions(), false);
+    for (unsigned i : m_dropped) skip[m_definitions[i].slot] = true;
+    for (unsigned i = 0; i < drop.size(); ++i)
+        if (drop[i]) skip[m_definitions[i].slot] = true;
     unsigned_vector roots;
     for (unsigned i = 0; i < num_assertions(); ++i) {
-        bool skip = dropped(i);
-        for (unsigned j = 0; j < drop.size() && !skip; ++j) skip = drop[j] && m_definitions[j].slot == i;
-        if (skip) continue;
+        if (skip[i]) continue;
         unsigned version = m_assertions.at(m_assertions.current(i)).recipe;
         auto* decl = m_arena.proof_decl(version);
         if (decl && decl->get_family_id() == b.m.get_basic_family_id() && decl->get_decl_kind() == OP_TRUE) continue;
@@ -521,6 +570,8 @@ void solve_eqs_arena::get_definitions(vector<dependent_expr>& definitions) {
 
 void solve_eqs_arena::get_param_descrs(param_descrs& r) {
     arena_rewriter::get_param_descrs(r);
+    r.insert("ite_solver", CPK_BOOL, "extract conditional definitions", "true");
+    r.insert("theory_solver", CPK_BOOL, "enable arithmetic equation extraction", "true");
     r.insert("arena_max_steps", CPK_UINT, "maximum committed arena rewrite and substitution steps", "10000");
     r.insert("arena_solve_eqs_cost", CPK_BOOL, "choose nontrivial equation orientations by whole-query cost", "true");
     r.insert("arena_solve_eqs_cost_dropped", CPK_BOOL, "price the query after dropping reconstructible definitions", "true");
@@ -544,8 +595,17 @@ void solve_eqs_arena::reduce() {
     m_steps = 0;
     m_stats = {};
     m_rewriter.prepare_plugins();
+    for (auto* plugin : m_plugins) plugin->reset();
+    auto preprocess = [&] {
+        unsigned size = m_assertions.size();
+        for (auto* plugin : m_plugins) plugin->pre_process(b, m_assertions, m_params);
+        return m_assertions.size() != size;
+    };
+    preprocess();
     normalize();
-    while (phase()) {}
+    if (preprocess()) normalize();
+    while (phase())
+        if (preprocess()) normalize();
     drop_definitions();
     check_must();
     m_rewriter.check_state();

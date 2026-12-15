@@ -45,12 +45,13 @@ module Z3.Semantics.Model
    remainder x % y of F*, x = y * (x / y) + x % y and 0 <= x % y < |y|),
    divisor-signed Int rem at a nonzero divisor (sharing mod's arbitrary
    choice at zero, not assigning a numeric zero),
-   Int abs, to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
+   Int abs, canonical sequence/string length, to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
    is a free choice in `symbols` (uninterpreted symbols, Int div
-   and mod by ZERO, n-ary distinct, const-array, array-ext, BV/FF/Seq/FP
-   operators, real division by zero, ill-matched datatype selectors, and
+   and mod by ZERO, n-ary distinct, const-array, array-ext, BV/FF/FP
+   operators and Seq operators other than canonical length,
+   real division by zero, ill-matched datatype selectors, and
    select/store/lambda at array sorts mentioning a datatype). Int div/mod
    were free at every divisor until the run e78cd96c model-contract change:
    the root class now fixes them at a nonzero divisor (and only there), so
@@ -59,6 +60,9 @@ module Z3.Semantics.Model
    Canonical unary Int abs likewise now has its standard absolute-value
    meaning; it was previously free. Its exact declaration is A.int_abs_decl;
    lookalikes with another name, tag, domain, range or parameters stay free.
+   Canonical str.len/seq.len now denotes list length, not a free Int-valued
+   function. Constructor trees at schema-registered Seq sorts receive zero;
+   those nonstandard datatype/Seq overlaps are outside the supported SMT domain.
 
    Contract (corrected): `root_model` = R1 quantifiers, R2 operators (single
    definitional source `interpreted`), R3 lambdas, R4 constructors, R5
@@ -207,7 +211,12 @@ let lemma_quantifier_laws (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u
 let lemma_int_rem_alias (sch:S.checked_schema) (f:func_decl)
   : Lemma (requires classify (S.signature sch) f == IntRem)
           (ensures canonical_int_rem f /\ classify (S.signature sch) (modulo_alias f) == IntMod /\
-                   not (datatype_kind f) /\ not (datatype_kind (modulo_alias f))) = ()
+                   not (datatype_kind f) /\ not (datatype_kind (modulo_alias f))) =
+  assert (canonical_int_rem f);
+  assert (not (Z3.Ast.Operators.canonical_length (modulo_alias f)));
+  assert (canonical_int_division (modulo_alias f) true);
+  assert (not (V.datatype_sort (S.signature sch) int_s));
+  assert (numeric (S.signature sch) (modulo_alias f) == IntMod)
 
 let lemma_remainder_zero_law (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch)
   : Lemma (remainder_zero_law u sch (standard u sch uf)) =
@@ -399,7 +408,10 @@ let lemma_connective_theory (f:func_decl)
   : Lemma (requires ~(Other? (connective f))) (ensures not (datatype_kind f)) = ()
 
 let lemma_numeric_theory (sigma:V.signature) (f:func_decl)
-  : Lemma (requires ~(Other? (numeric sigma f))) (ensures not (datatype_kind f)) = ()
+  : Lemma (requires ~(Other? (numeric sigma f))) (ensures not (datatype_kind f)) =
+  match f.interp with
+  | Some 200 | Some 201 | Some 202 -> assert (numeric sigma f == Other)
+  | _ -> ()
 
 let lemma_array_theory (sigma:V.signature) (f:func_decl)
   : Lemma (requires ~(Other? (array_op sigma f))) (ensures not (datatype_kind f)) = ()
@@ -643,6 +655,13 @@ let law_int_abs (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
                 (f:func_decl) (x:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntAbs)
           (ensures int_of sch (i.application f [x]) == abs (int_of sch x)) =
+  lemma_operator i f [x]
+
+let law_sequence_length (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+    (element:sort) (f:func_decl) (x:tvalue u sch (SortApp SeqSymbol [element]))
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == SeqLength /\
+                    f.domain == [SortApp SeqSymbol [element]])
+          (ensures int_of sch (i.application f [x]) == sequence_length u x) =
   lemma_operator i f [x]
 
 let law_to_real (#u:uninterpreted) (#sch:supported_schema) (i:interp u sch) (f:func_decl)

@@ -1,0 +1,6 @@
+(declare-const x (_ BitVec 8))
+(assert (= (bvand x (bvnot x)) #x00))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

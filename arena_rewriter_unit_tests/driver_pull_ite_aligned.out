@@ -1,0 +1,24 @@
+simplify
+(goals
+(goal
+  (f (ite p x y) (ite p y x))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (f (ite p x y) (ite p y x))
+  :precision precise :depth 1)
+)
+extra: pull_cheap_ite enabled, simplify
+(goals
+(goal
+  (ite p (f x y) (f y x))
+  :precision precise :depth 1)
+)
+extra: pull_cheap_ite enabled, arena-simplify
+(goals
+(goal
+  (ite p (f x y) (f y x))
+  :precision precise :depth 1)
+)

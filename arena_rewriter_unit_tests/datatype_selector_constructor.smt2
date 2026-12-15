@@ -1,0 +1,8 @@
+(declare-datatypes ((Pair 0)) (((pair (first Int) (second Int)))))
+(declare-const x Int)
+(declare-const y Int)
+(assert (= (first (pair x 1)) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

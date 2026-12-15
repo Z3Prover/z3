@@ -117,8 +117,12 @@ retained union, not another gain or fresh merged-source replay.
    The next inventory must follow the required post-push arena pull; never
    recount these ten rows, 557/577 or separately retained incoming gains.
 5. **Retain explicit semantic blockers.** Rational PB row 1101 needs faithful
-   rational transport and exact denominator/inequality reasoning. BV rows
-   341/342 need a resolved odd-arity XNOR interpretation; 517/520/524/526/527
+   rational transport and exact denominator/inequality reasoning. Incoming
+   `a8fb0afc6` supplies left-folded XNOR semantics, but that is not itself
+   measured acceptance for BV rows 341/342. Row 341's left-folded target passes
+   native extraction; row 342's XOR target mismatches the actual legacy normal
+   form. Preserve that diagnostic rather than changing engines, labels or root
+   checks to manufacture a gain. Rows 517/520/524/526/527
    retain their configurable legacy-div0 boundary. Unsupported rows
    196/288/296/340 need genuine native arities or an explicit representation
    change, not checker acceptance of nonexistent ASTs. Keep these out of gain
@@ -140,13 +144,46 @@ retained union, not another gain or fresh merged-source replay.
    declaration/binder entries and eight normalization steps. Producer flags,
    the last carrier-array row, nine finite-domain/recursive rows and BV
    semantic boundaries are unchanged; 1135/1136 are not recounted.
-7. **Next inventory after the required arena pull.** Retain queued upstream
-   XNOR and arithmetic/sequence changes with their original evidence.
-   Reinspect actual residual native DAGs before choosing another coherent
-   batch of at least ten PARTIAL-to-ACCEPT obligations. In particular,
-   separate new XNOR semantics from a measured row closure, and do not pad a
-   nine-row finite-domain/recursive batch with unsupported native arities,
-   already accepted rows or the unresolved carrier-array obligation.
+7. **Post-push integration and residual inventory.** Binder commit `2edbfd683`
+   is published and public-byte verified. Its immediate pull of `a8fb0afc6`
+   retains **719 ACCEPT / 422 PARTIAL / 4 unsupported** across 131 records,
+   not a fresh gain. The merged-source native build, five native suites and
+   focused harness pass.    The production closure of 329 sources and fresh unscaled binder proofs pass.
+   The 112-case Pulse replay and all 2,054 shared controls pass. All 454
+   working/staged hashes match, including 86 retained producer/artifact entries.
+   BV 341 now measures ACCEPT 0; hold it for a later batch of at least ten,
+   without changing the retained snapshot or publishing a one-gain milestone.
+   The monitor fetched `4af44d6d0`, then `64d97dc2c` (native floating-point
+   rewrites). Integrate the newest queued tip after the active frozen
+   validation releases its inputs, without discarding the resolved merge.
+8. **Next batch: authentic finite-domain/definition transport.** A one-worker
+   diagnostic export of all nine rows 1124-1132 passes native extraction, under
+   `build\arena_fd_rec_diagnostic`. The actual finite-domain fixture terms
+   currently export opaque `BaseSort` declarations with `interp = None`;
+   their cardinalities, numeral values and comparison meanings are absent.
+   Recursive-function applications likewise export uninterpreted declarations
+   without their defining equations, including the quantified body in 1131.
+   The report's `true => true` placeholders for 1124-1126 are not their actual
+   proof roots and must never be used as evidence of trivial acceptance.
+   First carry and validate the missing native semantic data; do not infer it
+   from declaration names or assume arbitrary functions equal their bodies.
+   Then connect finite-domain laws and capture-aware definition substitution to
+   the typed model, retaining recursive unfolding budgets and constructor
+   decrease checks. Existing `Z3.Recfun.Semantics` proves structural termination,
+   not the missing definition-environment correspondence.
+   The one-worker residual export also passes 1101: its rational source PB
+   declaration loses its interpreted tag and parameters, while the integer
+   target retains tag 500 and `[3; 1; 2; 2]`. Select 1101 with the nine rows
+   above as ten semantic-transport candidates, not ten achieved closures.
+   Preserve the rational numerator/positive-denominator data and prove scaling
+   with all inequality directions; do not make the exported source reflexive
+   by silently normalizing away the obligation. Build all ten genuine checks
+   before another expensive replay, and count only measured ACCEPT 0 gains.
+   If a candidate remains blocked, find an independently proved replacement,
+   not an unsupported native arity, old acceptance or metadata-only change.
+   Additional native-only inventory is retained for 580 (five pending leaves
+   over an actual uninterpreted carrier) and Boolean rows 54/58/59/62/63/64;
+   none has a new semantic-replay result or gain claim.
 
 ## Ordered milestones
 

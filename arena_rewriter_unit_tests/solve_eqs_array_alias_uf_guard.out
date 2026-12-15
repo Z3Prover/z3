@@ -1,0 +1,30 @@
+simplify
+(goals
+(goal
+  (= a b)
+  (forall ((i Int)) (= (select a i) (+ 1 i)))
+  (observe b)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= a b)
+  (forall ((i Int)) (= (+ (select a i) (* (- 1) i)) 1))
+  (observe b)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (forall ((i Int)) (= (select b i) (+ 1 i)))
+  (observe b)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (forall ((i Int)) (= (+ (select b i) (* (- 1) i)) 1))
+  (observe b)
+  :precision precise :depth 1)
+)

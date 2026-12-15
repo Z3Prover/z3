@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= x (as ff2 (_ FiniteField 5)))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= x (as ff2 (_ FiniteField 5)))
+  :precision precise :depth 1)
+)

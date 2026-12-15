@@ -1,0 +1,7 @@
+(declare-const c Unicode)
+(declare-const d Unicode)
+(assert (= (char.from_bv (char.to_bv c)) d))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)
