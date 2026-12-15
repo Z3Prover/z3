@@ -28,7 +28,7 @@ let checked (p:request) (r:plan) =
      if p.source.op = 3ul then
        ((one p.left || zero p.right) && selects r p.right) ||
        ((one p.right || zero p.left) && selects r p.left)
-     else if p.source.op = 115ul then
+     else if p.source.op = 117ul then
        p.source.sort_tag = 1ul && (one p.left || one p.right) && selects r p.left
      else p.source.op = 80ul && zero p.right && selects r p.left
    else false)
@@ -45,7 +45,7 @@ let binary_arithmetic (p:request) = arithmetic p.source && arithmetic p.left && 
   p.source.arg0 = p.left.id && p.source.arg1 = p.right.id &&
   p.source.sort_tag = p.left.sort_tag && p.source.sort_tag = p.right.sort_tag
 let integer_power (p:request) =
-  binary_arithmetic p && p.source.sort_tag = 1ul && p.source.op = 115ul
+  binary_arithmetic p && p.source.sort_tag = 1ul && p.source.op = 117ul
 let cancelling (p:request) =
   (unary p.left 81ul && p.left.arg0 = p.right.id) ||
   (unary p.right 81ul && p.right.arg0 = p.left.id)
@@ -118,7 +118,7 @@ let faithful_real (p:request) (v:U.t -> GTot real) : GTot prop =
 let source_int (p:request) (v:U.t -> GTot int) : GTot int =
   if p.source.op = 81ul then -(v p.left.id)
   else if p.source.op = 3ul then v p.left.id * v p.right.id
-  else if p.source.op = 115ul then IP.exp (v p.left.id) (v p.right.id)
+  else if p.source.op = 117ul then IP.exp (v p.left.id) (v p.right.id)
   else v p.left.id - v p.right.id
 let source_real (p:request) (v:U.t -> GTot real) : GTot real =
   if p.source.op = 81ul then FStar.Real.zero -. v p.left.id

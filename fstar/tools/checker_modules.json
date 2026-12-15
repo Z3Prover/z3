@@ -198,6 +198,8 @@
     "theories/array/Z3.Array.Soundness.fst",
     "theories/arith/Z3.Arith.Soundness.fsti",
     "theories/arith/Z3.Arith.Soundness.fst",
+    "theories/arith/integer/Z3.Arith.Integer.RewritePowerProduct.fsti",
+    "theories/arith/integer/Z3.Arith.Integer.RewritePowerProduct.fst",
     "theories/arith/Z3.Arith.RewriteDispatch.fsti",
     "theories/arith/Z3.Arith.RewriteDispatch.fst",
     "theories/arith/integer/Z3.Arith.Integer.Split.fsti",

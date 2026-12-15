@@ -801,6 +801,33 @@ bytes. SVG/XML, the **158-frame GIF**, actual inline HTML JavaScript and pinned
 SMT/Python-DLL/help smokes pass. Publication remains arena4-only, followed
 immediately by the required arena integration.
 
+### Post-Seq-20 integration evidence
+
+The mandatory pull combines published Seq-20 `15c556053` with arena `86627ea88`.
+Full matching replay passes **785 ACCEPT / 356 PARTIAL / four unsupported**,
+retaining **191/418** sequence ACCEPTs. No parent ACCEPT or pending count
+regresses. Additional r0222-r0224 ACCEPTs are inherited arithmetic, not
+another owned milestone.
+
+The **423-file staged-byte preflight**, **96-source default-budget producer
+closure**, eight native suites and fresh extraction pass. Combined replay
+checks **369 production sources**, **53 fixture modules** and **2,378 controls**;
+all **3,639 artifact/runtime tests** pass with four optional skips. Incoming
+checker-scope tests pass on Linux, including the formerly failing priority
+case: **53 tests / 16 optional skips**.
+
+Production/fixture verification takes **663.74 / 418.93 seconds**. Producer
+proof checking takes **181.10 seconds** within **362.53 seconds** of generation;
+native build/tests take **48.53 / 20.11 seconds**. Full replay takes
+**1,457.17 seconds**. Preserve all **160 frozen histories**, distinguish inherited
+arithmetic from owned sequence gains, and retain integration locally until
+the next qualifying milestone.
+
+The **119 producer / 65 replay / 369 dependency** hashes match staged and
+worktree bytes. All **81 focused reporting/provenance checks** pass with four
+optional skips. Both-parent preservation, SVG/XML, the **161-frame GIF**,
+actual inline HTML JavaScript and pinned SMT/Python-DLL/help smokes pass.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |

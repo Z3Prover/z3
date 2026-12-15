@@ -11,6 +11,7 @@ module IR = Z3.Arith.Integer.Rewrite
 module AR = Z3.Arith.Soundness
 module I = Z3.Arith.Integer.Semantics
 module IP = Z3.Arith.Integer.Power
+module PP = Z3.Arith.Integer.RewritePowerProduct
 module T = Z3.Semantics.Core
 module V = Z3.Datatype.Value
 module S = Z3.Datatype.Signature
@@ -356,6 +357,7 @@ let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier 
   else if length_bound b a then lemma_length_bound s bc model other b a
   else if power a b then lemma_power s bc model other a b
   else if power b a then lemma_power s bc model other b a
+  else if PP.check a b then PP.lemma_check s bc model other a b
   else (
     if rounded a b then (
       if T.truth s bc model other a then lemma_implication s bc model other a b;

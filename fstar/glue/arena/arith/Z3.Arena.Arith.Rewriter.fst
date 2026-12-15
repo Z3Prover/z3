@@ -20,7 +20,7 @@ let lemma_distribution_real (p:request) (r:plan) (v:U.t -> GTot real)
 
 #push-options "--fuel 2 --ifuel 0 --z3rlimit 10"
 let lemma_power_checked (p:request) (r:plan) (v:U.t -> GTot int)
-  : Lemma (requires checked p r /\ p.source.op = 115ul /\ faithful_int p v)
+  : Lemma (requires checked p r /\ p.source.op = 117ul /\ faithful_int p v)
           (ensures source_int p v = v r.result) =
   if one p.left then IP.one_base (v p.right.id)
   else IP.one_exponent (v p.left.id)
@@ -32,14 +32,14 @@ let lemma_power_checked (p:request) (r:plan) (v:U.t -> GTot int)
 let lemma_checked_int_sound (p:request) (r:plan) (v:U.t -> GTot int)
   : Lemma (requires checked p r /\ p.source.sort_tag = 1ul /\ faithful_int p v)
           (ensures source_int p v = v r.result) =
-  if p.source.op = 115ul then lemma_power_checked p r v else ()
+  if p.source.op = 117ul then lemma_power_checked p r v else ()
 let lemma_checked_real_sound (p:request) (r:plan) (v:U.t -> GTot real)
   : Lemma (requires checked p r /\ p.source.sort_tag = 2ul /\ faithful_real p v)
           (ensures source_real p v == v r.result) = ()
 
 #push-options "--fuel 2 --ifuel 0 --z3rlimit 10"
 let lemma_power_literal (p:request) (r:plan) (v:U.t -> GTot int)
-  : Lemma (requires literal_checked p r /\ p.source.op = 115ul /\ literal_faithful_int p v)
+  : Lemma (requires literal_checked p r /\ p.source.op = 117ul /\ literal_faithful_int p v)
           (ensures literal_source_int p v = I.v r.number) =
   assert (numeric p.right);
   IP.zero_exponent (v p.left.id)
@@ -48,7 +48,7 @@ let lemma_power_literal (p:request) (r:plan) (v:U.t -> GTot int)
 let lemma_literal_int_sound (p:request) (r:plan) (v:U.t -> GTot int)
   : Lemma (requires literal_checked p r /\ p.source.sort_tag = 1ul /\ literal_faithful_int p v)
           (ensures literal_source_int p v = I.v r.number) =
-  if p.source.op = 115ul then lemma_power_literal p r v else ()
+  if p.source.op = 117ul then lemma_power_literal p r v else ()
 let lemma_literal_real_sound (p:request) (r:plan) (v:U.t -> GTot real)
   : Lemma (requires literal_checked p r /\ p.source.sort_tag = 2ul /\ literal_faithful_real p v)
           (ensures literal_source_real p v == of_int (I.v r.number)) = ()
