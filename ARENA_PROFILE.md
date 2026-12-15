@@ -26,6 +26,147 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Completed local validation: 2026-12-15, ninth integration
+
+Validated source: `049787b178e91f6f5033b8a60a861059f4f2bd38`.
+Integrated arena1 `8d86c4b08`, arena2 `11423ebd0` and arena3 `cf39fcdc6`;
+arena4 `646f1d298` was already merged. The complete 1145-row campaign
+measured **708 ACCEPT, 433 PARTIAL, 4 unsupported, zero REJECT**:
+**ten gains, no losses** against the eighth full integration. Gains are rows
+**555, 556, 563-565, 578, 579, 581, 1135 and 1136**.
+All **3240 runtime/harness tests** passed with four skips; all **2512 fresh
+compiled controls** passed. History **131** preserves all **130** preceding
+records, including imported branch evidence. All **380 replay/checker hashes**
+and **103 genuine producer source/generated hashes** match canonical Git.
+
+### Successful gates and explicitly retained recovery costs
+
+Worker pools share an eight-worker ceiling, normally two independent
+four-worker pools with separate writable physical caches. Rows below span
+multiple attempts and overlap: their sum is neither elapsed integration time
+nor CPU time. Complete closures can reuse genuinely valid checked files.
+
+| Phase | Seconds | Scope and interpretation |
+|---|---:|---|
+| Initial production preparation | 67.53 | Complete 321-source gate before the scoped arithmetic repair |
+| Initial fixture-theory / private gates | 46.14 / 61.43 | Complete 322-source closure and 44 private roots |
+| Producer verification, failed attempt | 275.60 | Complete 80-source campaign; implicit finite-set lowering proof timed out |
+| Isolated producer proof repair | 195.94 | Genuine fresh single-module candidate proof; unchanged fuel 3 / ifuel 1 / rlimit 50 |
+| Complete repaired producer gate | 10.45 | All 80 sources, warm checked dependencies including the genuinely verified repair |
+| Genuine full producer generation | 18.30 | Parallel/staged generator; 21 artifacts transferred, 103 hashes checked |
+| Native CMake / incremental build | 1.81 / 50.81 | Real `shell test-z3 libz3` build, native Release flags unchanged |
+| Native suites / producer-builder tests | 14.27 / 0.26 | Eleven arena suites and 19 builder tests; CLI/SMT/Python smokes also passed |
+| First native extraction | 3.12 | Actual complete checkout-built exporter |
+| First complete Pulse pipeline | 352.87 | Proof/extraction/compilation passed; subsequent runtime gate found two regressions |
+| First runtime gate, failed | 7.71 | 3240 tests, four skips; rows 1076/1077 regressed from zero to one pending leaf |
+| Repaired production preparation | 55.87 | Complete current 323-source gate; inner dependency verifier 50.21 s |
+| Repaired fixture-theory gate | 53.98 | Complete 324-source closure, warm current dependencies |
+| Repaired private fixture gate | 75.44 | All 45 roots, including native-shaped scoped arithmetic positives/negatives |
+| Current supplementary re-attestation | 3.37 | Exact 232-source/ten-root closure equals genuine eighth-round proof inputs |
+| Final native matrix extraction | 4.51 | Complete 1145 rows; native input/binary identity unchanged since real build |
+| Final complete Pulse pipeline | 424.84 | Sequential pipeline partitioned below; four workers during control overlap |
+| Of which: dependency refresh | 82.03 | Complete current 323-source identity in an isolated physical snapshot |
+| Of which: replay verification | 196.44 | Static fixtures and generated full matrix, including fixture dependency preparation |
+| Of which: generated matrix | 161.23 | Nested inside 196.44 s, not additional time |
+| Of which: Cherry extraction | 25.36 | Complete replay entry point |
+| Of which: GCC compilation | 110.19 | C11/O1/tail-call/PIC/shared/CHERRY_DEBUG; native Release flags unchanged |
+| Final runtime/harness gate | 7.99 | All 3240 tests passed, four skips |
+| Report render/transfer recovery | 20.18 | Six byte-checked artifacts, exactly one appended history frame |
+
+The first report command used system Python without Pillow and stopped during
+rendering after writing the three owned data/report files. Recovery used the
+already provisioned Pillow environment, checked the exact partial snapshot and
+the 130-record historical prefix, and rendered without appending another frame.
+No packages, proof caches or successful validations were replaced. That failed
+orchestration attempt has no independently recorded elapsed measurement.
+
+### Timing visualization
+
+This pie partitions only the sequential **424.84 s final Pulse pipeline**.
+It excludes overlapping control campaigns, prior failed attempts, diagnosis,
+report generation and publication. It is not end-to-end integration time.
+
+```mermaid
+pie showData
+    title Ninth integration - final Pulse pipeline, 424.84 seconds
+    "Production dependency refresh" : 82.026
+    "Replay verification" : 196.437
+    "Cherry extraction" : 25.364
+    "GCC compilation" : 110.192
+    "Other harness overhead" : 10.824
+```
+
+All seven control libraries were freshly verified, extracted, compiled and
+executed after the repair. Concurrent group times below are not additive.
+The earlier successful 2512-control attempt is retained separately; the final
+attempt covers the changed replay checker rather than reusing its binaries.
+
+| Control library | Controls | Final seconds |
+|---|---:|---:|
+| Main | 1996 | 145.10 |
+| Finite field | 25 | 110.11 |
+| Finite set | 50 | 109.71 |
+| Bit-vector | 191 | 109.82 |
+| Array | 147 | 61.96 |
+| Original PB | 69 | 60.80 |
+| Exhaustive PB | 34 | 60.75 |
+
+### Improvements, hotspots and ownership
+
+**F* source/proof repair.** The original finite-set
+`lemma_equality_simple_lowering` implicit obligation failed after a **34.155 s**
+declaration attempt. Explicit source/target validity facts and classification
+cases make the candidate pass; that declaration took **60.650 s**, within the
+**195.94 s** isolated module run. This is **timeout-to-pass, not a measured
+speedup**. The complete subsequent 80-source gate is warm and must not be
+compared to the failed 275.60 s campaign as a cold-build improvement.
+Public contracts, resource limits and generated C/header behavior are retained.
+The declaration remains the principal measured producer proof target: further
+small case-local helpers need matched fresh successful probes before adoption.
+
+**Scoped correctness without broad invalidation.** The two runtime regressions
+were not failures of the guard producer: a later native arithmetic leaf under
+a lambda was rejected by the closed-input rounding checker. The separate
+bounded Int checker proves the exact `x > y` versus `x + (-1)*y >= 1` shape
+at a checked binder scope using existing semantic lemmas. Its freshly checked
+implementation declarations took **1.342 s** (`lemma_lowering`) and **0.171 s**
+(`lemma_check`). These are declaration wall/profile times, not SMT-only times.
+Eight focused native-shaped checks cover both directions and wrong bounds,
+scope, sort and tag. Existing closed APIs, native normal forms and every
+previous acceptance are preserved. No broad shared-semantics edit was needed.
+
+**Build/orchestration.** Retain the incoming complete-DAG parallel producer
+gate and byte-staged generation, isolated caches and exact hash guards.
+The current 232-source supplementary closure is unchanged, so honest **3.37 s**
+identity attestation avoids unnecessary reproof; its original genuine proof
+took **2467.07 s**, which is not an equivalent warm-cache timing comparison.
+Native targets were genuinely rebuilt once, then reused only after exact
+source/binary identity checks for the checker-only repair. Dependency refresh
+still consumes **82.03 s** and GCC **110.19 s** in the final pipeline.
+Matched digest-aware preparation and bounded compilation-sharding experiments
+are actionable; the current concurrent timing alone does not establish a
+regression or justify a global configuration change.
+
+**F* system.** The generated matrix remains the largest measured proof phase
+at **161.23 s**, nested inside **196.44 s** replay verification. Profile
+normalization, environment loading, repeated typechecking, SMT and extraction
+separately before choosing a system optimization; elapsed declaration profiles
+do not identify all time as SMT or normalization. Incremental reuse of a typed
+static matrix prefix and reduced process/dependency-loading overhead are
+candidates, provided complete current source/tool/checked-digest provenance
+remains enforced. No global NBE change, admission, fabricated checked stamp,
+weaker proof contract or indiscriminate resource increase was introduced.
+
+Receipts: `/root/arena-pilot-round9`, `/root/arena-fs-lowering-round9`,
+`/root/arena-pilot-round9-retry1`, `/root/arena-controls-round9`,
+`/root/arena-controls-round9-retry1`, `/root/arena-replay-round9`,
+`/root/arena-replay-round9-retry1`, and
+`/root/arena-supplementary-reuse-round9-retry1`. Failed logs are retained.
+The eighth integration's actual publisher took **167 s**, Pages build **88 s**
+and deploy **44 s**; exact live hashes were verified, with **3516.128 s**
+complete round elapsed. Ninth-round publication and final elapsed time follow
+this pre-push snapshot and will be recorded after deployment, not predicted.
+
 ## Completed local validation: 2026-12-15, eighth integration
 
 Validated source: `adeb0e12bef4e3f443fa9ebf9ba4bca007e1c61a`.
