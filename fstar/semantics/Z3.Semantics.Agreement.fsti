@@ -79,13 +79,14 @@ let int_op (op:I.operation) : TR.theory_op =
   | I.Compare r -> TR.Compare TR.int_s r
   | I.Divisible k -> TR.IntDivisible k
   | I.Absolute -> TR.IntAbs
+  | I.SequenceLength -> TR.SeqLength
   | I.Other -> TR.Other
 
 (* The Int operations of the root classification. *)
 let int_part (op:TR.theory_op) : TR.theory_op =
   match op with
   | TR.Numeral s _ _ | TR.Arith s _ | TR.Compare s _ -> if s = TR.int_s then op else TR.Other
-  | TR.IntDivisible _ | TR.IntAbs -> op
+  | TR.IntDivisible _ | TR.IntAbs | TR.SeqLength -> op
   | _ -> TR.Other
 
 (* Int is never a datatype of a checked schema (S.valid). *)
@@ -107,6 +108,7 @@ let root_integers (u:TR.uninterpreted) : I.carrier (TR.carrier u) = {
   I.encode = (fun (n:int) -> (n <: TR.carrier u A.int_s));
   I.decode = (fun (v:TR.carrier u A.int_s) -> (v <: int));
   I.integer_isomorphism = ();
+  I.sequence_length = TR.sequence_length u;
 }
 
 (* Ghost equality: no Tot decision of equality on reals, functions or

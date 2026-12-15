@@ -60,10 +60,43 @@ let absolute (a b:expr) : bool =
    | App f [x] -> I.classify f = I.Absolute && (absolute_numeral x b || absolute_symbolic x b)
    | _ -> false)
 
+let sequence_length (e:expr) : bool =
+  match e with App f [_] -> Z3.Ast.Operators.canonical_length f | _ -> false
+
+let reverse_relation (r:A.relation) : A.relation =
+  match r with A.Le -> A.Ge | A.Lt -> A.Gt | A.Ge -> A.Le | A.Gt -> A.Lt | A.Eq -> A.Eq
+
+let nonnegative_bound (r:A.relation) (n:int) : option bool =
+  match r with
+  | A.Le -> if n < 0 then Some false else None
+  | A.Lt -> if n <= 0 then Some false else None
+  | A.Ge -> if n <= 0 then Some true else None
+  | A.Gt -> if n < 0 then Some true else None
+  | A.Eq -> None
+
+let length_result (e:expr) : option bool =
+  match A.comparison e with
+  | Some (r, a, b) ->
+    if sequence_length a then
+      (match A.numeral b with Some (n, 1) -> nonnegative_bound r n | _ -> None)
+    else if sequence_length b then
+      (match A.numeral a with Some (n, 1) -> nonnegative_bound (reverse_relation r) n | _ -> None)
+    else None
+  | _ -> None
+
+[@@"opaque_to_smt"]
+let length_bound (a b:expr) : bool =
+  Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
+  (match length_result a with
+   | Some v -> b = (if v then C.true_expr else C.false_expr)
+   | None -> false)
+
+[@@"opaque_to_smt"]
 let leaf (a b:expr) : bool =
   AR.equivalent a b || rounded a b ||
   (b = C.false_expr && indivisible a) || (a = C.false_expr && indivisible b) ||
-  distributed a b || distributed b a || absolute a b || absolute b a
+  distributed a b || distributed b a || absolute a b || absolute b a ||
+  length_bound a b || length_bound b a
 
 [@@"opaque_to_smt"]
 let rec check (fuel:nat) (a b:expr) : Tot bool (decreases %[fuel; 0]) =

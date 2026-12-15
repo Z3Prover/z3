@@ -740,6 +740,78 @@ let lemma_modular_inverse_cases () : Lemma True =
     not (Z3.Arith.Integer.RewriteModular.check a b))
     [12; 13; 14; 15; 16; 17; 18; 19; 20; 21; 22; 23; 24; 25; 26; 27; 28; 29; 30; 31])
 
+let rec nested_sequence (depth:nat) (x:expr) : Tot expr (decreases depth) =
+  if depth = 0 then x
+  else App { decl_name = "sequence-f"; domain = [get_sort x]; range = get_sort x;
+             interp = None; int_params = [] } [nested_sequence (depth - 1) x]
+
+let length_pair (variant:nat) : expr & expr =
+  let element =
+    if variant = 8 || variant = 26 then A.int_s
+    else if variant = 9 then ArraySort [A.int_s] A.int_s
+    else if variant = 10 then bool_sort else SortApp CharSymbol [] in
+  let seq_sort = SortApp SeqSymbol [element] in
+  let x = atom (if variant = 21 then A.int_s else seq_sort) "text" in
+  let x = if variant = 31 then nested_sequence 260 x else x in
+  let canonical = Z3.Ast.Operators.length_decl element in
+  let f =
+    match variant with
+    | 17 -> { canonical with interp = None }
+    | 18 -> { canonical with interp = Some 413 }
+    | 19 -> { canonical with decl_name = "length" }
+    | 20 -> { canonical with int_params = [0] }
+    | 21 -> { canonical with domain = [A.int_s] }
+    | 22 -> { canonical with range = A.real_s }
+    | 23 -> { canonical with range = BaseSort "Int" }
+    | 24 -> { canonical with domain = [] }
+    | 25 -> { canonical with decl_name = "seq.len" }
+    | 26 -> { canonical with decl_name = "str.len" }
+    | _ -> canonical in
+  let length = App f (if variant = 24 then [] else [x]) in
+  let rel, bound, reverse, false_result =
+    match variant with
+    | 2 | 16 -> A.Lt, 0, false, (variant <> 16)
+    | 3 -> A.Gt, 0, true, true
+    | 4 -> A.Ge, 0, false, false
+    | 5 -> A.Le, 0, true, false
+    | 6 | 11 -> A.Gt, (if variant = 11 then -123 else -1), false, false
+    | 7 -> A.Lt, -1, true, false
+    | 9 -> A.Ge, 0, false, false
+    | 12 -> A.Le, 0, false, true
+    | 13 -> A.Ge, 1, false, false
+    | 14 -> A.Gt, 0, false, false
+    | 15 -> A.Lt, 1, false, true
+    | _ -> A.Le, -1, false, true in
+  let value = num f.range bound in
+  let value = if variant = 29 then
+    (match value with App g args -> App { g with int_params = [-1; 2] } args | _ -> value)
+    else value in
+  let name, tag =
+    match rel with
+    | A.Le -> "<=", op_arith_le | A.Lt -> "<", op_arith_lt
+    | A.Ge -> ">=", op_arith_ge | A.Gt -> ">", op_arith_gt | A.Eq -> "=", op_eq in
+  let comparison = app bool_sort name tag
+    (if reverse then [value; length] else [length; value]) in
+  let comparison =
+    match comparison with
+    | App g args ->
+      App (if variant = 27 then { g with int_params = [0] }
+           else if variant = 28 then { g with interp = None }
+           else if variant = 30 then { g with interp = Some op_arith_ge } else g) args
+    | _ -> comparison in
+  let target = if false_result then R.false_expr else R.true_expr in
+  if variant = 1 then target, comparison else comparison, target
+
+let lemma_length_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = length_pair index in
+    Z3.Arith.RewriteDispatch.leaf a b) [0; 1; 2; 3; 4; 5]);
+  assert_norm (L.for_all (fun index -> let a, b = length_pair index in
+    Z3.Arith.RewriteDispatch.leaf a b) [6; 7; 8; 9; 10; 11]);
+  assert_norm (L.for_all (fun index -> let a, b = length_pair index in
+    not (Z3.Arith.RewriteDispatch.leaf a b)) [12; 13; 14; 15; 16; 17; 18; 19; 20; 21]);
+  assert_norm (L.for_all (fun index -> let a, b = length_pair index in
+    not (Z3.Arith.RewriteDispatch.leaf a b)) [22; 23; 24; 25; 26; 27; 28; 29; 30; 31])
+
 let modulo_range_pair (variant:nat) : expr & expr =
   let n = num A.int_s in
   let x = atom A.int_s "x" in
