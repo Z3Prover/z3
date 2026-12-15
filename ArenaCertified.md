@@ -2771,7 +2771,7 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [Bounded ground-regex acceptance](#bounded-ground-regex-acceptance)
+  - [Regex language emptiness and singleton reversal](#regex-language-emptiness-and-singleton-reversal)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -2958,7 +2958,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Arithmetic / polynomial rewrites | 222 | 221 | 221 | 146 | 75 | 1 | 51.475 |
 | Bit-vector rewrites | 262 | 259 | 259 | 254 | 5 | 3 | 14.366 |
 | Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 3.767 |
-| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 259 | 159 | 0 | 102.144 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 269 | 149 | 0 | 98.181 |
 | Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 7.308 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 3.160 |
 | Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.019 |
@@ -2966,7 +2966,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.584 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 21.702 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.455 |
-| **Total** | 1145 | 1141 | 1141 | 883 | 258 | 4 | 217.431 |
+| **Total** | 1145 | 1141 | 1141 | 893 | 248 | 4 | 213.468 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -2976,7 +2976,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 - `r0296`: N-ary OP_BSUB cannot be a well-sorted AST with the genuine fixed-binary, non-associative BV declaration. Plugin and AST constructors reject its arity, and the arena independently checks it. legacy-bv-local can test the reducer's argument-vector branch but cannot supply a well-sorted n-ary SUB source for the required extracted equality proof without a declaration/AST representation change.
 - `r0340`: N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.
 
-**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2880 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2928 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -3211,6 +3211,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | regex-ground-membership | 254 | 0 | 0 | 5 | 883 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | arena1-retained-ground-regex-c2af5dc29 | 254 | 0 | 0 | 5 | 883 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-opaque-boolean-producers | 254 | 0 | 0 | 5 | 883 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| regex-language-emptiness-reversal | 254 | 0 | 0 | 5 | 893 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3429,8 +3430,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | regex-ground-membership | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | arena1-retained-ground-regex-c2af5dc29 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-opaque-boolean-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-language-emptiness-reversal | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten genuine frozen-binary certified decline-to-PASS signatures over eight real rows 556,566-569,571-573; rows 567/569 each include two operand orders. Six previously unchanged public sources now normalize; all sixty legacy raw files and four previously passing public artifact sets are exact. Reuse generic equality-carrier proofs for unary as-array and one-coordinate Boolean maps/sets; preserve Bool/Int store equality, multidimensional Boolean fallback and declaration/domain/link guards. Complete three-source Array closure and genuine generation pass at unchanged limits; retain exact 134-identity provenance parent. Two native suites and 28 generator regressions pass. Zero new matrix marks or ACCEPTs; all 1145 dictionaries, thirteen scoped receipts, 408 production proof inputs and 210 history frames remain exact. Preserve failed baseline/build/orchestration attempts separately. Native binary SHA256 7f94606076b097bba8db07584cc3474f04626bb385c38376e10f10ac667bf99d.
+**Latest round:** Ten unchanged actual native regex DAGs move PARTIAL to ACCEPT0 through proved language emptiness and singleton reversal; row 984 discharges two leaves. Forty-eight new and 380 retained compiled controls pass with the complete 410-source production gate and twelve explicit fixture roots. Small constructor/sort/primitive-value lemmas and canonical bounded semantic reverse keep proof limits unchanged. Native binary and the entire genuine 142-identity producer receipt stay byte-identical. All sixty fresh raw artifact files match the frozen baseline; canonical historical LF hashes also match. Preserve 1135 unselected dictionaries, thirteen receipts and all 211 frames.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3513,6 +3515,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`regex-ground-membership`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-ground); replayed 2026-12-15T17:34:23.989370+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`regex-language-emptiness-reversal`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-language); replayed 2026-12-15T18:48:48.542393+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3529,25 +3533,29 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-### Bounded ground-regex acceptance
+### Regex language emptiness and singleton reversal
 
-The `regex-ground-membership` scoped receipt verifies two concrete range
-reductions and eight actual native membership decisions, including compact
-`seq.power("ab",9)` and decisive branches with opaque languages. Its theorem
-assumes existing primitive sequence/regex meanings and faithful character
-values, not accepted rewrite equations or new solver queries. Ground words
-have at most 32 characters, endpoints at most 512 nodes, decision fuel 16,
-Boolean shape depth eight and bounded-loop upper limits at most eight.
-Concatenation searches only flat operands; nonempty repetition searches use
-fixed positive-width witnesses, refusing nested/ambiguous search shapes.
-Failed concatenation/repetition searches remain unknown, not false.
+The `regex-language-emptiness-reversal` scoped receipt converts ten unchanged
+actual native DAGs, rows 931-933, 976-978, 980 and 982-984, to ACCEPT0.
+Row 984 discharges both pending leaves. The semantic checker proves empty
+union/concatenation/star, valid bounded-loop/range emptiness, exposed union
+distribution under intersection, and singleton reversal for bounded concrete
+words, one symbolic character and binary symbolic sequence concatenation.
+Its model extends the existing primitive meanings only with standard
+extensional language equality, not the accepted rewrite equations.
 
-All 380 compiled controls (48 new, 332 retained), eleven fixture roots and
-the complete 408-source production closure pass. All ten freshly extracted
-before/after native artifact sets, the binary and the entire genuine producer
-receipt remain byte-identical. Historical Linux LF differs from fresh Windows
-CRLF, with all sixty LF-normalized hashes matching historical evidence.
-This changes checker acceptance only, not excluded native rewrite engines.
+All 428 compiled controls (48 new, 380 retained), twelve explicit fixture
+roots and the complete 410-source production closure pass. Sort, constructor
+and primitive-value lemmas keep fuel3/ifuel1/rlimit10 unchanged. Ground words
+remain bounded by 32 characters and endpoints by 512 nodes. Invalid bounds,
+unsupported language shapes, malformed declarations, bad sorts and free
+variables still decline. Both equality orientations are authenticated.
+
+All sixty fresh before/after raw artifact files, the native binary and the
+entire genuine 142-identity producer receipt remain byte-identical. Historical
+Linux LF hashes and fresh Windows CRLF hashes are documented separately.
+Rows 979/981 were already handled by the previous checker and are not gains.
+No excluded native arithmetic/BV/sequence/regex rewrite engine changes.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -6200,9 +6208,9 @@ interfaces delegate to `seq::derive`; this is not an inventory of that engine.
 | Reverse commutes with parameterized bounded/unbounded loop | ✓ | — | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
 | Double regex reverse gives original regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | Reverse preserves universal/empty/range/all-character/predicate regexes | ✓ | partial | partial | ✓ | ACCEPT 0; 0.019 | N/A | — | N/A | — | N/A | — |
-| Reverse of singleton literal regex gives singleton regex of reversed literal | ✓ | — | — | — | PARTIAL 1; 0.155 | N/A | — | N/A | — | N/A | — |
-| Reverse of singleton unit regex gives operand | ✓ | — | — | — | PARTIAL 1; 0.159 | N/A | — | N/A | — | N/A | — |
-| Reverse of singleton concat regex reverses singleton factors and their order | ✓ | — | — | — | PARTIAL 1; 0.225 | N/A | — | N/A | — | N/A | — |
+| Reverse of singleton literal regex gives singleton regex of reversed literal | ✓ | — | — | ✓ | ACCEPT 0; 0.042 | N/A | — | N/A | — | N/A | — |
+| Reverse of singleton unit regex gives operand | ✓ | — | — | ✓ | ACCEPT 0; 0.038 | N/A | — | N/A | — | N/A | — |
+| Reverse of singleton concat regex reverses singleton factors and their order | ✓ | — | — | ✓ | ACCEPT 0; 0.077 | N/A | — | N/A | — | N/A | — |
 | Explicit derivative gives delegated derivative-engine result | ✓ | — | — | — | PARTIAL 1; 0.161 | N/A | — | N/A | — | N/A | — |
 | Cached nullability gives delegated derivative-engine result | ✓ | — | — | — | PARTIAL 1; 0.754 | N/A | — | N/A | — | N/A | — |
 
@@ -6283,15 +6291,15 @@ not an arena regex gap. Range equalities benefit from prior range normalization.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
 | Both regexes ground and bisimulation not already active: Boolean equality when bisimulation decides | ✓ | — | — | — | PARTIAL 1; 0.382 | N/A | — | N/A | — | N/A | — |
-| Union equals empty regex: both operands equal empty | ✓ | — | — | — | PARTIAL 1; 0.864 | N/A | — | N/A | — | N/A | — |
-| Concat equals empty regex: either operand equals empty | ✓ | — | — | — | PARTIAL 1; 0.816 | N/A | — | N/A | — | N/A | — |
-| Star/singleton/all-character/universal regex equals empty: false | ✓ | — | — | — | PARTIAL 1; 0.277 | N/A | — | N/A | — | N/A | — |
+| Union equals empty regex: both operands equal empty | ✓ | — | — | ✓ | ACCEPT 0; 0.141 | N/A | — | N/A | — | N/A | — |
+| Concat equals empty regex: either operand equals empty | ✓ | — | — | ✓ | ACCEPT 0; 0.137 | N/A | — | N/A | — | N/A | — |
+| Star/singleton/all-character/universal regex equals empty: false | ✓ | — | — | ✓ | ACCEPT 0; 0.055 | N/A | — | N/A | — | N/A | — |
 | Inverted concrete singleton-endpoint range equals empty: true | ✓ | ✓ | — | — | PARTIAL 1; 0.172 | N/A | — | N/A | — | N/A | — |
-| Valid concrete singleton-endpoint range equals empty: false | ✓ | — | — | — | PARTIAL 1; 0.287 | N/A | — | N/A | — | N/A | — |
+| Valid concrete singleton-endpoint range equals empty: false | ✓ | — | — | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | N/A | — |
 | Range has concrete nonsingleton endpoint: equality with empty is true | ✓ | ✓ | — | — | PARTIAL 1; 0.179 | N/A | — | N/A | — | N/A | — |
-| Normalized parameterized loop with zero lower bound equals empty: false | ✓ | — | — | — | PARTIAL 1; 0.272 | N/A | — | N/A | — | N/A | — |
-| Positive-lower-bound unbounded/valid bounded loop equals empty: body equals empty | ✓ | — | — | — | PARTIAL 1; 0.387 | N/A | — | N/A | — | N/A | — |
-| Intersection with exposed union equals empty: distribute intersection into union and retry emptiness | ✓ | — | — | — | PARTIAL 2; 1.639 | N/A | — | N/A | — | N/A | — |
+| Normalized parameterized loop with zero lower bound equals empty: false | ✓ | — | — | ✓ | ACCEPT 0; 0.059 | N/A | — | N/A | — | N/A | — |
+| Positive-lower-bound unbounded/valid bounded loop equals empty: body equals empty | ✓ | — | — | ✓ | ACCEPT 0; 0.076 | N/A | — | N/A | — | N/A | — |
+| Intersection with exposed union equals empty: distribute intersection into union and retry emptiness | ✓ | — | — | ✓ | ACCEPT 0; 0.428 | N/A | — | N/A | — | N/A | — |
 
 </div>
 

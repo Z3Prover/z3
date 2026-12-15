@@ -5,6 +5,65 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 regex language acceptance: 2026-12-15
+
+Baseline **03f02a371**, evidence `build/arena-accept-regex-empty`.
+Ten unchanged actual native DAGs, rows **931-933, 976-978, 980, 982-984**,
+move PARTIAL to ACCEPT0; row 984 discharges two leaves. Counts become
+**893 / 248 / 4**. Preserve 1,135 unselected dictionaries, thirteen previous
+scoped receipts and 211 exact frames; append receipt fourteen/frame **212**.
+The native binary and entire genuine 142-identity producer receipt are exact.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Successful complete 36-source focused verification, four workers | 15.830 |
+| Focused helper including mirror/identity work | 16.951 |
+| Complete 410-source production verification command, retained by final run | 42.910 |
+| Corrected standalone 48-control fixture | 3.375 |
+| Final ten-DAG extraction and all sixty raw-file comparisons | 0.495 |
+| Final successful scoped pipeline, four workers | 111.827 |
+| Twelve-fixture verification DAG, included above | 25.194 |
+| New 48-control fixture invocation, included above | 3.531 |
+| Cherry C extraction, included above | 11.025 |
+| GCC 15 compilation, included above | 38.368 |
+| Forty-two affected Python tests, separately timed | 10.797 |
+| Single 212-frame GIF/SVG/HTML render | 40.955 |
+| Retained first failed pipeline: unavailable list API | 120.258 |
+| Retained second failed pipeline: missing proof constructor import | 95.968 |
+
+```mermaid
+pie title Final scoped pipeline wall seconds
+    "Fixture verification DAG" : 25.194
+    "Cherry extraction" : 11.025
+    "C compilation" : 38.368
+    "Preparation, identity, replay and unprofiled remainder" : 37.240
+```
+
+These are real phase walls, not a cold whole-build benchmark. Fixture
+invocations overlap; do not sum them. The 42.910s production verification
+occurred in the retained second pipeline, then its complete source/tool/
+checked identity was validated and reused by the successful final run.
+The replay's `dependency_verification_seconds` is a retained historical
+duration, not extra work in that final interval. No native build, producer
+regeneration, full matrix, bindings or unrelated smoke tests run.
+
+Split language/witness laws from constructor and primitive-value bridges.
+An explicit accepted-sort lemma reduces the final typed bridge from a
+timeout to **524ms**, at fuel3/ifuel1/rlimit10 unchanged. The largest
+successful new semantic helpers take **4.270s** (emptiness), **2.950s**
+(reversal) and **1.779s** (sequence concatenation); most other helpers
+are tens of milliseconds. Reuse semantic reverse directly for words capped
+at 32 characters rather than making SMT identify a different list reverse.
+
+Retain all eight failed focused receipts (49.745, 8.198, 30.633, 5.324,
+14.546, 32.582, 20.452, 23.199s). The earlier unsplit emptiness goal took
+25.935s and failed. Corrected fixture verification is isolated before C work.
+Both manifest and actual preparation roots now include the new module:
+the final receipt authenticates all 410 sources, not just cached check files.
+All 428 compiled controls (48 new, 380 retained) pass, as do ten ACCEPT0 DAGs.
+All sixty raw artifact files match before/after; canonical historical LF
+hashes are checked separately from fresh Windows CRLF hashes.
+
 ## Arena1 opaque-carrier Boolean Array producers: 2026-12-15
 
 Baseline **03ae4c7bb**, evidence `build/arena-producer-array-carrier`.

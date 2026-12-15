@@ -9,6 +9,37 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Regex language emptiness and singleton-reversal acceptance
+
+Locally verified on `arena1`, baseline **03f02a371**. Ten unchanged actual
+native DAGs, rows **931-933, 976-978, 980, 982-984**, become ACCEPT0;
+row 984 discharges two pending leaves. Counts are now
+**893 ACCEPT / 248 PARTIAL / 4 unsupported**. Preserve all 1,135 unselected
+case dictionaries, thirteen prior scoped receipts and 211 exact historical
+frames; append scoped receipt fourteen and frame **212**.
+
+The checker proves standard language emptiness and singleton-reversal laws
+from primitive meanings and extensional language equality, not assumed
+rewrite equations. Small accepted-sort, constructor and value lemmas keep
+fuel3/ifuel1/rlimit10 unchanged. The final typed bridge takes **524ms**, the
+complete focused 36-source verification **15.83s**, and the final compiled
+scoped pipeline **111.827s**. All **428 compiled controls** (48 new, 380
+retained), twelve explicit fixture roots and the complete 410-source
+production closure pass; all 42 affected harness tests pass.
+
+All sixty native raw artifact files, the native binary and the whole genuine
+142-identity producer receipt remain exact. Historical LF and fresh Windows
+CRLF hashes are distinguished, with all sixty canonical hashes matching.
+Rows 979/981 were already handled by the preceding checker and are not gains.
+No native arithmetic/BV/sequence/regex rewrite engine changes.
+Evidence, including eight failed focused attempts and two failed fixture
+pipelines, remains under `build/arena-accept-regex-empty`.
+
+Publication and the mandatory actual `origin arena` pull are pending.
+Only after exact downstream source/Pages/asset verification and that pull,
+advance the existing two-minute idle schedule to **producer/rewrite**.
+Push only `origin/arena1`; retain the aggregate eight-worker ceiling.
+
 ### Opaque-carrier Boolean Array producer milestone
 
 Published **6a8cff5b2**. Bench **49612411978**, CoZ3

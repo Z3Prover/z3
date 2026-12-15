@@ -178,6 +178,20 @@ bounds at eight. Split closed fixture groups and keep resource limits unchanged.
 The complete 48-control ground fixture checks in 4.735s after the eager-search
 failure; retain the failed and nine-ACCEPT provisional receipts honestly.
 
+Regex language acceptance uses `--acceptance-family regex-language`,
+`ArenaRegexLanguageTests`, IDs 35000-35047, all 380 retained regex controls and
+twelve explicit fixture roots. Register a new semantic implementation in both
+`checker_modules.json` and `run.py prepare`'s production roots; confirm its
+interface/body hashes occur in the actual replay receipt, not merely a warm
+cache. The complete closure is 410 sources. Keep accepted-sort/closed-scope,
+constructor-shape and primitive-value lemmas separate from semantic proofs.
+An explicit accepted-sort theorem reduced the typed bridge from timeout to
+524ms at unchanged limits. Use semantic `Z3.Seq.Semantics.reverse` directly for
+bounded concrete words: it is not definitionally `FStar.List.Tot.rev`.
+After fixture failures, isolate that fixture against verified dependencies
+before extraction/C compilation; retain failed receipts and refresh native
+extraction's harness-source binding after any fixture edit.
+
 Finite-set-only producer edits can use `build_arena_pilot.py --finite-set-only`
 with the same explicit compiler, SMT backend, and warm build directory. This
 checks the finite-set implementation/test closure, preserves the legacy ABI,
