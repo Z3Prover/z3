@@ -11,10 +11,12 @@ module I = Z3.Arith.Integer.RewriteDivisionTests
 module ID = Z3.Arith.Integer.DivisionSoundness
 module L = FStar.List.Tot
 module P = Z3.Arith.RewritePolynomial
+module PW = Z3.Arith.Integer.RewritePowerChoice
 module R = Z3.Proof.Clause
 module RL = Z3.Arith.Real.Semantics
 module RC = Z3.Arith.Real.RewriteCast
 module S = Z3.Datatype.Signature
+module T = Z3.Semantics.Core
 module U = Z3.Proof.Syntax
 
 let schema : S.checked_schema =
@@ -873,6 +875,123 @@ let lemma_power_cases () : Lemma True =
   assert_norm (let a, b = power_pair 19 in not (Z3.Arith.RewriteDispatch.leaf a b));
   assert_norm (let a, b = power_pair 20 in not (Z3.Arith.RewriteDispatch.leaf a b));
   assert_norm (let a, b = power_pair 21 in not (Z3.Arith.RewriteDispatch.leaf a b))
+
+[@@"opaque_to_smt"]
+let power_choice_pair (variant:nat) : expr & expr =
+  let n = num A.int_s in
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let f = Z3.Ast.Operators.int_power_decl in
+  let pow a b = App f [a; b] in
+  let eq a b = App (R.eq_decl A.int_s) [a; b] in
+  let ite guard yes no = App (T.ite_decl A.int_s) [guard; yes; no] in
+  let neg base yes unit rest =
+    ite (eq base (n 1)) yes (ite (eq base (n (-1))) unit rest) in
+  let negative base exponent =
+    neg base (n 1) (n (if exponent % 2 = 0 then 1 else -1)) (n 0) in
+  let zero exponent = ite (eq exponent (n 0)) (n 1) (n 0) in
+  let parity_with g exponent divisor =
+    ite (eq (App g [exponent; n divisor]) (n 0)) (n 1) (n (-1)) in
+  let parity exponent = parity_with ID.remainder_decl exponent 2 in
+  if variant = 0 then pow x (n (-3)), negative x (-3)
+  else if variant = 1 then pow x (n (-4)), negative x (-4)
+  else if variant = 2 then negative x (-3), pow x (n (-3))
+  else if variant = 3 then pow (n 0) y, zero y
+  else if variant = 4 then zero y, pow (n 0) y
+  else if variant = 5 then pow (n (-1)) y, parity y
+  else if variant = 6 then parity y, pow (n (-1)) y
+  else if variant = 7 then
+    let base = add A.int_s [x; y] in pow base (n (-1)), negative base (-1)
+  else if variant = 8 then
+    let exponent = add A.int_s [x; y] in pow (n 0) exponent, zero exponent
+  else if variant = 9 then pow (n 1) (n (-3)), negative (n 1) (-3)
+  else if variant = 10 then pow (n 0) (n (-1)), negative (n 0) (-1)
+  else if variant = 11 then pow (n (-1)) (n (-3)), parity (n (-3))
+  else if variant = 12 then pow x (n (-3)), negative x (-4)
+  else if variant = 13 then pow x (n (-4)), negative x (-3)
+  else if variant = 14 then pow x (n (-3)), neg x (n 0) (n (-1)) (n 0)
+  else if variant = 15 then pow x (n (-3)), neg x (n 1) (n (-1)) (n 1)
+  else if variant = 16 then pow x (n (-3)), negative y (-3)
+  else if variant = 17 then
+    pow x (n (-3)), ite (eq x (n 1)) (n 1) (ite (eq y (n (-1))) (n (-1)) (n 0))
+  else if variant = 18 then pow x (n 3), negative x (-3)
+  else if variant = 19 then pow x y, negative x (-3)
+  else if variant = 20 then
+    app A.real_s "^" op_power [num A.real_s 0; atom A.real_s "r"],
+    App (T.ite_decl A.real_s)
+      [App (R.eq_decl A.real_s) [atom A.real_s "r"; num A.real_s 0];
+       num A.real_s 1; num A.real_s 0]
+  else if variant = 21 then App { f with interp = None } [x; n (-3)], negative x (-3)
+  else if variant = 22 then App { f with decl_name = "power" } [x; n (-3)], negative x (-3)
+  else if variant = 23 then App { f with int_params = [0] } [x; n (-3)], negative x (-3)
+  else if variant = 24 then App { f with interp = Some op_mul } [x; n (-3)], negative x (-3)
+  else if variant = 25 then
+    App { f with domain = [A.int_s] } [x], negative x (-3)
+  else if variant = 26 then
+    let s = BaseSort "Int" in
+    App { f with domain = [s; s]; range = s } [num s 0; atom s "e"], num s 0
+  else if variant = 27 then
+    pow (n 0) y, App { (T.ite_decl A.int_s) with decl_name = "ite" } [eq y (n 0); n 1; n 0]
+  else if variant = 28 then
+    pow (n 0) y, App { (T.ite_decl A.int_s) with interp = None } [eq y (n 0); n 1; n 0]
+  else if variant = 29 then
+    pow (n 0) y,
+    ite (App { (R.eq_decl A.int_s) with interp = None } [y; n 0]) (n 1) (n 0)
+  else if variant = 30 then pow (n (-1)) y, parity_with ID.remainder_decl y 3
+  else if variant = 31 then pow (n (-1)) y, parity_with ID.quotient_decl y 2
+  else if variant = 32 then
+    pow (n (-1)) y, parity_with { ID.remainder_decl with interp = None } y 2
+  else if variant = 33 then pow (n (-1)) y, parity x
+  else if variant = 34 then
+    pow (n (-1)) y, ite (eq (App ID.remainder_decl [y; n 2]) (n 0)) (n 1) (n 0)
+  else if variant = 35 then pow (n 0) y, ite (eq y (n 1)) (n 1) (n 0)
+  else if variant = 36 then pow (n 0) y, ite (eq y (n 0)) (n 0) (n 1)
+  else if variant = 37 then
+    let base = power_operand 260 x in pow base (n (-3)), negative base (-3)
+  else if variant = 38 then
+    pow (n (-1)) y, parity_with { ID.remainder_decl with int_params = [2] } y 2
+  else pow (n 0) y, zero x
+
+let lemma_power_choice_cases () : Lemma True =
+  assert_norm (let a, b = power_choice_pair 0 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 1 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 2 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 3 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 4 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 5 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 6 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 7 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 8 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 9 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 10 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 11 in PW.check a b);
+  assert_norm (let a, b = power_choice_pair 12 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 13 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 14 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 15 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 16 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 17 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 18 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 19 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 20 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 21 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 22 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 23 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 24 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 25 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 26 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 27 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 28 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 29 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 30 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 31 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 32 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 33 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 34 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 35 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 36 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 37 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 38 in not (PW.check a b));
+  assert_norm (let a, b = power_choice_pair 39 in not (PW.check a b))
 
 let modulo_range_pair (variant:nat) : expr & expr =
   let n = num A.int_s in
