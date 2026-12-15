@@ -203,7 +203,12 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     case 13: {
         auto selected = select(base, i, j);
         auto* f = arrays.get_map_func_decl(b.a.get_decl(a));
-        result = b.mk_app(f, {selected});
+        if (p.a.arity == 1)
+            result = b.mk_app(f, {selected});
+        else {
+            auto other = select(si, i, j);
+            result = b.mk_app(f, {selected, other});
+        }
         break;
     }
     case 14: {

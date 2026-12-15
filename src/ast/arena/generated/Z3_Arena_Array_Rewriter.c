@@ -158,7 +158,7 @@ static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p
                         }
                         else {
                           if (rule == 13) {
-                            return (((((((Z3_Arena_Array_Rewriter_scalar_select(p) && Z3_Arena_Array_Rewriter_unary(p.a, 4, 1)) && Z3_Arena_Array_Rewriter_indexed(p.base)) && (p.a.arg0 == p.base.id)) && Z3_Arena_Array_Rewriter_same_domain(p.a, p.base)) && (p.a.function_arity == 1)) && (p.a.function_domain == p.base.range)) && (p.a.function_range == p.a.range));
+                            return ((((((((((Z3_Arena_Array_Rewriter_scalar_select(p) && (p.a.op == 4)) && (p.a.parameters == 1)) && ((p.a.arity == 1) || (p.a.arity == 2))) && Z3_Arena_Array_Rewriter_indexed(p.base)) && (p.a.arg0 == p.base.id)) && Z3_Arena_Array_Rewriter_same_domain(p.a, p.base)) && (p.a.function_arity == p.a.arity)) && (p.a.function_domain == p.base.range)) && ((p.a.arity == 1) || (((Z3_Arena_Array_Rewriter_indexed(p.si) && (p.a.arg1 == p.si.id)) && Z3_Arena_Array_Rewriter_same_domain(p.a, p.si)) && (p.a.function_domain2 == p.si.range)))) && (p.a.function_range == p.a.range));
                           }
                           else {
                             if (rule == 14) {

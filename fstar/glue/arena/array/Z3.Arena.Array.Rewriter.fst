@@ -58,6 +58,7 @@ let lemma_unary_set (p:request) (value:bool)
   : Lemma (requires applicable p 12ul) (ensures unary_set p.source.op value = value) = ()
 
 let lemma_select_map (#carrier:eqtype) #b #c p base mapped f point = ()
+let lemma_select_binary_map (#carrier:eqtype) #b #c #d p left right mapped f point = ()
 let lemma_select_as_array (#carrier:eqtype) #b p array f point = ()
 let lemma_store_order (#carrier:eqtype) #b p base ix value j =
   lemma_distinct_point p.source p.i p.j p.si p.sj ix;

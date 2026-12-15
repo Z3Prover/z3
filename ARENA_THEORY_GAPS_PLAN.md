@@ -9,6 +9,41 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Binary Array map-read producers
+
+Baseline **e4f4a565b**, evidence `build/arena-producer-array-binary-map`.
+Eighteen actual frozen-binary certified declines become PASS on report row
+**555**, `select(map f [A,B],i,j)`: all nine ordered Bool/Int/opaque index
+pairs, with Bool and separately opaque results. The function's heterogeneous
+Int/opaque value domains are distinct from the index domains. Three retained
+unary map-read controls pass on the same route before and after.
+
+Rule 13 authenticates mapped-function arity, both operand identities and
+index domains, both function-domain/operand-range links and the result sort.
+The adapter selects both inputs at the authenticated point before applying
+the function. A separate generic binary pointwise lemma preserves the
+unary contract. Malformed links, ternary maps and three-index arrays refuse;
+the generated node/header ABI is unchanged.
+
+The complete three-source proof closure/genuine generation pass in
+**54.61s / 75.663s** at unchanged fuel3/ifuel1/rlimit50. Incremental native
+build takes **34.331s**, four workers. Both affected native suites pass
+**334 direct/public checks / 148 refusals**, both proof modes and rollback,
+in **0.563s**. All **28 generator regressions** pass in **2.179s**.
+All **108 legacy / 108 public / 18 retained unary** raw files stay exact:
+zero public normalization, matrix or ACCEPT gains. Preserve **925 / 216 / 4**,
+all 1,145 dictionaries, seventeen scoped receipts and 218 exact historical
+frames; append only producer frame **219**. The genuine 142-identity receipt
+changes the Array interface/body/tests and generated C, preserving its exact
+original parent. Authenticate the unchanged 416-source production cache;
+do not rerun unrelated checker proofs, native suites, APIs or full campaigns.
+
+Push only `origin/arena1`, immediately dispatch the Bench publisher and
+independently verify exact CoZ3/Pages assets, then actually pull `origin arena`.
+Advance the existing two-minute idle schedule to **accept** only after that
+publication and integration finish. Next acceptance work must convert at
+least ten genuine native-DAG PARTIALs, not count this producer-only frame.
+
 ### First sequence replacement and containment acceptance
 
 Baseline **201faccaa**, evidence `build/arena-accept-sequence-replacement`.

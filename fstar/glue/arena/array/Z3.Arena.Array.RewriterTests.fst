@@ -524,3 +524,48 @@ let lemma_binary_dimension_guards () : Lemma True =
   assert_norm (classify { binary_read with a = { binary_read.a with dims = 3ul; function_arity = 3ul } } = 0ul);
   assert_norm (classify { binary_read with a = { binary_read.a with domain2_kind = 2ul } } = 0ul);
   assert_norm (classify { function_read with a = { function_read.a with function_domain2 = 999ul } } = 14ul)
+
+let binary_map_read (first_kind second_kind result_kind:U.t) : request =
+  let p = binary_function first_kind second_kind result_kind in
+  { p with
+    a = { p.a with op = 4ul; arity = 2ul; arg0 = 30ul; arg1 = 31ul;
+      function_domain = 601ul; function_domain2 = 602ul };
+    base = { p.a with id = 30ul; op = 0ul; arity = 0ul; parameters = 0ul;
+      sort = 701ul; range = 601ul; range_kind = 3ul };
+    si = { p.a with id = 31ul; op = 0ul; arity = 0ul; parameters = 0ul;
+      sort = 702ul; range = 602ul; range_kind = 3ul };
+  }
+let binary_map_signatures (first:U.t) =
+  [binary_map_read first 0ul 0ul; binary_map_read first 0ul 3ul;
+   binary_map_read first 1ul 0ul; binary_map_read first 1ul 3ul;
+   binary_map_read first 3ul 0ul; binary_map_read first 3ul 3ul]
+let lemma_binary_map_boolean_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 13ul) (binary_map_signatures 0ul))
+let lemma_binary_map_integer_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 13ul) (binary_map_signatures 1ul))
+let lemma_binary_map_opaque_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 13ul) (binary_map_signatures 3ul))
+let mapped_read2 = binary_map_read 1ul 3ul 3ul
+let lemma_binary_map_function_links () : Lemma True =
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with function_domain = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with function_range = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with function_arity = 1ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with function_arity = 3ul } } = 0ul)
+let lemma_binary_map_operand_links () : Lemma True =
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with arg1 = 99ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with base = { mapped_read2.base with range = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with si = { mapped_read2.si with range = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with si = { mapped_read2.si with kind = 3ul } } = 0ul)
+let lemma_binary_map_index_links () : Lemma True =
+  assert_norm (classify { mapped_read2 with si = { mapped_read2.si with domain = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with si = { mapped_read2.si with domain2 = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with si = { mapped_read2.si with dims = 1ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with source = { mapped_read2.source with arg2 = 99ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with j = { mapped_read2.j with sort = 999ul } } = 0ul)
+let lemma_binary_map_shape_guards () : Lemma True =
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with arity = 3ul; function_arity = 3ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with parameters = 0ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with dims = 3ul } } = 0ul);
+  assert_norm (classify { map_read with a = { map_read.a with function_domain2 = 999ul } } = 13ul)

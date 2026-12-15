@@ -186,6 +186,14 @@ function arity against dimensions, both function-domain identities, both select
 indices and the result sort before emitting `f(i,j)`. Regenerate the C/header
 together after ABI changes; keep unary reads and three-coordinate refusal.
 
+Binary `map` reads (report row 555, rule 13) authenticate both input arrays'
+index domains and each mapped-function domain against that operand's **range**.
+Here `function_domain2` is the second operand's value sort, not the second
+index sort used by `as-array`. Keep unary arity explicit in its semantic lemma,
+prove binary pointwise reads separately, and retain ternary-map/three-index
+refusals. Seed producer checked files from its `cache` subdirectory, not the
+parent build directory; changed sources still require complete verification.
+
 Independent structural-regex acceptance uses `--acceptance-family regex-structural`,
 `ArenaRegexStructuralTests`, and controls 33000-33039, retaining the complete
 regex-algebra/closure/membership controls and their explicit fixture roots.

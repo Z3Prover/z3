@@ -120,9 +120,12 @@ let applicable (p:request) (rule:U.t) =
   else if rule = 11ul then equality p && indexed p.a && stored p && p.i.id = p.base.id
   else if rule = 12ul then same_array p.source p.a && p.source.range_kind = 0ul &&
     (unary p.source 10ul 1ul || unary p.source 11ul 0ul) && p.source.arg0 = p.a.id
-  else if rule = 13ul then scalar_select p && unary p.a 4ul 1ul && indexed p.base &&
+  else if rule = 13ul then scalar_select p && p.a.op = 4ul && p.a.parameters = 1ul &&
+    (p.a.arity = 1ul || p.a.arity = 2ul) && indexed p.base &&
     p.a.arg0 = p.base.id && same_domain p.a p.base &&
-    p.a.function_arity = 1ul && p.a.function_domain = p.base.range &&
+    p.a.function_arity = p.a.arity && p.a.function_domain = p.base.range &&
+    (p.a.arity = 1ul || (indexed p.si && p.a.arg1 = p.si.id &&
+      same_domain p.a p.si && p.a.function_domain2 = p.si.range)) &&
     p.a.function_range = p.a.range
   else if rule = 14ul then scalar_select p && p.a.op = 12ul && p.a.arity = 0ul &&
     p.a.parameters = 1ul && p.a.function_arity = p.a.dims &&
@@ -243,8 +246,14 @@ val lemma_unary_set (p:request) (value:bool)
 
 val lemma_select_map (#carrier:eqtype) (#b #c:Type0) (p:request) (base:(index carrier) -> GTot b)
                      (mapped:(index carrier) -> GTot c) (f:b -> GTot c) (point:(index carrier))
-  : Lemma (requires applicable p 13ul /\ (forall j. mapped j == f (base j)))
+  : Lemma (requires applicable p 13ul /\ p.a.arity = 1ul /\ (forall j. mapped j == f (base j)))
           (ensures mapped point == f (base point))
+val lemma_select_binary_map (#carrier:eqtype) (#b #c #d:Type0) (p:request)
+    (left:(index carrier) -> GTot b) (right:(index carrier) -> GTot c)
+    (mapped:(index carrier) -> GTot d) (f:b -> c -> GTot d) (point:(index carrier))
+  : Lemma (requires applicable p 13ul /\ p.a.arity = 2ul /\
+                    (forall j. mapped j == f (left j) (right j)))
+          (ensures mapped point == f (left point) (right point))
 val lemma_select_as_array (#carrier:eqtype) (#b:Type0) (p:request) (array:(index carrier) -> GTot b)
                           (f:(index carrier) -> GTot b) (point:(index carrier))
   : Lemma (requires applicable p 14ul /\ (forall j. array j == f j))

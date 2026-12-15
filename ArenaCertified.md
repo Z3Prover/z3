@@ -52,6 +52,35 @@ No independent OCaml bridge gate is claimed.
 
 See `ARENA_PROFILE.md` for current measured timings and analysis.
 
+## Arena1 binary Array map-read producers: 2026-12-15
+
+Eighteen actual old-binary certified declines become PASS on existing report
+row **555**: two mapped array operands, all nine ordered Bool/Int/opaque
+index pairs, with Bool and separately opaque result sorts. Their mapped
+function has heterogeneous Int/opaque value domains. Three retained unary
+map-read controls pass on the same authenticated route before and after.
+
+Rule 13 authenticates both operand identities/index domains, function arity,
+both function-domain/operand-range links and the result sort. The adapter
+selects both operands at the authenticated point before applying the function.
+A separate primitive binary pointwise lemma leaves the unary proof explicit.
+Malformed links, ternary maps and three-index arrays still decline. The
+generated node/header ABI is unchanged.
+
+Complete three-source proof verification/genuine regeneration, both affected
+native suites and all 28 generator regressions pass. Native tests cover
+**334 direct/public checks / 148 refusals**, both proof modes and rollback.
+The genuine 142-identity receipt changes four Array identities: interface,
+body, tests and generated C; the exact original retained parent stays intact.
+
+All **108 legacy / 108 public / 18 retained unary** raw files remain
+byte-identical. Zero public normalization, matrix or ACCEPT gains are claimed:
+counts stay **925 / 216 / 4**. Preserve all 1,145 case dictionaries,
+seventeen scoped receipts and 218 exact historical frames; append only
+producer frame **219**. Authenticate the unchanged 416-source checker cache
+without reverification. Baseline `e4f4a565b`;
+evidence `build/arena-producer-array-binary-map`.
+
 ## Arena1 two-coordinate Array function-read producers: 2026-12-15
 
 Eighteen actual old-binary certified declines become PASS on existing report
@@ -3366,6 +3395,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | sequence-equality-cancellation | 254 | 0 | 0 | 5 | 915 | 12 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-binary-function-read-producers | 254 | 0 | 0 | 5 | 915 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-first-replacement-and-containment | 254 | 0 | 0 | 5 | 925 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-binary-map-read-producers | 254 | 0 | 0 | 5 | 925 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3591,8 +3621,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | sequence-equality-cancellation | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-binary-function-read-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-first-replacement-and-containment | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-binary-map-read-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten unchanged actual native DAGs move compiled PARTIAL1 to ACCEPT0: first replacement on literal/unit prefixes, known-distinct leading units, opaque matching prefixes, first-character deletion and harmless singleton replacement elimination under containment/concat/extract. Independent small lemmas prove primitive first-replacement and per-position marker semantics; no accepted rewrite equation is assumed. All148 scoped compiled controls, six explicit fixture roots and the complete416-source production closure pass. The34-source focused closure checks in13.98s at unchanged fuel3/ifuel1/rlimit50; splitting a shape-decoding helper reduces the timed-out bridge to503ms. All60 raw native artifacts and142 genuine producer identities remain exact. Preserve1135 unselected dictionaries, sixteen scoped receipts and217 frames. Uninterpreted replace_all exports remain PARTIAL; no name-based authentication or native rewrite/export/producer changes are made.
+**Latest round:** Eighteen actual frozen-binary certified Array declines become PASS on report row 555: binary map reads for all nine Bool/Int/opaque index pairs with Bool/opaque results and heterogeneous Int/opaque mapped-function value domains. Three retained unary map-read controls pass on the same route before and after. Rule13 authenticates both operand identities/index domains, mapped-function arity, both domain/operand-range links and the result sort. A separate generic binary pointwise lemma preserves the explicit unary contract; malformed links, ternary maps and three-index arrays refuse. Genuine three-source proof/regeneration passes at unchanged limits, the node/header ABI stays exact, and two native suites pass 334 direct/public checks and148 refusals in both proof modes with proof checking and rollback. All28 generator regressions pass. All108 legacy/108 public/18 retained unary raw files remain exact; zero public normalization gains, matrix marks or ACCEPTs. The genuine142-identity receipt changes four Array identities while its original parent remains exact. All416 production source/checked/tool identities authenticate without reverification. Preserve all1145 case dictionaries, seventeen scoped receipts and218 exact frames. Native SHA256 de653fd0164e084aa836124d821068250435e1bb5220e9fc9b4a7b8f79dd2a1b.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 

@@ -328,6 +328,46 @@ void tst_arena_certified_array() {
                             expr_ref other_array(m.mk_const("binary_array_opaque", function_array->get_sort()), m);
                             check(arrays.mk_select(other_array, first, second), nullptr);
                         }
+                sort_ref map_value(m.mk_uninterpreted_sort(symbol("map_value")), m);
+                sort_ref map_result(m.mk_uninterpreted_sort(symbol("map_result")), m);
+                auto check_map_read = [&](std::initializer_list<sort*> indices, sort* result_sort,
+                                          bool third_operand = false) {
+                    unsigned dimensions = static_cast<unsigned>(indices.size());
+                    sort_ref left_sort(arrays.mk_array_sort(dimensions, indices.begin(), arith.mk_int()), m);
+                    sort_ref right_sort(arrays.mk_array_sort(dimensions, indices.begin(), map_value), m);
+                    expr_ref left(m.mk_const("binary_map_left", left_sort), m);
+                    expr_ref right(m.mk_const("binary_map_right", right_sort), m);
+                    sort* signature[] = {arith.mk_int(), map_value, arith.mk_int()};
+                    unsigned arity = third_operand ? 3 : 2;
+                    func_decl_ref function(m.mk_func_decl(symbol("binary_map_function"), arity, signature, result_sort), m);
+                    expr* operands[] = {left, right, left};
+                    expr_ref mapped(arrays.mk_map(function, arity, operands), m);
+                    expr_ref_vector selected(m);
+                    selected.push_back(mapped);
+                    for (sort* index_sort : indices)
+                        selected.push_back(m.mk_fresh_const("binary_map_index", index_sort));
+                    expr_ref source(arrays.mk_select(selected.size(), selected.data()), m);
+                    if (third_operand || dimensions == 3) {
+                        check(source, nullptr);
+                        return;
+                    }
+                    expr_ref_vector arguments(m);
+                    for (unsigned i = 0; i < arity; ++i) {
+                        selected[0] = operands[i];
+                        expr_ref read(arrays.mk_select(selected.size(), selected.data()), m);
+                        arguments.push_back(read);
+                    }
+                    expr_ref expected(m.mk_app(function.get(), arguments.size(), arguments.data()), m);
+                    check(source, expected);
+                };
+                for (sort* first_sort : {m.mk_bool_sort(), arith.mk_int(), opaque.get()})
+                    for (sort* second_sort : {m.mk_bool_sort(), arith.mk_int(), opaque.get()})
+                        for (sort* result_sort : {m.mk_bool_sort(), map_result.get()})
+                            check_map_read({first_sort, second_sort}, result_sort);
+                for (sort* result_sort : {m.mk_bool_sort(), map_result.get()}) {
+                    check_map_read({m.mk_bool_sort(), m.mk_bool_sort()}, result_sort, true);
+                    check_map_read({arith.mk_int(), opaque.get(), m.mk_bool_sort()}, result_sort);
+                }
                 for (sort* result_sort : {m.mk_bool_sort(), opaque.get()}) {
                     sort* domains[] = {arith.mk_int(), opaque, m.mk_bool_sort()};
                     func_decl_ref function(m.mk_func_decl(symbol("triple_array_function"), 3, domains, result_sort), m);

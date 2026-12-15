@@ -5,6 +5,56 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 binary Array map-read producers: 2026-12-15
+
+Baseline **e4f4a565b**, evidence `build/arena-producer-array-binary-map`.
+Eighteen actual certified declines become PASS on report row **555**,
+with three retained unary map-read controls. This is producer coverage only:
+counts remain **925 / 216 / 4**, with all 1,145 case dictionaries, seventeen
+scoped receipts and 218 historical frames exact; append frame **219**.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Old-binary eighteen-decline/three-positive baseline, 57 extractions | 17.629 |
+| Complete three-source Array proof closure, four workers | 54.610 |
+| Genuine Array generation including that closure | 75.663 |
+| Incremental native build, four workers | 34.331 |
+| Two affected native suites, two workers | 0.563 |
+| Twenty-eight generator regressions including runner setup | 2.179 |
+| Final 57 extractions and exact artifact comparisons | 20.531 |
+| Unchanged 416-source/checked/tool production authentication | 32.402 |
+| Evidence-bound 219-frame progress render | 46.597 |
+
+```mermaid
+pie title Binary map producer generation command only
+    "Complete affected proof closure" : 54.610
+    "Dependency, staging and C extraction remainder" : 21.053
+```
+
+The pie partitions only the 75.663s generation command, not the whole round.
+Proof time is included in generation, not an additional duration. Native
+tests, generator tests, final extractions and unchanged-checker authentication
+overlap; do not sum them as elapsed round time. Verification/build pools use
+four workers, native tests use two, within the aggregate eight-worker ceiling.
+
+The binary pointwise semantic lemma is separate from the unary lemma;
+small classifier fixtures group function, operand, index and shape guards.
+Fuel3/ifuel1/rlimit50 stay unchanged. Seed three actual prior checked files
+from the producer's **cache subdirectory**, while genuinely verifying all
+three changed sources; copying a parent directory's empty glob is not reuse.
+The complete 416-source checker is unchanged and needs source/tool/checked
+authentication, not another production verification or compiled replay.
+
+All **334 direct/public native checks / 148 refusals** pass in both proof
+modes, with proof checking and rollback. All **28 generator regressions**
+pass. All **108 legacy / 108 public / 18 retained unary** raw files are
+byte-identical. Public normalization already passed, so no public gains or
+ACCEPTs are claimed. Exactly four of 142 genuine producer identities change:
+Array interface/body/tests and generated C. Header/ABI and the original
+retained provenance remain exact. No unrelated tests or smoke builds run.
+The authentication receipt retains the prior **45.820s** successful production
+proof stamp; that is not this round's 32.402s authentication wall time.
+
 ## Arena1 first sequence replacement acceptance: 2026-12-15
 
 Baseline **201faccaa**, evidence `build/arena-accept-sequence-replacement`.
