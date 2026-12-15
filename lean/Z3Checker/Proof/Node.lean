@@ -144,54 +144,62 @@ theorem distinct_pairs (ν : Nat → Rat) (β nv s : Nat → Bool) (ls : List Fr
     simp [e, this]
 
 /-- The valuation of linear-form variables that a model of the graph induces. -/
-def av (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) : IVal :=
-  ⟨arith g ρ σ β, fun v hv => ⟨(value g ρ σ β (v / 2)).1.floor, by simp [arith, hv]⟩⟩
+def av (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) : IVal :=
+  ⟨arith g ρ σ β φ, fun v hv => ⟨(value g ρ σ β φ (v / 2)).1.floor, by simp [arith, hv]⟩⟩
 
-theorem av_even (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (n : Nat) :
-    (av g ρ σ β) (2 * n) = ((value g ρ σ β n).1.floor : Rat) := by
-  show arith g ρ σ β (2 * n) = _
+theorem av_even (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n : Nat) :
+    (av g ρ σ β φ) (2 * n) = ((value g ρ σ β φ n).1.floor : Rat) := by
+  show arith g ρ σ β φ (2 * n) = _
   simp [arith, show 2 * n / 2 = n by omega]
 
-theorem av_odd (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (n : Nat) :
-    (av g ρ σ β) (2 * n + 1) = (value g ρ σ β n).1 := by
-  show arith g ρ σ β (2 * n + 1) = _
+theorem av_odd (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n : Nat) :
+    (av g ρ σ β φ) (2 * n + 1) = (value g ρ σ β φ n).1 := by
+  show arith g ρ σ β φ (2 * n + 1) = _
   simp [arith, show (2 * n + 1) / 2 = n by omega, show (2 * n + 1) % 2 = 1 by omega]
 
 theorem value_ite {g : Array Node} {n c a b : Nat} (h : g[n]? = some (.ite c a b))
-    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) :
-    value g ρ σ β n =
-      if (if c < n then value g ρ σ β c else (0, false)).2 = true
-      then (if a < n then value g ρ σ β a else (0, false))
-      else (if b < n then value g ρ σ β b else (0, false)) := by
+    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
+    value g ρ σ β φ n =
+      if (if c < n then value g ρ σ β φ c else (0, false)).2 = true
+      then (if a < n then value g ρ σ β φ a else (0, false))
+      else (if b < n then value g ρ σ β φ b else (0, false)) := by
+  rw [value]; simp only [h]
+
+/-- An application is valued by its function symbol and the values of its arguments. -/
+theorem value_app {g : Array Node} {n f : Nat} {isInt : Bool} {xs : Array Nat}
+    (h : g[n]? = some (.app f isInt xs)) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
+    value g ρ σ β φ n =
+      let v := φ f (xs.toList.map fun a => if a < n then value g ρ σ β φ a else (0, false))
+      (if isInt then (v.floor : Rat) else v, false) := by
   rw [value]; simp only [h]
 
 /-- The variable of a term node denotes the node's value (an integer when `isInt`). -/
-theorem rep_termVar (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (n : Nat)
-    (isInt : Bool) (h : isInt = true → ∃ z : Int, (value g ρ σ β n).1 = z) :
-    (termVar n isInt).Rep (av g ρ σ β) (value g ρ σ β n).1 := by
+theorem rep_termVar (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n : Nat)
+    (isInt : Bool) (h : isInt = true → ∃ z : Int, (value g ρ σ β φ n).1 = z) :
+    (termVar n isInt).Rep (av g ρ σ β φ) (value g ρ σ β φ n).1 := by
   cases isInt with
   | true =>
     obtain ⟨z, hz⟩ := h rfl
-    have := Frac.rep_var (av g ρ σ β) (2 * n)
+    have := Frac.rep_var (av g ρ σ β φ) (2 * n)
     simp only [termVar, ↓reduceIte, Nat.add_zero]
     exact this.congr (by rw [av_even, hz, Rat.floor_intCast])
   | false =>
-    have := Frac.rep_var (av g ρ σ β) (2 * n + 1)
+    have := Frac.rep_var (av g ρ σ β φ) (2 * n + 1)
     simp only [termVar, Bool.false_eq_true, ↓reduceIte]
-    exact this.congr (av_odd g ρ σ β n)
+    exact this.congr (av_odd g ρ σ β φ n)
 
 /-- The infos of the nodes so far are right in table `tab`: keys evaluate to the nodes' truth
 values (atoms read the nodes' own values), linear forms to their numeric values, definitions
 to true. -/
 structure InfoOk (g : Array Node) (tab : Tab) (infos : Array Info) : Prop where
   key_lt : ∀ a (h : a < infos.size), infos[a].key < tab.nodes.size
-  key_eval : ∀ a (h : a < infos.size) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-    keyEval tab.nodes (av g ρ σ β) β (holds g ρ σ β) infos[a].key = holds g ρ σ β a
+  key_eval : ∀ a (h : a < infos.size) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+    keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) infos[a].key = holds g ρ σ β φ a
   lin_eval : ∀ a (h : a < infos.size) l, infos[a].lin = some l →
-    ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool), l.Rep (av g ρ σ β) (value g ρ σ β a).1
+    ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs), l.Rep (av g ρ σ β φ) (value g ρ σ β φ a).1
   defn_lt : ∀ a (h : a < infos.size), infos[a].defn < tab.nodes.size
-  defn_eval : ∀ a (h : a < infos.size) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-    keyEval tab.nodes (av g ρ σ β) β (holds g ρ σ β) infos[a].defn = true
+  defn_eval : ∀ a (h : a < infos.size) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+    keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) infos[a].defn = true
 
 /-- Keys 0 and 1 are the constants. -/
 def HasConsts (tab : Tab) : Prop :=
@@ -212,20 +220,20 @@ theorem HasConsts.eval_one {t : Tab} (h : HasConsts t) (ν : IVal) (β nv : Nat 
 theorem InfoOk.mono {g : Array Node} {t t' : Tab} {infos : Array Info} (h : InfoOk g t infos)
     (le : t.Le t') : InfoOk g t' infos where
   key_lt a ha := Nat.lt_of_lt_of_le (h.key_lt a ha) le.size
-  key_eval a ha ρ σ β := by rw [le.keyEval _ β _ (h.key_lt a ha)]; exact h.key_eval a ha ρ σ β
+  key_eval a ha ρ σ β φ := by rw [le.keyEval _ β _ (h.key_lt a ha)]; exact h.key_eval a ha ρ σ β φ
   lin_eval := h.lin_eval
   defn_lt a ha := Nat.lt_of_lt_of_le (h.defn_lt a ha) le.size
-  defn_eval a ha ρ σ β := by rw [le.keyEval _ β _ (h.defn_lt a ha)]; exact h.defn_eval a ha ρ σ β
+  defn_eval a ha ρ σ β φ := by rw [le.keyEval _ β _ (h.defn_lt a ha)]; exact h.defn_eval a ha ρ σ β φ
 
 theorem InfoOk.push {g : Array Node} {t : Tab} {infos : Array Info} (h : InfoOk g t infos)
     (i : Info) (hlt : i.key < t.nodes.size)
-    (hev : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-      keyEval t.nodes (av g ρ σ β) β (holds g ρ σ β) i.key = holds g ρ σ β infos.size)
-    (hlin : ∀ l, i.lin = some l → ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-      l.Rep (av g ρ σ β) (value g ρ σ β infos.size).1)
+    (hev : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+      keyEval t.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) i.key = holds g ρ σ β φ infos.size)
+    (hlin : ∀ l, i.lin = some l → ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+      l.Rep (av g ρ σ β φ) (value g ρ σ β φ infos.size).1)
     (hdlt : i.defn < t.nodes.size)
-    (hdev : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-      keyEval t.nodes (av g ρ σ β) β (holds g ρ σ β) i.defn = true) :
+    (hdev : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+      keyEval t.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) i.defn = true) :
     InfoOk g t (infos.push i) where
   key_lt a ha := by
     simp only [Array.size_push] at ha
@@ -233,53 +241,53 @@ theorem InfoOk.push {g : Array Node} {t : Tab} {infos : Array Info} (h : InfoOk 
     · rw [Array.getElem_push_lt hlt']; exact h.key_lt a hlt'
     · have : a = infos.size := by omega
       subst this; rw [Array.getElem_push_eq]; exact hlt
-  key_eval a ha ρ σ β := by
+  key_eval a ha ρ σ β φ := by
     simp only [Array.size_push] at ha
     by_cases hlt' : a < infos.size
-    · rw [Array.getElem_push_lt hlt']; exact h.key_eval a hlt' ρ σ β
+    · rw [Array.getElem_push_lt hlt']; exact h.key_eval a hlt' ρ σ β φ
     · have : a = infos.size := by omega
-      subst this; rw [Array.getElem_push_eq]; exact hev ρ σ β
-  lin_eval a ha l hl ρ σ β := by
+      subst this; rw [Array.getElem_push_eq]; exact hev ρ σ β φ
+  lin_eval a ha l hl ρ σ β φ := by
     simp only [Array.size_push] at ha
     by_cases hlt' : a < infos.size
-    · rw [Array.getElem_push_lt hlt'] at hl; exact h.lin_eval a hlt' l hl ρ σ β
+    · rw [Array.getElem_push_lt hlt'] at hl; exact h.lin_eval a hlt' l hl ρ σ β φ
     · have : a = infos.size := by omega
-      subst this; rw [Array.getElem_push_eq] at hl; exact hlin l hl ρ σ β
+      subst this; rw [Array.getElem_push_eq] at hl; exact hlin l hl ρ σ β φ
   defn_lt a ha := by
     simp only [Array.size_push] at ha
     by_cases hlt' : a < infos.size
     · rw [Array.getElem_push_lt hlt']; exact h.defn_lt a hlt'
     · have : a = infos.size := by omega
       subst this; rw [Array.getElem_push_eq]; exact hdlt
-  defn_eval a ha ρ σ β := by
+  defn_eval a ha ρ σ β φ := by
     simp only [Array.size_push] at ha
     by_cases hlt' : a < infos.size
-    · rw [Array.getElem_push_lt hlt']; exact h.defn_eval a hlt' ρ σ β
+    · rw [Array.getElem_push_lt hlt']; exact h.defn_eval a hlt' ρ σ β φ
     · have : a = infos.size := by omega
-      subst this; rw [Array.getElem_push_eq]; exact hdev ρ σ β
+      subst this; rw [Array.getElem_push_eq]; exact hdev ρ σ β φ
 
 /-- A formula node whose key `r` builds denotes the node. -/
 theorem finish_formula {g : Array Node} {tab : Tab} {infos : Array Info} {r : Nat × Tab} {f}
     (hc : HasConsts tab) (hi : InfoOk g tab infos) (hb : Builds tab r f)
-    (hf : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-      f (av g ρ σ β) β (holds g ρ σ β) = holds g ρ σ β infos.size) :
+    (hf : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+      f (av g ρ σ β φ) β (holds g ρ σ β φ) = holds g ρ σ β φ infos.size) :
     r.2.Good ∧ tab.Le r.2 ∧ InfoOk g r.2 (infos.push { lin := none, key := r.1 }) :=
   have hc' := hc.mono hb.2.1
   ⟨hb.1, hb.2.1, (hi.mono hb.2.1).push _ hb.2.2.1
-    (fun ρ σ β => (hb.2.2.2 _ β _).trans (hf ρ σ β)) (fun _ h => by simp at h)
-    hc'.one_lt (fun _ _ β => hc'.eval_one _ β _)⟩
+    (fun ρ σ β φ => (hb.2.2.2 _ β _).trans (hf ρ σ β φ)) (fun _ h => by simp at h)
+    hc'.one_lt (fun _ _ β _ => hc'.eval_one _ β _)⟩
 
 /-- A term node: its key is the atom of the node. -/
 theorem finish_arith {g : Array Node} {tab : Tab} {infos : Array Info} (hg : tab.Good)
     (hc : HasConsts tab) (hi : InfoOk g tab infos) (lin : Option Frac)
-    (hlin : ∀ l, lin = some l → ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-      l.Rep (av g ρ σ β) (value g ρ σ β infos.size).1) :
+    (hlin : ∀ l, lin = some l → ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+      l.Rep (av g ρ σ β φ) (value g ρ σ β φ infos.size).1) :
     let r := tab.intern (.atom infos.size true)
     r.2.Good ∧ tab.Le r.2 ∧ InfoOk g r.2 (infos.push { lin := lin, key := r.1 }) := by
   obtain ⟨g', le, lt, ev⟩ := intern_spec hg (.atom infos.size true) (by simp [KNode.members])
   have hc' := hc.mono le
-  exact ⟨g', le, (hi.mono le).push _ lt (fun ρ σ β => by rw [ev]; simp [KNode.evalWith]) hlin
-    hc'.one_lt (fun _ _ β => hc'.eval_one _ β _)⟩
+  exact ⟨g', le, (hi.mono le).push _ lt (fun ρ σ β φ => by rw [ev]; simp [KNode.evalWith]) hlin
+    hc'.one_lt (fun _ _ β _ => hc'.eval_one _ β _)⟩
 
 theorem builds_same {tab : Tab} (hg : tab.Good) {i : Nat} (hi : i < tab.nodes.size) :
     Builds tab (i, tab) (fun ρ β nv => keyEval tab.nodes ρ β nv i) :=
@@ -340,58 +348,65 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
     intro a; split
     · rename_i ha; simp [Array.getElem?_eq_getElem ha, hi.key_lt a ha]
     · exact h0
-  have hkey_ev : ∀ a (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-      keyEval tab.nodes (av g ρ σ β) β (holds g ρ σ β) (if a < infos.size then (infos[a]?.map (·.key)).getD 0 else 0) =
-        (if a < infos.size then value g ρ σ β a else (0, false)).2 := by
-    intro a ρ σ β; split
-    · rename_i ha; simp [Array.getElem?_eq_getElem ha]; exact hi.key_eval a ha ρ σ β
+  have hkey_ev : ∀ a (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+      keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) (if a < infos.size then (infos[a]?.map (·.key)).getD 0 else 0) =
+        (if a < infos.size then value g ρ σ β φ a else (0, false)).2 := by
+    intro a ρ σ β φ; split
+    · rename_i ha; simp [Array.getElem?_eq_getElem ha]; exact hi.key_eval a ha ρ σ β φ
     · rw [keyEval_of_get _ _ β _ hc.1 (by simp [KNode.members])]; rfl
-  have hneg_ev : ∀ a (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-      keyEval tab.nodes (av g ρ σ β) β (holds g ρ σ β) (tab.negOf (if a < infos.size then (infos[a]?.map (·.key)).getD 0 else 0)) =
-        !(if a < infos.size then value g ρ σ β a else (0, false)).2 := by
-    intro a ρ σ β; rw [hg.neg_eval _ β _ _ (hkey_lt a), hkey_ev]
+  have hneg_ev : ∀ a (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+      keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) (tab.negOf (if a < infos.size then (infos[a]?.map (·.key)).getD 0 else 0)) =
+        !(if a < infos.size then value g ρ σ β φ a else (0, false)).2 := by
+    intro a ρ σ β φ; rw [hg.neg_eval _ β _ _ (hkey_lt a), hkey_ev]
   have hlin : ∀ a l, (if a < infos.size then (infos[a]?.bind (·.lin)) else some (Frac.num 0)) = some l →
-      ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-        l.Rep (av g ρ σ β) (if a < infos.size then value g ρ σ β a else (0, false)).1 := by
-    intro a l h ρ σ β; split at h
-    · rename_i ha; simp [Array.getElem?_eq_getElem ha] at h; simp [ha]; exact hi.lin_eval a ha l h ρ σ β
+      ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+        l.Rep (av g ρ σ β φ) (if a < infos.size then value g ρ σ β φ a else (0, false)).1 := by
+    intro a l h ρ σ β φ; split at h
+    · rename_i ha; simp [Array.getElem?_eq_getElem ha] at h; simp [ha]; exact hi.lin_eval a ha l h ρ σ β φ
     · rename_i ha; simp at h; subst h; simp [ha]; exact (Frac.rep_num _ 0).congr (by simp)
-  have hholds : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-      holds g ρ σ β infos.size = (value g ρ σ β infos.size).2 := fun _ _ _ => rfl
+  have hholds : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+      holds g ρ σ β φ infos.size = (value g ρ σ β φ infos.size).2 := fun _ _ _ _ => rfl
   have h1 : 1 < tab.nodes.size := hc.one_lt
   cases node with
   | iv =>
     apply finish_arith hg hc hi
-    intro l hl ρ σ β; simp at hl; subst hl
+    intro l hl ρ σ β φ; simp at hl; subst hl
     apply rep_termVar
     intro _; refine ⟨ρ infos.size, ?_⟩; rw [value]; simp [hgn]
   | rv =>
     apply finish_arith hg hc hi
-    intro l hl ρ σ β; simp at hl; subst hl
-    exact rep_termVar _ _ _ _ _ _ (by simp)
+    intro l hl ρ σ β φ; simp at hl; subst hl
+    exact rep_termVar _ _ _ _ _ _ _ (by simp)
+  | app f isInt xs =>
+    apply finish_arith hg hc hi
+    intro l hl ρ σ β φ; simp at hl; subst hl
+    apply rep_termVar
+    intro hint; subst hint
+    rw [value_app hgn]
+    exact ⟨_, rfl⟩
   | num k =>
     apply finish_arith hg hc hi
-    intro l hl ρ σ β; simp at hl; subst hl
+    intro l hl ρ σ β φ; simp at hl; subst hl
     exact (Frac.rep_num _ k).congr (by rw [value]; simp [hgn])
   | add xs =>
     apply finish_arith hg hc hi
-    intro l hl ρ σ β
+    intro l hl ρ σ β φ
     simp only [Option.map_eq_some_iff] at hl
     obtain ⟨ls, hls, rfl⟩ := hl
-    obtain ⟨hp, hm⟩ := mapM_rep _ _ _ (fun a l h => hlin a l h ρ σ β) _ ls hls
+    obtain ⟨hp, hm⟩ := mapM_rep _ _ _ (fun a l h => hlin a l h ρ σ β φ) _ ls hls
     refine (rep_foldl_add _ ls _ 0 ((Frac.rep_num _ 0).congr (by simp)) hp).congr ?_
     rw [hm, value]; simp only [hgn]; exact Rat.zero_add _
   | sub xs =>
     apply finish_arith hg hc hi
-    intro l hl ρ σ β
+    intro l hl ρ σ β φ
     simp only [Option.bind_eq_some_iff] at hl
     obtain ⟨ls, hls, hl⟩ := hl
-    obtain ⟨hp, hm⟩ := mapM_rep _ _ _ (fun a l h => hlin a l h ρ σ β) _ ls hls
+    obtain ⟨hp, hm⟩ := mapM_rep _ _ _ (fun a l h => hlin a l h ρ σ β φ) _ ls hls
     cases ls with
     | nil => simp at hl
     | cons l0 rest =>
       simp at hl; subst hl
-      have h0 := Frac.rep_self (av g ρ σ β) (hp l0 (by simp))
+      have h0 := Frac.rep_self (av g ρ σ β φ) (hp l0 (by simp))
       refine (rep_foldl_sub _ rest _ _ h0 (fun l h => hp l (by simp [h]))).congr ?_
       rw [value]
       simp only [hgn]
@@ -399,55 +414,55 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
       simp
   | neg a =>
     apply finish_arith hg hc hi
-    intro l hl ρ σ β
+    intro l hl ρ σ β φ
     simp only [Option.map_eq_some_iff] at hl
     obtain ⟨l', hl', rfl⟩ := hl
-    refine (Frac.rep_neg (hlin a l' hl' ρ σ β)).congr ?_
+    refine (Frac.rep_neg (hlin a l' hl' ρ σ β φ)).congr ?_
     conv => rhs; rw [value]
     simp [hgn]
   | mul k a =>
     apply finish_arith hg hc hi
-    intro l hl ρ σ β
+    intro l hl ρ σ β φ
     simp only [Option.map_eq_some_iff] at hl
     obtain ⟨l', hl', rfl⟩ := hl
-    refine (Frac.rep_smul k (hlin a l' hl' ρ σ β)).congr ?_
+    refine (Frac.rep_smul k (hlin a l' hl' ρ σ β φ)).congr ?_
     conv => rhs; rw [value]
     simp [hgn]
   | bv =>
     apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
-    intro ρ σ β; rw [hholds, value]; simp [hgn, KNode.evalWith]
+    intro ρ σ β φ; rw [hholds, value]; simp [hgn, KNode.evalWith]
   | tt =>
     apply finish_formula hc hi (builds_same hg h1)
-    intro ρ σ β; rw [hholds, value, keyEval_of_get _ _ β _ hc.2 (by simp [KNode.members])]; simp [hgn, KNode.evalWith]
+    intro ρ σ β φ; rw [hholds, value, keyEval_of_get _ _ β _ hc.2 (by simp [KNode.members])]; simp [hgn, KNode.evalWith]
   | ff =>
     apply finish_formula hc hi (builds_same hg h0)
-    intro ρ σ β; rw [hholds, value, keyEval_of_get _ _ β _ hc.1 (by simp [KNode.members])]; simp [hgn, KNode.evalWith]
+    intro ρ σ β φ; rw [hholds, value, keyEval_of_get _ _ β _ hc.1 (by simp [KNode.members])]; simp [hgn, KNode.evalWith]
   | not a =>
     apply finish_formula hc hi (builds_same hg (hg.neg_lt _ (hkey_lt a)))
-    intro ρ σ β; rw [hneg_ev, hholds]; conv => rhs; rw [value]
+    intro ρ σ β φ; rw [hneg_ev, hholds]; conv => rhs; rw [value]
     simp [hgn]
   | and xs =>
     apply finish_formula hc hi (flatten_builds hg true _ (by simp; intro a _; exact hkey_lt a))
-    intro ρ σ β; rw [hholds, value]; simp [hgn, comb, List.all_map, Function.comp_def, hkey_ev]
+    intro ρ σ β φ; rw [hholds, value]; simp [hgn, comb, List.all_map, Function.comp_def, hkey_ev]
   | or xs =>
     apply finish_formula hc hi (flatten_builds hg false _ (by simp; intro a _; exact hkey_lt a))
-    intro ρ σ β; rw [hholds, value]; simp [hgn, comb, List.any_map, Function.comp_def, hkey_ev]
+    intro ρ σ β φ; rw [hholds, value]; simp [hgn, comb, List.any_map, Function.comp_def, hkey_ev]
   | imp a b =>
     apply finish_formula hc hi (flatten_builds hg false _ (by
       simp; exact ⟨hg.neg_lt _ (hkey_lt a), hkey_lt b⟩))
-    intro ρ σ β; rw [hholds, value]; simp [hgn, comb, hkey_ev, hneg_ev]
+    intro ρ σ β φ; rw [hholds, value]; simp [hgn, comb, hkey_ev, hneg_ev]
   | iff a b =>
     apply finish_formula hc hi (andOfOrs_builds hg _ _ _ _
       ⟨hg.neg_lt _ (hkey_lt a), hkey_lt b, hkey_lt a, hg.neg_lt _ (hkey_lt b)⟩)
-    intro ρ σ β; rw [hholds, value]; simp only [hgn, hkey_ev, hneg_ev]
-    cases (if a < infos.size then value g ρ σ β a else (0, false)).2 <;>
-      cases (if b < infos.size then value g ρ σ β b else (0, false)).2 <;> rfl
+    intro ρ σ β φ; rw [hholds, value]; simp only [hgn, hkey_ev, hneg_ev]
+    cases (if a < infos.size then value g ρ σ β φ a else (0, false)).2 <;>
+      cases (if b < infos.size then value g ρ σ β φ b else (0, false)).2 <;> rfl
   | xor a b =>
     apply finish_formula hc hi (andOfOrs_builds hg _ _ _ _
       ⟨hkey_lt a, hkey_lt b, hg.neg_lt _ (hkey_lt a), hg.neg_lt _ (hkey_lt b)⟩)
-    intro ρ σ β; rw [hholds, value]; simp only [hgn, hkey_ev, hneg_ev]
-    cases (if a < infos.size then value g ρ σ β a else (0, false)).2 <;>
-      cases (if b < infos.size then value g ρ σ β b else (0, false)).2 <;> rfl
+    intro ρ σ β φ; rw [hholds, value]; simp only [hgn, hkey_ev, hneg_ev]
+    cases (if a < infos.size then value g ρ σ β φ a else (0, false)).2 <;>
+      cases (if b < infos.size then value g ρ σ β φ b else (0, false)).2 <;> rfl
   | ite c a b =>
     simp only [nodeInfo]
     split
@@ -456,31 +471,31 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
       obtain ⟨g', le, klt, dlt, hl, kev, dev⟩ := iteInfo_spec hg infos.size la lb
         ⟨hg.neg_lt _ (hkey_lt c), hkey_lt c, hkey_lt a, hkey_lt b⟩
       have hval := value_ite hgn
-      have hrep : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-          (termVar infos.size (la.isInt && lb.isInt)).Rep (av g ρ σ β) (value g ρ σ β infos.size).1 := by
-        intro ρ σ β
+      have hrep : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+          (termVar infos.size (la.isInt && lb.isInt)).Rep (av g ρ σ β φ) (value g ρ σ β φ infos.size).1 := by
+        intro ρ σ β φ
         apply rep_termVar
         intro hint
         simp only [Bool.and_eq_true] at hint
-        obtain ⟨za, hza⟩ := Frac.rep_int (ν := av g ρ σ β) (hlin a la hla ρ σ β) hint.1
-        obtain ⟨zb, hzb⟩ := Frac.rep_int (ν := av g ρ σ β) (hlin b lb hlb ρ σ β) hint.2
+        obtain ⟨za, hza⟩ := Frac.rep_int (ν := av g ρ σ β φ) (hlin a la hla ρ σ β φ) hint.1
+        obtain ⟨zb, hzb⟩ := Frac.rep_int (ν := av g ρ σ β φ) (hlin b lb hlb ρ σ β φ) hint.2
         rw [hval]
-        cases (if c < infos.size then value g ρ σ β c else (0, false)).2
+        cases (if c < infos.size then value g ρ σ β φ c else (0, false)).2
         · exact ⟨zb, hzb⟩
         · exact ⟨za, hza⟩
       refine ⟨g', le, (hi.mono le).push _ klt ?_ ?_ dlt ?_⟩
-      · intro ρ σ β
+      · intro ρ σ β φ
         rw [kev]; dsimp only
         rw [hneg_ev, hkey_ev, hkey_ev, hkey_ev, hholds, hval]
-        cases (if c < infos.size then value g ρ σ β c else (0, false)).2 <;> simp
-      · intro l hl' ρ σ β; rw [hl] at hl'; cases hl'; exact hrep ρ σ β
-      · intro ρ σ β
+        cases (if c < infos.size then value g ρ σ β φ c else (0, false)).2 <;> simp
+      · intro l hl' ρ σ β φ; rw [hl] at hl'; cases hl'; exact hrep ρ σ β φ
+      · intro ρ σ β φ
         rw [dev]; dsimp only
         rw [hneg_ev, hkey_ev, normEq_eval, normEq_eval]
-        have sa := (Frac.cmp_signs (hrep ρ σ β) (hlin a la hla ρ σ β)).2.2.1
-        have sb := (Frac.cmp_signs (hrep ρ σ β) (hlin b lb hlb ρ σ β)).2.2.1
-        have hv := hval ρ σ β
-        cases hcv : (if c < infos.size then value g ρ σ β c else (0, false)).2
+        have sa := (Frac.cmp_signs (hrep ρ σ β φ) (hlin a la hla ρ σ β φ)).2.2.1
+        have sb := (Frac.cmp_signs (hrep ρ σ β φ) (hlin b lb hlb ρ σ β φ)).2.2.1
+        have hv := hval ρ σ β φ
+        cases hcv : (if c < infos.size then value g ρ σ β φ c else (0, false)).2
         · rw [hcv] at hv; simp only [Bool.false_eq_true, ↓reduceIte] at hv
           rw [hv] at sb
           simp [sb.mpr rfl]
@@ -489,68 +504,68 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
           simp [sa.mpr rfl]
     · apply finish_formula hc hi (andOfOrs_builds hg _ _ _ _
         ⟨hg.neg_lt _ (hkey_lt c), hkey_lt a, hkey_lt c, hkey_lt b⟩)
-      intro ρ σ β; rw [hholds, value_ite hgn]; simp only [hkey_ev, hneg_ev]
-      cases (if c < infos.size then value g ρ σ β c else (0, false)).2 <;> simp
+      intro ρ σ β φ; rw [hholds, value_ite hgn]; simp only [hkey_ev, hneg_ev]
+      cases (if c < infos.size then value g ρ σ β φ c else (0, false)).2 <;> simp
   | le a b =>
     simp only [nodeInfo]
     split
     · rename_i la lb hla hlb
       apply finish_formula hc hi (intern_builds hg _ (by simp))
-      intro ρ σ β
+      intro ρ σ β φ
       rw [normLe_eval, hholds]
       conv => rhs; rw [value]
       simp only [hgn, decide_eq_decide]
-      exact (Frac.cmp_signs (hlin a la hla ρ σ β) (hlin b lb hlb ρ σ β)).1
+      exact (Frac.cmp_signs (hlin a la hla ρ σ β φ) (hlin b lb hlb ρ σ β φ)).1
     · apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
-      intro ρ σ β; simp [KNode.evalWith]
+      intro ρ σ β φ; simp [KNode.evalWith]
   | lt a b =>
     simp only [nodeInfo]
     split
     · rename_i la lb hla hlb
       apply finish_formula hc hi (intern_builds hg _ (by simp))
-      intro ρ σ β
+      intro ρ σ β φ
       rw [normLt_eval, hholds]
       conv => rhs; rw [value]
       simp only [hgn, decide_eq_decide]
-      exact (Frac.cmp_signs (hlin a la hla ρ σ β) (hlin b lb hlb ρ σ β)).2.1
+      exact (Frac.cmp_signs (hlin a la hla ρ σ β φ) (hlin b lb hlb ρ σ β φ)).2.1
     · apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
-      intro ρ σ β; simp [KNode.evalWith]
+      intro ρ σ β φ; simp [KNode.evalWith]
   | ge a b =>
     simp only [nodeInfo]
     split
     · rename_i la lb hla hlb
       apply finish_formula hc hi (intern_builds hg _ (by simp))
-      intro ρ σ β
+      intro ρ σ β φ
       rw [normLe_eval, hholds]
       conv => rhs; rw [value]
       simp only [hgn, decide_eq_decide, ge_iff_le]
-      exact (Frac.cmp_signs (hlin a la hla ρ σ β) (hlin b lb hlb ρ σ β)).2.2.2.1
+      exact (Frac.cmp_signs (hlin a la hla ρ σ β φ) (hlin b lb hlb ρ σ β φ)).2.2.2.1
     · apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
-      intro ρ σ β; simp [KNode.evalWith]
+      intro ρ σ β φ; simp [KNode.evalWith]
   | gt a b =>
     simp only [nodeInfo]
     split
     · rename_i la lb hla hlb
       apply finish_formula hc hi (intern_builds hg _ (by simp))
-      intro ρ σ β
+      intro ρ σ β φ
       rw [normLt_eval, hholds]
       conv => rhs; rw [value]
       simp only [hgn, decide_eq_decide, gt_iff_lt]
-      exact (Frac.cmp_signs (hlin a la hla ρ σ β) (hlin b lb hlb ρ σ β)).2.2.2.2
+      exact (Frac.cmp_signs (hlin a la hla ρ σ β φ) (hlin b lb hlb ρ σ β φ)).2.2.2.2
     · apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
-      intro ρ σ β; simp [KNode.evalWith]
+      intro ρ σ β φ; simp [KNode.evalWith]
   | eq a b =>
     simp only [nodeInfo]
     split
     · rename_i la lb hla hlb
       apply finish_formula hc hi (intern_builds hg _ (by simp))
-      intro ρ σ β
+      intro ρ σ β φ
       rw [normEq_eval, hholds]
       conv => rhs; rw [value]
       simp only [hgn, beq_true, decide_eq_decide]
-      exact (Frac.cmp_signs (hlin a la hla ρ σ β) (hlin b lb hlb ρ σ β)).2.2.1
+      exact (Frac.cmp_signs (hlin a la hla ρ σ β φ) (hlin b lb hlb ρ σ β φ)).2.2.1
     · apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
-      intro ρ σ β; simp [KNode.evalWith]
+      intro ρ σ β φ; simp [KNode.evalWith]
   | distinct xs =>
     simp only [nodeInfo]
     split
@@ -558,23 +573,23 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
       split
       · rename_i la lb hla hlb
         apply finish_formula hc hi (intern_builds hg _ (by simp))
-        intro ρ σ β
+        intro ρ σ β φ
         rw [normEq_eval, hholds]
         conv => rhs; rw [value]
         simp only [hgn, hab]
-        have s := (Frac.cmp_signs (hlin a la hla ρ σ β) (hlin b lb hlb ρ σ β)).2.2.1
+        have s := (Frac.cmp_signs (hlin a la hla ρ σ β φ) (hlin b lb hlb ρ σ β φ)).2.2.1
         simp [List.zipIdx]
-        generalize (if a < infos.size then value g ρ σ β a else (0, false)).fst = x at s
-        generalize (if b < infos.size then value g ρ σ β b else (0, false)).fst = y at s
+        generalize (if a < infos.size then value g ρ σ β φ a else (0, false)).fst = x at s
+        generalize (if b < infos.size then value g ρ σ β φ b else (0, false)).fst = y at s
         by_cases h : x = y
         · simp [h, s.mpr h]
-        · have h' : ¬ ((la.diff lb).eval (av g ρ σ β) = 0) := fun e => h (s.mp e)
+        · have h' : ¬ ((la.diff lb).eval (av g ρ σ β φ) = 0) := fun e => h (s.mp e)
           simp [h, h']
       · apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
-        intro ρ σ β; simp [KNode.evalWith]
+        intro ρ σ β φ; simp [KNode.evalWith]
     · split
       · apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
-        intro ρ σ β; simp [KNode.evalWith]
+        intro ρ σ β φ; simp [KNode.evalWith]
       · rename_i ls hls
         obtain ⟨g1, le1, lt1, ev1⟩ := internAll_builds hg
           (ls.zipIdx.flatMap fun (x, i) => (ls.drop (i + 1)).map fun y => normEq (x.diff y) false)
@@ -585,12 +600,12 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
             simp)
         have fb := flatten_builds g1 true _ lt1
         apply finish_formula hc hi ⟨fb.1, le1.trans fb.2.1, fb.2.2.1, fb.2.2.2⟩
-        intro ρ σ β
+        intro ρ σ β φ
         rw [hholds]
         conv => rhs; rw [value]
         simp only [hgn]
-        obtain ⟨hp, hm⟩ := mapM_rep _ _ _ (fun a l h => hlin a l h ρ σ β) _ ls hls
-        rw [← hm, ← distinct_pairs _ β (holds g ρ σ β) (fun _ => false) ls hp, ← ev1 _ β (holds g ρ σ β)]
+        obtain ⟨hp, hm⟩ := mapM_rep _ _ _ (fun a l h => hlin a l h ρ σ β φ) _ ls hls
+        rw [← hm, ← distinct_pairs _ β (holds g ρ σ β φ) (fun _ => false) ls hp, ← ev1 _ β (holds g ρ σ β φ)]
         simp [comb, List.all_map, Function.comp_def]
 
 end Z3Checker

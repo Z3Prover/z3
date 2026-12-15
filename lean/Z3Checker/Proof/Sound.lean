@@ -1,8 +1,9 @@
 /-
 Copyright (c) 2026 Microsoft Corporation. All rights reserved.
 
-Soundness of the checker: when `check` derives the empty clause, no integer and Boolean
-assignment satisfies all assertions of the certificate together with its obligations.
+Soundness of the checker: when `check` derives the empty clause, no assignment of the
+variables and interpretation of the function symbols satisfies all assertions of the
+certificate together with its obligations.
 -/
 import Z3Checker.Proof.Rup
 import Z3Checker.Proof.Implies
@@ -60,8 +61,8 @@ theorem infos_spec (g : Array Node) :
 /-- The key of a literal evaluates to the literal. -/
 theorem litKey_spec {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.Good)
     (hi : InfoOk g tab inf) {l : Int} {k : Nat} (h : litKey inf tab l = some k) :
-    k < tab.nodes.size ∧ ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-      keyEval tab.nodes (av g ρ σ β) β (holds g ρ σ β) k = litTrue (holds g ρ σ β) l := by
+    k < tab.nodes.size ∧ ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+      keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) k = litTrue (holds g ρ σ β φ) l := by
   unfold litKey at h
   simp only [Option.map_eq_some_iff] at h
   obtain ⟨info, hinfo, rfl⟩ := h
@@ -71,21 +72,21 @@ theorem litKey_spec {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.Go
   rw [hget] at hlt
   split
   · rename_i hl
-    refine ⟨hlt, fun ρ σ β => ?_⟩
-    have := hi.key_eval _ ha ρ σ β
+    refine ⟨hlt, fun ρ σ β φ => ?_⟩
+    have := hi.key_eval _ ha ρ σ β φ
     rw [hget] at this
     rw [this]; simp [litTrue, hl]
   · rename_i hl
-    refine ⟨hg.neg_lt _ hlt, fun ρ σ β => ?_⟩
-    have := hi.key_eval _ ha ρ σ β
+    refine ⟨hg.neg_lt _ hlt, fun ρ σ β φ => ?_⟩
+    have := hi.key_eval _ ha ρ σ β φ
     rw [hget] at this
     rw [hg.neg_eval _ β _ _ hlt, this]; simp [litTrue, hl]
 
 theorem mapM_litKey {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.Good)
     (hi : InfoOk g tab inf) :
     ∀ (lits : List Int) (ks : List Nat), lits.mapM (litKey inf tab) = some ks →
-      (∀ k ∈ ks, k < tab.nodes.size) ∧ ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
-        ks.any (keyEval tab.nodes (av g ρ σ β) β (holds g ρ σ β)) = lits.any (litTrue (holds g ρ σ β)) := by
+      (∀ k ∈ ks, k < tab.nodes.size) ∧ ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+        ks.any (keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ)) = lits.any (litTrue (holds g ρ σ β φ)) := by
   intro lits
   induction lits with
   | nil => intro ks h; simp at h; subst h; simp
@@ -102,18 +103,18 @@ theorem mapM_litKey {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.Go
         subst h
         obtain ⟨klt, kev⟩ := litKey_spec hg hi hl
         obtain ⟨klt', kev'⟩ := ih ks' hls
-        refine ⟨fun x hx => ?_, fun ρ σ β => ?_⟩
+        refine ⟨fun x hx => ?_, fun ρ σ β φ => ?_⟩
         · simp at hx; rcases hx with rfl | hx
           · exact klt
           · exact klt' x hx
-        · simp only [List.any_cons, kev ρ σ β, kev' ρ σ β]
+        · simp only [List.any_cons, kev ρ σ β φ, kev' ρ σ β φ]
 
 /-- The premises of a lemma hold when its clause is false. -/
 theorem premisesOf_holds {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.Good)
-    (hi : InfoOk g tab inf) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) :
+    (hi : InfoOk g tab inf) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
     ∀ (lits : List Int) (ps : List KNode),
       lits.mapM (fun l => (litKey inf tab l).bind fun k => tab.nodes[tab.negOf k]?) = some ps →
-      lits.any (litTrue (holds g ρ σ β)) = false → ∀ p ∈ ps, p.holds (av g ρ σ β) β (holds g ρ σ β) := by
+      lits.any (litTrue (holds g ρ σ β φ)) = false → ∀ p ∈ ps, p.holds (av g ρ σ β φ) β (holds g ρ σ β φ) := by
   intro lits
   induction lits with
   | nil => intro ps h _; simp at h; subst h; simp
@@ -136,11 +137,11 @@ theorem premisesOf_holds {g : Array Node} {inf : Array Info} {tab : Tab} (hg : t
           simp at hq
           rcases hq with rfl | hq
           · obtain ⟨klt, kev⟩ := litKey_spec hg hi hl
-            refine ⟨fun c => if c < tab.negOf k then keyEval tab.nodes (av g ρ σ β) β (holds g ρ σ β) c else false, ?_⟩
-            have hu := keyEval_unfold tab.nodes (av g ρ σ β) β (holds g ρ σ β) (tab.negOf k)
+            refine ⟨fun c => if c < tab.negOf k then keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) c else false, ?_⟩
+            have hu := keyEval_unfold tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) (tab.negOf k)
             rw [hp] at hu
             simp only at hu
-            rw [← hu, hg.neg_eval _ β _ _ klt, kev ρ σ β, hf.1]
+            rw [← hu, hg.neg_eval _ β _ _ klt, kev ρ σ β φ, hf.1]
             rfl
           · exact ih ps' hls hf.2 q hq
 
@@ -168,11 +169,11 @@ theorem target_sound (tab : Tab) (ν : IVal) (β nv : Nat → Bool) (ks : List N
 /-- A checked step other than an obligation holds in every model of the assertions where the
 database's clauses hold. -/
 theorem stepOk_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
-    (hi : InfoOk c.nodes tab inf) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool)
-    (hA : ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β a = true)
-    {db : Array (Option (Array Int))} (hdb : DbHolds (holds c.nodes ρ σ β) db)
+    (hi : InfoOk c.nodes tab inf) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs)
+    (hA : ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β φ a = true)
+    {db : Array (Option (Array Int))} (hdb : DbHolds (holds c.nodes ρ σ β φ) db)
     (s : Step) (hs : stepOk c inf tab db s = true) (hno : ∀ i lits, s ≠ .obligation i lits) :
-    s.lits.toList.any (litTrue (holds c.nodes ρ σ β)) = true := by
+    s.lits.toList.any (litTrue (holds c.nodes ρ σ β φ)) = true := by
   cases s with
   | assume id i lits =>
     simp only [stepOk, clauseKeys] at hs
@@ -182,12 +183,12 @@ theorem stepOk_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
       obtain ⟨ai, hai, hinf⟩ := ha
       have hlt : ai < inf.size := (Array.getElem?_eq_some_iff.mp hinf).1
       have hget : inf[ai] = a := (Array.getElem?_eq_some_iff.mp hinf).2
-      have hkey := hi.key_eval ai hlt ρ σ β
+      have hkey := hi.key_eval ai hlt ρ σ β φ
       rw [hget] at hkey
-      have hhold : holds c.nodes ρ σ β ai = true := hA ai (by
+      have hhold : holds c.nodes ρ σ β φ ai = true := hA ai (by
         simp only [Array.mem_toList_iff]; exact Array.mem_of_getElem? hai)
-      have := target_sound tab _ β _ ks (implies_sound hg hs _ β (holds c.nodes ρ σ β) (by rw [hkey, hhold]))
-      rw [(mapM_litKey hg hi lits.toList ks hks).2 ρ σ β] at this
+      have := target_sound tab _ β _ ks (implies_sound hg hs _ β (holds c.nodes ρ σ β φ) (by rw [hkey, hhold]))
+      rw [(mapM_litKey hg hi lits.toList ks hks).2 ρ σ β φ] at this
       exact this
     · simp at hs
   | defn id n lits =>
@@ -196,10 +197,10 @@ theorem stepOk_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
     · rename_i a ks hinf hks
       have hlt : n < inf.size := (Array.getElem?_eq_some_iff.mp hinf).1
       have hget : inf[n] = a := (Array.getElem?_eq_some_iff.mp hinf).2
-      have hdef := hi.defn_eval n hlt ρ σ β
+      have hdef := hi.defn_eval n hlt ρ σ β φ
       rw [hget] at hdef
-      have := target_sound tab _ β _ ks (implies_sound hg hs _ β (holds c.nodes ρ σ β) hdef)
-      rw [(mapM_litKey hg hi lits.toList ks hks).2 ρ σ β] at this
+      have := target_sound tab _ β _ ks (implies_sound hg hs _ β (holds c.nodes ρ σ β φ) hdef)
+      rw [(mapM_litKey hg hi lits.toList ks hks).2 ρ σ β φ] at this
       exact this
     · simp at hs
   | taut id lits =>
@@ -207,23 +208,23 @@ theorem stepOk_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
     split at hs
     · rename_i ks hks
       obtain ⟨hlt, hev⟩ := mapM_litKey hg hi lits.toList ks hks
-      have := valid_sound hg (av c.nodes ρ σ β) β (holds c.nodes ρ σ β) _ ks hlt hs
-      rw [hev ρ σ β] at this; exact this
+      have := valid_sound hg (av c.nodes ρ σ β φ) β (holds c.nodes ρ σ β φ) _ ks hlt hs
+      rw [hev ρ σ β φ] at this; exact this
     · simp at hs
   | farkas id lits cs =>
     simp only [stepOk, premisesOf] at hs
     split at hs
     · rename_i ps hps
-      cases hf : lits.toList.any (litTrue (holds c.nodes ρ σ β))
-      · exact (farkasOk_sound _ β _ ps cs hs (premisesOf_holds hg hi ρ σ β _ ps hps hf)).elim
+      cases hf : lits.toList.any (litTrue (holds c.nodes ρ σ β φ))
+      · exact (farkasOk_sound _ β _ ps cs hs (premisesOf_holds hg hi ρ σ β φ _ ps hps hf)).elim
       · exact hf
     · simp at hs
   | split id lits b a =>
     simp only [stepOk, premisesOf] at hs
     split at hs
     · rename_i ps hps
-      cases hf : lits.toList.any (litTrue (holds c.nodes ρ σ β))
-      · exact (splitOk_sound (av c.nodes ρ σ β) β _ ps b a hs (premisesOf_holds hg hi ρ σ β _ ps hps hf)).elim
+      cases hf : lits.toList.any (litTrue (holds c.nodes ρ σ β φ))
+      · exact (splitOk_sound (av c.nodes ρ σ β φ) β _ ps b a hs (premisesOf_holds hg hi ρ σ β φ _ ps hps hf)).elim
       · exact hf
     · simp at hs
   | rup id lits hints =>
@@ -264,12 +265,12 @@ theorem checkGo_obligations (c : Cert) (inf : Array Info) (tab : Tab) :
       · exact ih _ _ o ho
 
 theorem checkGo_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
-    (hi : InfoOk c.nodes tab inf) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool)
-    (hA : ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β a = true) :
+    (hi : InfoOk c.nodes tab inf) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs)
+    (hA : ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β φ a = true) :
     ∀ (ss : List Step) (db : Array (Option (Array Int))) (r : Result),
-      DbHolds (holds c.nodes ρ σ β) db → r.empty = false →
+      DbHolds (holds c.nodes ρ σ β φ) db → r.empty = false →
       (∀ o ∈ (checkGo c inf tab ss db r).obligations.toList,
-        o.toList.any (litTrue (holds c.nodes ρ σ β)) = true) →
+        o.toList.any (litTrue (holds c.nodes ρ σ β φ)) = true) →
       (checkGo c inf tab ss db r).empty = false := by
   intro ss
   induction ss with
@@ -282,7 +283,7 @@ theorem checkGo_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
     · simp only [hid, Bool.false_eq_true, ↓reduceIte] at hO ⊢
       by_cases hok : stepOk c inf tab db s = true
       · simp only [hok, ↓reduceIte] at hO ⊢
-        have hsl : s.lits.toList.any (litTrue (holds c.nodes ρ σ β)) = true := by
+        have hsl : s.lits.toList.any (litTrue (holds c.nodes ρ σ β φ)) = true := by
           by_cases hob : ∃ i lits, s = .obligation i lits
           · obtain ⟨i, lits, rfl⟩ := hob
             apply hO
@@ -291,7 +292,7 @@ theorem checkGo_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
             · simp only [hemp, ↓reduceIte]; simp
             · simp only [hemp, Bool.false_eq_true, ↓reduceIte]
               exact checkGo_obligations c inf tab ss _ _ lits (by simp)
-          · exact stepOk_sound hg hi ρ σ β hA hdb s hok (fun i lits h => hob ⟨i, lits, h⟩)
+          · exact stepOk_sound hg hi ρ σ β φ hA hdb s hok (fun i lits h => hob ⟨i, lits, h⟩)
         by_cases hemp : s.lits.isEmpty = true
         · have : s.lits.toList = [] := by simpa using hemp
           rw [this] at hsl; simp at hsl
@@ -301,17 +302,17 @@ theorem checkGo_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
         exact ih _ _ (hdb.push (fun c' hc' => by simp at hc')) (by simpa using he) hO
 
 /-- **Soundness.** If the checker derives the empty clause, then no assignment of integers,
-rationals and truth values to the certificate's variables satisfies all of its assertions together with the
-obligations the checker reports. -/
-theorem check_sound (c : Cert) (h : (check c).empty = true) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool)
-    (hA : ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β a = true)
-    (hO : ∀ o ∈ (check c).obligations.toList, clauseHolds c.nodes ρ σ β o = true) : False := by
+rationals and truth values to the certificate's variables and interpretation `φ` of its function
+symbols satisfies all of its assertions together with the obligations the checker reports. -/
+theorem check_sound (c : Cert) (h : (check c).empty = true) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs)
+    (hA : ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β φ a = true)
+    (hO : ∀ o ∈ (check c).obligations.toList, clauseHolds c.nodes ρ σ β φ o = true) : False := by
   obtain ⟨hg, _, hi⟩ := infos_spec c.nodes
-  have hO' : ∀ o ∈ (check c).obligations.toList, o.toList.any (litTrue (holds c.nodes ρ σ β)) = true := by
+  have hO' : ∀ o ∈ (check c).obligations.toList, o.toList.any (litTrue (holds c.nodes ρ σ β φ)) = true := by
     intro o ho
     have := hO o ho
     simpa [clauseHolds, litHolds, litTrue, Array.any_eq] using this
-  have := checkGo_sound hg hi ρ σ β hA c.steps.toList #[]
+  have := checkGo_sound hg hi ρ σ β φ hA c.steps.toList #[]
     { empty := false, checked := 0, failed := 0, obligations := #[] }
     (fun i c' hc' => by simp at hc') rfl hO'
   simp only [check] at h
@@ -320,8 +321,8 @@ theorem check_sound (c : Cert) (h : (check c).empty = true) (ρ : Nat → Int) (
 
 /-- Without obligations, the assertions are unsatisfiable. -/
 theorem check_unsat (c : Cert) (h : (check c).empty = true) (hO : (check c).obligations = #[]) :
-    ¬ ∃ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool), ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β a = true := by
-  rintro ⟨ρ, σ, β, hA⟩
-  exact check_sound c h ρ σ β hA (by simp [hO])
+    ¬ ∃ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs), ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β φ a = true := by
+  rintro ⟨ρ, σ, β, φ, hA⟩
+  exact check_sound c h ρ σ β φ hA (by simp [hO])
 
 end Z3Checker

@@ -70,6 +70,26 @@ class TestLeanArena(unittest.TestCase):
         self.assertEqual(status, "ACCEPT", "%s / %s on %s: %s; unit tests (fixture, outcome, detail, mutant): %s"
                          % (key, kind, route, status, failed))
 
+    # Uninterpreted function applications in the verified checker. A step whose literals mention
+    # (f x) needs nothing about f when the application is an opaque term: an input clause follows
+    # from its assertion, unit propagation is propositional, and a Farkas or implied-equality
+    # lemma is linear arithmetic over the terms (f x), (f y). z3cert.py stops on such a step with
+    # "unsupported operator: f", so z3check never sees it. (The congruence lemmas themselves,
+    # `log euf / with applications`, need a rule of their own and are not pinned here.)
+
+    def test_verified_checker_takes_input_clauses_with_applications(self):
+        self.check_class("log assume", "Int, unit, with applications", "verified")
+
+    def test_verified_checker_takes_unit_propagation_with_applications(self):
+        self.check_class("log rup", "Int, unit, with applications", "verified")
+
+    def test_verified_checker_takes_farkas_lemmas_with_applications(self):
+        self.check_class("log farkas", "Int, binary, with applications", "verified")
+        self.check_class("log farkas", "Real, binary, with applications", "verified")
+
+    def test_verified_checker_takes_implied_equalities_with_applications(self):
+        self.check_class("log implied-eq", "Int, binary, with applications", "verified")
+
 
 def _add_row_tests():
     for row in lean_arena.ROWS:

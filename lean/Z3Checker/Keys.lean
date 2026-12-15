@@ -156,6 +156,8 @@ def nodeInfo (infos : Array Info) (n : Nat) (node : Node) (tab : Tab) : Info × 
   match node with
   | .iv => arith (some (termVar n true))
   | .rv => arith (some (termVar n false))
+  -- an application is a variable of its own: nothing here relates it to its arguments
+  | .app _ isInt _ => arith (some (termVar n isInt))
   | .num k => arith (some (Frac.num k))
   | .add xs => arith ((lins xs).map (·.foldl Frac.add (Frac.num 0)))
   | .sub xs => arith ((lins xs).bind fun ls => match ls with

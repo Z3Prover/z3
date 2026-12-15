@@ -28,9 +28,13 @@ and writes one line-based text certificate:
 
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
-NODE KINDS: iv NAME, rv NAME, bv NAME, k Q, + A.., - A.., ~ A, * Q A, T, F, ! A, & A.., | A..,
-=> A B, <=> A B, xor A B, ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A..
-(iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q).
+NODE KINDS: iv NAME, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q, + A.., - A.., ~ A,
+* Q A, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B, ite C A B, <= A B, < A B, >= A B, > A B,
+= A B, distinct A..
+(iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
+application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
+the function's name after ` ; ` for the reader. The checker gives an application a value that
+depends on F and on the values of A.. only; one number F is one name and signature.)
 """
 import argparse
 import math
@@ -48,6 +52,7 @@ class Graph:
 
     def __init__(self):
         self.nodes, self.index, self.sorts = [], {}, []
+        self.functions, self.function_index = [], {}
 
     def node(self, kind, args, sort):
         key = (kind, tuple(args))
@@ -58,6 +63,23 @@ class Graph:
         self.sorts.append(sort)
         self.index[key] = len(self.nodes) - 1
         return len(self.nodes) - 1
+
+    def application(self, name, params, sort, args):
+        """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
+        of the function (one per name and signature), then args. It stays an application in the
+        certificate, so that the checker's theorem is about the function."""
+        if sort not in ("Int", "Real"):
+            raise ValueError("unsupported sort of the function %s: %s" % (name, sort))
+        for param in params:
+            if not isinstance(param, str) or param not in VAR_KIND:
+                raise ValueError("unsupported sort of an argument of %s: %s" % (name, param))
+        if len(args) != len(params):
+            raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
+        signature = (name, tuple(params), sort)
+        if signature not in self.function_index:
+            self.function_index[signature] = len(self.functions)
+            self.functions.append(name)
+        return self.node("fi" if sort == "Int" else "fr", [self.function_index[signature]] + list(args), sort)
 
 
 _Z3_KINDS = {
@@ -90,6 +112,10 @@ def from_z3(graph, expr, memo):
             if not (z3.is_bool(e) or z3.is_int(e) or z3.is_real(e)):
                 raise ValueError("unsupported sort: %s" % e.sort())
             memo[key] = graph.node(VAR_KIND[sort], [e.decl().name()], sort)
+        elif e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
+            decl = e.decl()
+            memo[key] = graph.application(decl.name(), [str(decl.domain(i)) for i in range(decl.arity())],
+                                          str(decl.range()), [memo[c.get_id()] for c in children])
         elif e.decl().kind() == z3.Z3_OP_MUL:
             args = [memo[c.get_id()] for c in children]
             memo[key] = mul_node(graph, args, sort)
@@ -181,10 +207,12 @@ _LOG_KINDS = {"not": "!", "and": "&", "or": "|", "=>": "=>", "xor": "xor", "ite"
 
 class Log:
     def __init__(self, graph, text):
-        self.graph, self.names, self.sorts, self.proofs = graph, {}, {}, {}
+        self.graph, self.names, self.sorts, self.proofs, self.functions = graph, {}, {}, {}, {}
         self.commands = sexpressions(text)
 
-    def term(self, s):
+    def term(self, s, declared=None):
+        """Node of the log term s; declared is the sort the log gives it, when it is the body of a
+        define-const."""
         g = self.graph
         if isinstance(s, str):
             if s in self.names:
@@ -197,6 +225,9 @@ class Log:
                 return g.node("T" if s == "true" else "F", [], "Bool")
             raise ValueError("unknown symbol in the log: %s" % s)
         head, args = s[0], [self.term(a) for a in s[1:]]
+        signature = self.signature(head, s[1:], args, declared)
+        if signature is not None:
+            return g.application(head, *signature, args)
         sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
         if head == "-" and len(args) == 1:
             value = numeral_of(g, args[0])
@@ -216,6 +247,36 @@ class Log:
             return g.node(kind, args, sort if kind == "+" else ("Bool" if kind != "ite" else g.sorts[args[1]]))
         raise ValueError("unsupported log operator: %s" % head)
 
+    def signature(self, name, terms, args, sort):
+        """The declared (parameter sorts, sort) of the function `name` applied to the log terms
+        `terms` (nodes args), or None when no function of that name takes that many arguments.
+        Overloads of one name with one arity are told apart by the sorts of the arguments, then
+        by the sort the log declares for the application (None: not known)."""
+        found = [f for f in self.functions.get(name, ()) if len(f[0]) == len(args)]
+        if len(found) > 1:
+            sorts = tuple(self.sort(t, a) for t, a in zip(terms, args))
+            found = [f for f in found if f[0] == sorts and sort in (None, f[1])]
+            if len(found) != 1:
+                raise ValueError("ambiguous application of the overloaded function %s in the log" % name)
+        return found[0] if found else None
+
+    def sort(self, s, node):
+        """The sort of the log term s, whose node is `node`. A name has the sort the log declared
+        it with and a numeral the sort of its spelling: the graph has one node for 1 and 1.0, with
+        the sort of whichever came first."""
+        if isinstance(s, str):
+            if s in self.sorts:
+                return self.sorts[s]
+            if s.lstrip("-").isdigit():
+                return "Int"
+            if s.lstrip("-").replace(".", "", 1).isdigit():
+                return "Real"
+        elif s[0] == "/":
+            return "Real"
+        elif s[0] in ("-", "+", "*"):
+            return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
+        return self.graph.sorts[node]
+
     def literal(self, s):
         if isinstance(s, list) and s[0] == "not":
             return -self.literal(s[1])
@@ -230,16 +291,19 @@ class Log:
                 if sort == "Proof":
                     continue
                 if params:
-                    raise ValueError("uninterpreted function in the log: %s" % name)
+                    overloads = self.functions.setdefault(name, [])
+                    if (tuple(params), sort) not in overloads:
+                        overloads.append((tuple(params), sort))
+                    continue
                 if sort not in VAR_KIND:
                     raise ValueError("unsupported sort in the log: %s" % sort)
-                self.names[name] = self.graph.node(VAR_KIND[sort], [name], sort)
+                self.names[name], self.sorts[name] = self.graph.node(VAR_KIND[sort], [name], sort), sort
             elif head == "define-const":
                 name, sort, body = c[1], c[2], c[3]
                 if sort == "Proof":
                     self.proofs[name] = body
                 else:
-                    self.names[name] = self.term(body)
+                    self.names[name], self.sorts[name] = self.term(body, sort), sort
             elif head in ("assume", "infer", "del"):
                 parts, hint, deps = list(c[1:]), None, None
                 while parts and isinstance(parts[-1], str) and (parts[-1] in self.proofs or parts[-1] == "rup"):
@@ -330,8 +394,7 @@ class Normalizer:
                         except ValueError:
                             continue
                         self._lit_of.setdefault(key, ((m + 1) if positive else -(m + 1), i))
-                if kind not in ("iv", "rv", "bv", "k"):
-                    stack.extend(args[1:] if kind == "*" else args)
+                stack.extend(refcheck.children(kind, args))
             root = self.k.key(a, True)
             kn = self.k.kn
             for member in (kn[root][1] if kn[root][0] == "and" else (root,)):
@@ -1008,7 +1071,10 @@ def certificate(source, log_text):
     done = norm.run()
     lines = ["z3cert 1"]
     for i, (kind, args) in enumerate(graph.nodes):
-        lines.append("n %d %s %s" % (i, kind, " ".join(map(str, args))) if args else "n %d %s" % (i, kind))
+        line = "n %d %s %s" % (i, kind, " ".join(map(str, args))) if args else "n %d %s" % (i, kind)
+        if kind in refcheck.APPLICATIONS:
+            line += " ; " + " ".join(graph.functions[args[0]].split())
+        lines.append(line)
     lines.extend("A %d" % a for a in assertions)
     lines.extend(norm.out)
     stats = {}

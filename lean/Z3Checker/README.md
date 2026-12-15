@@ -2,7 +2,8 @@
 
 `Z3Checker.check : Cert → Result` checks a certificate of unsatisfiability, and
 `Z3Checker.check_sound` (in `Proof/Sound.lean`) proves it sound: if `check c` derives the
-empty clause, no assignment of integers, rationals (for Real variables) and truth values
+empty clause, no assignment of integers, rationals (for Real variables) and truth values, and
+no interpretation of the uninterpreted function symbols,
 satisfies the certificate's assertions together with the obligations it reports. `check_unsat` states the case without
 obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 
@@ -35,8 +36,13 @@ D=lean/checker/demo
 
 `P` can be any unsatisfiable problem over Booleans, integer difference logic (QF_IDL) or
 linear real arithmetic (QF_LRA), for example the `boolean_*.smt2` and `lra_*.smt2` files in
-z3test `regressions/proofs/lean`. Other theories are not supported yet: `z3cert.py` stops with
-`unsupported operator`.
+z3test `regressions/proofs/lean`. Applications of uninterpreted functions with Int, Real and
+Bool arguments and an Int or Real value may occur in the terms: an application is a node of the
+graph, valued by an interpretation of its function symbol at the values of its arguments
+(`Funs` in `Basic.lean`), and a term of its own in the linear forms. There is no congruence rule
+yet, so a refutation that needs `x = y → f x = f y` (a `euf` lemma in the log) is not justified
+and the certificate is rejected. Other theories are not supported yet: `z3cert.py` stops with
+`unsupported operator` or `unsupported sort`.
 Each run writes `ex.*` into `D`, overwriting the
 previous one.
 
@@ -84,6 +90,16 @@ operations, hashing).
 The assertions are the certificate's graph. That this graph is the SMT-LIB input is not
 proved: the normalizer builds it from Z3's parse of the input.
 
-Real variables range over the rationals. For linear arithmetic this loses nothing: a set of
-linear constraints with rational coefficients that has a real solution has a rational one, so
-the assertions are unsatisfiable over the reals as well.
+Real variables and Real-valued functions range over the rationals. For linear arithmetic
+this loses nothing: a set of linear constraints with rational coefficients that has a real
+solution has a rational one, so the assertions are unsatisfiable over the reals as well. With
+functions the same holds: keep from a real model the truth values of the Boolean terms and the
+values of the Int-sorted terms (applications included), and which Real-sorted terms are equal.
+What remains are linear constraints with rational coefficients on the Real-sorted variables and
+applications, the equalities and disequalities between arguments among them, and a rational
+solution of all of them gives the functions consistent rational values on the finitely many
+arguments that occur. (This argument is not formalized.)
+
+An application's function is a number in the certificate; the name after ` ; ` on its node line
+is for the reader and is not parsed. That one number stands for one function of the input is,
+like the rest of the graph, the normalizer's work.

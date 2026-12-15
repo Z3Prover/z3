@@ -9,7 +9,8 @@ It is the specification the Lean code follows step for step, and the oracle its 
 against; it is not part of the trusted base. usage: refcheck.py CERTIFICATE
 
 Literal keys. Every literal (a node and a polarity) has a canonical key with the same truth
-value under every assignment of the Int, Real and Bool variables:
+value under every assignment of the Int, Real and Bool variables and every interpretation of
+the uninterpreted functions:
     ("le", LIN)        LIN <= 0, LIN = (((var, coef), ...), const) with integer coefficients
     ("lt", LIN)        LIN < 0, only for a LIN that is not integer-valued
     ("eq", LIN, POS)   LIN = 0 (POS) or LIN != 0, first coefficient positive
@@ -19,7 +20,8 @@ value under every assignment of the Int, Real and Bool variables:
 The variable of integer node n is 2n, of real node n 2n + 1, so a LIN whose variables are all
 even is integer-valued; its strict inequalities are tightened (t < 0 is t + 1 <= 0). A term's
 linear form is a pair (LIN, DEN): the value LIN / DEN, with DEN a positive integer; comparisons
-clear the denominators.
+clear the denominators. An application of an uninterpreted function (node kinds fi, fr) is a
+variable too, of its own node: nothing here relates it to its arguments.
 """
 import math
 import sys
@@ -104,6 +106,17 @@ def norm_eq(t, positive):
     return ("eq", lin_reduce(t), positive)
 
 
+# Applications of uninterpreted functions, Int- and Real-valued: a function number, then nodes.
+APPLICATIONS = ("fi", "fr")
+
+
+def children(kind, args):
+    """The child nodes among a node's arguments: not a name, a numeral or a function number."""
+    if kind in ("iv", "rv", "bv", "k"):
+        return ()
+    return args[1:] if kind == "*" or kind in APPLICATIONS else args
+
+
 # Nested and/or keys with at most this many members are spliced into their parent (Lean:
 # Z3Checker.spliceMax).
 SPLICE_MAX = 256
@@ -176,8 +189,8 @@ class Keys:
             key = lambda a: self.pos[a] if a < n else I(("const", False))
             neg = lambda a: self.kneg[key(a)]
             L, K, D = None, None, None
-            if kind in ("iv", "rv"):
-                L, K = ((((2 * n + (kind == "rv"), 1),), 0), 1), I(("atom", n, True))
+            if kind in ("iv", "rv", "fi", "fr"):
+                L, K = ((((2 * n + (kind in ("rv", "fr")), 1),), 0), 1), I(("atom", n, True))
             elif kind == "k":
                 q = Fraction(args[0])
                 L, K = (((), q.numerator), q.denominator), I(("atom", n, True))
@@ -332,7 +345,7 @@ class Keys:
         return all(self.valid([m] + rest, fuel - 1) for m in self.kn[best][1])
 
     def leaves(self, n):
-        """The variable nodes under node n (for indexing assertions)."""
+        """The variable and application nodes under node n (for indexing assertions)."""
         out, stack, seen = set(), [n], set()
         while stack:
             m = stack.pop()
@@ -340,10 +353,9 @@ class Keys:
                 continue
             seen.add(m)
             kind, args = self.nodes[m]
-            if kind in ("iv", "rv", "bv"):
+            if kind in ("iv", "rv", "bv") or kind in APPLICATIONS:
                 out.add(m)
-            elif kind not in ("k",):
-                stack.extend(args[1:] if kind == "*" else args)
+            stack.extend(children(kind, args))
         return out
 
 
@@ -384,6 +396,8 @@ def check(text):
         if head == "n":
             parts = rest.split()
             i, kind = int(parts[0]), parts[1]
+            if kind in APPLICATIONS:  # the function's name follows ` ; `; a variable's name is free text
+                parts = rest.split(" ; ")[0].split()
             if i != len(nodes):
                 raise ValueError("nodes out of order")
             if kind in ("iv", "rv", "bv"):

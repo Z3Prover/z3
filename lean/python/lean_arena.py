@@ -129,16 +129,17 @@ CHECKER_DIR = ROOT / "lean" / "checker"
 Z3CHECK = ROOT / "lean" / ".lake" / "build" / "bin" / "z3check"
 
 
-def build_z3check():
+def build_z3check(target="z3check"):
     """Build the verified checker from the checkout's Lean sources (incremental: under a second
-    when it is up to date), so that no stale or missing binary is ever measured."""
+    when it is up to date), so that no stale or missing binary is ever measured. With the target
+    `Z3Checker.Proof`, build its soundness proof, which the executable does not need."""
     lean_dir = ROOT / "lean"
     toolchain = (lean_dir / "lean-toolchain").read_text(encoding="utf-8").strip()
     elan = shutil.which("elan") or str(Path.home() / ".elan" / "bin" / "elan")
-    result = subprocess.run([elan, "run", toolchain, "lake", "build", "z3check"], cwd=lean_dir,
+    result = subprocess.run([elan, "run", toolchain, "lake", "build", target], cwd=lean_dir,
                             capture_output=True, text=True, start_new_session=True)
     if result.returncode != 0 or not Z3CHECK.exists():
-        raise RuntimeError("lake build z3check failed:\n" + (result.stdout + result.stderr)[-3000:])
+        raise RuntimeError("lake build %s failed:\n" % target + (result.stdout + result.stderr)[-3000:])
 
 # (group, [(row key, Z3 proof rule kind, th-lemma hint or None, description)]); the rows of the
 # clause-log group are kinds of entries of the sat.smt clause log, which both routes read.
@@ -1446,8 +1447,8 @@ def section(data, rounds):
     lines += ["| not applicable | 0 | %d |" % sum(row.get("verified", "N/A") == "N/A" for row in rows),
               "", "Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. "
               "**PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the "
-              "route does not handle the formulas or the rule yet (for example quantifiers, or uninterpreted "
-              "functions in the verified checker). **NO FIXTURE**: no fixture makes Z3 use the rule yet. "
+              "route does not handle the formulas or the rule yet (for example quantifiers, or integer "
+              "division in the verified checker). **NO FIXTURE**: no fixture makes Z3 use the rule yet. "
               "**UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not "
               "apply to the rules of the legacy proof object.", ""]
     for position, row in enumerate(rows):

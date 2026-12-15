@@ -84,7 +84,7 @@ is accepted.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-14 22:32 UTC on revision `8cef24df6` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-15 01:37 UTC on revision `6acb9c759` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -92,15 +92,15 @@ Each rule is split into classes by the shape of the steps Z3 writes: a rewrite b
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 24 | 2 |
-| PARTIAL | 7 | 5 |
+| ACCEPT | 24 | 4 |
+| PARTIAL | 7 | 3 |
 | FAIL | 0 | 0 |
 | UNSUPPORTED | 11 | 2 |
 | NO FIXTURE | 13 | 2 |
 | UNSOUND | 0 | 0 |
 | not applicable | 0 | 44 |
 
-Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or uninterpreted functions in the verified checker). **NO FIXTURE**: no fixture makes Z3 use the rule yet. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
+Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or integer division in the verified checker). **NO FIXTURE**: no fixture makes Z3 use the rule yet. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
 
 ### Assertions and lemmas
 
@@ -338,11 +338,11 @@ Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejec
 
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Fixtures |
 |---|---|---:|---|---|---|---|---|
-| `log assume` | an input clause, implied by an assertion | 6/8 | PARTIAL | PARTIAL | 12/14 (mutants rejected 12/12) | 10/14 (mutants rejected 12/12) | bounds, chain, clauses, congruence, denied-or, distributivity, equivalence, ite-formula, real-bounds, real-disjunction, uf-reals |
-| `log rup` | a clause that follows by unit propagation from earlier clauses | 5/5 | ACCEPT | PARTIAL | 10/10 (mutants rejected 10/10) | 8/10 (mutants rejected 10/10) | chain, clauses, congruence, denied-or, int-distinct, ite-term, opposite-bounds, real-ite |
-| `log farkas` | a linear arithmetic lemma with Farkas coefficients | 9/9 | ACCEPT | PARTIAL | 16/16 (mutants rejected 16/16) | 12/16 (mutants rejected 16/16) | clauses, division, doubled, equivalence, int-distinct, ite-formula, ite-term, opposite-bounds, real-bounds, real-disjunction, real-ite, reals, uf-reals |
+| `log assume` | an input clause, implied by an assertion | 6/8 | PARTIAL | PARTIAL | 12/14 (mutants rejected 12/12) | 12/14 (mutants rejected 12/12) | bounds, chain, clauses, congruence, denied-or, distributivity, equivalence, ite-formula, real-bounds, real-disjunction, uf-reals |
+| `log rup` | a clause that follows by unit propagation from earlier clauses | 5/5 | ACCEPT | ACCEPT | 10/10 (mutants rejected 10/10) | 10/10 (mutants rejected 10/10) | chain, clauses, congruence, denied-or, int-distinct, ite-term, opposite-bounds, real-ite |
+| `log farkas` | a linear arithmetic lemma with Farkas coefficients | 9/9 | ACCEPT | PARTIAL | 16/16 (mutants rejected 16/16) | 15/16 (mutants rejected 16/16) | clauses, division, doubled, equivalence, int-distinct, ite-formula, ite-term, opposite-bounds, real-bounds, real-disjunction, real-ite, reals, uf-reals |
 | `log bound` | a bound implied by other bounds | 2/2 | ACCEPT | ACCEPT | 2/2 (mutants rejected 2/2) | 2/2 (mutants rejected 2/2) | doubled, int-distinct |
-| `log implied-eq` | an equality implied by arithmetic | 2/2 | ACCEPT | PARTIAL | 4/4 (mutants rejected 4/4) | 2/4 (mutants rejected 4/4) | doubled, opposite-bounds |
+| `log implied-eq` | an equality implied by arithmetic | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | doubled, opposite-bounds |
 | `log cut` | an integer cut | - | NO FIXTURE | NO FIXTURE | - | - | - |
 | `log arith` | an arithmetic lemma without a named hint | 1/1 | ACCEPT | UNSUPPORTED | 2/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | division |
 | `log euf` | an equality (congruence) lemma | 2/2 | ACCEPT | PARTIAL | 4/4 (mutants rejected 4/4) | 1/4 (mutants rejected 4/4) | binary-congruence, congruence, division, ite-term |
@@ -359,31 +359,31 @@ Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejec
 | `log assume` | Bool, unit | PARTIAL | PARTIAL | 2 | distributivity, equivalence |
 | `log assume` | Int, binary | ACCEPT | ACCEPT | 2 | equivalence, ite-formula |
 | `log assume` | Int, unit | ACCEPT | ACCEPT | 2 | bounds, congruence |
-| `log assume` | Int, unit, with applications | ACCEPT | UNSUPPORTED | 2 | chain, congruence |
+| `log assume` | Int, unit, with applications | ACCEPT | ACCEPT | 2 | chain, congruence |
 | `log assume` | Real, binary | ACCEPT | ACCEPT | 1 | real-disjunction |
 | `log assume` | Real, unit | ACCEPT | ACCEPT | 2 | real-bounds, uf-reals |
 | `log assume` | Real, unit, with applications | UNSUPPORTED | UNSUPPORTED | 1 | uf-reals |
 | `log rup` | Bool, unit | ACCEPT | ACCEPT | 2 | clauses, denied-or |
 | `log rup` | Int, binary | ACCEPT | ACCEPT | 2 | int-distinct |
 | `log rup` | Int, unit | ACCEPT | ACCEPT | 2 | ite-term, opposite-bounds |
-| `log rup` | Int, unit, with applications | ACCEPT | UNSUPPORTED | 2 | chain, congruence |
+| `log rup` | Int, unit, with applications | ACCEPT | ACCEPT | 2 | chain, congruence |
 | `log rup` | Real, unit | ACCEPT | ACCEPT | 2 | real-ite |
 | `log farkas` | Int, binary | ACCEPT | ACCEPT | 2 | doubled, opposite-bounds |
-| `log farkas` | Int, binary, with applications | ACCEPT | UNSUPPORTED | 2 | opposite-bounds |
+| `log farkas` | Int, binary, with applications | ACCEPT | ACCEPT | 2 | opposite-bounds |
 | `log farkas` | Int, ternary | ACCEPT | ACCEPT | 2 | clauses, ite-term |
 | `log farkas` | Int, unit | ACCEPT | ACCEPT | 2 | equivalence, ite-formula |
 | `log farkas` | Int, wide | ACCEPT | PARTIAL | 2 | division, int-distinct |
 | `log farkas` | Real, binary | ACCEPT | ACCEPT | 1 | reals |
-| `log farkas` | Real, binary, with applications | ACCEPT | UNSUPPORTED | 1 | uf-reals |
+| `log farkas` | Real, binary, with applications | ACCEPT | ACCEPT | 1 | uf-reals |
 | `log farkas` | Real, ternary | ACCEPT | ACCEPT | 2 | real-bounds, real-ite |
 | `log farkas` | Real, unit | ACCEPT | ACCEPT | 2 | real-disjunction |
 | `log bound` | Int, binary | ACCEPT | ACCEPT | 1 | doubled |
 | `log bound` | Int, unit | ACCEPT | ACCEPT | 1 | int-distinct |
 | `log implied-eq` | Int, binary | ACCEPT | ACCEPT | 2 | doubled, opposite-bounds |
-| `log implied-eq` | Int, binary, with applications | ACCEPT | UNSUPPORTED | 2 | opposite-bounds |
+| `log implied-eq` | Int, binary, with applications | ACCEPT | ACCEPT | 2 | opposite-bounds |
 | `log arith` | Int, unit | ACCEPT | UNSUPPORTED | 2 | division |
 | `log euf` | equalities | ACCEPT | PARTIAL | 2 | division, ite-term |
-| `log euf` | with applications | ACCEPT | UNSUPPORTED | 2 | binary-congruence, congruence |
+| `log euf` | with applications | ACCEPT | FAIL | 2 | binary-congruence, congruence |
 | `log tseitin` | = gate | ACCEPT | ACCEPT | 2 | ite-term, real-ite |
 | `log array` | Int, unit | ACCEPT | UNSUPPORTED | 2 | array-extensionality, store-select |
 
@@ -413,9 +413,7 @@ Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejec
 | `der` | scripts | unsupported (destructive-equality): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `log assume` | scripts | unsupported (distributivity): no single assertion implies the input clause |
 | `log assume` | verified | unsupported (distributivity): no single assertion implies the input clause |
-| `log rup` | verified | unsupported (congruence): unsupported operator: f |
-| `log farkas` | verified | unsupported (opposite-bounds): unsupported operator: f |
-| `log implied-eq` | verified | unsupported (opposite-bounds): unsupported operator: f |
+| `log farkas` | verified | unsupported (division): unsupported operator: % |
 | `log arith` | verified | unsupported (division): unsupported operator: % |
 | `log euf` | verified | unsupported (division): unsupported operator: / |
 | `log array` | verified | unsupported (store-select): unsupported sort: Array(Int, Int) |
@@ -428,5 +426,6 @@ Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejec
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
 | 1 | 2026-12-14 | `7d7806360` | 28 | 1 | 0 | 10 | 14 | 4 | 0 | first measurement: 53 rules on two routes, 29 fixtures |
 | 2 | 2026-12-14 | `5654d12e0` | 24 | 7 | 0 | 11 | 13 | 2 | 0 | rules split into classes of steps; 44 fixtures; array rows |
+| 168 | 2026-12-15 | `6acb9c759` | 24 | 7 | 0 | 11 | 13 | 4 | 0 | verified checker: applications of uninterpreted functions are terms of the graph (five more classes check) |
 
 <!-- lean-rules:end -->

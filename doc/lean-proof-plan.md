@@ -6813,6 +6813,31 @@ looks for a point of the bounds first (`_integer_solution`): bounds with one
 have no tree, and on dense random bounds over twenty atoms the search spent
 48 to 70 s before giving up, where z3 finds such a point within 0.3 s.
 
+### The verified checker reads applications of uninterpreted functions (2026-12-14)
+
+Breadth of the verified route (`lean/Z3Checker`, `z3check`). Its graph had
+no node for `(f x)`, and `z3cert.py` stopped at the first one with
+"unsupported operator: f", so 7 of the Lean Arena's 31 clause-log classes
+never reached the checker. `Node.app f isInt xs` is now the application of
+function symbol `f` to the nodes `xs`; `value` gives it `φ f` at the values
+of its arguments, for an interpretation `φ : Funs` that `check_sound` and
+`check_unsat` quantify over next to `ρ σ β` (an Int-valued application is
+rounded down, so every `φ` gives an integer and every integer function is
+some `φ`). In the forward pass an application is a term variable of its
+own, as an arithmetic `ite` is, so the existing steps (`a`, `r`, `f`, `s`,
+`t`) check input clauses, unit propagation and linear lemmas over
+applications; no step kind was added. Arguments may be Int, Real or Bool;
+a Bool-valued function or an uninterpreted sort is refused ("unsupported
+sort"). There is no congruence rule yet: a `euf` lemma is not justified
+and its certificate is rejected. The value depends on the symbol and the
+argument values only (`value_app`), which is what such a rule will be
+proved against. Arena round 168: the classes with applications of `log
+assume` (Int), `log rup`, `log farkas` (Int and Real) and `log implied-eq`
+go from UNSUPPORTED to ACCEPT. Tests:
+`test_proof_to_lean_checker_applications.py` (whole inputs, forged logs
+and certificates, the theorem's statement and axioms), four classes in
+`test_proof_to_lean_arena.py`.
+
 ### A clause cut out of a leaf or under units is tied and proved directly (2026-12-11)
 
 Scale, not breadth. Z3 simplifies a disjunction under the unit conjuncts that

@@ -42,5 +42,27 @@
    "UNSOUND": 0
   },
   "note": "rules split into classes of steps; 44 fixtures; array rows"
+ },
+ {
+  "round": "168",
+  "timestamp": "2026-12-15T01:37:07.835995+00:00",
+  "revision": "6acb9c759055bd2e732f21c40d23bd624326f9b7",
+  "counts": {
+   "ACCEPT": 24,
+   "PARTIAL": 7,
+   "FAIL": 0,
+   "UNSUPPORTED": 11,
+   "NO FIXTURE": 13,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 4,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 2,
+   "NO FIXTURE": 2,
+   "UNSOUND": 0
+  },
+  "note": "verified checker: applications of uninterpreted functions are terms of the graph (five more classes check)"
  }
 ]
