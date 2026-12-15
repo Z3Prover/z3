@@ -326,6 +326,11 @@ class ScopedAcceptance(unittest.TestCase):
         self.publish.assert_not_called()
 
 
+class ArithmeticPowerScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-power"
+    row_numbers = {*range(112, 116), *range(146, 149), *range(216, 225)}
+
+
 class FiniteFieldScopedAcceptance(ScopedAcceptance):
     family = "finite-field"
     row_numbers = set(range(1078, 1091))

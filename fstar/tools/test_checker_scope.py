@@ -354,13 +354,14 @@ class VerificationBatchTests(unittest.TestCase):
 
     def test_priority_cli_discovers_test_dependencies_without_changing_full_scope(self):
         roots = ["glue/proof/Z3.Proof.Checker.fst", "glue/native/Z3.Native.Api.fsti", "glue/native/Z3.Native.Proof.fst"]
-        changed, helper = "theories/quantifier/Z3.Quantifier.NnfSkolemTests.fst", "glue/proof/Z3.Proof.CheckerTests.fst"
+        changed = "theories/quantifier/Z3.Quantifier.NnfSkolemTests.fst"
+        helper = "theories/arith/linear/Z3.Arith.Linear.SyntaxTests.fst"
         output = io.StringIO()
         arguments = ["checker_scope.py", "--fstar", "fake-fstar", "--backend", "ocaml",
                      "--full", "--prioritize", "glue/proof/Z3.Proof.Checker.fst", "--prioritize", changed, *roots]
         with mock.patch.object(sys, "argv", arguments), redirect_stdout(output), \
              mock.patch.object(checker_scope, "dependency_closure",
-                               side_effect=[closure(), closure(helper, changed)]) as discover:
+                               side_effect=[closure(), {roots[0], helper, changed}]) as discover:
             checker_scope.main()
         selected = json.loads(output.getvalue())
         self.assertEqual(discover.call_args_list[1].args[0],

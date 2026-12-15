@@ -1,0 +1,99 @@
+module ArenaIntegerPowerProductTests
+#lang-pulse
+
+open Pulse.Lib.Pervasives
+open Z3.Ast.Syntax
+open Z3.Proof.Semantics
+module A = Z3.Arith.Linear.Syntax
+module O = Z3.Ast.Operators
+module P = Z3.Arith.Integer.RewritePowerProduct
+module I = FStar.UInt32
+module L = FStar.List.Tot
+
+let atom (s:sort) (name:string) =
+  App { decl_name = name; domain = []; range = s; interp = None; int_params = [] } []
+let num (n:int) =
+  App { decl_name = "num"; domain = []; range = A.int_s;
+        interp = Some Z3.Ast.Tags.op_num_rational; int_params = [n; 1] } []
+let x = atom A.int_s "power-product.x"
+let y = atom A.int_s "power-product.y"
+let mul_decl (xs:list expr) =
+  { decl_name = "*"; domain = L.map get_sort xs; range = A.int_s;
+    interp = Some Z3.Ast.Tags.op_arith_mul; int_params = [] }
+let mul (xs:list expr) = App (mul_decl xs) xs
+let pow (base exponent:expr) = App O.int_power_decl [base; exponent]
+let rec copies (n:nat) (base:expr) : Tot (list expr) (decreases n) =
+  if n = 0 then [] else base :: copies (n - 1) base
+let sum =
+  App { decl_name = "+"; domain = [A.int_s; A.int_s]; range = A.int_s;
+        interp = Some Z3.Ast.Tags.op_arith_add; int_params = [] } [x; y]
+let function_base =
+  App { decl_name = "power-product.f"; domain = [A.int_s]; range = A.int_s;
+        interp = None; int_params = [] } [x]
+let positive_cases : list (expr & expr) = [
+  (pow x (num 2), mul [x; x]);
+  (pow x (num 3), mul [x; x; x]);
+  (pow x (num 4), mul [x; x; x; x]);
+  (mul [x; x; x], pow x (num 3));
+  (pow sum (num 3), mul [sum; sum; sum]);
+  (pow function_base (num 2), mul [function_base; function_base]);
+  (pow x (num 64), mul (copies 64 x));
+  (pow (num 1) y, num 1);
+  (pow x (num 0), num 1);
+  (pow x (num 1), x);
+  (pow (num 0) (num 0), num 1);
+  (pow (num 2) (num 3), num 8)
+]
+let real_x = atom A.real_s "power-product.real-x"
+let real_three =
+  App { decl_name = "num"; domain = []; range = A.real_s;
+        interp = Some Z3.Ast.Tags.op_num_rational; int_params = [3; 1] } []
+let bad_cases : list (expr & expr) = [
+  (pow x (num 3), mul [x; x]);
+  (pow x (num 3), mul [x; x; y]);
+  (pow x y, mul [x; x; x]);
+  (pow x (num (-3)), mul [x; x; x]);
+  (pow x (num 65), mul (copies 65 x));
+  (App { O.int_power_decl with interp = None } [x; num 3], mul [x; x; x]);
+  (App { O.int_power_decl with int_params = [0] } [x; num 3], mul [x; x; x]);
+  (App { O.int_power_decl with decl_name = "other" } [x; num 3], mul [x; x; x]);
+  (pow x (num 3), App { (mul_decl [x; x; x]) with interp = None } [x; x; x]);
+  (pow x (num 3), App { (mul_decl [x; x; x]) with int_params = [0] } [x; x; x]);
+  (pow x (num 3), App (mul_decl [x; x]) [x; x; x]);
+  (App { O.int_power_decl with domain = [A.real_s; A.real_s]; range = A.real_s }
+    [real_x; real_three],
+   App { (mul_decl [real_x; real_x; real_x]) with range = A.real_s }
+    [real_x; real_x; real_x]);
+  (pow real_x (num 3), mul [real_x; real_x; real_x]);
+  (pow x (num 4), mul [pow x (num 2); pow x (num 2)])
+]
+
+fn run (index:I.t)
+  requires emp
+  returns result:I.t
+  ensures emp
+{
+  if (I.v index >= 25000 && I.v index < 25012) {
+    match L.nth positive_cases (I.v index - 25000) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 25100 && I.v index < 25114) {
+    match L.nth bad_cases (I.v index - 25100) {
+      Some pair -> { let a, b = pair; if (P.check a b) { 1ul } else { 0ul } }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index = 25200) {
+    ArenaReplay.check (Rewrite (pow x (num 3)) (mul [x; x; x]))
+      (pow x (num 3)) (mul [x; x; y])
+  } else if (I.v index = 25201) {
+    ArenaReplay.check
+      (Trans (Rewrite (pow x (num 3)) (mul [x; x; x])) (Refl y))
+      (pow x (num 3)) y
+  } else if (I.v index = 25202) {
+    let bad = Rewrite (pow x (num 3)) (mul [x; x; y]);
+    ArenaReplay.check (Trans bad (Sym bad)) (pow x (num 3)) (pow x (num 3))
+  } else {
+    4294967294ul
+  }
+}
