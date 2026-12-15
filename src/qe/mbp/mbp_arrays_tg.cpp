@@ -410,10 +410,13 @@ struct mbp_array_tg::impl {
         if (!m_use_mdl) 
             return progress;        
         // model based ackermannization: two reads of the same array are
-        // related by their indices, which are either equal or different
-        // in the model. Arrays are compared modulo the equalities of the
-        // term graph: reads of select(a, i) and select(a, j) are reads of
-        // the same array once i = j was added.
+        // related by their indices. If all indices are equal in the model,
+        // the equalities are added and the reads are merged by congruence.
+        // Otherwise one index that differs in the model is enough to make
+        // the reads independent, and only that disequality is added.
+        // Arrays are compared modulo the equalities of the term graph:
+        // reads of select(a, i) and select(a, j) are reads of the same
+        // array once i = j was added.
         for (unsigned i = 0; i < rdTerms.size(); ++i) {
             app* e1 = rdTerms.get(i);
             expr* a1 = e1->get_arg(0);
@@ -424,17 +427,14 @@ struct mbp_array_tg::impl {
                     SASSERT(e1->get_num_args() == e2->get_num_args());
                     mark_seen(e1, e2);
                     progress = true;
-                    for (unsigned k = 1; k < e1->get_num_args(); ++k) {
-                        expr* i1 = e1->get_arg(k);
-                        expr* i2 = e2->get_arg(k);
-                        if (m_mdl.are_equal(i1, i2)) 
-                            m_tg.add_eq(i1, i2);                        
-                        else {
-                            SASSERT(!m_mdl.are_equal(i1, i2));
-                            m_tg.add_deq(i1, i2);
-                        }
-                    }
-                    continue;
+                    unsigned n = e1->get_num_args(), d = 1;
+                    while (d < n && m_mdl.are_equal(e1->get_arg(d), e2->get_arg(d)))
+                        ++d;
+                    if (d < n)
+                        m_tg.add_deq(e1->get_arg(d), e2->get_arg(d));
+                    else
+                        for (unsigned k = 1; k < n; ++k)
+                            m_tg.add_eq(e1->get_arg(k), e2->get_arg(k));
                 }
             }
         }
@@ -446,6 +446,7 @@ void mbp_array_tg::use_model() { m_impl->m_use_mdl = true; }
 bool mbp_array_tg::apply() { return m_impl->apply(); }
 void mbp_array_tg::reset() {
     m_impl->m_seen.reset();
+    m_impl->m_seenp.reset();
     m_impl->m_vars_set.reset();
 }
 void mbp_array_tg::get_new_vars(app_ref_vector *&t) { t = &m_impl->m_new_vars; }
