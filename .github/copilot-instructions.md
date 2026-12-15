@@ -222,6 +222,16 @@ calls, keeping higher-order Boolean-cube helpers ghost-only. Run
 `arena_certified_pb`, `arena_theory_plugins` and `arena_certified_expansion`,
 plus selected report fixtures, not a full Pulse campaign for producer-only work.
 
+The checked Boolean fallback reuses that kernel's Boolean fragment: at most
+three opaque Boolean atoms, 32 shared packet nodes and depth 12. Native Basic
+rules propose candidates; exhaustive source/target equivalence is the
+certificate. Keep exact declaration/arity/sort checks, structural no-op
+rejection and refusal/exception rollback. Forward effective public Boolean
+options to both ordinary and certified candidate reducers. Such caller-only
+C++ changes need their native cone and real certified fixtures, not regeneration
+when all attested kernel/provenance bytes are unchanged. Restricted Boolean
+signatures earn partial producer marks, never new replay ACCEPTs.
+
 Start with up to four F* workers, bounded by available cores and memory; increase
 only after observing per-worker memory and useful independent ready modules.
 Use `--jobs 1` for startup-saving interface-safe batches on constrained hosts.
@@ -261,10 +271,11 @@ resource limits instead of supplying the missing proof steps.
 
 `fstar\tools\build_arena_pilot.py` verifies and regenerates certified C/header
 files and `src\ast\arena\generated\Z3_Arena_Protocol.json`; `--check` requires
-byte-identical regeneration. It has no `--jobs` option and runs its producer
-verification loop serially. When useful, preverify the pilot roots' complete
-closure with the parallel scheduler into `<build-dir>\cache`, using the same
-F*/SMT identity, then run the real generator once against that warm build directory.
+byte-identical regeneration. Full and finite-set generation discover the complete
+implementation closure, stage exact sources and use `--jobs` (default four).
+Other scoped producer loops remain serial; `--jobs` does not parallelize them.
+When useful, preverify their complete closure into `<build-dir>\cache` with
+the same F*/SMT identity, then run the real generator once against that cache.
 Do not hand-edit generated C or provenance, skip required verification, or
 bypass CMake's source-byte hash gate. Honor `.gitattributes`, especially LF-pinned
 F* interfaces: CRLF conversion can invalidate otherwise unchanged source hashes.

@@ -213,6 +213,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         basic.set_bool("flat", flat_and_or);
         basic.set_bool("sort_eq", order_eq);
         get_plugin(manager.get_basic_family_id())->updt_params(basic);
+        get_certified_plugin(manager.get_basic_family_id())->updt_params(basic);
     }
     void updt_params(params_ref const& p) {
         params.append(p);

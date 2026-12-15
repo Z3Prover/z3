@@ -857,6 +857,37 @@ The six remaining array equality rows 576-581 need separate finite/default
 and binder obligations. Existing BV div0/XNOR profile boundaries and raw
 operator-arity blockers remain explicit and unchanged.
 
+
+
+
+
+
+
+
+<!-- arena-boolean-b1:start -->
+## B-1: eighteen bounded Boolean producer schemas
+
+Rows **10, 11, 13-18, 22, 23, 30, 41-45 and 48-49** gain restricted
+certified production. All eighteen canonical native fixtures pass the real
+certified plugin; the archived pre-change producer declines every one.
+The existing proved PB kernel checks the Boolean fragment exhaustively over
+all eight valuations of at most three opaque Boolean atoms, 32 shared nodes
+and depth 12. Checked Boolean declarations lower NOT/AND/OR/XOR/implication,
+Boolean equality and Boolean ITE into that fragment; native rules only propose
+candidates. Non-Boolean equality, excessive atoms/depth, unsupported shapes
+and unchanged candidates retain fallback. Refusal and exceptions roll back.
+Public Boolean options and parameter updates remain synchronized.
+
+Direct/public producer, proof, no-AST-allocation, rollback and refusal tests
+pass with proofs disabled/enabled, together with the affected arena rewriter,
+theory-plugin and sharing suites. All 103 generated/proof provenance hashes,
+the shared ABI and existing kernel are byte-identical; no regeneration or
+unrelated F* campaign is required. The eighteen rows are **partial** producer
+coverage, not full signatures or new proof-DAG ACCEPTs. All 1,145 measured
+case records and external/Lean evidence remain unchanged at 720 ACCEPTs.
+This producer-only history frame preserves all 135 earlier frames.
+<!-- arena-boolean-b1:end -->
+
 ## Table of contents
 
 - [Proof progress](#proof-progress)
@@ -1209,6 +1240,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration 9815404ca | 254 | 2 | 0 | 5 | 710 | 2 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 89 (+0/-0) |
 | binder-accept-10 | 252 | 0 | 2 | 7 | 707 | 10 | 13 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 89 (+0/-0) |
 | arena1-retained-union-binders-a19a20355 | 254 | 2 | 0 | 5 | 720 | 13 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 89 (+0/-0) |
+| boolean-b1-18 | 254 | 0 | 0 | 5 | 720 | 0 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 107 (+18/-0) |
 
 ###### Arithmetic certification by round
 
@@ -1351,8 +1383,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration 9815404ca | 137 | 0 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | binder-accept-10 | 136 | 0 | 1 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arena1-retained-union-binders-a19a20355 | 137 | 1 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| boolean-b1-18 | 137 | 0 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Retained post-push union: 710 incoming ACCEPTs plus ten published binder ACCEPTs, six scoped receipts and both parents' exact history frames; not a new replay or milestone.
+**Latest round:** Eighteen genuinely new bounded Boolean producer schemas; exact canonical certified fixtures PASS, all eighteen old-producer refusals retained, 103 kernel/provenance hashes unchanged. Producer-only snapshot; all 1145 replay records and prior 135 frames retained.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -1557,27 +1590,27 @@ checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
 | Binary `or(p,false) = p` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | SUCCESS | 88.060 | SUCCESS | 98.397 | SUCCESS | 2535.694 |
 | Binary `or(p,true) = true` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 90.354 | SUCCESS | 95.168 | SUCCESS | 2595.378 |
 | Binary `or(p,p) = p` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | SUCCESS | 85.019 | SUCCESS | 111.282 | SUCCESS | 2738.103 |
-| N-ary AND/OR: remove identities and duplicate operands | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.016 | SUCCESS | 107.814 | SUCCESS | 101.437 | SUCCESS | 2736.467 |
-| N-ary AND/OR: absorbing constants and complementary literals | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.014 | FAILURE | 87.239 | SUCCESS | 98.692 | SUCCESS | 2773.487 |
+| N-ary AND/OR: remove identities and duplicate operands | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.016 | SUCCESS | 107.814 | SUCCESS | 101.437 | SUCCESS | 2736.467 |
+| N-ary AND/OR: absorbing constants and complementary literals | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.014 | FAILURE | 87.239 | SUCCESS | 98.692 | SUCCESS | 2773.487 |
 | Empty AND/OR = true/false; singleton junction = its operand | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.008 | SUCCESS | 92.677 | SUCCESS | 141.614 | SUCCESS | 2772.415 |
-| Flatten nested AND/OR (`flat`) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.019 | SUCCESS | 92.057 | SUCCESS | 91.202 | SUCCESS | 2523.746 |
-| Sort disjuncts (`sort_disjunctions`) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.019 | SUCCESS | 82.622 | SUCCESS | 116.853 | SUCCESS | 2522.679 |
-| `and(ps) = not(or(not(ps)))` (`elim_and`) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.017 | SUCCESS | 85.288 | SUCCESS | 99.716 | SUCCESS | 2515.602 |
-| `and(not(p),not(q)) = not(or(p,q))`, De Morgan normalization (`elim_and`) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | SUCCESS | 85.501 | SUCCESS | 96.518 | SUCCESS | 2589.149 |
-| Absorb `and(p,or(p,q)) = p` and dual (legacy contextual route) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.013 | SUCCESS | 86.477 | SUCCESS | 108.993 | SUCCESS | 2680.458 |
-| A junction together with its negation collapses, including after flattening | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.017 | FAILURE | 92.491 | SUCCESS | 90.399 | SUCCESS | 2674.805 |
+| Flatten nested AND/OR (`flat`) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.019 | SUCCESS | 92.057 | SUCCESS | 91.202 | SUCCESS | 2523.746 |
+| Sort disjuncts (`sort_disjunctions`) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.019 | SUCCESS | 82.622 | SUCCESS | 116.853 | SUCCESS | 2522.679 |
+| `and(ps) = not(or(not(ps)))` (`elim_and`) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.017 | SUCCESS | 85.288 | SUCCESS | 99.716 | SUCCESS | 2515.602 |
+| `and(not(p),not(q)) = not(or(p,q))`, De Morgan normalization (`elim_and`) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.018 | SUCCESS | 85.501 | SUCCESS | 96.518 | SUCCESS | 2589.149 |
+| Absorb `and(p,or(p,q)) = p` and dual (legacy contextual route) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.013 | SUCCESS | 86.477 | SUCCESS | 108.993 | SUCCESS | 2680.458 |
+| A junction together with its negation collapses, including after flattening | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.017 | FAILURE | 92.491 | SUCCESS | 90.399 | SUCCESS | 2674.805 |
 | Contextual substitution inside nested equality/ITE/negated disjunction (`local_ctx`) | ✓ | — | — | ✓ | ACCEPT 0; 0.020 | SUCCESS | 84.820 | SUCCESS | 88.713 | SUCCESS | 2704.686 |
 | Binary `xor(p,p) = false` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 78.494 | SUCCESS | 86.602 | SUCCESS | 2889.124 |
 | Binary `xor(p,false) = p` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 85.063 | SUCCESS | 96.414 | SUCCESS | 2490.399 |
-| Binary `xor(p,true) = not(p)` (either order) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.012 | FAILURE | 81.687 | SUCCESS | 89.228 | SUCCESS | 2533.855 |
-| Binary `xor(p,q) = not(p = q)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.015 | SUCCESS | 86.419 | SUCCESS | 91.621 | SUCCESS | 2501.496 |
+| Binary `xor(p,true) = not(p)` (either order) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.012 | FAILURE | 81.687 | SUCCESS | 89.228 | SUCCESS | 2533.855 |
+| Binary `xor(p,q) = not(p = q)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.015 | SUCCESS | 86.419 | SUCCESS | 91.621 | SUCCESS | 2501.496 |
 | Empty/singleton XOR = false/operand | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.051 | SUCCESS | 86.831 | SUCCESS | 92.666 | SUCCESS | 2652.107 |
 | N-ary XOR input lowered by a left fold (legacy core accepts at most two) | — | ✓ | — | ✓ | ACCEPT 0; 0.038 | SUCCESS | 87.006 | SUCCESS | 84.783 | SUCCESS | 2715.714 |
 | `implies(p,p) = true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.020 | FAILURE | 80.309 | SUCCESS | 86.157 | SUCCESS | 2662.788 |
 | `implies(false,p) = true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.020 | FAILURE | 84.637 | SUCCESS | 115.323 | SUCCESS | 2661.338 |
 | `implies(p,true) = true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | FAILURE | 84.270 | SUCCESS | 98.816 | SUCCESS | 2850.532 |
 | `implies(true,p) = p` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.021 | FAILURE | 83.787 | SUCCESS | 100.599 | SUCCESS | 2424.372 |
-| General implication lowered to `or(not(p),q)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.031 | SUCCESS | 93.800 | SUCCESS | 91.846 | SUCCESS | 2409.964 |
+| General implication lowered to `or(not(p),q)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.031 | SUCCESS | 93.800 | SUCCESS | 91.846 | SUCCESS | 2409.964 |
 | `ite(true,p,q) = p`, Boolean branches | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | SUCCESS | 78.235 | SUCCESS | 90.912 | SUCCESS | 2433.419 |
 | `ite(false,p,q) = q`, Boolean branches | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | SUCCESS | 80.664 | SUCCESS | 88.335 | SUCCESS | 2638.678 |
 | `ite(c,p,p) = p`, Boolean branches | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | SUCCESS | 78.064 | SUCCESS | 100.190 | SUCCESS | 2556.597 |
@@ -1588,15 +1621,15 @@ checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
 | Merge shared then/else ITE leaves using OR/AND conditions (arena sharing/size guards) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.065 | N/A | — | N/A | — | SUCCESS | 2654.771 |
 | Merge common opposite ITE leaf using a complemented inner condition | ✓ | — | — | ✓ | ACCEPT 0; 0.069 | N/A | — | N/A | — | SUCCESS | 2675.004 |
 | Merge two nested ITE branches with equal or exchanged leaf pairs | ✓ | — | — | ✓ | ACCEPT 0; 0.483 | N/A | — | N/A | — | SUCCESS | 3361.025 |
-| `ite(c,true,false) = c`; `ite(c,false,true) = not(c)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.012 | FAILURE | 79.123 | SUCCESS | 113.985 | SUCCESS | 3234.135 |
-| Boolean ITE with one constant branch lowered to AND/OR | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.016 | SUCCESS | 90.007 | SUCCESS | 88.299 | SUCCESS | 3242.023 |
-| `ite(c,c,p) = or(c,p)` and `ite(c,p,c) = and(c,p)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.017 | FAILURE | 77.849 | SUCCESS | 93.122 | SUCCESS | 3235.773 |
-| Complementary Boolean ITE branches lowered to equality | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | FAILURE | 78.536 | SUCCESS | 98.036 | SUCCESS | 2901.509 |
-| Arbitrary Boolean ITE lowered to disjunctive normal form (`elim_ite`, arena) | — | ✓ | — | ✓ | ACCEPT 0; 0.025 | SUCCESS | 81.273 | SUCCESS | 101.584 | SUCCESS | 2548.997 |
+| `ite(c,true,false) = c`; `ite(c,false,true) = not(c)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.012 | FAILURE | 79.123 | SUCCESS | 113.985 | SUCCESS | 3234.135 |
+| Boolean ITE with one constant branch lowered to AND/OR | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.016 | SUCCESS | 90.007 | SUCCESS | 88.299 | SUCCESS | 3242.023 |
+| `ite(c,c,p) = or(c,p)` and `ite(c,p,c) = and(c,p)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.017 | FAILURE | 77.849 | SUCCESS | 93.122 | SUCCESS | 3235.773 |
+| Complementary Boolean ITE branches lowered to equality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.018 | FAILURE | 78.536 | SUCCESS | 98.036 | SUCCESS | 2901.509 |
+| Arbitrary Boolean ITE lowered to disjunctive normal form (`elim_ite`, arena) | — | ✓ | partial | ✓ | ACCEPT 0; 0.025 | SUCCESS | 81.273 | SUCCESS | 101.584 | SUCCESS | 2548.997 |
 | Composite `ite(not(p),ite(q,x,y),y) = ite(or(p,not(q)),y,x)` | ✓ | — | — | ✓ | ACCEPT 0; 0.073 | N/A | — | N/A | — | SUCCESS | 2568.775 |
 | `x = x` becomes true | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | SUCCESS | 2523.777 |
-| Boolean equality with true/false becomes operand/negation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.013 | FAILURE | 83.792 | SUCCESS | 91.326 | SUCCESS | 2771.290 |
-| `(not(p) = not(q)) = (p = q)`; complementary operands give false | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.019 | SUCCESS | 83.368 | SUCCESS | 95.406 | SUCCESS | 2557.700 |
+| Boolean equality with true/false becomes operand/negation | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.013 | FAILURE | 83.792 | SUCCESS | 91.326 | SUCCESS | 2771.290 |
+| `(not(p) = not(q)) = (p = q)`; complementary operands give false | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.019 | SUCCESS | 83.368 | SUCCESS | 95.406 | SUCCESS | 2557.700 |
 | `(not(p) = q) = not(p = q)` | ✓ | — | — | ✓ | ACCEPT 0; 0.026 | SUCCESS | 81.826 | SUCCESS | 93.319 | SUCCESS | 2565.743 |
 | Nested IFFs differing by exactly one complemented operand give false | ✓ | — | — | ✓ | ACCEPT 0; 0.045 | FAILURE | 86.019 | SUCCESS | 94.334 | SUCCESS | 2551.298 |
 | Orient equality (`sort_eq`) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.016 | SUCCESS | 78.027 | SUCCESS | 94.214 | SUCCESS | 3311.933 |

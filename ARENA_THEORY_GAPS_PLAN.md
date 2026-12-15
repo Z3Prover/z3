@@ -121,6 +121,26 @@ Keep this integration local until the next ten-improvement milestone push.
 After committing the local merge, change the next track to rewrite work;
 do not recount these retained ACCEPTs.
 
+The next rewrite batch, B-1, validates eighteen canonical producer gains
+from local merge `c014c4202`.
+It extends the Boolean certified adapter using the existing proved PB kernel's
+Boolean fragment: all eight valuations of at most three opaque Boolean atoms,
+32 shared packet nodes and depth 12. Native Boolean rules propose candidates;
+only exhaustively checked equivalences survive, with rollback on refusal or
+exception and synchronized parameters. No generated source, shared ABI or
+producer provenance changes are needed. All canonical fixtures at rows
+10, 11, 13-18, 22, 23, 30, 41-45 and 48-49 now pass the real producer, while
+the archived producer declines all eighteen. These are bounded partial
+producer signatures, not additional proof-DAG ACCEPTs. Direct/public
+native tests include parameter changes, no-op rejection, a fourth Boolean atom,
+depth overflow and non-Boolean equality refusal. Certified expansion, arena
+rewriter, theory-plugin and sharing validation pass. Effective Boolean options
+are forwarded to both candidate reducers. Producer-only round `boolean-b1-18`
+keeps every measured replay record and the first 135 history frames exact;
+the unchanged 103-file producer receipt needs no regeneration or F* rerun.
+Finish its retention audit, arena1 publication and post-push arena pull before
+advancing back to acceptance.
+
 ## Concurrent arena3 proof-acceptance checkpoint
 
 The following checkpoint belongs to the separate `arena3` stream. Share at most 32

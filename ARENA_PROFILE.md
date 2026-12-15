@@ -26,6 +26,66 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Arena1 B-1: eighteen bounded Boolean producer gains, 2026-12-15
+
+Baseline is local retained merge `c014c4202`. All eighteen canonical report
+fixtures at rows **10, 11, 13-18, 22, 23, 30, 41-45 and 48-49** pass the
+real certified plugin; the archived baseline producer declines every one.
+These are new partial producer signatures, not additional replay ACCEPTs.
+The existing PB kernel's Boolean fragment exhaustively checks all eight
+valuations of three atoms, with 32 shared nodes and depth 12. Candidate
+rewrites remain native; the generated checker decides equivalence.
+
+| Phase | Seconds | Scope and interpretation |
+|---|---:|---|
+| Initial completed-batch rebuild | 31.35 | Failed on an ambiguous synthetic test constructor |
+| First successful native cone | 17.63 | Four selected suites; before final option synchronization |
+| Option synchronization rebuild | 12.96 | Incremental, six-worker ceiling |
+| Option diagnostic native cone | 17.79 | Three suites pass; test exposed separate front-end flattening |
+| Final test-only rebuild | 16.37 | Isolated the option test using `flat:false` |
+| Final certified expansion suite | 0.39 | Direct/public, proof on/off, rollback, no AST allocation and refusal checks |
+| Final eighteen canonical native fixtures | 0.74 | Exact tested binary; eighteen old-producer refusals retained |
+| Producer-only report/history/visual update | 26.82 | Eighteen partial marks, one new frame; no replay relabeling |
+
+Final native image SHA256:
+`09f9c23dd7deda6ddadbf40d69c765066bab637b15505efa33e16f835b549a3f`.
+The shared ABI, all 103 attested producer files and exact full metadata are
+unchanged (metadata SHA256
+`a135c9baa7d16b8460af1e124179a5dbdd416d0f14e4973806e0b4334ddbe591`).
+Thus no generator or F* campaign is in this caller-only change's cone.
+The four affected suites pass across the final code validation: certified
+expansion, arena rewriter, theory plugins and BV sharing. The final change
+after the three integration-suite passes was test-only; only its affected
+focused suite and canonical fixtures were repeated.
+
+**Design and retries:** structural equality rejects native no-op candidates
+that allocate fresh node IDs; refusal/exception paths roll back. Candidate
+parameters follow both plugin updates and effective public Boolean options.
+The first setter test accidentally included the existing front-end associative
+flattening pass; `flat:false` isolates the intended Boolean setter behavior,
+without changing that front end. A diagnostic termination came from a synthetic
+zero-argument AST construction; unsupported raw zero/unary/n-ary fixtures
+were removed, not counted or fabricated. Preserve all diagnostic logs and the
+pre-option successful fixture/binary receipt. Individual diagnostic-build
+elapsed times were not collected; no unmeasured speedup is claimed.
+
+```mermaid
+pie showData
+    title Final B-1 validation/report slices, not end-to-end time
+    "Final test-only native build" : 16.37115
+    "Focused certified suite" : 0.38904
+    "Eighteen canonical fixtures" : 0.74483
+    "Report and visuals" : 26.81740
+```
+
+Producer-only round `boolean-b1-18` preserves all 1,145 measured case records,
+720 replay ACCEPTs, six scoped receipts and all 135 earlier frames; history
+now has 136 frames. No external/Lean result or previous timestamp changes.
+The retention audit verifies all 103 producer files byte-exactly against both
+worktree and staged blobs. It records tested-worktree and staged hashes
+separately for the four C++ sources, permitting only CRLF-to-LF normalization.
+Complete publication and the required arena pull before advancing tracks.
+
 ## Arena1 post-binder retained integration: 2026-12-15
 
 Parents are published arena1 `bbd211f8d` and incoming arena `a19a20355`.
