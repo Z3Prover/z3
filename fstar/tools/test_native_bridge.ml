@@ -1456,6 +1456,54 @@ let arithmetic_length_transport () =
     "(<= (length text) -1)", "false"
   ]
 
+let arithmetic_power_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check expected (source, target) =
+    let c = context () in
+    let native = parse c (Printf.sprintf
+      "(declare-const x Int)(declare-const e Int)(declare-const r Real)\
+       (declare-fun power (Int Int) Int)(assert (= %s %s))"
+      source target) in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [A.App (_, [a; b])] ->
+      require (accepted a b = expected && accepted b a = expected)
+        ("native Int-power mismatch: " ^ source)
+    | _ -> failwith "expected native Int-power equality" in
+  List.iter (check true) [
+    "(^ 1 e)", "1";
+    "(^ x 0)", "1";
+    "(^ x 1)", "x";
+    "(^ 2 5)", "32";
+    "(^ 2 64)", "18446744073709551616";
+    "(^ 2 -3)", "0";
+    "(^ -1 -3)", "-1";
+    "(^ -1 -4)", "1";
+    "(^ 0 0)", "1";
+    "(^ 0 -1)", "0";
+    "(^ x -3)", "(ite (= x 1) 1 (ite (= x -1) -1 0))";
+    "(^ x -4)", "(ite (= x 1) 1 (ite (= x -1) 1 0))";
+    "(^ 0 e)", "(ite (= e 0) 1 0)";
+    "(^ -1 e)", "(ite (= (mod e 2) 0) 1 -1)"
+  ];
+  List.iter (check false) [
+    "(^ 2 5)", "31";
+    "(^ x -1)", "0";
+    "(^ 2 65)", "36893488147419103232";
+    "(^ 1.0 r)", "1.0";
+    "(power 1 e)", "1";
+    "(^ x -3)", "(ite (= x 1) 1 (ite (= x -1) 1 0))";
+    "(^ x -4)", "(ite (= x 1) 1 (ite (= x -1) -1 0))";
+    "(^ x 3)", "(ite (= x 1) 1 (ite (= x -1) -1 0))";
+    "(^ 0 e)", "(ite (= e 0) 0 1)";
+    "(^ -1 e)", "(ite (= (mod e 3) 0) 1 -1)"
+  ]
+
 let arithmetic_signed_remainder_transport () =
   let schema = { S.sorts = []; cases = [] } in
   let accepted a b =
@@ -4791,6 +4839,7 @@ let () =
      "arithmetic-modular-normalization-transport", arithmetic_modular_normalization_transport;
      "arithmetic-modular-inverse-transport", arithmetic_modular_inverse_transport;
      "arithmetic-length-transport", arithmetic_length_transport;
+     "arithmetic-power-transport", arithmetic_power_transport;
      "arithmetic-signed-remainder-transport", arithmetic_signed_remainder_transport;
      "arithmetic-divisibility-transport", arithmetic_divisibility_transport;
      "arithmetic-unary-identity-transport", arithmetic_unary_identity_transport;

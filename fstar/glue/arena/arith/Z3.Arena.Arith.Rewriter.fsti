@@ -8,6 +8,7 @@ module U = FStar.UInt32
 module M = FStar.Math.Lemmas
 module W = FStar.Int64
 module Cast = FStar.Int.Cast
+module IP = Z3.Arith.Integer.Power
 open FStar.Real
 
 let arithmetic (n:node) = valid_id n && (n.sort_tag = 1ul || n.sort_tag = 2ul)
@@ -27,6 +28,8 @@ let checked (p:request) (r:plan) =
      if p.source.op = 3ul then
        ((one p.left || zero p.right) && selects r p.right) ||
        ((one p.right || zero p.left) && selects r p.left)
+     else if p.source.op = 117ul then
+       p.source.sort_tag = 1ul && (one p.left || one p.right) && selects r p.left
      else p.source.op = 80ul && zero p.right && selects r p.left
    else false)
 
@@ -41,6 +44,8 @@ let binary_arithmetic (p:request) = arithmetic p.source && arithmetic p.left && 
   p.source.parameters = 0ul && p.source.arity = 2ul &&
   p.source.arg0 = p.left.id && p.source.arg1 = p.right.id &&
   p.source.sort_tag = p.left.sort_tag && p.source.sort_tag = p.right.sort_tag
+let integer_power (p:request) =
+  binary_arithmetic p && p.source.sort_tag = 1ul && p.source.op = 117ul
 let cancelling (p:request) =
   (unary p.left 81ul && p.left.arg0 = p.right.id) ||
   (unary p.right 81ul && p.right.arg0 = p.left.id)
@@ -55,7 +60,8 @@ let machine_result (p:request) : W.t =
   else W.mul x y
 let literal_checked (p:request) (r:plan) =
   r.rule = 302ul && r.kind = 302ul &&
-  (if unary p.source 81ul && arithmetic p.source && arithmetic p.left &&
+  (if integer_power p then zero p.right && r.number = I.one
+   else if unary p.source 81ul && arithmetic p.source && arithmetic p.left &&
       p.source.arg0 = p.left.id && p.source.sort_tag = p.left.sort_tag then
      numeric p.left && W.eq (Cast.int32_to_int64 r.number) (machine_result p)
    else if binary_arithmetic p then
@@ -68,7 +74,8 @@ let literal_checked (p:request) (r:plan) =
    else false)
 
 let literal_candidate (p:request) : plan =
-  if binary_arithmetic p && ((p.source.op = 80ul && p.left.id = p.right.id) ||
+  if integer_power p && zero p.right then literal_plan I.one
+  else if binary_arithmetic p && ((p.source.op = 80ul && p.left.id = p.right.id) ||
                             (p.source.op = 2ul && cancelling p)) then literal_plan I.zero
   else if not (numeric p.left) || (p.source.op <> 81ul && not (numeric p.right)) then failed ()
   else
@@ -111,6 +118,7 @@ let faithful_real (p:request) (v:U.t -> GTot real) : GTot prop =
 let source_int (p:request) (v:U.t -> GTot int) : GTot int =
   if p.source.op = 81ul then -(v p.left.id)
   else if p.source.op = 3ul then v p.left.id * v p.right.id
+  else if p.source.op = 117ul then IP.exp (v p.left.id) (v p.right.id)
   else v p.left.id - v p.right.id
 let source_real (p:request) (v:U.t -> GTot real) : GTot real =
   if p.source.op = 81ul then FStar.Real.zero -. v p.left.id

@@ -10,6 +10,7 @@ module DV = Z3.Arith.Integer.DivisionSoundness
 module I = Z3.Arith.Integer.Semantics
 module RM = Z3.Arith.Integer.RewriteModular
 module RQ = Z3.Arith.Integer.RewriteQuotient
+module PW = Z3.Arith.Integer.RewritePowerChoice
 module M = FStar.Math.Lemmas
 module R = Z3.Proof.Clause
 module S = Z3.Datatype.Signature
@@ -341,6 +342,7 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
   else if remainder_lowering b a then lemma_remainder_lowering s bc model other b a
   else if upper_bound a b then lemma_upper_bound s bc model other a b
   else if upper_bound b a then lemma_upper_bound s bc model other b a
+  else if PW.check a b then PW.lemma_check s bc model other a b
   else if RQ.check a b then RQ.lemma_check s bc model other a b
   else if RM.check a b then RM.lemma_check s bc model other a b
   else if leaf a b || guarded_self a b || guarded_idempotent a b

@@ -5,6 +5,7 @@ module Z3.PseudoBoolean.ExhaustiveDispatch
 open Z3.Ast.Syntax
 module L = FStar.List.Tot
 
+#push-options "--z3rlimit 10"
 let rec lemma_environment (atoms:list expr) (e:expr) (left right:assignment)
   : Lemma (requires covered atoms e /\
                     (forall (a:expr). L.mem a atoms ==> left a == right a))
@@ -27,6 +28,11 @@ let rec lemma_environment (atoms:list expr) (e:expr) (left right:assignment)
     else if op = 550 || op = 551 || op = 552 then
       (match pb_parameters f args with
        | _ :: coefficients -> lemma_environment_weighted atoms args coefficients left right
+       | _ -> ())
+    else if op = 560 || op = 561 || op = 562 then
+      (match f.int_params with
+       | _ :: _ :: coefficients ->
+         lemma_environment_rational atoms args coefficients left right
        | _ -> ())
     else ()
   | _ -> ()
@@ -52,6 +58,19 @@ and lemma_environment_weighted (atoms:list expr) (args:list expr) (coefficients:
     lemma_environment atoms a left right;
     lemma_environment_weighted atoms rest coefficients' left right
   | _ -> ()
+and lemma_environment_rational (atoms:list expr) (args:list expr) (coefficients:list int)
+                               (left right:assignment)
+  : Lemma (requires covered_args atoms args /\
+                    (forall (a:expr). L.mem a atoms ==> left a == right a))
+          (ensures rational_weighted left coefficients args ==
+                   rational_weighted right coefficients args)
+          (decreases args) =
+  match args, coefficients with
+  | a :: rest, _ :: _ :: coefficients' ->
+    lemma_environment atoms a left right;
+    lemma_environment_rational atoms rest coefficients' left right
+  | _ -> ()
+#pop-options
 
 let lemma_lookup (atoms:list expr) (env:assignment) (a:expr)
   : Lemma (requires L.length atoms <= 3 /\ L.mem a atoms)
@@ -102,3 +121,14 @@ let lemma_check a b env =
   FStar.Classical.forall_intro point;
   lemma_environment atoms a local env;
   lemma_environment atoms b local env
+
+#push-options "--z3rlimit 10"
+let rec lemma_rational_denominator env coefficients args =
+  match args, coefficients with
+  | _ :: rest, _ :: d :: coefficients' ->
+    lemma_rational_denominator env coefficients' rest;
+    let _, denominator = rational_weighted env coefficients' rest in
+    assert (d > 0 /\ denominator > 0);
+    assert (d * denominator > 0)
+  | _, _ -> ()
+#pop-options

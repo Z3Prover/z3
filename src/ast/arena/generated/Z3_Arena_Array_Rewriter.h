@@ -24,6 +24,8 @@ struct Z3_Arena_Array_Rewriter_node_s {
   uint32_t domain_kind;
   uint32_t range;
   uint32_t range_kind;
+  uint32_t domain2;
+  uint32_t domain2_kind;
   uint32_t arity;
   uint32_t parameters;
   uint32_t arg0;
@@ -51,6 +53,10 @@ struct Z3_Arena_Array_Rewriter_request_s {
   Z3_Arena_Array_Rewriter_node deep0;
   Z3_Arena_Array_Rewriter_node deep1;
   Z3_Arena_Array_Rewriter_node deep2;
+  Z3_Arena_Array_Rewriter_node j;
+  Z3_Arena_Array_Rewriter_node sj;
+  Z3_Arena_Array_Rewriter_node oj;
+  Z3_Arena_Array_Rewriter_node dj;
   bool private_store;
   bool blast;
   bool expand_store;

@@ -10,6 +10,8 @@ module R = Z3.Arith.Syntax
 module IR = Z3.Arith.Integer.Rewrite
 module AR = Z3.Arith.Soundness
 module I = Z3.Arith.Integer.Semantics
+module IP = Z3.Arith.Integer.Power
+module PP = Z3.Arith.Integer.RewritePowerProduct
 module T = Z3.Semantics.Core
 module V = Z3.Datatype.Value
 module S = Z3.Datatype.Signature
@@ -92,11 +94,29 @@ let length_bound (a b:expr) : bool =
    | None -> false)
 
 [@@"opaque_to_smt"]
+let power_result (x y result:expr) : bool =
+  (AR.int_numeral 1 x && AR.int_numeral 1 result) ||
+  (AR.int_numeral 0 y && AR.int_numeral 1 result) ||
+  (AR.int_numeral 1 y && result = x) ||
+  (match A.numeral x, A.numeral y, A.numeral result with
+   | Some (a, ad), Some (b, bd), Some (c, cd) ->
+     ad = 1 && bd = 1 && cd = 1 && IP.numeral a b = Some c
+   | _, _, _ -> false)
+
+[@@"opaque_to_smt"]
+let power (a b:expr) : bool =
+  get_sort a = A.int_s && get_sort b = A.int_s &&
+  Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
+  (match a with
+   | App f [x; y] -> I.classify f = I.Power && power_result x y b
+   | _ -> false)
+
+[@@"opaque_to_smt"]
 let leaf (a b:expr) : bool =
   AR.equivalent a b || rounded a b ||
   (b = C.false_expr && indivisible a) || (a = C.false_expr && indivisible b) ||
   distributed a b || distributed b a || absolute a b || absolute b a ||
-  length_bound a b || length_bound b a
+  length_bound a b || length_bound b a || power a b || power b a || PP.check a b
 
 [@@"opaque_to_smt"]
 let rec check (fuel:nat) (a b:expr) : Tot bool (decreases %[fuel; 0]) =

@@ -126,8 +126,8 @@ void fpa_rules(ast_manager& m) {
         check<arena::fpa_rewriter>(m, u.mk_add(rm, v1, v1), v2);
         check<arena::fpa_rewriter>(m, u.mk_sub(rm, v2, v1), v1);
         check<arena::fpa_rewriter>(m, u.mk_sub(rm, nz, pz), nz);
+        check<arena::fpa_rewriter>(m, u.mk_sub(rm, pos_inf, pos_inf), nan);
     }
-    check<arena::fpa_rewriter>(m, u.mk_sub(modes.get(0), pos_inf, pos_inf), nan);
     scoped_mpf big(u.fm()), next(u.fm());
     u.fm().set(big, 8, 24, 16777216); u.fm().set(next, 8, 24, 16777218);
     expr_ref vb(u.mk_value(big), m), vn(u.mk_value(next), m);

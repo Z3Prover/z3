@@ -837,6 +837,20 @@ add_controls({9900 + i: (f"sequence_ground_predicate_accept_{i}", 0) for i in ra
 add_controls({9924 + i: (f"sequence_ground_predicate_reject_{i}", 1) for i in range(24)})
 add_controls({10000 + i: (f"sequence_element_accept_{i}", 0) for i in range(26)})
 add_controls({10026 + i: (f"sequence_element_reject_{i}", 1) for i in range(34)})
+add_controls({10100 + i: (f"sequence_character_accept_{i}", 0) for i in range(30)})
+add_controls({10130 + i: (f"sequence_character_reject_{i}", 1) for i in range(35)})
+add_controls({10200 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(28)})
+add_controls({10228 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
+add_controls({10300 + i: (f"sequence_higher_order_accept_{i}", 0) for i in range(16)})
+add_controls({10316 + i: (f"sequence_higher_order_reject_{i}", 1) for i in range(16)})
+add_controls({10400 + i: (f"regex_reverse_accept_{i}", 0) for i in range(20)})
+add_controls({10420 + i: (f"regex_reverse_reject_{i}", 1) for i in range(20)})
+add_controls({10500 + i: (f"regex_loop_accept_{i}", 0) for i in range(16)})
+add_controls({10516 + i: (f"regex_loop_reject_{i}", 1) for i in range(16)})
+add_controls({10600 + i: (f"regex_closure_accept_{i}", 0) for i in range(20)})
+add_controls({32000 + i: (f"regex_membership_accept_{i}", 0) for i in range(20)})
+add_controls({32020 + i: (f"regex_membership_refuse_{i}", 1) for i in range(20)})
+add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -888,6 +902,12 @@ FINITE_SET_CONTROLS = {
     7047: ("finite_set_opaque_ground_empty", 1),
     7048: ("finite_set_legacy_constructor_tag", 1),
     7049: ("finite_set_legacy_accessor_tag", 1),
+    7050: ("finite_set_scoped_guard_normalization", 0),
+    7051: ("finite_set_scoped_guard_zero_threshold", 1),
+    7052: ("finite_set_scoped_guard_two_threshold", 1),
+    7053: ("finite_set_scoped_guard_wrong_coefficient", 1),
+    7054: ("finite_set_scoped_guard_wrong_operand", 1),
+    7055: ("finite_set_scoped_guard_symmetric_normalization", 0),
 }
 FINITE_FIELD_CONTROLS = {
     7100: ("finite_field_distribution", 0),
@@ -1020,6 +1040,22 @@ DATATYPE_CONTROLS = {
     15202: ("datatype_shared_pending_occurrences", 2),
 }
 add_controls(DATATYPE_CONTROLS)
+BOUNDED_BINDER_CONTROLS = {
+    **{23000 + i: (f"binder_accept_{i}", 0) for i in range(7)},
+    **{23007 + i: (f"binder_reject_{i}", 1) for i in range(8)},
+    23015: ("binder_wrong_advertised_root", 4294967295),
+    23016: ("binder_symmetric_distribution", 0),
+    23017: ("binder_wrong_quantifier", 1),
+    23018: ("binder_unsupported_lambda", 1),
+}
+NATIVE_BINDER_CONTROLS = {
+    **{25000 + i: (f"native_binder_accept_{i}", 0) for i in range(7)},
+    **{25007 + i: (f"native_binder_reject_{i}", 1) for i in range(8)},
+    25015: ("native_binder_wrong_advertised_root", 4294967295),
+    25016: ("native_binder_symmetric_distribution", 0),
+    25017: ("native_binder_wrong_quantifier", 1),
+    25018: ("native_binder_unsupported_lambda", 1),
+}
 ARRAY_FUNCTION_CONTROLS = {
     **{18000 + i: (f"array_function_accept_{i}", 0) for i in range(24)},
     **{18100 + i: (f"array_function_reject_{i}", 1) for i in range(25)},
@@ -1030,11 +1066,136 @@ ARRAY_FUNCTION_CONTROLS = {
     18211: ("array_function_normal_output_over_budget", 1),
 }
 add_controls(ARRAY_FUNCTION_CONTROLS)
+BINDER_CONTROLS = {
+    **BOUNDED_BINDER_CONTROLS,
+    **{19000 + i: (f"binder_accept_{i}", 0) for i in range(32)},
+    **{19100 + i: (f"binder_reject_{i}", 1) for i in range(21)},
+    19200: ("binder_wrong_advertised_root", 4294967295),
+    19201: ("binder_disconnected_transitivity", 4294967295),
+    19202: ("binder_shared_pending_occurrences", 2),
+    19210: ("binder_source_within_budget", 0),
+    19211: ("binder_source_over_budget", 1),
+}
+BINDER_CONTROLS.update(NATIVE_BINDER_CONTROLS)
+add_controls(BINDER_CONTROLS)
+MODEL_VALUE_CONTROLS = {
+    22000: ("model_value_equality", 0),
+    22001: ("model_value_reverse_equality", 0),
+    22002: ("model_value_distinctness", 0),
+    22003: ("model_value_congruence", 0),
+    22004: ("model_value_wrong_truth", 1),
+    22005: ("model_value_identical_points", 1),
+    22006: ("model_value_negative_ordinal", 4294967295),
+    22007: ("model_value_uninterpreted_lookalike", 1),
+    22008: ("model_value_shared_pending_occurrences", 2),
+    22009: ("model_value_wrong_advertised_root", 4294967295),
+    22010: ("model_value_missing_congruence", 4294967295),
+    22011: ("model_value_nonnullary_application", 4294967295),
+    22012: ("model_value_unsigned_ordinal_boundary", 0),
+    22013: ("model_value_interpreted_sort", 4294967295),
+    22014: ("model_value_context_free_preserved", 1),
+    22015: ("model_value_context_over_budget", 4294967295),
+    22016: ("model_value_context_within_budget", 0),
+}
+add_controls(MODEL_VALUE_CONTROLS)
+add_controls({
+    28000 + i: (f"distinct_rewrite_{i}", 0 if i in {0, 1, 3, 4, 6, 7, 12, 14, 16} else 1)
+    for i in range(18)
+})
+add_controls({
+    29000 + i: (f"value_ite_{i}", 0 if i in {0, 1, 2, 4, 5, 6, 7, 12, 14} else 1)
+    for i in range(15)
+})
+add_controls({
+    26000 + i: (f"finite_domain_{i}", 0 if i < 8 else 1)
+    for i in range(16)
+})
+add_controls({
+    27000 + i: (f"rational_pb_{i}", 0 if i < 6 or i >= 14 else 1)
+    for i in range(16)
+})
+TYPED_VALUE_CONTROLS = {
+    index: CONTROLS[index]
+    for group in (range(22000, 22017), range(28000, 28018), range(29000, 29015),
+                  range(26000, 26016), range(27000, 27016))
+    for index in group
+}
+FLOATING_POINT_CONTROLS = {
+    **{24000 + i: (f"floating_point_accept_{i}", 0) for i in range(44)},
+    **{24100 + i: (f"floating_point_reject_{i}", 1) for i in range(16)},
+    24200: ("floating_point_wrong_advertised_root", 4294967295),
+    24201: ("floating_point_disconnected_transitivity", 4294967295),
+    24202: ("floating_point_shared_pending_occurrences", 2),
+    24210: ("floating_point_endpoint_within_budget", 0),
+    24211: ("floating_point_endpoint_over_budget", 1),
+    24212: ("floating_point_open_endpoint", 1),
+    24203: ("floating_point_arithmetic_endpoint_within_budget", 0),
+    24204: ("floating_point_arithmetic_endpoint_over_budget", 1),
+    24205: ("floating_point_arithmetic_changed_rounding_mode", 1),
+    **{24044 + i: (f"floating_point_arithmetic_accept_{i}", 0) for i in range(36)},
+    **{24080 + i: (f"floating_point_arithmetic_reject_{i}", 1) for i in range(16)},
+    24096: ("floating_point_arithmetic_wrong_advertised_root", 4294967295),
+    24097: ("floating_point_arithmetic_disconnected_transitivity", 4294967295),
+    24098: ("floating_point_arithmetic_shared_pending_occurrences", 2),
+    **{24300 + i: (f"floating_point_conversion_accept_{i}", 0) for i in range(30)},
+    **{24350 + i: (f"floating_point_conversion_reject_{i}", 1) for i in range(16)},
+    24380: ("floating_point_conversion_wrong_advertised_root", 4294967295),
+    24381: ("floating_point_conversion_disconnected_transitivity", 4294967295),
+    24382: ("floating_point_conversion_shared_pending_occurrences", 2),
+}
+add_controls(FLOATING_POINT_CONTROLS)
+CHARACTER_CONTROLS = {
+    **{30000 + i: (f"character_accept_{i}", 0) for i in range(28)},
+    **{30100 + i: (f"character_reject_{i}", 1) for i in range(18)},
+    30200: ("character_wrong_advertised_root", 4294967295),
+    30201: ("character_disconnected_transitivity", 4294967295),
+    30202: ("character_shared_pending_occurrences", 2),
+    30210: ("character_endpoint_within_budget", 0),
+    30211: ("character_endpoint_over_budget", 1),
+    30212: ("character_open_endpoint", 1),
+}
+add_controls(CHARACTER_CONTROLS)
+REGEX_ALGEBRA_CONTROLS = {
+    **{index: control for index, control in CONTROLS.items()
+       if 6000 <= index < 6400 or 10400 <= index < 10532 or
+          10600 <= index < 10640 or 32000 <= index < 32040},
+    **{31000 + i: (f"regex_algebra_accept_{i}", 0) for i in range(20)},
+    **{31100 + i: (f"regex_algebra_reject_{i}", 1) for i in range(16)},
+    31200: ("regex_algebra_wrong_advertised_root", 4294967295),
+    31201: ("regex_algebra_disconnected_transitivity", 4294967295),
+    31202: ("regex_algebra_shared_pending_occurrences", 2),
+    31210: ("regex_algebra_within_budget", 0),
+    31211: ("regex_algebra_over_budget", 1),
+    31212: ("regex_algebra_open_term", 1),
+}
+add_controls({index: control for index, control in REGEX_ALGEBRA_CONTROLS.items()
+              if 31000 <= index < 32000})
+REGEX_STRUCTURAL_CONTROLS = {
+    **REGEX_ALGEBRA_CONTROLS,
+    **{33000 + i: (f"regex_structural_accept_{i}", 0) for i in range(20)},
+    **{33020 + i: (f"regex_structural_refuse_{i}", 1) for i in range(20)},
+}
+add_controls({index: control for index, control in REGEX_STRUCTURAL_CONTROLS.items()
+              if 33000 <= index < 33040})
+ARITHMETIC_POWER_CONTROLS = {
+    **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
+    **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
+    25200: ("power_product_wrong_advertised_root", 4294967295),
+    25201: ("power_product_disconnected_transitivity", 4294967295),
+    25202: ("power_product_shared_pending_occurrences", 2),
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
                    "datatype": range(1113, 1124),
-                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}}
+                   "binder": {1133, 1134, *range(1137, 1146)},
+                   "floating-point": range(1000, 1044),
+                   "character": range(986, 1000),
+                   "regex-algebra": {832, 834, 835, 838, 839, 840, 841, 849, 888, 900},
+                   "regex-structural": {829, 833, 848, 850, 865, 866, 867, 872, 873, 878},
+                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
+                   "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1064,6 +1225,72 @@ BITVECTOR_CONTROLS.update({
     7803: ("bv_reflexive_root", 0),
 })
 add_controls({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
+
+
+add_controls({
+    10800: ("power_choice_negative_odd", 0),
+    10801: ("power_choice_negative_even", 0),
+    10802: ("power_choice_negative_reverse", 0),
+    10803: ("power_choice_zero_base", 0),
+    10804: ("power_choice_zero_reverse", 0),
+    10805: ("power_choice_minus_one_base", 0),
+    10806: ("power_choice_minus_one_reverse", 0),
+    10807: ("power_choice_arbitrary_base", 0),
+    10808: ("power_choice_compound_exponent", 0),
+    10809: ("power_choice_unit_base", 0),
+    10810: ("power_choice_negative_zero_base", 0),
+    10811: ("power_choice_negative_parity", 0),
+    10812: ("power_choice_wrong_odd_parity_refusal", 1),
+    10813: ("power_choice_wrong_even_parity_refusal", 1),
+    10814: ("power_choice_wrong_unit_value_refusal", 1),
+    10815: ("power_choice_wrong_fallback_refusal", 1),
+    10816: ("power_choice_wrong_base_refusal", 1),
+    10817: ("power_choice_wrong_second_guard_refusal", 1),
+    10818: ("power_choice_positive_exponent_refusal", 1),
+    10819: ("power_choice_symbolic_negative_refusal", 1),
+    10820: ("power_choice_real_power_refusal", 1),
+    10821: ("power_choice_uninterpreted_power_refusal", 1),
+    10822: ("power_choice_power_name_refusal", 1),
+    10823: ("power_choice_power_parameter_refusal", 1),
+    10824: ("power_choice_power_tag_refusal", 1),
+    10825: ("power_choice_power_arity_refusal", 1),
+    10826: ("power_choice_fake_int_refusal", 1),
+    10827: ("power_choice_ite_name_refusal", 1),
+    10828: ("power_choice_ite_tag_refusal", 1),
+    10829: ("power_choice_equality_tag_refusal", 1),
+    10830: ("power_choice_modulus_refusal", 1),
+    10831: ("power_choice_quotient_refusal", 1),
+    10832: ("power_choice_uninterpreted_modulo_refusal", 1),
+    10833: ("power_choice_wrong_parity_operand_refusal", 1),
+    10834: ("power_choice_parity_value_refusal", 1),
+    10835: ("power_choice_zero_guard_refusal", 1),
+    10836: ("power_choice_zero_values_refusal", 1),
+    10837: ("power_choice_budget_refusal", 1),
+    10838: ("power_choice_modulo_parameter_refusal", 1),
+    10839: ("power_choice_zero_operand_refusal", 1),
+    10700: ("power_one_base", 0),
+    10701: ("power_zero_exponent_reverse", 0),
+    10702: ("power_one_exponent", 0),
+    10703: ("power_numeral", 0),
+    10704: ("power_numeral_degree_boundary", 0),
+    10705: ("power_negative_truncation", 0),
+    10706: ("power_negative_odd_unit", 0),
+    10707: ("power_zero_zero", 0),
+    10708: ("power_negative_even_unit", 0),
+    10709: ("power_zero_negative", 0),
+    10710: ("power_wrong_numeral", 1),
+    10711: ("power_wrong_identity_target", 1),
+    10712: ("power_symbolic_negative_not_zero", 1),
+    10713: ("power_real_not_integer", 1),
+    10714: ("power_uninterpreted_refusal", 1),
+    10715: ("power_wrong_name", 1),
+    10716: ("power_wrong_parameter", 1),
+    10717: ("power_wrong_tag", 1),
+    10718: ("power_wrong_arity", 1),
+    10719: ("power_numeral_degree_refusal", 1),
+    10720: ("power_endpoint_budget_refusal", 1),
+    10721: ("power_named_sort_refusal", 1),
+})
 
 
 def sha256(path):
@@ -1278,6 +1505,17 @@ def mirror_verification_sources(source, directory, hashes):
             raise ValueError(f"Verification mirror changed: {name}")
 
 
+def stage_checker_sources(source, directory):
+    import checker_scope
+    hashes = {
+        path.relative_to(source).as_posix(): sha256(path)
+        for parent in checker_scope.source_directories(source)
+        for path in parent.iterdir()
+        if path.is_file() and path.suffix in (".fst", ".fsti")
+    }
+    mirror_verification_sources(source, directory, hashes)
+
+
 def prepare(args):
     if sys.platform != "linux":
         raise RuntimeError("Run F*/Pulse verification in Linux/WSL")
@@ -1287,19 +1525,36 @@ def prepare(args):
     cache.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(ROOT / "fstar" / "tools"))
     import checker_scope
+    verification_directory = cache / "arena-production-sources"
+    stage_checker_sources(ROOT / "fstar", verification_directory)
     sources = sorted(checker_scope.verification_closure(
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
+            "glue/proof/Z3.Proof.BinderGuard.fst",
+            "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.ConversionDispatch.fst",
+            "theories/seq/Z3.Char.NativeDispatch.fst",
+            "theories/regex/Z3.Regex.AlgebraDispatch.fst",
+            "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
             "theories/finite_field/Z3.FiniteField.Soundness.fst",
             "theories/array/Z3.Array.RewriteDispatch.fst",
+            "theories/pb/Z3.PseudoBoolean.BoundedDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.ExhaustiveDispatch.fst",
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/array/Z3.Array.BooleanDispatch.fst",
             "theories/array/Z3.Array.FunctionDispatch.fst",
+            "semantics/Z3.Semantics.FiniteContextTests.fst",
+            "glue/proof/Z3.Proof.DistinctRewriteTests.fst",
+            "glue/proof/Z3.Proof.ValueIteTests.fst",
+            "glue/proof/Z3.Proof.FiniteDomainRewriteTests.fst",
+            "theories/pb/Z3.PseudoBoolean.RationalTests.fst",
+            "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
             "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
@@ -1310,14 +1565,21 @@ def prepare(args):
             "theories/seq/Z3.Seq.SearchDispatch.fst",
             "theories/seq/Z3.Seq.GroundPredicateDispatch.fst",
             "theories/seq/Z3.Seq.ConditionalDispatch.fst",
-            "theories/seq/Z3.Seq.ElementDispatch.fst"])))
+            "theories/seq/Z3.Seq.ElementDispatch.fst",
+            "theories/seq/Z3.Seq.CharacterDispatch.fst",
+            "theories/seq/Z3.Seq.BoundaryDispatch.fst",
+            "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
+            "theories/regex/Z3.Regex.ReverseDispatch.fst",
+            "theories/regex/Z3.Regex.LoopDispatch.fst",
+            "theories/regex/Z3.Regex.ClosureDispatch.fst",
+            "theories/regex/Z3.Regex.MembershipDispatch.fst",
+            "theories/regex/Z3.Regex.StructuralDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
     match = re.search(r"Z3 version (\d+\.\d+\.\d+)", version)
     if not match:
         raise RuntimeError("Cannot determine checkout SMT version")
-    verification_directory = cache / "arena-production-sources"
     identity = dict(sources=hashes, fstar=command([args.fstar, "--version"]).strip(),
                     verification_directory=str(verification_directory),
                     smt_sha256=sha256(args.smt), z3rlimit_factor=16)
@@ -1325,9 +1587,11 @@ def prepare(args):
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
     checked = {name: sha256(cache / (Path(name).name + ".checked")) for name in sources
                if (cache / (Path(name).name + ".checked")).is_file()}
-    mirror_verification_sources(ROOT / "fstar", verification_directory,
-                                {name: hashes["fstar/" + name] for name in sources})
-    if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
+    previous_identity = dict(previous.get("identity") or {})
+    previous_directory = previous_identity.pop("verification_directory", None)
+    current_identity = {key: value for key, value in identity.items()
+                        if key != "verification_directory"}
+    if previous_identity != current_identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
         wrapper = cache / "arena-verify-fstar"
@@ -1342,6 +1606,10 @@ def prepare(args):
             raise ValueError("Production proof sources changed during verification; no stamp written")
         previous = dict(identity=identity, seconds=time.perf_counter() - start,
                         checked={name: sha256(cache / (Path(name).name + ".checked")) for name in sources})
+        stamp.write_text(json.dumps(previous, indent=2) + "\n")
+    elif previous_directory != str(verification_directory):
+        previous = dict(previous, identity=identity,
+                        retained_verification_directory=previous_directory)
         stamp.write_text(json.dumps(previous, indent=2) + "\n")
     return dict(dependencies_sha256=hashes, fstar=identity["fstar"], smt=version,
                 z3rlimit_factor=16, dependency_verification_seconds=previous["seconds"]), match.group(1)
@@ -1424,20 +1692,45 @@ def pulse(args):
 
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
-    text += ["fn run (index:I.t)", "  requires emp", "  returns result:I.t", "  ensures emp", "{",
-             "  match I.v index {"]
-    for item in successful:
-        text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
-                 "      ArenaReplay.check p a b", "    }"]
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "arithmetic-power": "ArenaIntegerPowerProductTests",
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
                        "datatype": "ArenaDatatypeTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
+                       "typed-value": "ArenaValueTests",
+                       "binder": "ArenaBinderTests",
+                       "floating-point": "ArenaFloatingPointTests",
+                       "character": "ArenaCharacterTests",
+                       "regex-algebra": "ArenaRegexAlgebraTests",
+                       "regex-structural": "ArenaRegexStructuralTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
-    text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
+    header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
+    ordered = sorted(successful, key=lambda item: item["row"])
+    groups = [ordered[start:start + 64] for start in range(0, len(ordered), 64)]
+    for number, group in enumerate(groups):
+        text += [f"fn run_group_{number} (index:I.t)", *header, "  match I.v index {"]
+        for item in group:
+            contextual = "fixture_model_values:true" in item.get("options", "").split()
+            entry = "ArenaContextReplay.check" if contextual else "ArenaReplay.check"
+            if contextual:
+                item["semantic_context"] = {
+                    "kind": "checked-finite-native-model-values",
+                    "max_points": 16,
+                    "contract": "Z3.Semantics.FiniteContext.admissible",
+                }
+            text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
+                     f"      {entry} p a b", "    }"]
+        text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
+    text += ["fn run (index:I.t)", *header]
+    for number, group in enumerate(groups):
+        text += [f"  {'if' if number == 0 else '} else if'} (I.v index <= {group[-1]['row']}) {{",
+                 f"    run_group_{number} index"]
+    text += ([f"  }} else {{ {controls_module}.run index }}"] if groups
+             else [f"  {controls_module}.run index"])
+    text += ["}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
     cache.mkdir(parents=True, exist_ok=True)
@@ -1445,14 +1738,21 @@ def pulse(args):
               "--z3rlimit_factor", "16",
               "--cache_checked_modules", "--cache_dir", cache, "--include", cache,
               *checker_scope.include_arguments(cache / "arena-production-sources"),
-              *checker_scope.include_arguments(ROOT / "fstar"), "--include", HERE, "--include", generated,
+              "--include", HERE, "--include", generated,
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+        (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
+        (HERE / "ArenaModelValueTests.fst", "model-value-verification.log", []),
+        (HERE / "ArenaValueTests.fst", "typed-value-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
+        (HERE / "ArenaBoundedBinderTests.fst", "bounded-binder-verification.log", []),
+        (HERE / "ArenaFloatingPointTests.fst", "floating-point-verification.log", []),
+        (HERE / "ArenaCharacterTests.fst", "character-verification.log", []),
+        (HERE / "ArenaBinderTests.fst", "binder-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
         (HERE / "ArenaPseudoBooleanTests.fst", "pb-exhaustive-verification.log", []),
@@ -1469,6 +1769,15 @@ def pulse(args):
         (HERE / "ArenaSequenceSearchTests.fst", "sequence-search-verification.log", []),
         (HERE / "ArenaSequenceGroundPredicateTests.fst", "sequence-ground-predicate-verification.log", []),
         (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
+        (HERE / "ArenaSequenceCharacterTests.fst", "sequence-character-verification.log", []),
+        (HERE / "ArenaSequenceBoundaryTests.fst", "sequence-boundary-verification.log", []),
+        (HERE / "ArenaSequenceHigherOrderTests.fst", "sequence-higher-order-verification.log", []),
+        (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
+        (HERE / "ArenaRegexLoopTests.fst", "regex-loop-verification.log", []),
+        (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
+        (HERE / "ArenaRegexAlgebraTests.fst", "regex-algebra-verification.log", []),
+        (HERE / "ArenaRegexStructuralTests.fst", "regex-structural-verification.log", []),
+        (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1499,9 +1808,10 @@ def pulse(args):
         (HERE / "ArenaControls.fst", "control-verification.log", []),
         (source, "fixture-verification.log", []),
     ]
-    if scoped:
+    if scoped and family != "typed-value":
         checks = [
             (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+            (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
             (HERE / (controls_module + ".fst"), family + "-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
@@ -1510,12 +1820,28 @@ def pulse(args):
                               "array-primitive-verification.log", []))
             checks.insert(2, (HERE / "ArenaArrayBooleanTests.fst",
                               "array-boolean-verification.log", []))
+        if family == "pseudo-Boolean":
+            checks.insert(1, (HERE / "ArenaPbTests.fst", "pb-verification.log", []))
+        if family == "binder":
+            checks.insert(1, (HERE / "ArenaBoundedBinderTests.fst",
+                              "bounded-binder-verification.log", []))
         if family == "bit-vector":
             checks[1:1] = [
                 (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
                 (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
                 (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
             ]
+        if family in {"regex-algebra", "regex-structural"}:
+            checks[1:1] = [
+                (HERE / "ArenaSeqTests.fst", "regex-base-verification.log", []),
+                (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
+                (HERE / "ArenaRegexLoopTests.fst", "regex-loop-verification.log", []),
+                (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
+                (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
+            ]
+            if family == "regex-structural":
+                checks.insert(1, (HERE / "ArenaRegexAlgebraTests.fst",
+                                  "regex-algebra-verification.log", []))
     verify_fixtures(common, checks, output, args.jobs)
     verification_seconds = time.perf_counter() - start
     command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
@@ -1531,13 +1857,20 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "arithmetic-power": ARITHMETIC_POWER_CONTROLS,
                            "finite-field": FINITE_FIELD_CONTROLS,
                            "pseudo-boolean": PB_CONTROLS,
                            "datatype": DATATYPE_CONTROLS,
+                           "binder": BINDER_CONTROLS,
+                           "floating-point": FLOATING_POINT_CONTROLS,
+                           "character": CHARACTER_CONTROLS,
+                           "regex-algebra": REGEX_ALGEBRA_CONTROLS,
+                           "regex-structural": REGEX_STRUCTURAL_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
-                           "pseudo-Boolean": PSEUDO_BOOLEAN_CONTROLS}.get(family, CONTROLS)
+                           "typed-value": TYPED_VALUE_CONTROLS,
+                           "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
@@ -1727,6 +2060,13 @@ def update_scoped(args):
                   "Opaque terms must be closed; source occurrences, conditional distribution and "
                   "normal-form output are bounded independently. Other index carriers and broader "
                   "function signatures remain outside this scope.", ""]
+    if any(entry["replay"]["replay_scope"] == "binder" for entry in mixed["scoped_replays"]):
+        notes += ["Binder replay reuses typed capture-avoiding substitution and quantifier semantics "
+                  "for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, "
+                  "Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted "
+                  "carriers retain universal/existential semantics, never finite sampling. Native "
+                  "declaration identities, scope/sort checks, bounded normalization and independent "
+                  "source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.", ""]
     if any(entry["replay"]["replay_scope"] == "datatype" for entry in mixed["scoped_replays"]):
         notes += ["Datatype replay carries native sort/constructor identity, complete bounded "
                   "constructor shapes and checked recognizer/accessor/update associations. "
@@ -2298,8 +2638,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function",
-                                                       "pseudo-boolean", "pseudo-Boolean", "datatype"),
+    parser.add_argument("--acceptance-family", choices=tuple(ACCEPTANCE_ROWS),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

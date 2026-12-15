@@ -220,13 +220,24 @@ void tst_arena_certified_array() {
             check(multi_store, multi_const);
             expr_ref multi_other(arrays.mk_const_array(multi, y), m);
             check(m.mk_eq(multi_const, multi_other), eq_values);
-            expr* unsupported_args[] = {multi_base, x, index, y};
-            expr_ref unsupported(arrays.mk_store(4, unsupported_args), m);
-            check(arrays.mk_select(unsupported, x, index), nullptr);
+            expr* multi_store_args[] = {multi_base, x, index, y};
+            expr_ref multi_stored(arrays.mk_store(4, multi_store_args), m);
+            check(arrays.mk_select(multi_stored, x, index), y);
             sort_ref opaque_domain(arrays.mk_array_sort(opaque, opaque), m);
             expr_ref opaque_base(m.mk_const(symbol("array_opaque_index"), opaque_domain), m);
             expr_ref opaque_store(store(opaque_base, x, y), m);
-            check(arrays.mk_select(opaque_store, x), nullptr);
+            check(arrays.mk_select(opaque_store, x), y);
+            expr_ref opaque_selected(arrays.mk_select(opaque_base, y), m);
+            expr_ref opaque_condition(m.mk_eq(x, y), m);
+            expr_ref opaque_guarded(m.mk_ite(opaque_condition, y, opaque_selected), m);
+            expr_ref opaque_read(arrays.mk_select(opaque_store, y), m);
+            check(opaque_read, opaque_guarded);
+            params_ref opaque_disabled(params);
+            opaque_disabled.set_bool("arena_private_store", true);
+            check(opaque_read, nullptr, &opaque_disabled);
+            opaque_disabled.set_bool("arena_private_store", false);
+            opaque_disabled.set_bool("expand_select_store", false);
+            check(opaque_read, nullptr, &opaque_disabled);
         }
     }
     ENSURE(applications >= 130 && fallbacks >= 52);

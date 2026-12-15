@@ -46,7 +46,8 @@ module Z3.Semantics.Model
    divisor-signed Int rem at a nonzero divisor (sharing mod's arbitrary
    choice at zero, not assigning a numeric zero), positive-index Int divisibility
    (the integer operand's Euclidean remainder modulo the index is zero),
-   Int abs, canonical sequence/string length, to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
+   Int abs, Int power with truncating negative exponents, canonical
+   sequence/string length, to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
    is a free choice in `symbols` (uninterpreted symbols, Int div
@@ -64,6 +65,8 @@ module Z3.Semantics.Model
    Canonical str.len/seq.len now denotes list length, not a free Int-valued
    function. Constructor trees at schema-registered Seq sorts receive zero;
    those nonstandard datatype/Seq overlaps are outside the supported SMT domain.
+   Canonical Int power now denotes Z3.Arith.Integer.Power.exp, not a free
+   function or absolute-exponent power. Real power remains a free symbol.
 
    Contract (corrected): `root_model` = R1 quantifiers, R2 operators (single
    definitional source `interpreted`), R3 lambdas, R4 constructors, R5
@@ -97,6 +100,7 @@ module ID = FStar.IndefiniteDescription
 module IDV = Z3.Ast.Tags
 module F = Z3.Arith.Real.RewriteFloor
 module Q = Z3.Ast.Operators
+module IP = Z3.Arith.Integer.Power
 
 (* ---------------------------------------------------------------------- *)
 (* Carriers                                                                 *)
@@ -321,6 +325,7 @@ type theory_op =
   | IntDivisible : pos -> theory_op
   | IntAbs
   | SeqLength
+  | IntPower
 
 let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   match op with
@@ -346,6 +351,8 @@ let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
     f.domain = [int_s] && f.range = bool_sort && f.int_params = [k] &&
     not (V.datatype_sort sigma int_s)
   | IntAbs -> f.domain = [int_s] && f.range = int_s && not (V.datatype_sort sigma int_s)
+  | IntPower ->
+    f.domain = [int_s; int_s] && f.range = int_s && not (V.datatype_sort sigma int_s)
   | SeqLength ->
     f.range = int_s && not (V.datatype_sort sigma int_s) &&
     (match f.domain with [SortApp SeqSymbol [_]] -> true | _ -> false)
@@ -446,7 +453,8 @@ let numeric (sigma:V.signature) (f:func_decl) : op:theory_op{op_typed sigma f op
        if canonical_int_division f false then IntDiv
        else if canonical_int_division f true then IntMod
        else if canonical_int_rem f then IntRem
-       else if f = A.int_abs_decl then IntAbs else Other)
+       else if f = A.int_abs_decl then IntAbs
+       else if f = Q.int_power_decl then IntPower else Other)
   else if s = real_s && f.domain = [int_s] && not (V.datatype_sort sigma real_s) &&
           not (V.datatype_sort sigma int_s) then
     (match A.operation_of f (S.dummy_fields f.domain) with Some A.ToReal -> ToReal | _ -> Other)
@@ -638,6 +646,11 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
   | SeqLength ->
     (match xs with
      | [x] -> Some (make #u #sigma int_s (sequence_length u x))
+     | _ -> FStar.Pervasives.false_elim ())
+  | IntPower ->
+    (match xs with
+     | [x; y] -> Some (make #u #sigma int_s
+         (IP.exp (scalar #u #sigma int_s x) (scalar #u #sigma int_s y)))
      | _ -> FStar.Pervasives.false_elim ())
   | ToReal ->
     (match xs with
@@ -1250,6 +1263,11 @@ val law_int_abs (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
                 (f:func_decl) (x:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntAbs)
           (ensures int_of sch (i.application f [x]) == abs (int_of sch x))
+
+val law_int_power (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                  (f:func_decl) (x y:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntPower)
+          (ensures int_of sch (i.application f [x; y]) == IP.exp (int_of sch x) (int_of sch y))
 
 val law_sequence_length (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
     (element:sort) (f:func_decl) (x:tvalue u sch (SortApp SeqSymbol [element]))

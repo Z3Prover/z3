@@ -4,17 +4,22 @@
 static bool Z3_Arena_Array_Rewriter_valid(Z3_Arena_Array_Rewriter_node n);
 static bool Z3_Arena_Array_Rewriter_array(Z3_Arena_Array_Rewriter_node n);
 static bool Z3_Arena_Array_Rewriter_select(Z3_Arena_Array_Rewriter_request p);
-static bool Z3_Arena_Array_Rewriter_single(Z3_Arena_Array_Rewriter_node n);
+static bool Z3_Arena_Array_Rewriter_index_kind(uint32_t kind);
+static bool Z3_Arena_Array_Rewriter_indexed(Z3_Arena_Array_Rewriter_node n);
 static bool Z3_Arena_Array_Rewriter_scalar_select(Z3_Arena_Array_Rewriter_request p);
 static bool Z3_Arena_Array_Rewriter_same_array(Z3_Arena_Array_Rewriter_node n, Z3_Arena_Array_Rewriter_node m);
 static bool Z3_Arena_Array_Rewriter_stored(Z3_Arena_Array_Rewriter_request p);
 static bool Z3_Arena_Array_Rewriter_same_index(Z3_Arena_Array_Rewriter_node n, Z3_Arena_Array_Rewriter_node m);
+static bool Z3_Arena_Array_Rewriter_same_point(Z3_Arena_Array_Rewriter_node a, Z3_Arena_Array_Rewriter_node i, Z3_Arena_Array_Rewriter_node j, Z3_Arena_Array_Rewriter_node si, Z3_Arena_Array_Rewriter_node sj);
 static bool Z3_Arena_Array_Rewriter_distinct_index(Z3_Arena_Array_Rewriter_node n, Z3_Arena_Array_Rewriter_node m);
+static bool Z3_Arena_Array_Rewriter_distinct_point(Z3_Arena_Array_Rewriter_node a, Z3_Arena_Array_Rewriter_node i, Z3_Arena_Array_Rewriter_node j, Z3_Arena_Array_Rewriter_node si, Z3_Arena_Array_Rewriter_node sj);
 static bool Z3_Arena_Array_Rewriter_unary(Z3_Arena_Array_Rewriter_node n, uint32_t op, uint32_t parameters);
 static bool Z3_Arena_Array_Rewriter_constant(Z3_Arena_Array_Rewriter_node n, Z3_Arena_Array_Rewriter_node value);
 static bool Z3_Arena_Array_Rewriter_store(Z3_Arena_Array_Rewriter_request p);
 static bool Z3_Arena_Array_Rewriter_scalar_store(Z3_Arena_Array_Rewriter_request p);
+static bool Z3_Arena_Array_Rewriter_same_domain(Z3_Arena_Array_Rewriter_node n, Z3_Arena_Array_Rewriter_node m);
 static bool Z3_Arena_Array_Rewriter_equality(Z3_Arena_Array_Rewriter_request p);
+static bool Z3_Arena_Array_Rewriter_single(Z3_Arena_Array_Rewriter_node n);
 static bool Z3_Arena_Array_Rewriter_deep_store(Z3_Arena_Array_Rewriter_request p);
 static bool Z3_Arena_Array_Rewriter_boolean_map(Z3_Arena_Array_Rewriter_node n, uint32_t arity, uint32_t op);
 static bool Z3_Arena_Array_Rewriter_boolean_inputs(Z3_Arena_Array_Rewriter_request p);
@@ -32,28 +37,40 @@ static bool Z3_Arena_Array_Rewriter_select(Z3_Arena_Array_Rewriter_request p) {
   return ((((((Z3_Arena_Array_Rewriter_array(p.a) && Z3_Arena_Array_Rewriter_valid(p.source)) && (p.source.op == 1)) && (p.source.parameters == 0)) && (p.source.arg0 == p.a.id)) && (p.source.sort == p.a.range)) && (p.source.arity == (p.a.dims + 1)));
 }
 
-static bool Z3_Arena_Array_Rewriter_single(Z3_Arena_Array_Rewriter_node n) {
-  return ((Z3_Arena_Array_Rewriter_array(n) && (n.dims == 1)) && ((n.domain_kind == 0) || (n.domain_kind == 1)));
+static bool Z3_Arena_Array_Rewriter_index_kind(uint32_t kind) {
+  return (((kind == 0) || (kind == 1)) || (kind == 3));
+}
+
+static bool Z3_Arena_Array_Rewriter_indexed(Z3_Arena_Array_Rewriter_node n) {
+  return (((Z3_Arena_Array_Rewriter_array(n) && ((n.dims == 1) || (n.dims == 2))) && Z3_Arena_Array_Rewriter_index_kind(n.domain_kind)) && ((n.dims == 1) || Z3_Arena_Array_Rewriter_index_kind(n.domain2_kind)));
 }
 
 static bool Z3_Arena_Array_Rewriter_scalar_select(Z3_Arena_Array_Rewriter_request p) {
-  return ((((Z3_Arena_Array_Rewriter_select(p) && Z3_Arena_Array_Rewriter_single(p.a)) && Z3_Arena_Array_Rewriter_valid(p.i)) && (p.source.arg1 == p.i.id)) && (p.i.sort == p.a.domain));
+  return (((((Z3_Arena_Array_Rewriter_select(p) && Z3_Arena_Array_Rewriter_indexed(p.a)) && Z3_Arena_Array_Rewriter_valid(p.i)) && (p.source.arg1 == p.i.id)) && (p.i.sort == p.a.domain)) && ((p.a.dims == 1) || ((Z3_Arena_Array_Rewriter_valid(p.j) && (p.source.arg2 == p.j.id)) && (p.j.sort == p.a.domain2))));
 }
 
 static bool Z3_Arena_Array_Rewriter_same_array(Z3_Arena_Array_Rewriter_node n, Z3_Arena_Array_Rewriter_node m) {
-  return (((((((Z3_Arena_Array_Rewriter_array(n) && Z3_Arena_Array_Rewriter_array(m)) && (n.sort == m.sort)) && (n.dims == m.dims)) && (n.domain == m.domain)) && (n.domain_kind == m.domain_kind)) && (n.range == m.range)) && (n.range_kind == m.range_kind));
+  return ((((((((Z3_Arena_Array_Rewriter_array(n) && Z3_Arena_Array_Rewriter_array(m)) && (n.sort == m.sort)) && (n.dims == m.dims)) && (n.domain == m.domain)) && (n.domain_kind == m.domain_kind)) && ((n.dims == 1) || ((n.domain2 == m.domain2) && (n.domain2_kind == m.domain2_kind)))) && (n.range == m.range)) && (n.range_kind == m.range_kind));
 }
 
 static bool Z3_Arena_Array_Rewriter_stored(Z3_Arena_Array_Rewriter_request p) {
-  return (((((((((((p.a.op == 2) && (p.a.arity == 3)) && (p.a.parameters == 0)) && Z3_Arena_Array_Rewriter_same_array(p.a, p.base)) && Z3_Arena_Array_Rewriter_valid(p.si)) && Z3_Arena_Array_Rewriter_valid(p.sv)) && (p.a.arg0 == p.base.id)) && (p.a.arg1 == p.si.id)) && (p.a.arg2 == p.sv.id)) && (p.si.sort == p.a.domain)) && (p.sv.sort == p.a.range));
+  return ((((((((((((Z3_Arena_Array_Rewriter_indexed(p.a) && (p.a.op == 2)) && (p.a.arity == (p.a.dims + 2))) && (p.a.parameters == 0)) && Z3_Arena_Array_Rewriter_same_array(p.a, p.base)) && Z3_Arena_Array_Rewriter_valid(p.si)) && Z3_Arena_Array_Rewriter_valid(p.sv)) && (p.a.arg0 == p.base.id)) && (p.a.arg1 == p.si.id)) && (p.a.last == p.sv.id)) && (((p.a.dims == 1) && (p.a.arg2 == p.sv.id)) || ((((p.a.dims == 2) && Z3_Arena_Array_Rewriter_valid(p.sj)) && (p.a.arg2 == p.sj.id)) && (p.sj.sort == p.a.domain2)))) && (p.si.sort == p.a.domain)) && (p.sv.sort == p.a.range));
 }
 
 static bool Z3_Arena_Array_Rewriter_same_index(Z3_Arena_Array_Rewriter_node n, Z3_Arena_Array_Rewriter_node m) {
   return (((Z3_Arena_Array_Rewriter_valid(n) && Z3_Arena_Array_Rewriter_valid(m)) && (n.sort == m.sort)) && (n.id == m.id));
 }
 
+static bool Z3_Arena_Array_Rewriter_same_point(Z3_Arena_Array_Rewriter_node a, Z3_Arena_Array_Rewriter_node i, Z3_Arena_Array_Rewriter_node j, Z3_Arena_Array_Rewriter_node si, Z3_Arena_Array_Rewriter_node sj) {
+  return (Z3_Arena_Array_Rewriter_same_index(i, si) && ((a.dims == 1) || Z3_Arena_Array_Rewriter_same_index(j, sj)));
+}
+
 static bool Z3_Arena_Array_Rewriter_distinct_index(Z3_Arena_Array_Rewriter_node n, Z3_Arena_Array_Rewriter_node m) {
   return (((Z3_Arena_Array_Rewriter_valid(n) && Z3_Arena_Array_Rewriter_valid(m)) && (n.sort == m.sort)) && (((((((n.op == 9) && (m.op == 9)) && n.number_valid) && m.number_valid) && (n.number != m.number)) || ((n.op == 7) && (m.op == 8))) || ((n.op == 8) && (m.op == 7))));
+}
+
+static bool Z3_Arena_Array_Rewriter_distinct_point(Z3_Arena_Array_Rewriter_node a, Z3_Arena_Array_Rewriter_node i, Z3_Arena_Array_Rewriter_node j, Z3_Arena_Array_Rewriter_node si, Z3_Arena_Array_Rewriter_node sj) {
+  return (Z3_Arena_Array_Rewriter_distinct_index(i, si) || ((a.dims == 2) && Z3_Arena_Array_Rewriter_distinct_index(j, sj)));
 }
 
 static bool Z3_Arena_Array_Rewriter_unary(Z3_Arena_Array_Rewriter_node n, uint32_t op, uint32_t parameters) {
@@ -69,15 +86,23 @@ static bool Z3_Arena_Array_Rewriter_store(Z3_Arena_Array_Rewriter_request p) {
 }
 
 static bool Z3_Arena_Array_Rewriter_scalar_store(Z3_Arena_Array_Rewriter_request p) {
-  return (((((Z3_Arena_Array_Rewriter_store(p) && Z3_Arena_Array_Rewriter_single(p.source)) && Z3_Arena_Array_Rewriter_valid(p.i)) && (p.source.arg1 == p.i.id)) && (p.i.sort == p.source.domain)) && (p.source.arg2 == p.v.id));
+  return (((((Z3_Arena_Array_Rewriter_store(p) && Z3_Arena_Array_Rewriter_indexed(p.source)) && Z3_Arena_Array_Rewriter_valid(p.i)) && (p.source.arg1 == p.i.id)) && (p.i.sort == p.source.domain)) && (((p.source.dims == 1) && (p.source.arg2 == p.v.id)) || ((((p.source.dims == 2) && Z3_Arena_Array_Rewriter_valid(p.j)) && (p.source.arg2 == p.j.id)) && (p.j.sort == p.source.domain2))));
+}
+
+static bool Z3_Arena_Array_Rewriter_same_domain(Z3_Arena_Array_Rewriter_node n, Z3_Arena_Array_Rewriter_node m) {
+  return ((((n.dims == m.dims) && (n.domain == m.domain)) && (n.domain_kind == m.domain_kind)) && ((n.dims == 1) || ((n.domain2 == m.domain2) && (n.domain2_kind == m.domain2_kind))));
 }
 
 static bool Z3_Arena_Array_Rewriter_equality(Z3_Arena_Array_Rewriter_request p) {
   return (((((((Z3_Arena_Array_Rewriter_valid(p.source) && (p.source.op == 6)) && (p.source.kind == 0)) && (p.source.arity == 2)) && (p.source.parameters == 0)) && Z3_Arena_Array_Rewriter_same_array(p.a, p.i)) && (p.source.arg0 == p.a.id)) && (p.source.arg1 == p.i.id));
 }
 
+static bool Z3_Arena_Array_Rewriter_single(Z3_Arena_Array_Rewriter_node n) {
+  return ((Z3_Arena_Array_Rewriter_array(n) && (n.dims == 1)) && ((n.domain_kind == 0) || (n.domain_kind == 1)));
+}
+
 static bool Z3_Arena_Array_Rewriter_deep_store(Z3_Arena_Array_Rewriter_request p) {
-  return (((((((((((p.base.op == 2) && (p.base.arity == 3)) && (p.base.parameters == 0)) && Z3_Arena_Array_Rewriter_same_array(p.base, p.deep0)) && Z3_Arena_Array_Rewriter_valid(p.deep1)) && Z3_Arena_Array_Rewriter_valid(p.deep2)) && (p.base.arg0 == p.deep0.id)) && (p.base.arg1 == p.deep1.id)) && (p.base.arg2 == p.deep2.id)) && (p.deep1.sort == p.base.domain)) && (p.deep2.sort == p.base.range));
+  return ((((((((((((Z3_Arena_Array_Rewriter_indexed(p.base) && (p.base.op == 2)) && (p.base.arity == (p.base.dims + 2))) && (p.base.parameters == 0)) && Z3_Arena_Array_Rewriter_same_array(p.base, p.deep0)) && Z3_Arena_Array_Rewriter_valid(p.deep1)) && Z3_Arena_Array_Rewriter_valid(p.deep2)) && (p.base.arg0 == p.deep0.id)) && (p.base.arg1 == p.deep1.id)) && (p.base.last == p.deep2.id)) && (((p.base.dims == 1) && (p.base.arg2 == p.deep2.id)) || ((((p.base.dims == 2) && Z3_Arena_Array_Rewriter_valid(p.dj)) && (p.base.arg2 == p.dj.id)) && (p.dj.sort == p.base.domain2)))) && (p.deep1.sort == p.base.domain)) && (p.deep2.sort == p.base.range));
 }
 
 static bool Z3_Arena_Array_Rewriter_boolean_map(Z3_Arena_Array_Rewriter_node n, uint32_t arity, uint32_t op) {
@@ -90,15 +115,15 @@ static bool Z3_Arena_Array_Rewriter_boolean_inputs(Z3_Arena_Array_Rewriter_reque
 
 static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p, uint32_t rule) {
   if (rule == 1) {
-    return ((Z3_Arena_Array_Rewriter_scalar_select(p) && Z3_Arena_Array_Rewriter_stored(p)) && Z3_Arena_Array_Rewriter_same_index(p.i, p.si));
+    return ((Z3_Arena_Array_Rewriter_scalar_select(p) && Z3_Arena_Array_Rewriter_stored(p)) && Z3_Arena_Array_Rewriter_same_point(p.a, p.i, p.j, p.si, p.sj));
   }
   else {
     if (rule == 2) {
-      return ((Z3_Arena_Array_Rewriter_scalar_select(p) && Z3_Arena_Array_Rewriter_stored(p)) && Z3_Arena_Array_Rewriter_distinct_index(p.i, p.si));
+      return ((Z3_Arena_Array_Rewriter_scalar_select(p) && Z3_Arena_Array_Rewriter_stored(p)) && Z3_Arena_Array_Rewriter_distinct_point(p.a, p.i, p.j, p.si, p.sj));
     }
     else {
       if (rule == 3) {
-        return (((((Z3_Arena_Array_Rewriter_scalar_select(p) && Z3_Arena_Array_Rewriter_stored(p)) && (!(Z3_Arena_Array_Rewriter_same_index(p.i, p.si)))) && (!(Z3_Arena_Array_Rewriter_distinct_index(p.i, p.si)))) && (!(p.private_store))) && ((p.blast || (p.expand_store && (p.base.op != 2))) || (p.base.op == 3)));
+        return (((((Z3_Arena_Array_Rewriter_scalar_select(p) && Z3_Arena_Array_Rewriter_stored(p)) && (!(Z3_Arena_Array_Rewriter_same_point(p.a, p.i, p.j, p.si, p.sj)))) && (!(Z3_Arena_Array_Rewriter_distinct_point(p.a, p.i, p.j, p.si, p.sj)))) && (!(p.private_store))) && ((p.blast || (p.expand_store && (p.base.op != 2))) || (p.base.op == 3)));
       }
       else {
         if (rule == 4) {
@@ -110,7 +135,7 @@ static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p
           }
           else {
             if (rule == 6) {
-              return ((Z3_Arena_Array_Rewriter_scalar_store(p) && Z3_Arena_Array_Rewriter_stored(p)) && Z3_Arena_Array_Rewriter_same_index(p.i, p.si));
+              return ((Z3_Arena_Array_Rewriter_scalar_store(p) && Z3_Arena_Array_Rewriter_stored(p)) && Z3_Arena_Array_Rewriter_same_point(p.source, p.i, p.j, p.si, p.sj));
             }
             else {
               if (rule == 7) {
@@ -118,11 +143,11 @@ static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p
               }
               else {
                 if (rule == 8) {
-                  return (((((((((Z3_Arena_Array_Rewriter_scalar_store(p) && Z3_Arena_Array_Rewriter_valid(p.v)) && (p.v.op == 1)) && (p.v.arity == 2)) && (p.v.parameters == 0)) && (p.v.arg0 == p.other0.id)) && (p.v.arg1 == p.other1.id)) && Z3_Arena_Array_Rewriter_same_array(p.a, p.other0)) && (p.a.id == p.other0.id)) && Z3_Arena_Array_Rewriter_same_index(p.i, p.other1));
+                  return ((((((((((Z3_Arena_Array_Rewriter_scalar_store(p) && Z3_Arena_Array_Rewriter_valid(p.v)) && (p.v.op == 1)) && (p.v.arity == (p.source.dims + 1))) && (p.v.parameters == 0)) && (p.v.arg0 == p.other0.id)) && (p.v.arg1 == p.other1.id)) && ((p.source.dims == 1) || (p.v.arg2 == p.oj.id))) && Z3_Arena_Array_Rewriter_same_array(p.a, p.other0)) && (p.a.id == p.other0.id)) && Z3_Arena_Array_Rewriter_same_point(p.source, p.i, p.j, p.other1, p.oj));
                 }
                 else {
                   if (rule == 9) {
-                    return (((((((((Z3_Arena_Array_Rewriter_single(p.source) && (p.source.op == 4)) && Z3_Arena_Array_Rewriter_unary(p.source, 4, 1)) && Z3_Arena_Array_Rewriter_constant(p.a, p.base)) && Z3_Arena_Array_Rewriter_single(p.a)) && (p.source.arg0 == p.a.id)) && (p.source.domain == p.a.domain)) && (p.source.function_arity == 1)) && (p.source.function_domain == p.a.range)) && (p.source.function_range == p.source.range));
+                    return (((((((((Z3_Arena_Array_Rewriter_indexed(p.source) && (p.source.op == 4)) && Z3_Arena_Array_Rewriter_unary(p.source, 4, 1)) && Z3_Arena_Array_Rewriter_constant(p.a, p.base)) && Z3_Arena_Array_Rewriter_indexed(p.a)) && (p.source.arg0 == p.a.id)) && Z3_Arena_Array_Rewriter_same_domain(p.source, p.a)) && (p.source.function_arity == 1)) && (p.source.function_domain == p.a.range)) && (p.source.function_range == p.source.range));
                   }
                   else {
                     if (rule == 10) {
@@ -138,19 +163,19 @@ static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p
                         }
                         else {
                           if (rule == 13) {
-                            return (((((((Z3_Arena_Array_Rewriter_scalar_select(p) && Z3_Arena_Array_Rewriter_unary(p.a, 4, 1)) && Z3_Arena_Array_Rewriter_single(p.base)) && (p.a.arg0 == p.base.id)) && (p.a.domain == p.base.domain)) && (p.a.function_arity == 1)) && (p.a.function_domain == p.base.range)) && (p.a.function_range == p.a.range));
+                            return (((((((Z3_Arena_Array_Rewriter_scalar_select(p) && Z3_Arena_Array_Rewriter_unary(p.a, 4, 1)) && Z3_Arena_Array_Rewriter_indexed(p.base)) && (p.a.arg0 == p.base.id)) && Z3_Arena_Array_Rewriter_same_domain(p.a, p.base)) && (p.a.function_arity == 1)) && (p.a.function_domain == p.base.range)) && (p.a.function_range == p.a.range));
                           }
                           else {
                             if (rule == 14) {
-                              return ((((((Z3_Arena_Array_Rewriter_scalar_select(p) && (p.a.op == 12)) && (p.a.arity == 0)) && (p.a.parameters == 1)) && (p.a.function_arity == 1)) && (p.a.function_domain == p.a.domain)) && (p.a.function_range == p.a.range));
+                              return (((((((Z3_Arena_Array_Rewriter_scalar_select(p) && Z3_Arena_Array_Rewriter_single(p.a)) && (p.a.op == 12)) && (p.a.arity == 0)) && (p.a.parameters == 1)) && (p.a.function_arity == 1)) && (p.a.function_domain == p.a.domain)) && (p.a.function_range == p.a.range));
                             }
                             else {
                               if (rule == 15) {
-                                return ((((Z3_Arena_Array_Rewriter_scalar_store(p) && Z3_Arena_Array_Rewriter_stored(p)) && Z3_Arena_Array_Rewriter_distinct_index(p.i, p.si)) && p.sort_store) && p.index_before);
+                                return ((((Z3_Arena_Array_Rewriter_scalar_store(p) && Z3_Arena_Array_Rewriter_stored(p)) && Z3_Arena_Array_Rewriter_distinct_point(p.source, p.i, p.j, p.si, p.sj)) && p.sort_store) && p.index_before);
                               }
                               else {
                                 if (rule == 16) {
-                                  return (((Z3_Arena_Array_Rewriter_scalar_store(p) && Z3_Arena_Array_Rewriter_stored(p)) && Z3_Arena_Array_Rewriter_deep_store(p)) && Z3_Arena_Array_Rewriter_same_index(p.i, p.deep1));
+                                  return (((Z3_Arena_Array_Rewriter_scalar_store(p) && Z3_Arena_Array_Rewriter_stored(p)) && Z3_Arena_Array_Rewriter_deep_store(p)) && Z3_Arena_Array_Rewriter_same_point(p.source, p.i, p.j, p.deep1, p.dj));
                                 }
                                 else {
                                   if (rule == 17) {
