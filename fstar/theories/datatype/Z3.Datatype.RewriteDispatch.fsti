@@ -33,7 +33,7 @@ let arity (s:schema) (c:int) =
 type operation = | Make | SymbolicIs | Is | Read | Write
 type view = { shape:schema; op:operation; constructor:int; field:nat }
 let declaration (f:func_decl) (args:list expr) : option view =
-  let target = if f.interp = Some 600 then f.range
+  let target = if f.interp = Some 800 then f.range
                else match f.domain with s :: _ -> s | _ -> bool_sort in
   match schema_of target, f.int_params with
   | Some s, [(c:int); (n:int)] ->
@@ -41,17 +41,17 @@ let declaration (f:func_decl) (args:list expr) : option view =
        not (sorts_match args f.domain) then None
     else
       let candidate op = Some {shape=s; op=op; constructor=c; field=n} in
-      if f.interp = Some 600 && f.decl_name = "dt.constructor" && n = 0 &&
+      if f.interp = Some 800 && f.decl_name = "dt.constructor" && n = 0 &&
          f.domain = domains (arity s c) && f.range = carrier s
       then candidate Make
-      else if (f.interp = Some 601 || f.interp = Some 602) && n = 0 &&
-         f.decl_name = (if f.interp = Some 601 then "dt.symbolic-is" else "dt.is") &&
+      else if (f.interp = Some 801 || f.interp = Some 802) && n = 0 &&
+         f.decl_name = (if f.interp = Some 801 then "dt.symbolic-is" else "dt.is") &&
          f.domain = [carrier s] && f.range = bool_sort
-      then candidate (if f.interp = Some 601 then SymbolicIs else Is)
-      else if f.interp = Some 603 && f.decl_name = "dt.accessor" &&
+      then candidate (if f.interp = Some 801 then SymbolicIs else Is)
+      else if f.interp = Some 803 && f.decl_name = "dt.accessor" &&
          f.domain = [carrier s] && f.range = integer_sort && n < arity s c
       then candidate Read
-      else if f.interp = Some 604 && f.decl_name = "dt.update" &&
+      else if f.interp = Some 804 && f.decl_name = "dt.update" &&
          f.domain = [carrier s; integer_sort] && f.range = carrier s && n < arity s c
       then candidate Write
       else None

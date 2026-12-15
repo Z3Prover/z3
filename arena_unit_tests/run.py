@@ -803,6 +803,8 @@ add_controls({9800 + i: (f"sequence_search_accept_{i}", 0) for i in range(24)})
 add_controls({9824 + i: (f"sequence_search_reject_{i}", 1) for i in range(25)})
 add_controls({9900 + i: (f"sequence_ground_predicate_accept_{i}", 0) for i in range(24)})
 add_controls({9924 + i: (f"sequence_ground_predicate_reject_{i}", 1) for i in range(24)})
+add_controls({10000 + i: (f"sequence_element_accept_{i}", 0) for i in range(26)})
+add_controls({10026 + i: (f"sequence_element_reject_{i}", 1) for i in range(34)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -852,6 +854,14 @@ FINITE_SET_CONTROLS = {
     7045: ("finite_set_multiconstructor_projection", 1),
     7046: ("finite_set_equality_congruence", 0),
     7047: ("finite_set_opaque_ground_empty", 1),
+    7048: ("finite_set_legacy_constructor_tag", 1),
+    7049: ("finite_set_legacy_accessor_tag", 1),
+    7050: ("finite_set_scoped_guard_normalization", 0),
+    7051: ("finite_set_scoped_guard_zero_threshold", 1),
+    7052: ("finite_set_scoped_guard_two_threshold", 1),
+    7053: ("finite_set_scoped_guard_wrong_coefficient", 1),
+    7054: ("finite_set_scoped_guard_wrong_operand", 1),
+    7055: ("finite_set_scoped_guard_symmetric_normalization", 0),
 }
 FINITE_FIELD_CONTROLS = {
     7100: ("finite_field_distribution", 0),
@@ -935,8 +945,8 @@ PSEUDO_BOOLEAN_CONTROLS = {
     7933: ("pb_exhaustive_deep_boolean_equivalence", 0),
 }
 ARRAY_PRIMITIVE_CONTROLS = {
-    **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(26)},
-    **{13100 + i: (f"array_primitive_reject_{i}", 1) for i in range(22)},
+    **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(36)},
+    **{13100 + i: (f"array_primitive_reject_{i}", 1) for i in range(34)},
     13200: ("array_wrong_advertised_root", 4294967295),
     13201: ("array_disconnected_transitivity", 4294967295),
     13202: ("array_shared_pending_occurrences", 2),
@@ -959,6 +969,15 @@ ARRAY_PRIMITIVE_CONTROLS = {
 }
 ARRAY_CONTROLS.update(ARRAY_PRIMITIVE_CONTROLS)
 add_controls(ARRAY_PRIMITIVE_CONTROLS)
+BOOLEAN_ARRAY_CONTROLS = {
+    **{16000 + i: (f"boolean_array_accept_{i}", 0) for i in range(18)},
+    **{16100 + i: (f"boolean_array_reject_{i}", 1) for i in range(21)},
+    16200: ("boolean_array_wrong_advertised_root", 4294967295),
+    16201: ("boolean_array_disconnected_transitivity", 4294967295),
+    16202: ("boolean_array_shared_pending_occurrences", 2),
+}
+ARRAY_CONTROLS.update(BOOLEAN_ARRAY_CONTROLS)
+add_controls(BOOLEAN_ARRAY_CONTROLS)
 PB_CONTROLS = {
     **{14000 + i: (f"pb_integer_accept_{i}", 0) for i in range(44)},
     **{14100 + i: (f"pb_integer_reject_{i}", 1) for i in range(22)},
@@ -969,7 +988,7 @@ PB_CONTROLS = {
 add_controls(PB_CONTROLS)
 DATATYPE_CONTROLS = {
     **{15000 + i: (f"datatype_accept_{i}", 0) for i in range(28)},
-    **{15100 + i: (f"datatype_reject_{i}", 1) for i in range(22)},
+    **{15100 + i: (f"datatype_reject_{i}", 1) for i in range(24)},
     15200: ("datatype_wrong_advertised_root", 4294967295),
     15201: ("datatype_disconnected_transitivity", 4294967295),
     15202: ("datatype_shared_pending_occurrences", 2),
@@ -1222,6 +1241,17 @@ def mirror_verification_sources(source, directory, hashes):
             raise ValueError(f"Verification mirror changed: {name}")
 
 
+def stage_checker_sources(source, directory):
+    import checker_scope
+    hashes = {
+        path.relative_to(source).as_posix(): sha256(path)
+        for parent in checker_scope.source_directories(source)
+        for path in parent.iterdir()
+        if path.is_file() and path.suffix in (".fst", ".fsti")
+    }
+    mirror_verification_sources(source, directory, hashes)
+
+
 def prepare(args):
     if sys.platform != "linux":
         raise RuntimeError("Run F*/Pulse verification in Linux/WSL")
@@ -1231,9 +1261,12 @@ def prepare(args):
     cache.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(ROOT / "fstar" / "tools"))
     import checker_scope
+    verification_directory = cache / "arena-production-sources"
+    stage_checker_sources(ROOT / "fstar", verification_directory)
     sources = sorted(checker_scope.verification_closure(
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
+            "glue/proof/Z3.Proof.BinderGuard.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
@@ -1243,6 +1276,7 @@ def prepare(args):
             "theories/pb/Z3.PseudoBoolean.BoundedDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.ExhaustiveDispatch.fst",
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
+            "theories/array/Z3.Array.BooleanDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1250,14 +1284,15 @@ def prepare(args):
             "theories/seq/Z3.Seq.WindowDispatch.fst",
             "theories/seq/Z3.Seq.GroundDispatch.fst",
             "theories/seq/Z3.Seq.SearchDispatch.fst",
-            "theories/seq/Z3.Seq.GroundPredicateDispatch.fst"])))
+            "theories/seq/Z3.Seq.GroundPredicateDispatch.fst",
+            "theories/seq/Z3.Seq.ConditionalDispatch.fst",
+            "theories/seq/Z3.Seq.ElementDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
     match = re.search(r"Z3 version (\d+\.\d+\.\d+)", version)
     if not match:
         raise RuntimeError("Cannot determine checkout SMT version")
-    verification_directory = cache / "arena-production-sources"
     identity = dict(sources=hashes, fstar=command([args.fstar, "--version"]).strip(),
                     verification_directory=str(verification_directory),
                     smt_sha256=sha256(args.smt), z3rlimit_factor=16)
@@ -1265,8 +1300,6 @@ def prepare(args):
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
     checked = {name: sha256(cache / (Path(name).name + ".checked")) for name in sources
                if (cache / (Path(name).name + ".checked")).is_file()}
-    mirror_verification_sources(ROOT / "fstar", verification_directory,
-                                {name: hashes["fstar/" + name] for name in sources})
     if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
@@ -1384,12 +1417,13 @@ def pulse(args):
               "--z3rlimit_factor", "16",
               "--cache_checked_modules", "--cache_dir", cache, "--include", cache,
               *checker_scope.include_arguments(cache / "arena-production-sources"),
-              *checker_scope.include_arguments(ROOT / "fstar"), "--include", HERE, "--include", generated,
+              "--include", HERE, "--include", generated,
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
+        (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
         (HERE / "ArenaPseudoBooleanTests.fst", "pb-exhaustive-verification.log", []),
@@ -1405,6 +1439,7 @@ def pulse(args):
         (HERE / "ArenaSequenceGroundTests.fst", "sequence-ground-verification.log", []),
         (HERE / "ArenaSequenceSearchTests.fst", "sequence-search-verification.log", []),
         (HERE / "ArenaSequenceGroundPredicateTests.fst", "sequence-ground-predicate-verification.log", []),
+        (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1444,6 +1479,8 @@ def pulse(args):
         if family == "array":
             checks.insert(1, (HERE / "ArenaArrayPrimitiveTests.fst",
                               "array-primitive-verification.log", []))
+            checks.insert(2, (HERE / "ArenaArrayBooleanTests.fst",
+                              "array-boolean-verification.log", []))
         if family == "pseudo-Boolean":
             checks.insert(1, (HERE / "ArenaPbTests.fst", "pb-verification.log", []))
         if family == "bit-vector":
@@ -1612,7 +1649,7 @@ def update_scoped(args):
                   "malformed advertised roots, disconnected transitivity and repeated pending "
                   "leaf occurrences. Other theories retain their dated measurements.", ""]
     if any(entry["replay"]["replay_scope"] == "array" for entry in mixed["scoped_replays"]):
-        notes += ["Array replay currently covers one Int index and Int elements, with exact "
+        notes += ["The retained Int-array replay engines cover one Int index and Int elements, with exact "
                   "select/store/constant/equality/ITE declaration signatures and canonical "
                   "integer-literal distinctness. Its theorem interprets only primitive "
                   "functional reads, updates, constants, equality, ITE and integer values; "
@@ -1622,11 +1659,20 @@ def update_scoped(args):
                   "unsupported signatures remain pending; structural/root checks are unchanged.", ""]
         notes += ["The additional primitive array engine checks one-dimensional Int-indexed, Int-valued arrays "
                   "with concrete primitive select/store/constant, Int equality, array extensional "
-                  "equality and integer ITE semantics. Opaque terms have arbitrary interpretations; "
+                  "equality, integer ITE, Boolean conjunction, same-base/index equal-store "
+                  "and constant-store/default equality semantics. "
+                  "Opaque terms have arbitrary interpretations; "
                   "no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, "
                   "a combined 512-node budget and a 64-store shadow-search limit fail closed. "
                   "Other element/index sorts and broader array operations remain outside this engine. "
                   "Producer certification flags and unrelated replay measurements are preserved.", ""]
+        notes += ["Boolean-array replay interprets authenticated native Boolean map/set declarations "
+                  "pointwise over Int indices and Bool elements. Exhaustive truth-table soundness "
+                  "covers every valuation of at most three opaque array atoms, with 128 combined "
+                  "AST nodes; subset and array equality quantify over every Int index. Boolean "
+                  "literal constants, NOT, AND, OR, union and difference have concrete primitive "
+                  "meanings, not assumed rewrite laws or sampled indices. Opaque mapped functions, "
+                  "other carriers and binder/default-array laws remain outside this engine.", ""]
     if any(entry["replay"]["replay_scope"] == "pseudo-boolean" for entry in mixed["scoped_replays"]):
         notes += ["Pseudo-Boolean replay interprets genuine integer threshold/coefficient "
                   "parameters and cardinalities, with exact declarations and Boolean signatures. "
@@ -1636,9 +1682,7 @@ def update_scoped(args):
                   "constraint, depth four and 64 combined AST nodes. Nonintegral native "
                   "parameters and larger signatures remain pending.", ""]
     if any(entry["replay"]["replay_scope"] == "pseudo-Boolean" for entry in mixed["scoped_replays"]):
-        notes += ["Historical pseudo-Boolean tags 550-552 remain supported by BoundedDispatch, "
-                  "separately from the current canonical native tags 500-504 and their "
-                  "Shannon compiler. The historical protocol carries exact "
+        notes += ["Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact "
                   "integer bounds and coefficients, including implicit unit cardinality weights. "
                   "The checker proves equality of signed mathematical sum predicates for every "
                   "valuation of at most three Boolean atoms, independently checks atom coverage, "

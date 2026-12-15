@@ -87,6 +87,8 @@ module WindowSequence = Z3.Seq.WindowDispatch
 module GroundSequence = Z3.Seq.GroundDispatch
 module SearchSequence = Z3.Seq.SearchDispatch
 module GroundPredicateSequence = Z3.Seq.GroundPredicateDispatch
+module ConditionalSequence = Z3.Seq.ConditionalDispatch
+module ElementSequence = Z3.Seq.ElementDispatch
 
 fn check_sequence_rewrite (source target:expr)
   requires emp
@@ -94,11 +96,13 @@ fn check_sequence_rewrite (source target:expr)
   ensures pure (accepted == (Sequence.check source target || ScalarSequence.check source target ||
                             PredicateSequence.check source target || TraversalSequence.check source target ||
                             WindowSequence.check source target || GroundSequence.check source target ||
-                            SearchSequence.check source target || GroundPredicateSequence.check source target))
+                            SearchSequence.check source target || GroundPredicateSequence.check source target ||
+                            ConditionalSequence.check source target || ElementSequence.check source target))
 {
   Sequence.check source target || ScalarSequence.check source target || PredicateSequence.check source target ||
   TraversalSequence.check source target || WindowSequence.check source target || GroundSequence.check source target ||
-  SearchSequence.check source target || GroundPredicateSequence.check source target
+  SearchSequence.check source target || GroundPredicateSequence.check source target ||
+  ConditionalSequence.check source target || ElementSequence.check source target
 }
 
 fn check_regex_rewrite (source target:expr)

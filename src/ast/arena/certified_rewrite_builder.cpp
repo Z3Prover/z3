@@ -273,6 +273,17 @@ Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source) const
     auto p = describe(source, source);
     if (p.source.op == 100)
         p.bound = view({p.third.arg0});
+    else if ((p.source.op == 102 || p.source.op == 103) && p.left.op == 90) {
+        if (p.atom.op == 90 && p.atom.arity == 2) {
+            p.third = view({p.atom.arg0});
+            p.bound = view({p.third.arg0});
+            p.right0 = view({p.atom.arg1});
+        }
+        else {
+            p.bound = view({p.atom.arg0});
+            p.third = view({p.left.arg2});
+        }
+    }
     return p;
 }
 

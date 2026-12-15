@@ -64,8 +64,23 @@ Int/checked boxed Int, 32 nodes, 128 occurrences, depth 32, at most three Int32
 ground values and exact bounded-filter signatures. An early certified equality
 hook preserves those signatures before ordinary child normalization, without
 adding arithmetic rewrites. Round `finite-set-fs3-10` keeps all replay/external/
-Lean results and all 118 earlier frames unchanged. Publish this milestone and
-complete the required arena pull before advancing to acceptance.
+Lean results and all 118 earlier frames unchanged. This milestone is published
+as `8d86c4b08`: publisher `49453241083`, exact-head Pages `49453290944` and all
+three committed/live assets were verified for CoZ3 `e25ca68b9`. Later concurrent
+publication superseded live without invalidating that exact-live receipt.
+
+The required `arena` integration at `e6ab22391` retains all 1,145 incoming case
+records exactly: **697 ACCEPT / 444 PARTIAL / 4 unsupported**, all five arena1
+scoped receipts and both parents' exact history frames (127 after the labeled
+retained-union frame). The new producer exposed two existing bound-variable
+normalization leaves in rows 1076/1077. A narrow, proved `[Int]` binder adapter
+restores those DAGs using existing integer semantic primitives; it does not
+change an arithmetic rewrite engine or count as new acceptance. Final real
+scoped replay preserves 34 finite-set, 20 PB, 24 array and 11 datatype ACCEPTs,
+with all 56/103/147/55 family controls. The 323-source production closure passes.
+Keep this integration local until the next milestone push. The next track is
+acceptance, only after the local merge/retention audit completes; re-triage
+remaining valid PARTIALs against the retained 697-ACCEPT baseline.
 
 ## Concurrent arena3 proof-acceptance checkpoint
 
@@ -73,6 +88,12 @@ The following checkpoint belongs to the separate `arena3` stream. Share at most 
 workers across builds and tests. Batch at least ten genuine new closures before
 expensive validation, push milestones only to `arena3`, then immediately pull
 `origin arena`. Keep the five-minute arena monitor active.
+
+The fourth incoming integration (`22d4b7b1d`) retains a 652-ACCEPT full
+campaign plus the eleven independently verified datatype closures from
+`4842c2a45`: **663 ACCEPT / 478 PARTIAL / 4 unsupported**. This 109-record
+union is not a fresh replay or new gain. The datatype milestone's publisher,
+Pages deployment and all three public assets have been verified.
 
 1. **Validated: twenty integer PB closures.** Rows 1092-1100 and 1102-1112
    now pass actual native proof-DAG replay. Integer-sum semantics and a proved
@@ -92,17 +113,28 @@ expensive validation, push milestones only to `arena3`, then immediately pull
    baseline is 640 ACCEPT; only these eleven are new closures, yielding
    651 ACCEPT / 490 PARTIAL / 4 unsupported across 103 records, including the
    separately labeled retained-union checkpoint and 101 unchanged old rounds.
-3. **Next candidate: thirteen array-map/as-array/set closures.** Assess rows
-   555, 556 and 563-573 against their exact native DAGs. Carry mapped-function
-   identity and complete signatures faithfully, define pointwise Boolean
-   array/set semantics, and prove any required lambda/binder substitution.
-   Do not relabel opaque mapped calls or extend Int-only claims to other
-   carriers. Reach ten valid closures before replay; combine independent
-   eligible obligations if some candidate rows require a larger proof boundary.
-4. **Then: finite/default array equality and binder obligations.** Rows
-   576-581 need checked finite-domain/default reasoning and capture-aware
-   substitution. Combine these six with a compatible unfinished batch rather
-   than lowering the ten-gain threshold or counting old array closures again.
+3. **Validated: ten genuine Boolean/constant-array closures.** Rows 566-573,
+   576 and 577 now pass actual native proof-DAG replay with 147 scoped controls.
+   The initial selection incorrectly included already-accepted 557; the
+   publication guard rejected it, and 557 remains an unchanged regression.
+   Native Boolean declarations/signatures and associative-union carrier
+   parameters are authenticated before pointwise exhaustive checking.
+   Same-index store equality includes its native read-conjunction intermediate;
+   constant-store equality proves both written and default values using a fresh
+   Int index. Fresh unscaled proofs, the 311-source production gate, 43 fixture
+   clients, all 1,818 main controls and 55 retained regressions pass. The mixed
+   total is 673 ACCEPT / 468 PARTIAL / 4 unsupported; all 1,135 unselected cases
+   and 109 earlier records are retained. The datatype/finite-set tag collision
+   is repaired and regressed, without counting recovery as another gain.
+4. **Then: function/binder transport with the remaining nine array rows.**
+   Rows 555, 556, 563-565 and 578-581 need general mapped-function
+   identity/signatures, lambda substitution and finite/store-chain equality.
+   After the required arena pull, re-triage actual PARTIAL statuses and native
+   DAGs, then combine these nine with at least one genuine binder/function
+   obligation in a coherent batch of ten or more. Transport identities
+   faithfully; do not relabel opaque calls, extend Int-only claims to other
+   carriers, lower the threshold or recount 557/577. The newly fetched arena
+   checkpoint is not part of this milestone's frozen validation inputs.
 5. **Retain explicit semantic blockers.** Rational PB row 1101 needs faithful
    rational transport and exact denominator/inequality reasoning. BV rows
    341/342 need a resolved odd-arity XNOR interpretation; 517/520/524/526/527

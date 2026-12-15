@@ -60,9 +60,9 @@ let rec parse_integer (e:expr) : Tot (option integer) (decreases e) =
     else None
   | App f [x] ->
     if typed f [x] && f.int_params = [0; 0] &&
-       ((f.interp = Some 600 && f.decl_name = "dt.constructor" &&
+       ((f.interp = Some 800 && f.decl_name = "dt.constructor" &&
          f.domain = [integer_sort] && boxed_integer f.range) ||
-        (f.interp = Some 603 && f.decl_name = "dt.accessor" &&
+        (f.interp = Some 803 && f.decl_name = "dt.accessor" &&
          boxed_integer (get_sort x) && f.range = integer_sort))
     then parse_integer x else None
   | _ -> None

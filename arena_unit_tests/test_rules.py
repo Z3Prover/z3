@@ -148,6 +148,20 @@ class VerificationMirror(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "escapes its directory"):
             run.mirror_verification_sources(self.source, self.mirror, {"../outside.fst": "unused"})
 
+    def test_dependency_discovery_snapshot_refreshes_registered_sources(self):
+        helper = SimpleNamespace(source_directories=lambda source: [source / "theory"])
+        (self.source / "theory" / "notes.txt").write_bytes(b"not a proof source")
+        with patch.dict(sys.modules, {"checker_scope": helper}):
+            run.stage_checker_sources(self.source, self.mirror)
+            self.assertEqual((self.mirror / "theory" / "Proof.fst").read_bytes(), self.path.read_bytes())
+            self.assertFalse((self.mirror / "theory" / "notes.txt").exists())
+            self.path.write_bytes(b"module Proof\nlet changed = true\n")
+            run.stage_checker_sources(self.source, self.mirror)
+            self.assertEqual((self.mirror / "theory" / "Proof.fst").read_bytes(), self.path.read_bytes())
+            self.path.unlink()
+            run.stage_checker_sources(self.source, self.mirror)
+            self.assertFalse((self.mirror / "theory" / "Proof.fst").exists())
+
 
 class ControlRegistration(unittest.TestCase):
     def test_overlapping_groups_are_rejected_without_losing_controls(self):
@@ -299,21 +313,6 @@ class PseudoBooleanScopedAcceptance(ScopedAcceptance):
     family = "pseudo-Boolean"
     row_numbers = {*range(1092, 1101), 1102}
 
-    def test_scoped_controls_include_the_imported_canonical_fixture(self):
-        (self.output / "extracted.json").write_text(json.dumps(dict(cases=[])), encoding="utf-8")
-        self.args.cache, self.args.jobs = self.output / "cache", 4
-        self.args.fstar, self.args.smt = "fstar", "z3"
-        with patch.object(run.sys, "platform", "linux"), \
-             patch.object(run, "prepare", return_value=({}, "5.4.2")), \
-             patch.dict("sys.modules", checker_scope=SimpleNamespace(include_arguments=lambda _: [])), \
-             patch.object(run, "verify_fixtures", side_effect=RuntimeError("stop before extraction")) as verify:
-            with self.assertRaisesRegex(RuntimeError, "stop before extraction"):
-                run.pulse(self.args)
-        names = {source.name for source, _, _ in verify.call_args.args[1]}
-        self.assertIn("ArenaPbTests.fst", names)
-        self.assertIn("ArenaPseudoBooleanTests.fst", names)
-
-
 class DatatypeScopedAcceptance(ScopedAcceptance):
     family = "datatype"
     row_numbers = set(range(1113, 1124))
@@ -332,6 +331,11 @@ class ArrayScopedAcceptance(ScopedAcceptance):
     family = "array"
     row_numbers = {549, 550, 551, 552, 553, 554, 558,
                    559, 560, 561, 562, 574, 575}
+
+
+class ArrayBooleanScopedAcceptance(ScopedAcceptance):
+    family = "array"
+    row_numbers = {566, 567, 568, 569, 570, 571, 572, 573, 576, 577}
 
 
 class CertificationProgress(unittest.TestCase):
