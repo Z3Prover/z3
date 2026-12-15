@@ -387,8 +387,11 @@ static void test_frobenius_qe_keeps_satisfying_bound() {
 // mention vars, and must imply (exists vars . fml). The last property is
 // checked through refuted, a formula over the remaining symbols that
 // contradicts (exists vars . fml): the result must be inconsistent with it.
+// If allowed is given, the result must be consistent with it: it must not
+// exclude assignments that (exists vars . fml) allows and that need no
+// further case split.
 static void check_array_projection(ast_manager& m, char const* name, app_ref_vector const& array_vars,
-                                   expr* fml, expr* side, expr* refuted) {
+                                   expr* fml, expr* side, expr* refuted, expr* allowed = nullptr) {
     std::cout << name << "\n";
     std::cout << "  formula:\n     " << mk_pp(fml, m, 5) << "\n";
     smt_params sparams;
@@ -420,6 +423,12 @@ static void check_array_projection(ast_manager& m, char const* name, app_ref_vec
     ctx.assert_expr(projected);
     ctx.assert_expr(refuted);
     VERIFY(ctx.check() == l_false);
+    if (allowed) {
+        smt::context ctx2(m, sparams);
+        ctx2.assert_expr(projected);
+        ctx2.assert_expr(allowed);
+        VERIFY(ctx2.check() == l_true);
+    }
     std::cout << "  PASS\n\n";
 }
 
@@ -462,6 +471,24 @@ static void test_array_read_indices() {
     fml = m.mk_and(m.mk_eq(arrays.mk_select(A2, i, x), a.mk_int(0)),
                    m.mk_eq(arrays.mk_select(A2, j, x), a.mk_int(1)));
     check_array_projection(m, "test_array_read_indices: two index positions", vars, fml, m.mk_true(), eq_ij);
+
+    // reads A2[i, x] and A2[j, y] are at the same position iff i = j and
+    // x = y. If one index differs in the model, its disequality is enough;
+    // the result must not fix the other index.
+    expr_ref eq_xy(m.mk_eq(x, y), m);
+    expr_ref same_position(m.mk_and(eq_ij, eq_xy), m);
+    fml = m.mk_and(m.mk_eq(arrays.mk_select(A2, i, x), a.mk_int(0)),
+                   m.mk_eq(arrays.mk_select(A2, j, y), a.mk_int(1)));
+    check_array_projection(m, "test_array_read_indices: first index differs", vars, fml,
+                           m.mk_and(m.mk_not(eq_ij), eq_xy), same_position, m.mk_not(eq_xy));
+    check_array_projection(m, "test_array_read_indices: second index differs", vars, fml,
+                           m.mk_and(eq_ij, m.mk_not(eq_xy)), same_position, m.mk_not(eq_ij));
+    app_ref v(m.mk_const("v", integer), m);
+    app_ref w(m.mk_const("w", integer), m);
+    fml = m.mk_and(m.mk_eq(arrays.mk_select(A2, i, x), v),
+                   m.mk_eq(arrays.mk_select(A2, j, y), w));
+    refuted = m.mk_and(same_position, m.mk_not(m.mk_eq(v, w)));
+    check_array_projection(m, "test_array_read_indices: both indices equal", vars, fml, same_position, refuted);
 
     // nested arrays: M[i] and M[j] are the same array when i = j, so
     //   exists M . M[i][x] = 0 /\ M[j][y] = 1    is equivalent to   i = j => x != y
