@@ -5,6 +5,71 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 first sequence replacement acceptance: 2026-12-15
+
+Baseline **201faccaa**, evidence `build/arena-accept-sequence-replacement`.
+Ten unchanged native DAGs move compiled PARTIAL1 to ACCEPT0:
+rows **676-678, 724, 729, 731-733, 735-736**. Counts become **925 / 216 / 4**.
+Preserve all 1,135 unselected dictionaries, sixteen scoped receipts and 217
+exact historical frames; append receipt seventeen and frame **218**.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Current compiled ten-PARTIAL baseline and 97 retained controls | 108.735 |
+| First focused attempt, including timed-out semantic bridge | 69.704 |
+| Successful complete 34-source proof closure, four workers | 13.980 |
+| Successful focused helper including staging/dependency discovery | 42.084 |
+| Same focused command including Windows/WSL runner overhead | 46.859 |
+| Fresh complete 416-source production verification command in replay-1 | 43.488 |
+| Initial production/fixture pipeline, fixture helper-name failure | 104.629 |
+| Corrected isolated five-root fixture gate | 15.492 |
+| Final warm six-root scoped fixture verification | 18.470 |
+| Final Cherry extraction | 11.121 |
+| Final GCC 15 native checker compilation | 38.212 |
+| Final unpartitioned native/preparation/authentication/runtime remainder | 37.756 |
+| Final native-DAG pipeline, all 148 controls and ten ACCEPT0s | 105.559 |
+| Nineteen affected Python tests including runner setup | 4.466 |
+| Evidence-bound 218-frame progress render | 46.447 |
+
+```mermaid
+pie title Final replacement native-DAG pipeline only
+    "Scoped fixture verification" : 18.470
+    "Cherry extraction" : 11.121
+    "GCC 15 compilation" : 38.212
+    "Native, preparation, authentication and runtime remainder" : 37.756
+```
+
+The pie partitions only the final 105.559s command. Other table entries overlap
+or contain each other, not an end-to-end sum: the focused 13.98s closure is
+inside its 42.084s helper and 46.859s host command, and the fresh 43.488s
+production gate is inside the failed 104.629s initial pipeline. Python tests
+overlap the focused proof run. The intervening parenthesization/parser failure
+has no complete timing receipt; retain it without inventing a duration.
+Use four proof/build workers within the aggregate eight-worker ceiling.
+
+Primitive prefix/first-replacement, tail, marker-concat/extract and
+containment lemmas keep fuel3/ifuel1/rlimit50. Splitting pure decoding from
+the semantic model reduces the timed-out bridge (21.843s censored attempt)
+to a **41ms shape lemma + 503ms semantic bridge**; the largest successful
+new helper is 2.982s. No resource-limit or blanket-NBE increase is used.
+The initial fixture failure used a nonexistent length constant; replace it
+with the existing `C.length` helper and isolate all five imported fixture
+roots before repeating extraction/compilation.
+
+The final run authenticates the complete 416-source/checked/tool cache
+without reverification. Its retained **45.820s** dependency-proof stamp
+is prior replay-1 verification/identity time, not new preparation wall.
+Replay medians range from **0.059ms to 0.258ms**. All 148 compiled controls
+pass: twenty positives, twenty-eight refusals, three new root/DAG guards
+and 97 retained equality/algebra/plumbing/root controls. All nineteen scoped
+update/history Python tests pass; no unrelated native/API suite is run.
+
+All sixty native raw artifacts, original LF hashes, the native binary and
+142 producer identities remain exact. Current `replace_all` exports in
+rows 737-744 have `interp=None` and remain PARTIAL: no name-based semantic
+authentication, native rewrite/export change, producer regeneration or
+native build is claimed.
+
 ## Arena1 two-coordinate Array function-read producers: 2026-12-15
 
 Baseline **22905a570**, evidence `build/arena-producer-array-binary-function`.

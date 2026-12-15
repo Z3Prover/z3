@@ -9,6 +9,43 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### First sequence replacement and containment acceptance
+
+Baseline **201faccaa**, evidence `build/arena-accept-sequence-replacement`.
+Ten unchanged actual native DAGs, rows **676-678, 724, 729, 731-733, 735-736**,
+move from independently compiled PARTIAL1 baselines to ACCEPT0. Counts become
+**925 ACCEPT / 216 PARTIAL / 4 unsupported**. Preserve all 1,135 unselected
+dictionaries, sixteen scoped receipts and 217 exact historical frames; append
+scoped receipt seventeen and frame **218**. All sixty native raw artifacts,
+original LF hashes, the native binary and all 142 producer identities stay exact.
+
+An independent semantic normalizer proves first replacement on literal/unit
+prefixes, known-distinct leading units, opaque matching prefixes and
+first-character deletion. Per-position singleton-membership markers justify
+harmless replacement elimination under containment, concat and extract, without
+assuming accepted rewrite equations or changing primitive meanings. Both
+replaced/replacement units must be provably distinct from the queried unit.
+Unknown, length-changing, malformed, open and over-budget cases remain refused.
+
+All **148 scoped compiled controls**, six explicit fixture roots and the complete
+**416-source production closure** pass. Controls remain family-local; the global
+catalog and dispatcher stay exact. The complete **34-source** local proof closure
+passes in **13.98s**, **42.084s** including staging/dependency discovery.
+A separate decoding lemma reduces the timed-out containment bridge to **503ms**
+at unchanged fuel3/ifuel1/rlimit50. All **19 affected Python tests** pass.
+The final native-DAG pipeline takes **105.559s** with warm proof authentication.
+Retain the failed proof/parser/fixture probes and successful isolated correction.
+No native rewrite engine, export, producer regeneration or native build changes.
+
+Rows **737-744** remain PARTIAL: their current `replace_all` export declarations
+have `interp=None`. They cannot be authenticated by their names and are not
+counted. No producer tick, plumbing control or historical relabel is a gain.
+
+Push only `origin/arena1`, immediately dispatch the Bench publisher, verify exact
+source/CoZ3/Pages/live assets, then actually pull `origin arena`. Flip to
+**rewrite** only after publication and pull both complete; retain the handoff
+locally until the next milestone.
+
 ### Two-coordinate Array function-read producers
 
 Baseline **22905a570**, evidence `build/arena-producer-array-binary-function`.

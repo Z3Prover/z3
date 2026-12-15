@@ -2914,7 +2914,7 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [Sequence equality and prefix cancellation acceptance](#sequence-equality-and-prefix-cancellation-acceptance)
+  - [First sequence replacement and containment acceptance](#first-sequence-replacement-and-containment-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -3106,7 +3106,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Arithmetic / polynomial rewrites | 222 | 221 | 221 | 146 | 75 | 1 | 51.475 |
 | Bit-vector rewrites | 262 | 259 | 259 | 254 | 5 | 3 | 14.366 |
 | Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 3.767 |
-| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 291 | 127 | 0 | 90.135 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 301 | 117 | 0 | 88.048 |
 | Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 7.308 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 3.160 |
 | Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.019 |
@@ -3114,7 +3114,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.584 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 21.702 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.455 |
-| **Total** | 1145 | 1141 | 1141 | 915 | 226 | 4 | 205.422 |
+| **Total** | 1145 | 1141 | 1141 | 925 | 216 | 4 | 203.335 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -3365,6 +3365,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | array-indexed-store-equality-producers | 254 | 0 | 0 | 5 | 903 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-equality-cancellation | 254 | 0 | 0 | 5 | 915 | 12 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-binary-function-read-producers | 254 | 0 | 0 | 5 | 915 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| sequence-first-replacement-and-containment | 254 | 0 | 0 | 5 | 925 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3589,8 +3590,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | array-indexed-store-equality-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-equality-cancellation | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-binary-function-read-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-first-replacement-and-containment | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Eighteen actual frozen-binary certified Array declines become PASS on report row 565: all nine Bool/Int/opaque index pairs with Bool/opaque result sorts. Three retained unary Bool/Int/opaque function-read controls pass on the same route before and after. Add function_domain2 to the genuinely regenerated node ABI and require exact function arity, both function-domain/index links and the result sort before producing f(i,j). Reuse the unchanged generic as-array semantic theorem; malformed links/kinds, opaque nonfunction arrays and three-coordinate signatures decline. Two native suites pass 298 direct/public checks and 140 refusal controls in both proof modes with proof checking and rollback. Complete three-source Array proof/genuine regeneration and 28 generator regressions pass. All108 legacy/108 public/18 retained unary raw artifacts remain byte-identical; zero public normalization gains, matrix marks or ACCEPTs. The genuine142-identity receipt changes four Array identities while its original parent remains exact. All414 production source/checked/tool identities authenticate without reverification. Preserve all1145 case dictionaries, sixteen historical scoped receipts and216 exact frames. Native SHA256 1b141c684199382666b0f421b5fd7adc5af5b95c32dc0289686b9bcec7a233e5.
+**Latest round:** Ten unchanged actual native DAGs move compiled PARTIAL1 to ACCEPT0: first replacement on literal/unit prefixes, known-distinct leading units, opaque matching prefixes, first-character deletion and harmless singleton replacement elimination under containment/concat/extract. Independent small lemmas prove primitive first-replacement and per-position marker semantics; no accepted rewrite equation is assumed. All148 scoped compiled controls, six explicit fixture roots and the complete416-source production closure pass. The34-source focused closure checks in13.98s at unchanged fuel3/ifuel1/rlimit50; splitting a shape-decoding helper reduces the timed-out bridge to503ms. All60 raw native artifacts and142 genuine producer identities remain exact. Preserve1135 unselected dictionaries, sixteen scoped receipts and217 frames. Uninterpreted replace_all exports remain PARTIAL; no name-based authentication or native rewrite/export/producer changes are made.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3679,6 +3681,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`sequence-equality-cancellation`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-equality); replayed 2026-12-15T21:30:35.575449+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`sequence-first-replacement-and-containment`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-replacement); replayed 2026-12-15T22:23:29.526429+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3695,41 +3699,37 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-### Sequence equality and prefix cancellation acceptance
+### First sequence replacement and containment acceptance
 
-The `sequence-equality-cancellation` scoped receipt converts twelve unchanged
-actual native DAGs, rows 688, 690, 692, 810-815 and 821-823, from independently
-compiled PARTIAL1 baselines to ACCEPT0. The checker independently normalizes
-sequence equality and prefix predicates using common-prefix/suffix cancellation,
-unit-element equality obligations, canonical string expansion and unequal-unit
-contradictions. Its small lemmas prove these transformations from primitive
-concat, unit, string, equality, prefix and conjunction meanings, with standard
-literal distinctness; no accepted rewrite equation is assumed.
+The `sequence-first-replacement-and-containment` scoped receipt converts ten
+unchanged actual native DAGs, rows 676-678, 724, 729, 731-733 and 735-736, from
+independently compiled PARTIAL1 baselines to ACCEPT0. An independent semantic
+normalizer handles first replacement on literal/unit prefixes, known-distinct
+leading units, opaque matching prefixes and first-character deletion.
+A per-position singleton-membership marker proves harmless singleton
+replacement elimination under containment, concatenation and extraction.
+Both replaced/replacement elements must be demonstrably different from the
+queried element; length-changing, unknown and malformed cases remain refused.
+Only primitive meanings and canonical literal distinctness enter the model,
+never the accepted rewrite equations.
 
-All 97 compiled scoped controls pass: 20 positive and 28 refusal fixtures,
-three advertised-root/transitivity/shared-DAG guards, two retained plumbing
-controls and 44 retained sequence algebra controls. The five explicit fixture
-roots and complete 414-source production closure pass. New controls stay
-family-local; the global catalog and dispatcher remain unchanged.
+All 148 compiled controls pass: twenty positive and twenty-eight refusal
+fixtures, three new advertised-root/transitivity/shared-DAG guards and all
+97 retained sequence equality/algebra/plumbing/root controls. New controls
+remain family-local; the global catalog and dispatcher are unchanged.
+Six explicit fixture roots and the complete 416-source production closure
+pass. The complete 34-source focused proof closure checks in 13.98s with
+four workers, 42.084s including staging/discovery. A separate shape-decoding
+lemma changes the timed-out containment bridge to 503ms, keeping existing
+fuel3/ifuel1/rlimit50. Retain the failed proof/syntax/fixture probes.
 
-The complete 32-source local proof closure verifies in 7.80s with four workers,
-42.020s including staging/dependency discovery. Separate append, cancellation,
-tokenization, element-comparison and normalization lemmas retain existing
-fuel3/ifuel1/rlimit50 limits; the largest new helper takes 1.411s. The final
-native-DAG pipeline takes 106.044s, including 14.260s scoped fixture verification,
-10.528s extraction and 37.333s C compilation. The remaining 43.923s includes
-native extraction, preparation/authentication and runtime/receipt work, not a
-separately measured proof phase. The receipt's 50.786s dependency-verification
-field is retained from the earlier successful full production verification,
-not work repeated by this warm run. Replay medians range from 0.092ms to 0.223ms.
-
-All 72 fresh before/after raw native artifacts, historical LF hashes, the native
-binary and genuine 142-identity producer receipt remain exact. Preserve all
-1,133 unselected dictionaries, fifteen prior scoped receipts and 215 historical
-frames. Counts become 915 ACCEPT / 226 PARTIAL / 4 unsupported, with frame 216.
-No native rewrite engine, producer generation or native build is changed.
-Retain the failed initial fixture syntax probe and focused correction receipts;
-the final gate has no missing/stale dependency or unwritten-cache warnings.
+All sixty native raw artifacts, original LF hashes, the native binary and
+142 producer identities remain exact. Preserve 1,135 unselected dictionaries,
+sixteen earlier scoped receipts and 217 historical frames. Counts become
+925 ACCEPT / 216 PARTIAL / 4 unsupported; append receipt seventeen and frame
+218. Rows 737-744 remain PARTIAL: their current `replace_all` exports have
+`interp=None` and are not authenticated by their names. No native rewrite
+engine, native export, producer regeneration or native build changes.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -6018,9 +6018,9 @@ rows describe callable helper behavior, not additional dispatch branches.
 | Boundary pruning removes every source piece: needle equals empty | ✓ | — | — | — | PARTIAL 2; 0.736 | N/A | — | N/A | — | N/A | — |
 | Both sequences consist entirely of units: disjunction of aligned equality windows | ✓ | — | — | ✓ | ACCEPT 0; 0.133 | N/A | — | N/A | — | N/A | — |
 | Unit needle and multiple source pieces: disjunction of per-piece containment | ✓ | — | — | ✓ | ACCEPT 0; 0.054 | N/A | — | N/A | — | N/A | — |
-| `contains(replace(s,p,q),c) = contains(s,c)`, concrete singleton `c` absent from concrete `p,q` | ✓ | — | — | — | PARTIAL 1; 0.413 | N/A | — | N/A | — | N/A | — |
-| Concrete unit needle differs from both concrete units of source replacement: remove replacement | ✓ | — | — | — | PARTIAL 1; 0.450 | N/A | — | N/A | — | N/A | — |
-| Apply unit-replacement elimination recursively under concat/extract, initial depth four | ✓ | — | — | — | PARTIAL 1; 0.624 | N/A | — | N/A | — | N/A | — |
+| `contains(replace(s,p,q),c) = contains(s,c)`, concrete singleton `c` absent from concrete `p,q` | ✓ | — | — | ✓ | ACCEPT 0; 0.118 | N/A | — | N/A | — | N/A | — |
+| Concrete unit needle differs from both concrete units of source replacement: remove replacement | ✓ | — | — | ✓ | ACCEPT 0; 0.128 | N/A | — | N/A | — | N/A | — |
+| Apply unit-replacement elimination recursively under concat/extract, initial depth four | ✓ | — | — | ✓ | ACCEPT 0; 0.184 | N/A | — | N/A | — | N/A | — |
 | Public `reduce_contains`: known unit/literal chunk emits prefix alternatives at unit/character positions | ✓ | — | — | — | PARTIAL 1; 0.691 | N/A | — | N/A | — | FAILURE | — |
 | Public `reduce_contains`: unknown remainder and literal needle become membership in `Σ*·T(needle)·Σ*` | ✓ | — | — | — | PARTIAL 1; 0.416 | N/A | — | N/A | — | FAILURE | — |
 | Public `reduce_contains`: unknown remainder after processed pieces retains remainder-containment alternative | ✓ | — | — | — | PARTIAL 1; 0.739 | N/A | — | N/A | — | FAILURE | — |
@@ -6100,19 +6100,19 @@ Evidence: **L:2203-2373,2859-2897; A:376-400**.
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| All-literal first replacement evaluation | ✓ | ✓ | — | — | PARTIAL 1; 0.166 | N/A | — | N/A | — | N/A | — |
+| All-literal first replacement evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.059 | N/A | — | N/A | — | N/A | — |
 | `replace(s,p,p) = s` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — | N/A | — |
 | `replace(s,s,q) = q` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — | N/A | — |
 | `replace(s,ε,q) = q++s` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
 | `replace(ε,p,ε) = ε` | ✓ | — | — | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
-| `replace(s,at(s,0),ε) = extract(s,1,len(s))` | ✓ | — | — | — | PARTIAL 1; 0.226 | N/A | — | N/A | — | N/A | — |
+| `replace(s,at(s,0),ε) = extract(s,1,len(s))` | ✓ | — | — | ✓ | ACCEPT 0; 0.094 | N/A | — | N/A | — | N/A | — |
 | Empty source and needle with positive minimum length: empty source | ✓ | — | — | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
-| First source concat operand identical to entire needle: replace first operand | ✓ | — | — | — | PARTIAL 1; 0.300 | N/A | — | N/A | — | N/A | — |
-| Leading literal contains literal needle, replacement literal: replace within leading literal | ✓ | — | — | — | PARTIAL 1; 0.309 | N/A | — | N/A | — | N/A | — |
-| First matching concat-unit window after only impossible earlier starts: splice replacement | ✓ | — | — | — | PARTIAL 1; 0.414 | N/A | — | N/A | — | N/A | — |
+| First source concat operand identical to entire needle: replace first operand | ✓ | — | — | ✓ | ACCEPT 0; 0.199 | N/A | — | N/A | — | N/A | — |
+| Leading literal contains literal needle, replacement literal: replace within leading literal | ✓ | — | — | ✓ | ACCEPT 0; 0.167 | N/A | — | N/A | — | N/A | — |
+| First matching concat-unit window after only impossible earlier starts: splice replacement | ✓ | — | — | ✓ | ACCEPT 0; 0.227 | N/A | — | N/A | — | N/A | — |
 | Matching partial terminal window after impossible earlier starts: ITE checking remaining suffix equals whole needle | ✓ | — | — | — | PARTIAL 2; 0.991 | N/A | — | N/A | — | N/A | — |
-| Leading unit starts provably mismatch: skip them | ✓ | — | — | — | PARTIAL 1; 0.401 | N/A | — | N/A | — | N/A | — |
-| Nonempty skipped prefix before first undecidable start: preserve prefix and recurse on remainder | ✓ | — | — | — | PARTIAL 1; 0.466 | N/A | — | N/A | — | N/A | — |
+| Leading unit starts provably mismatch: skip them | ✓ | — | — | ✓ | ACCEPT 0; 0.258 | N/A | — | N/A | — | N/A | — |
+| Nonempty skipped prefix before first undecidable start: preserve prefix and recurse on remainder | ✓ | — | — | ✓ | ACCEPT 0; 0.248 | N/A | — | N/A | — | N/A | — |
 | `replace_all(s,ε,q) = s` | ✓ | ✓ | — | — | PARTIAL 1; 0.161 | N/A | — | N/A | — | N/A | — |
 | `replace_all(s,p,p) = s` | ✓ | ✓ | — | — | PARTIAL 1; 0.158 | N/A | — | N/A | — | N/A | — |
 | All-literal `replace_all` with nonempty needle evaluates | ✓ | ✓ | — | — | PARTIAL 1; 0.160 | N/A | — | N/A | — | N/A | — |

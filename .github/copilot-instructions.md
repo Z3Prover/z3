@@ -164,6 +164,15 @@ fuel3/ifuel1/rlimit50. Only canonical primitive meanings/literal distinctness
 belong in its model, never accepted rewrite equations. Keep unknown atoms,
 malformed declarations, open variables and bounded-work refusals conservative.
 
+Sequence replacement acceptance uses `--acceptance-family sequence-replacement`,
+148 compiled controls, six explicit fixture roots and a 416-source production
+closure. Use per-position singleton-membership markers before eliminating a
+replacement under extraction: both single-unit endpoints must be provably
+different from the queried unit. Split containment decoding from its semantic
+model; a separate shape lemma reduces the bridge from timeout to 503ms at
+unchanged limits. Current `replace_all` exports have `interp=None`; never
+authenticate their semantics by declaration name.
+
 For certified equality fixtures, authenticate the selected theory dispatcher:
 Array equality must call the Array producer's `reduce_eq`, not Basic `reduce`.
 Before counting new declines, run retained positive controls through that same
