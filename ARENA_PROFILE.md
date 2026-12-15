@@ -5,6 +5,171 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Twenty-fifth full integration: 2026-12-15
+
+Validated native/replay source: `cf9b837b8d3da9eb8ebae78f1e14a23dc738b5f0`.
+Original producer/checker/private/supplementary proof source: `4e3803b5aa1aa748c98db5a98f012bed417f15bd`.
+Only genuine full-regeneration Protocol metadata bridges those sources.
+Fixed tips: arena1 `3e2ef80d02ba525fbb6e6262cce55f08784e0563`,
+arena2 `b784d592c16d25981df20b67fe4197331b839b55`,
+arena3 `96ad52f88f8f88c5ae3ffc76ec770d827403905f`,
+arena4 `e36f3678ad9d327d0865f951956b7a08a5d7990b`.
+
+Full actual native-DAG/Pulse matrix: **863 ACCEPT /278 PARTIAL /4 unsupported /0 REJECT**,
+**no gains and no losses**. All **4090 tests/four skips** and **3343 freshly
+compiled independent controls** pass;2792 main IDs unique. Forced engine=arena
+FP42 preserves31 ACCEPT/11 PARTIAL and all42 actual DAG hashes exactly.
+Frame **201** preserves all **200** merged historical records.
+
+Ten new bounded two-index Array producer signatures are producer evidence,
+not extra replay ACCEPTs. Both Bool/Int coordinate links, actual last store
+value, private-store/expansion/sort policy guards remain; three-dimensional
+and unsupported index carriers decline. Structural store order follows
+declaration IDs, not assumed numeric literal order. The existing
+fuel3/ifuel1/SMT50 contracts and primitive faithful-model assumptions remain.
+Full113-source producer proof and genuine regeneration audit142 hashes;
+all26 C/header artifacts match merged source bytes. Current404-source
+production,67-source arithmetic,61 private roots/406 implementation sources,
+and247-source/eleven-root supplementary proof pass. All948 tracked F* Git
+bytes,72 roots/477 replay-checker hashes,tools/resources/checked digests and
+current binaries are attested. Native Release build,13 suites,28 builder
+tests,53 fresh scope tests (nine PowerShell skips,six real-F* dependency
+checks),134 fixtures and CLI/SMT/Python/help smokes pass.
+No independent OCaml bridge gate is claimed.
+
+Start **15:36:03.691 UTC**; report checkpoint **2026-12-15T15:50:39.729339+00:00**,
+**876.038s elapsed**, before publication. Evidence is under
+`/root/arena-{pilot,controls,supplementary,native,replay,public-fp}-round25`.
+Peak aggregate worker budget is eight; separate producer4/checker4 pools,
+then supplementary4/controls4, then native3/scope1/controls4 reuse freed slots.
+Later full replay4 and FP2 use independent caches. Overlapping phase and
+library walls must not be summed; no cold whole-build benchmark is claimed.
+
+### Actual measured phases
+
+| Phase | Wall seconds |
+|---|---:|
+| Tracked-source Git-byte preflight (948 files) | 1.734 |
+| Complete producer verification/regeneration (113 sources/142 hashes) | 91.317 |
+| Complete supplementary proof (247 sources/11 roots) | 62.875 |
+| Production preparation (404 sources; validated warm stamp) | 3.847 |
+| Arithmetic gate (67 sources) | 14.061 |
+| All private roots (61;406-source implementation closure) | 39.809 |
+| native-configure_seconds | 2.500 |
+| native-build_seconds | 62.220 |
+| native-tests_seconds | 21.580 |
+| producer-builder-tests_seconds | 0.413 |
+| native-public-tactic-fixtures_seconds | 7.522 |
+| checker-scope-tests_seconds | 124.091 |
+| native-smokes_seconds | 0.145 |
+| initial_checker_scope_seconds | 2.340 |
+| Full actual native extraction (1145 rows) | 3.080 |
+| Complete serial Pulse interval | 191.126 |
+| Fixture/adapter verification DAG wall | 29.541 |
+| ArenaCases warm proof invocation (contained within DAG) | 2.824 |
+| Cherry extraction | 27.471 |
+| Fresh validation C compilation | 123.248 |
+| Disjoint Pulse remainder | 10.866 |
+| Replay unit tests | 11.871 |
+| Forced-arena FP42 extraction | 0.315 |
+| Forced-arena FP42 Pulse | 69.565 |
+| Strict attestation/control reexecution | 5.361 |
+| Report/visual generation and byte transfer | 31.097 |
+
+Disjoint components of the **191.126s** complete Pulse interval:
+
+```mermaid
+pie title R25 complete Pulse wall seconds
+    "Fixture and adapter verification DAG" : 29.541
+    "Cherry extraction" : 27.471
+    "Fresh validation C compilation" : 123.248
+    "Cache, source, runtime and orchestration" : 10.866
+```
+
+Independent freshly compiled library phase walls overlap:
+
+| Library (controls) | Verification | Cherry | C compile seconds |
+|---|---:|---:|---:|
+| ArenaControls (2792) | 6.277 | 34.133 | 101.050 |
+| ArenaFiniteFieldTests (25) | 4.603 | 24.690 | 60.768 |
+| ArenaFiniteSetTests (56) | 4.999 | 24.399 | 61.812 |
+| ArenaBvAcceptanceTests (191) | 5.266 | 25.456 | 59.348 |
+| ArenaArrayTests (147) | 2.828 | 15.829 | 67.910 |
+| ArenaPbTests (69) | 2.676 | 16.574 | 64.250 |
+| ArenaPseudoBooleanTests (34) | 2.909 | 16.233 | 65.501 |
+| ArenaIntegerPowerProductTests (29) | 4.680 | 15.739 | 44.258 |
+
+### Cache, experiments, failures and measured improvements
+
+The changed Array producer needs genuine complete regeneration, not retained
+old producer evidence. The unchanged checker production identity permits
+the existing exact successful stamp lookup; its original dependency proof
+duration is not current lookup work. All source/dependency/tool/resource/
+checked digests remain audited. Physical warm copies are not fresh kernel
+proofs. The2.824s ArenaCases wall is a warm invocation with genuine physical
+checked inputs,not a cold proof benchmark or a measured intrinsic speedup
+over R24's84.780s invocation. Current producer and supplementary invocations retain their actual
+source revisions and current walls. Strict attestation rejected the first
+native scope receipt because the session caller omitted FSTAR_EXE: six
+required real-F* dependency tests skipped (15 total skips instead of nine).
+The original native receipt,log and timing are preserved in
+`initial-scope-environment-failure.json`. Only the affected53-test scope
+suite was rerun with the pinned executable; all six real-F* tests then ran,
+leaving only nine PowerShell skips. Exact native binary hashes and all
+other successful gates remained unchanged. Both initial and corrected
+scope walls are recorded above. The session runner now pins FSTAR_EXE
+before constructing its native receipt to prevent recurrence.
+
+The incoming Array-only build now uses byte-exact Linux mirrors and the
+complete dependency-graph scheduler with --jobs, matching the existing full
+generator. Its new builder regression exercises this behavior. This is
+an adopted orchestration improvement from arena1; no new matched Array-only
+speedup or comparison against this full113-source run is claimed.
+Historical measured improvements remain: validation C O1 plus explicit TCO
+(native Release unchanged),search helpers16.4%,scoped NBE47.1%,64-row
+dispatcher38.6% with23021 selectors,producer assertion helpers34.3%,
+relocated exact production reuse102.444s to2.916s,and genuine parent-stamp
+preparation115.596s to3.386s. These are historical module/orchestration
+measurements,not R25 whole-build speedups. The R20 ArenaCases normal/NBE
+84.051/81.478s experiment remains inconclusive and **not adopted**.
+
+### Hotspots and actionable analysis
+
+**Build orchestration:** fresh validation C compilation is123.248s,
+64.5% of serial Pulse; Cherry is27.471s.
+Keep O1/TCO and bounded pool overlap. Safe object reuse requires exact
+generated C/header/compiler/flags/runtime identities; mandatory fresh
+independent control libraries must remain fresh. Avoid unnecessary producer
+regeneration only when complete current provenance actually matches.
+
+**F* files:** ArenaCases costs2.824s;
+private hotspots: ArenaReplay 5.095s, ArenaArrayFunctionTests 3.911s, ArenaSequenceWindowTests 3.821s, ArenaFiniteFieldTermTests 3.698s. Preserve the incoming split closed Array
+positive/link/shape/policy/refusal goals. Further normalization or dispatch
+changes require fair uncached passing same-contract experiments and
+generated-runtime equivalence. No indiscriminate NBE/fuel/SMT increases,
+omitted roots, weakened contracts or fabricated successful stamps.
+
+**F* system:** persistent compiler sessions, dependency-granular successful
+cache identities and shared-context/multi-translation-unit Cherry extraction
+could reduce repeated loading/normalization/C work. These require upstream
+engineering and provenance/equivalence validation; no new measured intrinsic
+F* speedup is claimed. Use DAG wall time,not summed module durations.
+
+### Actual preceding publication and pending current publication
+
+R24 `3dc59d737b027e0b7636243462104f3a7b185d91` publisher
+[49575714116](https://github.com/Z3Prover/bench/actions/runs/49575714116)
+succeeded: **234s job /440s workflow**. Own CoZ3 `9350230f42f5061bc28e96d423928234a1836196`;
+exact-head ordinary Pages
+[49576542648](https://github.com/z3prover/coz3/actions/runs/49576542648)
+succeeded: **81s build /69s deploy /4s report /219s workflow**.
+All three Git blob IDs/sizes and live HTTP200/no-cache/identity SHA256s matched.
+Verified completion **2026-12-15T15:33:29.4324181+00:00**, **1501.2114181s elapsed**.
+Archive **174 receipts/7171143 bytes**,
+SHA256 `c36c8b419f27dbebf8640a9fb8beb67bb8e5b1ea1b2b0879ea5b7f9b9b890347`. Current publication duration remains
+pending; carry actual verified values into the next source push,not a
+publication-only commit loop.
+
 ## Twenty-fourth full integration: 2026-12-15
 
 Validated native/replay source: `03b75eef3ba4494f5834a4aa021e2b3a0ea8395b`;
