@@ -9,7 +9,33 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
-The next acceptance milestone converts ten unchanged actual native DAGs,
+Ground-regex acceptance is published at **8e843ecb6**. Bench **49604772660**,
+CoZ3 **366ed05d6a50** and Pages **49606054413** pass independent exact
+committed/live GIF, SVG and HTML checks. The mandatory actual pull obtains
+**c2af5dc29**, retaining its independent opt-in native factor plugin and
+refreshed native Array tests, not new local gains.
+
+Keep all 1,145 measured case dictionaries, thirteen scoped receipts and all
+209 distinct exact parent history frames; append union frame **210**.
+All 583 published source/harness identities and the genuine 142-identity
+producer receipt remain unchanged. The native integration build takes
+**102.857s** with four workers; four affected suites pass in **17.572s**,
+six exact public factor goldens in **0.836s**. Fresh extraction confirms
+all sixty raw files of the ten DAGs unchanged in **2.115s**; the preserved
+compiled checker reexecutes all ten ACCEPT0s and 380 controls in **3.678s**.
+The unchanged 408-source/checked/tool/resource identity validates in
+**9.671s**, with no proof staging, discovery, verification or replay rebuild.
+
+Commit this validated integration locally, retaining it until the next
+milestone. Then the existing two-minute idle schedule advances to
+**producer/rewrite**, requiring at least ten genuine report-linked gains
+outside excluded native engines. Incoming factor work and retained ACCEPTs
+do not count as new milestone gains. Continue only on `arena1`, push only
+to `origin/arena1`, and keep the aggregate eight-worker ceiling.
+
+### Published ground-regex acceptance milestone
+
+The acceptance milestone converts ten unchanged actual native DAGs,
 rows **917, 918, 939-941, 954-956, 958 and 959**, from PARTIAL1 to ACCEPT0.
 Counts are **883 ACCEPT / 258 PARTIAL / 4 unsupported**. Preserve all
 1,135 unselected measured dictionaries, twelve prior scoped receipts and

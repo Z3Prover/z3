@@ -1,0 +1,23 @@
+simplify
+(goals
+(goal
+  (forall ((x Real) (y Real))
+    (or (not (= (>= y 0.0) (>= x 0.0))) (= y 0.0) (= x 0.0)))
+  (forall ((x Int) (y Int)) (not (or (not (>= y 0)) (= y 0) (= x 0))))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (forall ((x Real) (y Real)) (<= (* y x) 0.0))
+  (forall ((x Int) (y Int)) (>= (* y x x) 1))
+  :precision precise :depth 1)
+)
+extra: opt-in factor under typed binders
+(goals
+(goal
+  (forall ((x Real) (y Real))
+    (or (and (< x 0.0) (> y 0.0)) (and (> x 0.0) (< y 0.0)) (= y 0.0) (= x 0.0)))
+  (forall ((x Int) (y Int)) (and (not (= y 0)) (not (= x 0)) (>= y 1)))
+  :precision precise :depth 1)
+)

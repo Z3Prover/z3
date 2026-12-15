@@ -1,3 +1,159 @@
+## Arena1 retained ground-regex integration: 2026-12-15 (c2af5dc29)
+
+The ten native-DAG ACCEPT0 gains are published at `8e843ecb6`.
+The mandatory actual pull obtains `c2af5dc29`, retaining its independent
+opt-in native factor plugin and refreshed native Array tests, not new local gains.
+Keep all 1,145 measured case dictionaries, thirteen scoped receipts and all
+209 distinct exact parent history frames; append union frame 210.
+Counts stay **883 ACCEPT / 258 PARTIAL / 4 unsupported**.
+The complete genuine published 142-identity producer receipt remains unchanged.
+Incoming full-campaign measurements and producer provenance remain in their Git
+parent and original historical records; no synthetic metadata union is used.
+The changed native cone requires its affected build/tests/public fixtures and
+fresh ten-DAG extraction. All 408 proof sources and the replay harness remain
+unchanged; validate successful cache identities rather than recompiling proofs.
+Keep the validated integration local until the next producer milestone.
+
+## Twenty-seventh full four-branch integration: 2026-12-15
+
+Current native/checker/replay source: `c966f31fcbe815280ce897876860a492093e8a1a`.
+Original current producer/private proof source: `a492ef161335ba0a29d9a94ca520dd767f1b2b15`.
+Retained supplementary proof source: `4e3803b5aa1aa748c98db5a98f012bed417f15bd`.
+Genuine regenerated Protocol metadata and the native test-only correction bridge
+producer/private proofs to the current native/replay source.
+Fixed tips: arena1 `9891c264f0e30270310e44ef1ebe977156b14913`,
+arena2 `b784d592c16d25981df20b67fe4197331b839b55`,
+arena3 `96ad52f88f8f88c5ae3ffc76ec770d827403905f`,
+arena4 `e36f3678ad9d327d0865f951956b7a08a5d7990b`.
+
+Full actual native-DAG/Pulse matrix: **873 ACCEPT /268 PARTIAL /4 unsupported /0 REJECT**;
+**no gains or losses**. The ten new opaque Array signatures are certified producer
+coverage, not extra Pulse ACCEPTs. All **4137 tests/four skips**,
+**3383 freshly compiled independent controls** and2832 unique main IDs pass.
+Forced engine=arena FP42 preserves31 ACCEPT/11 PARTIAL and all42 actual DAG hashes.
+Frame **207** preserves all **206** merged historical records.
+
+Scalar one/two-coordinate Array producers accept opaque native kind3 indices
+with a parameterized semantic carrier. Distinct opaque AST IDs never prove
+semantic inequality: a known-distinct literal coordinate or an equality ITE
+is still required. Typed links, actual last store value and private-store/
+expansion/sort policies remain. Three-dimensional refusal and Bool/Int-only
+Boolean-map single guards remain. Fresh complete113-source producer
+verification and genuine142-hash regeneration pass; all26 generated C/header
+bytes match merged artifacts. Complete unchanged247-source/11-root supplementary
+proof is retained only after current full graph/source/Git/tool/resource/checked
+audit, with exact original receipt and duration. Current406-source production,
+67-source arithmetic and62 private roots cover408 implementation sources without
+omissions. All950 tracked F* Git bytes,73 roots/480 replay-checker hashes
+and current binary identities are attested. Native Release build,13 suites,
+28 builder tests,53 current scope tests (nine PowerShell skips,six real-F* checks),
+134 public fixtures and CLI/SMT/Python/help smokes pass.
+No independent OCaml bridge gate is claimed.
+
+See `ARENA_PROFILE.md` for current measured timings and analysis.
+
+## Native proof-rule additions: 2026-12-15
+
+The following supplemental rows detail the new FP proof regressions and the
+opt-in factor plugin. FP evidence is committed in `c7596be70`, integrated at
+`9b0bb9256`; factor evidence is committed in `ac845eaf2`, based on that
+integration. These are native rewrite/proof-object checks, **not new
+F*-verified producer rules or Pulse ACCEPT results**.
+
+The publication merge with `95b340a5c` independently brings newer FP producer
+and checker coverage. Its certification ticks and measured replay results
+are retained below; the supplemental native evidence does not replace them.
+
+The `FP-N` and `FACTOR-N` identifiers are local evidence identifiers, outside
+the numbered replay matrix. Some specialize schemas already present there;
+they are not an additional unique-rule count. The 1145 measured row identities,
+certification ticks, replay outcomes/timings and dated campaign totals remain
+unchanged by the supplemental rows. Existing Arena cells below are refreshed where the new native
+implementation supports the stated guarded rule.
+
+### FP native proof-rule detail
+
+Names beginning `fp_` in the table refer to saved examples in
+`src\test\arena_rewriter.cpp`, `tst_arena_proofs`; `fpa_*` names refer to
+direct-plugin helpers in `src\test\arena_theory_plugins.cpp`.
+The 28 new FP examples
+require their asserted rewrite equalities to normalize to `true`, bringing
+the complete saved native corpus to 48 proof objects. Internal BV2RM and
+BVWRAP operators have in-process proof checks in
+`src\test\arena_theory_plugins.cpp`, but no standalone SMT2 export because
+the public parser does not expose them. The 42 public FP snapshots include
+16 `fp_edge_*` cases alongside the earlier `fp_port_*` and original cases.
+Rounded literal conversions, integer overflow/normal classification and
+zero-multiplicand FMA lowering require concrete rounding modes and supported
+formats. Structural ordering, symbolic comparison and literal-ITE
+classification do not require a concrete rounding mode; FP-N13 explicitly
+allows a symbolic one.
+
+| Evidence ID | Guarded rewrite / proof case | Native evidence |
+|---|---|---|
+| FP-N01 | Literal IEEE BV bit-pattern reinterpretation as FP, with matching total width | `fp_to_fp_ieee` |
+| FP-N02 | Literal Real-to-FP conversion with concrete rounding mode | `fp_to_fp_real` |
+| FP-N03 | Literal FP precision conversion with concrete rounding mode | `fp_to_fp_precision`; precision-tie boundary controls |
+| FP-N04 | Literal signed BV-to-FP conversion | `fp_to_fp_signed_bv` |
+| FP-N05 | Literal unsigned BV-to-FP conversion | `fp_to_fp_unsigned_bv` |
+| FP-N06 | Scaled literal Real/Int-to-FP conversion, in both supported argument orders | `fp_to_fp_scaled_real`, `fp_to_fp_scaled_integer_first` |
+| FP-N07 | FP conversion from literal sign/exponent/significand BV fields | `fp_to_fp_three_bv` |
+| FP-N08 | In-range literal FP-to-signed-BV conversion after rounding | `fp_to_sbv_rounding`; tie and signed-boundary controls |
+| FP-N09 | In-range literal FP-to-unsigned-BV conversion after rounding | `fp_to_ubv_rounding`; tie and unsigned-boundary controls |
+| FP-N10 | Internal IEEE-BV, Real, signed-BV and unsigned-BV conversion aliases, retaining the corresponding conversion guards | `fp_to_ieee_bv_internal`, `fp_to_real_internal`, `fp_to_sbv_internal`, `fp_to_ubv_internal` |
+| FP-N11 | Reverse symbolic `fp.gt` / `fp.ge` to `fp.lt` / `fp.le` | `fp_gt_direction`, `fp_ge_direction` |
+| FP-N12 | Strict comparison against infinity, excluding NaN and the equal infinity | `fp_strict_infinity` |
+| FP-N13 | Real-to-FP conversion cannot produce NaN, including symbolic rounding mode | `fp_real_conversion_not_nan` |
+| FP-N14 | Integer-to-FP infinity classification using the format/rounding-specific overflow bound | `fp_integer_conversion_infinite`; `fpa_integer_boundaries` |
+| FP-N15 | Integer-to-FP normal classification using nonzero and no overflow | `fp_integer_conversion_normal`; `fpa_integer_boundaries` |
+| FP-N16 | `isNaN` through an ITE of FP literals | `fp_nan_ite` |
+| FP-N17 | `isInf` through an ITE of FP literals | `fp_infinity_ite` |
+| FP-N18 | `isNormal` through an ITE of FP literals | `fp_normal_ite` |
+| FP-N19 | Zero-multiplicand FMA with finite literal other factor lowers to signed-zero addition | `fp_zero_fma_finite_factor` |
+| FP-N20 | Zero-multiplicand FMA with nonzero non-NaN literal addend lowers to a finiteness ITE | `fp_zero_fma_literal_addend` |
+| FP-N21 | General zero-multiplicand FMA preserves factor sign, signed zero, finiteness and rounded addition | `fp_zero_fma_symbolic_addend` |
+| FP-N22 | Zero-multiplicand FMA with infinite other factor produces NaN | `fp_zero_fma_infinite_factor`; exceptional-FMA controls |
+| FP-N23 | Structural operand ordering of symbolic `fp.add` | `fp_add_ordering` |
+| FP-N24 | Decode literal BV rounding-mode encoding with legacy-compatible treatment of all eight three-bit patterns | `fpa_conversion_rules`, in-process proof checks |
+| FP-N25 | Reconstruct `bvwrap(fp(extracts(x)))` only for exact field positions and matching source/total widths | `fpa_conversion_rules`, including wrong-slice rejection |
+| FP-N26 | Choose zero for unspecified FP-to-BV conversion only under `hi_fp_unspecified` | `fpa_conversion_rules`, NaN/infinity/out-of-range/large-exponent controls |
+| FP-N27 | Choose the hardware NaN-to-IEEE-BV payload only under `hi_fp_unspecified` | `fpa_conversion_rules`, configured payload check |
+
+`arena_fpa_rewriter` exercises the direct plugin in proof-on/off runs;
+`arena_proofs` checks the saved objects. The native checker checks facts and
+proof structure, and its semantic side conditions are validated by the native
+test helpers, including legacy normalization and SMT where needed. This is
+not independent F*/Pulse replay of FP semantics. Unknown rounding, unsupported
+formats, default unspecified conversions and malformed wrapper slices retain
+fallback; negative controls do not earn positive certification ticks.
+
+### Factor native proof-rule detail
+
+Source: `src\ast\arena\factor_rewriter.cpp`, composed inside the arithmetic
+plugin. Public use requires `arena_factor=true` (default `false`), for example
+`(apply (using-params arena-simplify :arena_factor true))`. These are syntactic
+common-factor/sign reductions over Int/Real, not general polynomial
+factorization. Multiplicity and zero cases are retained.
+
+| Evidence ID | Guarded rewrite / proof case | Native evidence |
+|---|---|---|
+| FACTOR-N01 | Product or common-factor sum equal to zero becomes zero-factor alternatives | `factor_rules`; `factor_common_equality.smt2` |
+| FACTOR-N02 | Common factors on both sides of equality, e.g. `x*y=x*z`, retain the common-factor-zero alternative | `factor_rules`, both Int and Real |
+| FACTOR-N03 | Common-factor extraction from a sum/difference inside `<`, `<=`, `>` or `>=` | `factor_rules`; `factor_common_inequality.smt2` |
+| FACTOR-N04 | Strict product comparisons use nonzero factor-sign cases, including negative numeral factors | `factor_rules`; `factor_product_strict.smt2` |
+| FACTOR-N05 | Non-strict product comparisons additionally preserve zero-factor alternatives | `factor_rules`; `factor_product_nonpositive.smt2` |
+| FACTOR-N06 | Repeated factors use multiplicity parity for signs without losing their zero cases | `factor_rules`; `factor_repeated_factors.smt2` |
+
+`factor_rules` runs in `arena_factor_rewriter` with proofs off/on and both
+numeric sorts. It validates semantic equivalence with the legacy
+`factor_rewriter`, checks generated proof objects and their side conditions,
+and verifies rollback and absence of AST bridge operations during reduction.
+`factor_backend_rules` in `arena_rewriter` checks opt-in dispatch,
+parameter/cache behavior and typed binders; `factor_under_binders.smt2`
+adds the public binder fixture. The three selected native suites and six
+paired factor snapshots passed. This does not claim new generated producer,
+Pulse or external-checker coverage for the factor plugin.
+
 ## Arena1 retained opaque-index integration: 2026-12-15 (40fb060c7)
 
 The ten opaque-index Array producer gains are published at `9891c264f`.
@@ -3028,7 +3184,9 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration c3471094b | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-opaque-index-producers | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | arena1-retained-opaque-index-40fb060c7 | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Four-branch integration c966f31fc | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | regex-ground-membership | 254 | 0 | 0 | 5 | 883 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arena1-retained-ground-regex-c2af5dc29 | 254 | 0 | 0 | 5 | 883 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3243,9 +3401,11 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration c3471094b | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-opaque-index-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | arena1-retained-opaque-index-40fb060c7 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration c966f31fc | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | regex-ground-membership | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-ground-regex-c2af5dc29 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten unchanged actual native regex DAGs move PARTIAL1 to ACCEPT0 through proved concrete ranges and bounded ground/partial membership witnesses. Forty-eight new and 332 retained compiled controls pass, with the complete 408-source production gate and eleven explicit fixture roots. Search short-circuits explicitly; guards refuse nested split searches and ambiguous repetition lengths at unchanged proof limits. Native binary and the genuine 142-identity producer receipt stay byte-identical. Historical LF/fresh Windows CRLF is documented separately; all sixty fresh before/after raw artifact hashes match. Preserve every unselected case, twelve previous scoped receipts and all 207 previous frames.
+**Latest round:** Published ten ground-regex ACCEPT0 gains remain exact. Actual pull c2af5dc29 retains the independent opt-in native factor plugin and refreshed native Array tests, not new local gains. Preserve all 1145 measured case dictionaries, thirteen receipts and every exact distinct parent frame. Keep the genuine published producer receipt unchanged. Validate only the incoming native/test/public-fixture cone, reextract the ten native DAGs, and validate the unchanged 408-source proof cache identities.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 

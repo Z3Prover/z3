@@ -3,6 +3,7 @@ z3_add_component(arena
     arena_der_rewriter.cpp
     arena_rewriter.cpp
     arith_rewriter.cpp
+    factor_rewriter.cpp
     array_rewriter.cpp
     basic_rewriter.cpp
     bv_rewriter.cpp

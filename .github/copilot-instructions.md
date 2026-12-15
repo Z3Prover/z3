@@ -252,6 +252,15 @@ Byte preflight accepts raw bytes already equal to staged bytes, including
 deliberately retained CRLF files. Only otherwise compare a CRLF-to-LF view
 before normalizing a new input. Do not blanket-normalize retained attestations.
 
+After a native-only integration, unchanged source/harness identities permit
+reuse of the successful proof cache and compiled replay library. Rebuild only
+affected native targets, freshly extract the selected DAGs, compare every raw
+artifact byte, then reexecute the exact authenticated library and controls.
+Do not claim new proof/extraction/compilation work for retained evidence.
+If tracked public fixtures appear missing, check this worktree's sparse
+patterns before inventing a runner; materialize their directory and select
+only affected cases with `arena_rewriter_unit_tests/run.py --case`.
+
 A-2 extends that private Array ABI with unary read/map/as-array, literal store
 ordering, one intervening shadowed store and binary Boolean map/set laws.
 These remain partial Bool/Int-index signatures. Preserve `sort_store` and the
