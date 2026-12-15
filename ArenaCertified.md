@@ -19,6 +19,15 @@ the supported guarded rules; certification ticks, pending counts, checker
 timings and historical campaign totals retain their measured provenance.
 The 1145 matrix row identities are unchanged.
 
+Nine complete matrix cases are newly marked supported: **437, 502, 1019-1021,
+1039, 1041-1042, 1137**. The broader algebraic rows retain their Arena gaps:
+their public fixtures first require rational-power/root construction, not just
+evaluation of existing algebraic literals. The FP-constructor matrix fixture
+also requires a Real-to-FP target conversion not added by this change.
+Variadic XNOR has the correct semantics below, but does not produce the
+legacy nested-XNOR normal form in row 341. Those incomplete whole-path/target
+cases are not promoted on the strength of the narrower native reductions.
+
 | Newly supported native behavior | Applicability and preserved fallback | Focused public fixtures |
 |---|---|---|
 | Tamagotchi Boolean/BV bridge: `(x = #b1) = p` becomes `x = ite(p,#b1,#b0)` | BV width exactly one; zero and swapped tests also work, with or without `bit2bool` projection | `tamagotchi_bit_one`, `tamagotchi_bit_zero`, `tamagotchi_swapped`, width guard |
@@ -55,6 +64,16 @@ passed before integration, and the complete 105-source XNOR/BV dispatch proof
 closure passed without weaker contracts or resource limits. See
 [ArenaRewriterParity.md](ArenaRewriterParity.md) for the investigation and
 validation receipt, and the bitwise section below for the exact XNOR semantics.
+
+Integration receipt: native source `503c4be80`, with report-only refinements;
+MSVC 14.52.37025 Hostx64/ARM64, CMake/Ninja Release, checkout Z3 5.5.0.
+Rebuilt `shell test-z3` with four workers; the five shared arena suites plus
+`arena_certified_expansion` passed with two test workers in 10.8 s.
+All 96 public snapshots matched (36 equivalent/different-normal-form default
+pairs, not failures). The nine selected matrix cases passed the native proof
+checker. The upstream integration changed no source in the previously verified
+105-source XNOR/BV dispatch closure; no unrelated proof campaign or producer
+regeneration is claimed.
 
 ## Seventh full four-branch integration: 2026-12-15
 
@@ -1426,8 +1445,8 @@ Except for the explicitly certified binary symbolic distribution rows, these bro
 | Int symbolic common-base products, with zero truncation for a nonunit base and either negative exponent | ✓ | — | — | — | PARTIAL 1; 1.472 | N/A | — | N/A | — | N/A | — |
 | Int: hoist common summands out of ITE branches during addition normalization under `hoist_ite`, with uniqueness checks | ✓ | — | — | ✓ | ACCEPT 0; 0.316 | N/A | — | N/A | — | SUCCESS | 2786.827 |
 | Real: same common-summand ITE hoisting | ✓ | — | — | ✓ | ACCEPT 0; 0.308 | N/A | — | N/A | — | SUCCESS | 2806.485 |
-| Evaluate mixed rational/algebraic sums under `algebraic_number_evaluator`, respecting evaluator degree guards | ✓ | ✓ | — | — | PARTIAL 2; 0.319 | N/A | — | N/A | — | N/A | — |
-| Evaluate mixed rational/algebraic products under that option and degree guards | ✓ | ✓ | — | — | PARTIAL 3; 0.588 | N/A | — | N/A | — | N/A | — |
+| Evaluate mixed rational/algebraic sums under `algebraic_number_evaluator`, respecting evaluator degree guards | ✓ | — | — | — | PARTIAL 2; 0.319 | N/A | — | N/A | — | N/A | — |
+| Evaluate mixed rational/algebraic products under that option and degree guards | ✓ | — | — | — | PARTIAL 3; 0.588 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
@@ -1558,9 +1577,9 @@ Except where stated, numeral-divisor transformations require a **nonzero** divis
 | Indexed divisibility becomes `mod(x,k)=0` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.141 | N/A | — | N/A | — | FAILURE | — |
 | Unary Real division and Int division return their argument | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — | FAILURE | — |
 | Explicit left-associative lowering of more than two division-kind arguments | — | ✓ | — | — | UNAVAILABLE | N/A | — | N/A | — | N/A | — |
-| Evaluate algebraic/rational Real division under evaluator option, rational divisor nonzero | ✓ | ✓ | — | — | PARTIAL 2; 0.332 | N/A | — | N/A | — | N/A | — |
-| Evaluate rational/algebraic Real division under evaluator option | ✓ | ✓ | — | — | PARTIAL 2; 0.324 | N/A | — | N/A | — | N/A | — |
-| Evaluate algebraic/algebraic Real division under evaluator option, both algebraic degrees within `max_degree` | ✓ | ✓ | — | — | PARTIAL 3; 0.527 | N/A | — | N/A | — | N/A | — |
+| Evaluate algebraic/rational Real division under evaluator option, rational divisor nonzero | ✓ | — | — | — | PARTIAL 2; 0.332 | N/A | — | N/A | — | N/A | — |
+| Evaluate rational/algebraic Real division under evaluator option | ✓ | — | — | — | PARTIAL 2; 0.324 | N/A | — | N/A | — | N/A | — |
+| Evaluate algebraic/algebraic Real division under evaluator option, both algebraic degrees within `max_degree` | ✓ | — | — | — | PARTIAL 3; 0.527 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
@@ -1832,9 +1851,9 @@ was **incorrect for odd arity at least three**, not an alternative semantic
 profile. It now complements only unary/even-arity XNOR. The legacy reducer's
 binary fold already agrees with the bit-blaster and needs no change.
 Matrix rows 341/342 below retain their pre-fix rule labels and dated
-proof measurements. Their current Arena cells mark the folded rule supported
-and the superseded incorrect expansion unsupported; the latter is not the
-current semantic specification. The current row-342 executable
+proof measurements. Their current Arena gaps distinguish the unsupported
+legacy nested target normal form from the superseded incorrect expansion;
+neither is the current semantic specification. The current row-342 executable
 fixture expects plain ternary XOR. No historical replay/certification count
 or producer tick is changed by this correction.
 
@@ -1902,7 +1921,7 @@ not relabeled as evidence for the corrected rule.
 | AND lowers by De Morgan to NOT of OR of complemented operands | ✓ | — | — | ✓ | ACCEPT 0; 0.035 | SUCCESS | 24.640 | SUCCESS | 941.916 | N/A | — |
 | Binary NAND/NOR/XNOR expands to complemented AND/OR/XOR; legacy NAND uses the equivalent De Morgan form | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.044 | SUCCESS | 21.226 | SUCCESS | 839.273 | N/A | — |
 | NAND/NOR with more than two operands expands over all operands | ✓ | ✓ | — | — | UNAVAILABLE | N/A | — | N/A | — | N/A | — |
-| XNOR with more than two operands is left-folded binary XNOR | ✓ | ✓ | — | — | PARTIAL 1; 0.278 | N/A | — | N/A | — | N/A | — |
+| XNOR with more than two operands is left-folded binary XNOR | ✓ | — | — | — | PARTIAL 1; 0.278 | N/A | — | N/A | — | N/A | — |
 | Arena XNOR with more than two operands becomes NOT of n-ary XOR | — | — | — | — | PARTIAL 1; 0.192 | N/A | — | N/A | — | N/A | — |
 | Unary XNOR becomes bitwise complement; arity exactly one | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.044 | SUCCESS | 80.155 | SUCCESS | 163.027 | N/A | — |
 | NOT distributes over concat with at least two children and `bv_not_simpl=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.015 | FAILURE | 88.429 | SUCCESS | 195.965 | N/A | — |
@@ -3922,7 +3941,7 @@ implementation's representable-format guards. SMT `=` is not IEEE `fp.eq`.
 | BV bit-pattern reinterpretation as a float, literal argument | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — | N/A | — |
 | Concrete Real / FP format / signed BV / unsigned BV conversion to FP | ✓ | — | — | — | PARTIAL 1; 0.141 | N/A | — | N/A | — | N/A | — |
 | Concrete scaled Real/Int conversion to FP | ✓ | — | — | — | PARTIAL 1; 0.132 | N/A | — | N/A | — | N/A | — |
-| FP construction from literal sign/exponent/significand fields | ✓ | ✓ | — | — | PARTIAL 1; 0.128 | N/A | — | N/A | — | N/A | — |
+| FP construction from literal sign/exponent/significand fields | ✓ | — | — | — | PARTIAL 1; 0.128 | N/A | — | N/A | — | N/A | — |
 | Literal BV-to-rounding-mode conversion | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — | FAILURE | — |
 | Literal FP-to-signed/unsigned-BV conversion, in range | ✓ | — | — | — | PARTIAL 2; 0.284 | N/A | — | N/A | — | N/A | — |
 | Unspecified FP-to-BV conversion replaced by zero (`hi_fp_unspecified`) | ✓ | — | — | — | PARTIAL 1; 0.267 | N/A | — | N/A | — | N/A | — |
