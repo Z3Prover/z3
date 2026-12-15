@@ -1073,3 +1073,108 @@ suites passed; all ten report fixtures passed with `engine=arena`. The final
 coupled integration rerun took 0.03s after updating two expected residual PB
 forms to their new canonical ORs. Build/extraction wall times were not measured.
 Historical real replay timing and byte-provenance receipts remain unchanged.
+
+### PB-2 publication and post-push integration
+
+Producer milestone `e5ca659a4` was published from arena1. Concurrent publishers
+initially canceled downstream Pages before deployment: serializing only the
+Git push was insufficient. Bench fix `a40df3c` retains its existing global
+publisher lock until all three live assets match the selected source bytes,
+and optionally skips unrelated NFV history refresh. All eleven focused
+publication tests pass. Publisher 49421169930, exact-head Pages 49421303758
+and independent committed/live comparisons passed for CoZ3 `db26cb0e9622`.
+
+The required post-push pull of arena `22d4b7b1d` retains 652 ACCEPTs, four
+scoped receipts, all 110 prior unique frames and a local integration snapshot
+(111 frames). Its native canonical PB tags 500-504 and Shannon semantics
+coexist with the retained historical 550-552 bounded protocol, whose proof
+implementation was renamed without other changes. Incoming complete producer
+metadata matches its actual bytes and is retained unchanged.
+
+| Successful integration phase | Seconds | Evidence |
+|---|---:|---|
+| Complete 309-source production preparation | 1196.81 | First pass; successful gate retained through the fixture-only repair |
+| Production verifier subprocess, included above | 1190.47 | Archived successful dependency timing; do not add twice |
+| Four scoped fixtures, including dependency scan | 463.32 | Final successful replay; includes delegated canonical PB controls |
+| Cherry extraction | 107.55 | Final extraction timing sidecar |
+| GCC 15 replay compilation | 30.09 | Final compile timing sidecar |
+| Warmed twenty-row native-DAG replay | 0.0155-0.0898ms/row | Fresh arena extraction and runtime; all 98 controls pass |
+
+```mermaid
+pie showData
+    title Local PB-2 integration - selected non-overlapping phases (seconds)
+    "Production preparation" : 1196.81
+    "Four scoped fixtures" : 463.32
+    "Cherry extraction" : 107.55
+    "Replay C compilation" : 30.09
+```
+
+The first fixture attempt failed strict warning 241 because the combined PB
+fixture imported `ArenaPbTests` outside the selected fixture roots. Adding that
+root and a regression test repaired the dependency closure; the 309-source
+success stamp was reused, not bypassed or re-created by hand. Preserve the
+failed fixture receipt alongside the successful replay. The 1196.81s above
+is the retained verified gate, not another charge for the cache-hit retry.
+All 427 final recorded inputs match staged Git and worktree bytes. Three
+affected native suites, 72 lightweight harness tests and the added focused
+fixture-selection regression pass. The complete-matrix runtime suite was
+not run. The twenty refreshed PB ACCEPTs were already present in incoming
+evidence: this integration claims no new acceptance conversions.
+
+## 2026-12-14: arena1 FS-3 acceptance
+
+Validated base: `125433d58`; round `fs-fs3-10` (replay timestamps are UTC).
+Rows 1067 and 1069-1077 are ten genuine PARTIAL-to-ACCEPT 0 conversions.
+The complete finite-set preservation selection passes all 34 native fixtures,
+all 34 actual native-DAG replays and all 48 controls. Nine focused harness
+tests pass. No unrelated native suites, bindings or full-matrix replay ran.
+The retained mixed snapshot is **662 ACCEPT / 479 PARTIAL / 4 unsupported**,
+with five scoped receipts and 112 historical frames.
+
+| Successful measured phase | Seconds | Evidence |
+|---|---:|---|
+| Incremental native exporter build, eight workers | 36.20 | `arena-accept-fs3\native-build.log.timing.json` |
+| Complete 18-source equality semantic closure, four workers | 4.34 | Final diagnostic, separate from production preparation |
+| Complete 311-source production preparation | 31.80 | Warm private cache; verifier subprocess 29.91s is included |
+| Three scoped Pulse fixtures, including dependency scan | 315.72 | Scan 85.01s; replay/control/native-case fixture roots are dependent |
+| Cherry extraction | 83.06 | Successful extraction timing sidecar |
+| GCC 15 replay compilation | 29.81 | Successful compile timing sidecar |
+| Warmed ten-gain native-DAG replay | 0.0389-0.1203ms/row | Median of five warmed calls; all 48 controls pass |
+
+```mermaid
+pie showData
+    title FS-3 replay - non-overlapping successful phases (seconds)
+    "Production preparation" : 31.80
+    "Three scoped fixtures" : 315.72
+    "Cherry extraction" : 83.06
+    "Replay C compilation" : 29.81
+```
+
+The new proof is not the build hotspot: ground normalization is 307ms,
+the finite-maximum law 116ms, its syntax bridge 51ms, dispatch 586ms and
+the final wrapper 54ms. Small extensionality, environment-independence,
+Boolean-list and extrema lemmas avoid broad unfolding; global fuel and SMT
+limits were not increased. Remaining time is dominated by dependency scanning
+and roughly 75s per Pulse fixture invocation, plus extraction. Investigate
+Pulse startup/source resolution before changing these fast semantic proofs.
+Development diagnostics and the two-root Pulse preflight are archived
+separately, not hidden inside or added to the successful phase table.
+
+The native exporter now carries actual bounded datatype constructor/accessor
+metadata for the boxed filter case. Canonicalization checks the native family
+before interpreting tags 600-604, which overlap finite-set range/filter tags.
+The extrema proof constructs a maximum from the finite set's membership list;
+it does not assume a filter rewrite or sample integer valuations.
+
+The original 34-row receipt, generated sources, library and archived native
+executable remain unchanged in `build\arena-accept-fs3-replay`.
+`build\arena-accept-fs3-gains` links a ten-row subset to that exact receipt;
+the attested library was independently invoked again for all 34 rows and
+48 controls before selection. This avoids recompiling identical proofs just
+to exclude 24 preservation rows from the gain count. Producer artifacts
+and all unselected report rows remain unchanged.
+
+The scoped update wrote its report/receipts before WSL rendering encountered
+missing Pillow. Only the dashboard renderer was retried with the existing
+Windows Python, successfully producing all 112 frames; no dependency was
+installed and neither proof gate nor the scoped update was repeated.

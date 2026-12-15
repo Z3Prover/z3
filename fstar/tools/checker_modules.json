@@ -74,6 +74,8 @@
     "theories/finite_set/Z3.FiniteSet.Semantics.fst",
     "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fsti",
     "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
+    "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fsti",
+    "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
     "glue/definition/Z3.Definition.Recognition.fsti",
     "glue/definition/Z3.Definition.Recognition.fst",
     "theories/arith/linear/Z3.Arith.Linear.Semantics.fsti",
