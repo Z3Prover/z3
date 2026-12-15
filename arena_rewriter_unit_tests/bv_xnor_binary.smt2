@@ -1,0 +1,8 @@
+(declare-const x (_ BitVec 8))
+(declare-const y (_ BitVec 8))
+(declare-const r (_ BitVec 8))
+(assert (= (bvxnor x y) r))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

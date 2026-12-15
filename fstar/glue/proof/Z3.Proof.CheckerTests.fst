@@ -32,7 +32,8 @@ let primitive_equal (s:sort) (x y:primitive s) : bool =
 
 let equality : T.scalar_model primitive =
   { T.reflection = T.Mkscalar_equality #primitive primitive_equal ();
-    integers = Z3.Arith.Integer.Semantics.Mkcarrier #primitive (fun n -> n) (fun n -> n) () }
+    integers = Z3.Arith.Integer.Semantics.Mkcarrier #primitive
+      (fun n -> n) (fun n -> n) () (fun _ -> 0) }
 
 let booleans : S.boolean_carrier primitive =
   S.Mkboolean_carrier #primitive (fun b -> b) (fun b -> b) ()
@@ -75,7 +76,7 @@ let model : V.interpretation primitive (S.signature schema) =
 
 let shifted_integers : T.scalar_model primitive = {
   equality with integers = Z3.Arith.Integer.Semantics.Mkcarrier #primitive
-    (fun n -> n + 17) (fun n -> n - 17) () }
+    (fun n -> n + 17) (fun n -> n - 17) () (fun _ -> 0) }
 
 let integer_literal (n:int) = App {
   decl_name = "integer"; domain = []; range = integer;

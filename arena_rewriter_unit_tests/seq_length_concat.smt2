@@ -1,0 +1,7 @@
+(declare-const s String)
+(declare-const n Int)
+(assert (= (str.len (str.++ "ab" s)) n))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

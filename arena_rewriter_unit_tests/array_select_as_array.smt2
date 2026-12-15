@@ -1,0 +1,8 @@
+(declare-fun f (Int) Int)
+(declare-const i Int)
+(declare-const x Int)
+(assert (= (select (_ as-array f) i) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

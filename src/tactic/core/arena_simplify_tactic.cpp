@@ -80,3 +80,10 @@ tactic* mk_arena_simplify_tactic(ast_manager& m, params_ref const& p) {
 tactic* mk_arena_pipeline_tactic(ast_manager& m, params_ref const& p) {
     return alloc(dependent_expr_state_tactic, m, p, mk_arena_pipeline_simplifier);
 }
+
+tactic* mk_solve_eqs_arena_tactic(ast_manager& m, params_ref const& p) {
+    return alloc(dependent_expr_state_tactic, m, p,
+        [](ast_manager& m, params_ref const& p, dependent_expr_state& s) -> dependent_expr_simplifier* {
+            return alloc(solve_eqs_arena_simplifier, m, p, s);
+        });
+}

@@ -1,0 +1,6 @@
+(declare-const s String)
+(assert (<= (str.len s) 0))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

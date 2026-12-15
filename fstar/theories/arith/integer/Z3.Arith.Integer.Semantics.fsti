@@ -6,6 +6,7 @@ module A = Z3.Arith.Linear.Syntax
 module V = Z3.Datatype.Value
 module S = Z3.Datatype.Signature
 module L = FStar.List.Tot
+module Q = Z3.Ast.Operators
 
 noeq
 type carrier (base:sort -> Type0) = {
@@ -14,6 +15,8 @@ type carrier (base:sort -> Type0) = {
   integer_isomorphism: u:unit{
     (forall (n:int). decode (encode n) == n) /\
     (forall (v:base A.int_s). encode (decode v) == v)};
+  (* Sequence operands must not be projected through the integer carrier. *)
+  sequence_length: V.tree base -> GTot nat;
 }
 
 let rec integer_sorts (ss:list sort) : Tot bool (decreases ss) =
@@ -26,6 +29,7 @@ type operation =
   | Other
   | Divisible : pos -> operation
   | Absolute
+  | SequenceLength
 
 let divisibility_parameter (f:func_decl) : option pos =
   if f.decl_name = "divisible" && f.interp = Some op_divisible &&
@@ -48,6 +52,9 @@ let operation_typed (f:func_decl) (op:operation) : bool =
     f.domain = [A.int_s; A.int_s] && f.range = bool_sort && r <> A.Eq
   | Divisible k -> f.domain = [A.int_s] && f.range = bool_sort && f.int_params = [k]
   | Absolute -> f.domain = [A.int_s] && f.range = A.int_s
+  | SequenceLength ->
+    f.range = A.int_s &&
+    (match f.domain with [SortApp SeqSymbol [_]] -> true | _ -> false)
   | Other -> true
 
 let classify (f:func_decl) : op:operation{operation_typed f op} =
@@ -55,7 +62,8 @@ let classify (f:func_decl) : op:operation{operation_typed f op} =
   match numeral with
   | Some (n, 1) -> Numeral n
   | _ ->
-  if f.range = A.int_s && integer_sorts f.domain then
+  if Q.canonical_length f then SequenceLength
+  else if f.range = A.int_s && integer_sorts f.domain then
     (match A.operation_of f (S.dummy_fields f.domain) with
      | Some A.Add -> Calculate A.Add
      | Some A.Mul -> Calculate A.Mul
@@ -141,6 +149,10 @@ let application (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
   | Absolute ->
     (match xs with
      | [x] -> value s integers (abs (number s integers x))
+     | _ -> FStar.Pervasives.false_elim ())
+  | SequenceLength ->
+    (match xs with
+     | [x] -> value s integers (integers.sequence_length x)
      | _ -> FStar.Pervasives.false_elim ())
   | Other -> S.application s bc other f xs
 

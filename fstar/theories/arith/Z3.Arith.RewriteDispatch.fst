@@ -195,10 +195,89 @@ let lemma_absolute (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carr
   | _ -> ()
 #pop-options
 
+#push-options "--fuel 1 --ifuel 0 --z3rlimit 10"
+let lemma_sequence_length (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (e:expr)
+  : Lemma (requires D.scoped [] e /\ sequence_length e)
+          (ensures AR.integer s bc model other [] (T.empty_environment (S.signature s)) e >= 0) =
+  let rho = T.empty_environment (S.signature s) in
+  match e with
+  | App f [x] ->
+    assert (I.classify f == I.SequenceLength);
+    I.lemma_argument_sorts [x] f.domain;
+    assert (f.domain == [get_sort x] /\ f.range == A.int_s);
+    AR.lemma_application s bc model other [] rho f [x];
+    let v = T.evaluate_at s bc model other [] rho x in
+    assert_norm (T.evaluate_arguments_at s bc model other [] rho [x] [get_sort x] == [v]);
+    I.lemma_number s model.integers (model.integers.I.sequence_length v)
+  | _ -> ()
+
+let lemma_nonnegative_bound (r:A.relation) (n x:int) (v:bool)
+  : Lemma (requires x >= 0 /\ nonnegative_bound r n == Some v)
+          (ensures I.compare r x n == v /\ I.compare (reverse_relation r) n x == v) =
+  match r with A.Le | A.Lt | A.Ge | A.Gt | A.Eq -> ()
+
+let lemma_integer_order (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (e a b:expr) (r:A.relation)
+  : Lemma (requires D.scoped [] e /\ A.comparison e == Some (r, a, b) /\
+                    get_sort a == A.int_s /\ r <> A.Eq)
+          (ensures T.truth s bc model other e ==
+            I.compare r
+              (AR.integer s bc model other [] (T.empty_environment (S.signature s)) a)
+              (AR.integer s bc model other [] (T.empty_environment (S.signature s)) b)) =
+  let rho = T.empty_environment (S.signature s) in
+  AR.lemma_comparison s bc model other [] rho e a b r;
+  match r with A.Le | A.Lt | A.Ge | A.Gt | A.Eq -> ()
+
+let lemma_length_result (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (e:expr) (v:bool)
+  : Lemma (requires D.scoped [] e /\ length_result e == Some v)
+          (ensures T.truth s bc model other e == v) =
+  let rho = T.empty_environment (S.signature s) in
+  let number = AR.integer s bc model other [] rho in
+  match e, A.comparison e with
+  | App _ [x; y], Some (r, a, b) ->
+    assert (D.scoped_args [] [x; y]);
+    assert (D.scoped_args [] [y]);
+    if sequence_length a then (
+      lemma_sequence_length s bc model other a;
+      match A.numeral b with
+      | Some (n, 1) ->
+        assert (AR.int_numeral n b);
+        AR.lemma_int_numeral s bc model other [] rho n b;
+        lemma_nonnegative_bound r n (number a) v;
+        lemma_integer_order s bc model other e a b r
+      | _ -> ())
+    else (
+      lemma_sequence_length s bc model other b;
+      match A.numeral a with
+      | Some (n, 1) ->
+        assert (AR.int_numeral n a);
+        AR.lemma_int_numeral s bc model other [] rho n a;
+        lemma_nonnegative_bound (reverse_relation r) n (number b) v;
+        assert (reverse_relation (reverse_relation r) == r);
+        lemma_integer_order s bc model other e a b r
+      | _ -> ())
+  | _ -> ()
+
+let lemma_length_bound (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ length_bound a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  reveal_opaque (`%length_bound) (length_bound a b);
+  let v = Some?.v (length_result a) in
+  lemma_length_result s bc model other a v;
+  (match b with App f [] -> T.lemma_evaluate_core s bc model other f [] | _ -> ());
+  T.lemma_boolean s bc (T.evaluate s bc model other a);
+  T.lemma_boolean s bc (T.evaluate s bc model other b)
+#pop-options
+
 let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (a b:expr)
   : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ leaf a b)
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  reveal_opaque (`%leaf) (leaf a b);
   let rho = T.empty_environment (S.signature s) in
   if AR.equivalent a b then AR.lemma_equivalent s bc model other [] rho a b
   else if distributed a b then
@@ -207,6 +286,8 @@ let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier 
     lemma_distributed s bc model other (R.distributed_product false b <> Some a) b a
   else if absolute a b then lemma_absolute s bc model other a b
   else if absolute b a then lemma_absolute s bc model other b a
+  else if length_bound a b then lemma_length_bound s bc model other a b
+  else if length_bound b a then lemma_length_bound s bc model other b a
   else (
     if rounded a b then (
       if T.truth s bc model other a then lemma_implication s bc model other a b;

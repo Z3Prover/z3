@@ -1,0 +1,7 @@
+(declare-datatypes ((Choice 0)) (((left (left-value Int)) (right (right-value Int)))))
+(declare-const x Int)
+(assert (= (left-value (right 1)) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

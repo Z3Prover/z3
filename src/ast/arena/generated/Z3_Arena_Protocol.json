@@ -1,6 +1,6 @@
 {
   "fstar_version": "F* 2026.12.06\nplatform=Windows_x64\nsystem=Win32\ncompiler=OCaml 5.3.0\ndate=2026-12-06 20:33:06 +0000\ncommit=0d8280a1334fbb451565ec9936b718e430631d51",
-  "solver_version": "Z3 version 5.5.0 - 64 bit - build hashcode 646f1d298797f6714ba0e49452dce92456739d8c",
+  "solver_version": "Z3 version 5.5.0 - 64 bit - build hashcode f66f3ac553ad62aefb041764fa30e261195550cb",
   "files": {
     "fstar/glue/arena/Z3.Arena.Protocol.fsti": "3650e20bd0b9fd5a48457b5ad1fc1f4b4c4e3c6fc846b45609ea09709e071040",
     "fstar/glue/arena/Z3.Arena.Protocol.fst": "9e74f0484f95edb884f2c6eabaf4db0026ab8c11b99c7c60f74000c998c86873",
@@ -42,8 +42,8 @@
     "fstar/theories/regex/Z3.Regex.Rewrites.fst": "61f0d9f7406e7786c5af778d62a997a1265f8cff2fc007bf081fa1918bd1499b",
     "fstar/glue/arena/seq/Z3.Arena.Seq.Closures.fsti": "8822f54735c71b3b50782224cd65944d2060a08f0281cd531dbfe3bbdbaca543",
     "fstar/glue/arena/seq/Z3.Arena.Seq.Closures.fst": "69801977fa57a816812a17dc47bdf3ba7b6f5e1931088e8fb32f4850c60c8a5d",
-    "fstar/theories/finite_set/Z3.FiniteSet.Semantics.fsti": "e68160f0a833c71167aa51e0e1a3bcf1f6b615e1768ffd80ba808db6be5f2d1f",
-    "fstar/theories/finite_set/Z3.FiniteSet.Semantics.fst": "e0c34c336a75305c44ee6be2737cee7addf89479d7596cbdf4f01991add66549",
+    "fstar/theories/finite_set/Z3.FiniteSet.Semantics.fsti": "e150f85c83b4a554b2791292e7630bb22deea6ccf77cf2291bcf79acc72a6fb2",
+    "fstar/theories/finite_set/Z3.FiniteSet.Semantics.fst": "562e7060488d04619b8696da381ad0f77d2e19296070f444d018ba416eb2c392",
     "fstar/glue/arena/bool/Z3.Arena.Bool.Rewriter.fsti": "066107cd05fcab44ba5bbf913513414fe568da7dcd3ad7a2f4b867401baf3805",
     "fstar/glue/arena/bool/Z3.Arena.Bool.Rewriter.fst": "45c31329b1c3badc1320db09ae626851d51a5fd10c3785116b537ea6376e97bb",
     "fstar/glue/arena/arith/Z3.Arena.Arith.Rewriter.fsti": "d365d3d48eef3a93ffef2fee90fb72175825188c5e6b92b6708cfcc485003fde",
@@ -61,7 +61,7 @@
     "fstar/glue/arena/finite_field/Z3.Arena.FiniteField.Rewriter.fst": "78aebf18e5cb67d63c744b7d0491662cd3b96f0f47d1dc4ec91522d035b0a41e",
     "fstar/glue/arena/pb/Z3.Arena.Pb.Rewriter.fst": "1f63d914f404b11f7814019d2d996c71bb367712caeef4460af5e24ebedb40b0",
     "fstar/glue/arena/Z3.Arena.RewriterTests.fst": "f2f1c1d75884868f5d07517a5b48c92ccb59f930fad2ec2e20ba7c99ff13a987",
-    "fstar/glue/arena/seq/Z3.Arena.Seq.RewriterTests.fst": "8c313a3b49c79578dda18a9d8524fbd2e5ae6db62907803d9f9765bf2453415e",
+    "fstar/glue/arena/seq/Z3.Arena.Seq.RewriterTests.fst": "f15354279f6971ea41e2e3be5e2748d1de3c2dd1814f478ed32c7dcf9b05aa66",
     "fstar/glue/arena/seq/Z3.Arena.Seq.BoundsTests.fst": "502c4a2c576e1b1cc00d308dc79ffb2966218db60d44145852d69a8b8f85e49b",
     "fstar/glue/arena/seq/Z3.Arena.Seq.PredicateTests.fst": "2caaa2b9063b8bfda5e5be1dc60738e66567db941ed418f9829a9a232f928915",
     "fstar/glue/arena/seq/Z3.Arena.Seq.ClosureTests.fst": "3fd1a4b626a3b1d52b5f14384ff95f6df7920ea0d4ecdb47aadc1b8334dfb792",

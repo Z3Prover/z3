@@ -8,6 +8,8 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
+class assertion_bridge;
+
 class solve_eqs_plugin {
 public:
     enum class priority { definition, theory, term };
@@ -16,8 +18,11 @@ public:
         priority rank = priority::definition;
         unsigned_vector path;
         bool written = true;
+        node_id condition, then_term, else_term;
     };
     virtual ~solve_eqs_plugin() = default;
+    virtual void reset() {}
+    virtual void pre_process(rewrite_builder& b, assertion_bridge& assertions, params_ref const& params) {}
     // Enumerate without allocating arena nodes. Paths and terms are plugin-specific.
     virtual void get_candidates(rewrite_builder& b, node_id equation, vector<candidate>& out) = 0;
     // Cones referenced by the solved term; virtual solved forms must override this.
@@ -29,6 +34,7 @@ public:
     virtual node_id solve(rewrite_builder& b, node_id equation, candidate const& c, symbol& rule) = 0;
 };
 
-void register_solve_eqs_plugins(scoped_ptr_vector<solve_eqs_plugin>& plugins);
+void register_solve_eqs_plugins(scoped_ptr_vector<solve_eqs_plugin>& plugins, params_ref const& params = params_ref());
+void register_theory_solve_eqs_plugins(scoped_ptr_vector<solve_eqs_plugin>& plugins, params_ref const& params);
 
 }

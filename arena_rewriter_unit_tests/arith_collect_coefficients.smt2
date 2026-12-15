@@ -1,0 +1,7 @@
+(declare-const x Int)
+(declare-const y Int)
+(assert (= (+ x (* 2 x) 0) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

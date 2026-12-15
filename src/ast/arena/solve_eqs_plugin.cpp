@@ -3,6 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/arena/solve_eqs_plugin.h"
 #include "ast/arena/node_set.h"
+#include "params/tactic_params.hpp"
 
 namespace arena {
 
@@ -15,9 +16,40 @@ bool is_variable(rewrite_builder& b, node_id n) {
 }
 
 class basic_solve_eqs : public solve_eqs_plugin {
+    bool m_ite_solver;
 public:
+    explicit basic_solve_eqs(params_ref const& p):
+        m_ite_solver(p.get_bool("ite_solver", tactic_params(p).solve_eqs_ite_solver())) {}
+
     void get_candidates(rewrite_builder& b, node_id n, vector<candidate>& out) override {
         if (!b.is_basic(n, OP_EQ)) {
+            auto conditional = [&](node_id condition, node_id yes, node_id no) {
+                if (!b.is_basic(yes, OP_EQ) || !b.is_basic(no, OP_EQ)) return;
+                for (unsigned i = 0; i < 2; ++i)
+                    for (unsigned j = 0; j < 2; ++j) {
+                        auto variable = b.a.arg(yes, i);
+                        if (!is_variable(b, variable) || !b.equal(variable, b.a.arg(no, j))) continue;
+                        candidate c{variable};
+                        c.condition = condition;
+                        c.then_term = b.a.arg(yes, 1 - i);
+                        c.else_term = b.a.arg(no, 1 - j);
+                        out.push_back(std::move(c));
+                    }
+            };
+            if (m_ite_solver && b.is_basic(n, OP_ITE))
+                conditional(b.a.arg(n, 0), b.a.arg(n, 1), b.a.arg(n, 2));
+            if (m_ite_solver && b.is_basic(n, OP_OR) && b.a.num_args(n) == 2) {
+                auto lhs = b.a.arg(n, 0), rhs = b.a.arg(n, 1);
+                if (b.is_basic(lhs, OP_AND) && b.is_basic(rhs, OP_AND) &&
+                    b.a.num_args(lhs) == 2 && b.a.num_args(rhs) == 2)
+                    for (unsigned i = 0; i < 2; ++i)
+                        for (unsigned j = 0; j < 2; ++j) {
+                            auto x = b.a.arg(lhs, i), y = b.a.arg(rhs, j);
+                            if ((b.is_basic(x, OP_NOT) && b.equal(b.a.arg(x, 0), y)) ||
+                                (b.is_basic(y, OP_NOT) && b.equal(x, b.a.arg(y, 0))))
+                                conditional(x, b.a.arg(lhs, 1 - i), b.a.arg(rhs, 1 - j));
+                        }
+            }
             auto variable = b.is_basic(n, OP_NOT) ? b.a.arg(n, 0) : n;
             out.push_back({variable});
             return;
@@ -42,8 +74,21 @@ public:
     }
 
     node_id solve(rewrite_builder& b, node_id n, candidate const& c, symbol& rule) override {
+        if (c.condition != node_id{}) {
+            rule = symbol("arena.solve-eqs.ite");
+            return b.mk_basic(OP_ITE, {c.condition, c.then_term, c.else_term});
+        }
         rule = symbol::null;
         return c.term == node_id{} ? b.boolean(!b.is_basic(n, OP_NOT)) : c.term;
+    }
+
+    void term_leaves(rewrite_builder& b, node_id n, candidate const& c, vector<node_id>& out) override {
+        if (c.condition != node_id{}) {
+            out.push_back(c.condition);
+            out.push_back(c.then_term);
+            out.push_back(c.else_term);
+        }
+        else solve_eqs_plugin::term_leaves(b, n, c, out);
     }
 };
 
@@ -151,9 +196,10 @@ public:
 
 }
 
-void register_solve_eqs_plugins(scoped_ptr_vector<solve_eqs_plugin>& plugins) {
-    plugins.push_back(alloc(basic_solve_eqs));
+void register_solve_eqs_plugins(scoped_ptr_vector<solve_eqs_plugin>& plugins, params_ref const& params) {
+    plugins.push_back(alloc(basic_solve_eqs, params));
     plugins.push_back(alloc(bv_solve_eqs));
+    register_theory_solve_eqs_plugins(plugins, params);
 }
 
 }

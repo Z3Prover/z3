@@ -74,7 +74,7 @@ private:
     scoped_ptr<dependent_expr> m_true;
     statistics m_stats;
     unsigned m_steps = 0;
-    bool ground(node_id n) const;
+    bool ground(node_id n, bool binders = false) const;
     bool occurs(node_id variable, node_id term) const;
     bool is_variable(node_id n) const;
     policy get_policy(func_decl* symbol) const;

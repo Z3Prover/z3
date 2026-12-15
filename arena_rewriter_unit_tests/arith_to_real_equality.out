@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= (to_real x) (/ 1.0 2.0))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (to_real x) (/ 1.0 2.0))
+  :precision precise :depth 1)
+)

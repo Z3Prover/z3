@@ -1,0 +1,6 @@
+(declare-const n Int)
+(assert (= (str.indexof "ababa" "ba" 2) n))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

@@ -23,7 +23,7 @@ struct solve_eqs_arena::trial {
 
 solve_eqs_arena::solve_eqs_arena(ast_manager& m, params_ref const& p):
     m_arena(m), b(m_arena, p), m_assertions(m, m_arena), m_rewriter(m_arena, p), m_params(p) {
-    register_solve_eqs_plugins(m_plugins);
+    register_solve_eqs_plugins(m_plugins, p);
 }
 
 solve_eqs_arena::checkpoint solve_eqs_arena::mark() const {
@@ -83,16 +83,26 @@ void solve_eqs_arena::step() {
     ++m_steps;
 }
 
-bool solve_eqs_arena::ground(node_id n) const {
-    vector<node_id> todo{n};
-    node_set seen;
+bool solve_eqs_arena::ground(node_id n, bool binders) const {
+    struct item { node_id n; unsigned depth; };
+    vector<item> todo{{n, 0}};
+    u64_map<bool> seen;
     while (!todo.empty()) {
         if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        auto n = todo.back(); todo.pop_back();
-        if (seen.contains(n)) continue;
-        seen.insert(n);
-        if (m_arena.get_kind(n) != AST_APP) return false;
-        for (auto child : b.args_view(n)) todo.push_back(child);
+        auto [n, depth] = todo.back(); todo.pop_back();
+        uint64_t key = (uint64_t(n.index) << 32) | depth;
+        if (seen.contains(key)) continue;
+        seen.insert(key, true);
+        auto kind = m_arena.get_kind(n);
+        if (kind == AST_VAR) {
+            if (m_arena.get_var_index(n) >= depth) return false;
+            continue;
+        }
+        if (kind == AST_QUANTIFIER) {
+            if (!binders || depth > UINT_MAX - m_arena.num_decls(n)) return false;
+            depth += m_arena.num_decls(n);
+        }
+        for (auto child : b.args_view(n)) todo.push_back({child, depth});
     }
     return true;
 }
@@ -149,7 +159,7 @@ vector<solve_eqs_arena::proposal> solve_eqs_arena::candidates() {
         auto const& v = m_assertions.at(m_assertions.current(i));
         if (v.retained) continue;
         auto n = m_arena.find(v.node);
-        if (!ground(n) || b.is_true(n) || b.is_false(n)) continue;
+        if (!ground(n, true) || b.is_true(n) || b.is_false(n)) continue;
         for (unsigned j = 0; j < m_plugins.size(); ++j) {
             vector<solve_eqs_plugin::candidate> choices;
             m_plugins[j]->get_candidates(b, n, choices);
@@ -521,6 +531,8 @@ void solve_eqs_arena::get_definitions(vector<dependent_expr>& definitions) {
 
 void solve_eqs_arena::get_param_descrs(param_descrs& r) {
     arena_rewriter::get_param_descrs(r);
+    r.insert("ite_solver", CPK_BOOL, "extract conditional definitions", "true");
+    r.insert("theory_solver", CPK_BOOL, "enable arithmetic equation extraction", "true");
     r.insert("arena_max_steps", CPK_UINT, "maximum committed arena rewrite and substitution steps", "10000");
     r.insert("arena_solve_eqs_cost", CPK_BOOL, "choose nontrivial equation orientations by whole-query cost", "true");
     r.insert("arena_solve_eqs_cost_dropped", CPK_BOOL, "price the query after dropping reconstructible definitions", "true");
@@ -544,8 +556,17 @@ void solve_eqs_arena::reduce() {
     m_steps = 0;
     m_stats = {};
     m_rewriter.prepare_plugins();
+    for (auto* plugin : m_plugins) plugin->reset();
+    auto preprocess = [&] {
+        unsigned size = m_assertions.size();
+        for (auto* plugin : m_plugins) plugin->pre_process(b, m_assertions, m_params);
+        return m_assertions.size() != size;
+    };
+    preprocess();
     normalize();
-    while (phase()) {}
+    if (preprocess()) normalize();
+    while (phase())
+        if (preprocess()) normalize();
     drop_definitions();
     check_must();
     m_rewriter.check_state();

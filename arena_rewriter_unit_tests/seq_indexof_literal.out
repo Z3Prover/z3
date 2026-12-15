@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= 3 n)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= n 3)
+  :precision precise :depth 1)
+)

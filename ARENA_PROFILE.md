@@ -26,6 +26,247 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Completed local validation: 2026-12-15, eighth integration
+
+Validated source: `adeb0e12bef4e3f443fa9ebf9ba4bca007e1c61a`.
+Integrated arena2 `a2b4801c4`; arena1 `2bf5fe0d1`, arena3 `8bc9c9787`
+and arena4 `646f1d298` were already merged. Result: **698 ACCEPT,
+443 PARTIAL, 4 unsupported, zero REJECT**. The sole gain over the seventh
+integration is **row 137**, with no losses. All **3179 runtime/harness tests**
+passed with four skips; all **2458 independent compiled controls** passed.
+History round **126** preserves all **125** prior dictionaries exactly.
+All **374 replay/checker source hashes** match committed Git bytes.
+
+The shared root-model/Integer sequence-length semantics changed, so the prior
+closed-input supplementary attestation is invalid. The complete **232-source,
+ten-root supplementary gate was genuinely rerun**, alongside complete
+319-source production, 320-source fixture-theory and 43 private fixture gates.
+Exact current coverage is **53 roots**, with matching independently prepared
+production identities, pinned tools and resource factor 16. This is not a
+comparison between equivalent warm-cache builds: shared semantic invalidation
+explains substantial cold proof work. Separate four-worker pools shared the
+eight-worker ceiling, each with its own physical cache and one writer.
+Overlapping phase durations below must not be summed as elapsed round time.
+
+| Phase | Seconds | Scope and cache interpretation |
+|---|---:|---|
+| Producer/native input identity | 1.71 | Complete 64-source producer closure and genuine 86-hash receipt unchanged |
+| Current CMake guard | 2.10 | Exact producer/protocol hashes; no native rebuild claimed |
+| Producer-builder regressions | 0.40 | All 18 tests passed |
+| Production preparation | 1003.13 | Complete 319-source gate after shared semantic invalidation |
+| Fixture-theory gate | 59.41 | Complete 320-source closure using newly verified dependencies |
+| Private fixture gate | 381.90 | All 43 current immediate fixture roots |
+| Supplementary proof gate | 2467.07 | Genuine current 232-source/ten-root verification, including changed nonproduction clients |
+| Native matrix extraction | 3.42 | Actual checkout-built exporter; all 1145 rows |
+| Full Pulse pipeline | 389.72 | Sequential pipeline partitioned below |
+| Of which: dependency refresh | 41.24 | Stable physical checked-cache snapshot; exact 319-source identity |
+| Of which: replay verification | 177.18 | Static fixtures and generated matrix |
+| Of which: generated matrix | 157.11 | Nested inside 177.18 s, not additional time |
+| Of which: Cherry extraction | 28.12 | Complete replay entry point |
+| Of which: GCC compilation | 132.90 | C11/O1/tail-call/PIC/shared/CHERRY_DEBUG; native Release flags unchanged |
+| Runtime/harness suite | 9.21 | Source-rooted 3179 tests, four skips |
+| Report generation/transfer | 72.20 | Six regenerated artifacts, byte checked; 125 historical records preserved |
+
+This pie partitions only the sequential **389.72 s** Pulse pipeline, not the
+overlapping proof campaigns or the integration's end-to-end duration.
+
+```mermaid
+pie showData
+    title Eighth integration - full Pulse pipeline, 389.72 seconds
+    "Production dependency refresh" : 41.237
+    "Replay verification" : 177.182
+    "Cherry extraction" : 28.119
+    "GCC compilation" : 132.900
+    "Other harness overhead" : 10.284
+```
+
+All seven control libraries were freshly verified, extracted, compiled and
+executed. Their concurrent per-group durations are not additive.
+
+| Control library | Controls | Seconds |
+|---|---:|---:|
+| Main | 1942 | 147.24 |
+| Finite field | 25 | 97.94 |
+| Finite set | 50 | 96.42 |
+| Bit-vector | 191 | 99.43 |
+| Array | 147 | 85.23 |
+| Original PB | 69 | 82.50 |
+| Exhaustive PB | 34 | 84.61 |
+
+**Measured hotspots.** Fresh supplementary declaration profiles report
+`Proof.CheckerTests.focused_arithmetic_rewrite_checked` **247.699 s**,
+`Quantifier.NnfReplayTests.c2_epsilon_certified` **133.376 s**,
+`Array.Soundness.lemma_array_clause` **91.435 s**, and
+`Document.SoundnessTests.nonnegative_integer_products` **85.677 s**.
+Fresh production declarations include `Array.Soundness.lemma_array_clause`
+**104.718 s**, `Bv.Soundness.lemma_bit_equalities` **102.216 s**, and
+`Arith.Real.Product.lemma_equality_check` **73.321 s**.
+These are declaration wall/profile times, not SMT-only times, and declarations
+on different workers overlap. One live NnfReplay process snapshot measured
+**160.2 F* CPU seconds versus 1.0 Z3 CPU second** after 161.2 elapsed seconds:
+that observed phase is F*-side work, not evidence that every hotspot is
+normalization or that SMT is globally negligible.
+
+**Implemented build improvement.** Exact current source/Git identities prove
+the entire producer closure, genuine generated receipt, native C/C++ exporter
+and generated C/headers unchanged. Reuse of the actual seventh-round binaries
+avoids unnecessary regeneration/native compilation, while current CMake/builder
+guards and real native extraction/checker replay still run. No new producer
+proof or native build is claimed. The seventh-round measured search-proof
+isolation remains intact; no new source speedup is claimed in this round.
+
+**Actionable analysis by layer.** At the **build layer**, independent cold
+production and supplementary gates repeat shared proofs (for example array
+soundness); a union dependency-DAG verification followed by immutable physical
+snapshots could remove that duplication while retaining complete roots and
+exact stamp identities. It has not been implemented or timed here. The warm
+dependency refresh still costs **41.24 s**, and GCC **132.90 s**; source/tool/
+checked-digest-aware incremental preparation and bounded compilation sharding
+need matched experiments before adoption. At the **F* source layer**, focus
+matched isolated-goal experiments on the 247.70 s checker test and 133.38 s
+epsilon proof, preserving every assertion and current limits; the successful
+round-seven isolation is a precedent, not proof these candidates improve.
+At the **F* system layer**, profile normalization, repeated typechecking,
+dependency loading and extraction separately; the CPU snapshot justifies
+investigating F*-side work rather than raising SMT limits. Cached declaration
+timings are not substituted for fresh measurements, and no global NBE change,
+weaker contract, admission or fabricated checked file was introduced.
+
+Receipts: `/root/arena-controls-round8`, `/root/arena-supplementary-round8`,
+`/root/arena-replay-round8`, timing sidecars, `fixture-coverage.json`,
+`integration-delta.json` and fresh declaration-hotspot JSON files.
+The seventh integration's completed publication measured publisher **165 s**,
+Pages build **89 s**, deploy **47 s**, exact live hashes verified, and complete
+round elapsed **2250.610 s**. Eighth-round deployment and final elapsed time
+follow this pre-push snapshot and are not predicted here.
+
+## Completed local validation: 2026-12-15, seventh integration
+
+Full-matrix validated source: `8b0f0e987e89498ae0efd6f1b14b9b4dcaf14ca3`.
+Integrated arena1 `2bf5fe0d1` and arena4 `646f1d298`; arena2 `53b488837`
+and arena3 `8bc9c9787` were already merged. The subsequent proof-only
+optimization is committed at `f27efe38aca9494d88fbae37fac747a6597a4893`.
+All **374 replay/checker input hashes** remain identical to the full campaign;
+all optimized producer inputs and the genuine **86-hash** regenerated receipt
+match Git. Every generated C/header byte is unchanged by the optimization.
+
+Result: **697 ACCEPT, 444 PARTIAL, 4 unsupported, zero REJECT**.
+The exact gains over the sixth full integration are sequence rows
+**591, 611, 650-651, 653-654, 657-661** and finite-set rows **1067, 1069-1077**:
+**21 gains, no losses**. All **3147 runtime/harness tests** passed with four
+skips, and all **2426 independent compiled controls** passed. History round
+**124** preserves all **123 preceding dictionaries exactly**.
+
+The full runtime campaign completed at **02:06:33.915 UTC**. The optimization's
+additional validation and report generation followed that measurement rather
+than being silently included in it. Native, proof and compilation pools
+shared an **eight-worker ceiling**; each checked cache had one writer.
+These phase durations overlap and must not be summed as end-to-end wall time.
+
+| Phase | Seconds | Scope and cache interpretation |
+|---|---:|---|
+| Initial producer proof gate | 91.31 | Complete 64-source closure, warm valid dependencies; new producer and tests verified |
+| Initial genuine producer regeneration | 46.35 | Full generator; all 86 source/generated hashes checked, not metadata editing |
+| Native CMake configuration | 1.42 | Genuine producer/protocol hash guards |
+| Native incremental build | 59.73 | Changed producer/adapter/exporter; `shell`, `test-z3`, `libz3`, four workers |
+| Six affected native suites | 30.80 | Public certified expansion, sequence, theory plugins, finite set and arena lifecycle |
+| Producer-builder tests | 0.39 | All 18 tests passed |
+| CLI, help and Python smokes | 1.98 | Fresh executable/library; real native transport self-tests also passed |
+| Private production preparation | 90.36 | Complete 319-source closure in isolated warm cache |
+| Private fixture-theory gate | 50.84 | Complete 320-source closure, including implementations behind interfaces |
+| Private fixture gate | 58.57 | All 43 current immediate replay fixture roots |
+| Legacy closed-input attestation | 2.41 | Genuine prior 232-source/eight-root proofs reused only after exact input equality |
+| Final native matrix extraction | 4.18 | Complete 1145-row input with authentic sequence-element transport |
+| Full Pulse pipeline | 382.91 | Includes the nested phases below and harness overhead |
+| Of which: dependency refresh | 40.87 | Independently prepared 319-source identity after physical 398-file cache snapshot |
+| Of which: replay verification | 186.90 | Fixture dependencies, static roots and generated matrix |
+| Of which: generated matrix verification | 167.47 | Nested within 186.90 s, not additional time |
+| Of which: Cherry extraction | 28.14 | Complete replay entry point |
+| Of which: GCC compilation | 117.48 | C11/O1/tail-call/PIC/shared/CHERRY_DEBUG; native Release flags unchanged |
+| Source-rooted runtime/harness suite | 7.44 | 3147 tests, four skips; no stale CMake-copied tests |
+| Matched baseline normalization probe | 25.22 | Fresh single-module proof of the same 18 search checks |
+| Matched isolated-goal probe | 21.08 | Same dependencies, toolchain, proof limits and sequential measurement |
+| Optimized producer proof follow-up | 53.47 | Complete 64-source closure in separate physical warm-cache copy |
+| Optimized genuine regeneration | 31.20 | All 86 hashes verified; all C/headers byte-identical to the validated producer |
+| Post-optimization CMake guard | 0.93 | Committed proof/test metadata verified; no runtime source changed |
+| Report/visual generation and transfer | 18.72 | Exactly one appended frame; all 123 prior records preserved |
+| Renderer regressions | 0.46 | 13 tests passed; one optional browser test skipped |
+
+This pie partitions only the **single sequential 382.91 s full Pulse pipeline**.
+The 9.52 s remainder is discovery/staging and other harness overhead, not
+unmeasured SMT time. Native work, independent controls, earlier proofs and the
+optimization experiments are outside this partition.
+
+```mermaid
+pie showData
+    title Seventh integration - full Pulse pipeline, 382.91 seconds
+    "Production dependency refresh" : 40.87
+    "Replay verification" : 186.90
+    "Cherry extraction" : 28.14
+    "GCC compilation" : 117.48
+    "Other harness overhead" : 9.52
+```
+
+All seven control libraries were freshly verified, extracted, compiled and
+executed. Their concurrent per-group elapsed durations are not additive:
+
+| Control library | Controls | Seconds |
+|---|---:|---:|
+| Main | 1910 | 107.83 |
+| Finite field | 25 | 78.60 |
+| Finite set | 50 | 81.74 |
+| Bit-vector | 191 | 78.29 |
+| Array | 147 | 58.03 |
+| Original PB | 69 | 56.69 |
+| Exhaustive PB | 34 | 57.26 |
+
+**Implemented source improvement.** Fresh declaration profiling identified
+`Z3.Arena.Seq.RewriterTests.lemma_search` at **42.089 s**. Isolating its three
+normalization assertions into separate proof lemmas preserves all **18**
+offset/boundary/rejection checks and the public aggregate lemma. Matched
+fresh probes improved **25.2246 -> 21.0790 s (16.4%)**, using identical checked
+dependency snapshots and unchanged fuel/ifuel/rlimit. This percentage applies
+to the probe, not the complete build. The optimized source's fresh helper
+declaration times total **15.864 s**, including its 1 ms aggregate; differing
+load/context makes comparison with the earlier 42.089 s profile non-matched.
+The full optimized producer closure and genuine regeneration passed. The
+53.47/31.20 s warm follow-up is additional validation work, not a claimed
+91.31/46.35 s matched speedup. No global NBE change or higher proof limit was used.
+
+**Implemented build improvement.** Recomputed the entire supplementary
+eight-root closure and matched all **232** current source/Git hashes, roots,
+pinned F*/SMT identities and resource factor 16 against successful prior
+proofs. A **2.41 s** attestation avoids repeating the **1630.61 s** gate;
+this is redundant-work elimination, not fresh proof or an end-to-end speedup.
+Exact **51-root coverage** is the union of **43 current private fixtures**
+and those eight unchanged supplementary roots. Production and current private
+fixtures were not skipped. Stable physical cache copies, not hardlinks or
+fabricated stamps, separate concurrent writers. All replay/checker input hashes
+and generated C/headers were re-attested after the proof-only optimization, so
+unaffected native/Pulse runtime campaigns were not unnecessarily repeated.
+
+**Remaining hotspots and ownership.** Generated matrix verification takes
+**167.47/186.90 s** of verification; GCC adds **117.48 s**. At the **build layer**,
+retain exact closed-input reuse, remove avoidable orchestration gaps and avoid
+redundant unaffected targets. The **40.87 s** warm production refresh remains
+overhead; finer-grained stamps must cover transitive implementations and checked
+digests. At the **F* source layer**, isolated normalization goals now have measured
+benefit; investigate bounded matrix/extraction sharding while retaining every
+case and control. At the **F* system layer**, profile repeated initialization,
+dependency loading, normalization and Cherry output size before changing cache
+granularity or adding persistent sessions. Command/declaration wall time is not
+SMT-only time. These remaining opportunities are not implemented speedups.
+
+Receipts: `/root/arena-pilot-round7`, `/root/arena-controls-round7`,
+`/root/arena-replay-round7`, `/root/arena-search-profile-round7`,
+`/root/arena-search-candidate-round7`, command timing sidecars,
+`fixture-coverage.json`, `legacy-reuse.json` and `integration-delta.json`.
+No failed build/proof attempt is included in the successful timings.
+The sixth integration's completed publication is now measured: publisher
+**232 s**, Pages build **91 s**, deploy **47 s**, exact live hashes verified;
+complete integration elapsed **1761.124 s**. Seventh-integration publication
+follows this pre-push snapshot and is not predicted here.
+
 ## Completed local validation: 2026-12-15, sixth integration
 
 Validated source: `54b47f07675cc6cf04a3edc2dfc5993fb2ef8168`.
@@ -1073,3 +1314,108 @@ suites passed; all ten report fixtures passed with `engine=arena`. The final
 coupled integration rerun took 0.03s after updating two expected residual PB
 forms to their new canonical ORs. Build/extraction wall times were not measured.
 Historical real replay timing and byte-provenance receipts remain unchanged.
+
+### PB-2 publication and post-push integration
+
+Producer milestone `e5ca659a4` was published from arena1. Concurrent publishers
+initially canceled downstream Pages before deployment: serializing only the
+Git push was insufficient. Bench fix `a40df3c` retains its existing global
+publisher lock until all three live assets match the selected source bytes,
+and optionally skips unrelated NFV history refresh. All eleven focused
+publication tests pass. Publisher 49421169930, exact-head Pages 49421303758
+and independent committed/live comparisons passed for CoZ3 `db26cb0e9622`.
+
+The required post-push pull of arena `22d4b7b1d` retains 652 ACCEPTs, four
+scoped receipts, all 110 prior unique frames and a local integration snapshot
+(111 frames). Its native canonical PB tags 500-504 and Shannon semantics
+coexist with the retained historical 550-552 bounded protocol, whose proof
+implementation was renamed without other changes. Incoming complete producer
+metadata matches its actual bytes and is retained unchanged.
+
+| Successful integration phase | Seconds | Evidence |
+|---|---:|---|
+| Complete 309-source production preparation | 1196.81 | First pass; successful gate retained through the fixture-only repair |
+| Production verifier subprocess, included above | 1190.47 | Archived successful dependency timing; do not add twice |
+| Four scoped fixtures, including dependency scan | 463.32 | Final successful replay; includes delegated canonical PB controls |
+| Cherry extraction | 107.55 | Final extraction timing sidecar |
+| GCC 15 replay compilation | 30.09 | Final compile timing sidecar |
+| Warmed twenty-row native-DAG replay | 0.0155-0.0898ms/row | Fresh arena extraction and runtime; all 98 controls pass |
+
+```mermaid
+pie showData
+    title Local PB-2 integration - selected non-overlapping phases (seconds)
+    "Production preparation" : 1196.81
+    "Four scoped fixtures" : 463.32
+    "Cherry extraction" : 107.55
+    "Replay C compilation" : 30.09
+```
+
+The first fixture attempt failed strict warning 241 because the combined PB
+fixture imported `ArenaPbTests` outside the selected fixture roots. Adding that
+root and a regression test repaired the dependency closure; the 309-source
+success stamp was reused, not bypassed or re-created by hand. Preserve the
+failed fixture receipt alongside the successful replay. The 1196.81s above
+is the retained verified gate, not another charge for the cache-hit retry.
+All 427 final recorded inputs match staged Git and worktree bytes. Three
+affected native suites, 72 lightweight harness tests and the added focused
+fixture-selection regression pass. The complete-matrix runtime suite was
+not run. The twenty refreshed PB ACCEPTs were already present in incoming
+evidence: this integration claims no new acceptance conversions.
+
+## 2026-12-14: arena1 FS-3 acceptance
+
+Validated base: `125433d58`; round `fs-fs3-10` (replay timestamps are UTC).
+Rows 1067 and 1069-1077 are ten genuine PARTIAL-to-ACCEPT 0 conversions.
+The complete finite-set preservation selection passes all 34 native fixtures,
+all 34 actual native-DAG replays and all 48 controls. Nine focused harness
+tests pass. No unrelated native suites, bindings or full-matrix replay ran.
+The retained mixed snapshot is **662 ACCEPT / 479 PARTIAL / 4 unsupported**,
+with five scoped receipts and 112 historical frames.
+
+| Successful measured phase | Seconds | Evidence |
+|---|---:|---|
+| Incremental native exporter build, eight workers | 36.20 | `arena-accept-fs3\native-build.log.timing.json` |
+| Complete 18-source equality semantic closure, four workers | 4.34 | Final diagnostic, separate from production preparation |
+| Complete 311-source production preparation | 31.80 | Warm private cache; verifier subprocess 29.91s is included |
+| Three scoped Pulse fixtures, including dependency scan | 315.72 | Scan 85.01s; replay/control/native-case fixture roots are dependent |
+| Cherry extraction | 83.06 | Successful extraction timing sidecar |
+| GCC 15 replay compilation | 29.81 | Successful compile timing sidecar |
+| Warmed ten-gain native-DAG replay | 0.0389-0.1203ms/row | Median of five warmed calls; all 48 controls pass |
+
+```mermaid
+pie showData
+    title FS-3 replay - non-overlapping successful phases (seconds)
+    "Production preparation" : 31.80
+    "Three scoped fixtures" : 315.72
+    "Cherry extraction" : 83.06
+    "Replay C compilation" : 29.81
+```
+
+The new proof is not the build hotspot: ground normalization is 307ms,
+the finite-maximum law 116ms, its syntax bridge 51ms, dispatch 586ms and
+the final wrapper 54ms. Small extensionality, environment-independence,
+Boolean-list and extrema lemmas avoid broad unfolding; global fuel and SMT
+limits were not increased. Remaining time is dominated by dependency scanning
+and roughly 75s per Pulse fixture invocation, plus extraction. Investigate
+Pulse startup/source resolution before changing these fast semantic proofs.
+Development diagnostics and the two-root Pulse preflight are archived
+separately, not hidden inside or added to the successful phase table.
+
+The native exporter now carries actual bounded datatype constructor/accessor
+metadata for the boxed filter case. Canonicalization checks the native family
+before interpreting tags 600-604, which overlap finite-set range/filter tags.
+The extrema proof constructs a maximum from the finite set's membership list;
+it does not assume a filter rewrite or sample integer valuations.
+
+The original 34-row receipt, generated sources, library and archived native
+executable remain unchanged in `build\arena-accept-fs3-replay`.
+`build\arena-accept-fs3-gains` links a ten-row subset to that exact receipt;
+the attested library was independently invoked again for all 34 rows and
+48 controls before selection. This avoids recompiling identical proofs just
+to exclude 24 preservation rows from the gain count. Producer artifacts
+and all unselected report rows remain unchanged.
+
+The scoped update wrote its report/receipts before WSL rendering encountered
+missing Pillow. Only the dashboard renderer was retried with the existing
+Windows Python, successfully producing all 112 frames; no dependency was
+installed and neither proof gate nor the scoped update was repeated.

@@ -3,9 +3,50 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/arith_rewriter.h"
+#include "math/polynomial/algebraic_numbers.h"
+#include "params/arith_rewriter_params.hpp"
 #include <algorithm>
 
 namespace arena {
+
+bool arith_rewriter::algebraic(node_id n, node_id& result) {
+    arith_rewriter_params p(*m_params);
+    if (!p.algebraic_number_evaluator()) return false;
+    auto kind = b.a.get_decl(n)->get_decl_kind();
+    if (kind != OP_ADD && kind != OP_MUL && kind != OP_SUB && kind != OP_UMINUS && kind != OP_DIV)
+        return false;
+    auto args = b.args_view(n);
+    bool irrational = false;
+    for (auto arg : args) irrational |= b.is_arith(arg, OP_IRRATIONAL_ALGEBRAIC_NUM);
+    if (!irrational) return false;
+    auto& am = b.arith.am();
+    scoped_anum value(am), accumulator(am);
+    for (unsigned i = 0; i < args.size(); ++i) {
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto arg = args[i];
+        rational r;
+        if (b.numeral(arg, r)) am.set(value, r.to_mpq());
+        else if (b.is_arith(arg, OP_IRRATIONAL_ALGEBRAIC_NUM)) {
+            expr_ref literal(b.m.mk_const(b.a.get_decl(arg)), b.m);
+            auto const& number = b.arith.to_irrational_algebraic_numeral(literal);
+            if (am.degree(number) > p.max_degree()) return false;
+            am.set(value, number);
+        }
+        else return false;
+        if (!i) am.set(accumulator, value);
+        else if (kind == OP_ADD) am.add(accumulator, value, accumulator);
+        else if (kind == OP_MUL) am.mul(accumulator, value, accumulator);
+        else if (kind == OP_SUB) am.sub(accumulator, value, accumulator);
+        else {
+            if (am.is_zero(value)) return false;
+            am.div(accumulator, value, accumulator);
+        }
+    }
+    if (kind == OP_UMINUS) am.neg(accumulator);
+    app_ref literal(b.arith.mk_numeral(am, accumulator, false), b.m);
+    result = b.mk_app(literal->get_decl(), {});
+    return true;
+}
 
 void arith_rewriter::collect(node_id n, rational const& coefficient, vector<monomial>& terms) {
     struct item { node_id n; rational coefficient; };
@@ -848,6 +889,7 @@ br_status arith_rewriter::transcendental(decl_kind kind, node_id arg, node_id& r
 
 br_status arith_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.arith.get_family_id()) return BR_FAILED;
+    if (algebraic(n, result)) return BR_DONE;
     auto args = b.args_view(n);
     auto kind = b.a.get_decl(n)->get_decl_kind();
     sort* s = b.a.get_sort(n);

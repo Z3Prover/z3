@@ -567,6 +567,48 @@ goes only to arena4 and is followed immediately by the required arena merge;
 no arena-only Pages dispatch or arena4 deployment is claimed. The known
 checker-scope priority-batch failure remains separate.
 
+### Post-Seq-17 integration receipt
+
+The required post-push pull integrates arena `0e65dab3e` into published Seq-17
+`75b15dce0`. Complete combined-source replay passes **712 ACCEPT / 429 PARTIAL /
+4 unsupported**, retaining **160/418** sequence ACCEPTs, **89 producer schemas**
+and **44 full / 25 partial** sequence producer rows. Both-parent audits find
+no lost ACCEPTs or increased pending counts. The thirteen inherited
+non-sequence gains are not another owned sequence milestone.
+
+The complete **68-source producer closure**, default-budget regeneration and
+**208-source changed model/checker-test closure** pass. All **90 producer**,
+**56 replay** and **325 dependency** hashes match raw files and staged blobs;
+all 20 generated C/header outputs retain their tested identities.
+Full native extraction passes **1,141 cases**, with four unsupported inputs.
+Seven native suites and **96 public-tactic golden fixtures** pass; the latter
+retain 36 documented default-pair textual differences, not universal legacy
+normal-form parity. Two affected native suites pass again after the literal
+subtraction repair.
+
+Integration validation caught two coupled issues, neither hidden by changing
+pending baselines. Pinning r0342 explicitly to the arena engine prevents the
+retired, incorrect NOT-of-n-ary-XOR tick from routing its corrected XOR fixture
+through the legacy normal form; the frozen historical row label is retained.
+Literal floating-point subtraction again uses the existing direct evaluator
+before symbolic expansion, preserving r1001's one pending leaf instead of
+three. Finite and infinity subtraction regressions pass for all five rounding
+modes with proofs enabled and disabled; symbolic expansion is retained.
+
+Strict checking covers **325 production sources**, **46 fixtures** and
+**2,007 compiled controls**. All **3,232 artifact/runtime tests** pass with four
+optional skips. Recorded production/fixture verification takes
+**389.90/238.77 seconds**, not a controlled cold-build comparison; preceding
+failed validation attempts are not included in these successful-phase times.
+The matching integration frame preserves **129 frozen parent histories** and
+external columns, extending SVG/GIF/HTML to 130 frames. All **73 final
+reporting/provenance checks** pass, with four optional skips; SVG/XML,
+GIF frame count, actual HTML JavaScript syntax and pinned SMT/Python/help
+smokes pass. Keep this merge local
+until the next qualifying sequence milestone; no push to `arena`, arena-only
+Pages dispatch or arena4 deployment is claimed. The known checker-scope
+priority-batch failure remains separate, not rerun or claimed passing.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |

@@ -433,6 +433,23 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     bool nx = b.bv_numeral(lhs, x), ny = b.bv_numeral(rhs, y);
     if (nx && ny) { result = b.boolean(x == y); return BR_DONE; }
     if (nx) { std::swap(lhs, rhs); std::swap(nx, ny); std::swap(x, y); }
+    if (ny && b.is_bv(lhs, OP_BMUL)) {
+        rational coefficient(1), value, inverse;
+        node_id term;
+        bool supported = true;
+        for (auto factor : b.args_view(lhs)) {
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (b.bv_numeral(factor, value))
+                coefficient = mod(coefficient * value, rational::power_of_two(w));
+            else if (term == node_id{}) term = factor;
+            else { supported = false; break; }
+        }
+        if (supported && term != node_id{} && coefficient.is_odd() && coefficient.mult_inverse(w, inverse)) {
+            auto value = b.bv_number(mod(inverse * y, rational::power_of_two(w)), w);
+            result = b.mk_basic(OP_EQ, {term, value});
+            return BR_REWRITE_FULL;
+        }
+    }
     if (ny && b.is_bv(lhs, OP_CONCAT)) {
         bool constants = false;
         rational value;
@@ -609,8 +626,12 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
     case OP_BADD: case OP_BSUB: case OP_BMUL: case OP_BNEG: result = polynomial(kind, args, width(n)); break;
     case OP_BAND: case OP_BOR: case OP_BXOR: result = bitwise(kind, args, width(n)); break;
     case OP_BNAND: case OP_BNOR: case OP_BXNOR: {
+        if (args.empty()) return BR_FAILED;
         auto value = bitwise(kind == OP_BNAND ? OP_BAND : kind == OP_BNOR ? OP_BOR : OP_BXOR, args, width(n));
-        result = b.mk_bv(OP_BNOT, {value}); break;
+        // Binary XNOR folds introduce one complement per additional operand.
+        result = kind == OP_BXNOR && args.size() > 1 && args.size() % 2 == 1 ?
+            value : b.mk_bv(OP_BNOT, {value});
+        break;
     }
     case OP_BNOT:
         if (b.bv_numeral(args[0], x)) result = b.bv_number(bitwise_not(width(n), x), width(n));
