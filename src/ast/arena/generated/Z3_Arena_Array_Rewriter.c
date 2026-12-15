@@ -111,11 +111,11 @@ static bool Z3_Arena_Array_Rewriter_deep_store(Z3_Arena_Array_Rewriter_request p
 }
 
 static bool Z3_Arena_Array_Rewriter_boolean_map(Z3_Arena_Array_Rewriter_node n, uint32_t arity, uint32_t op) {
-  return ((((((((Z3_Arena_Array_Rewriter_single_indexed(n) && (n.range_kind == 0)) && (n.op == 4)) && (n.parameters == 1)) && (n.arity == arity)) && (n.function_arity == arity)) && (n.function_op == op)) && (n.function_domain == n.range)) && (n.function_range == n.range));
+  return ((((((((Z3_Arena_Array_Rewriter_indexed(n) && (n.range_kind == 0)) && (n.op == 4)) && (n.parameters == 1)) && (n.arity == arity)) && (n.function_arity == arity)) && (n.function_op == op)) && (n.function_domain == n.range)) && (n.function_range == n.range));
 }
 
 static bool Z3_Arena_Array_Rewriter_boolean_inputs(Z3_Arena_Array_Rewriter_request p) {
-  return ((((((Z3_Arena_Array_Rewriter_single_indexed(p.a) && (p.a.range_kind == 0)) && Z3_Arena_Array_Rewriter_same_array(p.a, p.i)) && Z3_Arena_Array_Rewriter_valid(p.source)) && (p.source.arity == 2)) && (p.source.arg0 == p.a.id)) && (p.source.arg1 == p.i.id));
+  return ((((((Z3_Arena_Array_Rewriter_indexed(p.a) && (p.a.range_kind == 0)) && Z3_Arena_Array_Rewriter_same_array(p.a, p.i)) && Z3_Arena_Array_Rewriter_valid(p.source)) && (p.source.arity == 2)) && (p.source.arg0 == p.a.id)) && (p.source.arg1 == p.i.id));
 }
 
 static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p, uint32_t rule) {

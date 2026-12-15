@@ -404,6 +404,50 @@ let lemma_carrier_bad_kind () : Lemma True =
 let lemma_carrier_bad_function () : Lemma True =
   assert_norm (classify carrier_bad_function = 0ul)
 let lemma_carrier_two_indices () : Lemma True =
-  assert_norm (classify carrier_two_indices = 0ul)
+  assert_norm (classify carrier_two_indices = 17ul)
 let lemma_carrier_store_equality () : Lemma True =
   assert_norm (classify carrier_store_equality = 0ul)
+
+let paired_absorption = lift carrier_absorption
+let paired_absorption_right = lift carrier_absorption_right
+let paired_contradiction = lift carrier_contradiction
+let paired_nested = lift carrier_nested
+let paired_nested_right = lift carrier_nested_right
+let paired_union = lift carrier_union
+let paired_difference = lift carrier_difference
+let paired_subset = lift carrier_subset
+let lemma_paired_maps () : Lemma True =
+  assert_norm (classify paired_absorption = 18ul);
+  assert_norm (classify paired_absorption_right = 18ul);
+  assert_norm (classify paired_contradiction = 19ul)
+let lemma_paired_nested () : Lemma True =
+  assert_norm (classify paired_nested = 20ul);
+  assert_norm (classify paired_nested_right = 20ul)
+let lemma_paired_sets () : Lemma True =
+  assert_norm (classify paired_union = 21ul);
+  assert_norm (classify paired_difference = 22ul);
+  assert_norm (classify paired_subset = 23ul)
+let paired_bad_domain = {
+  paired_absorption with other1 = { paired_absorption.other1 with domain2 = 999ul };
+}
+let paired_bad_kind = {
+  carrier_two_indices with source = { carrier_two_indices.source with domain2_kind = 2ul };
+    a = { carrier_two_indices.a with domain2_kind = 2ul };
+    base = { carrier_two_indices.base with domain2_kind = 2ul };
+}
+let paired_bad_operator = {
+  carrier_two_indices with a = { carrier_two_indices.a with function_op = 0ul };
+}
+let paired_three_indices = {
+  carrier_two_indices with source = { carrier_two_indices.source with dims = 3ul };
+    a = { carrier_two_indices.a with dims = 3ul };
+    base = { carrier_two_indices.base with dims = 3ul };
+}
+let lemma_paired_bad_domain () : Lemma True =
+  assert_norm (classify paired_bad_domain = 0ul)
+let lemma_paired_bad_kind () : Lemma True =
+  assert_norm (classify paired_bad_kind = 0ul)
+let lemma_paired_bad_operator () : Lemma True =
+  assert_norm (classify paired_bad_operator = 0ul)
+let lemma_paired_three_indices () : Lemma True =
+  assert_norm (classify paired_three_indices = 0ul)

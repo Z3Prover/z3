@@ -241,7 +241,44 @@ void tst_arena_certified_array() {
                 sort_ref carrier_multi(arrays.mk_array_sort(opaque, opaque, m.mk_bool_sort()), m);
                 expr_ref carrier_multi_a(m.mk_const("carrier_multi", carrier_multi), m);
                 expr_ref carrier_multi_not(map_bool(OP_NOT, {carrier_multi_a}));
-                check(map_bool(OP_NOT, {carrier_multi_not}), nullptr);
+                check(map_bool(OP_NOT, {carrier_multi_not}), carrier_multi_a);
+                sort_ref boolean_pair(arrays.mk_array_sort(opaque, m.mk_bool_sort(), m.mk_bool_sort()), m);
+                sort_ref mixed_pair(arrays.mk_array_sort(arith.mk_int(), opaque, m.mk_bool_sort()), m);
+                for (auto* paired_sort : {carrier_multi.get(), boolean_pair.get(), mixed_pair.get()}) {
+                    sort_ref paired(paired_sort, m);
+                    expr_ref pa(m.mk_const("paired_a", paired), m);
+                    expr_ref pb(m.mk_const("paired_b", paired), m);
+                    expr_ref pnot_a(map_bool(OP_NOT, {pa}));
+                    expr_ref pnot_b(map_bool(OP_NOT, {pb}));
+                    expr_ref pboth(map_bool(OP_AND, {pa, pb}));
+                    expr_ref preversed(map_bool(OP_AND, {pb, pa}));
+                    expr_ref pneither(map_bool(OP_NOT, {pboth}));
+                    expr_ref pneither_reversed(map_bool(OP_NOT, {preversed}));
+                    expr_ref presidual(map_bool(OP_AND, {pa, pnot_b}));
+                    expr_ref pempty(arrays.mk_const_array(paired, m.mk_false()), m);
+                    check(map_bool(OP_NOT, {pnot_a}), pa);
+                    check(map_bool(OP_AND, {pa, pboth}), pboth);
+                    check(map_bool(OP_AND, {pa, preversed}), preversed);
+                    check(map_bool(OP_AND, {pa, pnot_a}), pempty);
+                    check(map_bool(OP_AND, {pa, pneither}), presidual);
+                    check(map_bool(OP_AND, {pa, pneither_reversed}), presidual);
+                    expr* operands[] = {pa, pb};
+                    expr_ref pjoined(map_bool(OP_OR, {pa, pb}));
+                    check(m.mk_app(arrays.get_family_id(), OP_SET_UNION, 2, operands), pjoined);
+                    check(m.mk_app(arrays.get_family_id(), OP_SET_DIFFERENCE, 2, operands), presidual);
+                    expr_ref psubset(m.mk_eq(pboth, pa), m);
+                    check(m.mk_app(arrays.get_family_id(), OP_SET_SUBSET, 2, operands), psubset);
+                    check(map_bool(OP_AND, {pa, pnot_b}), nullptr);
+                    check(map_bool(OP_OR, {pa, pb}), nullptr);
+                    expr* fake_operands[] = {pa};
+                    expr_ref pfake(arrays.mk_map(fake_not, 1, fake_operands), m);
+                    check(map_bool(OP_NOT, {pfake}), nullptr);
+                }
+                sort* three_domains[] = {opaque, opaque, opaque};
+                sort_ref triple(arrays.mk_array_sort(3, three_domains, m.mk_bool_sort()), m);
+                expr_ref triple_a(m.mk_const("triple_a", triple), m);
+                expr_ref triple_not(map_bool(OP_NOT, {triple_a}));
+                check(map_bool(OP_NOT, {triple_not}), nullptr);
             }
             check(arrays.mk_select(base, index), nullptr);
             check(store(base, index, x), nullptr);

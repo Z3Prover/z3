@@ -79,11 +79,11 @@ let equality (p:request) =
   p.source.arity = 2ul && p.source.parameters = 0ul &&
   same_array p.a p.i && p.source.arg0 = p.a.id && p.source.arg1 = p.i.id
 let boolean_map (n:node) (arity op:U.t) =
-  single_indexed n && n.range_kind = 0ul && n.op = 4ul && n.parameters = 1ul &&
+  indexed n && n.range_kind = 0ul && n.op = 4ul && n.parameters = 1ul &&
   n.arity = arity && n.function_arity = arity && n.function_op = op &&
   n.function_domain = n.range && n.function_range = n.range
 let boolean_inputs (p:request) =
-  single_indexed p.a && p.a.range_kind = 0ul && same_array p.a p.i &&
+  indexed p.a && p.a.range_kind = 0ul && same_array p.a p.i &&
   valid p.source && p.source.arity = 2ul &&
   p.source.arg0 = p.a.id && p.source.arg1 = p.i.id
 let deep_store (p:request) =

@@ -9,6 +9,39 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Two-coordinate Boolean Array producer milestone
+
+Locally verified on `arena1`, baseline **1237ac9dc**. Ten genuine frozen-
+binary certified declines become PASS across seven existing report rows
+**566-569, 571-573**. Rows 567/569 include both nested operand orders;
+566 also includes an Int/opaque mixed-index tuple. Seven previously failing
+public normalizations now PASS. All sixty legacy raw artifact files and
+all three previously passing public artifact sets remain byte-identical.
+
+Broaden only the two Boolean eligibility guards to the existing one/two-
+coordinate index predicate. Reuse unchanged generic pointwise proofs and
+the native adapter; retain both domain links, canonical operator checks,
+three-coordinate fallback, unsupported maps, store-equality restrictions
+and unary as-array reads. Complete three-source Array proof verification
+takes **51.68s**, genuine generation **86.042s**, four-worker incremental
+native build **32.899s**. Both affected native suites and all 28 generator
+regressions pass; the Array suite has 222 direct/public checks and 78 refusal
+controls over both proof modes.
+
+The genuine 142-identity receipt changes only three identities and retains
+its exact original 134-identity parent. All 410 production source/checked/
+tool/resource identities authenticate in **3.220s**, without proof or
+checker rebuilding. Preserve all 1,145 measured dictionaries, fourteen
+scoped receipts and 212 exact historical frames; append producer-only
+frame **213**. Counts remain **893 ACCEPT / 248 PARTIAL / 4 unsupported**:
+zero new matrix marks or ACCEPTs. Evidence:
+`build/arena-producer-array-two-boolean`.
+
+Publication and the mandatory actual `origin arena` pull are pending.
+Only after exact downstream source/Pages/asset verification and that pull,
+advance the existing two-minute idle schedule to **accept**. Push only
+`origin/arena1`; retain the aggregate eight-worker ceiling.
+
 ### Regex language emptiness and singleton-reversal acceptance
 
 Published **fdf88811f** on `arena1`, baseline **03f02a371**. Ten unchanged actual

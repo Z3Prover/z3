@@ -154,6 +154,31 @@ adds the public binder fixture. The three selected native suites and six
 paired factor snapshots passed. This does not claim new generated producer,
 Pulse or external-checker coverage for the factor plugin.
 
+## Arena1 two-coordinate Boolean Array producers: 2026-12-15
+
+Ten genuine frozen-binary certified declines become PASS across seven
+existing rows **566-569, 571-573**, including both nested operand orders
+for 567/569 and an additional mixed-index tuple for 566. Seven public
+normalization mismatches become PASS. All sixty legacy raw artifact files
+and three previously passing public artifact sets remain byte-identical.
+
+The two Boolean eligibility guards now use the existing one/two-coordinate
+index predicate, reusing unchanged pointwise proofs and the native adapter.
+Both domain links and canonical operator checks remain mandatory.
+Three-coordinate signatures, unsupported maps and fake operators decline;
+store equality and unary as-array restrictions are unchanged.
+Complete three-source proof verification/genuine generation, both affected
+native suites and all 28 generator regressions pass. The Array suite covers
+222 direct/public checks and 78 refusal controls in both proof modes.
+Only three genuine producer identities change; the original 134-identity
+retention parent remains exact.
+
+This is **zero new matrix marks and zero new ACCEPTs**, not ten new replay
+conversions. Preserve all 1,145 measured dictionaries, fourteen scoped
+receipts, 410 production proof inputs and 212 historical frames; append
+producer-only frame **213**. Counts stay **893 / 248 / 4**.
+Baseline `1237ac9dc`; evidence `build/arena-producer-array-two-boolean`.
+
 ## Arena1 opaque-carrier Boolean Array producers: 2026-12-15
 
 Ten genuine frozen-binary certified declines become PASS across eight rows
@@ -3212,6 +3237,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arena1-retained-ground-regex-c2af5dc29 | 254 | 0 | 0 | 5 | 883 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-opaque-boolean-producers | 254 | 0 | 0 | 5 | 883 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | regex-language-emptiness-reversal | 254 | 0 | 0 | 5 | 893 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-two-coordinate-boolean-producers | 254 | 0 | 0 | 5 | 893 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3431,8 +3457,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | arena1-retained-ground-regex-c2af5dc29 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-opaque-boolean-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | regex-language-emptiness-reversal | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-two-coordinate-boolean-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten unchanged actual native regex DAGs move PARTIAL to ACCEPT0 through proved language emptiness and singleton reversal; row 984 discharges two leaves. Forty-eight new and 380 retained compiled controls pass with the complete 410-source production gate and twelve explicit fixture roots. Small constructor/sort/primitive-value lemmas and canonical bounded semantic reverse keep proof limits unchanged. Native binary and the entire genuine 142-identity producer receipt stay byte-identical. All sixty fresh raw artifact files match the frozen baseline; canonical historical LF hashes also match. Preserve 1135 unselected dictionaries, thirteen receipts and all 211 frames.
+**Latest round:** Ten genuine frozen-binary certified decline-to-PASS signatures over seven real rows 566-569,571-573: nested orders for 567/569 and an additional mixed-index 566. Seven exact public mismatches become PASS; sixty legacy raw files and all three previously passing public artifact sets stay byte-identical. Broaden only two Boolean eligibility guards to the existing one/two-coordinate index predicate; reuse unchanged generic pointwise proofs and native adapter. Preserve same-array domain/operator guards, three-coordinate fallback, unsupported maps, store equality and unary as-array restrictions. Complete three-source Array proof/genuine generation, two native suites, 222 direct/public checks, 78 refusal controls and 28 generator regressions pass. Whole 142-identity receipt changes only three identities and retains its exact original 134-identity parent. Zero new matrix marks/ACCEPTs; all 1145 dictionaries, fourteen scoped receipts, 410 production inputs and 212 historical frames remain exact. Native binary SHA256 47bf936fa8b8bfdee32111491dea3032bdcabe23a107b5a882b358a7f97495b7.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -4699,7 +4726,7 @@ fallback controls, including proof-enabled execution and rollback. Replay and
 external-checker cells below remain historical, including older legacy-path
 measurements for the five newly supported arena subsets.
 
-**A-5 certified producer (current extension):** Unary as-array reads and
+**A-5 certified producer (one-coordinate extension):** Unary as-array reads and
 one-coordinate Boolean double complement, both binary AND absorption orders,
 contradiction, both complemented-nested-AND orders, binary union, difference
 and subset also support opaque index carriers. This broadens eight existing
@@ -4709,6 +4736,16 @@ store equality and multidimensional Boolean refusal remain.
 The native suite passes 166 direct/public checks and 60 refusal controls
 across both proof modes; proof checking, no-AST-allocation and rollback
 assertions remain active.
+
+**A-6 certified producer (current extension):** Boolean map/set rules now
+also support two coordinates over Bool, Int or opaque carriers, including
+mixed tuples. Ten frozen certified declines across the same seven Boolean
+rows become PASS; seven public mismatches become PASS. Generic pointwise
+proofs and the native adapter are unchanged. Both domain links, canonical
+operator checks and three-coordinate refusal remain. The native suite
+passes 222 direct/public checks and 78 refusal controls in both proof modes.
+This supersedes A-5's multidimensional Boolean restriction, not its retained
+store-equality/as-array guards or any historical replay measurement.
 
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 

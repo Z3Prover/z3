@@ -269,6 +269,19 @@ artifacts, and separately retain already-passing public artifacts.
 Run generator regressions after generation, not concurrently: they consume
 the current provenance and correctly reject pending unselected source edits.
 
+A-6 broadens Boolean maps/union/difference/subset to the existing one/two-
+coordinate `indexed` predicate, superseding A-5's multidimensional Boolean
+refusal. Reuse unchanged generic pointwise proofs and the native adapter;
+keep all same-array/domain/operator guards, three-coordinate fallback,
+Bool/Int store equality and unary as-array restrictions. Its ten frozen
+declines cover seven existing rows, including two nested operand orders and
+one additional mixed-index signature, not ten new rows or replay ACCEPTs.
+The native suite exercises opaque/opaque, opaque/Bool and Int/opaque tuples
+in both proof modes. Root newly constructed sorts before further AST
+allocation; do not put multiple allocating sort constructors in a range's
+initializer list. Authenticate unchanged production proofs without rebuilding
+the compiled checker for a producer-only change.
+
 For a metadata/history-only merge, first establish that every published proof,
 native, runtime and harness input is unchanged, including proof-root definitions.
 Then validate the existing successful stamp's complete source/checked digests,

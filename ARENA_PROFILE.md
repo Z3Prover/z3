@@ -5,6 +5,53 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 two-coordinate Boolean Array producers: 2026-12-15
+
+Baseline **1237ac9dc**, evidence `build/arena-producer-array-two-boolean`.
+Ten genuine frozen-binary certified declines now PASS across seven existing
+rows **566-569, 571-573**; 567/569 include both nested orders and 566
+adds an Int/opaque tuple. Seven actual public mismatches become PASS.
+All sixty legacy raw artifact files and three previously passing public
+artifact sets remain byte-identical. No new matrix marks or ACCEPTs:
+**893 / 248 / 4** stays unchanged. Preserve all 1,145 dictionaries,
+fourteen scoped receipts and 212 frames; append producer-only frame **213**.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Frozen-binary baseline, ten signatures/three engines | 4.073 |
+| Genuine Array-only verification and generation, four workers | 86.042 |
+| Complete three-source proof closure, included above | 51.680 |
+| Incremental native test-z3 build, four workers | 32.899 |
+| Two affected native suites, two workers | 0.504 |
+| Twenty-eight generator regressions, after generation | 1.892 |
+| Exact three-engine before/after comparison | 3.686 |
+| Unchanged 410-source/checked/tool/resource identity authentication | 3.220 |
+| Single 213-frame GIF/SVG/HTML render | 40.847 |
+
+```mermaid
+pie title A6 genuine generator wall seconds
+    "Complete three-source proof closure" : 51.680
+    "Mirror, discovery, extraction and provenance remainder" : 34.362
+```
+
+These are phase walls, not an end-to-end sum or cold whole-build benchmark.
+Native build and generator regressions/cache authentication overlap; do not
+sum them. The native interval includes 8.3s of CMake regeneration after the
+Git source identity changed and the resulting version-dependent objects.
+This is not a full native build. No full matrix, unrelated tests, language
+bindings, producer ABI changes or checker recompilation run.
+
+Broaden two existing eligibility guards, reusing unchanged generic pointwise
+semantic proofs and the unchanged native adapter at the original limits.
+The complete 51.68s Array proof gate is smaller than the preceding 56.33s
+gate, not an independently controlled performance benchmark. Both native
+suites pass; Array exercises 222 direct/public checks and 78 refusals in
+both proof modes, including three-coordinate and malformed-operator fallback.
+Only three of the genuine 142 producer identities change; its original
+134-identity provenance parent remains byte-exact. The unchanged complete
+410-source production stamp is authenticated without staging/discovery or
+reverification. No failed validation or retried proof phase occurred.
+
 ## Arena1 regex language acceptance: 2026-12-15
 
 Baseline **03f02a371**, evidence `build/arena-accept-regex-empty`.
