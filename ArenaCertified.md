@@ -1,3 +1,60 @@
+## Arena1 retained structural/Array integration: 2026-12-15 (ae5574421)
+
+The ten structural-regex ACCEPT0s are published at `64a3d2272`.
+Bench `49587498038`, CoZ3 `590b299b4953` and Pages `49587600010`
+succeeded, with independent exact committed/live GIF, SVG and HTML checks.
+The mandatory actual pull obtained `ae5574421`. It adds no ACCEPT gains
+and no native, producer or proof implementation changes to the published tree.
+
+Retain all 1,145 exact local measured dictionaries and twelve scoped receipts.
+The incoming full campaign remains original evidence in its Git parent and
+historical record; do not overwrite local measurements or recount its results.
+All 203 distinct parent frames stay exact; append union frame 204.
+Counts remain **873 ACCEPT / 268 PARTIAL / 4 unsupported**.
+Keep the incoming genuine full producer receipt intact: all 142 identities
+match both parents and the actual merged source/output bytes. No regeneration
+or metadata hash union is needed.
+
+The successfully published 406-source proof gate, ten native ACCEPT0 DAGs,
+332 controls and 28 harness regressions are retained validation, not rerun
+claims. Exact source/tool/output identity validation covers this metadata-
+and-history-only cone; no native rebuild, repeated proof or unrelated
+test campaign is needed. Keep this integration local until the next milestone.
+
+## Twenty-fifth full four-branch integration: 2026-12-15
+
+Validated native/replay source: `cf9b837b8d3da9eb8ebae78f1e14a23dc738b5f0`.
+Original producer/checker/private/supplementary proof source: `4e3803b5aa1aa748c98db5a98f012bed417f15bd`.
+Only genuine full-regeneration Protocol metadata bridges those sources.
+Fixed tips: arena1 `3e2ef80d02ba525fbb6e6262cce55f08784e0563`,
+arena2 `b784d592c16d25981df20b67fe4197331b839b55`,
+arena3 `96ad52f88f8f88c5ae3ffc76ec770d827403905f`,
+arena4 `e36f3678ad9d327d0865f951956b7a08a5d7990b`.
+
+Full actual native-DAG/Pulse matrix: **863 ACCEPT /278 PARTIAL /4 unsupported /0 REJECT**,
+**no gains and no losses**. All **4090 tests/four skips** and **3343 freshly
+compiled independent controls** pass;2792 main IDs unique. Forced engine=arena
+FP42 preserves31 ACCEPT/11 PARTIAL and all42 actual DAG hashes exactly.
+Frame **201** preserves all **200** merged historical records.
+
+Ten new bounded two-index Array producer signatures are producer evidence,
+not extra replay ACCEPTs. Both Bool/Int coordinate links, actual last store
+value, private-store/expansion/sort policy guards remain; three-dimensional
+and unsupported index carriers decline. Structural store order follows
+declaration IDs, not assumed numeric literal order. The existing
+fuel3/ifuel1/SMT50 contracts and primitive faithful-model assumptions remain.
+Full113-source producer proof and genuine regeneration audit142 hashes;
+all26 C/header artifacts match merged source bytes. Current404-source
+production,67-source arithmetic,61 private roots/406 implementation sources,
+and247-source/eleven-root supplementary proof pass. All948 tracked F* Git
+bytes,72 roots/477 replay-checker hashes,tools/resources/checked digests and
+current binaries are attested. Native Release build,13 suites,28 builder
+tests,53 fresh scope tests (nine PowerShell skips,six real-F* dependency
+checks),134 fixtures and CLI/SMT/Python/help smokes pass.
+No independent OCaml bridge gate is claimed.
+
+See `ARENA_PROFILE.md` for measured walls, visualization and optimization analysis.
+
 ## Arena1 structural regex ACCEPT0s: 2026-12-15
 
 Ten previously measured PARTIAL1 native proof DAGs now replay as ACCEPT0:
@@ -2900,7 +2957,9 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | array-typed-two-index-producers | 254 | 0 | 0 | 5 | 853 | 0 | 0 | 135 (+0/-0) | 263 (+0/-0) | 1 (+0/-0) | 159 (+7/-0) |
 | Four-branch integration 03b75eef3 | 254 | 0 | 0 | 5 | 863 | 10 | 0 | 135 (+0/-0) | 264 (+1/-0) | 1 (+0/-0) | 152 (+0/-7) |
 | arena1-retained-union-array-membership-3dc59d737 | 254 | 0 | 0 | 5 | 863 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+7/-0) |
+| Four-branch integration cf9b837b8 | 254 | 0 | 0 | 5 | 863 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | regex-structural-language | 254 | 0 | 0 | 5 | 873 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arena1-retained-structural-array-ae5574421 | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3109,9 +3168,11 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | array-typed-two-index-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration 03b75eef3 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | arena1-retained-union-array-membership-3dc59d737 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration cf9b837b8 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | regex-structural-language | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-structural-array-ae5574421 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten unchanged actual native regex DAGs move PARTIAL1 to ACCEPT0 through authenticated structural dispatch, general variadic folds and existing primitive language meanings. Forty new and 292 retained controls pass, along with the complete 406-source production gate and ten explicit fixture roots. Producer metadata and native binary stay byte-identical; preserve every unselected case, eleven scoped receipts and all 201 prior frames.
+**Latest round:** Published structural native-DAG ACCEPT0s remain exact. Actual pull ae5574421 adds no checker/native/producer implementation changes or ACCEPT gains. Retain all 1145 local case dictionaries, twelve scoped receipts, 203 exact parent frames and the intact incoming full 142-identity producer receipt. All published proof/runtime/native source bytes remain unchanged; reuse their genuine successful validation rather than rebuilding an empty cone.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
