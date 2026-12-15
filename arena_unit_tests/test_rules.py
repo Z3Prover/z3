@@ -467,6 +467,10 @@ class CharacterScopedAcceptance(ScopedAcceptance):
     family = "character"
     row_numbers = {986, 990, 991, 992, 993, 995, 996, 997, 998, 999}
 
+class RegexAlgebraScopedAcceptance(ScopedAcceptance):
+    family = "regex-algebra"
+    row_numbers = {832, 834, 835, 838, 839, 840, 841, 849, 888, 900}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"

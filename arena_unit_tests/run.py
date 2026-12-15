@@ -1151,6 +1151,20 @@ CHARACTER_CONTROLS = {
     30212: ("character_open_endpoint", 1),
 }
 add_controls(CHARACTER_CONTROLS)
+REGEX_ALGEBRA_CONTROLS = {
+    **{index: control for index, control in CONTROLS.items()
+       if 6000 <= index < 6400 or 10400 <= index < 10532},
+    **{31000 + i: (f"regex_algebra_accept_{i}", 0) for i in range(20)},
+    **{31100 + i: (f"regex_algebra_reject_{i}", 1) for i in range(16)},
+    31200: ("regex_algebra_wrong_advertised_root", 4294967295),
+    31201: ("regex_algebra_disconnected_transitivity", 4294967295),
+    31202: ("regex_algebra_shared_pending_occurrences", 2),
+    31210: ("regex_algebra_within_budget", 0),
+    31211: ("regex_algebra_over_budget", 1),
+    31212: ("regex_algebra_open_term", 1),
+}
+add_controls({index: control for index, control in REGEX_ALGEBRA_CONTROLS.items()
+              if index >= 31000})
 ARITHMETIC_POWER_CONTROLS = {
     **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
     **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
@@ -1166,6 +1180,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "binder": {1133, 1134, *range(1137, 1146)},
                    "floating-point": range(1000, 1044),
                    "character": range(986, 1000),
+                   "regex-algebra": {832, 834, 835, 838, 839, 840, 841, 849, 888, 900},
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
@@ -1508,6 +1523,7 @@ def prepare(args):
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ConversionDispatch.fst",
             "theories/seq/Z3.Char.NativeDispatch.fst",
+            "theories/regex/Z3.Regex.AlgebraDispatch.fst",
             "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
@@ -1672,6 +1688,7 @@ def pulse(args):
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
                        "character": "ArenaCharacterTests",
+                       "regex-algebra": "ArenaRegexAlgebraTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
     ordered = sorted(successful, key=lambda item: item["row"])
@@ -1740,6 +1757,7 @@ def pulse(args):
         (HERE / "ArenaSequenceHigherOrderTests.fst", "sequence-higher-order-verification.log", []),
         (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
         (HERE / "ArenaRegexLoopTests.fst", "regex-loop-verification.log", []),
+        (HERE / "ArenaRegexAlgebraTests.fst", "regex-algebra-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1793,6 +1811,12 @@ def pulse(args):
                 (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
                 (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
             ]
+        if family == "regex-algebra":
+            checks[1:1] = [
+                (HERE / "ArenaSeqTests.fst", "regex-base-verification.log", []),
+                (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
+                (HERE / "ArenaRegexLoopTests.fst", "regex-loop-verification.log", []),
+            ]
     verify_fixtures(common, checks, output, args.jobs)
     verification_seconds = time.perf_counter() - start
     command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
@@ -1815,6 +1839,7 @@ def pulse(args):
                            "binder": BINDER_CONTROLS,
                            "floating-point": FLOATING_POINT_CONTROLS,
                            "character": CHARACTER_CONTROLS,
+                           "regex-algebra": REGEX_ALGEBRA_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
