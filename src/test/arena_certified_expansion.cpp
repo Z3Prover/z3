@@ -862,6 +862,25 @@ void tst_arena_certified_expansion() {
             check(sequences, seq.re.mk_plus(opaque_plus), nullptr);
             expr_ref singleton(seq.re.mk_to_re(y), m);
             expr_ref subject_singleton(seq.re.mk_to_re(x), m);
+            expr_ref singleton_concat(seq.re.mk_concat(subject_singleton, singleton), m);
+            expr_ref joined_word(seq.str.mk_concat(x, y), m);
+            expr_ref joined_singleton(seq.re.mk_to_re(joined_word), m);
+            check(sequences, singleton_concat, joined_singleton);
+            check(sequences, seq.re.mk_concat(subject_singleton, r), nullptr);
+            check(sequences, seq.re.mk_concat(r, singleton), nullptr);
+            expr_ref unit_singleton(seq.re.mk_to_re(unit), m);
+            expr_ref reverse_unit(seq.re.mk_reverse(unit_singleton), m);
+            check(sequences, reverse_unit, unit_singleton);
+            check(sequences, seq.re.mk_reverse(subject_singleton), nullptr);
+            for (auto const& pair : {std::make_pair(singleton_concat, joined_singleton),
+                                     std::make_pair(reverse_unit, unit_singleton)}) {
+                arena::arena_rewriter public_rewriter(m, params);
+                expr_ref actual(m);
+                proof_ref proof(m);
+                public_rewriter(pair.first, actual, proof);
+                ENSURE(actual == pair.second);
+                if (proofs) ENSURE(m.get_fact(proof) == m.mk_eq(pair.first, actual));
+            }
             for (bool swap : {false, true}) {
                 expr_ref accepting(seq.re.mk_union(swap ? r.get() : subject_singleton.get(),
                                                    swap ? subject_singleton.get() : r.get()), m);
@@ -874,6 +893,8 @@ void tst_arena_certified_expansion() {
                 1, singleton_domain, re_sort), m);
             expr* singleton_args[] = {x.get()};
             expr_ref opaque_singleton(m.mk_app(singleton_namesake.get(), 1u, singleton_args), m);
+            check(sequences, seq.re.mk_concat(opaque_singleton, singleton), nullptr);
+            check(sequences, seq.re.mk_reverse(opaque_singleton), nullptr);
             expr_ref opaque_accepting(seq.re.mk_union(r, opaque_singleton), m);
             check(sequences, seq.re.mk_in_re(x, opaque_accepting), nullptr);
             expr_ref member_equality(m.mk_eq(x, y), m);

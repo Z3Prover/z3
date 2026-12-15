@@ -373,6 +373,10 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
     }
     else if (plan.kind == 313)
         result = b.mk(m_seq_family, OP_SEQ_LENGTH, {{plan.operand}});
+    else if (plan.kind == 314) {
+        auto word = b.mk(m_seq_family, OP_SEQ_CONCAT, {{plan.operand}, {plan.second}});
+        result = b.mk(m_seq_family, OP_SEQ_TO_RE, {word}, 0, nullptr, b.a.get_sort(source));
+    }
     else if (plan.kind == 400) {
         parameter s(b.a.get_sort(source));
         result = b.mk(m_finite_set_family, OP_FINITE_SET_EMPTY, {}, 1, &s);

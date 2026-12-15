@@ -9,6 +9,7 @@ module X = Z3.Arena.Seq.Lex
 module N = Z3.Arena.Seq.ClippedLength
 module M = Z3.Arena.Seq.MapLength
 module E = Z3.Arena.Seq.Reverse
+module T = Z3.Arena.Seq.Singletons
 module O = Z3.Arena.Seq.Loops
 module K = Z3.Arena.Seq.StarClosures
 module I = FStar.Int32
@@ -510,6 +511,41 @@ let controls_reverse () : GTot bool =
 
 let lemma_reverse () : Lemma True =
   assert_norm (controls_reverse ())
+
+let singleton_packet (reverse:bool) : request =
+  let p = binary (if reverse then 119ul else 98ul) in
+  { p with
+    source = { p.source with high=77ul; arity=(if reverse then 1ul else 2ul) };
+    left = { p.left with op=105ul; arity=1ul; high=77ul; arg0=p.factor.id };
+    right = { p.right with op=105ul; arity=1ul; high=77ul; arg0=5ul };
+    factor = { p.factor with sort_tag=5ul; width=77ul;
+      op=(if reverse then 89ul else 0ul); arity=(if reverse then 1ul else 0ul); arg0=6ul };
+    right0 = { leaf with id=5ul; sort_tag=5ul; width=77ul } }
+let controls_singletons () : GTot bool =
+  let p = singleton_packet false in
+  let q = singleton_packet true in
+  (S.reduce p).kind = 314ul && (S.reduce p).operand = p.factor.id &&
+  (S.reduce p).second = p.right0.id &&
+  (S.reduce q).kind = 1ul && (S.reduce q).result = q.left.id &&
+  not (T.checked p { (S.reduce p) with second=p.left.id }) &&
+  not (T.checked q { (S.reduce q) with result=q.factor.id }) &&
+  (S.reduce { p with source={ p.source with id=4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arg1=9ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arity=3ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with arg0=9ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with width=21ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with high=78ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with arg0=9ul } }).kind = 0ul &&
+  (S.reduce { p with right0={ p.right0 with width=78ul } }).kind = 0ul &&
+  (S.reduce { p with right0={ p.right0 with sort_tag=1ul } }).kind = 0ul &&
+  (S.reduce { p with factor={ p.factor with id=4294967295ul } }).kind = 0ul &&
+  (S.reduce { q with factor={ q.factor with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { q with factor={ q.factor with arg0=4294967295ul } }).kind = 0ul &&
+  (S.reduce { q with factor={ q.factor with arity=2ul } }).kind = 0ul
+let lemma_singletons () : Lemma True =
+  assert_norm (controls_singletons ())
 
 let loop (lo hi:FStar.UInt32.t) =
   let p = unary 127ul in

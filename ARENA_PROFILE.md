@@ -5,6 +5,64 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## 2026-12-15 Seq-27: singleton constructors and character-class checking
+
+Validated source: `7237d9d6a` plus the recorded Seq-27 source changes.
+Fresh complete replay at **23:09:50 UTC** records **915 ACCEPT / 226 PARTIAL /
+four unsupported**, **291/418 Strings**, twelve owned gains. Two separate
+producer schemas advance **109 -> 111**, with **55 full / 31 partial**
+Strings producer rows. Inherited gains are excluded.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Finite-boundary mathematics | 2.96 | Verifier-reported complete two-source closure |
+| Character-class dispatcher | 19.79 | Verifier-reported complete 24-source closure |
+| Complete focused command | 266.37 | 79 sources plus 40 independent classifier controls; verifier reports 196.44s |
+| Full producer regeneration | 329.48 | Complete 119-source closure reports 189.58s; genuine C and 148 hashes |
+| Native test/shell build | 63.06 | Four workers; regenerated producer and native plan interpreter |
+| Native/public regressions | 37.02 | Four suites and all 140 public fixtures |
+| Complete native extraction | 25.82 | 1,141 PASS / four unsupported; r0830/r0932 certified |
+| Exact staged-source preflight | 164.05 | Complete 491-file production/producer closure under WSL |
+| Complete strict replay command | 1338.60 | 422 dependencies, 66 fixture modules, 2,992 compiled controls |
+| Report/history/visual update | 32.35 | 213 frames; checker and producer gains distinct |
+| Artifact/runtime regressions | 103.14 | 4,297 tests; runner 102.218s, four optional skips |
+| Reporting/provenance regressions | 6.91 | 87 tests; runner 6.026s, four optional skips |
+
+Nested replay phases, not additional wall time:
+
+```text
+production proof phase  ########################### 683.42s
+fixture/control phase   ###########                 279.40s
+GCC compilation         ######                      141.77s
+Cherry C extraction     #                            36.00s
+```
+
+One `#` represents about 25 seconds. The production subprocess takes
+**680.43s**, while its internal verifier reports **328.44s** of proof
+execution. Command start to that subprocess launch is **170.06s**, including
+source staging and outer dependency discovery, not an isolated discovery
+benchmark. The final **99.96s** fixture module is included in the **279.40s**
+fixture/control aggregate. Do not sum nested timings.
+
+The initial singleton rewrite proof fails after a measured **411.20s** in
+that declaration. Explicit primitive-constructor facts and the missing symbolic
+concat right-identity lemma repair it; the successful declaration reports
+**141.05s**. These are development/retry measurements, not controlled
+cold-build speedups or a separate compilation-optimization project.
+The first preflight invocation under Windows fails before verification because
+its executable bridge is a Linux script; the retained WSL retry above passes.
+Initial interface type/range diagnostics are not assigned invented wall times.
+No progressing build was cancelled, no resource limit or contract was weakened,
+and pools remained serial with at most four workers on this shared host.
+
+Logs/sidecars remain under `build\seq27-*` and
+`build\arena-seq27-certified`. Publication checks cover exact staged/worktree
+**148/78/422** producer/replay/dependency hashes, both-parent ACCEPT/pending
+preservation, unchanged external columns and unrelated generated kernels.
+All **212 histories** are frozen; actual inline JavaScript/data, SVG/XML and
+the **213-frame GIF** are audited with separate supplemental badges.
+No arena4 Pages deployment is claimed.
+
 ## 2026-12-15 Seq-26: repetition laws and zero-minimum loop witnesses
 
 Validated source: `b2d4d6afb` plus the recorded Seq-26 source changes.

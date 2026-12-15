@@ -16,6 +16,7 @@ module M = Z3.Arena.Seq.MapLength
 module E = Z3.Arena.Seq.Reverse
 module O = Z3.Arena.Seq.Loops
 module K = Z3.Arena.Seq.StarClosures
+module T = Z3.Arena.Seq.Singletons
 module Q = Z3.Seq.Semantics
 module J = Z3.Seq.Search
 
@@ -196,7 +197,7 @@ let reduce (p:request)
            B.checked p r \/ A.checked p r \/ X.checked p r \/ P.checked p r \/
            C.checked p r \/ N.checked p r \/ M.checked p r \/ E.checked p r \/ O.checked p r \/
            K.checked p r \/ K.membership_checked p r \/ K.union_membership_checked p r \/
-           K.nonempty_checked p r \/ O.nonempty_checked p r} =
+           K.nonempty_checked p r \/ O.nonempty_checked p r \/ T.checked p r} =
   let r = candidate p in
   if checked p r then r
   else let r = compact_reduce p in
@@ -220,6 +221,8 @@ let reduce (p:request)
     else let r = M.reduce p in
     if r.kind <> 0ul then r
     else let r = E.reduce p in
+    if r.kind <> 0ul then r
+    else let r = T.reduce p in
     if r.kind <> 0ul then r
     else let r = O.reduce p in if r.kind <> 0ul then r
     else let r = K.reduce p in if r.kind <> 0ul then r
