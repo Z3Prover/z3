@@ -9,6 +9,7 @@ module I = Z3.Arith.Integer.Semantics
 module RM = Z3.Arith.Integer.RewriteModular
 module RQ = Z3.Arith.Integer.RewriteQuotient
 module PW = Z3.Arith.Integer.RewritePowerChoice
+module RI = Z3.Arith.Integer.RewriteIndexed
 module R = Z3.Proof.Clause
 module S = Z3.Datatype.Signature
 module T = Z3.Semantics.Core
@@ -135,7 +136,7 @@ let check (a b:expr) : bool =
    upper_bound a b || upper_bound b a || leaf a b || leaf b a ||
    guarded_self a b || guarded_self b a ||
    guarded_idempotent a b || guarded_idempotent b a || RM.check a b || RQ.check a b ||
-   PW.check a b)
+   PW.check a b || RI.check a b)
 
 val lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                 (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

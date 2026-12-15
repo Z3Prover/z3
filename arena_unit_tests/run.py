@@ -1200,6 +1200,8 @@ ARITHMETIC_INDEXED_CONTROLS = {
     **{42000 + i: (f"indexed_integer_unsupported_or_false_{i}", 1) for i in range(14)},
     42014: ("indexed_integer_wrong_advertised_root", 4294967295),
     42015: ("indexed_integer_shared_pending_occurrences", 2),
+    **{42100 + i: (f"indexed_integer_accept_{i}", 0) for i in range(30)},
+    **{42200 + i: (f"indexed_integer_false_or_out_of_scope_{i}", 1) for i in range(12)},
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "arithmetic-indexed": range(271, 280),

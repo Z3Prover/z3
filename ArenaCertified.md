@@ -1,3 +1,38 @@
+## Normalized indexed-integer acceptance milestone: 2026-12-15
+
+All nine actual native indexed-integer rows **271-279 now ACCEPT 0**.
+The checker interprets exact tags41-44 and checked widths using normalized
+Int/BV primitive values, including signed arithmetic-right fill and normalized
+shift counts. The constructible typed-root model and integer layer have
+proved agreement; no rewrite-law axiom or fresh satisfiability query is used.
+Small readback lemmas justify numeral evaluation, zero operands, low-bit
+masks, literal left shifts and the corrected zero-count logical-right rule.
+Modulo-dependent rules run under the existing division-law contract.
+
+The explicit partial signature has **widths0-64**, **256 nodes per endpoint**,
+numeral operands bounded in magnitude by `2^64`, literal left shifts whose
+normalized count is below the width, and low-bit masks strictly below the
+full width. Primitive declaration recognition retains its0-4096 width bound;
+larger rewrite signatures remain unsupported, not implicitly certified.
+Negative operands, overshifts and width0/1/64 cases are exercised.
+
+The complete **410-source production gate**, four fixture roots, all nine
+native DAGs and **58 controls** pass. Controls retain all sixteen transport,
+false-identity and root cases, adding thirty positive cases and twelve
+false/unsupported cases. The wrong advertised root rejects, and repeated
+shared pending leaves still count twice. Receipt:
+`build\arena_indexed_checker_v1\results.json`, completed
+`2026-12-15T22:47:48.289481+00:00`. Focused agreement, indexed checker and
+dispatcher closures also pass; the slowest new indexed rewrite lemma takes
+1.222s at resource limit10. Fourteen arithmetic harness tests pass.
+
+Frame **213** retains all **212 prior history dictionaries**, every unselected
+case and all142 producer attestations. The mixed snapshot is
+**723 ACCEPT /418 PARTIAL /4 unavailable**, including
+**160 arithmetic ACCEPT /61 PARTIAL /1 unavailable**. Only the nine measured
+cells and their certified-unit-test ticks change; producer ticks do not.
+These are nine scoped conversions, not a fresh whole-arithmetic campaign.
+
 ## Checked indexed-integer transport milestone: 2026-12-15
 
 The native proof exporter now reflects arithmetic-family `band`, `shl`,
@@ -19,10 +54,10 @@ root mismatch and repeated pending leaves. Receipt:
 `2026-12-15T22:01:06.050173+00:00`. Four-root verification takes16.798s;
 the warmed wrapper takes122.002s. Fourteen arithmetic harness tests pass.
 
-**No new ACCEPT, producer tick or progress frame is claimed.** The next
-step is a common normalized Int/BV primitive model, agreement with the
-typed root semantics, and small rule/readback proofs. The false-identity
-controls must remain pending when that semantic bridge is enabled.
+**At this checkpoint no new ACCEPT, producer tick or progress frame was
+claimed.** The normalized Int/BV model, typed-root agreement and rule proofs
+are supplied by the subsequent acceptance milestone above. Its false-identity
+controls remain pending after enabling that semantic bridge.
 Stable historical row labels and all212 history frames are retained;
 the zero-shift label is clarified at the indexed table.
 
@@ -45,9 +80,9 @@ native indexed fixtures271-279. Receipts:
 **No certification count or historical replay evidence changes.**
 The mixed snapshot remains714 ACCEPT /427 PARTIAL /4 unavailable, with
 151 arithmetic ACCEPT /70 PARTIAL /1 unavailable and212 history frames.
-Indexed operators still lack reflected checker tags and width parameters;
-the next step is faithful declaration transport followed by bounded,
-typed modulo/shift semantics and genuine selected native-DAG replay.
+At this checkpoint indexed operators lacked reflected checker tags and width
+parameters. The subsequent transport and acceptance milestones above supply
+those declarations, typed modulo/shift semantics and genuine native-DAG replay.
 
 ## Native conditional Int common-base milestone: 2026-12-15
 
@@ -238,16 +273,17 @@ and truncation-aware symbolic collection, not additional expansion work.
 
 ## Arithmetic proof-checking execution plan: 2026-12-15
 
-The measured arithmetic snapshot has **151 ACCEPT, 70 PARTIAL and one
-native-unavailable row**. The following disjoint cohorts account for all
-**71 remaining rows**. Rows114-115 and146-148 have measured ACCEPTs above, not future
+The mixed arithmetic snapshot has **160 ACCEPT, 61 PARTIAL and one
+native-unavailable row**. Indexed integers are complete for their nine native
+fixtures; the other five disjoint cohorts below account for all
+**62 remaining rows**. Rows114-115 and146-148 have measured ACCEPTs above, not future
 row gains. Unsupported variants of accepted rows, including the even-power
 branch, remain separate coverage work rather than silently broadened claims.
 Reconcile incoming `arena` evidence before starting each subsequent cohort.
 
 | Milestone | Remaining rows | Implementation and acceptance gate |
 |---|---|---|
-| Indexed integer operations | 271-279 | Reflect checked widths/declarations, interpret normalized operands modulo `2^width`, and reuse proved BV/integer conversion laws. Cover zero width, overshifts and normalized shift amounts. |
+| Indexed integer operations: complete native cohort | 271-279 | All nine ACCEPT with normalized Int/BV primitive semantics, typed-root agreement and 58 controls; retain explicit bounded-signature limits above. |
 | Native n-ary division transport | 196 | Integrate the incoming left-fold mathematical checker with a genuinely supported native/public transport. Preserve left association and zero-divisor semantics; keep unavailable status until a real fixture can be extracted and replayed. |
 | Rational/symbolic Real powers | 112-113, 135, 225-237 | Supply faithful typed Real-power/root meanings before dispatch. Row135 is the Real fixture `2.0^r >= 0.0`, not an Int-power fact. Start with units and bounded integral powers, then reciprocal/domain cases, collection, expansion and rational roots; do not identify Real power with Int truncation. |
 | Algebraic arithmetic | 118-119, 162, 197-199, 238-239 | Check exact algebraic representations and isolating/root evidence, then evaluator guards and degree bounds. Native evaluator output alone is not a certificate. |
@@ -2459,6 +2495,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arithmetic-int-common-base`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T21:32:13.774772+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`Arithmetic indexed integer normalized rules`**: 9 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-indexed); replayed 2026-12-15T22:47:48.289481+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -2953,8 +2991,8 @@ exercise every degree-bound branch.
 The historical zero-shift row label below is retained as a stable matrix
 identity. Its "operand" means the operand normalized modulo `2^width`;
 the raw-operand identity was incorrect and was fixed in `969d1704c`.
-The dated PARTIAL cells are retained replay evidence, not a new replay
-of that corrected native rewrite.
+The indexed cells now carry the fresh nine-row scoped replay of the corrected
+native rewrites; unrelated complex cells retain their dated evidence.
 
 These indexed operations are arithmetic-family operations, not BV-plugin rules.
 
@@ -2962,15 +3000,15 @@ These indexed operations are arithmetic-family operations, not BV-plugin rules.
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
-| Indexed integer `band`: numeral evaluation after reduction modulo `2^width` | ✓ | — | — | — | PARTIAL 1; 0.266 | N/A | — | N/A | — | FAILURE | — |
-| Indexed integer `band`: zero operand annihilation | ✓ | — | — | — | PARTIAL 1; 0.196 | N/A | — | N/A | — | FAILURE | — |
-| Indexed integer `band`: low-bit numeral mask becomes modulo mask-plus-one | ✓ | — | — | — | PARTIAL 1; 0.238 | N/A | — | N/A | — | FAILURE | — |
-| Indexed integer `shl`: numeral evaluation with normalized amount; overshift becomes zero | ✓ | — | — | — | PARTIAL 1; 0.188 | N/A | — | N/A | — | FAILURE | — |
-| Indexed integer `shl`: numeral amount below width becomes multiplication modulo `2^width` | ✓ | — | — | — | PARTIAL 1; 0.840 | N/A | — | N/A | — | FAILURE | — |
-| Indexed integer `shl`: normalized zero left operand becomes zero | ✓ | — | — | — | PARTIAL 1; 0.194 | N/A | — | N/A | — | FAILURE | — |
-| Indexed integer `lshr`: numeral evaluation and normalized zero-left rule | ✓ | — | — | — | PARTIAL 1; 0.198 | N/A | — | N/A | — | FAILURE | — |
-| Indexed integer `lshr`: normalized zero shift amount returns operand | ✓ | — | — | — | PARTIAL 1; 0.200 | N/A | — | N/A | — | FAILURE | — |
-| Indexed integer `ashr`: numeral evaluation and normalized zero-left rule | ✓ | — | — | — | PARTIAL 1; 0.197 | N/A | — | N/A | — | FAILURE | — |
+| Indexed integer `band`: numeral evaluation after reduction modulo `2^width` | ✓ | — | — | ✓ | ACCEPT 0; 0.093 | N/A | — | N/A | — | FAILURE | — |
+| Indexed integer `band`: zero operand annihilation | ✓ | — | — | ✓ | ACCEPT 0; 0.082 | N/A | — | N/A | — | FAILURE | — |
+| Indexed integer `band`: low-bit numeral mask becomes modulo mask-plus-one | ✓ | — | — | ✓ | ACCEPT 0; 0.110 | N/A | — | N/A | — | FAILURE | — |
+| Indexed integer `shl`: numeral evaluation with normalized amount; overshift becomes zero | ✓ | — | — | ✓ | ACCEPT 0; 0.089 | N/A | — | N/A | — | FAILURE | — |
+| Indexed integer `shl`: numeral amount below width becomes multiplication modulo `2^width` | ✓ | — | — | ✓ | ACCEPT 0; 0.121 | N/A | — | N/A | — | FAILURE | — |
+| Indexed integer `shl`: normalized zero left operand becomes zero | ✓ | — | — | ✓ | ACCEPT 0; 0.081 | N/A | — | N/A | — | FAILURE | — |
+| Indexed integer `lshr`: numeral evaluation and normalized zero-left rule | ✓ | — | — | ✓ | ACCEPT 0; 0.098 | N/A | — | N/A | — | FAILURE | — |
+| Indexed integer `lshr`: normalized zero shift amount returns operand | ✓ | — | — | ✓ | ACCEPT 0; 0.109 | N/A | — | N/A | — | FAILURE | — |
+| Indexed integer `ashr`: numeral evaluation and normalized zero-left rule | ✓ | — | — | ✓ | ACCEPT 0; 0.091 | N/A | — | N/A | — | FAILURE | — |
 | Complex addition: componentwise decomposition | ✓ | — | — | — | PARTIAL 1; 0.219 | N/A | — | N/A | — | N/A | — |
 | Complex subtraction/unary negation: componentwise decomposition | ✓ | — | — | — | PARTIAL 1; 0.209 | N/A | — | N/A | — | N/A | — |
 | Complex multiplication: real/imaginary product formulas | ✓ | — | — | — | PARTIAL 1; 0.327 | N/A | — | N/A | — | N/A | — |
@@ -5950,8 +5988,8 @@ primitive-model evidence.
 | A2: Guarded integer division/modulo | 133, 159-161, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction uses independently checked polynomial identities. | Complete for these native schemas: rows 133/159-161/164-194 ACCEPT. Modular coefficient inversion now checks inverse and polynomial-multiple witnesses for signed nonzero moduli. Signed-remainder lowering and zero-divisor coherence are retained; zero-index divisibility remains an explicit unsupported boundary outside the accepted indexed-divisibility fixture. |
 | A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution 105/106 and Int-power unit row 216 certified and measured; 26 arithmetic producer rows, with options, fallback and rollback preserved. |
 | A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Coercions, integrality and Int absolute values are complete for their native schemas. Sign/power and algebraic-value boundaries remain; see C3/C4/C6 below. |
-| A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep the upstream row-279 arithmetic ASHR fix as a native regression gate; it does not supply missing checker semantics. | Included in the continuation; not covered by polynomial certification. Sequence-length row 137 belongs to C3. |
-| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Mixed snapshot: dated complete 706-ACCEPT receipt plus three freshly replayed expansion gains gives 709 ACCEPT; arithmetic 146 ACCEPT, 75 PARTIAL, one unavailable. Integration separately verifies 47 rows / 2,200 common controls and 11 binder rows / 77 overlapping controls. Its 739-row parent ACCEPT union is not a new complete measurement. All 148 earlier rounds are retained in frame 149; arithmetic producers stay 26. The new arithmetic-power scope passes 29 dedicated controls. |
+| A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep native ASHR and normalized zero-count LSHR regressions. | Indexed rows271-279 ACCEPT with a proved normalized primitive model. Analytic/algebraic and complex boundaries remain; sequence-length row137 belongs to C3. |
+| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Mixed snapshot723 ACCEPT; arithmetic160 ACCEPT /61 PARTIAL /one unavailable. Frame213 retains all212 prior dictionaries and unselected cases. The indexed milestone adds nine actual native conversions and passes58 private controls; arithmetic producer rows stay26. Dated complete-campaign measurements remain historical, not refreshed totals. |
 
 Each completed implementation milestone is committed and pushed separately.
 The original delivery completed A1, the initial A2/A3 subsets and A6.
@@ -5969,7 +6007,7 @@ publish a measured coverage gain.
 | C5: Advanced modular arithmetic and division | Modular coefficient inversion 159-161 is checked; remaining rows 196-199 need native construction and algebraic Real division. Retain zero-divisor underspecification. | Rows 159-161 now ACCEPT using independently checked inverse and polynomial-multiple identities, signed nonzero moduli and in-range targets. Signed-remainder lowering/coherence 190/192/193, indexed divisibility 194 and raw unary Int division 195 remain ACCEPT, alongside the preceding guarded, quotient and modular rows. Row 196 still needs an available native construction fixture; algebraic division 197-199 remains. |
 | C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
 | C7: Transcendentals | Rows 240-270: typed trig/hyperbolic/exponential/logarithm meanings and proved domain-sensitive identities. | Pending. |
-| C8: Indexed integer operations | Rows 271-279: preserve width parameters and bridge Int/BV representations, including signed arithmetic shift. | Checked width/tag transport and scoped nine-DAG/sixteen-control preservation pass. Normalized semantic bridge and rule proofs remain pending; no new ACCEPT. |
+| C8: Indexed integer operations | Rows 271-279: preserve width parameters and bridge Int/BV representations, including signed arithmetic shift. | Complete for all nine native fixtures: ACCEPT0, checked declarations, normalized primitive meanings, typed-root agreement and58 controls. Width0-64 and256-node endpoint guards remain; this is partial signature coverage, not arbitrary-width producer certification. |
 | C9: Complex arithmetic | Rows 280-285: establish constructor/projection semantics and prove componentwise rewrites. | Pending. |
 | C10: Complete replay | All 222 arithmetic schemas plus cross-theory controls: fresh native extraction, production proof closure, replay, history and visualization updates; no arithmetic PARTIAL/unavailable rows or regressions. | Pending; no closure claim yet. |
 

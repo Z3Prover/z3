@@ -11,6 +11,7 @@ module I = Z3.Arith.Integer.Semantics
 module RM = Z3.Arith.Integer.RewriteModular
 module RQ = Z3.Arith.Integer.RewriteQuotient
 module PW = Z3.Arith.Integer.RewritePowerChoice
+module RI = Z3.Arith.Integer.RewriteIndexed
 module M = FStar.Math.Lemmas
 module R = Z3.Proof.Clause
 module S = Z3.Datatype.Signature
@@ -345,6 +346,7 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
   else if PW.check a b then PW.lemma_check s bc model other a b
   else if RQ.check a b then RQ.lemma_check s bc model other a b
   else if RM.check a b then RM.lemma_check s bc model other a b
+  else if RI.check a b then RI.lemma_check s bc model other a b
   else if leaf a b || guarded_self a b || guarded_idempotent a b
   then lemma_forward s bc model other a b
   else lemma_forward s bc model other b a

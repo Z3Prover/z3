@@ -87,6 +87,7 @@ module V = Z3.Datatype.Value
 module S = Z3.Datatype.Signature
 module A = Z3.Arith.Linear.Syntax
 module IP = Z3.Arith.Integer.Power
+module IX = Z3.Arith.Integer.Indexed
 module R = Z3.Proof.Clause
 module B = Z3.Bool.TruthTable
 module D = Z3.Ast.Scope
@@ -662,6 +663,13 @@ let law_int_power (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
                   (f:func_decl) (x y:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntPower)
           (ensures int_of sch (i.application f [x; y]) == IP.exp (int_of sch x) (int_of sch y)) =
+  lemma_operator i f [x; y]
+
+let law_int_indexed (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                    (f:func_decl) (width:nat) (op:IX.operation) (x y:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntIndexed width op)
+          (ensures int_of sch (i.application f [x; y]) ==
+                   IX.value width op (int_of sch x) (int_of sch y)) =
   lemma_operator i f [x; y]
 
 let law_sequence_length (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)

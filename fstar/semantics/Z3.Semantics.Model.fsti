@@ -101,6 +101,7 @@ module IDV = Z3.Ast.Tags
 module F = Z3.Arith.Real.RewriteFloor
 module Q = Z3.Ast.Operators
 module IP = Z3.Arith.Integer.Power
+module IX = Z3.Arith.Integer.Indexed
 
 (* ---------------------------------------------------------------------- *)
 (* Carriers                                                                 *)
@@ -326,6 +327,7 @@ type theory_op =
   | IntAbs
   | SeqLength
   | IntPower
+  | IntIndexed : nat -> IX.operation -> theory_op
 
 let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   match op with
@@ -352,6 +354,8 @@ let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
     not (V.datatype_sort sigma int_s)
   | IntAbs -> f.domain = [int_s] && f.range = int_s && not (V.datatype_sort sigma int_s)
   | IntPower ->
+    f.domain = [int_s; int_s] && f.range = int_s && not (V.datatype_sort sigma int_s)
+  | IntIndexed _ _ ->
     f.domain = [int_s; int_s] && f.range = int_s && not (V.datatype_sort sigma int_s)
   | SeqLength ->
     f.range = int_s && not (V.datatype_sort sigma int_s) &&
@@ -454,7 +458,8 @@ let numeric (sigma:V.signature) (f:func_decl) : op:theory_op{op_typed sigma f op
        else if canonical_int_division f true then IntMod
        else if canonical_int_rem f then IntRem
        else if f = A.int_abs_decl then IntAbs
-       else if f = Q.int_power_decl then IntPower else Other)
+       else if f = Q.int_power_decl then IntPower
+       else (match IX.classify f with Some (w, op) -> IntIndexed w op | None -> Other))
   else if s = real_s && f.domain = [int_s] && not (V.datatype_sort sigma real_s) &&
           not (V.datatype_sort sigma int_s) then
     (match A.operation_of f (S.dummy_fields f.domain) with Some A.ToReal -> ToReal | _ -> Other)
@@ -651,6 +656,11 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
     (match xs with
      | [x; y] -> Some (make #u #sigma int_s
          (IP.exp (scalar #u #sigma int_s x) (scalar #u #sigma int_s y)))
+     | _ -> FStar.Pervasives.false_elim ())
+  | IntIndexed w op ->
+    (match xs with
+     | [x; y] -> Some (make #u #sigma int_s
+         (IX.value w op (scalar #u #sigma int_s x) (scalar #u #sigma int_s y)))
      | _ -> FStar.Pervasives.false_elim ())
   | ToReal ->
     (match xs with
@@ -1268,6 +1278,12 @@ val law_int_power (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
                   (f:func_decl) (x y:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntPower)
           (ensures int_of sch (i.application f [x; y]) == IP.exp (int_of sch x) (int_of sch y))
+
+val law_int_indexed (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                    (f:func_decl) (width:nat) (op:IX.operation) (x y:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntIndexed width op)
+          (ensures int_of sch (i.application f [x; y]) ==
+                   IX.value width op (int_of sch x) (int_of sch y))
 
 val law_sequence_length (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
     (element:sort) (f:func_decl) (x:tvalue u sch (SortApp SeqSymbol [element]))

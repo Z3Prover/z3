@@ -5,6 +5,72 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Normalized indexed-integer acceptance milestone: 2026-12-15
+
+Source: `f75d4ce709b9fdc353e8dd0d43c32f4c045833bc` plus fourteen owned
+proof/model/manifest/fixture/harness inputs, staged byte-exact before replay.
+Documentation and measured report/visual changes follow the successful run.
+Reused native Linux F*2026.12.06 (`0d8280a`), checkout SMT5.5.0
+(`5b7ff75a`), GCC15.2.0 and four bounded workers. Receipt:
+`build\arena_indexed_checker_v1\results.json`, completed
+`2026-12-15T22:47:48.289481+00:00`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Opaque indexed scalar kernel,20-source closure | 3.540 | Verifier wall time; wrapper4.893s, `arena_indexed_kernel_math_v6.log.timing.json` |
+| Complete agreement/arithmetic86-source closure | 138.420 | Wrapper140.346s, `arena_indexed_model_math_v6.log.timing.json` |
+| Split indexed rewrite62-source closure | 9.040 | Wrapper10.701s, `arena_indexed_rewrite_math_v3.log.timing.json` |
+| Integrated division-law dispatcher70-source closure | 20.770 | Wrapper24.857s, `arena_indexed_dispatch_math_v1.log.timing.json` |
+| Fourteen arithmetic harness tests | 6.551 | Runner4.890s; `arena_indexed_checker_harness_v1.log.timing.json` |
+| Nine actual native DAGs | 0.949 | `arena_indexed_checker_extract_v1.log.timing.json`; reused native executable, no rebuild |
+| Complete410-source production preparation | 415.688 | Inclusive gate; verification subprocess413.372s, not an additional phase |
+| Four fixture roots | 26.222 | Fresh `verification_seconds`; individual worker sidecars overlap |
+| F* extraction / GCC15 compilation | 10.956 /36.953 | `extraction.log.timing.json` / `compile.log.timing.json` |
+| Genuine scoped replay wrapper | 528.270 | `arena_indexed_checker_pulse_v1.log.timing.json`; includes the production gate |
+| Scoped publication and213-frame visual rendering | 33.580 | `arena_indexed_checker_update_v1.log.timing.json` |
+
+```mermaid
+flowchart LR
+    A["Warm snapshots;explicit scalar/readback lemmas"] --> B["Agreement138.420s;checker9.040s;dispatcher20.770s"]
+    B --> C["410-source production preparation415.688s"]
+    C --> D["Four fixture roots26.222s"]
+    D --> E["Extraction10.956s;GCC36.953s"]
+    E --> F["9 ACCEPT0;58 controls;wrapper528.270s"]
+```
+
+This is warm-cache incremental work, not a cold toolchain build. Changing the
+shared integer interface invalidates a much larger production dependency cone
+than the new rule module. Production preparation dominates the528.270s wrapper;
+it includes actual successful reverification, not reuse of the preceding
+187.612s stamp. Do not add its413.372s subprocess timing again. Fixture
+workers overlap, as do the separate dispatcher gate and harness preparation;
+no continuous investigation-to-publication clock was recorded.
+
+The new evaluator is opaque to SMT. Explicit scalar lemmas reveal only the
+needed value application, preventing accidental BV evaluator expansion in
+typed-root agreement. The focused run's slowest new indexed rewrite lemma is
+the literal-shift readback at1.222s; product readback takes783ms, primitive
+readback226ms, mask readback84ms and final AST checking99ms. Resource limits
+remain10. Keep indexed recognition after existing arithmetic cases: the
+rejected front-loaded experiment caused unrelated proof timeouts.
+
+Failed proof attempts remain in the kernel/model/rewrite `*.log` files and
+their timing sidecars. Earlier model attempts include133.992/12.375/46.030/
+133.211s wrappers; they are retries, not successful verification phases.
+Rewrite attempts13.692/9.651s exposed missing explicit scope readback and an
+ambiguous commuted-product proof branch. Calling the existing division
+readback first and aligning product proof branches with the checked operand
+links resolves those failures without higher fuel or weaker contracts.
+
+No producer input or generated artifact changes. All142 attestations and the
+native binary SHA256
+`86941bb43e3fd2d747d8f1d0139b5f907890e2c3e8b704913899640891fff4d6`
+are retained. Nine fresh indexed conversions yield mixed723 ACCEPT /
+160 arithmetic ACCEPT and frame213; no fresh whole-matrix timing is claimed.
+The next orchestration opportunity is continued byte-checked mirror/cache
+reuse and scoped fixtures; shortening the410-source closure is not valid
+when a shared semantic interface changes.
+
 ## Checked indexed-integer transport milestone: 2026-12-15
 
 Source: `969d1704c` plus owned native exporter/control, indexed replay-family
