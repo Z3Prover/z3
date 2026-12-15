@@ -55,6 +55,7 @@
     "fstar/glue/arena/datatype/Z3.Arena.Datatype.Rewriter.fsti": "df6d49814c74d3379c63fc86b6c4d7f5b55434519c39fe6a1f04d28e2274df57",
     "fstar/glue/arena/datatype/Z3.Arena.Datatype.Rewriter.fst": "340feca15af2a09ed6165c4f3eb045fab70a006b639806c1124f8c3fee220855",
     "fstar/glue/arena/finite_field/Z3.Arena.FiniteField.Rewriter.fst": "78aebf18e5cb67d63c744b7d0491662cd3b96f0f47d1dc4ec91522d035b0a41e",
+    "fstar/glue/arena/pb/Z3.Arena.Pb.Rewriter.fst": "1f63d914f404b11f7814019d2d996c71bb367712caeef4460af5e24ebedb40b0",
     "fstar/glue/arena/Z3.Arena.RewriterTests.fst": "f2f1c1d75884868f5d07517a5b48c92ccb59f930fad2ec2e20ba7c99ff13a987",
     "fstar/glue/arena/seq/Z3.Arena.Seq.RewriterTests.fst": "a29927b0388a20e89ebb326bcf34879a6373e9f1aa69482baaaaa521f9b1d967",
     "fstar/glue/arena/seq/Z3.Arena.Seq.BoundsTests.fst": "502c4a2c576e1b1cc00d308dc79ffb2966218db60d44145852d69a8b8f85e49b",
@@ -64,7 +65,8 @@
     "fstar/glue/arena/array/Z3.Arena.Array.RewriterTests.fst": "46398a208464b45bc12654f113c8648b4db6400a3f0537e6436fe20c796ee63b",
     "fstar/glue/arena/datatype/Z3.Arena.Datatype.RewriterTests.fst": "ab27a03a8aba172e35802b6ef51982ac004628f25a6d97523e76c8bfc5a67962",
     "fstar/glue/arena/finite_field/Z3.Arena.FiniteField.RewriterTests.fst": "6f82d51bfd80140eac0b80417342d9b472f2b09268c9e2e92c022fb8c50abd87",
-    "fstar/tools/build_arena_pilot.py": "35feca6ec6b6c1c5b8fd5248fbb6f1e5578e76d31eb68683699e7c7409c38002",
+    "fstar/glue/arena/pb/Z3.Arena.Pb.RewriterTests.fst": "2524989d0acc6f625520d4e02426a7a91e1ba5b917021f1241a59b2dff8b4c21",
+    "fstar/tools/build_arena_pilot.py": "642baa0380a3ffdbafa1ffff2016d3857dda10a239b1d3fe31a0f74cb2a60c6e",
     "fstar/tools/checker_scope.py": "14613eedb914fd54d2447e9f13beb20f48d223e358e57477233e545481a118ad",
     "src/ast/arena/generated/Z3_Arena_Protocol.c": "f10ef8ec632e40a82d55ef73dc3834a1dcda390e8326b8da0fa4bf983279359b",
     "src/ast/arena/generated/Z3_Arena_Protocol.h": "180e4c669cc94bda593dc2681db068e48ef9ed1de8e22d45d6a41573e5424a10",
@@ -83,7 +85,9 @@
     "src/ast/arena/generated/Z3_Arena_Datatype_Rewriter.c": "5f9424104fa4afd3f7d11c59df49b52598357c41463e1a024b837d1def93db5a",
     "src/ast/arena/generated/Z3_Arena_Datatype_Rewriter.h": "5e438ba5636d0a0f6c99a52c292bee0cbaa54729b74e089e7b08aaf6d3e3b623",
     "src/ast/arena/generated/Z3_Arena_FiniteField_Rewriter.c": "a95b88918f39db4138affc66d2579d7f26ee78b20693b0fc313c4389b2fdb240",
-    "src/ast/arena/generated/Z3_Arena_FiniteField_Rewriter.h": "13b284dad5107bf7734996771ecba3aa8b30486ace00d4ae565b602f8c6ee203"
+    "src/ast/arena/generated/Z3_Arena_FiniteField_Rewriter.h": "13b284dad5107bf7734996771ecba3aa8b30486ace00d4ae565b602f8c6ee203",
+    "src/ast/arena/generated/Z3_Arena_Pb_Rewriter.c": "808ad76b121f1f95326090c97ad21cdfd8ee3db02889dde85a04e5599a6f7ff6",
+    "src/ast/arena/generated/Z3_Arena_Pb_Rewriter.h": "b63f25fcc43061cc7f3fc2b42ec0f659af01fa4efafd89ee882a15350de62dae"
   },
   "backend": "Custard C",
   "verified": true,

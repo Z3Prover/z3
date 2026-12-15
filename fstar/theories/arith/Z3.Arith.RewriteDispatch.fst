@@ -112,6 +112,89 @@ let lemma_distributed (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_c
      | _ -> ())
   | _ -> ()
 
+#push-options "--fuel 1 --ifuel 0 --z3rlimit 10"
+let lemma_negative (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                   (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                   (x:expr)
+  : Lemma (requires D.scoped [] x /\ get_sort x == A.int_s)
+          (ensures D.scoped [] (negative x) /\
+                   AR.integer s bc model other [] (T.empty_environment (S.signature s)) (negative x) ==
+                   -AR.integer s bc model other [] (T.empty_environment (S.signature s)) x) =
+  assert_norm (AR.negated_operand (negative x) == Some x);
+  assert_norm (D.scoped [] (negative x) ==
+    (sort_eq (get_sort x) A.int_s && D.scoped [] x));
+  V.lemma_sort_eq (get_sort x) A.int_s;
+  assert (D.scoped [] (negative x)) by (FStar.Tactics.V2.smt_sync' 0 0);
+  AR.lemma_negated_operand s bc model other [] (T.empty_environment (S.signature s)) (negative x) x
+
+let lemma_absolute_numeral (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                          (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                          (x result:expr)
+  : Lemma (requires D.scoped [] x /\ D.scoped [] result /\
+                    get_sort x == A.int_s /\ get_sort result == A.int_s /\ absolute_numeral x result)
+          (ensures abs (AR.integer s bc model other [] (T.empty_environment (S.signature s)) x) ==
+                   AR.integer s bc model other [] (T.empty_environment (S.signature s)) result) =
+  let rho = T.empty_environment (S.signature s) in
+  match A.numeral result with
+  | Some (n, 1) ->
+    assert (AR.int_numeral n result);
+    AR.lemma_int_numeral s bc model other [] rho n result;
+    if AR.equivalent x result then AR.lemma_equivalent s bc model other [] rho x result
+    else (
+      lemma_negative s bc model other x;
+      AR.lemma_equivalent s bc model other [] rho (negative x) result)
+  | _ -> ()
+
+let lemma_absolute_symbolic (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                           (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                           (x result:expr)
+  : Lemma (requires D.scoped [] x /\ D.scoped [] result /\
+                    get_sort x == A.int_s /\ absolute_symbolic x result)
+          (ensures abs (AR.integer s bc model other [] (T.empty_environment (S.signature s)) x) ==
+                   AR.integer s bc model other [] (T.empty_environment (S.signature s)) result) =
+  let rho = T.empty_environment (S.signature s) in
+  match result with
+  | App f [guard; yes; no] ->
+    assert (D.scoped_args [] [guard; yes; no]);
+    assert (D.scoped [] guard /\ D.scoped_args [] [yes; no]);
+    assert (D.scoped [] yes /\ D.scoped_args [] [no]);
+    assert (D.scoped [] no);
+    (match A.comparison guard with
+     | Some (A.Ge, y, zero) ->
+       AR.lemma_int_comparison s bc model other [] rho guard A.Ge y zero;
+       AR.lemma_int_numeral s bc model other [] rho 0 zero;
+       lemma_negative s bc model other x;
+       AR.lemma_equivalent s bc model other [] rho no (negative x);
+       T.lemma_choice_at s bc model other [] rho f guard yes no;
+       if T.truth_at s bc model other [] rho guard then () else ()
+     | _ -> ())
+  | _ -> ()
+
+let lemma_absolute (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                   (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                   (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ absolute a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  let rho = T.empty_environment (S.signature s) in
+  match a with
+  | App f [x] ->
+    assert (I.classify f == I.Absolute);
+    assert (f.domain == [A.int_s] /\ f.range == A.int_s);
+    I.lemma_argument_sorts [x] f.domain;
+    AR.lemma_application s bc model other [] rho f [x];
+    let v : V.value base (S.signature s) A.int_s = T.evaluate_at s bc model other [] rho x in
+    assert_norm (T.evaluate_arguments_at s bc model other [] rho [x] [A.int_s] == [v]);
+    assert (I.application s bc model.T.integers other f [v] ==
+            I.value s model.T.integers (abs (I.number s model.T.integers v)));
+    I.lemma_number s model.T.integers (abs (I.number s model.T.integers v));
+    assert (AR.integer s bc model other [] rho a ==
+            abs (AR.integer s bc model other [] rho x));
+    if absolute_numeral x b then lemma_absolute_numeral s bc model other x b
+    else lemma_absolute_symbolic s bc model other x b;
+    AR.lemma_integer_equality s bc model other [] rho a b
+  | _ -> ()
+#pop-options
+
 let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (a b:expr)
   : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ leaf a b)
@@ -122,6 +205,8 @@ let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier 
     lemma_distributed s bc model other (R.distributed_product false a <> Some b) a b
   else if distributed b a then
     lemma_distributed s bc model other (R.distributed_product false b <> Some a) b a
+  else if absolute a b then lemma_absolute s bc model other a b
+  else if absolute b a then lemma_absolute s bc model other b a
   else (
     if rounded a b then (
       if T.truth s bc model other a then lemma_implication s bc model other a b;

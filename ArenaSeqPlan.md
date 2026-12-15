@@ -480,6 +480,30 @@ columns. All **70** final reporting/provenance checks pass, with four optional
 skips; pinned SMT/Python/help smokes pass. No arena-only Pages dispatch or
 arena4 deployment is claimed.
 
+### Post-Seq-16 integration receipt
+
+After publishing Seq-16 at `646f1d298`, the required immediate pull integrates
+arena `be24e0491`. Complete matching replay passes **677 ACCEPT / 464 PARTIAL /
+4 unsupported**, with no lost ACCEPTs or increased pending counts against
+either parent. Seq/regex remains **148/418**; the 36 inherited non-sequence
+gains are not another sequence milestone.
+
+The complete **64-source producer closure**, real regeneration, all **86**
+producer/source hashes, **315 production sources**, **44 fixtures**, **1,844
+compiled controls**, native build and seven affected native suites pass.
+The **3,062 artifact/runtime tests** complete successfully with four optional
+skips. Recorded production/fixture verification times are **795.86/539.23
+seconds**, not controlled cold-build measurements. Both parents' **118**
+frozen history entries, producer marks and external columns are retained;
+a separate matching integration frame updates SVG/GIF/HTML. All **73**
+reporting/provenance checks pass, with four optional skips; pinned
+SMT/Python/help smokes pass.
+
+Keep the integration local until the next qualifying ten-rule sequence
+milestone. The known checker-scope priority-batch failure remains separate,
+not rerun or claimed passing. No push to `arena` or arena-only Pages dispatch
+is performed.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |

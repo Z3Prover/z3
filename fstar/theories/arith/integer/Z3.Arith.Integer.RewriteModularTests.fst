@@ -84,3 +84,18 @@ let lemma_congruence_cases () : Lemma True =
     [0; 1; 2; 3; 4; 5; 6; 7; 16]);
   assert_norm (L.for_all (fun index -> let a, b = congruence_pair index in not (R.check a b))
     [8; 9; 10; 11; 12; 13; 14; 15])
+
+let equality a b = App (Z3.Proof.Clause.eq_decl A.int_s) [a; b]
+let inverse_source = equality (modulo (binary true (num 3) x) (num 5)) (num 1)
+let inverse_target = equality (modulo x (num 5)) (num 2)
+
+let lemma_inverse_cases () : Lemma True =
+  assert_norm (R.check inverse_source inverse_target);
+  assert_norm (R.check inverse_target inverse_source);
+  assert_norm (R.check
+    (equality (modulo (binary true (num 3) x) (num (-5))) (num 1))
+    (equality (modulo x (num (-5))) (num 2)));
+  assert_norm (not (R.check
+    (equality (modulo (binary true (num 2) x) (num 6)) (num 2))
+    (equality (modulo x (num 6)) (num 1))));
+  assert_norm (not (R.check inverse_source (equality (modulo x (num 5)) (num 3))))

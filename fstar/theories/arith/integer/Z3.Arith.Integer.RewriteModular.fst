@@ -113,6 +113,56 @@ let lemma_scale_values (cv kv dv ev c k d e x y n inner a b:int)
                     n == c * x /\ inner == y % e /\ a == n % d /\ b == k * inner)
           (ensures a == b) =
   lemma_scale x cv ev
+
+let lemma_inverse_reconstruct (x u v w:int) (k:pos)
+  : Lemma (requires u * v == 1 + k * w)
+          (ensures (u * x) * v == x + (w * x) * k) = ()
+
+let lemma_inverse_value (x u v w:int) (k:pos)
+  : Lemma (requires u * v == 1 + k * w)
+          (ensures ((u * x) * v) % k == x % k) =
+  lemma_inverse_reconstruct x u v w k;
+  M.lemma_mod_plus x (w * x) k
+
+let lemma_inverse_cancel (x y u v w:int) (k:pos)
+  : Lemma (requires u * v == 1 + k * w)
+          (ensures ((u * x) % k == (u * y) % k <==> x % k == y % k)) =
+  M.lemma_mod_mul_distr_l x u k;
+  M.lemma_mod_mul_distr_l y u k;
+  M.lemma_mod_mul_distr_l (u * x) v k;
+  M.lemma_mod_mul_distr_l (u * y) v k;
+  lemma_inverse_value x u v w k;
+  lemma_inverse_value y u v w k
+
+let lemma_positive_inverse (x y b c u v w q r:int) (k:pos)
+  : Lemma (requires u * v == 1 + k * w /\
+                    x == u * y + k * q /\ b == u * c + k * r /\
+                    0 <= b /\ b < k /\ 0 <= c /\ c < k)
+          (ensures (x % k == b <==> y % k == c)) =
+  M.lemma_mod_plus (u * y) q k;
+  M.lemma_mod_plus (u * c) r k;
+  M.small_mod b k;
+  M.small_mod c k;
+  lemma_inverse_cancel y c u v w k
+
+let lemma_inverse_parameters (u v c t k:int)
+  : Lemma (requires k <> 0 /\ (u * v - 1) % (if k > 0 then k else -k) == 0 /\ (c - u * t) % k == 0)
+          (ensures u * v == 1 + (if k > 0 then k else -k) * ((u * v - 1) / (if k > 0 then k else -k)) /\
+                   c == u * t + k * ((c - u * t) / k)) =
+  M.lemma_div_mod (u * v - 1) (if k > 0 then k else -k);
+  M.lemma_div_mod (c - u * t) k
+
+let lemma_inverse_numeric (x y b c u v w q r k:int)
+  : Lemma (requires k <> 0 /\ u * v == 1 + (if k > 0 then k else -k) * w /\
+                    x == u * y + k * q /\ b == u * c + k * r /\
+                    0 <= b /\ b < (if k > 0 then k else -k) /\
+                    0 <= c /\ c < (if k > 0 then k else -k))
+          (ensures (x % k == b <==> y % k == c)) =
+  if k > 0 then lemma_positive_inverse x y b c u v w q r k
+  else (
+    lemma_sign x k;
+    lemma_sign y k;
+    lemma_positive_inverse x y b c u v w (-q) (-r) (-k))
 #pop-options
 
 let lemma_pair (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
@@ -428,6 +478,92 @@ let lemma_distributed (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_c
     lemma_conditional s bc model other x c y z
   | _ -> ()
 
+let lemma_predicate (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (e n d:expr) (k c:int)
+  : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] e /\ k <> 0 /\
+                    predicate_parts e == Some (n, d, k, c))
+          (ensures D.scoped [] n /\ D.scoped [] d /\ get_sort n == A.int_s /\
+                   get_sort d == A.int_s /\ get_sort e == bool_sort /\
+                   A.numeral d == Some (k, 1) /\
+                   (T.truth s bc model other e <==>
+                    AR.integer s bc model other [] (T.empty_environment (S.signature s)) n % k == c)) =
+  let rho = T.empty_environment (S.signature s) in
+  match A.comparison e with
+  | Some (A.Eq, modulo, target) ->
+    (match modulo with
+     | App f [x; y] ->
+       AR.lemma_int_comparison s bc model other [] rho e A.Eq modulo target;
+       lemma_parts modulo n d;
+       AR.lemma_int_numeral s bc model other [] rho k d;
+       AR.lemma_int_numeral s bc model other [] rho c target;
+       DV.lemma_remainder_at s bc model other [] rho f x y
+     | _ -> ())
+  | _ -> ()
+
+let lemma_multiple_values (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (n:expr{D.scoped [] n /\ get_sort n == A.int_s})
+    (r:expr{D.scoped [] r /\ get_sort r == A.int_s})
+    (d:expr{D.scoped [] d /\ get_sort d == A.int_s})
+  : Lemma (requires multiple n r d)
+          (ensures AR.integer s bc model other [] (T.empty_environment (S.signature s)) n ==
+                   AR.integer s bc model other [] (T.empty_environment (S.signature s)) r +
+                   AR.integer s bc model other [] (T.empty_environment (S.signature s)) d *
+                   AR.integer s bc model other [] (T.empty_environment (S.signature s)) (synthesize n r d)) =
+  let rho = T.empty_environment (S.signature s) in
+  let q = synthesize n r d in
+  lemma_binary s bc model other true d q;
+  lemma_binary s bc model other false r (binary true d q);
+  AR.lemma_arithmetic_equivalent s bc model other [] rho n (witness_rhs r d q);
+  AR.lemma_integer_equality s bc model other [] rho n (witness_rhs r d q)
+
+let lemma_inverted_parameters (a b n d r e:expr) (k c j t:int)
+  : Lemma (requires inverted a b /\ predicate_parts a == Some (n, d, k, c) /\
+                    predicate_parts b == Some (r, e, j, t))
+          (ensures
+            k <> 0 /\ j == k /\ e == d /\
+            0 <= c /\ c < magnitude k /\ 0 <= t /\ t < magnitude k /\
+            (let u = multiplier n r in
+             let v, _ = bezout u (magnitude k) in
+             (u * v - 1) % magnitude k == 0 /\ (c - u * t) % k == 0 /\
+             multiple n (binary true (literal u) r) d)) = ()
+
+let lemma_inverted (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (a b:expr)
+  : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\ inverted a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  let rho = T.empty_environment (S.signature s) in
+  match predicate_parts a, predicate_parts b with
+  | Some (n, d, k, c), Some (r, e, j, t) ->
+    let u = multiplier n r in
+    let v, _ = bezout u (magnitude k) in
+    let scaled = binary true (literal u) r in
+    let q = synthesize n scaled d in
+    lemma_inverted_parameters a b n d r e k c j t;
+    assert_norm (magnitude k == (if k > 0 then k else -k));
+    lemma_inverse_parameters u v c t k;
+    lemma_predicate s bc model other a n d k c;
+    lemma_predicate s bc model other b r e j t;
+    AR.lemma_int_numeral s bc model other [] rho k d;
+    assert_norm (D.scoped [] (literal u));
+    assert_norm (AR.int_numeral u (literal u));
+    AR.lemma_int_numeral s bc model other [] rho u (literal u);
+    lemma_binary s bc model other true (literal u) r;
+    lemma_multiple_values s bc model other n scaled d;
+    assert (AR.integer s bc model other [] rho n ==
+            u * AR.integer s bc model other [] rho r +
+            k * AR.integer s bc model other [] rho q)
+      by (FStar.Tactics.V2.smt_sync' 0 0);
+    lemma_inverse_numeric
+      (AR.integer s bc model other [] rho n) (AR.integer s bc model other [] rho r)
+      c t u v ((u * v - 1) / magnitude k)
+      (AR.integer s bc model other [] rho q) ((c - u * t) / k) k;
+    T.lemma_boolean_equality_at s bc model other [] rho a b;
+    T.lemma_equality_at s bc model other [] rho a b
+  | _, _ -> ()
+
 let lemma_forward (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
     (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
     (a b:expr)
@@ -436,7 +572,8 @@ let lemma_forward (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carri
   if normalize a b then lemma_normalize s bc model other a b
   else if stripped a b then lemma_stripped s bc model other a b
   else if scaled a b then lemma_scaled s bc model other a b
-  else lemma_distributed s bc model other a b
+  else if distributed a b then lemma_distributed s bc model other a b
+  else lemma_inverted s bc model other a b
 
 let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
     (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

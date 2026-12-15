@@ -182,6 +182,19 @@ canonical residues, topological/depth guards and unsupported fallback intact.
 Enumerating every valuation is the certificate; do not replace it with samples
 or a fresh satisfiability check, or count this producer evidence as Pulse ACCEPT.
 
+PB-only producer work uses `build_arena_pilot.py --pb-only` with its independent
+two-source closure and private warm cache. Retain the shared ABI and every other
+producer hash. The current kernel exhaustively enumerates three Boolean atoms,
+32 shared nodes, depth 12, eight weighted terms and scaled magnitudes up to 128;
+these are partial signatures, not native proof-DAG ACCEPTs. Separate structural
+machine/signed-sum correspondence from Boolean-cube introduction and use a
+zero-fuel final wrapper: automatic expansion previously made the final universal
+goal overflow, while the split implementation verifies in about 19 seconds.
+Custard C rejects runtime partial applications; use fully applied valuation
+calls, keeping higher-order Boolean-cube helpers ghost-only. Run
+`arena_certified_pb`, `arena_theory_plugins` and `arena_certified_expansion`,
+plus selected report fixtures, not a full Pulse campaign for producer-only work.
+
 Start with up to four F* workers, bounded by available cores and memory; increase
 only after observing per-worker memory and useful independent ready modules.
 Use `--jobs 1` for startup-saving interface-safe batches on constrained hosts.
@@ -290,6 +303,23 @@ metadata. If line endings differ, format only byte-different inputs to their
 staged form, preserve the old receipt, and replay the selected cone again;
 never rewrite measured hashes to pretend the old bytes were verified.
 
+Pseudo-Boolean acceptance uses `--acceptance-family pseudo-Boolean`,
+`ArenaPseudoBooleanTests` and rows 1092-1112. The first ten conversions are
+1092-1100 and 1102; do not relabel the rational-coefficient row 1101.
+Native transport derives LE/GE/EQ tags and exact integer parameters from the
+PB plugin, including implicit unit cardinality weights. The semantic checker
+enumerates every valuation of three Boolean atoms and independently checks
+coverage, types, coefficient arity, eight-term/magnitude-128 limits and
+128-node endpoints. Retain all 29 original controls and the canonical-native
+transport controls, including malformed parameters,
+unsupported signatures, roots and repeated pending leaves. Split environment,
+lookup and Boolean-cube proofs; the cube uses zero unfolding fuel and verifies
+in 25ms. No producer regeneration is needed for this separate AST dispatcher.
+Keep the Shannon-based `RewriteDispatch` and bounded `ExhaustiveDispatch`
+implementations independent. Native PB transport retains tags 500-504 and
+implicit cardinality weights; the exhaustive engine also accepts its original
+550-552 fixture tags. Do not overwrite one engine or its controls with the other.
+
 Finite-field acceptance uses the same scoped phases with
 `--acceptance-family finite-field`, `ArenaFiniteFieldTests`, and rows 1078-1091.
 Count only prior PARTIAL rows that reach actual ACCEPT 0. Its semantic checker
@@ -313,7 +343,7 @@ unrelated dated measurements during concurrent theory development.
 Array acceptance uses `--acceptance-family array` with `ArenaArrayTests` and
 rows 549-581. The first scoped batch converts thirteen prior PARTIAL rows:
 549-554, 558-562, 574-575. Its checker currently requires one Int index, Int
-elements and at most 128 nodes per endpoint; declarations, tags, parameters,
+elements, a combined 512-node budget and a 64-store shadow-search bound; declarations, tags, parameters,
 literal denominators and child sorts must match exactly. Primitive functional
 read/store/constant/equality/ITE semantics justify the derived array laws;
 do not infer map/as-array meanings from their opaque transported names. Retain
@@ -321,6 +351,15 @@ wrong-result, unknown-index, unsupported-carrier, spoofed/parameterized-operator
 disconnected-root and shared-leaf-occurrence controls. Use the same scoped
 publication/preservation gate as finite sets and fields, never a full-matrix
 replay merely to validate these selected rows.
+
+Pseudo-Boolean acceptance uses `--acceptance-family pseudo-boolean` with
+`ArenaPbTests` and rows 1092-1112. Native transport preserves integer
+thresholds and coefficients; nonintegral parameters stay opaque. The checker
+proves its weighted Shannon compilation against concrete integer-sum semantics,
+then uses the existing exhaustive Boolean truth-table theorem. Keep the
+three-atom, four-weighted-argument, depth-four and combined 64-node limits,
+closed scopes, exact declarations, negative controls and scoped preservation
+gate. Rational source row 1101 remains outside this integer-only milestone.
 
 ## Cross-machine handoff and safe publication
 
