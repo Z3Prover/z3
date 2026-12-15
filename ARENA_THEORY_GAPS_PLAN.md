@@ -326,17 +326,50 @@ retained union, not another gain or fresh merged-source replay.
    denominator scaling; never erase the obligation by silently normalizing its
    native source into its target. Finish all ten checks before expensive
    validation, then count only real newly measured ACCEPT 0 results.
-   **Design checkpoint:** native model-value rows 54/63 currently become ordinary
-   uninterpreted constants. Their distinctness requires an authenticated finite
-   model-value context propagated into the shared proof model. Never assume
-   infinitely many distinguishable elements in an arbitrary carrier. Confirm
-   whether to undertake that broader model/transport change or select another
-   ten-gap batch within existing semantics before implementing these rows.
+   **Approved design:** use an authenticated finite model-value context for
+   rows 54/63, with a separate contextual checker contract. The user selected
+   this model/transport extension rather than replacing these candidates.
+   Preserve context-free callers and constrain only registered points, never
+   assume infinitely many distinguishable elements in an arbitrary carrier.
+   The context interface/body, contextual checker soundness and tests pass
+   fresh, factor-one verification before the tenth integration. The witness
+   uses a two-element carrier and rejects a colliding third point.
+   `ArenaContextReplay` now collects one bounded context across the complete
+   proof, preserving the old `ArenaReplay` entry point. Native model-value
+   fixture markers select the contextual API and retain its semantic contract
+   explicitly in replay results. Seventeen runtime controls are wired, but
+   their Pulse verification/compilation and actual native replay are pending;
+   the 100 focused Python harness tests pass after wiring. The merged
+   51-source semantic dependency cone now passes, and the strengthened
+   value-equality theorem and tests pass fresh factor-one verification.
+   Both new Pulse modules pass dependency parsing, but their complete
+   typechecking/runtime cone remains deferred with the batch. Neither
+   model-value row is counted as closed.
+   **Implementation checkpoint:** DISTINCT, scalar-ITE equality expansion,
+   native finite-domain transport/ordering and exact rational PB evaluation
+   are now implemented. Fresh factor-one proofs pass with 18/12/16/16 focused
+   controls; the FD witness uses genuinely bounded carriers. Rational PB keeps
+   authenticated numerator/positive-denominator pairs and checks their exact
+   weighted sum against the integral target across all Boolean valuations.
+   The native shell/test-z3 build and all 1,145 fixture exports pass. The first
+   full production check exposed an implicit operand-scope dependency in the
+   FD proof; explicit scope/rank lemmas now pass fresh factor-one verification.
+   The final 366-source production gate and all 51 affected clients pass.
+   All ten actual native DAGs now reach ACCEPT 0, with 82 scoped controls.
+   Scalar-ITE lowering also handles integer equalities inside the native
+   proof's unsimplified Boolean clauses; its 15 controls include that real
+   intermediate shape and an incorrect-clause refusal. Round
+   `accept-typed-value-10` preserves all 1,135 unselected dictionaries, five
+   earlier scoped receipts and all 150 preceding frames: 749/392/4, 151 frames.
+   The scoped publication path retains model-value context annotations and
+   does not relabel unrelated measurements. Integrate queued `arena` progress,
+   verify retention and publish only to `arena3`; do not recount incoming gains.
 9. **Later definition/rational/carrier obligations.** A one-worker
    diagnostic export of all nine rows 1124-1132 passes native extraction, under
    `build\arena_fd_rec_diagnostic`. The actual finite-domain fixture terms
-   currently export opaque `BaseSort` declarations with `interp = None`;
-   their cardinalities, numeral values and comparison meanings are absent.
+   initially exported opaque `BaseSort` declarations with `interp = None`;
+   their cardinalities, numeral values and comparison meanings were absent.
+   The typed-value batch above now carries those native meanings explicitly.
    Recursive-function applications likewise export uninterpreted declarations
    without their defining equations, including the quantified body in 1131.
    The report's `true => true` placeholders for 1124-1126 are not their actual
@@ -616,8 +649,8 @@ all old arena3 ACCEPTs remain accepted. Preserve both parent histories
 and all incoming active case dictionaries; do not recount the incoming
 sequence-character and integer-power gains as new arena3 improvements.
 The approved finite-context implementation is safely retained in stash
-`4e29d83cdd73e69cb3399a97710b9ffebec59c65` until merge reconciliation
-finishes. Its contextual checker, two-element model witness and collision
+`4e29d83cdd73e69cb3399a97710b9ffebec59c65` and is restored after merge
+reconciliation. Its contextual checker, two-element model witness and collision
 controls passed fresh factor-one F* verification before this pull;
 runtime context propagation and the complete ten-gap batch remain pending.
 
@@ -638,3 +671,22 @@ Focused harness/renderer checks pass 114 tests in 25.606 seconds with one
 optional browser skip. All 107 producer hashes match working and staged bytes,
 and all 51 previously proved finite-context sources remain byte-identical.
 These checks do not replace the deferred native/Pulse runtime validation.
+
+## Completed ten-row typed-value batch
+
+Rows 54/58/59/62/63/64/1101/1124/1125/1126 now pass native DAG replay
+with zero pending leaves: 749 ACCEPT / 392 PARTIAL / 4 unsupported before
+the next arena integration. Checked finite contexts retain the approved
+model-value contract without an infinite-carrier assumption; distinct, scalar
+ITE, finite-domain ranks and exact rational PB metadata have proved checkers.
+The actual nested ITE/CNF intermediate is covered, not just endpoint patterns.
+
+Canonical-byte validation passes 366 production dependencies, 51 Pulse clients,
+Cherry/GCC 15 extraction and all 82 controls. A separate initially empty project
+cache passes the complete 65-source feature implementation/test cone at factor
+one with fresh solvers in 35.895 seconds using 32 workers.
+Receipts are in `build\arena_value_canonical`. All 1,135 unselected active case
+dictionaries, the original 150 history dictionaries and prior scoped receipts
+remain exact. Earlier partial attempts above are historical checkpoints.
+Integrate queued arena progress without recounting its gains, push only arena3,
+immediately pull arena again, and verify exact live publication bytes.

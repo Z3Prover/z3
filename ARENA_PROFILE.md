@@ -5,6 +5,54 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## arena3 typed-value acceptance milestone
+
+Ten actual native DAGs now reach ACCEPT 0: 54, 58, 59, 62, 63, 64, 1101
+and 1124-1126. The retained snapshot is **749 ACCEPT / 392 PARTIAL /
+four unsupported**. All 1,135 unselected case dictionaries, five previous
+scoped receipts and 150 preceding history frames are unchanged; the new
+scoped receipt and 151st frame record this milestone.
+
+Fresh factor-one checks pass DISTINCT soundness and 18 controls, scalar-ITE
+soundness and 15 controls, finite-domain soundness and 16 controls with a
+constructive bounded-carrier model witness, and exact rational PB evaluation
+with 16 controls. Native rational parameters retain separate exact numerators
+and positive denominators; the proof checks all Boolean valuations against
+the integral target rather than replacing the source. Rational PB remains
+bounded to eight terms, three Boolean atoms and magnitude/denominator 128.
+Finite-domain transport retains actual sort identity, cardinality, literals
+and order; its theorem states the bounded-rank semantic contract explicitly.
+
+The 32-worker shell/test-z3 build and all 1,145 native exports pass
+(1,141 replayable / four unsupported). The focused harness/renderer run passes
+121 tests in 28.952 seconds, with one optional browser skip. The final genuine
+366-source canonical-byte production gate takes 207.957 seconds;
+all 51 affected client modules pass in 233.267 seconds. Cherry extraction takes
+10.163 seconds and GCC 15 compilation 33.017 seconds. All 82 scoped controls
+pass; five warmed calls measure 0.002-0.366 milliseconds per selected DAG.
+Logs and receipts are under `build\arena_value_canonical`.
+
+The initial broad diagnostic exposed an implicit FD scope fact, then a
+misstated negative-control expectation and the real ITE proof's unsimplified
+guarded integer equalities. Explicit scope/rank lemmas and sound lowering
+inside Boolean skeletons address those obligations. The mixed-sort FD control
+is refused with one pending leaf, not structural rejection. Earlier diagnostics
+are not relabeled as the successful scoped campaign. Rows 54/63 explicitly
+retain their checked-finite-native-model-values contract; arbitrary carriers
+are not assumed infinite. Publication and the queued `arena` integration remain
+pending at this local checkpoint.
+
+The final staged-byte audit detected inherited CRLF worktree bytes in both
+Swine Power proof files, whose Git bytes were LF. Formatting only those two
+files was followed by a genuine canonical-byte production/client/native replay.
+The superseded unpublished measurement and original input bytes are retained
+under `build\arena_value_scoped`; no hash or verification stamp was repaired.
+The original 150 published history dictionaries remain exact.
+Fresh factor-one verification with fresh solvers and an initially empty project
+cache then passed the complete 65-source feature implementation/test cone in
+35.895 seconds with 32 workers. Its immutable source-hash receipt is
+`build\arena_value_canonical\20261215T090731-fresh-feature-cone.json`.
+
 ## arena3 retained eleventh integration
 
 Local `eb885b57f` pulled `a399887c8`. The incoming recorded campaign retains
@@ -63,6 +111,19 @@ Python harness passes 100 tests in 24.678 seconds and registers 2,158 disjoint
 main controls. This does not claim that the new Pulse entry point or controls
 have been verified, extracted, compiled or replayed; those checks remain
 pending with the complete batch. Existing context-free callers are unchanged.
+
+The merged finite-context semantic dependency cone now passes all **51
+sources** with four workers in **21.297 seconds** (verification scheduler
+20.62 seconds; excludes closure enumeration and source staging). Its strengthened
+theorem proves semantic value equality, sufficient for congruence, as well as
+truth equality. A subsequent private-cache, fresh-solver, factor-one check
+passes the interface/body/tests in **8.536 / 22.088 / 9.246 seconds**.
+The first fresh-root attempt correctly rejected the old shared Tags cache
+with warning 241; the successful attempt uses only copied, genuinely verified
+post-merge dependencies, excluding all three root checked files. No stamp,
+source hash or proof limit was repaired. Dependency parsing also passes for
+both new Pulse modules; their complete typechecking/runtime cone remains
+deferred. Logs and receipts are under `build\arena_value_context`.
 
 ## arena3 retained a19 integration: 2026-12-15
 

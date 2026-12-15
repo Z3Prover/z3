@@ -1057,12 +1057,55 @@ BINDER_CONTROLS = {
 }
 BINDER_CONTROLS.update(NATIVE_BINDER_CONTROLS)
 add_controls(BINDER_CONTROLS)
+MODEL_VALUE_CONTROLS = {
+    22000: ("model_value_equality", 0),
+    22001: ("model_value_reverse_equality", 0),
+    22002: ("model_value_distinctness", 0),
+    22003: ("model_value_congruence", 0),
+    22004: ("model_value_wrong_truth", 1),
+    22005: ("model_value_identical_points", 1),
+    22006: ("model_value_negative_ordinal", 4294967295),
+    22007: ("model_value_uninterpreted_lookalike", 1),
+    22008: ("model_value_shared_pending_occurrences", 2),
+    22009: ("model_value_wrong_advertised_root", 4294967295),
+    22010: ("model_value_missing_congruence", 4294967295),
+    22011: ("model_value_nonnullary_application", 4294967295),
+    22012: ("model_value_unsigned_ordinal_boundary", 0),
+    22013: ("model_value_interpreted_sort", 4294967295),
+    22014: ("model_value_context_free_preserved", 1),
+    22015: ("model_value_context_over_budget", 4294967295),
+    22016: ("model_value_context_within_budget", 0),
+}
+add_controls(MODEL_VALUE_CONTROLS)
+add_controls({
+    24000 + i: (f"distinct_rewrite_{i}", 0 if i in {0, 1, 3, 4, 6, 7, 12, 14, 16} else 1)
+    for i in range(18)
+})
+add_controls({
+    25000 + i: (f"value_ite_{i}", 0 if i in {0, 1, 2, 4, 5, 6, 7, 12, 14} else 1)
+    for i in range(15)
+})
+add_controls({
+    26000 + i: (f"finite_domain_{i}", 0 if i < 8 else 1)
+    for i in range(16)
+})
+add_controls({
+    27000 + i: (f"rational_pb_{i}", 0 if i < 6 or i >= 14 else 1)
+    for i in range(16)
+})
+TYPED_VALUE_CONTROLS = {
+    index: CONTROLS[index]
+    for group in (range(22000, 22017), range(24000, 24018), range(25000, 25015),
+                  range(26000, 26016), range(27000, 27016))
+    for index in group
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
                    "datatype": range(1113, 1124),
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
-                   "binder": {1133, 1134, *range(1137, 1146)}}
+                   "binder": {1133, 1134, *range(1137, 1146)},
+                   "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1410,6 +1453,11 @@ def prepare(args):
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/array/Z3.Array.BooleanDispatch.fst",
             "theories/array/Z3.Array.FunctionDispatch.fst",
+            "semantics/Z3.Semantics.FiniteContextTests.fst",
+            "glue/proof/Z3.Proof.DistinctRewriteTests.fst",
+            "glue/proof/Z3.Proof.ValueIteTests.fst",
+            "glue/proof/Z3.Proof.FiniteDomainRewriteTests.fst",
+            "theories/pb/Z3.PseudoBoolean.RationalTests.fst",
             "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
             "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
@@ -1536,8 +1584,16 @@ def pulse(args):
     text += ["fn run (index:I.t)", "  requires emp", "  returns result:I.t", "  ensures emp", "{",
              "  match I.v index {"]
     for item in successful:
+        contextual = "fixture_model_values:true" in item.get("options", "").split()
+        entry = "ArenaContextReplay.check" if contextual else "ArenaReplay.check"
+        if contextual:
+            item["semantic_context"] = {
+                "kind": "checked-finite-native-model-values",
+                "max_points": 16,
+                "contract": "Z3.Semantics.FiniteContext.admissible",
+            }
         text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
-                 "      ArenaReplay.check p a b", "    }"]
+                 f"      {entry} p a b", "    }"]
     controls_module = {"finite-set": "ArenaFiniteSetTests",
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
@@ -1546,6 +1602,7 @@ def pulse(args):
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
+                       "typed-value": "ArenaValueTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -1560,6 +1617,9 @@ def pulse(args):
     start = time.perf_counter()
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+        (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
+        (HERE / "ArenaModelValueTests.fst", "model-value-verification.log", []),
+        (HERE / "ArenaValueTests.fst", "typed-value-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
@@ -1611,9 +1671,10 @@ def pulse(args):
         (HERE / "ArenaControls.fst", "control-verification.log", []),
         (source, "fixture-verification.log", []),
     ]
-    if scoped:
+    if scoped and family != "typed-value":
         checks = [
             (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+            (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
             (HERE / (controls_module + ".fst"), family + "-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
@@ -1652,6 +1713,7 @@ def pulse(args):
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
+                           "typed-value": TYPED_VALUE_CONTROLS,
                            "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
@@ -2420,7 +2482,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function", "binder",
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function", "binder", "typed-value",
                                                        "pseudo-boolean", "pseudo-Boolean", "datatype"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,

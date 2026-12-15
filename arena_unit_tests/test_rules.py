@@ -303,6 +303,10 @@ class FiniteFieldScopedAcceptance(ScopedAcceptance):
     family = "finite-field"
     row_numbers = set(range(1078, 1091))
 
+class TypedValueScopedAcceptance(ScopedAcceptance):
+    family = "typed-value"
+    row_numbers = {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}
+
 
 class PbScopedAcceptance(ScopedAcceptance):
     family = "pseudo-boolean"
