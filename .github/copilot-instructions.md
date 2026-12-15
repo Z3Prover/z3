@@ -284,24 +284,69 @@ provenance, prior selected-row evidence and a retained snapshot hash. It updates
 only measured cells and keeps other rows and the dated full-campaign metadata
 historical; mixed progress visuals label scoped and retained replay times.
 
+`update-scoped` requires every selected row to be a genuine prior PARTIAL.
+Keep already accepted preservation cases separate from the gain receipt.
+If a broader replay has already passed, retain that receipt unchanged and
+link a gain-only subset to its exact result/library/source hashes; independently
+invoke the attested library for the selected rows and controls before updating.
+Never count revalidated ACCEPTs or recompile unchanged proofs merely to filter
+the publication cohort. The report update writes its metadata before rendering
+visuals: if rendering fails, repair/retry only `scripts\arena_progress.py`.
+Use an existing Python environment with Pillow (the configured Windows Python
+on this host); actual Pulse replay still runs in Linux.
+
 FS-2 acceptance extends that scope with typed Int ranges/cardinality,
 Int-to-Int array maps, Int-to-Bool array filters and singleton equality.
 Range/size/map/filter tags must come from checked finite-set declarations.
 Keep the primitive membership/cardinality coherence and fresh-insertion range
 proof; do not assume the size formula or infer operators from opaque names.
-Use the twenty finite-set controls, including unsupported map-intersection,
+Retain the twenty original finite-set controls, including unsupported map-intersection,
 malformed predicates, parameterized/opaque ranges and disconnected roots.
 Separate range/member/size/map/filter/equality lemmas from packet shape and keep
 the zero-fuel wrapper; a combined lemma previously cost 15.544 seconds.
 After a merge, report newly invalidated dependency costs separately from the
 changed proof family. A slow imported proof is not a reason to bypass the
 complete-closure gate or rerun unrelated campaigns.
+
+FS-3 adds ground equality and lambda-filter equality over closed Int atoms and
+checked single-constructor, single-Int-field datatype boxes. Keep the 128-node
+endpoint budget, exact declarations, lambda sorts and de Bruijn scope checks.
+Constant/implication/disjunction guards must be binder-independent; point
+filters require equal bounds or the checked bijective projection. The nested
+filter law needs an actual finite witness and a proved maximum, not integer
+sampling or infinite-predicate reasoning. Keep all 48 original finite-set
+controls and both legacy-datatype-tag rejection controls. Datatype operators
+use tags 800-804; their sort-schema descriptor remains ExtensionSymbol600.
+Canonicalize datatype names only after checking the native declaration family.
+Split ground membership, filter
+extensionality, environment independence and extrema from dispatch bridges;
+the new semantic closure verified in 4.34s without raising global limits.
+
 Replay inputs and production proof sources default to LF in `.gitattributes`,
 with older byte-preserving producer exceptions retained. Audit all recorded
 replay/dependency hashes against staged blobs, not just generated producer
 metadata. If line endings differ, format only byte-different inputs to their
 staged form, preserve the old receipt, and replay the selected cone again;
 never rewrite measured hashes to pretend the old bytes were verified.
+
+Pseudo-Boolean acceptance uses `--acceptance-family pseudo-Boolean`,
+`ArenaPseudoBooleanTests` and rows 1092-1112. The first ten conversions are
+1092-1100 and 1102; do not relabel the rational-coefficient row 1101.
+Current native transport uses canonical tags 500-504 and the Shannon checker
+described below. The independent `Z3.PseudoBoolean.ExhaustiveDispatch`
+retains historical tags 550-552 and canonical-native compatibility; do not
+overwrite either proved engine or its control namespace. The exhaustive checker
+enumerates every valuation of three Boolean atoms and independently checks
+coverage, types, coefficient arity, eight-term/magnitude-128 limits and
+128-node endpoints. Retain all 29 original controls and the canonical-native
+transport controls, including malformed parameters,
+unsupported signatures, roots and repeated pending leaves. Split environment,
+lookup and Boolean-cube proofs; the cube uses zero unfolding fuel and verifies
+in 25ms. No producer regeneration is needed for this separate AST dispatcher.
+Keep the Shannon-based `RewriteDispatch` and bounded `ExhaustiveDispatch`
+implementations independent. Native PB transport retains tags 500-504 and
+implicit cardinality weights; the exhaustive engine also accepts its original
+550-552 fixture tags. Do not overwrite one engine or its controls with the other.
 
 Finite-field acceptance uses the same scoped phases with
 `--acceptance-family finite-field`, `ArenaFiniteFieldTests`, and rows 1078-1091.
@@ -351,8 +396,11 @@ gate. Rational source row 1101 remains outside this integer-only milestone.
 Continue the theory-gap/acceptance milestone stream on `arena1`, preserving its
 local work. Commit and push each validated milestone to `origin/arena1`, never
 to `arena`. After every successful push, publish its visuals with
-`gh workflow run update-coz3-pages.yml --repo Z3Prover/bench -f arena_ref=arena1`
-and verify the publisher, Pages deployment and exact live artifacts.
+`gh workflow run update-coz3-pages.yml --repo Z3Prover/bench -f arena_ref=arena1 -f refresh_nfv=false`
+and verify the publisher, Pages deployment and exact live artifacts. The
+publisher retains its global lock through live-byte verification; do not
+release it at the Git push or refresh unrelated NFV history for an arena-only
+milestone.
 Then pull `origin arena` into `arena1` before beginning the next milestone;
 preserve concurrent changes and revalidate only the intersecting cone. Keep the
 merge local until the next milestone push, and never force-push either branch.

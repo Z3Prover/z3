@@ -10,6 +10,276 @@ its evidence and intentionally partial matrix coverage are tracked in the
 Certification of a group does not imply complete parity with every native
 rule or parameter.
 
+## Seventh full four-branch integration: 2026-12-15
+
+Full-matrix validated source: `8b0f0e987e89498ae0efd6f1b14b9b4dcaf14ca3`.
+Integrated fixed `arena1` `2bf5fe0d1` and `arena4` `646f1d298`; `arena2`
+`53b488837` and `arena3` `8bc9c9787` were already merged.
+The complete 1145-row native/Pulse campaign measured **697 ACCEPT,
+444 PARTIAL, 4 unsupported, zero REJECT**. Exact gains over the sixth full
+integration are sequence rows **591, 611, 650-651, 653-654, 657-661** and
+finite-set rows **1067, 1069-1077**: **21 gains, no losses**.
+All **3147 runtime/harness tests** passed with four skips.
+
+All **2426 independently compiled controls** passed: **1910 main, 25 field,
+50 set, 191 BV, 147 array, 69 original PB and 34 exhaustive PB**. Every
+library was freshly built. All three array engines and both active PB engines
+remain. New finite-set ground/lambda-filter/boxed-Int/finite-maximum equalities,
+conditional sequence lengths, typed element access and the guarded second-unit
+concat-prefix producer retain their semantic bounds and rejection tests.
+Box operators use datatype tags 800/803; sort-schema descriptor 600 is unchanged.
+Two old-tag rejection controls protect that distinction.
+
+Complete **64-source producer verification** and genuine full regeneration
+verified all **86 source/generated hashes**. Native producer/adapter/exporter
+targets, six affected suites, 18 builder tests and real transport checks passed.
+Complete **319-source production**, **320-source fixture-theory** and all
+**43 current private fixture** gates passed. Exact **51-root coverage** includes
+eight supplementary roots with byte/Git/tool/resource-identical successful
+prior 232-source proofs; the 2.41 s attestation is not a fresh legacy proof.
+
+Proof-only follow-up `f27efe38aca9494d88fbae37fac747a6597a4893` isolates
+the same 18 search assertions, improving matched normalization probes by
+**16.4%** without changing proof limits. Its complete producer closure and
+genuine regeneration passed. Every generated C/header and all **374**
+replay/checker input hashes remain identical to the full campaign, with all
+optimized producer hashes attested against committed Git bytes.
+History round **124** preserves all **123 preceding dictionaries exactly**.
+See [ARENA_PROFILE.md](ARENA_PROFILE.md) for all phase/experiment timings,
+the pipeline pie chart, reuse evidence and build/F*/compiler hotspot analysis.
+
+## Sixth full four-branch integration: 2026-12-15
+
+Validated source: `54b47f07675cc6cf04a3edc2dfc5993fb2ef8168`.
+Integrated `arena3` `8bc9c9787`; the other three fixed branch tips were already
+merged. The full 1145-row native/Pulse campaign measured **676 ACCEPT,
+465 PARTIAL, 4 unsupported, zero REJECT**. The exact gains over the fifth
+full integration are **566-573, 576, 577**: **ten gains, no losses**.
+All **3087 runtime/harness tests** passed with four skips.
+
+All **2336 independently compiled controls** passed: 1850 main, 25 field,
+20 set, 191 BV, 147 array, 69 original PB and 34 exhaustive PB. Every library
+was freshly built. Both PB engines and all three array engines remain, with
+bounded Boolean-array semantics, constant-store/default proofs, authenticated
+native Boolean maps and datatype operator tags 800-804. The declaration-family
+naming guard and distinct datatype sort-schema descriptors are preserved.
+
+The new Boolean proof pair is registered in the production manifest. Genuine
+complete **313-source** production and **314-source** fixture-theory gates
+passed, followed by all **42 private fixture roots**. Exact **50-root coverage**
+adds eight supplementary roots whose entire current **232-source closure**,
+source/Git bytes and pinned tool/resource identities match successful prior
+proofs. Their 4.18 s reuse attestation is not a new proof run or a fabricated
+stamp. The unchanged genuine 84-hash producer receipt passed CMake/builder
+guards without unnecessary regeneration.
+
+The changed native exporter was rebuilt; four affected native suites, actual
+transport self-tests, complete extraction and CLI/Python smokes passed.
+Unchanged native solver sources did not require another full `/a` campaign.
+All **367 source hashes** match canonical committed bytes. Round **118**
+preserves all **117** preceding dictionaries, including scoped branch evidence.
+See [ARENA_PROFILE.md](ARENA_PROFILE.md) for phase timings, the pipeline pie
+chart, exact cache-reuse evidence and remaining build/F*/compiler hotspots.
+
+## Fifth full four-branch integration: 2026-12-15
+
+Validated source: `4590461fd1e2d17d6d0e0a13a5b56f972154b797`.
+Integrated fixed tips: `arena1` `e5ca659a4`, `arena2` `53b488837`,
+`arena3` `4842c2a45`; `arena4` `159a6ecf4` was already present.
+The full 1145-row native/Pulse campaign measured **666 ACCEPT,
+475 PARTIAL, 4 unsupported, zero REJECT**. Against the preceding full
+integration, the exact gains are modular inversion rows **159-161**
+and datatype rows **1113-1123**: **14 gains, no losses**.
+All **3014 runtime/harness tests** passed with four skips.
+
+The complete **311-source** production gate passed in 249.49 s; all
+**232 supplementary theory/test sources**, including all 35 outside
+production, passed in 1630.61 s. The exact **49-root regression coverage**
+is the Git-byte-attested union of 41 private replay fixtures and eight
+supplementary theory roots, with identical proof-source/tool/resource
+identities. This avoids repeating 41 fixture checks in the supplementary
+stage without dropping obligations. CMake and all 18 producer-builder tests
+confirmed that the genuine **84-hash producer receipt** and its inputs are
+unchanged; no unnecessary producer regeneration is claimed.
+
+All **2206 independent compiled controls** passed: 1784 main, 25 field,
+20 set, 191 BV, 83 array, 69 original PB and 34 exhaustive PB.
+Both PB and array engines are retained. The original PB term/depth
+boundaries remain direct original-engine controls; integrated malformed,
+false-equivalence and root negatives remain, with positive coverage for
+the broader valid exhaustive cases. Recovery rebuilt three affected
+libraries and guarded reuse of four unchanged libraries; every control
+was re-executed. All proof/fixture inputs and binaries were hash-attested.
+
+Full-matrix testing found and fixed datatype canonical naming accidentally
+overlapping finite-set transport tags; names are now declaration-family
+qualified, preserving finite-set rows 1048, 1063 and 1066. History tests
+establish a coherent in-memory baseline after branch-history union without
+altering stored history. The corrected native build, eleven affected
+suites, full native `/a`, CLI/Python smokes, full Pulse and runtime campaign
+all passed. Local NBE on the expensive document proof failed unchanged
+assertions and was rejected; contracts and production limits are unchanged.
+
+Round **115** preserves all **114 preceding dictionaries exactly**.
+All **364 replay/checker source hashes** match committed Git bytes.
+Validation used the pinned proof backend, separate native caches/output
+directories and at most eight shared workers. See
+[ARENA_PROFILE.md](ARENA_PROFILE.md) for phase timings, the timing chart,
+retry costs, fresh hotspots and build/F*/system improvement analysis.
+
+## Fourth full four-branch integration: 2026-12-14
+
+Validated source: `4f3f402776b64437bc67e34e2e56cda27ffdbc0d`.
+Integrated fixed tips: `arena1` `803eebe84`, `arena2` `4e9e8c79b`,
+`arena3` `78083696f`, and `arena4` `159a6ecf4`.
+The complete 1145-row native/Pulse campaign measured **652 ACCEPT,
+489 PARTIAL, 4 unsupported, zero REJECT**. The 32 actual gains are
+20 integer PB rows, ten sequence rows and two integer absolute-value rows.
+All **2915 runtime/harness tests** passed with four skips.
+
+The complete 62-source producer closure passed in 36.49 s, followed by
+34.42 s of genuine full regeneration. All 84 producer/source/artifact hashes
+matched canonical native files and staged Git blobs. The metadata-gated
+native build passed in 40.99 s; all eight affected native suites, the full
+native `/a` suite, 18 producer-builder regressions and CLI/Python smoke tests
+passed. The complete 307-source production closure passed in 583.43 s;
+the complete 232-source supplementary theory/test closure, including all
+35 sources outside production, passed in 1610.21 s. All 47 supplementary
+static/theory fixture roots passed in 325.16 s.
+
+All **2087 independent compiled controls** passed freshly: 1699 main,
+25 finite-field, 20 finite-set, 191 BV, 83 array and 69 PB checks.
+Both original and primitive array engines remain intact, including their
+old controls and the incoming integrated controls. Disjoint namespaces,
+duplicate-rejecting registration and malformed/root/boundary checks remain.
+The bounded PB producer certificate is distinct from the PB native-proof
+replay certificate; producer support alone does not count as Pulse ACCEPT.
+
+A goal-local NBE normalization followed by ordinary SMT discharge repairs
+the unchanged sequence search-control conjunction at its original limits.
+The matched default attempt timed out after 18.82 s; the local tactic passed
+in 30.23 s. This is **timeout-to-pass evidence, not a speedup**. The ineffective
+request-flattening experiment was reverted; global NBE remains disabled.
+Validation-only O1 plus explicit tail-call optimization is retained.
+See [ARENA_PROFILE.md](ARENA_PROFILE.md) for phase timings, visualization,
+fresh hotspots, failed experiments and build/F*/system opportunities.
+
+Round **106** preserves all **105 preceding round dictionaries unchanged**.
+All 358 replay/checker source hashes match committed Git bytes. Verification,
+control compilation and replay used separate native caches/output directories,
+the pinned proof backend and at most eight shared workers. The earlier dated
+and scoped branch receipts below retain their original measurements and scope.
+
+## Twenty integer PB proof closures
+## Eleven datatype proof closures
+## Ten genuine Boolean/constant-array proof closures
+
+**Measured outcome (2026-12-15T00:55:06Z):** rows **566-573, 576 and 577**
+changed from PARTIAL to **ACCEPT 0** on their actual native proof DAGs.
+The mixed snapshot is **673 ACCEPT / 468 PARTIAL / 4 unsupported**,
+with **110 records**. All **1,135 unselected case dictionaries** and
+**109 prior records** are unchanged; producer-certification flags are retained.
+Row **557 was already ACCEPT** in the incoming baseline: it is an unchanged
+regression, not a gain. The publication guard rejected the initial selection
+that mistakenly included it; the ten-gain threshold was not lowered.
+
+The Boolean engine interprets authenticated native maps and set
+union/difference/subset pointwise over `(Array Int Bool)`, with at most
+three opaque array atoms and 128 combined AST nodes. Exhaustive Boolean
+truth-table soundness applies at every Int index; subset and array equality
+are universal, not sampled. Native mapped functions are identified by their
+checked basic-family declarations, signatures and parameters, never names.
+Associative union transport checks its binary declaration and linked carrier
+parameter before accepting unary/n-ary applications.
+
+The Int-array engine additionally proves same-base/index store equality,
+including the native intermediate conjunction of read equalities, and
+one-store constant-array equality including both written values and defaults.
+The latter is derived by reading at the written index and a fresh Int index,
+not by assuming a default-value law. Other carriers, general mapped functions,
+lambda/binder transport and general store-chain equality remain outside these
+new signatures. There are no new rewrite axioms or runtime solver queries.
+
+All **147 scoped controls**, **1,818 main controls** and **55 retained native
+regressions** pass. The latter comprise eleven datatype, ten extended
+finite-set, twenty PB and fourteen array rows; none is a new gain.
+The complete **311-source production gate**, **43 shared fixture modules**,
+fresh unscaled affected proof pairs, six affected native suites, 79 focused
+harness tests and 13 renderer tests pass. All **430 attested sources**,
+including **84 producer/artifact entries**, match working and staged Git bytes.
+
+This batch also repairs a fail-closed transport regression: datatype operator
+tags 600-604 collided with extended finite sets. Datatype operators now use
+800-804; the structural datatype sort descriptor remains in its separate
+typed namespace. Native finite-set name/tag checks, old-tag refusals and fresh
+datatype/extended-set replay cover the repair. Historical receipts remain
+unchanged. Current datatype controls number 55, versus the original 53 below.
+Measured phase timings and diagnostic/rework distinctions are recorded in
+`ARENA_PROFILE.md`. This is a scoped milestone, not a new whole-matrix replay.
+
+## Fourth integration: retained checker union
+
+Incoming `22d4b7b1d` measured 652 ACCEPT rows. This union additionally retains
+the eleven datatype closures verified and published in `4842c2a45`, with their
+original case dictionaries and scoped receipt. The mixed baseline is
+**663 ACCEPT / 478 PARTIAL / 4 unsupported**. This is not a new whole-matrix
+replay and none of these retained rows is a new gain in the next milestone.
+All 106 incoming rounds and both missing arena3 records are preserved;
+a separately labeled retained-union checkpoint brings the history to 109.
+The following datatype measurements describe their original 651-ACCEPT
+branch snapshot, not a fresh verification of this new integration.
+
+## Retained eleven datatype proof closures
+
+**Measured outcome (2026-12-14T23:00:01Z):** rows **1113-1123** changed
+from PARTIAL to **ACCEPT 0** on their actual native proof DAGs. The retained
+mixed snapshot is now **651 ACCEPT / 490 PARTIAL / 4 unsupported**.
+All **1,134 unselected case dictionaries** and the **101 historical rounds**
+are unchanged. A separately labeled retained-union checkpoint records the
+640-ACCEPT integration baseline, followed by this eleven-gain round:
+**103 records** in total. Neither incoming gains nor old PB gains are counted
+as new datatype closures.
+
+The checker proves normalization over concrete tagged products: recognizers,
+matching accessors, guarded updates, constructor disjointness and injectivity.
+Native transport carries structural datatype shapes and checks registered
+constructor/recognizer/accessor associations, update parameters and exact
+domains/ranges. Scope is closed formulas with one or two constructors, at
+most two Int fields per constructor and **64 combined AST nodes**.
+Wrong-constructor accessors retain an arbitrary primitive fallback.
+No rewrite-law axiom, producer-certification assumption or runtime solver
+query is used; broader recursive/mixed-field datatype signatures are not
+claimed.
+
+The interface and soundness implementation pass fresh, unscaled F*
+verification at local resource limit 10. All **53 compiled datatype controls**
+pass, including both directions, malformed declarations, unsupported
+signatures, proof-graph refusals and exact **64-node acceptance / 65-node
+refusal**. The complete **307-source production closure** passed with a
+32-worker budget in **207.22 s**. Final scoped fixture verification took
+**306.89 s**; actual native-DAG checks measured **0.014-0.123 ms** per row.
+The four affected native datatype/array/finite-set/expansion suites and
+rebuilt CLI/Python solving smokes pass.
+
+The final **41-module shared-client gate** and all **1,672 compiled main
+controls** pass. Fresh replay of the twenty retained integer PB cases and
+thirteen retained Int-array cases remains **ACCEPT 0**; these 33 regressions
+are not additional gains or replacements for their historical receipts.
+All **420 attested files**, including **80 producer/artifact entries**, match
+both the working bytes and staged Git blobs. Thirteen renderer tests and
+the focused harness/history tests pass.
+
+
+The incoming `d8084dceb` full campaign measured 620 ACCEPT rows. This
+integration additionally retains the twenty PB ACCEPTs measured on `arena3`
+at 2026-12-14T21:22:12Z, with their original case dictionaries and complete
+scoped receipt. The mixed baseline is **640 ACCEPT / 501 PARTIAL /
+4 unsupported**. This evidence union is not a new whole-matrix replay and
+does not count the PB closures again as new gains. All 100 incoming historical
+rounds and the one missing PB round are preserved, for 101 historical rounds;
+the additional retained-union checkpoint is not a new replay.
+
+## Retained twenty integer PB proof closures
 ## Fourth full four-branch integration: 2026-12-14
 
 Validated source: `4f3f402776b64437bc67e34e2e56cda27ffdbc0d`.
@@ -341,6 +611,7 @@ operator-arity blockers remain explicit and unchanged.
     - [Seq-13: literal content and bounded ground evaluation](#seq-13-literal-content-and-bounded-ground-evaluation)
     - [Seq-14: first/last occurrence search](#seq-14-firstlast-occurrence-search)
     - [Seq-15: bounded ground predicates and compact equality](#seq-15-bounded-ground-predicates-and-compact-equality)
+    - [Seq-16: conditional length and typed element access](#seq-16-conditional-length-and-typed-element-access)
     - [F* compilation checkpoint](#f-compilation-checkpoint)
     - [Certification stages](#certification-stages)
     - [Sequence construction, length, and power](#sequence-construction-length-and-power)
@@ -406,6 +677,8 @@ operator-arity blockers remain explicit and unchanged.
     - [Validation and measured coverage](#validation-and-measured-coverage)
   - [Validation log](#validation-log)
   - [Arena4 integration checkpoint](#arena4-integration-checkpoint)
+  - [Post-Seq-15 arena integration](#post-seq-15-arena-integration)
+  - [Pre-Seq-16 arena integration](#pre-seq-16-arena-integration)
 
 ## Proof progress
 
@@ -614,7 +887,8 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arithmetic-integer-absolute-values | 245 | 0 | 7 | 14 | 559 | 5 | 41 | 135 (+0/-0) | 244 (+0/-3) | 1 (+0/-0) | 46 (+0/-9) |
 | Seq-15: 10 ACCEPTs + 1 certified schema | 245 | 0 | 0 | 14 | 593 | 43 | 9 | 135 (+0/-0) | 248 (+4/-0) | 1 (+0/-0) | 50 (+4/-0) |
 | pb-pb1-11 | 245 | 0 | 0 | 14 | 573 | 23 | 43 | 135 (+0/-0) | 247 (+3/-4) | 1 (+0/-0) | 64 (+18/-4) |
-| arena3: twenty integer PB proof closures | 252 | 7 | 0 | 7 | 615 | 52 | 10 | 135 (+0/-0) | 247 (+0/-0) | 1 (+0/-0) | 55 (+2/-11) |
+| arena1-merge-fdf185848 | 252 | 7 | 0 | 7 | 605 | 32 | 0 | 135 (+0/-0) | 247 (+0/-0) | 1 (+0/-0) | 66 (+2/-0) |
+| arena3: twenty integer PB proof closures | 252 | 0 | 0 | 7 | 615 | 20 | 10 | 135 (+0/-0) | 247 (+0/-0) | 1 (+0/-0) | 55 (+0/-11) |
 | arithmetic-absolute-values-arena-integration | 252 | 0 | 0 | 7 | 600 | 5 | 20 | 135 (+0/-0) | 244 (+0/-3) | 1 (+0/-0) | 46 (+0/-9) |
 | Four-branch integration e5bafc831 | 252 | 0 | 0 | 7 | 620 | 22 | 2 | 135 (+0/-0) | 250 (+6/-0) | 1 (+0/-0) | 57 (+11/-0) |
 | arithmetic-modular-coefficient-inversion | 252 | 0 | 0 | 7 | 603 | 5 | 22 | 135 (+0/-0) | 244 (+0/-6) | 1 (+0/-0) | 46 (+0/-11) |
@@ -730,7 +1004,8 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | arithmetic-integer-absolute-values | 133 | 5 | 0 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Seq-15: 10 ACCEPTs + 1 certified schema | 124 | 0 | 9 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | pb-pb1-11 | 124 | 0 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
-| arena3: twenty integer PB proof closures | 128 | 4 | 0 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena1-merge-fdf185848 | 128 | 4 | 0 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: twenty integer PB proof closures | 128 | 0 | 0 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arithmetic-absolute-values-arena-integration | 133 | 5 | 0 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration e5bafc831 | 131 | 0 | 2 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arithmetic-modular-coefficient-inversion | 136 | 5 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
@@ -795,31 +1070,56 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 <!-- arena-scoped-acceptance:start -->
 ### Scoped proof-acceptance milestones
 
-**`arena3: ten scoped BV division and distribution closures`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (bit-vector); replayed 2026-12-14T16:00:59.678015+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`accept-finite-field-ff1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (finite-field); replayed 2026-12-14T16:07:58.768306+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`accept-array-a1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T18:04:08.926356+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
-**`arena3: seven standard-semantics BV closures`**: 7 native proof checks changed from PARTIAL to ACCEPT 0 (bit-vector); replayed 2026-12-14T17:25:21.604724+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 **`accept-finite-set-fs2-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T20:18:54.269268+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`arena3: thirteen Int-array proof closures`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T19:50:23.886352+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3: twenty integer PB proof closures`**: 20 native proof checks changed from PARTIAL to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`accept-datatype-dt1-11-arena3`**: 11 native proof checks changed from PARTIAL to ACCEPT 0 (datatype); replayed 2026-12-14T23:00:01.737145+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3: twenty integer PB proof closures`**: 20 native proof checks changed from PARTIAL to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`accept-datatype-dt1-11-arena3`**: 11 native proof checks changed from PARTIAL to ACCEPT 0 (datatype); replayed 2026-12-14T23:00:01.737145+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3-array-boolean-10-2026-12-15`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-15T00:55:06.150516+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`accept-pb-pb1-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (pseudo-Boolean); replayed 2026-12-14T22:26:07.012318+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`fs-fs3-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-15T01:01:02.266039+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
 
-Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
+The retained Int-array replay engines cover one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker has a combined 512-node budget and a 64-store shadow-search bound. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
 
-Array replay currently covers one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker bounds each endpoint to 128 expression nodes. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
-Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks as full replay and documented primitive BV model assumptions. Bound-variable concat splits additionally use the current binder environment. It includes the applicable BV positive and negative controls, wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
-Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks as full replay and documented primitive BV model assumptions. Bound-variable concat splits additionally use the current binder environment. It includes the applicable BV positive and negative controls, wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
+The additional primitive array engine checks one-dimensional Int-indexed, Int-valued arrays with concrete primitive select/store/constant, Int equality, array extensional equality, integer ITE, Boolean conjunction, same-base/index equal-store and constant-store/default equality semantics. Opaque terms have arbitrary interpretations; no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, a combined 512-node budget and a 64-store shadow-search limit fail closed. Other element/index sorts and broader array operations remain outside this engine. Producer certification flags and unrelated replay measurements are preserved.
 
-Array scoped replay checks one-dimensional Int-indexed, Int-valued arrays with concrete primitive select/store/constant, Int equality, array extensional equality and integer ITE semantics. Opaque terms have arbitrary interpretations; no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, a combined 512-node budget and a 64-store shadow-search limit fail closed. Other element/index sorts and broader array operations remain outside this engine. Producer certification flags and unrelated replay measurements are preserved.
-**`arena3: twenty integer PB proof closures`**: 20 native proof checks changed from PARTIAL to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+Boolean-array replay interprets authenticated native Boolean map/set declarations pointwise over Int indices and Bool elements. Exhaustive truth-table soundness covers every valuation of at most three opaque array atoms, with 128 combined AST nodes; subset and array equality quantify over every Int index. Boolean literal constants, NOT, AND, OR, union and difference have concrete primitive meanings, not assumed rewrite laws or sampled indices. Opaque mapped functions, other carriers and binder/default-array laws remain outside this engine.
+
+Pseudo-Boolean replay interprets genuine integer threshold/coefficient parameters and cardinalities, with exact declarations and Boolean signatures. A proved Shannon compiler reduces weighted sums to the existing exhaustive Boolean truth-table checker, not a fresh solver query. Scope is closed Boolean formulas with at most three atoms, four arguments per weighted constraint, depth four and 64 combined AST nodes. Nonintegral native parameters and larger signatures remain pending.
+
+Array replay currently covers one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker has a combined 512-node budget and a 64-store shadow-search bound. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
+
+The additional primitive array engine checks one-dimensional Int-indexed, Int-valued arrays with concrete primitive select/store/constant, Int equality, array extensional equality and integer ITE semantics. Opaque terms have arbitrary interpretations; no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, a combined 512-node budget and a 64-store shadow-search limit fail closed. Other element/index sorts and broader array operations remain outside this engine. Producer certification flags and unrelated replay measurements are preserved.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Pseudo-Boolean replay interprets genuine integer threshold/coefficient parameters and cardinalities, with exact declarations and Boolean signatures. A proved Shannon compiler reduces weighted sums to the existing exhaustive Boolean truth-table checker, not a fresh solver query. Scope is closed Boolean formulas with at most three atoms, four arguments per weighted constraint, depth four and 64 combined AST nodes. Nonintegral native parameters and larger signatures remain pending.
+
+**`accept-finite-field-ff1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (finite-field); replayed 2026-12-14T16:07:58.768306+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`accept-finite-set-fs2-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T20:18:54.269268+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`accept-pb-pb1-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (pseudo-Boolean); replayed 2026-12-14T22:26:07.012318+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+Array replay currently covers one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker bounds each endpoint to 128 expression nodes. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
+
+Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact integer bounds and coefficients, including implicit unit cardinality weights. The checker proves equality of signed mathematical sum predicates for every valuation of at most three Boolean atoms, independently checks atom coverage, and preserves native proof-DAG structural/root checks. Each endpoint has at most 128 nodes, each constraint at most eight terms, and coefficients/bounds have magnitude at most 128. Unsupported signatures, nonintegral transport and malformed parameters remain pending. This is exhaustive semantics, not sampled PB predicates, rewrite-law axioms or fresh SMT solving.
+Datatype replay carries native sort/constructor identity, complete bounded constructor shapes and checked recognizer/accessor/update associations. The checker proves normalization over concrete tagged products with ordinary recognition, field projection, guarded updates and structural equality. It supports one or two constructors with at most two Int fields each and 64 combined AST nodes, in closed scope. Wrong-constructor accessors retain an arbitrary primitive fallback; no unconditional accessor/update law, producer-certification assumption or fresh solver query is used.
+Historical pseudo-Boolean tags 550-552 remain supported by BoundedDispatch, separately from the current canonical native tags 500-504 and their Shannon compiler. The historical protocol carries exact integer bounds and coefficients, including implicit unit cardinality weights. The checker proves equality of signed mathematical sum predicates for every valuation of at most three Boolean atoms, independently checks atom coverage, and preserves native proof-DAG structural/root checks. Each endpoint has at most 128 nodes, each constraint at most eight terms, and coefficients/bounds have magnitude at most 128. Unsupported signatures, nonintegral transport and malformed parameters remain pending. This is exhaustive semantics, not sampled PB predicates, rewrite-law axioms or fresh SMT solving.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -890,8 +1190,8 @@ checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| `not(not(p)) = p` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | SUCCESS | 64.191 | SUCCESS | 909.858 | SUCCESS | 2638.837 |
-| `not(true) = false` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | SUCCESS | 84.500 | SUCCESS | 130.044 | SUCCESS | 2643.134 |
+| `not(not(p)) = p` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | SUCCESS | 64.191 | SUCCESS | 909.858 | SUCCESS | 2638.837 |
+| `not(true) = false` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | SUCCESS | 84.500 | SUCCESS | 130.044 | SUCCESS | 2643.134 |
 | `not(false) = true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | SUCCESS | 98.628 | SUCCESS | 104.586 | SUCCESS | 2646.448 |
 | Binary `and(p,true) = p` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | SUCCESS | 84.395 | SUCCESS | 94.724 | SUCCESS | 2634.572 |
 | Binary `and(p,false) = false` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | FAILURE | 86.108 | SUCCESS | 114.432 | SUCCESS | 2558.616 |
@@ -1371,7 +1671,7 @@ For Certified ticks, retain these additional producer/checker restrictions:
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
-| Unary ADD or MUL application reduces to its sole operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.005 | SUCCESS | 89.313 | SUCCESS | 924.318 | N/A | — |
+| Unary ADD or MUL application reduces to its sole operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | SUCCESS | 89.313 | SUCCESS | 924.318 | N/A | — |
 | Unary SUB application reduces to its sole operand | ✓ | ✓ | — | — | UNAVAILABLE | N/A | — | N/A | — | N/A | — |
 | Binary `x+0=0+x=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | SUCCESS | 87.267 | SUCCESS | 887.148 | N/A | — |
 | Binary `x−0=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | SUCCESS | 87.198 | SUCCESS | 107.683 | N/A | — |
@@ -1385,8 +1685,8 @@ For Certified ticks, retain these additional producer/checker restrictions:
 | General numeral ADD, MUL, SUB and NEG evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.014 | SUCCESS | 94.196 | SUCCESS | 106.128 | N/A | — |
 | Negation lowers to multiplication by `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.009 | SUCCESS | 96.136 | SUCCESS | 115.461 | N/A | — |
 | A normalized coefficient `ALL`, with `w>1`, renders as unary NEG | — | ✓ | partial | ✓ | ACCEPT 0; 0.009 | SUCCESS | 87.731 | SUCCESS | 98.880 | N/A | — |
-| ADD/MUL flattening at the first child, both arities at least two; legacy requires `flat` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | SUCCESS | 84.959 | SUCCESS | 93.137 | N/A | — |
-| ADD/MUL flattening at other operand positions; legacy requires `flat` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.009 | SUCCESS | 87.158 | SUCCESS | 97.726 | N/A | — |
+| ADD/MUL flattening at the first child, both arities at least two; legacy requires `flat` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | SUCCESS | 84.959 | SUCCESS | 93.137 | N/A | — |
+| ADD/MUL flattening at other operand positions; legacy requires `flat` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.010 | SUCCESS | 87.158 | SUCCESS | 97.726 | N/A | — |
 | Additive numeral accumulation and modular wraparound, including separated/nested constants | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.009 | SUCCESS | 86.008 | SUCCESS | 94.351 | N/A | — |
 | Multiplicative numeral accumulation modulo `2^w` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | FAILURE | 87.684 | SUCCESS | 98.168 | N/A | — |
 | `c×(d×x)` combines the coefficients, including with legacy `flat=false` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.013 | SUCCESS | 88.782 | SUCCESS | 92.559 | N/A | — |
@@ -1907,17 +2207,17 @@ measurements for the five newly supported arena subsets.
 | `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | — | — | PARTIAL 1; 0.128 | N/A | — | N/A | — | SUCCESS | 2582.506 |
 | Map over stores at shared indices, allowing constant-array arguments | ✓ | — | — | — | PARTIAL 1; 0.255 | N/A | — | N/A | — | SUCCESS | 2608.898 |
 | Map over lambdas/constant arrays becomes a lambda | ✓ | — | — | — | PARTIAL 1; 0.214 | N/A | — | N/A | — | N/A | — |
-| Double pointwise Boolean complement cancels | ✓ | ✓ | partial | — | PARTIAL 1; 0.117 | N/A | — | N/A | — | SUCCESS | 2762.942 |
-| Pointwise AND/OR flattening and duplicate removal | ✓ | ✓ | partial | — | PARTIAL 1; 0.191 | N/A | — | N/A | — | SUCCESS | 2490.687 |
-| Pointwise complementary operands give the constant empty/full set | ✓ | ✓ | partial | — | PARTIAL 1; 0.135 | N/A | — | N/A | — | SUCCESS | 2550.353 |
-| Simplify complemented nested pointwise AND using known operands | ✓ | ✓ | partial | — | PARTIAL 1; 0.254 | N/A | — | N/A | — | SUCCESS | 2503.112 |
-| Singleton array-set union/intersection = operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.109 | N/A | — | N/A | — | N/A | — |
-| Array-set union/intersection/complement lowered to Boolean maps | ✓ | ✓ | partial | — | PARTIAL 1; 0.169 | N/A | — | N/A | — | SUCCESS | 2646.852 |
-| Array-set difference lowered to intersection with complement | ✓ | ✓ | partial | — | PARTIAL 1; 0.144 | N/A | — | N/A | — | SUCCESS | 2474.520 |
-| Array-set subset lowered to equality (different equivalent normal forms) | ✓ | ✓ | partial | — | PARTIAL 1; 0.350 | N/A | — | N/A | — | FAILURE | 2481.521 |
+| Double pointwise Boolean complement cancels | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.117 | N/A | — | N/A | — | SUCCESS | 2762.942 |
+| Pointwise AND/OR flattening and duplicate removal | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.191 | N/A | — | N/A | — | SUCCESS | 2490.687 |
+| Pointwise complementary operands give the constant empty/full set | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.135 | N/A | — | N/A | — | SUCCESS | 2550.353 |
+| Simplify complemented nested pointwise AND using known operands | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.254 | N/A | — | N/A | — | SUCCESS | 2503.112 |
+| Singleton array-set union/intersection = operand | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.109 | N/A | — | N/A | — | N/A | — |
+| Array-set union/intersection/complement lowered to Boolean maps | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.169 | N/A | — | N/A | — | SUCCESS | 2646.852 |
+| Array-set difference lowered to intersection with complement | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.144 | N/A | — | N/A | — | SUCCESS | 2474.520 |
+| Array-set subset lowered to equality (different equivalent normal forms) | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.350 | N/A | — | N/A | — | FAILURE | 2481.521 |
 | `const(v) = const(w)` becomes `v = w` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.131 | N/A | — | N/A | — | SUCCESS | 2527.360 |
 | `store(a,i,v) = a` becomes `select(a,i) = v` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.115 | N/A | — | N/A | — | FAILURE | 2642.313 |
-| Same-base store-chain equality checked at every written index (`expand_store_eq`) | ✓ | ✓ | — | — | PARTIAL 1; 0.974 | N/A | — | N/A | — | SUCCESS | 2487.394 |
+| Same-base store-chain equality checked at every written index (`expand_store_eq`) | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.974 | N/A | — | N/A | — | SUCCESS | 2487.394 |
 | Constant-base store-chain equality also compares defaults when the domain is large enough | ✓ | — | — | ✓ | PARTIAL 1; 0.812 | N/A | — | N/A | — | SUCCESS | 2449.512 |
 | Constant-array/lambda equality becomes a universal body equality | ✓ | — | — | ✓ | PARTIAL 1; 0.318 | N/A | — | N/A | — | N/A | — |
 | Equality of same-signature lambdas becomes universal body equality | ✓ | — | — | — | PARTIAL 1; 0.329 | N/A | — | N/A | — | N/A | — |
@@ -2633,6 +2933,56 @@ all 88 preceding frozen history entries and external-result columns.
 Progress-snapshot checks run after the refresh; no arena-only Pages dispatch
 or external replay is claimed.
 
+#### Seq-16: conditional length and typed element access
+
+The complete source-matching campaign ACCEPTs **eleven new sequence rows**:
+r0591, r0611, r0650-r0651, r0653-r0654 and r0657-r0661. Sequence/regex coverage
+increases **137 -> 148/418** against published Seq-15 `159a6ecf4`.
+Whole-matrix results are **641 ACCEPT / 500 PARTIAL / 4 unsupported**.
+No ACCEPT is lost and no pending count increases against Seq-15, local
+integration `12b620be2`, or integrated arena `d8084dceb`. The 37 inherited
+non-sequence gains since Seq-15 do not count toward this milestone.
+
+`Z3.Seq.ConditionalDispatch` reflects exact equal-branch conditional lengths,
+exhausted extraction/`at`, and conditional-first-operand binary concat
+hoisting. `Z3.Seq.ElementDispatch` proves bounded unit/literal/power/concat
+element selection, `nth_i(at(s,0),0)` and public `nth` guard expansion.
+Proofs use primitive list and conditional meanings, following Lean
+`StrFuns.substr`/`strAt` clipping conventions and derived bounded list lookup,
+not assumed rewrite equations. Internal out-of-bounds access and `nth_u`
+remain independent arbitrary functions indexed by sequence sort; `nth_u`
+supports conditional congruence only, never in-range list evaluation.
+Exact declarations, sorts and branch order are checked. The existing
+depth-16, 512-element and 512-node endpoint budgets remain unchanged.
+
+The certified producer adds **one guarded schema, 85 -> 86**: select index
+one from two leading units in direct binary/ternary or canonical right-nested
+binary concat. All descriptor links, arities, parameters and sorts are
+checked; an arbitrary remaining tail is allowed. Conditional/unknown leading
+pieces and unsupported indices retain fallback. Producer matrix coverage is
+**41 full / 25 partial** rows; r0659 is newly partial, not a fully certified
+general traversal algorithm. The packet ABI is unchanged.
+
+All **21 original native rewrite leaves**, **26 positive/34 negative new
+controls**, the complete **68-source focused checker closure**, **62-source
+producer closure**, **309 production sources**, **41 fixtures**, **1,642
+compiled controls** and **2,839 artifact/runtime tests** pass. The actual
+ordinary F* fixture is verified and replayed from `ArenaControls`.
+Real producer regeneration passes at its unchanged default resource factor;
+all 18 existing search controls are retained in smaller normalization groups.
+All **82** producer hashes match raw worktree and staged index; all **18**
+generated C/header outputs match the tested native bytes. Three affected
+native suites pass, including **486** Seq/regex applications and **220**
+fallback controls. Native extraction retains 1,141 passing cases and four
+unsupported inputs. Recorded production/fixture verification times are
+**1,294.69/496.41 seconds**, not controlled cold-build measurements.
+
+SVG/GIF/HTML distinguish eleven checker gains from one producer schema,
+retaining all **103** preceding frozen history entries and external-result
+columns. All **70** final reporting/provenance checks pass, with four optional
+skips; pinned SMT/Python/help smokes pass. No arena-only Pages dispatch or
+arena4 deployment is claimed.
+
 #### F* compilation checkpoint
 
 The BV-only Pulse facade `Z3.Checker.BvRewrite` preserves the existing
@@ -2735,7 +3085,7 @@ Evidence: **L:431-930; A:10-101,284-305**.
 | Length of literal, empty sequence, or unit becomes constant | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
 | Length of concat becomes sum of operand lengths | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.023 | N/A | — | N/A | — | N/A | — |
 | Collect literal/empty/unit length contributions after concat distribution | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.101 | N/A | — | N/A | — | N/A | — |
-| Sequence ITE with equal exact branch lengths contributes that exact length | ✓ | — | — | — | PARTIAL 1; 0.288 | N/A | — | N/A | — | N/A | — |
+| Sequence ITE with equal exact branch lengths contributes that exact length | ✓ | — | — | ✓ | PARTIAL 1; 0.288 | N/A | — | N/A | — | N/A | — |
 | Compute compact ground length through concats and numeral sequence powers | ✓ | — | partial | ✓ | ACCEPT 0; 0.030 | N/A | — | N/A | — | N/A | — |
 | `len(replace(s,p,q)) = len(s)` when `eq_length(p,q)` proves equal exact lengths | ✓ | — | — | — | PARTIAL 1; 0.221 | N/A | — | N/A | — | N/A | — |
 | `len(map(f,s)) = len(s)` | ✓ | — | — | — | PARTIAL 1; 0.196 | N/A | — | N/A | — | N/A | — |
@@ -2766,7 +3116,7 @@ Evidence: **L:1132-1474; A:307-325**. Compact ground slicing has work/depth guar
 | Negative numeral offset or nonpositive numeral length gives `ε` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
 | Length expression classified negative by `sign_is_determined` gives `ε` | ✓ | — | — | ✓ | ACCEPT 0; 0.112 | N/A | — | N/A | — | N/A | — |
 | Numeral offset at or beyond concrete-string length gives `ε` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.023 | N/A | — | N/A | — | N/A | — |
-| Numeral offset at or beyond computed upper length bound gives `ε` | ✓ | ✓ | partial | — | PARTIAL 1; 0.495 | N/A | — | N/A | — | N/A | — |
+| Numeral offset at or beyond computed upper length bound gives `ε` | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.495 | N/A | — | N/A | — | N/A | — |
 | Product offset contains `len(source)` and every other flattened factor is numeral at least one: result `ε` | ✓ | — | partial | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
 | `extract(s,i,1)` becomes retained `at(s,i)` form | ✓ | — | — | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | N/A | — |
 | `extract(s,0,len(s)) = s` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
@@ -2817,18 +3167,18 @@ before its general empty-source case.
 | Positive constant index component consumes leading units | ✓ | — | — | ✓ | ACCEPT 0; 0.075 | N/A | — | N/A | — | N/A | — |
 | Zero residual index with no remaining length terms selects reached unit | ✓ | — | — | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | N/A | — |
 | Index traversal consumes all concat operands: return empty | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
-| `nth(unit(x),0) = nth_i(unit(x),0) = x` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.191 | N/A | — | N/A | — | N/A | — |
-| In-bounds unsigned numeral `nth`/`nth_i` of concrete string gives character constant | ✓ | ✓ | — | — | PARTIAL 1; 0.134 | N/A | — | N/A | — | N/A | — |
+| `nth(unit(x),0) = nth_i(unit(x),0) = x` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.191 | N/A | — | N/A | — | N/A | — |
+| In-bounds unsigned numeral `nth`/`nth_i` of concrete string gives character constant | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.134 | N/A | — | N/A | — | N/A | — |
 | `nth` of recognized suffix with positive numeral start becomes guarded original-sequence access and `nth_u` cases | ✓ | — | — | — | PARTIAL 1; 3.136 | N/A | — | N/A | — | N/A | — |
-| Exact length recognized by `min_length`, numeral index: classify `nth` as `nth_i` or `nth_u` | ✓ | — | — | — | PARTIAL 1; 0.645 | N/A | — | N/A | — | N/A | — |
-| General `nth(s,i) = ite(0<=i and i<len(s),nth_i(s,i),nth_u(s,i))` | ✓ | — | — | — | PARTIAL 1; 0.477 | N/A | — | N/A | — | N/A | — |
+| Exact length recognized by `min_length`, numeral index: classify `nth` as `nth_i` or `nth_u` | ✓ | — | — | ✓ | PARTIAL 1; 0.645 | N/A | — | N/A | — | N/A | — |
+| General `nth(s,i) = ite(0<=i and i<len(s),nth_i(s,i),nth_u(s,i))` | ✓ | — | — | ✓ | PARTIAL 1; 0.477 | N/A | — | N/A | — | N/A | — |
 | `nth_i(map(f,s),i) = select(f,nth_i(s,i))` | ✓ | — | — | — | PARTIAL 1; 0.239 | N/A | — | N/A | — | N/A | — |
 | `nth_i(mapi(f,k,s),i) = select(f,k+i,nth_i(s,i))` | ✓ | — | — | — | PARTIAL 1; 0.287 | N/A | — | N/A | — | N/A | — |
-| In-bounds numeral `nth_i` on compact ground concat/power slices its element | ✓ | — | — | — | PARTIAL 1; 0.144 | N/A | — | N/A | — | N/A | — |
-| `nth_i(at(s,0),0) = nth_i(s,0)` | ✓ | — | — | — | PARTIAL 1; 0.247 | N/A | — | N/A | — | N/A | — |
-| Unsigned numeral `nth_i` reaches element in leading generic units: return element | ✓ | — | — | — | PARTIAL 1; 0.242 | N/A | — | N/A | — | N/A | — |
-| Unsigned numeral `nth_i` lies beyond exact-length sequence ITE piece: skip piece | ✓ | — | — | — | PARTIAL 3; 1.481 | N/A | — | N/A | — | N/A | — |
-| Unsigned numeral `nth_i` falls inside exact-length ITE piece: ITE of indexed branches | ✓ | — | — | — | PARTIAL 2; 0.609 | N/A | — | N/A | — | N/A | — |
+| In-bounds numeral `nth_i` on compact ground concat/power slices its element | ✓ | — | — | ✓ | PARTIAL 1; 0.144 | N/A | — | N/A | — | N/A | — |
+| `nth_i(at(s,0),0) = nth_i(s,0)` | ✓ | — | — | ✓ | PARTIAL 1; 0.247 | N/A | — | N/A | — | N/A | — |
+| Unsigned numeral `nth_i` reaches element in leading generic units: return element | ✓ | — | partial | ✓ | PARTIAL 1; 0.242 | N/A | — | N/A | — | N/A | — |
+| Unsigned numeral `nth_i` lies beyond exact-length sequence ITE piece: skip piece | ✓ | — | — | ✓ | PARTIAL 3; 1.481 | N/A | — | N/A | — | N/A | — |
+| Unsigned numeral `nth_i` falls inside exact-length ITE piece: ITE of indexed branches | ✓ | — | — | ✓ | PARTIAL 2; 0.609 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
@@ -3510,17 +3860,17 @@ change any historical Pulse, Carcara, sea or repository Lean result.
 | Filter of empty set = empty | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
 | Filter of singleton = predicate-controlled singleton/empty ITE | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.043 | N/A | — | N/A | — | N/A | — |
 | Filter distributed over union/intersection/difference | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
-| Equality of empty and singleton = false; empty = empty gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.262 | N/A | — | N/A | — | N/A | — |
+| Equality of empty and singleton = false; empty = empty gives true | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.262 | N/A | — | N/A | — | N/A | — |
 | `singleton(x) = singleton(y)` becomes `x = y`, symbolic elements | — | ✓ | partial | ✓ | ACCEPT 0; 0.100 | N/A | — | N/A | — | N/A | — |
-| Normalize unions of finite unique values for equality | ✓ | — | — | — | PARTIAL 1; 0.356 | N/A | — | N/A | — | N/A | — |
-| Evaluate intersection/difference of finite unique-value sets during equality | ✓ | — | — | — | PARTIAL 1; 0.287 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality over empty domain = true | ✓ | — | — | — | PARTIAL 1; 0.327 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality with binder-independent predicate | ✓ | — | — | — | PARTIAL 1; 0.690 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality at an equality/opposing-bound point | ✓ | — | — | — | PARTIAL 1; 0.428 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality at a single-field datatype projection point | ✓ | — | — | — | PARTIAL 1; 0.421 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality expressing finite arithmetic extrema | ✓ | — | — | — | PARTIAL 1; 0.455 | N/A | — | N/A | — | N/A | — |
-| Extract binder-independent implication guard from universal filter equality | ✓ | — | — | — | PARTIAL 1; 0.832 | N/A | — | N/A | — | N/A | — |
-| Extract independent OR/AND terms from bounded universal/negated-existential filters | ✓ | — | — | — | PARTIAL 1; 0.774 | N/A | — | N/A | — | N/A | — |
+| Normalize unions of finite unique values for equality | ✓ | — | — | ✓ | PARTIAL 1; 0.356 | N/A | — | N/A | — | N/A | — |
+| Evaluate intersection/difference of finite unique-value sets during equality | ✓ | — | — | ✓ | PARTIAL 1; 0.287 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality over empty domain = true | ✓ | — | — | ✓ | PARTIAL 1; 0.327 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality with binder-independent predicate | ✓ | — | — | ✓ | PARTIAL 1; 0.690 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality at an equality/opposing-bound point | ✓ | — | — | ✓ | PARTIAL 1; 0.428 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality at a single-field datatype projection point | ✓ | — | — | ✓ | PARTIAL 1; 0.421 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality expressing finite arithmetic extrema | ✓ | — | — | ✓ | PARTIAL 1; 0.455 | N/A | — | N/A | — | N/A | — |
+| Extract binder-independent implication guard from universal filter equality | ✓ | — | — | ✓ | PARTIAL 1; 0.832 | N/A | — | N/A | — | N/A | — |
+| Extract independent OR/AND terms from bounded universal/negated-existential filters | ✓ | — | — | ✓ | PARTIAL 1; 0.774 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
@@ -3612,6 +3962,19 @@ to its sole sufficient literal when all other weights cannot reach the bound.
 This producer-only milestone retains every historical Pulse/external/Lean
 measurement; it does not claim new native proof-DAG ACCEPTs.
 
+PB-2 adds ten further bounded producer schemas: tight-sum and GCD
+normalization, common-coefficient intervals, subthreshold pruning, both EQ
+endpoints, unit OR/AND and mandatory/sufficient-literal decomposition.
+The new pruning witness has multiple sufficient literals (`[5,5,1] >= 5`),
+unlike PB-1's sole-sufficient shortcut. The unchanged exhaustive kernel,
+packet bounds, generated artifacts and ABI validate these new candidates;
+no F* source changed and no redundant proof regeneration was run.
+All 54 direct/public positives and eight fallbacks pass in both proof modes,
+with independent exhaustive legacy equivalence, proof structure and rollback.
+The affected theory-plugin/certified integration suites and all ten selected
+report fixtures pass through arena. Producer-only round `pb-pb2-10` leaves
+every historical replay measurement unchanged.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
@@ -3627,16 +3990,16 @@ measurement; it does not claim new native proof-DAG ACCEPTs.
 | Convert negative coefficients into positive coefficients on negated literals | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
 | Clear rational coefficient denominators | ✓ | ✓ | partial | — | PARTIAL 1; 0.270 | N/A | — | N/A | — | FAILURE | — |
 | Cap positive inequality coefficients at the bound | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
-| Tight bound equal to coefficient sum: normalize coefficients to one | ✓ | — | — | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | N/A | — |
-| GCD/cutting-plane coefficient and bound rounding | ✓ | — | — | ✓ | ACCEPT 0; 0.041 | N/A | — | N/A | — | N/A | — |
-| Equal-threshold / common coefficient-interval reduction to cardinality | ✓ | — | — | ✓ | ACCEPT 0; 0.044 | N/A | — | N/A | — | N/A | — |
-| Prune coefficients whose total cannot reach the inequality threshold | ✓ | — | — | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
-| Equality with zero target becomes conjunction of negated operands | ✓ | — | — | ✓ | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
-| Equality at total slack becomes conjunction of operands | ✓ | — | — | ✓ | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
-| Unit-weight at-least-one becomes OR (legacy small-size guard) | ✓ | — | — | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
-| Unit-weight all-required constraint becomes AND | ✓ | — | — | ✓ | ACCEPT 0; 0.042 | N/A | — | N/A | — | N/A | — |
-| Pull mandatory literals into a conjunction | ✓ | — | — | ✓ | ACCEPT 0; 0.059 | N/A | — | N/A | — | N/A | — |
-| Pull individually sufficient literals into a disjunction with residual PB constraint | ✓ | — | — | ✓ | ACCEPT 0; 0.094 | N/A | — | N/A | — | N/A | — |
+| Tight bound equal to coefficient sum: normalize coefficients to one | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | N/A | — |
+| GCD/cutting-plane coefficient and bound rounding | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.041 | N/A | — | N/A | — | N/A | — |
+| Equal-threshold / common coefficient-interval reduction to cardinality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.044 | N/A | — | N/A | — | N/A | — |
+| Prune coefficients whose total cannot reach the inequality threshold | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
+| Equality with zero target becomes conjunction of negated operands | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
+| Equality at total slack becomes conjunction of operands | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
+| Unit-weight at-least-one becomes OR (legacy small-size guard) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
+| Unit-weight all-required constraint becomes AND | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.042 | N/A | — | N/A | — | N/A | — |
+| Pull mandatory literals into a conjunction | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.059 | N/A | — | N/A | — | N/A | — |
+| Pull individually sufficient literals into a disjunction with residual PB constraint | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.094 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
@@ -3672,17 +4035,17 @@ milestone does not replace any historical external replay result.
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| Canonicalize symbolic recognizer declaration to `is-C` | ✓ | — | ✓ | — | PARTIAL 1; 0.218 | N/A | — | N/A | — | N/A | — |
-| Recognizer on a single-constructor sort = true | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.188 | N/A | — | N/A | — | N/A | — |
-| Recognizer through field update = recognizer on original datatype | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.248 | N/A | — | N/A | — | N/A | — |
+| Canonicalize symbolic recognizer declaration to `is-C` | ✓ | — | ✓ | ✓ | PARTIAL 1; 0.218 | N/A | — | N/A | — | N/A | — |
+| Recognizer on a single-constructor sort = true | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.188 | N/A | — | N/A | — | N/A | — |
+| Recognizer through field update = recognizer on original datatype | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.248 | N/A | — | N/A | — | N/A | — |
 | `is-C(C(args)) = true`; `is-C(D(args)) = false` for `C != D` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.206 | N/A | — | N/A | — | N/A | — |
 | Matching accessor of a constructor = corresponding field | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.181 | N/A | — | N/A | — | N/A | — |
-| Accessor of updated field = new value (single-constructor sort) | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.218 | N/A | — | N/A | — | N/A | — |
-| Other accessor through update = accessor on original value (single-constructor sort) | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.193 | N/A | — | N/A | — | N/A | — |
-| Field update on matching constructor rebuilds that constructor | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.188 | N/A | — | N/A | — | N/A | — |
-| Field update on a different constructor leaves it unchanged | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.120 | N/A | — | N/A | — | N/A | — |
-| Different constructors are unequal | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.226 | N/A | — | N/A | — | N/A | — |
-| Equality of matching constructors becomes conjunction of field equalities | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.922 | N/A | — | N/A | — | N/A | — |
+| Accessor of updated field = new value (single-constructor sort) | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.218 | N/A | — | N/A | — | N/A | — |
+| Other accessor through update = accessor on original value (single-constructor sort) | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.193 | N/A | — | N/A | — | N/A | — |
+| Field update on matching constructor rebuilds that constructor | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.188 | N/A | — | N/A | — | N/A | — |
+| Field update on a different constructor leaves it unchanged | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.120 | N/A | — | N/A | — | N/A | — |
+| Different constructors are unequal | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.226 | N/A | — | N/A | — | N/A | — |
+| Equality of matching constructors becomes conjunction of field equalities | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.922 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
@@ -5335,6 +5698,38 @@ SVG/GIF/HTML record **656 total / 137 arithmetic ACCEPTs** and **109 rounds**.
 Arithmetic still has **84 PARTIAL / one unavailable**; this is not complete
 arithmetic certification or an arena2 Pages deployment.
 
+**Post-length integration note:** After publishing the length checkpoint as
+`a2b4801c4` to `arena2`, the required pull imported
+`e6ab22391277c93048caca3deadd9749ea83ff80`: Boolean-array, datatype,
+finite-set equality, additional PB and conditional/typed-element sequence
+checking, plus sequence-access producer work. Both parents' producer facts
+and all **125 immutable history rounds** are retained. The complete
+**656-ACCEPT / 109-round** results and visualizations above remain their dated
+pre-pull snapshot; the incoming **697-ACCEPT** receipt retains its separate
+provenance. Neither is a fresh combined campaign of this newer merged tree.
+
+The incoming sequence-element controls also allocated IDs **10000-10059**.
+The live length controls move from **10000-10031** to **10600-10631**, preserving
+all 32 names, expected results and fixture variants. Incoming control IDs are
+unchanged. Historical receipts and immutable rounds retain their original
+IDs; a later matching campaign must record the remapping explicitly rather
+than treating conflicting IDs as the same control or editing old evidence.
+
+The merged-tree routing check replays row **137 ACCEPT** and all **1,942 live
+controls**, including the 32 remapped length controls and 60 incoming
+sequence-element controls. Its matching receipt is
+`build/arena_fifth_length_routing/results.json`: **319 production sources**
+verify in **47.09 s**, followed by **45 fixture modules** in **711.88 s**, with
+six workers and unchanged proof limits. Source, native-binary and artifact
+hashes pass. Independent integration checks pass the **173-source**
+normal-limit proof closure (**125.95 s**), five selected native suites
+(**20.70 s**, after an **80.66 s** incremental build), **35 harness tests**,
+and all **86** generated-producer source/artifact hashes. The final retention
+gate checks the exact two-parent history union and all four matrix fact
+columns; it also restores **39 incoming unit-test ticks** omitted by the
+initial report merge. These scoped checks do not replace either parent's
+dated whole-matrix receipt or change the complete-campaign visualizations.
+
 Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,
 and **1,476 replay/scope/progress tests** (20 skips). The final suite includes
@@ -6551,3 +6946,51 @@ regeneration pass. All 76 source/generated hashes match. The eight-worker
 native build, four affected array/sequence integration suites, 68 report/tool
 checks and checkout-pinned SMT/Python/help smoke checks pass. The 87 frozen
 history entries remain unchanged; their union is rendered in SVG/GIF/HTML.
+
+### Post-Seq-15 arena integration
+
+Seq-15 is published on `arena4` at `159a6ecf4`. The required immediate pull
+integrates arena `fdf185848`, including its array/BV/arithmetic/finite-set
+updates. Fresh combined-source replay passes **617 ACCEPT / 524 PARTIAL /
+4 unsupported**, with no lost ACCEPTs or increased pending counts against
+either published parent. Seq/regex coverage remains **137/418**; the inherited
+integration gains are not a new Seq/regex milestone.
+
+The complete **60-source producer closure**, real C/provenance regeneration,
+eight-worker native build and five affected native suites pass. All **80**
+source/generated provenance entries match. Strict production verification
+passes **301 sources**, **38 fixture modules** and **1,491 compiled controls**.
+All **2,680 artifact/runtime tests** and checkout-pinned SMT/Python/help smoke
+checks pass. Both parents' **95 frozen historical entries** and external
+columns remain unchanged; a separate matching integration receipt updates
+results and SVG/GIF/HTML. Deferred progress/provenance checks run after this
+refresh. The integration commit stays local for the next qualifying milestone;
+no arena push or arena-only Pages dispatch is performed.
+
+### Pre-Seq-16 arena integration
+
+The required `arena` pull integrates `d8084dceb` into validated `arena4`
+merge `a8a915dee`. Complete matching replay passes **630 ACCEPT / 511 PARTIAL /
+4 unsupported**. Neither parent loses an ACCEPT or increases a pending count.
+Seq/regex remains **137/418**; the thirteen inherited arithmetic/finite-set
+gains against `a8a915dee` are not new Seq-16 rules.
+
+The complete **60-source producer closure**, real C/provenance regeneration,
+eight-worker native build and five affected native suites pass. All **80**
+producer/source hashes match. Strict replay verifies **305 production sources**,
+**40 fixtures** and **1,582 compiled controls**. All **2,779 artifact/runtime
+tests** pass. Both parents' **102 frozen historical entries**, producer marks
+and external-result columns are retained; a separate matching integration
+frame updates SVG/GIF/HTML. All **70 reporting/provenance checks** pass, with
+four optional skips. Checkout-pinned SMT/Python/help smoke checks pass.
+
+The production proof gate takes **811.23 seconds** and fixture verification
+**525.39 seconds**. Incoming LF attributes exposed **799** older CRLF worktree
+files whose normalized bytes exactly matched the index. Only those
+byte-equivalent inputs were formatted before replay; their changed bytes
+invalidate warm source attestations and are not an optimization speedup.
+No contracts, resource limits or NBE/BV-facade isolation changed.
+
+Keep the merge local until the next qualifying ten-rule Seq milestone.
+The known checker-scope priority-batch failure remains separate, not rerun
+or claimed passing. No push to `arena` or arena-only Pages dispatch is made.

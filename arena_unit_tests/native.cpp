@@ -14,6 +14,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/bv_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/pb_decl_plugin.h"
+#include "ast/datatype_decl_plugin.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/th_rewriter.h"
@@ -93,8 +94,23 @@ struct exporter {
     ff_util fields;
     seq_util seq;
     pb_util pb;
+    datatype_util datatypes;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m) {}
+
+    bool datatype_shape(sort* s, unsigned& first, int& second) {
+        if (!datatypes.is_datatype(s)) return false;
+        auto const& constructors = *datatypes.get_datatype_constructors(s);
+        if (constructors.empty() || constructors.size() > 2) return false;
+        for (auto* constructor : constructors) {
+            if (constructor->get_arity() > 2) return false;
+            for (sort* field : *constructor)
+                if (!arith.is_int(field)) return false;
+        }
+        first = constructors[0]->get_arity();
+        second = constructors.size() == 1 ? -1 : static_cast<int>(constructors[1]->get_arity());
+        return true;
+    }
 
     std::string sort_text(sort* s) {
         if (m.is_bool(s)) return "(SortApp BoolSymbol [])";
@@ -118,7 +134,109 @@ struct exporter {
             }
             return result + "] " + sort_text(get_array_range(s)) + ")";
         }
+        unsigned first;
+        int second;
+        if (datatype_shape(s, first, second)) {
+            auto descriptor = [&](unsigned index, unsigned arity) {
+                std::string result = "(SortApp (ExtensionSymbol 600 " + std::to_string(index) + ") [";
+                for (unsigned i = 0; i < arity; ++i) {
+                    if (i) result += "; ";
+                    result += "(SortApp IntSymbol [])";
+                }
+                return result + "])";
+            };
+            std::string result = "(SortApp (DatatypeSymbol " + std::to_string(s->get_id()) + ") [" + descriptor(0, first);
+            if (second >= 0) result += "; " + descriptor(1, static_cast<unsigned>(second));
+            return result + "])";
+        }
         return "(BaseSort " + quote("sort!" + std::to_string(s->get_id())) + ")";
+    }
+
+    unsigned datatype_tag(app* a, std::vector<std::string>& params) {
+        auto* f = a->get_decl();
+        auto kind = f->get_decl_kind();
+        if (kind != OP_DT_CONSTRUCTOR && kind != OP_DT_RECOGNISER && kind != OP_DT_IS &&
+            kind != OP_DT_ACCESSOR && kind != OP_DT_UPDATE_FIELD)
+            return 0;
+        if (f->get_arity() != a->get_num_args()) return 0;
+        for (unsigned i = 0; i < a->get_num_args(); ++i)
+            if (f->get_domain(i) != a->get_arg(i)->get_sort()) return 0;
+        bool construct = kind == OP_DT_CONSTRUCTOR;
+        if (!construct && f->get_arity() != (kind == OP_DT_UPDATE_FIELD ? 2u : 1u)) return 0;
+        sort* s = construct ? f->get_range() : f->get_domain(0);
+        unsigned first;
+        int second;
+        if (!datatype_shape(s, first, second)) return 0;
+        auto const& constructors = *datatypes.get_datatype_constructors(s);
+        for (unsigned c = 0; c < constructors.size(); ++c) {
+            auto* constructor = constructors[c];
+            unsigned tag = 0, field = 0;
+            if (construct && f == constructor) tag = 800;
+            else if (kind == OP_DT_RECOGNISER && f == datatypes.get_constructor_recognizer(constructor) &&
+                     m.is_bool(f->get_range())) tag = 801;
+            else if (kind == OP_DT_IS && f == datatypes.get_constructor_is(constructor) &&
+                     m.is_bool(f->get_range())) tag = 802;
+            else if (kind == OP_DT_ACCESSOR || kind == OP_DT_UPDATE_FIELD) {
+                auto const& accessors = *datatypes.get_constructor_accessors(constructor);
+                for (unsigned i = 0; i < accessors.size(); ++i) {
+                    if (kind == OP_DT_ACCESSOR && f == accessors[i]) { tag = 803; field = i; }
+                    else if (kind == OP_DT_UPDATE_FIELD && f->get_num_parameters() == 1 &&
+                             f->get_parameter(0).is_ast() && f->get_parameter(0).get_ast() == accessors[i] &&
+                             f->get_domain(1) == accessors[i]->get_range() && f->get_range() == s) {
+                        tag = 804;
+                        field = i;
+                    }
+                }
+            }
+            if (tag) {
+                params = {std::to_string(c), std::to_string(field)};
+                return tag;
+            }
+        }
+        return 0;
+    }
+
+    bool boolean_array(sort* s) {
+        return arrays.is_array(s) && get_array_arity(s) == 1 &&
+            arith.is_int(get_array_domain(s, 0)) && m.is_bool(get_array_range(s));
+    }
+
+    unsigned boolean_array_tag(app* a) {
+        auto* f = a->get_decl();
+        unsigned count = a->get_num_args();
+        auto kind = f->get_decl_kind();
+        if (kind == OP_SET_UNION) {
+            if (count == 0 || count > 4 || f->get_arity() != 2 || !f->is_associative() ||
+                !boolean_array(f->get_range()) || f->get_domain(0) != f->get_range() ||
+                f->get_domain(1) != f->get_range() || f->get_num_parameters() != 1 ||
+                !f->get_parameter(0).is_ast() || f->get_parameter(0).get_ast() != f->get_range())
+                return 0;
+            for (expr* arg : *a)
+                if (arg->get_sort() != f->get_range()) return 0;
+            return 703;
+        }
+        if (f->get_arity() != count) return 0;
+        for (unsigned i = 0; i < count; ++i)
+            if (!boolean_array(a->get_arg(i)->get_sort()) ||
+                f->get_domain(i) != a->get_arg(i)->get_sort()) return 0;
+        if (kind == OP_SET_SUBSET)
+            return count == 2 && f->get_num_parameters() == 0 && m.is_bool(f->get_range()) ? 705 : 0;
+        if (!boolean_array(f->get_range())) return 0;
+        if (kind == OP_SET_DIFFERENCE)
+            return count == 2 && f->get_num_parameters() == 0 ? 704 : 0;
+        if (kind != OP_ARRAY_MAP || f->get_num_parameters() != 1 ||
+            !f->get_parameter(0).is_ast() || !is_func_decl(f->get_parameter(0).get_ast())) return 0;
+        auto* mapped = to_func_decl(f->get_parameter(0).get_ast());
+        if (mapped->get_family_id() != m.get_basic_family_id() || mapped->get_num_parameters() != 0 ||
+            mapped->get_arity() != count || !m.is_bool(mapped->get_range())) return 0;
+        for (unsigned i = 0; i < count; ++i)
+            if (!m.is_bool(mapped->get_domain(i))) return 0;
+        switch (mapped->get_decl_kind()) {
+        case OP_NOT: return count == 1 ? 700 : 0;
+        case OP_AND: return count >= 2 && count <= 4 ? 701 : 0;
+        case OP_OR: return count >= 2 && count <= 4 ? 702 : 0;
+        default: return 0;
+        }
     }
 
     unsigned tag(app* a, std::vector<std::string>& params) {
@@ -138,6 +256,7 @@ struct exporter {
             }
         }
         rational n;
+        if (d->get_family_id() == datatypes.get_family_id()) return datatype_tag(a, params);
         if (d->get_family_id() == pb.get_family_id()) {
             unsigned result;
             bool cardinality = false;
@@ -300,7 +419,7 @@ struct exporter {
         if (d->get_family_id() == arrays.get_family_id()) {
             switch (k) {
             case OP_SELECT: return 3; case OP_STORE: return 4;
-            case OP_CONST_ARRAY: return 32; default: return 0;
+            case OP_CONST_ARRAY: return 32; default: return boolean_array_tag(a);
             }
         }
         if (d->get_family_id() == sets.get_family_id()) {
@@ -344,6 +463,9 @@ struct exporter {
             case OP_SEQ_SUFFIX: return 421;
             case OP_SEQ_INDEX: return 424;
             case OP_SEQ_LAST_INDEX: return 425;
+            case OP_SEQ_NTH: return 426;
+            case OP_SEQ_NTH_I: return 427;
+            case OP_SEQ_NTH_U: return 428;
             case OP_SEQ_TO_RE: return 401;
             case OP_RE_EMPTY_SET: return 402;
             case OP_RE_FULL_SEQ_SET: return 403;
@@ -396,6 +518,15 @@ struct exporter {
             if (op == 417) declaration_name = "seq.power";
             if (op == 422) declaration_name = "String";
             if (op == 423) declaration_name = "Char";
+            if (a->get_decl()->get_family_id() == datatypes.get_family_id() && op >= 800 && op <= 804) {
+                char const* names[] = {"dt.constructor", "dt.symbolic-is", "dt.is", "dt.accessor", "dt.update"};
+                declaration_name = names[op - 800];
+            }
+            if (op >= 700 && op <= 705) {
+                char const* names[] = {"array.map.not", "array.map.and", "array.map.or",
+                    "array.set.union", "array.set.difference", "array.set.subset"};
+                declaration_name = names[op - 700];
+            }
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
             value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
             for (unsigned i = 0; i < a->get_num_args(); ++i) {
@@ -697,6 +828,75 @@ void test_pseudo_boolean_transport() {
         throw std::runtime_error("non-numeric pseudo-Boolean parameters acquired a builtin tag");
 }
 
+void test_extended_finite_set_names() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    finite_set_util fs(m);
+    arith_util arith(m);
+    expr_ref low(arith.mk_int(0), m);
+    expr_ref high(arith.mk_int(4), m);
+    expr_ref range(fs.mk_range(low, high), m);
+    expr_ref size(fs.mk_size(range), m);
+    std::ostringstream output;
+    exporter e(m, output);
+    std::vector<std::string> parameters;
+    if (e.tag(to_app(range), parameters) != 600 || e.tag(to_app(size), parameters) != 601)
+        throw std::runtime_error("incorrect extended finite-set transport tags");
+    e.expr_name(size);
+    if (output.str().find("dt.") != std::string::npos)
+        throw std::runtime_error("finite-set operation acquired a datatype declaration name");
+}
+
+void test_boolean_array_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    array_util arrays(m);
+    sort_ref carrier(arrays.mk_array_sort(arith.mk_int(), m.mk_bool_sort()), m);
+    expr_ref a(m.mk_const("array-boolean-a", carrier), m);
+    expr_ref b(m.mk_const("array-boolean-b", carrier), m);
+    expr_ref p(m.mk_const("array-boolean-p", m.mk_bool_sort()), m);
+    expr_ref q(m.mk_const("array-boolean-q", m.mk_bool_sort()), m);
+    expr_ref neg(m.mk_not(p), m);
+    expr_ref conjunction(m.mk_and(p, q), m);
+    expr_ref disjunction(m.mk_or(p, q), m);
+    expr* args[] = {a, b};
+    std::ostringstream output;
+    exporter e(m, output);
+    for (auto [term, expected] : {std::pair{neg.get(), 700u},
+                                 std::pair{conjunction.get(), 701u},
+                                 std::pair{disjunction.get(), 702u}}) {
+        auto* mapped = to_app(term)->get_decl();
+        expr_ref application(arrays.mk_map(mapped, mapped->get_arity(), args), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(application), parameters) != expected || !parameters.empty())
+            throw std::runtime_error("incorrect mapped Boolean declaration transport");
+    }
+    sort* domain[] = {m.mk_bool_sort()};
+    func_decl_ref fake(m.mk_func_decl(symbol("not"), 1, domain, m.mk_bool_sort()), m);
+    expr_ref application(arrays.mk_map(fake, 1, args), m);
+    std::vector<std::string> parameters;
+    if (e.tag(to_app(application), parameters) != 0)
+        throw std::runtime_error("opaque mapped function acquired a Boolean operator tag");
+    expr* set_args[] = {a, b, a};
+    for (unsigned count : {1u, 2u, 3u}) {
+        expr_ref set_union(m.mk_app(arrays.get_family_id(), OP_SET_UNION, 0, nullptr,
+                                   count, set_args), m);
+        parameters.clear();
+        if (e.tag(to_app(set_union), parameters) != 703 || !parameters.empty())
+            throw std::runtime_error("incorrect associative set-union transport");
+    }
+    parameter wrong_carrier(m.mk_bool_sort());
+    func_decl_info info(arrays.get_family_id(), OP_SET_UNION, 1, &wrong_carrier);
+    info.set_associative();
+    sort* set_domains[] = {carrier, carrier};
+    func_decl_ref forged(m.mk_func_decl(symbol("set.union"), 2, set_domains, carrier, info), m);
+    expr_ref forged_union(m.mk_app(forged.get(), 2, set_args), m);
+    parameters.clear();
+    if (e.tag(to_app(forged_union), parameters) != 0)
+        throw std::runtime_error("unlinked set-union carrier acquired an interpreted tag");
+}
+
 void test_bit_predicate_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -721,6 +921,8 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     test_arithmetic_cast_transport();
     test_finite_field_transport();
     test_pseudo_boolean_transport();
+    test_extended_finite_set_names();
+    test_boolean_array_transport();
     std::ifstream input(argv[++i]);
     std::filesystem::path directory(argv[++i]);
     if (!input) throw std::runtime_error("cannot open arena cases");

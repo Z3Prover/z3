@@ -29,6 +29,16 @@ let ite (c t u:expr) = App (Z3.Array.Syntax.term_ite_decl N.int_s) [c; t; u]
 let s = A.store aa k x
 let read_s = A.select s k
 let expanded = ite (C.mk_eq_expr k j) x (A.select aa j)
+let second = A.store aa k y
+let stores_equal = C.mk_eq_expr s second
+let reads_equal = C.mk_eq_expr (A.select s k) (A.select second k)
+let conjoin (a b:expr) = App (C.and_decl [a; b]) [a; b]
+let duplicated_reads (a b q:expr) =
+  let e = C.mk_eq_expr (A.select a q) (A.select b q) in
+  App (C.and_decl [e; e]) [e; e]
+let default_store = A.store (constant x) k z
+let defaults_equal = C.mk_eq_expr default_store (constant y)
+let default_conditions = conjoin (C.mk_eq_expr y z) (C.mk_eq_expr y x)
 let cases : list (expr & expr) = [
   (read_s, x);
   (A.select (A.store aa (lit 1) x) (lit 2), A.select aa (lit 2));
@@ -43,7 +53,12 @@ let cases : list (expr & expr) = [
   (A.store (constant x) k x, constant x);
   (A.store aa k (A.select aa k), aa);
   (C.mk_eq_expr (constant x) (constant y), C.mk_eq_expr x y);
-  (C.mk_eq_expr s aa, C.mk_eq_expr (A.select aa k) x)
+  (C.mk_eq_expr s aa, C.mk_eq_expr (A.select aa k) x);
+  (stores_equal, C.mk_eq_expr x y);
+  (stores_equal, duplicated_reads s second k);
+  (stores_equal, duplicated_reads second s k);
+  (defaults_equal, default_conditions);
+  (C.mk_eq_expr (constant y) default_store, conjoin (C.mk_eq_expr x y) (C.mk_eq_expr z y))
 ]
 
 let retag (e:expr) (tag:option int) (parameters:list int) : expr =
@@ -78,7 +93,19 @@ let negatives : list (expr & expr) = [
   (A.select (retag (constant x) (Some Z3.Ast.Tags.op_const_array) [1]) k, x);
   (A.select (A.store aa (Var 0 N.int_s) x) (Var 0 N.int_s), x);
   (A.select (stores 170 aa) j, z);
-  (A.store (stores 65 s) k y, A.store (stores 65 aa) k y)
+  (A.store (stores 65 s) k y, A.store (stores 65 aa) k y);
+  (C.mk_eq_expr (A.store aa k x) (A.store ab k y), C.mk_eq_expr x y);
+  (C.mk_eq_expr (A.store aa k x) (A.store aa j y), C.mk_eq_expr x y);
+  (stores_equal, duplicated_reads s second j);
+  (C.mk_eq_expr s (A.store ab k y), duplicated_reads s (A.store ab k y) k);
+  (C.mk_eq_expr s (A.store aa j y), duplicated_reads s (A.store aa j y) k);
+  (stores_equal, App (C.and_decl [reads_equal; C.false_expr]) [reads_equal; C.false_expr]);
+  (stores_equal, retag (duplicated_reads s second k) None []);
+  (defaults_equal, conjoin (C.mk_eq_expr y z) (C.mk_eq_expr y z));
+  (defaults_equal, conjoin (C.mk_eq_expr y x) (C.mk_eq_expr y x));
+  (C.mk_eq_expr (A.store aa k z) (constant y), default_conditions);
+  (C.mk_eq_expr (A.store (retag (constant x) None []) k z) (constant y), default_conditions);
+  (defaults_equal, conjoin (C.mk_eq_expr y z) (C.mk_eq_expr y k))
 ]
 
 let bool_array = ArraySort [bool_sort] N.int_s
@@ -138,7 +165,7 @@ fn run (index:I.t)
   } else if (I.v index = 13202) {
     let q = Rewrite read_s y;
     ArenaReplay.check (Trans q (Sym q)) read_s read_s
-  } else if (I.v index >= 13000 && I.v index < 13026) {
+  } else if (I.v index >= 13000 && I.v index < 13036) {
     let offset = I.v index - 13000;
     match L.nth cases (offset / 2) {
       Some pair -> {
@@ -151,7 +178,7 @@ fn run (index:I.t)
       }
       None -> { 4294967295ul }
     }
-  } else if (I.v index >= 13100 && I.v index < 13122) {
+  } else if (I.v index >= 13100 && I.v index < 13134) {
     match L.nth negatives (I.v index - 13100) {
       Some pair -> {
         let a, b = pair;

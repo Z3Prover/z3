@@ -86,6 +86,20 @@ let value_equality (t x y:expr) : bool =
   get_sort x = N.int_s && get_sort y = N.int_s &&
   (match A.equality_parts t with Some (u, v) -> A.same_indices x y u v | None -> false)
 
+let conjunction_parts (e:expr) : option (expr & expr) =
+  match e with
+  | App f [a; b] ->
+    if f = C.and_decl [a; b] && get_sort a = bool_sort && get_sort b = bool_sort
+    then Some (a, b) else None
+  | _ -> None
+
+let read_equality (e a b k:expr) : bool =
+  match A.equality_parts e with
+  | Some (x, y) ->
+    (select_parts x = Some (a, k) && select_parts y = Some (b, k)) ||
+    (select_parts y = Some (a, k) && select_parts x = Some (b, k))
+  | None -> false
+
 let stored_equality (a b t:expr) : bool =
   match store_parts a with
   | Some (base, k, v) ->
@@ -97,13 +111,37 @@ let stored_equality (a b t:expr) : bool =
      | None -> false)
   | None -> false
 
+let equal_stores (a b t:expr) : bool =
+  match store_parts a, store_parts b with
+  | Some (base, k, v), Some (other, j, w) ->
+    base = other && k = j && value_equality t v w
+  | _, _ -> false
+
+let expanded_equal_stores (a b t:expr) : bool =
+  match store_parts a, store_parts b, conjunction_parts t with
+  | Some (base, k, _), Some (other, j, _), Some (x, y) ->
+    base = other && k = j && read_equality x a b k && read_equality y a b k
+  | _, _, _ -> false
+
+let constant_store_equality (a b t:expr) : bool =
+  match store_parts a, constant_parts b, conjunction_parts t with
+  | Some (base, _, v), Some w, Some (x, y) ->
+    (match constant_parts base with
+     | Some z ->
+       (value_equality x w v && value_equality y w z) ||
+       (value_equality y w v && value_equality x w z)
+     | None -> false)
+  | _, _, _ -> false
+
 let equality_contract (s t:expr) : bool =
   match A.equality_parts s with
   | Some (a, b) ->
     (match constant_parts a, constant_parts b with
      | Some x, Some y -> value_equality t x y
      | _, _ -> false) ||
-    stored_equality a b t || stored_equality b a t
+    stored_equality a b t || stored_equality b a t ||
+    equal_stores a b t || expanded_equal_stores a b t ||
+    constant_store_equality a b t || constant_store_equality b a t
   | None -> false
 
 let directed (s t:expr) : bool =
@@ -163,6 +201,10 @@ val lemma_equality (m:interpretation) (e a b:expr)
           (ensures get_sort e == bool_sort /\
                    (get_sort a = N.int_s ==> (truth m e <==> number m a == number m b)) /\
                    (get_sort a = int_array ==> (truth m e <==> same_array m a b)))
+
+val lemma_conjunction (m:interpretation) (e a b:expr)
+  : Lemma (requires conjunction_parts e == Some (a, b))
+          (ensures get_sort e == bool_sort /\ truth m e == (truth m a && truth m b))
 
 val lemma_check (m:interpretation) (a b:expr)
   : Lemma (requires check a b)
