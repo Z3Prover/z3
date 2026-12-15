@@ -40,8 +40,7 @@ window.CracktroDeck.slide({
     .fin-foot a { color: var(--ac); font: 500 28px var(--mono); }
   `,
   build: ({ h, head, em, steps, stepped, blob }) => {
-    const { aw, evidence } = window.CracktroDeck;
-    const e = aw.esc;
+    const { aw, evidence, s } = window.CracktroDeck;
     // Jobs and agent counts from #inspire (the 18 .md workflows in .github/workflows); each output is a callback
     // to that band: code-simplifier's one-day PR, the #memory-safety-report issue, #pulse-checker-repair's PARTIAL,
     // #issue-backlog-processor's create-discussion or noop.
@@ -53,48 +52,61 @@ window.CracktroDeck.slide({
     ];
     const TW = 290, TH = 104, CX = 360, CW = 420, Y0 = 50, DY = 124;
     const GX = 1130, GY = Y0 + (4 * DY - (DY - TH)) / 2, MX = 1510;
-    let g = `<defs>${aw.arrow("finA", "#8b949e")}</defs>`;
+    const g = [s("defs", {}, aw.arrow("finA", "#8b949e"))];
     // Step 0: the four jobs.
-    g += `<g data-step="0"><g class="s0"><text class="zn" x="0" y="22">WHO CHECKS Z3 · 18 AGENTS</text>`;
-    JOBS.forEach((j, i) => {
-      const y = Y0 + i * DY;
-      g += `<rect class="card" x="0" y="${y}" width="${TW}" height="${TH}" rx="20"/>` +
-        `<text class="tk" x="24" y="${y + 38}">${j.n} AGENTS</text><text class="tn" x="24" y="${y + 80}">${e(j.job)}</text>`;
-    });
-    g += `</g></g>`;
+    g.push(s("g", { "data-step": "0" }, s("g", { class: "s0" },
+      s("text", { class: "zn", x: 0, y: 22 }, "WHO CHECKS Z3 · 18 AGENTS"),
+      ...JOBS.flatMap((j, i) => {
+        const y = Y0 + i * DY;
+        return [
+          s("rect", { class: "card", x: 0, y, width: TW, height: TH, rx: 20 }),
+          s("text", { class: "tk", x: 24, y: y + 38 }, `${j.n} AGENTS`),
+          s("text", { class: "tn", x: 24, y: y + 80 }, j.job),
+        ];
+      }))));
     // Step 1: what each job hands over.
-    g += `<g data-step="1"><g class="s1"><text class="zn" x="${CX}" y="22">WHAT THEY PROPOSE</text>`;
-    JOBS.forEach((j, i) => {
-      const y = Y0 + i * DY, cy = y + TH / 2;
-      g += `<path class="ln" d="M${TW + 8} ${cy} H${CX - 10}" marker-end="url(#finA)"/>` +
-        `<rect class="card" x="${CX}" y="${y}" width="${CW}" height="${TH}" rx="20"/>${aw.icon(j.icon, CX + 42, cy, 34, "#9198a1")}` +
-        `<text class="cn" x="${CX + 82}" y="${y + 46}">${e(j.out)}</text><text class="cs" x="${CX + 82}" y="${y + 80}">${e(j.sub)}</text>`;
-    });
-    g += `</g></g>`;
+    g.push(s("g", { "data-step": "1" }, s("g", { class: "s1" },
+      s("text", { class: "zn", x: CX, y: 22 }, "WHAT THEY PROPOSE"),
+      ...JOBS.flatMap((j, i) => {
+        const y = Y0 + i * DY, cy = y + TH / 2;
+        return [
+          s("path", { class: "ln", d: `M${TW + 8} ${cy} H${CX - 10}`, "marker-end": "url(#finA)" }),
+          s("rect", { class: "card", x: CX, y, width: CW, height: TH, rx: 20 }),
+          aw.icon(j.icon, CX + 42, cy, 34, "#9198a1"),
+          s("text", { class: "cn", x: CX + 82, y: y + 46 }, j.out),
+          s("text", { class: "cs", x: CX + 82, y: y + 80 }, j.sub),
+        ];
+      }))));
     // Step 2: the shortcut that does not exist.
     const ax = (CX + CW + MX) / 2 - 40;
-    g += `<g data-step="2"><path class="byp" d="M${CX + CW + 10} ${Y0 + TH / 2} C${ax - 160} ${Y0 - 40}, ${ax + 200} ${Y0 - 40}, ${MX} ${GY - 62}"/>` +
-      `<g transform="translate(${ax} ${Y0 + 4})"><line class="x" x1="-16" y1="-16" x2="16" y2="16"/><line class="x" x1="16" y1="-16" x2="-16" y2="16"/></g>` +
-      `<text class="bl" x="${ax}" y="${Y0 + 66}" text-anchor="middle">Push to a branch: 0 of 18</text>` +
-      `<text class="bs" x="${ax}" y="${Y0 + 96}" text-anchor="middle">17 report · 1 may open a PR</text></g>`;
+    g.push(s("g", { "data-step": "2" },
+      s("path", { class: "byp", d: `M${CX + CW + 10} ${Y0 + TH / 2} C${ax - 160} ${Y0 - 40}, ${ax + 200} ${Y0 - 40}, ${MX} ${GY - 62}` }),
+      s("g", { transform: `translate(${ax} ${Y0 + 4})` },
+        s("line", { class: "x", x1: -16, y1: -16, x2: 16, y2: 16 }),
+        s("line", { class: "x", x1: 16, y1: -16, x2: -16, y2: 16 })),
+      s("text", { class: "bl", x: ax, y: Y0 + 66, "text-anchor": "middle" }, "Push to a branch: 0 of 18"),
+      s("text", { class: "bs", x: ax, y: Y0 + 96, "text-anchor": "middle" }, "17 report · 1 may open a PR")));
     // Step 3, the Peak: every proposal converges on one maintainer gate, the only way into master.
-    g += `<g data-step="3"><g class="conv">`;
-    JOBS.forEach((_, i) => {
-      const cy = Y0 + i * DY + TH / 2;
-      g += `<path class="z3-wire" fill="none" d="M${CX + CW + 10} ${cy} C${CX + CW + 160} ${cy}, ${GX - 200} ${GY}, ${GX - 78} ${GY}" marker-end="url(#finA)"/>`;
-    });
-    g += `</g><circle class="gate" cx="${GX}" cy="${GY}" r="70"/>${aw.maintainer({ x: GX, y: GY, w: 0, cls: "on" })}` +
-      `<text class="gl" x="${GX}" y="${GY + 116}" text-anchor="middle">Maintainer</text>` +
-      `<text class="gs" x="${GX}" y="${GY + 148}" text-anchor="middle">reviews · merges · or not</text>` +
-      `<path class="ln merge" d="M${GX + 80} ${GY} H${MX - 58}" marker-end="url(#finA)"/></g>`;
+    g.push(s("g", { "data-step": "3" },
+      s("g", { class: "conv" }, ...JOBS.map((_, i) => {
+        const cy = Y0 + i * DY + TH / 2;
+        return s("path", { class: "z3-wire", fill: "none", d: `M${CX + CW + 10} ${cy} C${CX + CW + 160} ${cy}, ${GX - 200} ${GY}, ${GX - 78} ${GY}`, "marker-end": "url(#finA)" });
+      })),
+      s("circle", { class: "gate", cx: GX, cy: GY, r: 70 }),
+      aw.maintainer({ x: GX, y: GY, w: 0, cls: "on" }),
+      s("text", { class: "gl", x: GX, y: GY + 116, "text-anchor": "middle" }, "Maintainer"),
+      s("text", { class: "gs", x: GX, y: GY + 148, "text-anchor": "middle" }, "reviews · merges · or not"),
+      s("path", { class: "ln merge", d: `M${GX + 80} ${GY} H${MX - 58}`, "marker-end": "url(#finA)" })));
     // Z3 (the #inspire disc) is on stage from the start: the destination every arrow is heading for.
-    g += `<g><circle class="node" cx="${MX}" cy="${GY}" r="56"/><text class="z3" x="${MX}" y="${GY + 16}" text-anchor="middle">Z3</text>` +
-      `<text class="gs" x="${MX}" y="${GY + 96}" text-anchor="middle">master branch</text></g>`;
+    g.push(s("g", {},
+      s("circle", { class: "node", cx: MX, cy: GY, r: 56 }),
+      s("text", { class: "z3", x: MX, y: GY + 16, "text-anchor": "middle" }, "Z3"),
+      s("text", { class: "gs", x: MX, y: GY + 96, "text-anchor": "middle" }, "master branch")));
     const label = "Callback recap. Left: the four agent jobs, code quality 4 agents, bug hunting 5, proof checks 5, community 4, 18 in all. " +
       "Middle: what each hands over: a pull request that expires after a day, issue #10704 (two crashes, one root cause), a PR comment where PARTIAL stays PARTIAL, a discussion or a declared noop. " +
       "A direct push to Z3's branch is struck out: 0 of 18 agents may push; 17 only report and 1 may open a pull request. " +
       "Peak: every proposal converges on one maintainer, who reviews and merges or not; only that arrow reaches Z3 master.";
-    const svg = aw.svg({ cls: "z3-fin", viewBox: `0 0 1640 ${Y0 + 4 * DY}`, label }, g);
+    const svg = aw.svg({ cls: "z3-fin", viewBox: `0 0 1640 ${Y0 + 4 * DY}`, label }, ...g);
     const F = ".github/workflows/code-simplifier.md";
     const ev = evidence({
       kind: "yaml", title: "The only write that touches code", file: F, first: 23, mark: [25, 29], href: blob(F, 23, 29),

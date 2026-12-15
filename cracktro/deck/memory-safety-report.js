@@ -41,8 +41,7 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .slide.active .z3-ms .wire { animation: none; } .z3-ms .rb { transition: none; } }
   `,
   build: ({ h, head, em, steps, stepped, blob }) => {
-    const { aw, evidence } = window.CracktroDeck;
-    const e = aw.esc;
+    const { aw, evidence, s } = window.CracktroDeck;
     // Measured: issue #10704 (filed 2026-08-31 01:11 UTC by this workflow), its two ASan findings and fix PR #10707.
     const FRAMES = [
       ["ast::get_kind() const", "ast.h:509:62"],
@@ -58,48 +57,69 @@ window.CracktroDeck.slide({
     ];
     const PW = 930, PH = 196, PY = [44, 288], RY = 68, RH = 28;
     const rowY = (p, i) => PY[p] + RY + i * RH;
-    let g = `<text class="ctx" x="0" y="24"><tspan class="a">WEEKLY CI</tspan> builds Z3 with ASan + UBSan and runs the tests  →  <tspan class="a">workflow_run</tspan> on master starts the agent  →  at most one issue</text>`;
+    const g = [s("text", { class: "ctx", x: 0, y: 24 },
+      s("tspan", { class: "a" }, "WEEKLY CI"), " builds Z3 with ASan + UBSan and runs the tests  →  ",
+      s("tspan", { class: "a" }, "workflow_run"), " on master starts the agent  →  at most one issue")];
     TRACES.forEach((t, p) => {
       const y = PY[p];
-      let rows = "";
+      const rows = [];
       FRAMES.forEach(([fn, loc], i) => {
         const ry = rowY(p, i);
-        rows += `<g class="${i === KEY ? "k" : ""}"><rect class="rb ${i === KEY ? "k" : "m"}" x="10" y="${ry - 22}" width="${PW - 20}" height="${RH - 2}" rx="6"/><text class="fr" x="26" y="${ry}"><tspan class="fn">#${i}</tspan>  ${e(fn)}</text><text class="fl" x="${PW - 26}" y="${ry}" text-anchor="end">${e(loc)}</text></g>`;
+        rows.push(s("g", { class: i === KEY ? "k" : "" },
+          s("rect", { class: `rb ${i === KEY ? "k" : "m"}`, x: 10, y: ry - 22, width: PW - 20, height: RH - 2, rx: 6 }),
+          s("text", { class: "fr", x: 26, y: ry }, s("tspan", { class: "fn" }, `#${i}`), `  ${fn}`),
+          s("text", { class: "fl", x: PW - 26, y: ry, "text-anchor": "end" }, loc)));
       });
-      g += `<g><rect class="pn" x="0" y="${y}" width="${PW}" height="${PH}" rx="14"/><text class="ph" x="26" y="${y + 34}">PID ${t.pid} <tspan class="pt">· ${e(t.test)}</tspan></text><text class="pe" x="${PW - 26}" y="${y + 34}">heap-use-after-free · READ 4 B</text>${rows}</g>`;
+      g.push(s("g", {},
+        s("rect", { class: "pn", x: 0, y, width: PW, height: PH, rx: 14 }),
+        s("text", { class: "ph", x: 26, y: y + 34 }, `PID ${t.pid} `, s("tspan", { class: "pt" }, `· ${t.test}`)),
+        s("text", { class: "pe", x: PW - 26, y: y + 34 }, "heap-use-after-free · READ 4 B"), ...rows));
     });
     // Step 1: the same five frames in both traces; frame #3 is the line both crashes pass through.
     const ky0 = rowY(0, KEY) - 8, ky1 = rowY(1, KEY) - 8, bx = PW + 14;
-    g += `<g data-step="1"><path class="br" d="M${PW - 6} ${ky0} H${bx + 16} V${ky1} H${PW - 6}"/><text class="an" x="26" y="${PY[0] + PH + 31}">same 5 frames in both traces: two tests, one path through line 176</text></g>`;
+    g.push(s("g", { "data-step": 1 },
+      s("path", { class: "br", d: `M${PW - 6} ${ky0} H${bx + 16} V${ky1} H${PW - 6}` }),
+      s("text", { class: "an", x: 26, y: PY[0] + PH + 31 }, "same 5 frames in both traces: two tests, one path through line 176")));
     // Step 2: the agent's one issue names the root cause.
     const CX = 1010, CW = 630, CY = 44, CH = 310, my = (ky0 + ky1) / 2;
     const chips = [["bug", 64], ["memory-safety", 164], ["automated-analysis", 220]];
-    let cx = CX + 28, chipSvg = "";
-    for (const [c, w] of chips) { chipSvg += `<rect class="chip" x="${cx}" y="${CY + 114}" width="${w}" height="34" rx="17"/><text class="cl" x="${cx + w / 2}" y="${CY + 137}" text-anchor="middle">${c}</text>`; cx += w + 12; }
-    g += `<g data-step="2"><path class="wire" d="M${bx + 16} ${my} H${CX - 8}" marker-end="url(#msA)"/>
-      <rect class="card" x="${CX}" y="${CY}" width="${CW}" height="${CH}" rx="18"/>
-      <text class="ck" x="${CX + 28}" y="${CY + 38}">ISSUE #10704 · FILED BY THE AGENT</text>
-      <text class="ct1" x="${CX + 28}" y="${CY + 68}">[Memory Safety] 2 heap-use-after-free</text>
-      <text class="ct1" x="${CX + 28}" y="${CY + 98}">in seq rewriter/monadic tests</text>
-      ${chipSvg}
-      <line class="sep" x1="${CX + 28}" y1="${CY + 162}" x2="${CX + CW - 28}" y2="${CY + 162}"/>
-      <text class="ck" x="${CX + 28}" y="${CY + 192}">ONE ROOT CAUSE</text>
-      <text class="big" x="${CX + 28}" y="${CY + 228}">asserted_formulas.cpp:176</text>
-      <text class="rc" x="${CX + 28}" y="${CY + 260}"><tspan class="c">has_quantifiers(e)</tspan> reads <tspan class="c">e</tspan> after the</text>
-      <text class="rc" x="${CX + 28}" y="${CY + 290}">rewriter freed it · fix: hold <tspan class="c">e</tspan> in an <tspan class="c">expr_ref</tspan></text></g>`;
+    let cx = CX + 28;
+    const chipSvg = [];
+    for (const [c, w] of chips) {
+      chipSvg.push(
+        s("rect", { class: "chip", x: cx, y: CY + 114, width: w, height: 34, rx: 17 }),
+        s("text", { class: "cl", x: cx + w / 2, y: CY + 137, "text-anchor": "middle" }, c));
+      cx += w + 12;
+    }
+    g.push(s("g", { "data-step": 2 },
+      s("path", { class: "wire", d: `M${bx + 16} ${my} H${CX - 8}`, "marker-end": "url(#msA)" }),
+      s("rect", { class: "card", x: CX, y: CY, width: CW, height: CH, rx: 18 }),
+      s("text", { class: "ck", x: CX + 28, y: CY + 38 }, "ISSUE #10704 · FILED BY THE AGENT"),
+      s("text", { class: "ct1", x: CX + 28, y: CY + 68 }, "[Memory Safety] 2 heap-use-after-free"),
+      s("text", { class: "ct1", x: CX + 28, y: CY + 98 }, "in seq rewriter/monadic tests"),
+      ...chipSvg,
+      s("line", { class: "sep", x1: CX + 28, y1: CY + 162, x2: CX + CW - 28, y2: CY + 162 }),
+      s("text", { class: "ck", x: CX + 28, y: CY + 192 }, "ONE ROOT CAUSE"),
+      s("text", { class: "big", x: CX + 28, y: CY + 228 }, "asserted_formulas.cpp:176"),
+      s("text", { class: "rc", x: CX + 28, y: CY + 260 }, s("tspan", { class: "c" }, "has_quantifiers(e)"), " reads ", s("tspan", { class: "c" }, "e"), " after the"),
+      s("text", { class: "rc", x: CX + 28, y: CY + 290 }, "rewriter freed it · fix: hold ", s("tspan", { class: "c" }, "e"), " in an ", s("tspan", { class: "c" }, "expr_ref"))));
     // Step 3: the fix, to scale on a 2026-08-31 UTC clock.
     const T0 = 1 + 11 / 60, T1 = 19 + 34 / 60, TP = 18 + 53 / 60, AX = 412, X0 = CX + 20, X1 = CX + CW - 20;
     const tx = t => X0 + (t - T0) / (T1 - T0) * (X1 - X0);
-    g += `<g data-step="3">
-      <text class="span" x="${(X0 + X1) / 2}" y="${AX - 22}">18 h 23 m from issue to merged fix</text>
-      <line class="ax" x1="${X0}" y1="${AX}" x2="${X1}" y2="${AX}"/>
-      <circle class="tk" cx="${tx(T0)}" cy="${AX}" r="10"/><circle class="tk" cx="${tx(TP)}" cy="${AX}" r="7"/><circle class="tk" cx="${tx(T1)}" cy="${AX}" r="10"/>
-      <text class="tl" x="${X0}" y="${AX + 32}">01:11 UTC issue filed</text>
-      <text class="tl r" x="${X1}" y="${AX + 32}">18:53 Copilot opens PR #10707</text>
-      <text class="tl r" x="${X1}" y="${AX + 56}">19:34 merged (+4 −3), issue closed</text>
-      <text class="src" x="${X0}" y="${AX + 86}"><tspan class="m">MEASURED</tspan> · 2026-08-31, issue #10704, PR #10707</text></g>`;
+    g.push(s("g", { "data-step": 3 },
+      s("text", { class: "span", x: (X0 + X1) / 2, y: AX - 22 }, "18 h 23 m from issue to merged fix"),
+      s("line", { class: "ax", x1: X0, y1: AX, x2: X1, y2: AX }),
+      s("circle", { class: "tk", cx: tx(T0), cy: AX, r: 10 }),
+      s("circle", { class: "tk", cx: tx(TP), cy: AX, r: 7 }),
+      s("circle", { class: "tk", cx: tx(T1), cy: AX, r: 10 }),
+      s("text", { class: "tl", x: X0, y: AX + 32 }, "01:11 UTC issue filed"),
+      s("text", { class: "tl r", x: X1, y: AX + 32 }, "18:53 Copilot opens PR #10707"),
+      s("text", { class: "tl r", x: X1, y: AX + 56 }, "19:34 merged (+4 −3), issue closed"),
+      s("text", { class: "src", x: X0, y: AX + 86 }, s("tspan", { class: "m" }, "MEASURED"), " · 2026-08-31, issue #10704, PR #10707")));
     const label = "Two real AddressSanitizer traces from the weekly Memory Safety Analysis run, PID 5482 in tst_seq_rewriter and PID 5494 in seq_monadic_test, both heap-use-after-free with the same five frames; frame 3 is asserted_formulas.cpp line 176. The agent's issue 10704 names that line as the one root cause: has_quantifiers reads e after the rewriter freed it. Copilot opened PR 10707 at 18:53 UTC and it merged at 19:34 UTC, 18 hours 23 minutes after the issue was filed.";
-    const svg = aw.svg({ cls: "z3-ms", viewBox: "0 0 1640 504", label }, `<defs>${aw.arrow("msA", "#e3b341")}</defs>${g}`);
+    const svg = aw.svg({ cls: "z3-ms", viewBox: "0 0 1640 504", label },
+      s("defs", {}, s("marker", { id: "msA", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" },
+        s("path", { d: "M0 0L10 5L0 10z", fill: "#e3b341" }))), ...g);
     const F = ".github/workflows/memory-safety-report.md";
     const evIssue = evidence({
       kind: "issue", title: "The agent's issue: one root cause", file: "Issue #10704 body", first: 22, mark: [24],

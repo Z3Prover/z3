@@ -80,10 +80,12 @@
       body.light .ins .ins-next b { color: #116329; }
       @media (prefers-reduced-motion: reduce) { .ins-svg *, .ins .ins-ans > h2, .ins .ins-next { transition: none !important; } }
     `,
-    build: ({ h }) => {
+    build: ({ h, s }) => {
       const { aw } = window.CracktroDeck;
-      const e = aw.esc;
-      const two = (cls, x, y, [a, b], dy) => `<text class="${cls}" x="${x}" y="${y}">${e(a)}</text>` + (b ? `<text class="${cls}" x="${x}" y="${y + dy}">${e(b)}</text>` : "");
+      const two = (cls, x, y, [a, b], dy) => [
+        s("text", { class: cls, x, y }, a),
+        b ? s("text", { class: cls, x, y: y + dy }, b) : null,
+      ];
       const wires = TILES.map((_, i) => {
         const [x, y] = POS[i];
         // Wire from the tile's inner corner to the edge of the Z3 disc.
@@ -97,28 +99,39 @@
       });
       const tile = (t, i) => {
         const [x, y] = POS[i], w = wires[i];
-        const face = (cls, kick, lines) => `<g class="face ${cls}"><rect class="card" x="${x}" y="${y}" width="${TW}" height="${TH}" rx="22"/>` +
-          `<text class="k" x="${x + 24}" y="${y + 40}">${e(kick)}</text>${two("nm", x + 24, y + 84, lines, 38)}</g>`;
-        return `<g class="tile${i === 0 ? " first" : ""}" style="--i:${i}">` +
-          `<line class="wire" x1="${w.sx}" y1="${w.sy}" x2="${w.ex}" y2="${w.ey}"/>` +
-          `<g transform="translate(${w.mx.toFixed(1)} ${w.my.toFixed(1)})"><g class="chev" style="--a:${w.ang.toFixed(1)}deg"><path d="M-8 -12 L6 0 L-8 12"/></g></g>` +
-          face("a", "ASKS Z3", t.tool) + face("b", `${t.n} AGENTS`, t.job) +
-          `<g class="tok v"><rect x="-38" y="-18" width="76" height="36" rx="18"/><text text-anchor="middle" y="7">${i % 2 ? "sat" : "unsat"}</text></g>` +
-          `<g class="tok c"><circle r="21"/>${aw.icon("check", 0, 0, 26, "#ffffff")}</g></g>`;
+        const face = (cls, kick, lines) => s("g", { class: `face ${cls}` },
+          s("rect", { class: "card", x, y, width: TW, height: TH, rx: 22 }),
+          s("text", { class: "k", x: x + 24, y: y + 40 }, kick),
+          two("nm", x + 24, y + 84, lines, 38));
+        return s("g", { class: `tile${i === 0 ? " first" : ""}`, style: `--i:${i}` },
+          s("line", { class: "wire", x1: w.sx, y1: w.sy, x2: w.ex, y2: w.ey }),
+          s("g", { transform: `translate(${w.mx.toFixed(1)} ${w.my.toFixed(1)})` },
+            s("g", { class: "chev", style: `--a:${w.ang.toFixed(1)}deg` },
+              s("path", { d: "M-8 -12 L6 0 L-8 12" }))),
+          face("a", "ASKS Z3", t.tool), face("b", `${t.n} AGENTS`, t.job),
+          s("g", { class: "tok v" },
+            s("rect", { x: -38, y: -18, width: 76, height: 36, rx: 18 }),
+            s("text", { "text-anchor": "middle", y: 7 }, i % 2 ? "sat" : "unsat")),
+          s("g", { class: "tok c" },
+            s("circle", { r: 21 }), aw.icon("check", 0, 0, 26, "#ffffff")));
       };
       const label = "Concept: four tool families (program verifiers, symbolic execution, test generators, type checkers) ask Z3 and receive sat or unsat verdicts. " +
         "Then the four tiles flip into the four agent jobs (code quality 4, bug hunting 5, proof checks 5, community 4: the 18 agentic workflows) and the checks now point at Z3 itself.";
       const svg = aw.svg({ cls: "ins-svg", viewBox: `0 0 ${V} ${V}`, label },
-        TILES.map(tile).join("") +
-        `<circle class="node" cx="${C}" cy="${C}" r="${R}"/>` +
-        `<text class="z3" x="${C}" y="${C + 22}" text-anchor="middle">Z3</text>` +
-        `<text class="sub s0" x="${C}" y="${C + 62}" text-anchor="middle">CHECKS</text>` +
-        `<text class="sub s1" x="${C}" y="${C + 62}" text-anchor="middle">AND Z3?</text>` +
-        `<text class="sub s2" x="${C}" y="${C + 62}" text-anchor="middle">CHECKED</text>` +
-        `<g class="badge q"><circle cx="${C + 80}" cy="${C - 80}" r="28"/><text x="${C + 80}" y="${C - 68}" text-anchor="middle">?</text></g>` +
-        `<g class="badge ok"><circle cx="${C + 80}" cy="${C - 80}" r="28"/>${aw.icon("check", C + 80, C - 80, 34, "#ffffff")}</g>` +
-        `<text class="src" x="${C}" y="${V - 84}" text-anchor="middle">18 agentic workflows</text>` +
-        `<text class="src" x="${C}" y="${V - 60}" text-anchor="middle">in .github/workflows</text>`);
+        TILES.map(tile),
+        s("circle", { class: "node", cx: C, cy: C, r: R }),
+        s("text", { class: "z3", x: C, y: C + 22, "text-anchor": "middle" }, "Z3"),
+        s("text", { class: "sub s0", x: C, y: C + 62, "text-anchor": "middle" }, "CHECKS"),
+        s("text", { class: "sub s1", x: C, y: C + 62, "text-anchor": "middle" }, "AND Z3?"),
+        s("text", { class: "sub s2", x: C, y: C + 62, "text-anchor": "middle" }, "CHECKED"),
+        s("g", { class: "badge q" },
+          s("circle", { cx: C + 80, cy: C - 80, r: 28 }),
+          s("text", { x: C + 80, y: C - 68, "text-anchor": "middle" }, "?")),
+        s("g", { class: "badge ok" },
+          s("circle", { cx: C + 80, cy: C - 80, r: 28 }),
+          aw.icon("check", C + 80, C - 80, 34, "#ffffff")),
+        s("text", { class: "src", x: C, y: V - 84, "text-anchor": "middle" }, "18 agentic workflows"),
+        s("text", { class: "src", x: C, y: V - 60, "text-anchor": "middle" }, "in .github/workflows"));
       const box = h("div", {});
       box.append(svg);
       const toks = [...svg.querySelectorAll(".tile")].map(g => ({ v: g.querySelector(".tok.v"), c: g.querySelector(".tok.c") }));
