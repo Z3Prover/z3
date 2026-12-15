@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">Seq-25: +10 owned ACCEPTs +2 producer schemas: 893 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">2026-12-15T20:35:56.195188+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">Seq-26: +10 owned ACCEPTs +2 loop witness schemas: 903 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">2026-12-15T21:57:12.288294+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 161 (+1/-0) partial | Checker ACCEPT: 893 (+10/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 162 (+1/-0) partial | Checker ACCEPT: 903 (+10/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -18,7 +18,7 @@
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 32/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
-<text x="22" y="426" font-size="12" fill="#94a3b8">F* 269/418 matching rules checked</text>
+<text x="22" y="426" font-size="12" fill="#94a3b8">F* 279/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
 <text x="387" y="426" font-size="12" fill="#94a3b8">F* 32/44 matching rules checked</text>
 <text x="752" y="407" font-size="15">Finite sets (not array-backed sets)</text>
@@ -6285,58 +6285,46 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="308.8" cy="493.86" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="842"><title>Row 842: Same-body valid bounded loops: add lower/upper bounds without upper-bound overflow
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M147.65 582.74l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="152.65" cy="587.74" r="1" fill="#fb923c"/>
 <path d="M147.65 578.24a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M147.65 578.24a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="147.65" cy="582.74" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="147.65" cy="582.74" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="843"><title>Row 843: Same-body unbounded loops: add lower bounds without overflow
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M150.74 460.5l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="155.74" cy="465.5" r="1" fill="#fb923c"/>
 <path d="M150.74 456.0a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M150.74 456.0a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="150.74" cy="460.5" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="150.74" cy="460.5" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="844"><title>Row 844: Same-body valid bounded/unbounded loops: unbounded loop with summed lower bounds without overflow
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M307.94 551.9l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="312.94" cy="556.9" r="1" fill="#fb923c"/>
 <path d="M307.94 547.4a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M307.94 547.4a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="307.94" cy="551.9" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="307.94" cy="551.9" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="845"><title>Row 845: Valid bounded loop and same-body star: unbounded loop retaining lower bound
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M72.56 539.56l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="77.56" cy="544.56" r="1" fill="#fb923c"/>
 <path d="M72.56 535.06a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M72.56 535.06a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="72.56" cy="539.56" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="72.56" cy="539.56" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="846"><title>Row 846: Unbounded loop and same-body star: loop unchanged
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M262.54 466.04l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="267.54" cy="471.04" r="1" fill="#fb923c"/>
 <path d="M262.54 461.54a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M262.54 461.54a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="262.54" cy="466.04" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="262.54" cy="466.04" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="847"><title>Row 847: Valid bounded loop and one body occurrence: increment bounds when upper bound below `UINT_MAX`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M218.11 587.05l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="223.11" cy="592.05" r="1" fill="#fb923c"/>
 <path d="M218.11 582.55a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M218.11 582.55a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="218.11" cy="587.05" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="218.11" cy="587.05" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="848"><title>Row 848: ITE in either concat factor: ITE of concatenations
 F*: ACCEPT; producer: none; pending: 0
@@ -6798,22 +6786,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M164.19 590.62l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="911"><title>Row 911: Loop of plus/body followed by star, after invalid/trivial cases: unbounded body loop with outer lower bound
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M124.09 458.15l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="129.09" cy="463.15" r="1" fill="#fb923c"/>
 <path d="M124.09 453.65a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M124.09 453.65a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="124.09" cy="458.15" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="124.09" cy="458.15" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="912"><title>Row 912: Nested unbounded loops multiply lower bounds without overflow, after zero-outer-repetition handling
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M330.64 544.27l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="335.64" cy="549.27" r="1" fill="#fb923c"/>
 <path d="M330.64 539.77a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M330.64 539.77a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="330.64" cy="544.27" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="330.64" cy="544.27" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="913"><title>Row 913: Nested exact loops multiply bounds without overflow
 F*: ACCEPT; producer: none; pending: 0
@@ -7349,22 +7333,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="65.94" cy="567.85" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="982"><title>Row 982: Normalized parameterized loop with zero lower bound equals empty: false
-F*: PARTIAL; producer: none; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M230.51 442.87l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="235.51" cy="447.87" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: partial; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M230.51 438.37a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M230.51 438.37a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="230.51" cy="442.87" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="227.91" y="440.27" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="983"><title>Row 983: Positive-lower-bound unbounded/valid bounded loop equals empty: body equals empty
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M271.95 592.88l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="276.95" cy="597.88" r="1" fill="#fb923c"/>
 <path d="M271.95 588.38a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M271.95 588.38a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="271.95" cy="592.88" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="271.95" cy="592.88" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="984"><title>Row 984: Intersection with exposed union equals empty: distribute intersection into union and retry emptiness
 F*: ACCEPT; producer: none; pending: 0

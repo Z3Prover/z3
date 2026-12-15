@@ -676,3 +676,34 @@ let controls_nonempty () : GTot bool =
   not (K.nonempty_checked p { (S.reduce p) with number = I.one })
 let lemma_nonempty () : Lemma True =
   assert_norm (controls_nonempty ())
+
+let zero_loop (unbounded swap:bool) =
+  let p = nonempty false swap in
+  let loop (n:node) =
+    { n with op = 127ul; parameters = (if unbounded then 1ul else 2ul);
+      high = 0ul; low = 4ul } in
+  if swap then { p with right = loop p.right }
+  else { p with left = loop p.left }
+let controls_zero_loop () : GTot bool =
+  let p = zero_loop false false in
+  let q = zero_loop true true in
+  (S.reduce p).kind = 4ul && (S.reduce p).number = I.zero &&
+  (S.reduce q).kind = 4ul &&
+  (S.reduce (zero_loop false true)).kind = 4ul &&
+  (S.reduce (zero_loop true false)).kind = 4ul &&
+  (S.reduce { p with left = { p.left with low = 0ul } }).kind = 4ul &&
+  (S.reduce { p with left = { p.left with low = 4294967295ul } }).kind = 4ul &&
+  (S.reduce { p with right = { p.right with high = 77ul } }).kind = 4ul &&
+  (S.reduce { p with left = { p.left with high = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 0ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 3ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arity = 2ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with sort_tag = 5ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with parameters = 2ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg1 = 9ul } }).kind = 0ul &&
+  (S.reduce { q with right0 = { q.right0 with id = 4294967295ul } }).kind = 0ul &&
+  not (O.nonempty_checked p { (S.reduce p) with number = I.one })
+let lemma_zero_loop () : Lemma True =
+  assert_norm (controls_zero_loop ())

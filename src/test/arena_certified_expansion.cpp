@@ -883,7 +883,10 @@ void tst_arena_certified_expansion() {
             check(sequences, seq.re.mk_in_re(x, r), nullptr);
             expr_ref star(seq.re.mk_star(r), m);
             expr_ref optional(seq.re.mk_opt(r), m);
-            for (auto const& witness : {star, singleton}) {
+            expr_ref bounded_zero(seq.re.mk_loop(r, 0, 4), m);
+            expr_ref unbounded_zero(seq.re.mk_loop(r, 0u), m);
+            expr_ref exact_zero(seq.re.mk_loop(r, 0u, 0u), m);
+            for (auto const& witness : {star, singleton, bounded_zero, unbounded_zero, exact_zero}) {
                 expr_ref forward(m.mk_eq(witness, none), m);
                 expr_ref backward(m.mk_eq(none, witness), m);
                 check(sequences, forward, f);
@@ -901,6 +904,15 @@ void tst_arena_certified_expansion() {
             }
             check(sequences, m.mk_eq(r, none), nullptr);
             check(sequences, m.mk_eq(r, none), nullptr, true);
+            expr_ref positive_loop(seq.re.mk_loop(r, 1, 4), m);
+            check(sequences, m.mk_eq(positive_loop, none), nullptr);
+            check(sequences, m.mk_eq(positive_loop, none), nullptr, true);
+            expr_ref large_zero(seq.re.mk_loop(r, 0, 0x7fffffffu), m);
+            check(sequences, m.mk_eq(large_zero, none), f, true);
+            expr_ref unsigned_zero(seq.re.mk_loop(r, 0, 0xffffffffu), m);
+            check(sequences, m.mk_eq(unsigned_zero, none), nullptr, true);
+            expr_ref opaque_loop(m.mk_app(loop_namesake, r.get()), m);
+            check(sequences, m.mk_eq(opaque_loop, none), nullptr, true);
             check(sequences, m.mk_eq(opaque_singleton, none), nullptr);
             func_decl_ref star_namesake(m.mk_func_decl(symbol("re.*"), 1, reverse_domain, re_sort), m);
             expr_ref opaque_star(m.mk_app(star_namesake, r.get()), m);

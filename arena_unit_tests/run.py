@@ -854,6 +854,8 @@ add_controls({34000 + i: (f"regex_structural_membership_accept_{i}", 0) for i in
 add_controls({34020 + i: (f"regex_structural_membership_refuse_{i}", 1) for i in range(20)})
 add_controls({35000 + i: (f"regex_range_emptiness_accept_{i}", 0) for i in range(20)})
 add_controls({35020 + i: (f"regex_range_emptiness_refuse_{i}", 1) for i in range(20)})
+add_controls({36000 + i: (f"regex_repetition_accept_{i}", 0) for i in range(20)})
+add_controls({36020 + i: (f"regex_repetition_refuse_{i}", 1) for i in range(20)})
 add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
@@ -1579,7 +1581,8 @@ def prepare(args):
             "theories/regex/Z3.Regex.MembershipDispatch.fst",
             "theories/regex/Z3.Regex.MembershipStructureDispatch.fst",
             "theories/regex/Z3.Regex.StructuralDispatch.fst",
-            "theories/regex/Z3.Regex.RangeEmptinessDispatch.fst"], verification_directory), verification_directory))
+            "theories/regex/Z3.Regex.RangeEmptinessDispatch.fst",
+            "theories/regex/Z3.Regex.RepetitionDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1786,6 +1789,7 @@ def pulse(args):
         (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
         (HERE / "ArenaRegexMembershipStructureTests.fst", "regex-membership-structure-verification.log", []),
         (HERE / "ArenaRegexRangeEmptinessTests.fst", "regex-range-emptiness-verification.log", []),
+        (HERE / "ArenaRegexRepetitionTests.fst", "regex-repetition-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),

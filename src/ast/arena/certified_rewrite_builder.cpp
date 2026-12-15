@@ -228,6 +228,12 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
                 result.high = decl->get_parameter(0).get_int();
                 result.low = decl->get_parameter(1).get_int();
             }
+            else if (result.parameters == 1 && decl->get_parameter(0).is_int() &&
+                     decl->get_parameter(0).get_int() >= 0) {
+                result.op = 127;
+                result.high = decl->get_parameter(0).get_int();
+                result.low = 0;
+            }
             break;
         case OP_STRING_CONST:
             if (decl->get_parameter(0).get_zstring().empty()) result.op = 88;

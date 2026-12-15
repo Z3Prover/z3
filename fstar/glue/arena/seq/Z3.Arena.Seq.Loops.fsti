@@ -37,3 +37,35 @@ let target (#a:eqtype) (r:plan) (v:U.t -> GTot (R.lang a)) : GTot (R.lang a) =
 val lemma_sound (#a:eqtype) (p:request) (r:plan) (v:U.t -> GTot (R.lang a))
   : Lemma (requires checked p r /\ faithful p v)
           (ensures R.equiv (source p v) (target r v))
+
+let same_sort (n s:node) =
+  valid_id n && n.sort_tag = s.sort_tag && n.width = s.width
+let empty_node (n:node) =
+  n.op = 92ul && n.arity = 0ul && U.lte n.parameters 1ul
+let zero_loop (n child:node) =
+  valid_id n && n.sort_tag = 6ul && n.op = 127ul && n.arity = 1ul &&
+  (n.parameters = 1ul || n.parameters = 2ul) && n.high = 0ul &&
+  same_sort child n && n.arg0 = child.id
+let nonempty_checked (p:request) (r:plan) =
+  r.rule = 400ul && r.kind = 4ul && r.number = I.zero &&
+  valid_id p.source && binary p.source 51ul &&
+  p.source.sort_tag = 0ul && p.source.width = 0ul &&
+  valid_id p.left && p.left.sort_tag = 6ul && same_sort p.right p.left &&
+  p.source.arg0 = p.left.id && p.source.arg1 = p.right.id &&
+  ((empty_node p.right && zero_loop p.left p.factor) ||
+   (empty_node p.left && zero_loop p.right p.right0))
+let nonempty_reduce (p:request)
+  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ nonempty_checked p r} =
+  let r = { (failed ()) with rule = 400ul; kind = 4ul; number = I.zero } in
+  if nonempty_checked p r then r else failed ()
+let loop_language (#a:eqtype) (n child:node) (v:U.t -> GTot (R.lang a)) : GTot (R.lang a) =
+  if n.parameters = 1ul then R.re_loop_lo (v child.id) (U.v n.high)
+  else R.re_loop (v child.id) (U.v n.high) (U.v n.low)
+let nonempty_model (#a:eqtype) (p:request) (v:U.t -> GTot (R.lang a)) : GTot prop =
+  (empty_node p.left ==> v p.left.id == R.re_empty) /\
+  (empty_node p.right ==> v p.right.id == R.re_empty) /\
+  (zero_loop p.left p.factor ==> v p.left.id == loop_language p.left p.factor v) /\
+  (zero_loop p.right p.right0 ==> v p.right.id == loop_language p.right p.right0 v)
+val lemma_nonempty_sound (#a:eqtype) (p:request) (r:plan) (v:U.t -> GTot (R.lang a))
+  : Lemma (requires nonempty_checked p r /\ nonempty_model p v)
+    (ensures ~(R.equiv (v p.left.id) (v p.right.id)) /\ r.number == I.zero)

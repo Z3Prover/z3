@@ -85,6 +85,7 @@ module ClosureRegex = Z3.Regex.ClosureDispatch
 module MembershipRegex = Z3.Regex.MembershipDispatch
 module StructuralMembershipRegex = Z3.Regex.MembershipStructureDispatch
 module RangeEmptinessRegex = Z3.Regex.RangeEmptinessDispatch
+module RepetitionRegex = Z3.Regex.RepetitionDispatch
 module Sequence = Z3.Seq.RewriteDispatch
 module ScalarSequence = Z3.Seq.ScalarDispatch
 module PredicateSequence = Z3.Seq.PredicateDispatch
@@ -124,11 +125,13 @@ fn check_regex_rewrite (source target:expr)
                             LoopRegex.check source target || ClosureRegex.check source target ||
                             MembershipRegex.check source target ||
                             StructuralMembershipRegex.check source target ||
-                            RangeEmptinessRegex.check source target))
+                            RangeEmptinessRegex.check source target ||
+                            RepetitionRegex.check source target))
 {
   Regex.check source target || ReverseRegex.check source target ||
   LoopRegex.check source target || ClosureRegex.check source target || MembershipRegex.check source target ||
-  StructuralMembershipRegex.check source target || RangeEmptinessRegex.check source target
+  StructuralMembershipRegex.check source target || RangeEmptinessRegex.check source target ||
+  RepetitionRegex.check source target
 }
 
 fn check_basic_rewrite (source target:expr)

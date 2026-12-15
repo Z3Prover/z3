@@ -106,6 +106,11 @@ static bool Z3_Arena_Seq_StarClosures_empty_language_node(Z3_Arena_Protocol_node
 static bool Z3_Arena_Seq_StarClosures_witness_link(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node child);
 static bool Z3_Arena_Seq_StarClosures_nonempty_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r);
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_StarClosures_nonempty_reduce(Z3_Arena_Protocol_request p);
+static bool Z3_Arena_Seq_Loops_same_sort(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node s);
+static bool Z3_Arena_Seq_Loops_empty_node(Z3_Arena_Protocol_node n);
+static bool Z3_Arena_Seq_Loops_zero_loop(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node child);
+static bool Z3_Arena_Seq_Loops_nonempty_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r);
+static Z3_Arena_Protocol_plan Z3_Arena_Seq_Loops_nonempty_reduce(Z3_Arena_Protocol_request p);
 
 static Z3_Arena_Protocol_plan Z3_Arena_Protocol_failed(void) {
   return (Z3_Arena_Protocol_plan){ .rule = 0, .kind = 0, .result = 0, .operand = 0, .number = 0, .opcode = 0, .second = 0, .third = 0, .width = 0, .high = 0, .low = 0 };
@@ -1230,6 +1235,33 @@ static Z3_Arena_Protocol_plan Z3_Arena_Seq_StarClosures_nonempty_reduce(Z3_Arena
   }
 }
 
+static bool Z3_Arena_Seq_Loops_same_sort(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node s) {
+  return ((Z3_Arena_Protocol_valid_id(n) && (n.sort_tag == s.sort_tag)) && (n.width == s.width));
+}
+
+static bool Z3_Arena_Seq_Loops_empty_node(Z3_Arena_Protocol_node n) {
+  return (((n.op == 92) && (n.arity == 0)) && (n.parameters <= 1));
+}
+
+static bool Z3_Arena_Seq_Loops_zero_loop(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node child) {
+  return (((((((Z3_Arena_Protocol_valid_id(n) && (n.sort_tag == 6)) && (n.op == 127)) && (n.arity == 1)) && ((n.parameters == 1) || (n.parameters == 2))) && (n.high == 0)) && Z3_Arena_Seq_Loops_same_sort(child, n)) && (n.arg0 == child.id));
+}
+
+static bool Z3_Arena_Seq_Loops_nonempty_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r) {
+  return (((((((((((((r.rule == 400) && (r.kind == 4)) && (r.number == 0)) && Z3_Arena_Protocol_valid_id(p.source)) && Z3_Arena_Protocol_binary(p.source, 51)) && (p.source.sort_tag == 0)) && (p.source.width == 0)) && Z3_Arena_Protocol_valid_id(p.left)) && (p.left.sort_tag == 6)) && Z3_Arena_Seq_Loops_same_sort(p.right, p.left)) && (p.source.arg0 == p.left.id)) && (p.source.arg1 == p.right.id)) && ((Z3_Arena_Seq_Loops_empty_node(p.right) && Z3_Arena_Seq_Loops_zero_loop(p.left, p.factor)) || (Z3_Arena_Seq_Loops_empty_node(p.left) && Z3_Arena_Seq_Loops_zero_loop(p.right, p.right0))));
+}
+
+static Z3_Arena_Protocol_plan Z3_Arena_Seq_Loops_nonempty_reduce(Z3_Arena_Protocol_request p) {
+  Z3_Arena_Protocol_plan tmp = Z3_Arena_Protocol_failed();
+  Z3_Arena_Protocol_plan r = (Z3_Arena_Protocol_plan){ .rule = 400, .kind = 4, .result = tmp.result, .operand = tmp.operand, .number = 0, .opcode = tmp.opcode, .second = tmp.second, .third = tmp.third, .width = tmp.width, .high = tmp.high, .low = tmp.low };
+  if (Z3_Arena_Seq_Loops_nonempty_checked(p, r)) {
+    return r;
+  }
+  else {
+    return Z3_Arena_Protocol_failed();
+  }
+}
+
 Z3_Arena_Protocol_plan Z3_Arena_Seq_Rewriter_reduce(Z3_Arena_Protocol_request p) {
   Z3_Arena_Protocol_plan r = Z3_Arena_Seq_Rewriter_candidate(p);
   if (Z3_Arena_Seq_Rewriter_checked(p, r)) {
@@ -1311,7 +1343,13 @@ Z3_Arena_Protocol_plan Z3_Arena_Seq_Rewriter_reduce(Z3_Arena_Protocol_request p)
                                   return r15;
                                 }
                                 else {
-                                  return Z3_Arena_Seq_StarClosures_nonempty_reduce(p);
+                                  Z3_Arena_Protocol_plan r16 = Z3_Arena_Seq_StarClosures_nonempty_reduce(p);
+                                  if (r16.kind != 0) {
+                                    return r16;
+                                  }
+                                  else {
+                                    return Z3_Arena_Seq_Loops_nonempty_reduce(p);
+                                  }
                                 }
                               }
                             }

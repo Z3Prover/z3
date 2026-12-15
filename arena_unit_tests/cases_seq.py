@@ -508,7 +508,7 @@ def register():
                 663, 664, 667, 684, 685, 686,
                 827, 828, 851, 852, 853, 854, 855, 856, 858, 868, 869, 870, 871,
                 874, 875, 877, 879, 880, 881, 882, 883, 884, 885, 886, 887,
-                888, 898, 899, 900, 902, 903, 904, 906, 907, 908, 910, 929, 936, 937, 938, 954, 957, 978):
+                888, 898, 899, 900, 902, 903, 904, 906, 907, 908, 910, 929, 936, 937, 938, 954, 957, 978, 982):
         CASES[row]['engine'] = 'certified'
     # The concat rule intentionally retains the lifted sequence ITEs beneath
     # to_re; normalizing this expected term again hoists those ITEs instead.

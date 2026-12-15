@@ -5,6 +5,65 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## 2026-12-15 Seq-26: repetition laws and zero-minimum loop witnesses
+
+Validated source: `b2d4d6afb` plus the recorded Seq-26 source changes.
+Fresh complete replay at **21:57:12 UTC** records **903 ACCEPT / 238 PARTIAL /
+four unsupported**, **279/418 Strings**, exactly ten owned gains.
+Two bounded/unbounded loop-nonemptiness producer schemas advance the
+separate count **107 -> 109**; r0982 remains partial because of native signed
+parameter limits. No inherited gain is counted again.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Focused mathematical closure | 8.32 | Verifier-reported 12-source closure, after explicit natural result annotation |
+| Focused typed dispatcher | 27.40 | Verifier-reported complete 34-source closure |
+| Producer/test and control closure | 126.14 | Verifier-reported 71 sources; 40 independent classifier controls also pass |
+| Full producer regeneration | 296.73 | Real C extraction and 144 provenance hashes |
+| Initial native build | 51.74 | Fails on ambiguous zero-loop test overload; retained separately |
+| Explicit-unsigned test rebuild | 18.87 | Build succeeds |
+| Initial native regression | 0.68 | BV suite exposes misplaced native adapter branch; three other suites pass |
+| Corrected adapter build/native/public | 48.86 | Four native suites and all 140 public fixtures pass |
+| Complete native extraction | 24.93 | 1,141 PASS / four unsupported; r0982 certified engine |
+| Exact staged-source preflight | 174.24 | Complete 481-file production/producer closure |
+| Complete strict replay command | 1300.08 | 414 dependencies, 65 fixture modules, 2,952 compiled controls |
+| Measured report/history/visual update | 32.78 | 212 frames; checker and producer gains distinguished |
+| Artifact/runtime regressions | 163.63 | 4,257 tests; runner 162.547s, four optional skips |
+| Reporting/provenance regressions | 8.13 | 87 tests; runner 7.316s, four optional skips |
+
+Nested replay phases, not additional wall time:
+
+```text
+production proof phase  ########################## 648.67s
+fixture/control phase   ###########                281.39s
+GCC compilation         ######                     142.29s
+Cherry C extraction     #                           35.44s
+```
+
+One `#` represents about 25 seconds. The production subprocess takes
+**646.01s**, including its dependency scheduling/discovery; the internal
+verifier reports **319.10s** for proof execution. The enclosing production
+phase is **648.67s**. Command start to subprocess launch is **162.53s**,
+including source staging and outer dependency discovery, not an isolated
+discovery benchmark. The **97.15s** final fixture module is included in
+the **281.39s** aggregate fixture/control phase. Do not sum nested timings.
+
+New proofs are decomposed into count splitting, language convolution,
+repetition and emptiness lemmas; the typed Boolean/regex bridge remains
+separate at reduced fuel. No proof limits, contracts, closure checks or ABI
+are weakened. These are warm-cache development measurements, not controlled
+cold-build comparisons. Untimed initial type/import diagnostics are not
+presented as a complete development total. Logs and timing sidecars are
+retained under `build\seq26-*` and `build\arena-seq26-certified`.
+
+All worker pools remain serial and use at most four workers on this shared
+host. The completed compilation-optimization project is not reopened.
+Final publication audits check exact staged/worktree **144/77/414** hashes,
+both-parent ACCEPT/pending preservation, unchanged external columns and
+unrelated generated kernels. All **211 histories** are frozen, with the
+new **212-frame** SVG/GIF/HTML and actual inline JavaScript/data audited.
+No arena4 Pages deployment is claimed.
+
 ## Post-Seq-21 arena integration: 2026-12-15
 
 Validated sources: published `36b47844d` plus required incoming arena
