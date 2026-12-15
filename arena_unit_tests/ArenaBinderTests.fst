@@ -94,6 +94,74 @@ let negatives : list (expr & expr) = [
 let rec chain (n:nat) (body:expr) : Tot expr (decreases n) =
   if n = 0 then body else neg (chain (n - 1) body)
 
+module B = Z3.Quantifier.BooleanRewrite
+module D = Z3.Quantifier.DerRewrite
+
+let native_t = BaseSort "binder-carrier"
+let native_atom (name:string) (s:sort) =
+  App { decl_name = name; domain = []; range = s; interp = None; int_params = [] } []
+let native_x = native_atom "x" native_t
+let native_y = native_atom "y" native_t
+let native_p = native_atom "p" bool_sort
+let native_v = Var 0 native_t
+let native_pred_decl = { decl_name = "predicate"; domain = [native_t]; range = bool_sort; interp = None; int_params = [] }
+let native_pred (e:expr) = App native_pred_decl [e]
+let native_next = { decl_name = "next"; domain = [native_t]; range = native_t; interp = None; int_params = [] }
+let native_relation = { decl_name = "relation"; domain = [native_t; native_t]; range = bool_sort; interp = None; int_params = [] }
+let native_body = native_pred native_v
+let native_conjunction = App (R.and_decl [native_body; native_p]) [native_body; native_p]
+let native_quantified = Quantifier Forall_k [native_t] bool_sort native_conjunction
+let native_distributed = B.distributed false [native_t] native_body native_p
+let native_negative_source = Quantifier Forall_k [native_t] bool_sort (B.combined true native_body native_p)
+let native_negative_target = B.distributed true [native_t] native_body native_p
+let native_existential = D.single Exists_k native_t native_x native_body
+let native_universal = D.single Forall_k native_t native_x native_body
+let native_dependent_body = App native_relation [Var 1 native_t; native_v]
+let native_dependent = D.dependent native_t native_t native_next native_x native_dependent_body
+let native_dependent_target = App native_relation [App native_next [native_x]; native_x]
+let native_boolean_der = D.single Exists_k bool_sort native_p (Var 0 bool_sort)
+let native_false_source =
+  Quantifier Forall_k [bool_sort] bool_sort
+    (App (R.and_decl [Var 0 bool_sort; native_p]) [Var 0 bool_sort; native_p])
+let native_wrong_capture = Quantifier Forall_k [native_t] bool_sort (native_pred (Var 1 native_t))
+let native_wrong_decl =
+  match native_quantified with
+  | Quantifier k bs s (App f args) -> Quantifier k bs s (App { f with interp = None } args)
+  | _ -> native_quantified
+let native_cyclic = D.single Exists_k native_t native_v native_body
+let native_changed_dependent = App native_relation [native_x; App native_next [native_x]]
+let native_lambda = Quantifier Lambda_k [native_t] native_t native_x
+
+fn native_run (index:I.t)
+  requires emp
+  returns result:I.t
+  ensures emp
+{
+  match I.v index {
+    23000 -> { ArenaReplay.check (Rewrite native_quantified native_distributed) native_quantified native_distributed }
+    23001 -> { ArenaReplay.check (Rewrite native_negative_source native_negative_target) native_negative_source native_negative_target }
+    23002 -> { ArenaReplay.check (Rewrite native_existential (native_pred native_x)) native_existential (native_pred native_x) }
+    23003 -> { ArenaReplay.check (Rewrite native_universal (native_pred native_x)) native_universal (native_pred native_x) }
+    23004 -> { ArenaReplay.check (Rewrite native_boolean_der native_p) native_boolean_der native_p }
+    23005 -> { ArenaReplay.check (Rewrite native_dependent native_dependent_target) native_dependent native_dependent_target }
+    23006 -> { ArenaReplay.check (Rewrite native_false_source R.false_expr) native_false_source R.false_expr }
+    23007 -> { ArenaReplay.check (Rewrite native_existential (native_pred native_y)) native_existential (native_pred native_y) }
+    23008 -> { ArenaReplay.check (Rewrite native_universal (native_pred native_y)) native_universal (native_pred native_y) }
+    23009 -> { ArenaReplay.check (Rewrite native_dependent native_changed_dependent) native_dependent native_changed_dependent }
+    23010 -> { ArenaReplay.check (Rewrite native_wrong_decl native_distributed) native_wrong_decl native_distributed }
+    23011 -> { ArenaReplay.check (Rewrite native_wrong_capture native_p) native_wrong_capture native_p }
+    23012 -> { ArenaReplay.check (Rewrite native_cyclic (native_pred native_x)) native_cyclic (native_pred native_x) }
+    23013 -> { ArenaReplay.check (Rewrite native_false_source R.true_expr) native_false_source R.true_expr }
+    23014 -> { ArenaReplay.check (Rewrite native_quantified R.true_expr) native_quantified R.true_expr }
+    23015 -> { ArenaReplay.check (Rewrite native_quantified native_distributed) native_quantified R.true_expr }
+    23016 -> { ArenaReplay.check (Rewrite native_distributed native_quantified) native_distributed native_quantified }
+    23017 -> { ArenaReplay.check (Rewrite (Quantifier Exists_k [native_t] bool_sort native_conjunction) native_distributed)
+                                (Quantifier Exists_k [native_t] bool_sort native_conjunction) native_distributed }
+    23018 -> { ArenaReplay.check (Rewrite native_lambda native_x) native_lambda native_x }
+    _ -> { 4294967295ul }
+  }
+}
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
@@ -124,5 +192,5 @@ fn run (index:I.t)
   } else if (I.v index = 19210 || I.v index = 19211) {
     let e = chain (if I.v index = 19210 then 127 else 128) p;
     if (Q.check e e) { 0ul } else { 1ul }
-  } else { 4294967295ul }
+  } else { native_run index }
 }

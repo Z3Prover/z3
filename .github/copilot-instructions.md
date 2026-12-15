@@ -126,6 +126,20 @@ order. An interface change can affect many clients; a proof-body-only change
 usually does not require rechecking unrelated interface clients. Required local
 implementations must still pass before extraction.
 
+Replay preparation mirrors registered proof sources byte-exactly into its
+private native Linux cache before dependency discovery, then verifies the
+complete implementation closure there. Keep fixture includes on that mirror:
+adding mounted repository proof directories back to F*'s search path can make
+dependency discovery dominate the build. Preserve source/checked-file hashes,
+success-only stamps and post-verification source stability checks.
+
+Select `run.py pulse --acceptance-family <family>` explicitly for a scoped
+preservation run. Restricting extraction rows alone still selects the common
+control library, not that family's controls. Check `replay_scope`, exact control
+IDs/results and source hashes in the receipt before claiming scoped validation.
+Keep failed or incorrectly scoped receipts separately rather than replacing
+them with the successful retry.
+
 Finite-set-only producer edits can use `build_arena_pilot.py --finite-set-only`
 with the same explicit compiler, SMT backend, and warm build directory. This
 checks the finite-set implementation/test closure, preserves the legacy ABI,
@@ -208,6 +222,16 @@ calls, keeping higher-order Boolean-cube helpers ghost-only. Run
 `arena_certified_pb`, `arena_theory_plugins` and `arena_certified_expansion`,
 plus selected report fixtures, not a full Pulse campaign for producer-only work.
 
+The checked Boolean fallback reuses that kernel's Boolean fragment: at most
+three opaque Boolean atoms, 32 shared packet nodes and depth 12. Native Basic
+rules propose candidates; exhaustive source/target equivalence is the
+certificate. Keep exact declaration/arity/sort checks, structural no-op
+rejection and refusal/exception rollback. Forward effective public Boolean
+options to both ordinary and certified candidate reducers. Such caller-only
+C++ changes need their native cone and real certified fixtures, not regeneration
+when all attested kernel/provenance bytes are unchanged. Restricted Boolean
+signatures earn partial producer marks, never new replay ACCEPTs.
+
 Start with up to four F* workers, bounded by available cores and memory; increase
 only after observing per-worker memory and useful independent ready modules.
 Use `--jobs 1` for startup-saving interface-safe batches on constrained hosts.
@@ -247,10 +271,11 @@ resource limits instead of supplying the missing proof steps.
 
 `fstar\tools\build_arena_pilot.py` verifies and regenerates certified C/header
 files and `src\ast\arena\generated\Z3_Arena_Protocol.json`; `--check` requires
-byte-identical regeneration. It has no `--jobs` option and runs its producer
-verification loop serially. When useful, preverify the pilot roots' complete
-closure with the parallel scheduler into `<build-dir>\cache`, using the same
-F*/SMT identity, then run the real generator once against that warm build directory.
+byte-identical regeneration. Full and finite-set generation discover the complete
+implementation closure, stage exact sources and use `--jobs` (default four).
+Other scoped producer loops remain serial; `--jobs` does not parallelize them.
+When useful, preverify their complete closure into `<build-dir>\cache` with
+the same F*/SMT identity, then run the real generator once against that cache.
 Do not hand-edit generated C or provenance, skip required verification, or
 bypass CMake's source-byte hash gate. Honor `.gitattributes`, especially LF-pinned
 F* interfaces: CRLF conversion can invalidate otherwise unchanged source hashes.
@@ -296,6 +321,20 @@ finite-set --rows ... --round <unique-name>`. This records exact scoped replay
 provenance, prior selected-row evidence and a retained snapshot hash. It updates
 only measured cells and keeps other rows and the dated full-campaign metadata
 historical; mixed progress visuals label scoped and retained replay times.
+
+For non-lambda binder acceptance use `--acceptance-family binder`. Its standalone
+`ArenaBinderTests` controls are not part of the common control library. The
+dispatcher checks closed, correctly scoped endpoints with a 128-node budget;
+Boolean distribution permits at most eight binders. DER supports a closed
+single-variable witness or the checked acyclic two-variable dependency shape,
+with typed capture-avoiding substitution. Preserve exact declarations, sorts,
+quantifier kinds, operand order, unsupported lambdas and advertised roots.
+Soundness uses the existing standard forall/exists model laws, not an assumed
+rewrite conclusion. Split shape/scoping, pointwise semantics, witness and
+dispatch lemmas; all new proofs keep fuel 2, ifuel 1 and local rlimit 10.
+During proof development, diagnose changed roots against already verified
+private dependencies; the complete implementation closure must still pass
+before real native-DAG publication. A diagnostic is not a production stamp.
 
 `update-scoped` requires every selected row to be a genuine prior PARTIAL.
 Keep already accepted preservation cases separate from the gain receipt.
@@ -355,8 +394,16 @@ coverage, types, coefficient arity, eight-term/magnitude-128 limits and
 transport controls, including malformed parameters,
 unsupported signatures, roots and repeated pending leaves. Split environment,
 lookup and Boolean-cube proofs; the cube uses zero unfolding fuel and verifies
-in 25ms. No producer regeneration is needed for this separate AST dispatcher.
-Keep the Shannon-based `RewriteDispatch` and bounded `ExhaustiveDispatch`
+in 25ms. This scoped selector runs all 103 controls through
+`ArenaPseudoBooleanTests`, which delegates canonical cases to `ArenaPbTests`.
+Include all four fixture roots (`ArenaReplay`, `ArenaPbTests`,
+`ArenaPseudoBooleanTests` and generated `ArenaCases`) in this scoped gate:
+omitting the delegated fixture fails strict warning 241 on a private cache.
+No producer regeneration is needed for these separate AST dispatchers.
+The arena integration already carries twenty integral PB ACCEPTs; refreshing
+their native DAGs is integration validation, not twenty new conversions.
+Keep the Shannon-based `RewriteDispatch`, historical `BoundedDispatch` and
+extended `ExhaustiveDispatch`
 implementations independent. Native PB transport retains tags 500-504 and
 implicit cardinality weights; the exhaustive engine also accepts its original
 550-552 fixture tags. Do not overwrite one engine or its controls with the other.

@@ -378,7 +378,9 @@
     "theories/finite_field/Z3.FiniteField.Tags.fst",
     "glue/native/Z3.Native.Api.fsti",
     "glue/native/Z3.Native.Proof.fsti",
-    "glue/native/Z3.Native.Proof.fst"
+    "glue/native/Z3.Native.Proof.fst",
+    "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fsti",
+    "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst"
   ],
   "cherry_modules": [
     "util/Z3.Util.IdTable-c.cherry.fst"
@@ -513,6 +515,14 @@
     "glue/checker/Z3.Checker.BvRewrite.fst",
     "glue/checker/Z3.Checker.InMemory.fsti",
     "glue/checker/Z3.Checker.InMemory.fst",
+    "glue/proof/Z3.Proof.BinderGuard.fsti",
+    "glue/proof/Z3.Proof.BinderGuard.fst",
+    "theories/quantifier/Z3.Quantifier.BooleanRewrite.fsti",
+    "theories/quantifier/Z3.Quantifier.BooleanRewrite.fst",
+    "theories/quantifier/Z3.Quantifier.DerRewrite.fsti",
+    "theories/quantifier/Z3.Quantifier.DerRewrite.fst",
+    "theories/quantifier/Z3.Quantifier.RewriteDispatch.fsti",
+    "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
     "glue/arena/Z3.Arena.Protocol.fsti",
     "glue/arena/Z3.Arena.Protocol.fst",
     "glue/arena/bv/Z3.Arena.Bv.Semantics.fsti",

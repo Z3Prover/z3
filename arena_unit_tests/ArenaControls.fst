@@ -65,7 +65,8 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 19000 && I.v index < 19212) {
+  if ((I.v index >= 19000 && I.v index < 19212) ||
+      (I.v index >= 23000 && I.v index < 23019)) {
     ArenaBinderTests.run index
   } else if (I.v index >= 18000 && I.v index < 18212) {
     ArenaArrayFunctionTests.run index
