@@ -284,18 +284,42 @@ provenance, prior selected-row evidence and a retained snapshot hash. It updates
 only measured cells and keeps other rows and the dated full-campaign metadata
 historical; mixed progress visuals label scoped and retained replay times.
 
+`update-scoped` requires every selected row to be a genuine prior PARTIAL.
+Keep already accepted preservation cases separate from the gain receipt.
+If a broader replay has already passed, retain that receipt unchanged and
+link a gain-only subset to its exact result/library/source hashes; independently
+invoke the attested library for the selected rows and controls before updating.
+Never count revalidated ACCEPTs or recompile unchanged proofs merely to filter
+the publication cohort. The report update writes its metadata before rendering
+visuals: if rendering fails, repair/retry only `scripts\arena_progress.py`.
+Use an existing Python environment with Pillow (the configured Windows Python
+on this host); actual Pulse replay still runs in Linux.
+
 FS-2 acceptance extends that scope with typed Int ranges/cardinality,
 Int-to-Int array maps, Int-to-Bool array filters and singleton equality.
 Range/size/map/filter tags must come from checked finite-set declarations.
 Keep the primitive membership/cardinality coherence and fresh-insertion range
 proof; do not assume the size formula or infer operators from opaque names.
-Use the twenty finite-set controls, including unsupported map-intersection,
+Retain the twenty original finite-set controls, including unsupported map-intersection,
 malformed predicates, parameterized/opaque ranges and disconnected roots.
 Separate range/member/size/map/filter/equality lemmas from packet shape and keep
 the zero-fuel wrapper; a combined lemma previously cost 15.544 seconds.
 After a merge, report newly invalidated dependency costs separately from the
 changed proof family. A slow imported proof is not a reason to bypass the
 complete-closure gate or rerun unrelated campaigns.
+
+FS-3 adds ground equality and lambda-filter equality over closed Int atoms and
+checked single-constructor, single-Int-field datatype boxes. Keep the 128-node
+endpoint budget, exact declarations, lambda sorts and de Bruijn scope checks.
+Constant/implication/disjunction guards must be binder-independent; point
+filters require equal bounds or the checked bijective projection. The nested
+filter law needs an actual finite witness and a proved maximum, not integer
+sampling or infinite-predicate reasoning. Keep all 48 finite-set controls.
+Datatype tags 600-604 overlap finite-set tags: canonicalize datatype names only
+after checking the native declaration family. Split ground membership, filter
+extensionality, environment independence and extrema from dispatch bridges;
+the new semantic closure verified in 4.34s without raising global limits.
+
 Replay inputs and production proof sources default to LF in `.gitattributes`,
 with older byte-preserving producer exceptions retained. Audit all recorded
 replay/dependency hashes against staged blobs, not just generated producer
