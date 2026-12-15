@@ -1,4 +1,56 @@
 ## Twenty-fourth full four-branch integration: 2026-12-15
+## Arena1 two-index Array producers: 2026-12-15
+
+Ten new bounded producer signatures cover **549, 550, 552, 555,
+557-560, 562 and 563**: same/different/symbolic read-over-store,
+unary read/map, conditional read, same-point overwrite, read-back store,
+lexicographic structural store ordering and nonconsecutive shadowing.
+Every exact fixture declines the frozen pre-change producer and passes
+the new certified producer; all ten ordinary native artifact sets are
+byte-identical. Seven new partial matrix marks and three broadened partial
+rows are not ten full-schema certifications or new replay ACCEPTs.
+
+The private Array ABI authenticates both Bool/Int coordinates and domains,
+arity, declarations, array/index/value links, and all policy flags.
+Pair-index semantic lemmas lift the existing primitive read/update model,
+not assumed rewrite equations. Non-Bool/Int coordinate sorts and three
+dimensions retain indexed scalar fallback; existing one-index and broader
+constant-array signatures remain. Store order uses the arena's structural
+comparison, not assumed numeric order. After detecting that distinction,
+the same explicitly ordered fixture was checked against both frozen and
+current binaries; the failed attempt remains recorded.
+
+The complete three-source Array closure verifies with unchanged limits.
+Actual scoped generation publishes the genuine C/header and 142-file
+producer receipt, retaining original provenance outside its scope.
+Both affected native suites pass in proof-on/off modes, with proof checking
+and semantic discharge; all 28 generator tests pass. No production replay
+kernel changes: preserve all 402 kernel sources, all 1,145 exact measured
+dictionaries, eleven scoped receipts and 195 exact historical frames.
+Producer-only frame 196 keeps **853 ACCEPT / 288 PARTIAL / 4 unsupported**.
+
+## Arena1 retained regex-algebra/closure integration: 2026-12-15 (0b8debde1)
+
+The ten native regex-algebra ACCEPT0s are published at `e1a3135d7`.
+Bench `49564570006`, CoZ3 `8a9881dfa70e` and Pages `49564688141`
+are successful, with exact committed/live GIF, SVG and HTML verification.
+The mandatory actual pull of `0b8debde1` retains the incoming regex-closure
+checker and genuine 142-file producer receipt. Two ACCEPT rows (888, 900)
+overlap the published algebra milestone: the exact union is **853 ACCEPT /
+288 PARTIAL / 4 unsupported**, not 855 ACCEPT.
+
+Preserve 1,125 exact incoming case dictionaries, twenty exact published local
+algebra/character dictionaries, all eleven scoped receipts and every exact
+parent frame. Incoming gains are not new arena1 milestone gains. No producer
+regeneration or union of attestation hashes is needed: all 142 incoming
+producer inputs match the merged bytes. The merged native build, both affected
+suites, complete 402-source proof gate, actual eighteen-DAG ACCEPT0 replay,
+212 runtime controls, forty incoming classifier controls and 21 targeted
+harness/history tests pass. All ten raw published algebra artifact sets and
+all ten incoming closure artifact sets are preserved.
+Keep this integration local until the next producer milestone.
+
+## Arena1 native regex algebra acceptance: 2026-12-15
 
 Validated native/replay source: `03b75eef3ba4494f5834a4aa021e2b3a0ea8395b`.
 Original producer/checker/private/supplementary proof source:
@@ -2332,13 +2384,6 @@ and external/Lean evidence remain unchanged at 761 ACCEPTs. This producer-only
 frame retains all 154 earlier frames and does not claim another Pulse campaign.
 <!-- arena-fp-producer-fp1:end -->
 
-
-
-
-
-
-
-
 <!-- arena-fp-producer-fp2:start -->
 ## FP-2: ten special-arithmetic producer schemas
 
@@ -2576,6 +2621,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 - `r0340`: N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.
 
 **Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2792 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2752 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -2797,6 +2843,8 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Seq-23: +10 owned membership ACCEPTs, +2 certified producer schemas | 254 | 0 | 0 | 5 | 855 | 10 | 0 | 135 (+0/-0) | 264 (+1/-0) | 1 (+0/-0) | 142 (+0/-10) |
 | Four-branch integration 4cf0846a6 | 254 | 0 | 0 | 5 | 853 | 8 | 10 | 135 (+0/-0) | 263 (+0/-1) | 1 (+0/-0) | 152 (+10/-0) |
 | Four-branch integration 03b75eef3 | 254 | 0 | 0 | 5 | 863 | 10 | 0 | 135 (+0/-0) | 264 (+1/-0) | 1 (+0/-0) | 152 (+0/-0) |
+| arena1-retained-union-regex-algebra-0b8debde1 | 254 | 0 | 0 | 5 | 853 | 8 | 0 | 135 (+0/-0) | 263 (+0/-0) | 1 (+0/-0) | 152 (+0/-0) |
+| array-typed-two-index-producers | 254 | 0 | 0 | 5 | 853 | 0 | 0 | 135 (+0/-0) | 263 (+0/-0) | 1 (+0/-0) | 159 (+7/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3004,6 +3052,8 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration 03b75eef3 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** Twenty-fourth fixed-tip integration adds ten regex membership ACCEPTs: empty/full/singleton membership, empty-subject star/option, complement negation and positive/negative Boolean membership composition. Native tag442 comes from authenticated plugin declarations; same-name uninterpreted functions remain opaque. Actual unary-wrapper proof leaves are supported without modifying fixtures. Primitive word/language/Boolean meanings, projection/extensionality assumptions, authenticated sorts/parameters, closed endpoints and512-node per-endpoint budgets remain explicit. New checker retains original fuel3/ifuel1/SMT50; all earlier contracts and limits are unchanged. Forty new membership controls use32000-32039 after resolving the incoming collision with retained42 algebra controls in31000-series. All2792 main IDs occur once; all3343 independent controls are freshly compiled and reexecuted. All40 closure,52 character,173 FP and previous engines remain. Complete actual1145-row native-DAG/Pulse replay measures10 gains with no preceding ACCEPT lost. Two independently proved empty-subject star/option producer schemas remain distinct from replay gains. Complete current113-source producer verification and genuine regeneration attest142 metadata hashes and all26 generated C/header bytes; only genuine generated artifacts bridge original proof source to current native/replay source. All948 tracked F* Git bytes match canonical/immutable trees before proofs. Current production404/arithmetic67 and all61 private roots cover406 implementation sources without omissions. Complete current 247-source/eleven-root supplementary proof is genuinely verified. Native Release build, thirteen suites,27 builder regressions,53 fresh scope tests including six real-F* dependency checks/nine PowerShell skips,134 public fixtures and CLI/SMT/Python/help smokes pass. Forced engine=arena inspects all42 actual public FP DAG hashes. All72 roots and source/Git/tool/resource/checked/current-binary identities are attested. All197 combined historical records, dated evidence, Basic producers, snapshot fixes, proof repairs and measured build improvements remain. Physical warm copies are not fresh kernel proofs; no admissions, weakened provenance, invented stamps or indiscriminate resource raises. Validation-only C compilation uses O1 with explicit tail-call optimization; see ARENA_PROFILE.md for measured build/runtime tradeoffs.
+| arena1-retained-union-regex-algebra-0b8debde1 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-typed-two-index-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -4244,21 +4294,21 @@ measurements for the five newly supported arena subsets.
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| `select(store(a,i,v),i) = v`, including multidimensional indices | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — | SUCCESS | 2445.311 |
-| `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — | SUCCESS | 2446.670 |
+| `select(store(a,i,v),i) = v`, including multidimensional indices | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — | SUCCESS | 2445.311 |
+| `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — | SUCCESS | 2446.670 |
 | Skip a chain of stores at distinct indices | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.074 | N/A | — | N/A | — | SUCCESS | 2462.394 |
-| Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.086 | N/A | — | N/A | — | SUCCESS | 2785.882 |
+| Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.086 | N/A | — | N/A | — | SUCCESS | 2785.882 |
 | Expand select/store when indices are arbitrary model values / shared-array heuristics | ✓ | — | — | ✓ | ACCEPT 0; 0.052 | N/A | — | N/A | — | SUCCESS | 2461.930 |
 | `select(const(v),i) = v` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | SUCCESS | 2483.879 |
 | `select(map(f,as),i) = f(select(as,i))` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.078 | N/A | — | N/A | — | SUCCESS | 2474.572 |
 | `select(as-array(f),is) = f(is)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
-| Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.149 | N/A | — | N/A | — | SUCCESS | 2743.294 |
-| `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | SUCCESS | 2479.839 |
+| Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.149 | N/A | — | N/A | — | SUCCESS | 2743.294 |
+| `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | SUCCESS | 2479.839 |
 | Reorder stores at distinct indices (`sort_store`) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.035 | N/A | — | N/A | — | FAILURE | 2523.786 |
 | Squash a shadowed store through intervening distinct stores (bounded legacy search) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | FAILURE | 2527.103 |
 | `store(const(v),i,v) = const(v)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | SUCCESS | 2810.701 |
-| `store(a,i,select(a,i)) = a` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | SUCCESS | 2494.366 |
-| `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.034 | N/A | — | N/A | — | SUCCESS | 2582.506 |
+| `store(a,i,select(a,i)) = a` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | SUCCESS | 2494.366 |
+| `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.034 | N/A | — | N/A | — | SUCCESS | 2582.506 |
 | Map over stores at shared indices, allowing constant-array arguments | ✓ | — | — | ✓ | ACCEPT 0; 0.085 | N/A | — | N/A | — | SUCCESS | 2608.898 |
 | Map over lambdas/constant arrays becomes a lambda | ✓ | — | — | ✓ | ACCEPT 0; 0.076 | N/A | — | N/A | — | N/A | — |
 | Double pointwise Boolean complement cancels | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | SUCCESS | 2762.942 |
@@ -5695,7 +5745,7 @@ standalone `star(plus(R))`.
 | Other star of regex ITE gives ITE of branch stars | ✓ | — | — | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — | N/A | — |
 | Plus of empty/epsilon regex gives operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | N/A | — | N/A | — | N/A | — |
 | Plus of star/universal regex gives operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
-| Plus of plus gives inner plus | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
+| Plus of plus gives inner plus | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.031 | N/A | — | N/A | — | N/A | — |
 | Other plus, excluding canonical all-character plus, gives body concatenated with star | ✓ | — | — | ✓ | ACCEPT 0; 0.020 | N/A | — | N/A | — | N/A | — |
 | Option of empty regex gives epsilon regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
 | Option of epsilon regex gives epsilon regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |

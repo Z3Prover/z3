@@ -6833,3 +6833,126 @@ The source-rooted Linux artifact/runtime suite passes **4,041 tests** in
 **152.90s**, with four optional skips. The refreshed reporting, history,
 external-column, provenance and producer-generator suite passes **82 tests**
 in **6.82s**, also with four optional skips.
+
+## Arena1 two-index Array producers: 2026-12-15 (baseline 39ab8ba8f)
+
+Ten genuine producer decline-to-PASS signatures, rows **549, 550, 552,
+555, 557-560, 562 and 563**, pass against the same frozen-binary inputs.
+Seven new partial producer marks and three broadened partial rows do not
+change **853 ACCEPT / 288 PARTIAL / 4 unsupported**. Preserve all 1,145
+case dictionaries, eleven scoped receipts and the 195-frame historical
+prefix; append producer-only frame 196. Evidence is under
+`build/arena-producer-array-tuples`.
+
+| Phase | Wall seconds | Scope/result |
+|---|---:|---|
+| Wiring-only baseline native build | 37.042 | Frozen old producer; all final ten decline |
+| Generation attempt 1 | 140.552 | Three proofs pass; wrapper then fails on missing helper `check` argument; no outputs published |
+| First verifier source walls | 15.51 / 60.64 / 51.65 | Interface / implementation / tests, serial total about 127.8; first enlarged-source pass |
+| Generation attempt 2 | 84.717 | Genuine Array C/header/provenance publication, four-worker private Linux directory |
+| Complete successful verifier | 54.140 | All three sources; no omitted implementation or test root |
+| Scheduler's measured verification interval | 53.690 | Implementation/tests overlap after the valid cached interface; no separate module walls captured |
+| Other generation work | 30.577 | Staging, discovery, extraction and provenance; disjoint from verifier wall |
+| Native build attempt 1 | 16.015 | Fails on a test variable shadowing the C++ `sort` type; retained log |
+| Native build attempt 2 | 16.251 | Passes after variable fix |
+| Native build attempt 3 | 16.201 | Final exact sources after removing unused equality-routing additions |
+| Final two native suites | 17.720 | `arena_certified_expansion`, `arena_rewriter`, two workers |
+| Generator unit tests | 2.096 | All 28 pass |
+| Explicit-order frozen/current extraction | 1.482 | Ten declines, ten certified passes, twenty ordinary before/after passes |
+| Final changed-native extraction | 0.789 | Ten certified passes; ten ordinary artifact sets unchanged |
+| Single visual render | 29.034 | Exact 196-frame prefix-preserving GIF/SVG/HTML |
+
+```mermaid
+pie title Successful scoped Array generation wall seconds
+    "Complete dependency-DAG verification" : 54.140
+    "Staging, discovery, extraction and provenance" : 30.577
+```
+
+Array-only generation now uses the existing byte-exact native Linux mirror
+and complete dependency-DAG scheduler, rather than a mounted-source serial
+loop. The first attempt verified successfully but failed afterward in the
+session caller; its source walls are not a successful publication or a
+strict controlled speedup benchmark. The second run also has changed proof
+decomposition and a warm, source-checked cache. Do not extrapolate its time
+to cold builds or add overlapping module walls.
+
+Split read/store cases and positive/link/shape/policy/nested controls instead
+of large normalization conjunctions. Keep limits unchanged. Actual query
+walls include distinct-point 0.072s, read 7.664s, store 4.872s, equality
+10.310s, order 3.119s, shadow 2.867s; controls 0.890/0.195/0.218/8.132/2.560s.
+The preexisting Boolean-shape obligation is still the largest at 21.295s:
+future work should isolate per-rule shape facts, not increase fuel or limits.
+
+Native structural store ordering is declaration-ID order, not numerical
+literal order. The first nine-PASS/one-decline extraction is retained.
+An explicit declaration-order fixture then gives ten real old declines,
+ten new passes and byte-identical ordinary native output on exactly the
+same inputs. Remove unused new harness branches before final validation.
+No native excluded engine, production kernel or proof transport changes
+are involved, so no unrelated 402-source replay, full matrix, bindings,
+CLI/help or solver smoke campaign is warranted.
+## Arena1 retained algebra/closure integration: 2026-12-15 (0b8debde1)
+
+Published source **e1a3135d7** is independently verified through bench
+**49564570006**, CoZ3 **8a9881dfa70e** and Pages **49564688141**.
+All three committed/live assets match the exact published Git blobs.
+The mandatory actual pull retains **0b8debde1** locally on `arena1`.
+The union is **853 ACCEPT / 288 PARTIAL / 4 unsupported**: rows 888 and
+900 occur in both parents and are counted once. Preserve all eleven scoped
+receipts, twenty exact local algebra/character case dictionaries, 1,125
+exact incoming dictionaries and 194 exact parent frames plus union frame 195.
+
+Evidence: `build/arena-merge-regex-algebra-0b8debde1`.
+The complete merged 402-source gate passes; the actual 18-row native-DAG
+union returns ACCEPT0. All 212 algebra/preservation runtime controls and
+40 incoming positive/negative classifier controls pass. The native build,
+both affected suites and 21 targeted harness/history/registration tests pass.
+The genuine incoming 142-file producer receipt is retained intact, with no
+regeneration. No unrelated full matrix, bindings or solver smoke tests ran.
+The final audit binds 576 exact staged/worktree source identities to the
+producer, current kernel/runtime and native inputs, and checks both parents'
+exact case dictionaries, scoped receipts and historical frames.
+
+| Phase | Wall seconds | Scope |
+|---|---:|---|
+| Incremental native build | Not captured | `test-z3`, four workers; exact staged adapter/test inputs |
+| Affected native suites | 17.836 | `arena_certified_expansion`, `arena_rewriter`, two workers |
+| Successful extraction/comparison | 0.800 | Eighteen DAGs plus two distinct certified overlap cases |
+| Complete merged Pulse pipeline | 155.670 | Four proof workers, native Linux private warm cache, GCC 15 |
+| Production verifier command | 47.359 | All 402 implementation/interface sources |
+| Fixture verification wall | 23.464 | Eight explicitly selected roots, including incoming closure controls |
+| Cherry extraction | 10.169 | Actual merged native proof DAGs |
+| Fresh validation C compilation | 37.636 | Existing C11/O1/TCO flags |
+| Other serial Pulse work | 37.042 | Staging, dependency discovery, identity checks and runtime |
+| Targeted Python tests | 4.099 | Twenty-one scoped-update/history/registration tests |
+| Single visual render | 29.939 | Exact 195-frame historical union |
+
+```mermaid
+pie title Merged scoped Pulse wall seconds
+    "Complete production verifier" : 47.359
+    "Fixture verification" : 23.464
+    "Cherry extraction" : 10.169
+    "Fresh validation C compilation" : 37.636
+    "Staging, dependency discovery, identity checks and runtime" : 37.042
+```
+
+The retained dependency-verification field is 49.615s, including its
+bookkeeping; it is not another verifier run. Phase components above partition
+the Pulse wall; native, Python and render walls must not be added as though
+they were serial. Preparation happens once inside `pulse`, not as a separate
+duplicate gate. Seed only top-level checked modules into the new private
+Linux cache. The existing small algebra/closure proofs need no higher fuel,
+resource limits or warning suppression.
+
+The first preservation helper assumed engine `arena` for the two overlap
+rows, but their published artifacts came from `legacy`. It caught a changed
+`.proof` decoration despite identical `.fst.inc` transport. Preserve that
+failed attempt separately; the corrected run uses each recorded baseline
+engine and matches all ten raw algebra artifact sets exactly. The incoming
+ten closure artifact sets also match in an explicit CRLF-to-LF comparison
+view, with original evidence/hashes untouched. Check original engine and
+artifact identity rather than inferring a native path from a row's support.
+
+Keep the validated integration local until the next producer milestone.
+Next idle track: at least ten genuine nonexcluded producer/rewrite gains,
+not retained incoming gains or acceptance recounts.

@@ -9,6 +9,7 @@ module U = FStar.UInt32
 let leaf : node = {
   id = 1ul; op = 0ul; sort = 200ul; kind = 2ul; dims = 1ul;
   domain = 100ul; domain_kind = 1ul; range = 300ul; range_kind = 3ul;
+  domain2 = 0ul; domain2_kind = 3ul;
   arity = 0ul; parameters = 0ul; arg0 = 0ul; arg1 = 0ul; arg2 = 0ul; last = 0ul;
   number = I.zero; number_valid = false;
   function_id = 0ul; function_arity = 0ul; function_domain = 0ul; function_range = 0ul;
@@ -22,6 +23,7 @@ let read : request = {
   i = index_node; v = value_node; base = { leaf with id = 3ul };
   si = index_node; sv = value_node; other0 = leaf; other1 = index_node;
   deep0 = leaf; deep1 = index_node; deep2 = value_node;
+  j = index_node; sj = index_node; oj = index_node; dj = index_node;
   private_store = false; blast = false; expand_store = true; expand_ite = true;
   sort_store = false; index_before = false;
 }
@@ -195,3 +197,87 @@ let lemma_extended_set_guards () : Lemma True =
   assert_norm (classify { union with source = { union.source with parameters = 0ul } } = 0ul);
   assert_norm (classify { difference with source = { difference.source with parameters = 1ul } } = 0ul);
   assert_norm (classify { subset with source = { subset.source with sort = 999ul } } = 0ul)
+
+let two (n:node) : node =
+  if n.kind = 2ul then { n with dims = 2ul; domain2 = 100ul; domain2_kind = 1ul } else n
+let second = { index_node with id = 12ul }
+let lift (p:request) : request = {
+  p with source = two p.source; a = two p.a; i = two p.i; v = two p.v;
+    base = two p.base; si = two p.si; sv = two p.sv;
+    other0 = two p.other0; other1 = two p.other1;
+    deep0 = two p.deep0; deep1 = two p.deep1; deep2 = two p.deep2;
+    j = second; sj = second; oj = second; dj = second;
+}
+let read2 = {
+  (lift read) with source = { read.source with arity = 3ul; arg2 = 12ul };
+                  a = { (two read.a) with arity = 4ul; arg2 = 12ul };
+}
+let different2 = {
+  read2 with source = { read2.source with arg2 = 13ul };
+             j = { second with id = 13ul; op = 9ul; number_valid = true };
+             sj = { second with op = 9ul; number_valid = true; number = I.one };
+}
+let unknown2 = {
+  read2 with source = { read2.source with arg2 = 13ul }; j = { second with id = 13ul };
+}
+let write2 = {
+  (lift write) with source = { (two write.source) with arity = 4ul; arg2 = 12ul };
+                   a = read2.a;
+}
+let map_read2 = {
+  read2 with a = { (two map_read.a) with arg0 = 3ul }; base = two read.base;
+}
+let choice_read2 = {
+  read2 with a = { (two read.a) with op = 5ul; arity = 3ul; arg2 = 20ul };
+             base = { read.base with kind = 0ul };
+             si = { (two leaf) with id = 10ul }; sv = { (two leaf) with id = 20ul };
+}
+let ordered2 = {
+  write2 with a = { write2.a with arg2 = 13ul };
+              sj = { second with id = 13ul; op = 9ul; number_valid = true; number = I.one };
+              j = { second with op = 9ul; number_valid = true };
+              sort_store = true; index_before = true;
+}
+let overwritten2 = {
+  write2 with a = { write2.a with arg1 = 11ul };
+              si = { index_node with id = 11ul };
+              base = { read2.a with id = 3ul; arg0 = 4ul };
+              deep0 = { (two leaf) with id = 4ul }; deep1 = index_node; deep2 = value_node;
+}
+let back_write2 = {
+  write2 with a = two leaf;
+              v = { write.v with op = 1ul; arity = 3ul; arg0 = 1ul; arg1 = 10ul; arg2 = 12ul };
+              other0 = two leaf; other1 = index_node;
+}
+
+let lemma_two_index_positive () : Lemma True =
+  assert_norm (classify read2 = 1ul);
+  assert_norm (classify different2 = 2ul);
+  assert_norm (classify unknown2 = 3ul);
+  assert_norm (classify map_read2 = 13ul);
+  assert_norm (classify choice_read2 = 5ul);
+  assert_norm (classify write2 = 6ul);
+  assert_norm (classify ordered2 = 15ul);
+  assert_norm (classify overwritten2 = 16ul);
+  assert_norm (classify back_write2 = 8ul);
+  assert_norm (classify (lift mapped) = 9ul)
+
+let lemma_two_index_link_guards () : Lemma True =
+  assert_norm (classify { read2 with j = { second with sort = 999ul } } = 0ul);
+  assert_norm (classify { read2 with sj = { second with sort = 999ul } } = 0ul);
+  assert_norm (classify { read2 with a = { read2.a with arg2 = 99ul } } = 0ul)
+
+let lemma_two_index_shape_guards () : Lemma True =
+  assert_norm (classify { read2 with a = { read2.a with last = 99ul } } = 0ul);
+  assert_norm (classify { read2 with a = { read2.a with domain2_kind = 3ul } } = 0ul);
+  assert_norm (classify { read2 with a = { read2.a with dims = 3ul } } = 0ul)
+
+let lemma_two_index_policy_guards () : Lemma True =
+  assert_norm (classify { unknown2 with private_store = true } = 0ul);
+  assert_norm (classify { unknown2 with expand_store = false } = 0ul);
+  assert_norm (classify { ordered2 with sort_store = false } = 0ul)
+
+let lemma_two_index_nested_guards () : Lemma True =
+  assert_norm (classify { ordered2 with index_before = false } = 0ul);
+  assert_norm (classify { back_write2 with v = { back_write2.v with arg2 = 99ul } } = 0ul);
+  assert_norm (classify { map_read2 with base = { map_read2.base with domain2 = 999ul } } = 0ul)
