@@ -65,7 +65,7 @@ def register():
     (bvnor a b) => (bvnot (bvor a b))
     (bvnor a b d) => (bvnot (bvor a b d))
     (bvxnor a b d) => (bvxnor (bvxnor a b) d)
-    (bvxnor a b d) => (bvxor a b d)
+    (bvxnor a b d) => (bvxnor (bvxnor a b) d)
     (bvxnor a) => (bvnot a)
     (bvnot (concat h l)) => (concat (bvnot h) (bvnot l))
     (bvnot (concat h l)) => (concat (bvnot h) (bvnot l))

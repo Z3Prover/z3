@@ -1312,6 +1312,7 @@ def prepare(args):
             "theories/array/Z3.Array.BooleanDispatch.fst",
             "theories/array/Z3.Array.FunctionDispatch.fst",
             "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
+            "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
