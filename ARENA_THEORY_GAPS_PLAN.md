@@ -38,11 +38,19 @@ changes the Array interface/body/tests and generated C, preserving its exact
 original parent. Authenticate the unchanged 416-source production cache;
 do not rerun unrelated checker proofs, native suites, APIs or full campaigns.
 
-Push only `origin/arena1`, immediately dispatch the Bench publisher and
-independently verify exact CoZ3/Pages assets, then actually pull `origin arena`.
-Advance the existing two-minute idle schedule to **accept** only after that
-publication and integration finish. Next acceptance work must convert at
-least ten genuine native-DAG PARTIALs, not count this producer-only frame.
+Published **8562864dc** to `origin/arena1`. Bench **49667074841**, CoZ3
+**ede29b258fd8** and Pages **49667146836** pass independent exact
+source/committed/live GIF, SVG and HTML verification at **22:52:37Z**.
+The actual post-push `git pull --no-commit --no-ff origin arena` is already
+up to date at **017708dfa**, **0.541s**. Retain the publication/pull receipts
+and this documentation-only handoff locally until the next genuine milestone.
+The strict audit binds **596 source identities / 604 staged-worktree bytes**;
+normalize only owned rendered prose/assets to LF after Windows rendering.
+
+The existing two-minute idle schedule advances to **accept**. Next work must
+convert at least ten genuine native-DAG PARTIALs, not count this producer-only
+frame. Push only `origin/arena1`, immediately publish/verify exact CoZ3/Pages
+assets and actually pull `origin arena` after the next milestone too.
 
 ### First sequence replacement and containment acceptance
 

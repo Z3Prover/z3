@@ -55,6 +55,17 @@ retained provenance remain exact. No unrelated tests or smoke builds run.
 The authentication receipt retains the prior **45.820s** successful production
 proof stamp; that is not this round's 32.402s authentication wall time.
 
+Published source **8562864dc**; Bench **49667074841** completes in **3m50s**.
+Independent verification binds CoZ3 **ede29b258fd8**, Pages **49667146836**
+and exact source/committed/live GIF/SVG/HTML at **22:52:37Z**.
+The actual post-push arena pull is already up to date at **017708dfa**,
+**0.541s**. The strict audit passes **596 attested source identities /
+604 staged-worktree byte checks**. Its initial owned-report CRLF mismatch
+is fixed by normalizing only owned prose/rendered text to LF; proofs, generated
+producer files and historical receipts are not rewritten or revalidated.
+Retain this documentation-only handoff locally until the next genuine milestone;
+do not push it alone or repeat unchanged builds/proofs/tests/rendering.
+
 ## Arena1 first sequence replacement acceptance: 2026-12-15
 
 Baseline **201faccaa**, evidence `build/arena-accept-sequence-replacement`.
