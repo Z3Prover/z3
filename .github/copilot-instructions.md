@@ -204,6 +204,12 @@ prove binary pointwise reads separately, and retain ternary-map/three-index
 refusals. Seed producer checked files from its `cache` subdirectory, not the
 parent build directory; changed sources still require complete verification.
 
+Binary constant-array maps (row 563, rule 9) also authenticate both constant
+constructors and value-sort links. In this request, `p.i` is the second array
+and `p.other0` its constant value; do not reuse the map-read request's index/
+second-operand fields. Keep unary arity explicit, prove binary constant
+pointwise meaning separately, and refuse mixed nonconstant inputs and arity3.
+
 Independent structural-regex acceptance uses `--acceptance-family regex-structural`,
 `ArenaRegexStructuralTests`, and controls 33000-33039, retaining the complete
 regex-algebra/closure/membership controls and their explicit fixture roots.

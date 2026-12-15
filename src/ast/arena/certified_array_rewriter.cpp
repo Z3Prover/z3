@@ -189,7 +189,8 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     case 7: case 8: case 12: result = a; break;
     case 9: {
         auto* f = arrays.get_map_func_decl(b.a.get_decl(lhs));
-        auto value = b.mk_app(f, {base});
+        auto value = p.source.arity == 1 ? b.mk_app(f, {base}) :
+                                         b.mk_app(f, {base, {p.other0.id}});
         parameter sort(b.a.get_sort(lhs));
         result = b.mk(get_family_id(), OP_CONST_ARRAY, {value}, 1, &sort);
         break;

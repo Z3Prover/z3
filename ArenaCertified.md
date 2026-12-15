@@ -52,6 +52,35 @@ No independent OCaml bridge gate is claimed.
 
 See `ARENA_PROFILE.md` for current measured timings and analysis.
 
+## Arena1 binary constant-array map producers: 2026-12-15
+
+Eighteen actual old-binary certified declines become PASS on existing report
+row **563**: binary mapped functions over constant arrays, all nine ordered
+Bool/Int/opaque index pairs, with Bool and separately opaque result sorts.
+Function value domains are heterogeneous Int/opaque, distinct from the index
+and result sorts. Three retained unary constant maps pass on the same route.
+
+Rule 9 authenticates both constant constructors, operand/value identities,
+index domains, mapped-function arity, both function-domain/operand-range links
+and result sort before applying the function to both values. A separate generic
+binary constant pointwise lemma preserves the explicit unary contract.
+Mixed nonconstant inputs, malformed links, ternary maps and three-index arrays
+refuse. The node/header ABI remains unchanged.
+
+Complete three-source proof/genuine regeneration, both affected native suites
+and all 28 generator regressions pass. Native tests cover **370 direct/public
+Array checks / 160 refusals**, both proof modes and rollback. The genuine
+142-identity receipt changes four Array identities while preserving its exact
+retained provenance envelope. All **108 legacy / 108 public / 18 retained unary**
+raw files are byte-identical.
+
+This is producer coverage, not new public normalization, matrix marks or
+ACCEPTs: counts stay **935 / 206 / 4**. Preserve all 1,145 dictionaries,
+eighteen scoped receipts and 220 exact historical frames; append producer-only
+frame **221**. Authenticate the unchanged 418-source checker cache without
+reverification. Baseline `80b5d84c5`;
+evidence `build/arena-producer-array-binary-constant-map`.
+
 ## Arena1 binary Array map-read producers: 2026-12-15
 
 Eighteen actual old-binary certified declines become PASS on existing report
@@ -3397,6 +3426,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | sequence-first-replacement-and-containment | 254 | 0 | 0 | 5 | 925 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-binary-map-read-producers | 254 | 0 | 0 | 5 | 925 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-symbolic-and-singleton-search | 254 | 0 | 0 | 5 | 935 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-binary-constant-map-producers | 254 | 0 | 0 | 5 | 935 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3624,8 +3654,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | sequence-first-replacement-and-containment | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-binary-map-read-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-symbolic-and-singleton-search | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-binary-constant-map-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten unchanged actual native DAGs move compiled PARTIAL1 to ACCEPT0: symbolic-offset empty/self search, unit-headed offset-zero/one recursion, distinct-head prefix exclusion, symbolic singleton first/last search and harmless singleton replacement under first search. Independent primitive semantic/list-shape lemmas preserve actual intermediate ITE/equality/length leaves; no accepted rewrite equation is assumed. All248 scoped compiled controls, eight explicit fixture roots and the complete418-source production closure pass at unchanged fuel3/ifuel1/rlimit50. All60 selected native raw artifacts, native binary and142 genuine producer identities remain exact. Preserve1135 unselected dictionaries, seventeen receipts and219 frames. No native rewrite/export/producer changes or unrelated test campaigns.
+**Latest round:** Eighteen actual frozen-binary certified Array declines become PASS on report row563: binary constant-array maps for all nine Bool/Int/opaque index pairs with Bool/opaque results and heterogeneous Int/opaque mapped-function value domains. Three retained unary constant-map controls pass on the same route before and after. Rule9 authenticates both constant constructors/value identities/index domains, mapped-function arity, both function-domain/operand-range links and result sort. A separate generic binary constant pointwise lemma preserves the explicit unary contract; mixed nonconstant inputs, malformed links, ternary maps and three-index arrays refuse. Genuine three-source proof/regeneration passes at unchanged limits and the node/header ABI stays exact. Both affected native suites and all28 generator regressions pass. All108 legacy/108 public/18 retained unary raw files remain exact; zero public normalization gains, matrix marks or ACCEPTs. The genuine142-identity receipt changes four Array identities while its original parent remains exact. All418 production source/checked/tool identities authenticate without reverification. Preserve all1145 case dictionaries, eighteen scoped receipts and220 exact frames. Native SHA256 40d5808b98d017e69fca85f8cfc2b58d57c91d01100e77ef2ca8dad5a067b150.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 

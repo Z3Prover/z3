@@ -5,6 +5,57 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 binary constant-array map producers: 2026-12-15
+
+Baseline **80b5d84c5**, evidence `build/arena-producer-array-binary-constant-map`.
+Eighteen actual certified declines become PASS on report row **563**, with
+three retained unary same-route controls. This is producer coverage only:
+**935 / 206 / 4**, all 1,145 case dictionaries, eighteen scoped receipts and
+220 historical frames stay exact; append producer-only frame **221**.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Old-binary eighteen-decline/three-positive baseline, 57 extractions | 18.712 |
+| Complete three-source Array proof closure, four workers | 56.170 |
+| Genuine Array generation including that closure | 88.923 |
+| Incremental native build, four workers | 34.689 |
+| Two affected native suites, two workers | 0.504 |
+| Twenty-eight generator regressions including runner setup | 2.027 |
+| Final 57 extractions and exact artifact comparisons | 19.467 |
+| Unchanged 418-source/checked/tool production authentication | 30.906 |
+| Evidence-bound 221-frame progress render | 47.239 |
+
+```mermaid
+pie title Binary constant-map producer generation command only
+    "Complete affected proof closure" : 56.170
+    "Dependency, staging and C extraction remainder" : 32.753
+```
+
+Only the 88.923s generation command is partitioned. Proof time is included
+in generation, not an additional duration. Authentication overlaps generation;
+generator tests overlap the native build, and native suites overlap final
+extraction. Do not sum those worker/phase durations as elapsed round time.
+Bound proof/build pools to four workers and native tests to two, below the
+aggregate eight-worker ceiling. The 46.845s retained production stamp is not
+this round's 30.906s cache-authentication wall time.
+
+Keep the binary constant pointwise proof separate from the unary proof;
+group small classifier checks by function, operand, domain and shape guards.
+Fuel3/ifuel1/rlimit50 remain unchanged. Seed actual checked files from the
+prior producer's private Linux `cache` subdirectory while genuinely verifying
+all three changed sources. Keep the 418-source checker cache warm and
+authenticate source/tool/checked identities instead of rerunning unrelated
+proofs or compiled replays. The node/header ABI is unchanged.
+
+Both affected native suites pass, including **370 direct/public Array checks /
+160 refusals**, both proof modes, proof checking and rollback. All **28 generator
+regressions** pass. All **108 legacy / 108 public / 18 retained unary** raw files
+are exact. Exactly four of 142 genuine producer identities change: Array
+interface/body/tests and generated C; the retained provenance envelope is exact.
+Mixed nonconstant inputs, ternary maps and three-index arrays refuse.
+No native arithmetic/BV/sequence/regex rewrite-engine changes, unrelated
+campaigns, full suites or language-binding/CLI smoke tests run.
+
 ## Arena1 symbolic and singleton sequence search acceptance: 2026-12-15
 
 Baseline **7beb34b0a**, evidence `build/arena-accept-sequence-search-extended`.

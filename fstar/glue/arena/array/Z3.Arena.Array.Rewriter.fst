@@ -29,8 +29,10 @@ let lemma_store (#carrier:eqtype) (#b:Type0) (p:request) (r:U.t) (av:U.t -> (ind
   else ()
 let lemma_map (#carrier:eqtype) (#b:Type0) (#c:Type0) (p:request) (av:U.t -> (index carrier) -> GTot b)
               (value:U.t -> GTot b) (f:U.t -> b -> GTot c) (j:(index carrier))
-  : Lemma (requires applicable p 9ul /\ (forall k. av p.a.id k == value p.base.id))
+  : Lemma (requires applicable p 9ul /\ p.source.arity = 1ul /\
+                    (forall k. av p.a.id k == value p.base.id))
           (ensures f p.source.function_id (av p.a.id j) == f p.source.function_id (value p.base.id)) = ()
+let lemma_binary_map (#carrier:eqtype) #b #c #d p left right x y f j = ()
 let lemma_equal_constants (#carrier:eqtype) (#b:Type0) (left right:(index carrier) -> GTot b) (x y:b)
   : Lemma (requires (forall j. left j == x /\ right j == y))
           (ensures (forall j. left j == right j) <==> x == y) =

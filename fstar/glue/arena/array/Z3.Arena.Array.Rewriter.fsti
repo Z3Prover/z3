@@ -112,9 +112,13 @@ let applicable (p:request) (rule:U.t) =
     (p.source.dims = 1ul || p.v.arg2 = p.oj.id) &&
     same_array p.a p.other0 && p.a.id = p.other0.id && same_point p.source p.i p.j p.other1 p.oj
   else if rule = 9ul then indexed p.source && p.source.op = 4ul &&
-    unary p.source 4ul 1ul && constant p.a p.base && indexed p.a &&
+    p.source.parameters = 1ul && (p.source.arity = 1ul || p.source.arity = 2ul) &&
+    constant p.a p.base && indexed p.a &&
     p.source.arg0 = p.a.id && same_domain p.source p.a &&
-    p.source.function_arity = 1ul && p.source.function_domain = p.a.range &&
+    p.source.function_arity = p.source.arity && p.source.function_domain = p.a.range &&
+    (p.source.arity = 1ul || (constant p.i p.other0 && indexed p.i &&
+      p.source.arg1 = p.i.id && same_domain p.source p.i &&
+      p.source.function_domain2 = p.i.range)) &&
     p.source.function_range = p.source.range
   else if rule = 10ul then equality p && constant p.a p.base && constant p.i p.other0
   else if rule = 11ul then equality p && indexed p.a && stored p && p.i.id = p.base.id
@@ -225,8 +229,15 @@ val lemma_store (#carrier:eqtype) (#b:Type0) (p:request) (r:U.t) (av:U.t -> (ind
           (ensures update (av p.a.id) (point p.source ix p.i p.j) (value p.v.id) j == store_target p r av value ix j)
 val lemma_map (#carrier:eqtype) (#b:Type0) (#c:Type0) (p:request) (av:U.t -> (index carrier) -> GTot b)
               (value:U.t -> GTot b) (f:U.t -> b -> GTot c) (j:(index carrier))
-  : Lemma (requires applicable p 9ul /\ (forall k. av p.a.id k == value p.base.id))
+  : Lemma (requires applicable p 9ul /\ p.source.arity = 1ul /\
+                    (forall k. av p.a.id k == value p.base.id))
           (ensures f p.source.function_id (av p.a.id j) == f p.source.function_id (value p.base.id))
+val lemma_binary_map (#carrier:eqtype) (#b #c #d:Type0) (p:request)
+    (left:(index carrier) -> GTot b) (right:(index carrier) -> GTot c)
+    (x:b) (y:c) (f:U.t -> b -> c -> GTot d) (j:(index carrier))
+  : Lemma (requires applicable p 9ul /\ p.source.arity = 2ul /\
+                    (forall k. left k == x /\ right k == y))
+          (ensures f p.source.function_id (left j) (right j) == f p.source.function_id x y)
 val lemma_equality (#carrier:eqtype) (#b:Type0) (p:request) (r:U.t) (av:U.t -> (index carrier) -> GTot b)
                    (value:U.t -> GTot b) (ix:U.t -> GTot (index carrier)) (condition:U.t -> GTot bool)
   : Lemma (requires applicable p r /\ (r = 10ul \/ r = 11ul) /\ faithful p av value ix condition)

@@ -569,3 +569,46 @@ let lemma_binary_map_shape_guards () : Lemma True =
   assert_norm (classify { mapped_read2 with a = { mapped_read2.a with parameters = 0ul } } = 0ul);
   assert_norm (classify { mapped_read2 with a = { mapped_read2.a with dims = 3ul } } = 0ul);
   assert_norm (classify { map_read with a = { map_read.a with function_domain2 = 999ul } } = 13ul)
+
+let binary_constant_map (first_kind second_kind result_kind:U.t) : request =
+  let p = binary_map_read first_kind second_kind result_kind in
+  { p with
+    source = { p.a with id = 2ul };
+    a = { p.base with op = 3ul; arity = 1ul; parameters = 1ul; arg0 = 40ul };
+    i = { p.si with op = 3ul; arity = 1ul; parameters = 1ul; arg0 = 41ul };
+    base = { value_node with id = 40ul; sort = 601ul };
+    other0 = { value_node with id = 41ul; sort = 602ul };
+  }
+let binary_constant_map_signatures (first:U.t) =
+  [binary_constant_map first 0ul 0ul; binary_constant_map first 0ul 3ul;
+   binary_constant_map first 1ul 0ul; binary_constant_map first 1ul 3ul;
+   binary_constant_map first 3ul 0ul; binary_constant_map first 3ul 3ul]
+let lemma_binary_constant_map_boolean_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 9ul) (binary_constant_map_signatures 0ul))
+let lemma_binary_constant_map_integer_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 9ul) (binary_constant_map_signatures 1ul))
+let lemma_binary_constant_map_opaque_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 9ul) (binary_constant_map_signatures 3ul))
+let constant_map2 = binary_constant_map 1ul 3ul 3ul
+let lemma_binary_constant_map_functions () : Lemma True =
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with function_domain = 999ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with function_range = 999ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with function_arity = 1ul } } = 0ul)
+let lemma_binary_constant_map_operands () : Lemma True =
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with arg1 = 99ul } } = 0ul);
+  assert_norm (classify { constant_map2 with a = { constant_map2.a with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with arg0 = 99ul } } = 0ul)
+let lemma_binary_constant_map_domains () : Lemma True =
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with domain = 999ul } } = 0ul);
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with domain2 = 999ul } } = 0ul);
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with dims = 1ul } } = 0ul);
+  assert_norm (classify { constant_map2 with other0 = { constant_map2.other0 with sort = 999ul } } = 0ul)
+let lemma_binary_constant_map_shapes () : Lemma True =
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with op = 0ul } } = 0ul);
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with parameters = 0ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with parameters = 0ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with arity = 3ul; function_arity = 3ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with dims = 3ul } } = 0ul);
+  assert_norm (classify { mapped with source = { mapped.source with function_domain2 = 999ul } } = 9ul)

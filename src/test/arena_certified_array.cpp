@@ -368,6 +368,39 @@ void tst_arena_certified_array() {
                     check_map_read({m.mk_bool_sort(), m.mk_bool_sort()}, result_sort, true);
                     check_map_read({arith.mk_int(), opaque.get(), m.mk_bool_sort()}, result_sort);
                 }
+                auto check_constant_map = [&](std::initializer_list<sort*> indices, sort* result_sort,
+                                              bool third_operand = false, bool opaque_second = false) {
+                    unsigned dimensions = static_cast<unsigned>(indices.size());
+                    sort_ref left_sort(arrays.mk_array_sort(dimensions, indices.begin(), arith.mk_int()), m);
+                    sort_ref right_sort(arrays.mk_array_sort(dimensions, indices.begin(), map_value), m);
+                    expr_ref left_value(m.mk_fresh_const("constant_map_left", arith.mk_int()), m);
+                    expr_ref right_value(m.mk_fresh_const("constant_map_right", map_value), m);
+                    expr_ref left(arrays.mk_const_array(left_sort, left_value), m);
+                    expr_ref right(opaque_second ? m.mk_fresh_const("constant_map_array", right_sort) :
+                                                  arrays.mk_const_array(right_sort, right_value), m);
+                    sort* signature[] = {arith.mk_int(), map_value, arith.mk_int()};
+                    unsigned arity = third_operand ? 3 : 2;
+                    func_decl_ref function(m.mk_func_decl(symbol("constant_map_function"), arity, signature, result_sort), m);
+                    expr* operands[] = {left, right, left};
+                    expr_ref source(arrays.mk_map(function, arity, operands), m);
+                    if (third_operand || opaque_second || dimensions == 3) {
+                        check(source, nullptr);
+                        return;
+                    }
+                    expr* values[] = {left_value, right_value};
+                    expr_ref applied(m.mk_app(function.get(), 2, values), m);
+                    expr_ref expected(arrays.mk_const_array(source->get_sort(), applied), m);
+                    check(source, expected);
+                };
+                for (sort* first_sort : {m.mk_bool_sort(), arith.mk_int(), opaque.get()})
+                    for (sort* second_sort : {m.mk_bool_sort(), arith.mk_int(), opaque.get()})
+                        for (sort* result_sort : {m.mk_bool_sort(), map_result.get()})
+                            check_constant_map({first_sort, second_sort}, result_sort);
+                for (sort* result_sort : {m.mk_bool_sort(), map_result.get()}) {
+                    check_constant_map({m.mk_bool_sort(), opaque.get()}, result_sort, true);
+                    check_constant_map({arith.mk_int(), opaque.get(), m.mk_bool_sort()}, result_sort);
+                    check_constant_map({m.mk_bool_sort(), opaque.get()}, result_sort, false, true);
+                }
                 for (sort* result_sort : {m.mk_bool_sort(), opaque.get()}) {
                     sort* domains[] = {arith.mk_int(), opaque, m.mk_bool_sort()};
                     func_decl_ref function(m.mk_func_decl(symbol("triple_array_function"), 3, domains, result_sort), m);

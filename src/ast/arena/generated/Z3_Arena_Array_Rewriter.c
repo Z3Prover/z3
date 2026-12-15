@@ -142,7 +142,7 @@ static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p
                 }
                 else {
                   if (rule == 9) {
-                    return (((((((((Z3_Arena_Array_Rewriter_indexed(p.source) && (p.source.op == 4)) && Z3_Arena_Array_Rewriter_unary(p.source, 4, 1)) && Z3_Arena_Array_Rewriter_constant(p.a, p.base)) && Z3_Arena_Array_Rewriter_indexed(p.a)) && (p.source.arg0 == p.a.id)) && Z3_Arena_Array_Rewriter_same_domain(p.source, p.a)) && (p.source.function_arity == 1)) && (p.source.function_domain == p.a.range)) && (p.source.function_range == p.source.range));
+                    return (((((((((((Z3_Arena_Array_Rewriter_indexed(p.source) && (p.source.op == 4)) && (p.source.parameters == 1)) && ((p.source.arity == 1) || (p.source.arity == 2))) && Z3_Arena_Array_Rewriter_constant(p.a, p.base)) && Z3_Arena_Array_Rewriter_indexed(p.a)) && (p.source.arg0 == p.a.id)) && Z3_Arena_Array_Rewriter_same_domain(p.source, p.a)) && (p.source.function_arity == p.source.arity)) && (p.source.function_domain == p.a.range)) && ((p.source.arity == 1) || ((((Z3_Arena_Array_Rewriter_constant(p.i, p.other0) && Z3_Arena_Array_Rewriter_indexed(p.i)) && (p.source.arg1 == p.i.id)) && Z3_Arena_Array_Rewriter_same_domain(p.source, p.i)) && (p.source.function_domain2 == p.i.range)))) && (p.source.function_range == p.source.range));
                   }
                   else {
                     if (rule == 10) {
