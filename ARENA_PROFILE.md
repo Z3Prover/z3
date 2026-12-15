@@ -5,6 +5,64 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 structural regex ACCEPT0s: 2026-12-15 (baseline b36a92e2a)
+
+Ten actual native DAGs, rows **829, 833, 848, 850, 865-867, 872, 873
+and 878**, move from measured PARTIAL1 to ACCEPT0. The independent checker
+authenticates variadic unary constructors, nullable universal concatenation,
+conditional distribution, epsilon intersections and epsilon complement.
+Its model supplies general variadic folds and existing primitive meanings,
+not the accepted rewrite laws. Native engines and all ten native artifact
+sets remain exact; no native build or producer regeneration was needed.
+
+Evidence: `build/arena-accept-regex-structural`. The genuine 142-file producer
+receipt stays byte-identical. Preserve all 1,135 unselected case dictionaries,
+eleven old scoped receipts and the complete 201-frame historical prefix.
+Append acceptance frame 202: **873 ACCEPT / 268 PARTIAL / 4 unsupported**.
+All 332 compiled runtime controls pass (40 new, 292 retained), including
+String/Seq Int cases and malformed declaration, link, scope and sort refusals.
+
+| Phase | Wall seconds | Scope/result |
+|---|---:|---|
+| Focused proof attempt 1 | 41.236 | Complete implementation cone; nullable Option step needs a small lemma |
+| Focused proof attempt 2 | 39.579 | Nullable proof passes; isolate singleton/empty-word shape facts |
+| Focused proof attempt 3 | 40.948 | Changed implementation with unchanged checked dependencies; all proofs pass |
+| Main rewrite proof in attempt 3 | 7.640 | Component of focused attempt, not an additional phase |
+| Singleton/empty-word semantic helper | 0.306 | Component of focused attempt; unchanged fuel/ifuel/rlimit |
+| Fresh native extraction/comparison | 1.986 | All ten artifact sets and the binary match the frozen baseline |
+| Complete scoped replay pipeline | 166.305 | Actual 406-source production gate, ten explicit fixture roots, ten ACCEPT0s |
+| Complete production verifier command | 42.980 | Four workers, genuine full current closure |
+| Fixture verification interval | 26.114 | Four workers; do not sum overlapping root durations |
+| Cherry extraction | 10.900 | Current actual native DAGs and 332 controls |
+| Fresh C compilation | 37.807 | GCC 15, existing C11/O1/tail-call flags |
+| Other serial pipeline work | 48.504 | Staging, discovery, identity checks and runtime |
+| Targeted Python regressions | 5.534 | Unittest-reported duration, 28 pass; wrapper wall not captured |
+| Single visual render | 39.555 | Exact 201-frame historical prefix plus acceptance frame 202 |
+
+```mermaid
+pie title Structural acceptance pipeline wall seconds
+    "Production verifier" : 42.980
+    "Fixture verification" : 26.114
+    "Cherry extraction" : 10.900
+    "Fresh C compilation" : 37.807
+    "Staging, discovery, identity checks and runtime" : 48.504
+```
+
+Only top-level checked modules seeded the private native Linux cache. This is
+a warm dependency run after proof edits, not a controlled cold-build benchmark.
+The receipt's 45.150s dependency preparation field includes bookkeeping around
+the 42.980s verifier; do not add both to the pipeline partition.
+Failed proof attempts remain separately recorded. Split nullable Option,
+singleton/empty equality and typed conditional shape facts rather than raising
+resources; all new helpers use fuel 3, ifuel 1 and rlimit 10.
+The remaining costs are staging/discovery and fresh C compilation, not a
+single exceptionally long proof. No full matrix, unrelated tests, bindings
+or solver smoke checks ran.
+
+Push only to `origin/arena1`, verify exact bench/CoZ3/Pages publication and all
+three committed/live assets, then actually pull `origin arena` and validate
+the intersecting cone before advancing to the producer track.
+
 ## Arena1 retained Array/membership integration: 2026-12-15 (3dc59d737)
 
 The ten two-index Array producer signatures are published at **3e2ef80d0**.

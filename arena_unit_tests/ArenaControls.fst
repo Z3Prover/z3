@@ -46,6 +46,7 @@ module ReverseRegex = ArenaRegexReverseTests
 module LoopRegex = ArenaRegexLoopTests
 module ClosureRegex = ArenaRegexClosureTests
 module MembershipRegex = ArenaRegexMembershipTests
+module StructuralRegex = ArenaRegexStructuralTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 module PB = ArenaPbTests
@@ -93,6 +94,8 @@ fn run (index:I.t)
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
+  } else if (I.v index >= 33000 && I.v index < 33040) {
+    StructuralRegex.run index
   } else if (I.v index >= 32000 && I.v index < 32040) {
     MembershipRegex.cases_length ();
     let a, b = FStar.List.Tot.index MembershipRegex.cases (I.v index - 32000);

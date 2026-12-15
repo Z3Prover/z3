@@ -150,6 +150,16 @@ dispatcher. Adding IDs alone does not add forwarding branches: update those
 branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
 the compiled library rather than counting classifier verification as runtime.
 
+Independent structural-regex acceptance uses `--acceptance-family regex-structural`,
+`ArenaRegexStructuralTests`, and controls 33000-33039, retaining the complete
+regex-algebra/closure/membership controls and their explicit fixture roots.
+Authenticate canonical variadic declarations before applying unary identities.
+Model the general variadic folds and primitive constructors, never the accepted
+rewrite equations. Split empty-word, equality and conditional shape facts from
+language lemmas instead of increasing fuel or resource limits. Freeze actual
+baseline DAGs and confirm byte-identical new extraction; checker-only acceptance
+does not require a native rebuild or producer regeneration.
+
 Finite-set-only producer edits can use `build_arena_pilot.py --finite-set-only`
 with the same explicit compiler, SMT backend, and warm build directory. This
 checks the finite-set implementation/test closure, preserves the legacy ABI,
