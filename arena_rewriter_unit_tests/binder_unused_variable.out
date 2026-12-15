@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (forall ((x Int)) (p x))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (forall ((x Int)) (p x))
+  :precision precise :depth 1)
+)

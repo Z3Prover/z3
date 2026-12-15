@@ -26,14 +26,15 @@ query_lookahead::result query_lookahead::run(rewrite_builder& b, params_ref cons
         std::function<void(std::function<void()> const&)> const& normalize,
         std::function<void()> const& step, unsigned_vector const& frozen) {
     result outcome;
-    if (!params.get_bool("arena_query_lookahead", false)) return outcome;
+    arena_params p(params);
+    if (!p.query_lookahead()) return outcome;
     outcome.status = completion::complete;
-    unsigned max_trials = params.get_uint("arena_query_lookahead_max_trials", 128);
-    unsigned max_depth = std::min(16u, params.get_uint("arena_query_lookahead_max_depth", 2));
-    unsigned max_nodes = params.get_uint("arena_lookahead_max_nodes", 256);
-    unsigned max_steps = params.get_uint("arena_lookahead_max_steps", 64);
-    unsigned max_candidates = params.get_uint("arena_lookahead_max_candidates", 4);
-    unsigned max_query = params.get_uint("arena_query_lookahead_max_query_nodes", 4096);
+    unsigned max_trials = p.query_lookahead_max_trials();
+    unsigned max_depth = std::min(16u, p.query_lookahead_max_depth());
+    unsigned max_nodes = p.lookahead_max_nodes();
+    unsigned max_steps = p.lookahead_max_steps();
+    unsigned max_candidates = p.lookahead_max_candidates();
+    unsigned max_query = p.query_lookahead_max_query_nodes();
     if (!max_trials || !max_depth || !max_nodes || !max_steps || !max_candidates || !max_query) {
         outcome.status = completion::trial_limit;
         return outcome;

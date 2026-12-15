@@ -33,9 +33,9 @@ lookahead_rewriter::cost lookahead_rewriter::measure(node_id root, node_set* fro
     vector<visit> todo;
     todo.push_back({root, false});
     cost result;
-    uint64_t visits = 0, limit = uint64_t(params.get_uint("arena_lookahead_max_nodes", 256)) * 4;
+    uint64_t visits = 0, limit = uint64_t(params.lookahead_max_nodes()) * 4;
     while (!todo.empty()) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         if (++visits > limit) throw budget{};
         auto [n, exit] = todo.back(); todo.pop_back();
         if (ids.contains(n.index)) continue;
@@ -102,8 +102,8 @@ lookahead_rewriter::value lookahead_rewriter::normalize(node_id root, node_id so
     };
     push(root, 0);
     while (!todo.empty()) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        if (++steps > params.get_uint("arena_lookahead_max_steps", 64)) throw budget{};
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (++steps > params.lookahead_max_steps()) throw budget{};
         auto& f = todo.back();
         value cached;
         if (memo.find(f.node.index, cached)) { finish(cached); continue; }
@@ -113,7 +113,7 @@ lookahead_rewriter::value lookahead_rewriter::normalize(node_id root, node_id so
             finish(v); continue;
         }
         if (f.node != source && frontier.contains(f.node)) { finish({f.node}); continue; }
-        if (f.depth > params.get_uint("arena_lookahead_max_depth", 16)) throw budget{};
+        if (f.depth > params.lookahead_max_depth()) throw budget{};
         if (b.a.get_kind(f.node) != AST_APP) { finish({f.node}); continue; }
         auto* decl = b.a.get_decl(f.node);
         if (decl->get_family_id() != b.bv.get_family_id() && decl->get_family_id() != b.m.get_basic_family_id()) {
@@ -156,10 +156,10 @@ bool lookahead_rewriter::select(node_id source, rewriter_plugin& plugin, reducer
         node_id& result, symbol& rule, proof_trace* trace, unsigned& reason) {
     rewriter_plugin::candidate_ids candidates;
     plugin.get_candidates(source, candidates);
-    unsigned max_nodes = params.get_uint("arena_lookahead_max_nodes", 256);
-    unsigned max_candidates = params.get_uint("arena_lookahead_max_candidates", 4);
+    unsigned max_nodes = params.lookahead_max_nodes();
+    unsigned max_candidates = params.lookahead_max_candidates();
     if (candidates.empty() || !max_nodes || !max_candidates ||
-        !params.get_uint("arena_lookahead_max_steps", 64) || !params.get_uint("arena_lookahead_max_depth", 16)) return false;
+        !params.lookahead_max_steps() || !params.lookahead_max_depth()) return false;
     std::sort(candidates.begin(), candidates.end());
     candidates.shrink(static_cast<unsigned>(std::unique(candidates.begin(), candidates.end()) - candidates.begin()));
     if (candidates.size() > max_candidates) candidates.shrink(max_candidates);

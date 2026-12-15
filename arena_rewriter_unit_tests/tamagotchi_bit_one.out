@@ -1,0 +1,24 @@
+simplify
+(goals
+(goal
+  (= x (ite p #b1 #b0))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= x (ite p #b1 #b0))
+  :precision precise :depth 1)
+)
+extra: bit2bool disabled, simplify
+(goals
+(goal
+  (= x (ite p #b1 #b0))
+  :precision precise :depth 1)
+)
+extra: bit2bool disabled, arena-simplify
+(goals
+(goal
+  (= x (ite p #b1 #b0))
+  :precision precise :depth 1)
+)

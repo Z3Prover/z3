@@ -1,0 +1,6 @@
+(declare-fun p (Int) Bool)
+(assert (forall ((x Int)) (or (not (= x 3)) (p x))))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

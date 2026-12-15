@@ -46,12 +46,13 @@ module Z3.Semantics.Model
    divisor-signed Int rem at a nonzero divisor (sharing mod's arbitrary
    choice at zero, not assigning a numeric zero), positive-index Int divisibility
    (the integer operand's Euclidean remainder modulo the index is zero),
-   Int abs, to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
+   Int abs, canonical sequence/string length, to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
    is a free choice in `symbols` (uninterpreted symbols, Int div
-   and mod by ZERO, n-ary distinct, const-array, array-ext, BV/FF/Seq/FP
-   operators, real division by zero, ill-matched datatype selectors, and
+   and mod by ZERO, n-ary distinct, const-array, array-ext, BV/FF/FP
+   operators and Seq operators other than canonical length,
+   real division by zero, ill-matched datatype selectors, and
    select/store/lambda at array sorts mentioning a datatype). Int div/mod
    were free at every divisor until the run e78cd96c model-contract change:
    the root class now fixes them at a nonzero divisor (and only there), so
@@ -60,6 +61,9 @@ module Z3.Semantics.Model
    Canonical unary Int abs likewise now has its standard absolute-value
    meaning; it was previously free. Its exact declaration is A.int_abs_decl;
    lookalikes with another name, tag, domain, range or parameters stay free.
+   Canonical str.len/seq.len now denotes list length, not a free Int-valued
+   function. Constructor trees at schema-registered Seq sorts receive zero;
+   those nonstandard datatype/Seq overlaps are outside the supported SMT domain.
 
    Contract (corrected): `root_model` = R1 quantifiers, R2 operators (single
    definitional source `interpreted`), R3 lambdas, R4 constructors, R5
@@ -92,6 +96,7 @@ module FE = FStar.FunctionalExtensionality
 module ID = FStar.IndefiniteDescription
 module IDV = Z3.Ast.Tags
 module F = Z3.Arith.Real.RewriteFloor
+module Q = Z3.Ast.Operators
 
 (* ---------------------------------------------------------------------- *)
 (* Carriers                                                                 *)
@@ -126,6 +131,11 @@ and indices (u:uninterpreted) (ds:list sort) : Tot Type0 (decreases ds) =
   match ds with
   | [] -> unit
   | d :: rest -> carrier u d & indices u rest
+
+let sequence_length (u:uninterpreted) (v:V.tree (carrier u)) : GTot nat =
+  match v with
+  | V.Scalar (SortApp SeqSymbol [element]) xs -> L.length xs
+  | _ -> 0
 
 let real_s : sort = A.real_s
 let int_s : sort = A.int_s
@@ -310,6 +320,7 @@ type theory_op =
   | IntRem
   | IntDivisible : pos -> theory_op
   | IntAbs
+  | SeqLength
 
 let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   match op with
@@ -335,6 +346,9 @@ let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
     f.domain = [int_s] && f.range = bool_sort && f.int_params = [k] &&
     not (V.datatype_sort sigma int_s)
   | IntAbs -> f.domain = [int_s] && f.range = int_s && not (V.datatype_sort sigma int_s)
+  | SeqLength ->
+    f.range = int_s && not (V.datatype_sort sigma int_s) &&
+    (match f.domain with [SortApp SeqSymbol [_]] -> true | _ -> false)
   | ToReal -> f.domain = [int_s] && f.range = real_s && not (V.datatype_sort sigma real_s) &&
               not (V.datatype_sort sigma int_s)
   | ToInt -> f.domain = [real_s] && f.range = int_s && not (V.datatype_sort sigma real_s) &&
@@ -416,7 +430,8 @@ let divisibility_parameter (f:func_decl) : option pos =
    operation_of classifier. Binary division and cross-sort casts are unchanged. *)
 let numeric (sigma:V.signature) (f:func_decl) : op:theory_op{op_typed sigma f op} =
   let s = f.range in
-  if (s = int_s || s = real_s) && not (V.datatype_sort sigma s) && f.domain = [] &&
+  if Q.canonical_length f && not (V.datatype_sort sigma int_s) then SeqLength
+  else if (s = int_s || s = real_s) && not (V.datatype_sort sigma s) && f.domain = [] &&
      Some? (A.numeral (App f [])) then
     (match A.numeral (App f []) with
      | Some (n, d) -> if s = real_s || d = 1 then Numeral s n d else Other
@@ -619,6 +634,10 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
   | IntAbs ->
     (match xs with
      | [x] -> Some (make #u #sigma int_s (abs (scalar #u #sigma int_s x)))
+     | _ -> FStar.Pervasives.false_elim ())
+  | SeqLength ->
+    (match xs with
+     | [x] -> Some (make #u #sigma int_s (sequence_length u x))
      | _ -> FStar.Pervasives.false_elim ())
   | ToReal ->
     (match xs with
@@ -1231,6 +1250,12 @@ val law_int_abs (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
                 (f:func_decl) (x:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntAbs)
           (ensures int_of sch (i.application f [x]) == abs (int_of sch x))
+
+val law_sequence_length (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+    (element:sort) (f:func_decl) (x:tvalue u sch (SortApp SeqSymbol [element]))
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == SeqLength /\
+                    f.domain == [SortApp SeqSymbol [element]])
+          (ensures int_of sch (i.application f [x]) == sequence_length u x)
 
 val law_to_real (#u:uninterpreted) (#sch:supported_schema) (i:interp u sch) (f:func_decl)
                 (x:tvalue u sch int_s)

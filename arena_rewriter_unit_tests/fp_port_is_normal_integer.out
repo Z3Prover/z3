@@ -1,0 +1,16 @@
+simplify
+(goals
+(goal
+  (not (= x 0))
+  (not (>= x 15))
+  (not (<= x (- 15)))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (not (= x 0))
+  (not (<= x (- 15)))
+  (not (>= x 15))
+  :precision precise :depth 1)
+)

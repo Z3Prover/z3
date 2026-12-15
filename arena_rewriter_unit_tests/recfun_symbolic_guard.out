@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= (down x) y)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (+ (down x) (* (- 1) y)) 0)
+  :precision precise :depth 1)
+)

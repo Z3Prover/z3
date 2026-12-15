@@ -267,23 +267,21 @@ struct planner {
 }
 
 void linear_bv::get_param_descrs(param_descrs& r) {
-    r.insert("arena_linear", CPK_BOOL, "canonicalize BV linear forms in the shared pipeline under a whole-query circuit guard", "false");
-    r.insert("arena_linear_max_query_nodes", CPK_UINT, "maximum live/retained node entries for arena linear planning", "16384");
-    r.insert("arena_linear_max_form_entries", CPK_UINT, "maximum cumulative linear-form entries before abandoning the plan", "65536");
-    r.insert("arena_linear_size_guard_max_bits", CPK_UINT, "maximum combined word-bit cost of the before/after linear circuit guard", "1000000");
+    arena_linear_params::collect_param_descrs(r);
 }
 
 linear_bv::result linear_bv::run(rewrite_builder& b, params_ref const& p,
         std::function<void()> const& step, unsigned_vector const& frozen) {
     result out;
-    if (!p.get_bool("arena_linear", false)) return out;
+    arena_linear_params params(p);
+    if (!params.enabled()) return out;
     out.completion = status::unchanged;
     transaction call(b.a);
     bool guarding = false;
     try {
         ast_ref_vector pins(b.m);
-        query_view view(b, p.get_uint("arena_linear_max_query_nodes", 16384), pins, frozen);
-        planner plan(b, view, out, p.get_uint("arena_linear_max_form_entries", 65536));
+        query_view view(b, params.max_query_nodes(), pins, frozen);
+        planner plan(b, view, out, params.max_form_entries());
         plan.build();
         if (!out.sums && !out.equalities) return out;
         // The guard materializes only in its private manager, never in the AST facade.
@@ -301,8 +299,8 @@ linear_bv::result linear_bv::run(rewrite_builder& b, params_ref const& p,
         expr_ref_vector held(shadow), before(shadow), after(shadow);
         u_map<expr*> terms, versions;
         uint64_t materialized = 0;
-        uint64_t max_nodes = uint64_t(p.get_uint("arena_linear_max_query_nodes", 16384)) +
-            8 * uint64_t(p.get_uint("arena_linear_max_form_entries", 65536));
+        uint64_t max_nodes = uint64_t(params.max_query_nodes()) +
+            8 * uint64_t(params.max_form_entries());
         auto keep = [&](expr* e) {
             if (!shadow.inc()) throw default_exception(Z3_CANCELED_MSG);
             if (++materialized > max_nodes) throw cap{};
@@ -400,7 +398,7 @@ linear_bv::result linear_bv::run(rewrite_builder& b, params_ref const& p,
                         uint64_t w = bv.is_bv(e) ? bv.get_bv_size(e) : 1;
                         out.bits = query_cost::add(out.bits,
                             cheap && bv.is_bv_mul(e) ? query_cost::mul(w, w) : w);
-                        if (out.bits > p.get_uint("arena_linear_size_guard_max_bits", 1000000)) throw cap{};
+                        if (out.bits > params.size_guard_max_bits()) throw cap{};
                     }
                     if (cheap) {
                         ptr_buffer<expr> args;

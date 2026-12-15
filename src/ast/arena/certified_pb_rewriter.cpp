@@ -40,7 +40,7 @@ br_status certified_pb_rewriter::reduce(node_id source, node_id& result, symbol&
         };
         std::unordered_map<unsigned, unsigned> encoded, variables;
         std::function<unsigned(node_id, unsigned)> encode = [&](node_id id, unsigned depth) -> unsigned {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             id = b.a.find(id);
             if (!valid || depth > 12 || !b.m.is_bool(b.a.get_sort(id))) {
                 valid = false;

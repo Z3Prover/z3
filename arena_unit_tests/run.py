@@ -714,6 +714,38 @@ add_controls({
     9397: ("native_unary_real_division_binary_refusal", 1),
     9398: ("native_same_sort_to_real_binary_refusal", 1),
     9399: ("native_same_sort_to_int_binary_refusal", 1),
+    17000: ("length_string_negative_upper_bound", 0),
+    17001: ("length_reverse_rewrite", 0),
+    17002: ("length_strict_zero_upper_bound", 0),
+    17003: ("length_reversed_strict_zero_bound", 0),
+    17004: ("length_nonnegative_lower_bound", 0),
+    17005: ("length_reversed_nonnegative_bound", 0),
+    17006: ("length_strict_negative_lower_bound", 0),
+    17007: ("length_reversed_negative_lower_bound", 0),
+    17008: ("length_integer_sequence", 0),
+    17009: ("length_array_element_sequence", 0),
+    17010: ("length_boolean_sequence", 0),
+    17011: ("length_large_negative_bound", 0),
+    17012: ("length_zero_upper_bound_refusal", 1),
+    17013: ("length_positive_lower_bound_refusal", 1),
+    17014: ("length_strict_positive_claim_refusal", 1),
+    17015: ("length_positive_upper_bound_refusal", 1),
+    17016: ("length_wrong_boolean_result_refusal", 1),
+    17017: ("length_untagged_refusal", 1),
+    17018: ("length_wrong_tag_refusal", 1),
+    17019: ("length_wrong_name_refusal", 1),
+    17020: ("length_parameter_refusal", 1),
+    17021: ("length_integer_operand_refusal", 1),
+    17022: ("length_real_result_refusal", 1),
+    17023: ("length_opaque_result_sort_refusal", 1),
+    17024: ("length_nullary_refusal", 1),
+    17025: ("length_string_name_refusal", 1),
+    17026: ("length_sequence_name_refusal", 1),
+    17027: ("length_comparison_parameter_refusal", 1),
+    17028: ("length_untagged_comparison_refusal", 1),
+    17029: ("length_fractional_integer_refusal", 1),
+    17030: ("length_comparison_tag_refusal", 1),
+    17031: ("length_endpoint_budget_refusal", 1),
     9440: ("modular_inverse_positive", 0),
     9441: ("modular_inverse_negative_modulus", 0),
     9442: ("modular_inverse_negative_multivariable", 0),
@@ -1002,10 +1034,21 @@ BINDER_CONTROLS = {
     23017: ("binder_wrong_quantifier", 1),
     23018: ("binder_unsupported_lambda", 1),
 }
+ARRAY_FUNCTION_CONTROLS = {
+    **{18000 + i: (f"array_function_accept_{i}", 0) for i in range(24)},
+    **{18100 + i: (f"array_function_reject_{i}", 1) for i in range(25)},
+    18200: ("array_function_wrong_advertised_root", 4294967295),
+    18201: ("array_function_disconnected_transitivity", 4294967295),
+    18202: ("array_function_shared_pending_occurrences", 2),
+    18210: ("array_function_normal_output_within_budget", 0),
+    18211: ("array_function_normal_output_over_budget", 1),
+}
+add_controls(ARRAY_FUNCTION_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
-                   "datatype": range(1113, 1124), "binder": range(1133, 1146)}
+                   "datatype": range(1113, 1124), "binder": range(1133, 1146),
+                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1286,6 +1329,8 @@ def prepare(args):
             "theories/pb/Z3.PseudoBoolean.ExhaustiveDispatch.fst",
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/array/Z3.Array.BooleanDispatch.fst",
+            "theories/array/Z3.Array.FunctionDispatch.fst",
+            "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1418,6 +1463,7 @@ def pulse(args):
                        "binder": "ArenaBinderTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
+                       "array-function": "ArenaArrayFunctionTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -1434,6 +1480,7 @@ def pulse(args):
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
+        (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
         (HERE / "ArenaPseudoBooleanTests.fst", "pb-exhaustive-verification.log", []),
@@ -1520,6 +1567,7 @@ def pulse(args):
                            "binder": BINDER_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
+                           "array-function": ARRAY_FUNCTION_CONTROLS,
                            "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
@@ -1702,6 +1750,14 @@ def update_scoped(args):
                   "magnitude at most 128. Unsupported signatures, nonintegral transport and malformed "
                   "parameters remain pending. This is exhaustive semantics, not sampled PB predicates, "
                   "rewrite-law axioms or fresh SMT solving.", ""]
+    if any(entry["replay"]["replay_scope"] == "array-function" for entry in mixed["scoped_replays"]):
+        notes += ["Int-array/function replay authenticates unary/binary uninterpreted Int-function "
+                  "declaration identities and signatures in maps, as-array and scalar calls. "
+                  "A proved symbolic pointwise normalizer interprets reads, stores, constants, "
+                  "Int lambdas and universal scalar equalities over every Int index, not samples. "
+                  "Opaque terms must be closed; source occurrences, conditional distribution and "
+                  "normal-form output are bounded independently. Other index carriers and broader "
+                  "function signatures remain outside this scope.", ""]
     if any(entry["replay"]["replay_scope"] == "datatype" for entry in mixed["scoped_replays"]):
         notes += ["Datatype replay carries native sort/constructor identity, complete bounded "
                   "constructor shapes and checked recognizer/accessor/update associations. "
@@ -2273,7 +2329,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array",
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function",
                                                        "pseudo-boolean", "pseudo-Boolean", "datatype", "binder"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,

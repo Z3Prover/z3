@@ -1,0 +1,6 @@
+(declare-const x Int)
+(assert (= (char.to_int (_ Char 65)) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

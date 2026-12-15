@@ -19,16 +19,32 @@
    a bit-vector tag. A contract keyed by name would then constrain the same
    application twice, once as a Boolean connective and once by the
    datatype or bit-vector contract that its tag selects, and the two can
-   contradict each other. The canonical predicates below accept only the
+   contradict each other. The canonical connective predicates below accept only the
    Boolean tags, which are all below 100, while the bit-vector (100-130),
    datatype (200-202) and finite-field tags are not, so no declaration is
    both a canonical connective and a declaration of another theory
    (`lemma_canonical_tag`).
+
+   Canonical length separately requires the native string/sequence name,
+   sequence domain, Int range, tag 414 and empty parameters.
 *)
 module Z3.Ast.Operators
 
 open Z3.Ast.Syntax
 open Z3.Ast.Tags
+
+let length_decl (element:sort) : func_decl = {
+  decl_name = if element = SortApp CharSymbol [] then "str.len" else "seq.len";
+  domain = [SortApp SeqSymbol [element]];
+  range = SortApp IntSymbol [];
+  interp = Some 414;
+  int_params = [];
+}
+
+let canonical_length (f:func_decl) : bool =
+  match f.domain with
+  | [SortApp SeqSymbol [element]] -> f = length_decl element
+  | _ -> false
 
 let rec boolean_sorts (dom:list sort) : Tot bool (decreases dom) =
   match dom with

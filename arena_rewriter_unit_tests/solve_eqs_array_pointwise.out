@@ -1,0 +1,33 @@
+simplify
+(goals
+(goal
+  (forall ((i Int)) (= (select a i) (+ 1 i)))
+  (not (<= (select a k) 0))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (forall ((i Int)) (= (+ (select a i) (* (- 1) i)) 1))
+  (>= (select a k) 1)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (not (<= k (- 1)))
+  :precision precise :depth 1)
+)
+extra: arena-pipeline
+(goals
+(goal
+  (forall ((i Int)) (= (select a i) (+ i 1)))
+  (> (select a k) 0)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (>= k 0)
+  :precision precise :depth 1)
+)

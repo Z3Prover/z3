@@ -8,12 +8,16 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/finite_set_rewriter.h"
 #include "ast/arena/ff_rewriter.h"
 #include "ast/arena/datatype_rewriter.h"
+#include "ast/arena/array_rewriter.h"
+#include "ast/arena/basic_rewriter.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
 #include "ast/rewriter/recfun_replace.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "ast/rewriter/fpa_rewriter.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "ast/for_each_expr.h"
 #include "ast/proofs/proof_checker.h"
@@ -21,6 +25,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "smt/smt_solver.h"
 #include "solver/solver.h"
 #include <iostream>
+#include <utility>
 
 namespace {
 void valid(ast_manager& m, expr* formula, params_ref const& params) {
@@ -108,7 +113,12 @@ void fpa_rules(ast_manager& m) {
     expr_ref_vector modes(m);
     modes.push_back(u.mk_round_nearest_ties_to_even()); modes.push_back(u.mk_round_nearest_ties_to_away());
     modes.push_back(u.mk_round_toward_positive()); modes.push_back(u.mk_round_toward_negative()); modes.push_back(u.mk_round_toward_zero());
-    for (auto* rm : modes) check<arena::fpa_rewriter>(m, u.mk_add(rm, v1, v1), v2);
+    for (auto* rm : modes) {
+        check<arena::fpa_rewriter>(m, u.mk_add(rm, v1, v1), v2);
+        check<arena::fpa_rewriter>(m, u.mk_sub(rm, v2, v1), v1);
+        check<arena::fpa_rewriter>(m, u.mk_sub(rm, nz, pz), nz);
+    }
+    check<arena::fpa_rewriter>(m, u.mk_sub(modes.get(0), pos_inf, pos_inf), nan);
     scoped_mpf big(u.fm()), next(u.fm());
     u.fm().set(big, 8, 24, 16777216); u.fm().set(next, 8, 24, 16777218);
     expr_ref vb(u.mk_value(big), m), vn(u.mk_value(next), m);
@@ -127,6 +137,194 @@ void fpa_rules(ast_manager& m) {
     check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_EQ, x, x), nullptr);
     check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MIN, pz, nz), nullptr);
     check<arena::fpa_rewriter>(m, m.mk_eq(modes.get(0), modes.get(1)), m.mk_false());
+    bv_util bv(m);
+    arith_util arith(m);
+    expr_ref sign(bv.mk_numeral(rational(0), 1), m);
+    expr_ref exponent(bv.mk_numeral(rational(127), 8), m);
+    expr_ref significand(bv.mk_numeral(rational(0), 23), m);
+    expr_ref bits(bv.mk_numeral(rational(1065353216), 32), m);
+    check<arena::fpa_rewriter>(m, u.mk_fp(sign, exponent, significand), v1);
+    check<arena::fpa_rewriter>(m, u.mk_to_ieee_bv(v1), bits);
+    check<arena::fpa_rewriter>(m, u.mk_to_ieee_bv(nan), nullptr);
+    check<arena::fpa_rewriter>(m, u.mk_to_real(v1), arith.mk_real(1));
+    check<arena::fpa_rewriter>(m, u.mk_to_real(pos_inf), nullptr);
+    check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MIN, v2, v1), v1);
+    check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MAX, v2, v1), v2);
+    check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MIN, nan, x), x);
+    expr_ref negative(u.mk_neg(v1), m);
+    check<arena::fpa_rewriter>(m, u.mk_sub(modes.get(0), x, v1), u.mk_add(modes.get(0), x, negative));
+}
+
+void check_fpa_port(ast_manager& m, expr* source, params_ref const& params = params_ref()) {
+    expr_ref before(source, m), expected(m);
+    ::fpa_rewriter reference(m, params);
+    auto* application = to_app(before);
+    ENSURE(reference.mk_app_core(application->get_decl(), application->get_num_args(),
+                                 application->get_args(), expected) != BR_FAILED);
+    check<arena::fpa_rewriter>(m, before, expected, params);
+}
+
+void fpa_conversion_rules(ast_manager& m) {
+    fpa_util u(m);
+    bv_util bv(m);
+    arith_util arith(m);
+    sort_ref s(u.mk_float_sort(8, 24), m);
+    auto numeral = [&](int value) {
+        scoped_mpf fp(u.fm());
+        u.fm().set(fp, 8, 24, value);
+        return expr_ref(u.mk_value(fp), m);
+    };
+    expr_ref one(numeral(1)), negative(numeral(-1)), six(numeral(6)), byte(numeral(255));
+    expr_ref real(arith.mk_real(1), m), fraction(arith.mk_real(rational(3, 2)), m), exponent(arith.mk_int(2), m);
+    expr_ref bits(bv.mk_numeral(rational(1065353216), 32), m), all_ones(bv.mk_numeral(rational(255), 8), m);
+    expr_ref rm(u.mk_round_nearest_ties_to_even(), m);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, bits), one);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, rm, real), one);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, rm, one), one);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, rm, all_ones), negative);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp_unsigned(s, rm, all_ones), byte);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, rm, fraction, exponent), six);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, rm, exponent, fraction), six);
+    check<arena::fpa_rewriter>(m, u.mk_to_sbv(rm, negative, 8), all_ones);
+    expr_ref bv_one(bv.mk_numeral(rational(1), 8), m);
+    check<arena::fpa_rewriter>(m, u.mk_to_ubv(rm, one, 8), bv_one);
+    expr_ref unknown(m.mk_const("fpa_unknown_rm", u.mk_rm_sort()), m);
+    check<arena::fpa_rewriter>(m, u.mk_to_fp(s, unknown, real), nullptr);
+    check<arena::fpa_rewriter>(m, u.mk_to_sbv(unknown, one, 8), nullptr);
+    expr_ref nan(u.mk_nan(s), m), infinity(u.mk_pinf(s), m), out_of_range(numeral(256));
+    scoped_mpf huge(u.fm());
+    u.fm().set(huge, 63, 24, false, mpf_exp_t(1) << 40, uint64_t(0));
+    expr_ref huge_value(u.mk_value(huge), m);
+    params_ref hardware;
+    hardware.set_bool("hi_fp_unspecified", true);
+    expr_ref zero(bv.mk_numeral(rational(0), 8), m);
+    for (expr* value : {nan.get(), infinity.get(), out_of_range.get(), huge_value.get()}) {
+        check<arena::fpa_rewriter>(m, u.mk_to_ubv(rm, value, 8), nullptr);
+        check<arena::fpa_rewriter>(m, u.mk_to_ubv(rm, value, 8), zero, hardware);
+    }
+    expr_ref nan_bits(bv.mk_numeral(rational(2139095041), 32), m);
+    check<arena::fpa_rewriter>(m, u.mk_to_ieee_bv(nan), nan_bits, hardware);
+    check_fpa_port(m, u.mk_to_real(nan), hardware);
+    for (auto kind : {OP_FPA_TO_SBV_I, OP_FPA_TO_UBV_I}) {
+        parameter width(8);
+        expr* args[] = {rm, one};
+        expr_ref source(m.mk_app(u.get_family_id(), kind, 1, &width, 2, args), m);
+        check<arena::fpa_rewriter>(m, source, bv_one);
+    }
+    check_fpa_port(m, m.mk_app(u.get_family_id(), OP_FPA_TO_IEEE_BV_I, one.get()));
+    check_fpa_port(m, m.mk_app(u.get_family_id(), OP_FPA_TO_REAL_I, one.get()));
+    for (unsigned value = 0; value < 8; ++value) {
+        expr_ref encoded(bv.mk_numeral(rational(value), 3), m);
+        check_fpa_port(m, u.mk_bv2rm(encoded));
+    }
+    expr_ref packed(m.mk_const("fpa_packed_bits", bv.mk_sort(32)), m);
+    expr_ref sign(bv.mk_extract(31, 31, packed), m), exp(bv.mk_extract(30, 23, packed), m);
+    expr_ref sig(bv.mk_extract(22, 0, packed), m);
+    expr_ref constructor(u.mk_fp(sign, exp, sig), m);
+    expr_ref wrapped(m.mk_app(u.get_family_id(), OP_FPA_BVWRAP, constructor.get()), m);
+    check<arena::fpa_rewriter>(m, wrapped, packed);
+    sign = bv.mk_extract(0, 0, packed);
+    constructor = u.mk_fp(sign, exp, sig);
+    wrapped = m.mk_app(u.get_family_id(), OP_FPA_BVWRAP, constructor.get());
+    check<arena::fpa_rewriter>(m, wrapped, nullptr);
+}
+
+void fpa_symbolic_rules(ast_manager& m) {
+    fpa_util u(m);
+    arith_util arith(m);
+    sort_ref s(u.mk_float_sort(8, 24), m);
+    expr_ref x(m.mk_const("fpa_port_x", s), m), y(m.mk_const("fpa_port_y", s), m);
+    expr_ref rm(u.mk_round_nearest_ties_to_even(), m), unknown(m.mk_const("fpa_port_rm", u.mk_rm_sort()), m);
+    expr_ref pzero(u.mk_pzero(s), m), nzero(u.mk_nzero(s), m), nan(u.mk_nan(s), m);
+    expr_ref positive(u.mk_pinf(s), m), negative(u.mk_ninf(s), m);
+    expr_ref real(m.mk_const("fpa_port_real", arith.mk_real()), m), integer(m.mk_const("fpa_port_int", arith.mk_int()), m);
+    expr_ref converted(u.mk_to_fp(s, unknown, real), m), lifted(arith.mk_to_real(integer), m);
+    check_fpa_port(m, u.mk_add(unknown, y, x));
+    check_fpa_port(m, u.mk_gt(x, y));
+    check_fpa_port(m, u.mk_ge(x, y));
+    for (expr* infinity : {positive.get(), negative.get()}) {
+        check_fpa_port(m, u.mk_lt(x, infinity));
+        check_fpa_port(m, u.mk_lt(infinity, x));
+    }
+    check_fpa_port(m, u.mk_is_nan(converted));
+    converted = u.mk_to_fp(s, unknown, integer);
+    check_fpa_port(m, u.mk_is_nan(converted));
+    check<arena::fpa_rewriter>(m, u.mk_is_inf(converted), nullptr);
+    converted = u.mk_to_fp(s, rm, real);
+    check<arena::fpa_rewriter>(m, u.mk_is_inf(converted), nullptr);
+    expr_ref c(m.mk_const("fpa_port_condition", m.mk_bool_sort()), m);
+    expr_ref choice(m.mk_ite(c, nan, positive), m);
+    check_fpa_port(m, u.mk_is_nan(choice));
+    check_fpa_port(m, u.mk_is_inf(choice));
+    check_fpa_port(m, u.mk_is_normal(choice));
+    scoped_mpf value(u.fm());
+    u.fm().set(value, 8, 24, 1);
+    expr_ref one(u.mk_value(value), m);
+    for (expr* zero : {pzero.get(), nzero.get()}) {
+        check_fpa_port(m, u.mk_fma(rm, zero, x, one));
+        check_fpa_port(m, u.mk_fma(rm, zero, x, y));
+        check_fpa_port(m, u.mk_fma(rm, x, zero, y));
+        check_fpa_port(m, u.mk_fma(rm, zero, one, y));
+        check_fpa_port(m, u.mk_fma(rm, zero, positive, y));
+        check_fpa_port(m, u.mk_fma(rm, zero, x, nan));
+        check<arena::fpa_rewriter>(m, u.mk_fma(unknown, zero, x, y), nullptr);
+    }
+    expr_ref_vector modes(m);
+    modes.push_back(rm);
+    modes.push_back(u.mk_round_nearest_ties_to_away());
+    modes.push_back(u.mk_round_toward_positive());
+    modes.push_back(u.mk_round_toward_negative());
+    modes.push_back(u.mk_round_toward_zero());
+    for (expr* mode : modes) {
+        converted = u.mk_to_fp(s, mode, lifted);
+        check_fpa_port(m, u.mk_is_inf(converted));
+        check_fpa_port(m, u.mk_is_normal(converted));
+    }
+    sort_ref wide(u.mk_float_sort(63, 24), m);
+    converted = u.mk_to_fp(wide, rm, lifted);
+    check<arena::fpa_rewriter>(m, u.mk_is_inf(converted), nullptr);
+    check<arena::fpa_rewriter>(m, u.mk_is_normal(converted), nullptr);
+}
+
+void fpa_integer_boundaries(ast_manager& m) {
+    fpa_util u(m);
+    arith_util arith(m);
+    expr_ref integer(m.mk_const("fpa_boundary_int", arith.mk_int()), m);
+    expr_ref lifted(arith.mk_to_real(integer), m);
+    expr_ref_vector modes(m);
+    modes.push_back(u.mk_round_nearest_ties_to_even());
+    modes.push_back(u.mk_round_nearest_ties_to_away());
+    modes.push_back(u.mk_round_toward_positive());
+    modes.push_back(u.mk_round_toward_negative());
+    modes.push_back(u.mk_round_toward_zero());
+    for (auto format : {std::pair{2u, 2u}, std::pair{2u, 5u}, std::pair{3u, 3u}, std::pair{5u, 11u}}) {
+        sort_ref s(u.mk_float_sort(format.first, format.second), m);
+        for (expr* mode : modes) {
+            mpf_rounding_mode rm;
+            ENSURE(u.is_rm_numeral(mode, rm));
+            expr_ref converted(u.mk_to_fp(s, mode, lifted), m);
+            for (auto kind : {OP_FPA_IS_INF, OP_FPA_IS_NORMAL}) {
+                expr_ref source(m.mk_app(u.get_family_id(), kind, converted.get()), m), reduced(m);
+                arena::arena_rewriter rewriter(m);
+                rewriter(source, reduced);
+                ENSURE(reduced != source);
+                for (int input : {-65536, -65521, -65520, -65519, -65505, -65504, -17, -16, -15, -14, -4, -3,
+                                  -1, 0, 1, 3, 4, 14, 15, 16, 17, 65504, 65505, 65519, 65520, 65521, 65536}) {
+                    scoped_mpf value(u.fm());
+                    rational rational_input(input);
+                    u.fm().set(value, format.first, format.second, rm, rational_input.to_mpq());
+                    bool expected = kind == OP_FPA_IS_INF ? u.fm().is_inf(value) : u.fm().is_normal(value);
+                    expr_ref numeral(arith.mk_int(input), m), instance(reduced, m);
+                    expr_safe_replace substitute(m);
+                    substitute.insert(integer, numeral);
+                    substitute(instance);
+                    th_rewriter reference(m);
+                    reference(instance);
+                    ENSURE(m.is_true(instance) == expected && m.is_false(instance) != expected);
+                }
+            }
+        }
+    }
 }
 
 void dl_rules(ast_manager& m) {
@@ -235,8 +433,11 @@ void datatype_rules(ast_manager& m) {
     check<arena::datatype_rewriter>(m, m.mk_app(is_cons.get(), a.get()), m.mk_true());
     check<arena::datatype_rewriter>(m, m.mk_app(is_nil.get(), a.get()), m.mk_false());
     check<arena::datatype_rewriter>(m, m.mk_eq(a, empty), m.mk_false());
-    expr* eqs[] = {m.mk_eq(one, two), m.mk_eq(empty, empty)};
-    check<arena::datatype_rewriter>(m, m.mk_eq(a, c), m.mk_and(eqs[0], eqs[1]));
+    check<arena::datatype_rewriter>(m, m.mk_eq(a, c), m.mk_false());
+    expr_ref x(m.mk_const("arena_list_x", ar.mk_int()), m);
+    expr_ref symbolic(m.mk_app(cons.get(), x.get(), empty.get()), m);
+    expr* eqs[] = {m.mk_eq(one, x), m.mk_eq(empty, empty)};
+    check<arena::datatype_rewriter>(m, m.mk_eq(a, symbolic), m.mk_and(eqs[0], eqs[1]));
     parameter update(head.get());
     expr* update_args[] = {a, two};
     check<arena::datatype_rewriter>(m, m.mk_app(u.get_family_id(), OP_DT_UPDATE_FIELD, 1, &update, 2, update_args), c);
@@ -244,6 +445,103 @@ void datatype_rules(ast_manager& m) {
     check<arena::datatype_rewriter>(m, m.mk_app(u.get_family_id(), OP_DT_UPDATE_FIELD, 1, &update, 2, update_args), empty);
     check<arena::datatype_rewriter>(m, m.mk_app(head.get(), empty.get()), nullptr);
     check<arena::datatype_rewriter>(m, a, nullptr);
+}
+
+void distinct_values(ast_manager& m) {
+    datatype_util dt(m);
+    arith_util ar(m);
+    seq_util seq(m);
+    array_util arrays(m);
+    finite_set_util sets(m);
+    func_decl_ref cons(m), is_cons(m), head(m), tail(m), nil(m), is_nil(m);
+    sort_ref list = dt.mk_list_datatype(ar.mk_int(), symbol("arena_distinct_list"), cons, is_cons, head, tail, nil, is_nil);
+    expr_ref one(ar.mk_int(1), m), two(ar.mk_int(2), m), x(m.mk_const("distinct_x", ar.mk_int()), m);
+    expr_ref y(m.mk_const("distinct_y", ar.mk_int()), m), empty(m.mk_const(nil), m);
+    expr_ref first(m.mk_app(cons.get(), x.get(), empty.get()), m);
+    expr_ref second(m.mk_app(cons.get(), y.get(), empty.get()), m);
+    expr_ref longer(m.mk_app(cons.get(), y.get(), second.get()), m);
+    expr_ref v1(m.mk_app(cons.get(), one.get(), empty.get()), m);
+    expr_ref v2(m.mk_app(cons.get(), two.get(), empty.get()), m);
+    expr_ref s1(seq.str.mk_string(zstring("a")), m), s2(seq.str.mk_string(zstring("b")), m);
+    expr_ref unit1(seq.str.mk_unit(v1), m), unit2(seq.str.mk_unit(v2), m);
+    expr_ref empty_seq(seq.str.mk_empty(unit1->get_sort()), m);
+    expr_ref singleton1(sets.mk_singleton(v1), m), singleton2(sets.mk_singleton(v2), m);
+    expr_ref empty_set(sets.mk_empty(singleton1->get_sort()), m);
+    sort_ref array_sort(arrays.mk_array_sort(list, ar.mk_int()), m);
+    expr_ref constant1(arrays.mk_const_array(array_sort, one), m), constant2(arrays.mk_const_array(array_sort, two), m);
+    func_decl_ref function(m.mk_func_decl(symbol("distinct_f"), ar.mk_int(), ar.mk_int()), m);
+    expr_ref f1(m.mk_app(function, one.get()), m), f2(m.mk_app(function, two.get()), m);
+    arena::rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    arena::rewrite_arena_bridge bridge(a);
+    arena::rewrite_arena::statistics stats;
+    a.set_statistics(&stats);
+    auto verify = [&](expr* lhs, expr* rhs, bool distinct) {
+        auto left = bridge.import_expr(lhs), right = bridge.import_expr(rhs);
+        stats = {};
+        ENSURE(b.distinct(left, right) == distinct && b.distinct(right, left) == distinct);
+        ENSURE(stats.import_visits == 0 && stats.export_visits == 0 && stats.materializations == 0);
+        if (distinct) {
+            expr_ref equality(m.mk_eq(lhs, rhs), m), disequality(m.mk_not(equality), m);
+            valid(m, disequality, params_ref());
+        }
+    };
+    verify(one, two, true);
+    verify(s1, s2, true);
+    verify(empty, first, true);
+    verify(first, longer, true);
+    verify(v1, v2, true);
+    verify(unit1, unit2, true);
+    verify(empty_seq, unit1, true);
+    verify(singleton1, singleton2, true);
+    verify(empty_set, singleton1, true);
+    verify(constant1, constant2, true);
+    verify(first, second, false);
+    verify(f1, f2, false);
+    verify(x, y, false);
+    verify(first, first, false);
+    verify(one, empty, false);
+    auto left = bridge.import_expr(first), right = bridge.import_expr(v2);
+    auto variable = bridge.import_expr(x), value = bridge.import_expr(one), same = bridge.import_expr(two);
+    auto mark = a.mark();
+    a.replace(variable, value, symbol("test.distinct"));
+    ENSURE(b.distinct(left, right));
+    a.rollback(mark);
+    ENSURE(!b.distinct(left, right));
+    a.replace(variable, same, symbol("test.equal"));
+    ENSURE(!b.distinct(left, right));
+    a.rollback(mark);
+    for (unsigned i = 0; i < 128; ++i) {
+        left = b.mk_app(cons, {variable, left});
+        right = b.mk_app(cons, {variable, right});
+    }
+    bool canceled = false;
+    {
+        scoped_rlimit limit(m.limit(), 1);
+        try { b.distinct(left, right); }
+        catch (rewriter_exception const&) { canceled = true; }
+    }
+    ENSURE(canceled && !b.distinct(left, right));
+    a.set_statistics(nullptr);
+
+    expr_ref base(m.mk_const("distinct_array", array_sort), m);
+    expr* store_args[] = {base, first, one};
+    expr_ref stored(arrays.mk_store(3, store_args), m);
+    expr_ref read(arrays.mk_select(stored, longer), m), fallback(arrays.mk_select(base, longer), m);
+    params_ref params;
+    params.set_bool("expand_select_store", false);
+    check<arena::array_rewriter>(m, read, fallback, params);
+    read = arrays.mk_select(stored, empty);
+    fallback = arrays.mk_select(base, empty);
+    check<arena::array_rewriter>(m, read, fallback, params);
+    read = arrays.mk_select(stored, second);
+    check<arena::array_rewriter>(m, read, nullptr, params);
+    expr* distinct_args[] = {empty, first, longer};
+    expr_ref distinct(m.mk_distinct(3, distinct_args), m);
+    check<arena::basic_rewriter>(m, distinct, m.mk_true());
+    distinct_args[2] = second;
+    distinct = m.mk_distinct(3, distinct_args);
+    check<arena::basic_rewriter>(m, distinct, nullptr);
 }
 
 void recfun_rules(ast_manager& m) {
@@ -375,6 +673,17 @@ void tst_arena_theory_plugins() {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         fpa_rules(m); dl_rules(m); pb_rules(m); ff_rules(m);
-        finite_set_rules(m); datatype_rules(m); recfun_rules(m); recfun_cache_context(m);
+        finite_set_rules(m); datatype_rules(m); distinct_values(m); recfun_rules(m); recfun_cache_context(m);
+    }
+}
+
+void tst_arena_fpa_rewriter() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        fpa_rules(m);
+        fpa_conversion_rules(m);
+        fpa_symbolic_rules(m);
+        fpa_integer_boundaries(m);
     }
 }

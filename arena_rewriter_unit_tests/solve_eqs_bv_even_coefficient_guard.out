@@ -1,0 +1,35 @@
+simplify
+(goals
+(goal
+  (= (bvmul #x02 x) #x08)
+  (p x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (bvmul #x02 x) #x08)
+  (p x)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (= (bvmul #x02 x) #x08)
+  (p x)
+  :precision precise :depth 1)
+)
+extra: arena-pipeline
+(goals
+(goal
+  (= (bvmul #x02 x) #x08)
+  (p x)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (= (bvmul #x02 x) #x08)
+  (p x)
+  :precision precise :depth 1)
+)

@@ -1,0 +1,14 @@
+simplify
+(goals
+(goal
+  (fp.lt y x)
+  (fp.leq y x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (fp.lt y x)
+  (fp.leq y x)
+  :precision precise :depth 1)
+)

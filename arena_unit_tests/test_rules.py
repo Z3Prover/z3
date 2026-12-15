@@ -342,6 +342,11 @@ class ArrayBooleanScopedAcceptance(ScopedAcceptance):
     row_numbers = {566, 567, 568, 569, 570, 571, 572, 573, 576, 577}
 
 
+class ArrayFunctionScopedAcceptance(ScopedAcceptance):
+    family = "array-function"
+    row_numbers = {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}
+
+
 class CertificationProgress(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))

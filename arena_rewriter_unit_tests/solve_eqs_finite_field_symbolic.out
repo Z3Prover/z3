@@ -1,0 +1,30 @@
+simplify
+(goals
+(goal
+  (= y (ff.mul (as ff3 (_ FiniteField 5)) x))
+  (p x)
+  (p y)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= y (ff.mul (as ff3 (_ FiniteField 5)) x))
+  (p x)
+  (p y)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (p (ff.mul (as ff2 (_ FiniteField 5)) y))
+  (p y)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (p x)
+  (p (ff.mul (as ff3 (_ FiniteField 5)) x))
+  :precision precise :depth 1)
+)

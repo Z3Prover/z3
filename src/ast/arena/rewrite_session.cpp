@@ -59,7 +59,7 @@ proof_ref rewrite_session::proof(unsigned slot) {
 }
 
 void rewrite_session::step() {
-    if (m_steps >= m_params.get_uint("arena_max_steps", 10000))
+    if (m_steps >= arena_params(m_params).max_steps())
         throw rewriter_exception(Z3_MAX_STEPS_MSG);
     ++m_steps;
 }
@@ -74,7 +74,7 @@ void rewrite_session::for_each_postorder(Visit&& visit) const {
         if (root == node_id{} || seen.contains(root)) continue;
         todo.push_back({root, 0});
         while (!todo.empty()) {
-            if (!m_builder.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!m_builder.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             auto& top = todo.back();
             if (top.next < m_arena.num_args(top.id)) {
                 auto child = m_arena.arg(top.id, top.next++);
@@ -100,7 +100,7 @@ void rewrite_session::rewrite() {
     m_rewriter.prepare_plugins();
     m_steps = 0;
     m_rewriter.normalize_query([&] { step(); }, [&](node_id n) {
-        return m_params.get_bool("arena_private_store", false) && private_store(n);
+        return arena_params(m_params).private_store() && private_store(n);
     });
     session.commit();
 }
@@ -154,7 +154,7 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
     trial session(m_arena);
     m_steps = m_trials = 0;
     struct pair { node_id x, y; func_decl* decl; };
-    unsigned max_trials = m_params.get_uint("arena_max_trials", 128);
+    unsigned max_trials = arena_params(m_params).max_trials();
     auto status = compression_status::trial_limit;
     while (m_trials < max_trials) {
         cost best_cost = measure();
@@ -164,7 +164,7 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
             auto shared = m_builder.mk_app(p.decl, {p.x, p.y});
             bool changed = false;
             for (auto n : nodes) {
-                if (!m_builder.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (!m_builder.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 n = m_arena.find(n);
                 if (m_arena.get_decl(n) != p.decl || m_arena.num_args(n) < 3) continue;
                 auto args = m_builder.args_view(n);
@@ -189,7 +189,7 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
             for (unsigned i = 0; i < args.size() && !exhausted; ++i) {
                 for (unsigned j = i + 1; j < args.size(); ++j) {
                     if (m_trials == max_trials) { exhausted = true; break; }
-                    if (!m_builder.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    if (!m_builder.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                     ++m_trials;
                     trial candidate(m_arena);
                     pair p{args[i], args[j], m_arena.get_decl(n)};

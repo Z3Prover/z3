@@ -1,0 +1,7 @@
+(declare-const x Int)
+(declare-const y Int)
+(assert (= (seq.unit x) (seq.unit y)))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

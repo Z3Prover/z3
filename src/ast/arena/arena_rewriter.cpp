@@ -4,6 +4,7 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/basic_rewriter.h"
+#include "ast/arena/cross_theory_rewriter.h"
 #include "ast/arena/arith_rewriter.h"
 #include "ast/arena/array_rewriter.h"
 #include "ast/arena/seq_rewriter.h"
@@ -35,6 +36,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "params/array_rewriter_params.hpp"
 #include "params/bool_rewriter_params.hpp"
 #include "params/bv_rewriter_params.hpp"
+#include "params/fpa_rewriter_params.hpp"
 #include "params/poly_rewriter_params.hpp"
 #include "params/rewriter_params.hpp"
 #include "params/seq_rewriter_params.hpp"
@@ -62,6 +64,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     rewrite_arena& arena;
     ast_manager& manager;
     rewrite_builder b;
+    cross_theory_rewriter cross_theory;
     rewrite_arena_bridge bridge;
     scoped_ptr_vector<rewriter_plugin> plugins;
     scoped_ptr_vector<certified_rewriter_plugin> certified_plugins;
@@ -80,12 +83,12 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     ~imp();
 
     void check_state() const {
-        if (params.get_bool("arena_check", false) && !arena.check_query_state())
+        if (arena_params(params).check() && !arena.check_query_state())
             throw std::logic_error("arena query reachability or current version mismatch");
     }
 
     imp(rewrite_arena& arena, params_ref const& params, app_rewriter::reducer reduce = {}):
-        arena(arena), manager(arena.manager()), b(arena, params), bridge(arena), params(params), query_roots(manager),
+        arena(arena), manager(arena.manager()), b(arena, params), cross_theory(b), bridge(arena), params(params), query_roots(manager),
         lookahead(b, this->params), used_dependencies(manager), app_reduce(std::move(reduce)) {
         if (app_reduce) return;
         register_plugin(alloc(basic_rewriter, b, params));
@@ -153,7 +156,8 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
             if (trace && reason) *reason = pr ? trace->given(pr) : trace->rewrite(n, result, rule);
             return BR_DONE;
         }
-        if (params.get_bool("arena_lookahead", false) && !params.get_bool("arena_query_lookahead", false) &&
+        arena_params p(params);
+        if (p.lookahead() && !p.query_lookahead() &&
             arena.get_kind(n) == AST_APP) {
             if (auto* plugin = get_plugin(arena.get_decl(n)->get_family_id())) {
                 unsigned justification = proof_trace::none;
@@ -172,6 +176,11 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
             return quantifier_rewriter(b).reduce(n, result);
         }
         if (arena.get_kind(n) != AST_APP) return BR_FAILED;
+        auto cross_status = cross_theory.reduce(n, result, params);
+        if (cross_status != BR_FAILED) {
+            rule = symbol("arena.cross-theory");
+            return cross_status;
+        }
         auto* decl = arena.get_decl(n);
         rule = decl->get_name();
         auto certified = [&](certified_rewriter_plugin* plugin, bool equality) {
@@ -233,7 +242,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         arena_der_rewriter binder(b);
         bool lambda = is_lambda(arena.get_quantifier_template(n));
         auto result = lambda ? binder.reduce_lambda(n) :
-            binder.eliminate_unused(n, params.get_bool("ignore_patterns_on_ground_qbody", true));
+            binder.eliminate_unused(n, rewriter_params(params).ignore_patterns_on_ground_qbody());
         if (trace && result != n)
             reason = trace->transitivity(reason, trace->add(lambda ? proof_trace::kind::rewrite : proof_trace::kind::eliminate, n, result));
         if (rewriter_params(params).enable_der() && arena.get_kind(result) == AST_QUANTIFIER &&
@@ -448,7 +457,7 @@ struct arena_rewriter::imp::ast_rewriter {
             };
             push({root, 0, unbounded, annotation});
             while (!todo.empty()) {
-                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 auto& f = todo.back();
                 auto request = f.request;
                 auto source = request.node;
@@ -574,7 +583,7 @@ struct arena_rewriter::imp::ast_rewriter {
                     sbuffer<node_id, 3> flat, pending;
                     for (unsigned i = args.size(); i-- > 0;) pending.push_back(args[i]);
                     while (!pending.empty()) {
-                        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                         auto child = pending.back(); pending.pop_back();
                         if (a.get_kind(child) == AST_APP && a.get_decl(child) == a.get_decl(current) &&
                             b.can_flatten(child))
@@ -619,7 +628,7 @@ struct arena_rewriter::imp::ast_rewriter {
         config.check_state();
         expr_ref input(term, config.manager);
         steps = 0;
-        if (!config.manager.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!config.manager.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         transaction scope(config.arena);
         config.prepare_plugins();
         synchronize(proofs, count, args);
@@ -762,7 +771,7 @@ void arena_rewriter::normalize_query(std::function<void()> const& step,
         if (seen.contains(root)) return;
         todo.push_back({root});
         while (!todo.empty()) {
-            if (!m().limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!m().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             auto& f = todo.back();
             if (f.next < a.num_args(f.n)) {
                 auto child = a.arg(f.n, f.next++);
@@ -829,7 +838,7 @@ void arena_rewriter::set_query_roots(unsigned count, expr* const* roots) {
         visit(roots[i]);
     }
     while (!pending.empty()) {
-        if (!m().limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!m().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto* e = pending.back(); pending.pop_back();
         if (is_app(e)) for (auto* arg : *to_app(e)) visit(arg);
         else if (is_quantifier(e)) {
@@ -846,21 +855,11 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
     poly_rewriter_params::collect_param_descrs(r);
     arith_rewriter_params::collect_param_descrs(r);
     bv_rewriter_params::collect_param_descrs(r);
+    fpa_rewriter_params::collect_param_descrs(r);
     array_rewriter_params::collect_param_descrs(r);
     seq_rewriter_params::collect_param_descrs(r);
     rewriter_params::collect_param_descrs(r);
-    r.insert("arena_hash_consing", CPK_BOOL, "reuse exact construction signatures for arena-built applications and variables", "false");
-    r.insert("arena_check", CPK_BOOL, "independently check arena query reachability and clean current versions", "false");
-    r.insert("arena_dag_aware", CPK_BOOL, "preserve shared associative children; disable for legacy flattening policy", "true");
-    r.insert("arena_lookahead", CPK_BOOL, "try bounded result-local arena BV alternatives", "false");
-    r.insert("arena_lookahead_max_candidates", CPK_UINT, "maximum alternatives per arena node", "4");
-    r.insert("arena_lookahead_max_steps", CPK_UINT, "maximum normalization visits per lookahead trial", "64");
-    r.insert("arena_lookahead_max_nodes", CPK_UINT, "maximum additional live arena nodes per trial", "256");
-    r.insert("arena_lookahead_max_depth", CPK_UINT, "maximum new-node nesting and rewrite depth per trial", "16");
-    r.insert("arena_query_lookahead", CPK_BOOL, "enable whole-query result/user chains in arena-pipeline (suppresses local lookahead)", "false");
-    r.insert("arena_query_lookahead_max_trials", CPK_UINT, "maximum whole-query candidate probes per pipeline call", "128");
-    r.insert("arena_query_lookahead_max_depth", CPK_UINT, "maximum whole-query candidate chain length (capped at 16)", "2");
-    r.insert("arena_query_lookahead_max_query_nodes", CPK_UINT, "maximum live/retained node entries in whole-query lookahead snapshots", "4096");
+    arena_params::collect_param_descrs(r);
 }
 void arena_rewriter::set_flat_and_or(bool f) { m_imp->reset_cache(); m_imp->flat_and_or = f; m_imp->update_basic(); }
 void arena_rewriter::set_order_eq(bool f) { m_imp->reset_cache(); m_imp->order_eq = f; m_imp->update_basic(); }

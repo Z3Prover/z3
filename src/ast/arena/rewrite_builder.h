@@ -10,6 +10,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/rewriter_types.h"
 #include "util/buffer.h"
 #include "util/params.h"
+#include "params/arena_params.hpp"
 #include "ast/arena/node_set.h"
 #include <initializer_list>
 #include <unordered_map>
@@ -80,8 +81,9 @@ public:
     explicit rewrite_builder(rewrite_arena& arena, params_ref const& params = params_ref()):
         a(arena), m(arena.manager()), arith(m), bv(m) { updt_params(params); }
     void updt_params(params_ref const& params) {
-        m_hash_consing = params.get_bool("arena_hash_consing", false);
-        m_dag_aware = params.get_bool("arena_dag_aware", true);
+        arena_params p(params);
+        m_hash_consing = p.hash_consing();
+        m_dag_aware = p.dag_aware();
     }
     bool can_flatten(node_id n) const {
         return !m_dag_aware || (a.query_uses(n) <= 1 && (!m_shared || !m_shared->contains(a.find(n))));
@@ -105,6 +107,8 @@ public:
     bool numeral(node_id n, rational& value) const;
     bool bv_numeral(node_id n, rational& value) const;
     bool equal(node_id x, node_id y) const;
+    // False includes symbolic pairs whose disequality is not established.
+    bool distinct(node_id x, node_id y) const;
     int compare(node_id x, node_id y) const;
     node_id mk(family_id family, decl_kind kind, argument_view args,
                unsigned num_params = 0, parameter const* params = nullptr, sort* range = nullptr);

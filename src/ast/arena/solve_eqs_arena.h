@@ -29,6 +29,7 @@ public:
     struct statistics {
         unsigned phases = 0, substitutions = 0, orientations = 0, trials = 0;
         unsigned cycle_breaks = 0, cost_rejected = 0, dropped = 0;
+        uint64_t atom_use_visits = 0;
     };
     struct pipeline_result {
         rewrite_session::compression_status sharing_completion = rewrite_session::compression_status::complete;
@@ -74,7 +75,7 @@ private:
     scoped_ptr<dependent_expr> m_true;
     statistics m_stats;
     unsigned m_steps = 0;
-    bool ground(node_id n) const;
+    bool ground(node_id n, bool binders = false) const;
     bool occurs(node_id variable, node_id term) const;
     bool is_variable(node_id n) const;
     policy get_policy(func_decl* symbol) const;

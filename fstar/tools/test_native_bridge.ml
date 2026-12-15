@@ -1417,6 +1417,45 @@ let arithmetic_modular_inverse_transport () =
     "(= (mod (* 3 x) 5) 1)", "(= (mod x 5) 7)"
   ]
 
+let arithmetic_length_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check expected (source, target) =
+    let c = context () in
+    let native = parse c (Printf.sprintf
+      "(declare-const text String)(declare-const seq (Seq Int))\
+       (declare-fun length (String) Int)(assert (= %s %s))"
+      source target) in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [A.App (_, [a; b])] ->
+      require (accepted a b = expected && accepted b a = expected)
+        ("native length-bound mismatch: " ^ source)
+    | _ -> failwith "expected native length-bound equality" in
+  List.iter (check true) [
+    "(<= (str.len text) -1)", "false";
+    "(< (str.len text) 0)", "false";
+    "(> 0 (str.len text))", "false";
+    "(>= (str.len text) 0)", "true";
+    "(<= 0 (str.len text))", "true";
+    "(> (str.len text) -1)", "true";
+    "(< -1 (str.len text))", "true";
+    "(<= (seq.len seq) -1)", "false"
+  ];
+  List.iter (check false) [
+    "(<= (str.len text) 0)", "false";
+    "(>= (str.len text) 1)", "true";
+    "(> (str.len text) 0)", "true";
+    "(< (str.len text) 1)", "false";
+    "(< (str.len text) 0)", "true";
+    "(<= (seq.len seq) 0)", "false";
+    "(<= (length text) -1)", "false"
+  ]
+
 let arithmetic_signed_remainder_transport () =
   let schema = { S.sorts = []; cases = [] } in
   let accepted a b =
@@ -4751,6 +4790,7 @@ let () =
      "arithmetic-guarded-division-transport", arithmetic_guarded_division_transport;
      "arithmetic-modular-normalization-transport", arithmetic_modular_normalization_transport;
      "arithmetic-modular-inverse-transport", arithmetic_modular_inverse_transport;
+     "arithmetic-length-transport", arithmetic_length_transport;
      "arithmetic-signed-remainder-transport", arithmetic_signed_remainder_transport;
      "arithmetic-divisibility-transport", arithmetic_divisibility_transport;
      "arithmetic-unary-identity-transport", arithmetic_unary_identity_transport;

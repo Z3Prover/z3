@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= (concat ((_ extract 4 0) x) ((_ extract 7 5) x)) y)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (concat ((_ extract 4 0) x) ((_ extract 7 5) x)) y)
+  :precision precise :depth 1)
+)

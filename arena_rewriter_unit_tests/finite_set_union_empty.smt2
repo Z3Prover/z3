@@ -1,0 +1,7 @@
+(declare-const s (FiniteSet Int))
+(declare-const t (FiniteSet Int))
+(assert (= (set.union s (as set.empty (FiniteSet Int))) t))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

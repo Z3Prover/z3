@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= (fp #b0 #x86 #b11111110000000000000000) x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (fp #b0 #x86 #b11111110000000000000000) x)
+  :precision precise :depth 1)
+)

@@ -1,0 +1,6 @@
+(declare-const x (_ FloatingPoint 8 24))
+(assert (= (fp.min (_ +zero 8 24) (_ +oo 8 24)) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

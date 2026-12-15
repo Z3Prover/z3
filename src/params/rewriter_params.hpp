@@ -16,6 +16,7 @@ Abstract:
 #include "util/gparams.h"
 
 #define REWRITER_PARAMS_LIST(UINT_, BOOL_, DOUBLE_, STRING_, SYMBOL_) \
+  BOOL_(arena_backend,                   "arena_backend",                   false,     "use the experimental arena backend for bounded ground Bool/BV calls; unsupported calls use the legacy backend") \
   UINT_(max_memory,                       "max_memory",                       UINT_MAX,  "maximum amount of memory in megabytes") \
   UINT_(max_steps,                        "max_steps",                        UINT_MAX,  "maximum number of steps") \
   BOOL_(push_ite_arith,                   "push_ite_arith",                   false,     "push if-then-else over arithmetic terms.") \

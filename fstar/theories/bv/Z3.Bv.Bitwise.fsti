@@ -10,6 +10,7 @@ module D = Z3.Ast.Scope
 module L = FStar.List.Tot
 module M = FStar.Math.Lemmas
 module Q = Z3.Bool.TruthTable
+module X = Z3.Bv.Xnor
 
 type operation =
   | Nary : Q.nary_op -> operation
@@ -41,12 +42,16 @@ let negated_tag (f:func_decl) : bool =
   f.interp = Some B.op_xnor || f.interp = Some B.op_nand || f.interp = Some B.op_nor
 
 let negate_result (expand:expansion) (f:func_decl) (args:list expr) : bool =
-  if expand = NegatedBitwise then negated_tag f && L.length args = 2 else false
+  if expand <> NegatedBitwise then false
+  else if f.interp = Some B.op_xnor then L.length args >= 2 && X.complemented (L.length args)
+  else negated_tag f && L.length args = 2
 
 let classify_expanded (expand:expansion) (f:func_decl) (args:list expr) : option (pos & operation) =
   if expand = OpaqueAtoms then classify f args
   else if f.interp = Some B.op_xnor && L.length args = 1
   then classify { f with interp = Some B.op_not } args
+  else if expand = NegatedBitwise && f.interp = Some B.op_xnor && L.length args >= 2
+  then classify { f with interp = Some B.op_xor } args
   else if negate_result expand f args then
     classify { f with interp = Some (if f.interp = Some B.op_nand then B.op_and
                                     else if f.interp = Some B.op_nor then B.op_or else B.op_xor) } args
@@ -152,9 +157,13 @@ let model (number:expr -> GTot int) : prop =
     D.scoped [] (App f args) /\ classify f args == Some (w, op) /\ k < w ==>
     bit (number (App f args)) k == calculate op (bits number k args))
   /\ (forall (f:func_decl) (args:list expr) (w:pos) (op:operation) (k:nat).
-    D.scoped [] (App f args) /\ negated_tag f /\
+    D.scoped [] (App f args) /\ negated_tag f /\ f.interp <> Some B.op_xnor /\
     classify_expanded NegatedBitwise f args == Some (w, op) /\ k < w ==>
     bit (number (App f args)) k == calculate_expanded NegatedBitwise f args op (bits number k args))
+  /\ (forall (f:func_decl) (args:list expr) (w:pos) (op:operation) (k:nat).
+    D.scoped [] (App f args) /\ f.interp == Some B.op_xnor /\
+    classify_expanded NegatedBitwise f args == Some (w, op) /\ k < w ==>
+    X.evaluate (bits number k args) == Some (bit (number (App f args)) k))
 
 val lemma_classified (number:expr -> GTot int) (expand:expansion)
                      (f:func_decl) (args:list expr) (w:pos) (op:operation) (k:nat)

@@ -1,0 +1,24 @@
+simplify
+(goals
+(goal
+  (forall ((x Int)) (! (p (f x)) :pattern ((f (+ x 0)))))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (forall ((x Int)) (! (p (f x)) :pattern ((f (+ x 0)))))
+  :precision precise :depth 1)
+)
+extra: rewrite_patterns disabled, simplify
+(goals
+(goal
+  (forall ((x Int)) (! (p (f x)) :pattern ((f (+ x 0)))))
+  :precision precise :depth 1)
+)
+extra: rewrite_patterns disabled, arena-simplify
+(goals
+(goal
+  (forall ((x Int)) (! (p (f x)) :pattern ((f (+ x 0)))))
+  :precision precise :depth 1)
+)

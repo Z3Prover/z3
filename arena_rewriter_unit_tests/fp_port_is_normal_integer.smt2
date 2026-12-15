@@ -1,0 +1,6 @@
+(declare-const x Int)
+(assert (fp.isNormal ((_ to_fp 3 3) RNE (to_real x))))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

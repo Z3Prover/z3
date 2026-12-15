@@ -10,21 +10,36 @@ module D = Z3.Ast.Scope
 module L = FStar.List.Tot
 module M = FStar.Math.Lemmas
 module Q = Z3.Bool.TruthTable
+module X = Z3.Bv.Xnor
+
+let rec lemma_bits_length (number:expr -> GTot int) (k:nat) (args:list expr)
+  : Lemma (L.length (bits number k args) == L.length args) (decreases args) =
+  match args with
+  | [] -> ()
+  | _ :: rest -> lemma_bits_length number k rest
+
+let rec lemma_xor (xs:list bool)
+  : Lemma (calculate_nary Q.Xor xs == X.xor xs) (decreases xs) =
+  match xs with
+  | [] -> ()
+  | _ :: rest -> lemma_xor rest
 
 let lemma_classified (number:expr -> GTot int) (expand:expansion)
                      (f:func_decl) (args:list expr) (w:pos) (op:operation) (k:nat)
   : Lemma (requires model number /\ D.scoped [] (App f args) /\
                     classify_expanded expand f args == Some (w, op) /\ k < w)
           (ensures bit (number (App f args)) k == calculate_expanded expand f args op (bits number k args)) =
-  if expand = UnaryXnor && f.interp = Some B.op_xnor then (
-    assert (L.length args == 1);
+  if expand <> OpaqueAtoms && f.interp = Some B.op_xnor then (
     assert (classify_expanded NegatedBitwise f args == Some (w, op));
-    assert (negated_tag f);
-    assert (bit (number (App f args)) k == calculate_expanded NegatedBitwise f args op (bits number k args));
-    assert (calculate_expanded NegatedBitwise f args op (bits number k args) == calculate op (bits number k args));
-    assert (calculate_expanded expand f args op (bits number k args) == calculate op (bits number k args));
-    assert (bit (number (App f args)) k == calculate_expanded expand f args op (bits number k args))
-      by (FStar.Tactics.V2.smt_sync' 0 0))
+    assert (Cons? args);
+    lemma_bits_length number k args;
+    lemma_xor (bits number k args);
+    X.lemma_evaluate (bits number k args);
+    assert (X.evaluate (bits number k args) == Some (bit (number (App f args)) k));
+    match args with
+    | [] -> ()
+    | [_] -> assert (op == Complement)
+    | _ -> assert (op == Nary Q.Xor))
   else if expand = NegatedBitwise && negated_tag f then ()
   else assert (classify f args == Some (w, op))
 

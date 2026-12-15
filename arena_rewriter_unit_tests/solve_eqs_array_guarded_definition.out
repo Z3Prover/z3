@@ -1,0 +1,39 @@
+simplify
+(goals
+(goal
+  (forall ((i Int)) (or (<= i 0) (= (select a i) (+ 1 i))))
+  (not (<= (select a k) 0))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (forall ((i Int)) (or (not (>= i 1)) (= (+ (select a i) (* (- 1) i)) 1)))
+  (>= (select a k) 1)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (forall ((i Int))
+    (or (<= i 0) (= (ite (<= i 0) (select array-def!0 i) (+ 1 i)) (+ 1 i))))
+  (not (<= (ite (<= k 0) (select array-def!0 k) (+ 1 k)) 0))
+  :precision precise :depth 1)
+)
+extra: arena-pipeline
+(goals
+(goal
+  (forall ((i Int)) (=> (> i 0) (= (select a i) (+ i 1))))
+  (> (select a k) 0)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (forall ((i Int))
+    (let ((a!1 (= (+ (ite (>= i 1) (+ i 1) (select array-def!1 i)) (* (- 1) i))
+                  1)))
+      (or (not (>= i 1)) a!1)))
+  (>= (ite (>= k 1) (+ k 1) (select array-def!1 k)) 1)
+  :precision precise :depth 1)
+)

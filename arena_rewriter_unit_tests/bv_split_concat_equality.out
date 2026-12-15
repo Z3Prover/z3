@@ -1,0 +1,26 @@
+simplify
+(goals
+(goal
+  (= (concat x y) z)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (concat x y) z)
+  :precision precise :depth 1)
+)
+extra: split_concat_eq enabled, simplify
+(goals
+(goal
+  (= y ((_ extract 7 0) z))
+  (= x ((_ extract 15 8) z))
+  :precision precise :depth 1)
+)
+extra: split_concat_eq enabled, arena-simplify
+(goals
+(goal
+  (= x ((_ extract 15 8) z))
+  (= y ((_ extract 7 0) z))
+  :precision precise :depth 1)
+)

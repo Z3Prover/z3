@@ -1,0 +1,32 @@
+simplify
+(goals
+(goal
+  (= (* x y) 1.0)
+  (p x)
+  (p y)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (* x y) 1.0)
+  (p x)
+  (p y)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (= (* x y) 1.0)
+  (p x)
+  (p y)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (= (* x y) 1.0)
+  (p x)
+  (p y)
+  :precision precise :depth 1)
+)

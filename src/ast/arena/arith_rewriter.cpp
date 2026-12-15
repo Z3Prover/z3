@@ -2,10 +2,52 @@
 Copyright (c) 2026 Microsoft Corporation
 
 --*/
+#include "params/poly_rewriter_params.hpp"
 #include "ast/arena/arith_rewriter.h"
+#include "math/polynomial/algebraic_numbers.h"
+#include "params/arith_rewriter_params.hpp"
 #include <algorithm>
 
 namespace arena {
+
+bool arith_rewriter::algebraic(node_id n, node_id& result) {
+    arith_rewriter_params p(*m_params);
+    if (!p.algebraic_number_evaluator()) return false;
+    auto kind = b.a.get_decl(n)->get_decl_kind();
+    if (kind != OP_ADD && kind != OP_MUL && kind != OP_SUB && kind != OP_UMINUS && kind != OP_DIV)
+        return false;
+    auto args = b.args_view(n);
+    bool irrational = false;
+    for (auto arg : args) irrational |= b.is_arith(arg, OP_IRRATIONAL_ALGEBRAIC_NUM);
+    if (!irrational) return false;
+    auto& am = b.arith.am();
+    scoped_anum value(am), accumulator(am);
+    for (unsigned i = 0; i < args.size(); ++i) {
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto arg = args[i];
+        rational r;
+        if (b.numeral(arg, r)) am.set(value, r.to_mpq());
+        else if (b.is_arith(arg, OP_IRRATIONAL_ALGEBRAIC_NUM)) {
+            expr_ref literal(b.m.mk_const(b.a.get_decl(arg)), b.m);
+            auto const& number = b.arith.to_irrational_algebraic_numeral(literal);
+            if (am.degree(number) > p.max_degree()) return false;
+            am.set(value, number);
+        }
+        else return false;
+        if (!i) am.set(accumulator, value);
+        else if (kind == OP_ADD) am.add(accumulator, value, accumulator);
+        else if (kind == OP_MUL) am.mul(accumulator, value, accumulator);
+        else if (kind == OP_SUB) am.sub(accumulator, value, accumulator);
+        else {
+            if (am.is_zero(value)) return false;
+            am.div(accumulator, value, accumulator);
+        }
+    }
+    if (kind == OP_UMINUS) am.neg(accumulator);
+    app_ref literal(b.arith.mk_numeral(am, accumulator, false), b.m);
+    result = b.mk_app(literal->get_decl(), {});
+    return true;
+}
 
 void arith_rewriter::collect(node_id n, rational const& coefficient, vector<monomial>& terms) {
     struct item { node_id n; rational coefficient; };
@@ -86,7 +128,7 @@ node_id arith_rewriter::render(vector<monomial> const& terms, sort* s) {
     }
     if (args.empty()) return b.number(rational(0), s);
     if (args.size() == 1) return args[0];
-    if (m_params->get_bool("sort_sums", false))
+    if (arith_rewriter_params(*m_params).sort_sums())
         std::sort(args.begin(), args.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
     return b.mk_arith(OP_ADD, args);
 }
@@ -95,7 +137,7 @@ node_id arith_rewriter::sum(argument_view args, sort* s) {
     vector<monomial> terms;
     for (auto n : args)
         collect(n, rational(1), terms);
-    if (m_params->get_bool("hoist_mul", false) && !m_params->get_bool("som", false) && terms.size() > 1) {
+    if (poly_rewriter_params(*m_params).hoist_mul() && !poly_rewriter_params(*m_params).som() && terms.size() > 1) {
         vector<node_id> common = terms[0].factors;
         for (unsigned i = 1; i < terms.size(); ++i) {
             vector<node_id> next;
@@ -130,13 +172,13 @@ node_id arith_rewriter::sum(argument_view args, sort* s) {
         for (unsigned i = 0; i < terms.size(); ++i) {
             if (terms[i].coefficient.is_zero()) continue;
             for (unsigned j = i + 1; j < terms.size(); ++j) {
-                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 if (terms[j].coefficient.is_zero()) continue;
                 vector<node_id> shared;
                 auto remaining = terms[j].factors;
                 for (auto factor : terms[i].factors) {
                     for (unsigned k = 0; k < remaining.size(); ++k) {
-                        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                         if (!b.equal(factor, remaining[k])) continue;
                         shared.push_back(factor);
                         remaining.erase(remaining.begin() + k);
@@ -166,10 +208,10 @@ node_id arith_rewriter::sum(argument_view args, sort* s) {
 }
 
 node_id arith_rewriter::product(argument_view args, sort* s, bool expand) {
-    if (expand && m_params->get_bool("som", false)) {
+    if (expand && poly_rewriter_params(*m_params).som()) {
         bool distributed = false, allowed = true;
         uint64_t combinations = 1;
-        uint64_t limit = uint64_t(std::max(1u, args.size())) * m_params->get_uint("som_blowup", 10);
+        uint64_t limit = uint64_t(std::max(1u, args.size())) * poly_rewriter_params(*m_params).som_blowup();
         for (auto n : args) {
             unsigned choices = b.is_arith(n, OP_ADD) ? b.a.num_args(n) : 1;
             distributed |= choices > 1;
@@ -182,7 +224,7 @@ node_id arith_rewriter::product(argument_view args, sort* s, bool expand) {
             factors.resize(args.size());
             sbuffer<unsigned, 3> positions(args.size(), 0);
             for (uint64_t i = 0; i < combinations; ++i) {
-                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 for (unsigned j = 0; j < args.size(); ++j)
                     factors[j] = b.is_arith(args[j], OP_ADD) ? b.a.arg(args[j], positions[j]) : args[j];
                 monomials.push_back(product(factors, s, false));
@@ -220,8 +262,8 @@ node_id arith_rewriter::product(argument_view args, sort* s, bool expand) {
         for (auto child : b.args_view(term.factors[0])) collect(child, term.coefficient, terms);
         return render(terms, s);
     }
-    if (m_params->get_bool("mul_to_power", false) && !m_params->get_bool("expand_power", false) &&
-        !m_params->get_bool("som", false)) {
+    if (arith_rewriter_params(*m_params).mul_to_power() && !arith_rewriter_params(*m_params).expand_power() &&
+        !poly_rewriter_params(*m_params).som()) {
         struct power { node_id base; rational exponent; };
         buffer<power, true, 3> powers;
         for (auto factor : term.factors) {
@@ -260,7 +302,7 @@ bool arith_rewriter::integral(node_id n) const {
     todo.push_back(n);
     while (!todo.empty()) {
         auto current = todo.back(); todo.pop_back();
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         if (b.arith.is_int(b.a.get_sort(current)) || (b.is_arith(current, OP_TO_REAL) &&
             b.arith.is_int(b.a.get_sort(b.a.arg(current, 0))))) continue;
         rational value;
@@ -440,7 +482,7 @@ br_status arith_rewriter::comparison(decl_kind kind, node_id lhs, node_id rhs, n
         else if (kind == OP_GE) bound = ceil(bound);
         else if (kind == OP_LT) { kind = OP_LE; bound = ceil(bound) - rational(1); }
         else if (kind == OP_GT) { kind = OP_GE; bound = floor(bound) + rational(1); }
-        if (m_params->get_bool("gcd_rounding", false)) {
+        if (arith_rewriter_params(*m_params).gcd_rounding()) {
             rational divisor(0);
             for (auto const& term : nonconstant) divisor = gcd(divisor, abs(term.coefficient));
             if (divisor > rational(1)) {
@@ -509,7 +551,7 @@ br_status arith_rewriter::comparison(decl_kind kind, node_id lhs, node_id rhs, n
         result = zeroes.size() == 1 ? zeroes[0] : b.mk_basic(OP_AND, zeroes);
         return BR_REWRITE_FULL;
     }
-    if (b.arith.is_real(s) && m_params->get_bool("elim_to_real", false)) {
+    if (b.arith.is_real(s) && arith_rewriter_params(*m_params).elim_to_real()) {
         bool integer = true;
         for (auto const& term : nonconstant) {
             integer &= term.coefficient.is_int();
@@ -526,7 +568,7 @@ br_status arith_rewriter::comparison(decl_kind kind, node_id lhs, node_id rhs, n
                 for (auto& factor : term.factors) factor = b.mk_arith(OP_TO_INT, {factor});
         }
     }
-    if (m_params->get_bool("arith_lhs", false) || (kind != equality_kind && m_params->get_bool("arith_ineq_lhs", false))) {
+    if (arith_rewriter_params(*m_params).arith_lhs() || (kind != equality_kind && arith_rewriter_params(*m_params).arith_ineq_lhs())) {
         monomial const* leading = &nonconstant[0];
         for (auto const& term : nonconstant)
             if (std::lexicographical_compare(term.factors.begin(), term.factors.end(),
@@ -543,7 +585,7 @@ br_status arith_rewriter::comparison(decl_kind kind, node_id lhs, node_id rhs, n
     }
     auto left = render(nonconstant, s);
     auto right = b.number(bound, s);
-    if (kind == equality_kind && m_params->get_bool("eq2ineq", false)) {
+    if (kind == equality_kind && arith_rewriter_params(*m_params).eq2ineq()) {
         auto le = b.mk_arith(OP_LE, {left, right});
         auto ge = b.mk_arith(OP_GE, {left, right});
         result = b.mk_basic(OP_AND, {le, ge});
@@ -676,7 +718,7 @@ br_status arith_rewriter::division(decl_kind kind, node_id lhs, node_id rhs, nod
             return BR_REWRITE_FULL;
         }
     }
-    if (kind == OP_REM && (ny || m_params->get_bool("elim_rem", false))) {
+    if (kind == OP_REM && (ny || arith_rewriter_params(*m_params).elim_rem())) {
         auto remainder = b.mk_arith(OP_MOD, {lhs, rhs});
         auto negative = b.mk_arith(OP_UMINUS, {remainder});
         if (ny) result = y.is_neg() ? negative : remainder;
@@ -703,7 +745,7 @@ br_status arith_rewriter::power(node_id base, node_id exponent, node_id& result)
     bool nx = b.numeral(base, x), ny = b.numeral(exponent, y);
     sort* s = b.a.get_sort(base);
     bool integer = b.arith.is_int(s);
-    unsigned limit = m_params->get_uint("max_degree", 64);
+    unsigned limit = arith_rewriter_params(*m_params).max_degree();
     if (integer) {
         if (ny && y.is_neg()) {
             auto zero = b.number(rational(0), s);
@@ -778,10 +820,10 @@ br_status arith_rewriter::power(node_id base, node_id exponent, node_id& result)
         result = b.mk_basic(OP_ITE, {condition, zero, reciprocal});
         return BR_REWRITE_FULL;
     }
-    bool expand = m_params->get_bool("expand_power", false) ||
-        (m_params->get_bool("som", false) && (integer || (b.a.get_kind(base) == AST_APP &&
+    bool expand = arith_rewriter_params(*m_params).expand_power() ||
+        (poly_rewriter_params(*m_params).som() && (integer || (b.a.get_kind(base) == AST_APP &&
             b.a.get_decl(base)->get_family_id() == b.arith.get_family_id()))) ||
-        (integer && !m_params->get_bool("mul_to_power", false) && ny && y <= rational(10));
+        (integer && !arith_rewriter_params(*m_params).mul_to_power() && ny && y <= rational(10));
     if (ny && y.is_unsigned() && y.get_unsigned() <= limit && expand) {
         vector<node_id> factors(y.get_unsigned(), base);
         result = product(factors, s);
@@ -821,7 +863,7 @@ br_status arith_rewriter::transcendental(decl_kind kind, node_id arg, node_id& r
     }
     if ((kind == OP_TAN && b.is_arith(arg, OP_ATAN)) || (kind == OP_SINH && b.is_arith(arg, OP_ASINH)) ||
         (kind == OP_LOG && b.is_arith(arg, OP_EXP))) { result = b.a.arg(arg, 0); return BR_DONE; }
-    if (kind == OP_TAN && m_params->get_bool("expand_tan", false)) {
+    if (kind == OP_TAN && arith_rewriter_params(*m_params).expand_tan()) {
         auto sine = b.mk_arith(OP_SIN, {arg});
         auto cosine = b.mk_arith(OP_COS, {arg});
         result = b.mk_arith(OP_DIV, {sine, cosine});
@@ -848,6 +890,7 @@ br_status arith_rewriter::transcendental(decl_kind kind, node_id arg, node_id& r
 
 br_status arith_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.arith.get_family_id()) return BR_FAILED;
+    if (algebraic(n, result)) return BR_DONE;
     auto args = b.args_view(n);
     auto kind = b.a.get_decl(n)->get_decl_kind();
     sort* s = b.a.get_sort(n);
@@ -882,7 +925,7 @@ br_status arith_rewriter::reduce(node_id n, node_id& result) {
     case OP_TO_REAL:
         if (b.numeral(args[0], value)) result = b.number(value, s);
         else if (b.arith.is_real(b.a.get_sort(args[0]))) result = args[0];
-        else if (m_params->get_bool("push_to_real", true) && (b.is_arith(args[0], OP_ADD) || b.is_arith(args[0], OP_MUL))) {
+        else if (arith_rewriter_params(*m_params).push_to_real() && (b.is_arith(args[0], OP_ADD) || b.is_arith(args[0], OP_MUL))) {
             vector<node_id> coerced;
             for (auto child : b.args_view(args[0])) coerced.push_back(b.mk_arith(OP_TO_REAL, {child}));
             result = b.mk_arith(b.a.get_decl(args[0])->get_decl_kind(), coerced);

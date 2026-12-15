@@ -289,7 +289,21 @@ let lemma_equality_simple_lowering (p:equality_packet)
           (ensures E.reduce (equality_source p) ==
                    Some (equality_target p (classify_equality p))) =
   lemma_equality_classification p;
-  lemma_equality_valid_suffix p 0ul
+  lemma_equality_valid_suffix p 0ul;
+  assert (equality_valid_node p p.source);
+  assert (equality_valid_node p p.target);
+  let r = classify_equality p in
+  if r.kind = 1ul then ()
+  else (
+    let a = equality_get p p.source in
+    assert (equality_valid_node p a.left);
+    let body_id = (equality_get p a.left).left in
+    assert (equality_valid_node p body_id);
+    if r.kind = 4ul then ()
+    else if r.kind = 5ul then ()
+    else (
+      assert (equality_valid_node p (equality_get p body_id).left);
+      if r.kind = 9ul then () else ()))
 
 #push-options "--fuel 0 --ifuel 0"
 let lemma_equality_lowering (p:equality_packet)

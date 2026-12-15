@@ -1,0 +1,7 @@
+(declare-const a (Array Int Int))
+(declare-const x Int)
+(assert (= (select (store a 1 x) 2) (select a 2)))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

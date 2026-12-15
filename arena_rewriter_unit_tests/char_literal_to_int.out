@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= 65 x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= x 65)
+  :precision precise :depth 1)
+)

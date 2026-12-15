@@ -64,7 +64,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 16000 && I.v index < 16203) {
+  if (I.v index >= 18000 && I.v index < 18212) {
+    ArenaArrayFunctionTests.run index
+  } else if (I.v index >= 16000 && I.v index < 16203) {
     ArenaArrayBooleanTests.run index
   } else if (I.v index >= 15000 && I.v index < 15203) {
     Datatypes.run index
@@ -1647,6 +1649,9 @@ fn run (index:I.t)
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 9440 && I.v index < 9472) {
         let a, b = A.modular_inverse_pair (I.v index - 9440);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 17000 && I.v index < 17032) {
+        let a, b = A.length_pair (I.v index - 17000);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
