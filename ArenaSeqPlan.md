@@ -889,6 +889,17 @@ separates ten owned ACCEPTs from ten inherited character gains, and visibly
 records the two producer schemas. Publication remains arena4-only; its assets
 are not a claim of deployment by the arena-pinned Pages workflow.
 
+Seq-23 is published as `e36f3678a`. Its required pull of arena `0b8debde1`
+adds bounded typed Basic producer implementation coverage, not owned sequence
+gains or another producer schema. Six native suites and 134 public-tactic
+snapshots pass. Three native artifacts (r0025/r0221/r0487) changed, so a fresh
+complete 402-source / 60-fixture / 2,750-control strict campaign replaces the
+attempted retained replay. It preserves 855 total and 231/418 Strings ACCEPTs,
+with zero pending leaves on the three changed proofs and no parent regression.
+All 194 parent histories and exact generated kernels are preserved; the new
+195-frame integration history records the actual 15:29:23 UTC replay.
+The integration-only merge remains local until the next qualifying milestone.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |

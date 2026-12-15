@@ -24,6 +24,7 @@ public:
     br_status reduce(node_id n, node_id& result, symbol& rule) override;
     void updt_params(params_ref const& params) override {
         certified_rewriter_plugin::updt_params(params);
+        certified_rewriter_plugin::updt_params(params);
         m_native.updt_params(params);
     }
 };
