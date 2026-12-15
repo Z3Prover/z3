@@ -40,6 +40,9 @@ TESTS += [PB.with_name("Z3.Arena.Pb.RewriterTests.fst")]
 FLOATING_POINT = MODULE.parent / "fp" / "Z3.Arena.FloatingPoint.Rewriter.fst"
 PRODUCERS += [FLOATING_POINT]
 TESTS += [FLOATING_POINT.with_name("Z3.Arena.FloatingPoint.RewriterTests.fst")]
+FLOATING_POINT_ARITHMETIC = FLOATING_POINT.with_name("Z3.Arena.FloatingPoint.Arithmetic.fst")
+PRODUCERS += [FLOATING_POINT_ARITHMETIC]
+TESTS += [FLOATING_POINT_ARITHMETIC.with_name("Z3.Arena.FloatingPoint.ArithmeticTests.fst")]
 PROOFS = [MODULE.parent / "bv" / f"Z3.Arena.Bv.{name}.fst" for name in (
     "Semantics", "CertificateModel", "CoreCertificates", "StructuralCertificates",
     "OperatorCertificates", "Certificates")]
@@ -112,7 +115,9 @@ def build(args):
                 FINITE_FIELD if scope == "FiniteField" else DATATYPE if scope == "Datatype"
                 else ARRAY if scope == "Array" else FINITE_SET)
     producers = [selected] if incremental else PRODUCERS
-    tests = [producers[0].with_name(producers[0].stem + "Tests.fst")] if incremental else TESTS
+    if scope == "FloatingPoint":
+        producers.append(FLOATING_POINT_ARITHMETIC)
+    tests = [producer.with_name(producer.stem + "Tests.fst") for producer in producers] if incremental else TESTS
     modules = (*(() if scope in ("Array", "Datatype", "FiniteField", "Pb", "FloatingPoint") else (MODULE,)),
                *(() if incremental else PROOFS),
                *(FINITE_SET_PROOFS if scope == "FiniteSet" else ()), *producers, *tests)
@@ -167,7 +172,7 @@ def build(args):
     for module in extracted:
         entries = (["Z3.Arena.Protocol.classify", "Z3.Arena.Protocol.check", "Z3.Arena.Protocol.failed"]
                    if module == MODULE else
-                   [f"{module.stem}.{'transport' if module == FINITE_SET else 'check' if module in (FINITE_FIELD, PB) else 'classify' if module in (ARRAY, DATATYPE, FLOATING_POINT) else 'reduce'}"])
+                   [f"{module.stem}.{'transport' if module == FINITE_SET else 'check' if module in (FINITE_FIELD, PB) else 'classify' if module in (ARRAY, DATATYPE, FLOATING_POINT, FLOATING_POINT_ARITHMETIC) else 'reduce'}"])
         if module == FINITE_SET:
             entries.append(f"{module.stem}.classify_extension")
             entries.append(f"{module.stem}.classify_equality")
@@ -191,7 +196,7 @@ def build(args):
     for module in extracted:
         header = (generated / output_name(module, "h")).read_text(encoding="utf-8")
         layout = dict(re.findall(r"struct (Z3_Arena_Protocol_\w+_s) (\{.*?\};)", header, re.S))
-        if module in (ARRAY, DATATYPE, FINITE_FIELD, PB, FLOATING_POINT):
+        if module in (ARRAY, DATATYPE, FINITE_FIELD, PB, FLOATING_POINT, FLOATING_POINT_ARITHMETIC):
             if layout:
                 raise RuntimeError("Private checker shadows the shared protocol ABI")
             continue

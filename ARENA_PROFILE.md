@@ -5,6 +5,72 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 FP-2 special-arithmetic producers: 2026-12-15
+
+Baseline is local merge `6f733a2ee`. Ten new partial producer entries cover
+**1000-1007, 1019 and 1022**: eight special-value arithmetic operators,
+symbolic subtraction and NaN FMA propagation. The archived binary declines all
+ten exact certified fixtures; the new binary passes all ten. The independent
+fixed-word arithmetic module leaves FP-1's C/header ABI and all other producer
+inputs intact. Finite rounding remains unconstrained. Unsupported signatures
+retain rollback/fallback; the shared arithmetic/BV/sequence rewrite engines
+and their reported coverage are not changed.
+
+| Phase | Wall seconds | Evidence and scope |
+|---|---:|---|
+| Old direct-producer baseline | 1.395 | Ten genuine certified declines, not missing public rewrite tests |
+| Generation and verification | 42.051 | Complete eight-source implementation/test closure plus two Custard entries |
+| Producer verifier subprocess | 17.53 | Four workers, warm private Linux dependencies; included above |
+| Byte-identical regeneration check | 16.592 | Complete closure lookup 1.35s, both real generated kernels |
+| Initial native build | 33.173 | Four workers; overlaps regeneration check |
+| Initial native suite selection | 17.945 | Four pass, one fails because ordinary FMA declines a valid NaN candidate |
+| Candidate-fix incremental build | 15.472 | Adapter/test objects and link only; proof sources unchanged |
+| Final five native cone suites | 18.007 | All pass; 50 producer/public pairs, 20 refusals, cancellation and 17 packet controls |
+| New exact direct producers | 1.101 | All ten pass the real generated kernel |
+| Retained native-fixture extraction | 1.307 | 22 artifact sets byte-identical with their original engines |
+| Two changed public DAG replay | 123.131 | Rows 1022/1027 ACCEPT0, 124 controls; complete 365-source stamp reused |
+| Scoped fixture verification | 23.724 | Included above; only the affected three-module fixture closure |
+| Cherry extraction | 12.810 | Included in changed-public replay |
+| GCC 15 compilation | 33.744 | Included in changed-public replay; existing `-O1`/tail-call/debug settings |
+| Generator regression tests | 2.516 | 24 pass; two affected tests also pass against new metadata in 0.105s |
+
+```text
+Wall time (bars ~4 seconds; nested/overlapping rows are not additive)
+producer generation   ###########                       42.1
+  verification        ####                              17.5  included above
+warm generation check ####                              16.6  overlaps native build
+native build          ########                          33.2
+native retry          ####                              15.5
+native cone           #####                             18.0
+changed public replay ###############################  123.1
+  fixture checking    ######                            23.7  included above
+  Cherry extraction   ###                               12.8  included above
+  C compilation       ########                          33.7  included above
+```
+
+The split special-code bridges, primitive-value functions, operand links and
+zero-fuel final composition pass on the first proof attempt at unchanged fuel,
+ifuel and rlimit. Separate producer syntax avoids importing the full AST/replay
+checker or retriggering inherited 67s/56s shared obligations. First-gate
+per-declaration output was not separately archived before the warm check
+replaced the generator log; only the measured complete-gate timings above
+are claimed. Preserve complete verification logs before later invocations.
+
+The initial native failure was real: the ordinary reducer does not propose
+general NaN FMA reductions. The certified adapter now proposes an existing NaN
+operand, still requiring the authenticated generated kernel's approval. No
+ordinary FP reducer or proof input changes are needed for that fix.
+
+An explicit `engine=arena` extraction passes all 22 public fixtures. Their
+original fixtures selected `legacy` for 1022/1027; forcing arena changes proof
+artifacts for those two only. Replay those actual DAGs, rather than assuming
+matching results mean matching proofs. The other twenty match prior checked
+artifacts exactly. All 1,145 mixed case dictionaries, eight scoped receipts,
+774 historical ACCEPTs and existing external/Lean cells remain untouched:
+this is a ten-producer milestone, not ten additional ACCEPTs or a whole-matrix
+rerun. The 125-file producer receipt preserves every original nongenerator
+file hash and its exact verified retention parent.
+
 ## Arena1 post-FP-arithmetic retained integration: 2026-12-15 (86627ea88)
 
 FP arithmetic acceptance is published as `fcebba4f2`: bench publisher

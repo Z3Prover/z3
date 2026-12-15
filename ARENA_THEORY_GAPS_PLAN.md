@@ -38,6 +38,20 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
 ## Retained arena1 milestone context
 
+FP-2 producer work on `6f733a2ee` validates ten new restricted producer entries
+at **1000-1007, 1019 and 1022**, separately from their existing ACCEPTs.
+All ten exact fixtures decline the archived baseline and pass the new kernel.
+The complete eight-source producer closure, genuine byte-identical generation,
+125-file provenance gate, five native suites and 24 generator tests pass.
+Explicit arena extraction passes all 22 retained FP fixtures; only two
+historically legacy-selected DAGs change, and both replay ACCEPT0 with all
+124 controls using the unchanged complete 365-source production stamp.
+Primitive finite rounding stays unconstrained and unsupported signatures
+retain fallback. Preserve every original measured case, scoped receipt and
+external/Lean cell; add only ten partial producer marks and one producer frame.
+Push only `arena1`, verify bench/CoZ3/Pages/assets, then pull `arena` locally
+before switching the next scheduled track back to **acceptance**.
+
 FP arithmetic acceptance is published as `fcebba4f2`, verified through bench
 **49512475942**, exact-head Pages **49512538134**, CoZ3
 `e52e3361d17716718cbb1628288426063064a053` and all three committed/live
