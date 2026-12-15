@@ -504,7 +504,7 @@ def register():
         CASES[row]['engine'] = 'legacy'
     # These representative instances must use the generated producer, not
     # silently succeed through the native fallback of a broader matrix row.
-    for row in (584, 588, 597, 607, 608, 614, 615, 638, 639, 640, 641, 650,
+    for row in (584, 588, 594, 595, 597, 607, 608, 614, 615, 638, 639, 640, 641, 650,
                 663, 664, 667, 684, 685, 686,
                 827, 828, 851, 852, 853, 854, 855, 856, 858, 868, 869, 870, 871,
                 874, 875, 877, 879, 880, 881, 882, 883, 884, 885, 886, 887,

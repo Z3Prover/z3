@@ -7,6 +7,7 @@ module S = Z3.Arena.Seq.Rewriter
 module A = Z3.Arena.Seq.AccessPrefix
 module X = Z3.Arena.Seq.Lex
 module N = Z3.Arena.Seq.ClippedLength
+module M = Z3.Arena.Seq.MapLength
 module I = FStar.Int32
 
 let leaf : node = {
@@ -440,3 +441,39 @@ let controls_clipped_length () : GTot bool =
 
 let lemma_clipped_length () : Lemma True =
   assert_norm (controls_clipped_length ())
+
+let map_length (indexed:bool) : request =
+  let p = unary 91ul in
+  { p with
+    source = { p.source with sort_tag = 1ul; width = 0ul };
+    left = { p.left with sort_tag = 5ul; op = (if indexed then 118ul else 117ul);
+                         arity = (if indexed then 3ul else 2ul);
+                         arg0 = 4ul; arg1 = 5ul; arg2 = 6ul };
+    factor = { leaf with id = 4ul; sort_tag = 4ul };
+    atom = { leaf with id = 5ul; sort_tag = (if indexed then 1ul else 5ul);
+                       width = (if indexed then 0ul else 21ul) };
+    bound = { leaf with id = 6ul; sort_tag = 5ul; width = 21ul } }
+
+let controls_map_length () : GTot bool =
+  let p = map_length false in
+  let q = map_length true in
+  (S.reduce p).kind = 313ul && (S.reduce p).operand = p.atom.id &&
+  (S.reduce q).kind = 313ul && (S.reduce q).operand = q.bound.id &&
+  not (M.checked p { (S.reduce p) with operand = 9ul }) &&
+  not (M.checked q { (S.reduce q) with operand = q.atom.id }) &&
+  (S.reduce { p with source = { p.source with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with sort_tag = 0ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arity = 3ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with sort_tag = 1ul } }).kind = 0ul &&
+  (S.reduce { p with atom = { p.atom with sort_tag = 1ul } }).kind = 0ul &&
+  (S.reduce { p with atom = { p.atom with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { q with left = { q.left with arg2 = 9ul } }).kind = 0ul &&
+  (S.reduce { q with atom = { q.atom with width = 1ul } }).kind = 0ul &&
+  (S.reduce { q with atom = { q.atom with sort_tag = 2ul } }).kind = 0ul &&
+  (S.reduce { q with bound = { q.bound with sort_tag = 6ul } }).kind = 0ul
+
+let lemma_map_length () : Lemma True =
+  assert_norm (controls_map_length ())

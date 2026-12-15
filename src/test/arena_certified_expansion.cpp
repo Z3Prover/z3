@@ -8,6 +8,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_bv_rewriter.h"
 #include "ast/arena/certified_seq_rewriter.h"
 #include "ast/seq_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/ast_pp.h"
@@ -123,13 +124,96 @@ void tst_arena_certified_expansion() {
         check(basic, m.mk_ite(p, q, q), q);
         check(basic, m.mk_and(p, q), nullptr);
         check(basic, m.mk_or(p, q), nullptr);
-        check(basic, m.mk_xor(p, t), nullptr);
-        check(basic, m.mk_implies(p, q), nullptr);
-        check(basic, m.mk_ite(p, t, q), nullptr);
+        expr_ref not_p(m.mk_not(p), m), not_q(m.mk_not(q), m);
+        expr_ref pq(m.mk_and(p, q), m), p_or_q(m.mk_or(p, q), m);
+        expr_ref implication(m.mk_or(not_p, q), m);
+        check(basic, m.mk_xor(p, t), not_p);
+        check(basic, m.mk_implies(p, q), implication);
+        check(basic, m.mk_ite(p, t, q), p_or_q);
         expr* conjuncts[] = {p, t, q};
-        check(basic, m.mk_and(conjuncts), nullptr);
+        check(basic, m.mk_and(conjuncts), pq);
+
+        params_ref boolean_params;
+        auto boolean_check = [&](expr* source, expr* expected) {
+            expr_ref before(source, m), after(expected, m), actual(m);
+            check(basic, before, after);
+            arena::arena_rewriter rw(m, boolean_params);
+            proof_ref proof(m);
+            rw(before, actual, proof);
+            if (proofs) ENSURE(m.get_fact(proof) == m.mk_eq(before, actual));
+            th_rewriter canonical(m);
+            canonical(actual);
+            canonical(after);
+            ENSURE(actual == after);
+        };
+        expr_ref r(m.mk_const(symbol("expansion_r"), m.mk_bool_sort()), m);
+        expr* duplicates[] = {p, t, q, p};
+        boolean_check(m.mk_and(duplicates), pq);
+        expr* complement[] = {p, q, not_p};
+        boolean_check(m.mk_and(complement), f);
+        expr_ref qr(m.mk_and(q, r), m);
+        expr* flattened[] = {p, q, r};
+        boolean_check(m.mk_and(p, qr), m.mk_and(flattened));
+        {
+            params_ref nested_params;
+            nested_params.set_bool("flat", false);
+            arena::arena_rewriter options(m, nested_params);
+            expr_ref nested(m.mk_and(p, qr), m), actual(m);
+            options.set_flat_and_or(false);
+            options(nested, actual);
+            ENSURE(actual == nested);
+            options.set_flat_and_or(true);
+            options(nested, actual);
+            expr_ref flat(m.mk_and(flattened), m);
+            ENSURE(actual == flat);
+        }
+        boolean_check(m.mk_and(p, p_or_q), p);
+        expr_ref not_pq(m.mk_not(pq), m);
+        expr* whole_complement[] = {p, q, not_pq};
+        boolean_check(m.mk_and(whole_complement), f);
+        expr_ref iff(m.mk_eq(p, q), m), not_iff(m.mk_not(iff), m);
+        boolean_check(m.mk_xor(p, q), not_iff);
+        boolean_check(m.mk_ite(p, t, f), p);
+        boolean_check(m.mk_ite(p, p, q), p_or_q);
+        boolean_check(m.mk_eq(p, t), p);
+        boolean_check(m.mk_eq(not_p, not_q), iff);
+        expr_ref qr_ite(m.mk_ite(p, q, r), m), swapped_ite(m.mk_ite(p, r, q), m);
+        boolean_check(m.mk_ite(not_p, q, r), swapped_ite);
+        boolean_check(m.mk_ite(p, qr_ite, r), qr_ite);
+
+        boolean_params.set_bool("sort_disjunctions", true);
+        basic.updt_params(boolean_params);
+        boolean_check(m.mk_or(q, p), p_or_q);
+        boolean_params.set_bool("sort_disjunctions", false);
+        boolean_params.set_bool("elim_and", true);
+        basic.updt_params(boolean_params);
+        expr_ref negative_or(m.mk_or(not_p, not_q), m), de_morgan(m.mk_not(negative_or), m);
+        boolean_check(pq, de_morgan);
+        expr_ref negated_junction(m.mk_and(not_p, not_q), m), not_or(m.mk_not(p_or_q), m);
+        boolean_check(negated_junction, not_or);
+        boolean_params.set_bool("elim_and", false);
+        basic.updt_params(boolean_params);
+        check(basic, pq, nullptr);
+        boolean_params.set_bool("elim_ite", true);
+        basic.updt_params(boolean_params);
+        expr_ref not_p_and_r(m.mk_and(not_p, r), m);
+        expr_ref expanded_ite(m.mk_or(pq, not_p_and_r), m);
+        boolean_check(qr_ite, expanded_ite);
+        expr_ref complemented_ite(m.mk_ite(p, not_q, q), m);
+        expr_ref complemented_iff(m.mk_eq(p, not_q), m);
+        boolean_check(complemented_ite, complemented_iff);
+        basic.updt_params(params);
+
+        expr_ref fourth(m.mk_const(symbol("expansion_fourth"), m.mk_bool_sort()), m);
+        expr* too_many[] = {p, t, q, r, fourth};
+        check(basic, m.mk_and(too_many), nullptr);
+        expr_ref deep(p, m);
+        for (unsigned i = 0; i < 13; ++i) deep = m.mk_not(deep);
+        check(basic, m.mk_implies(deep, q), nullptr);
 
         arith_util arith(m);
+        expr_ref integer_atom(m.mk_const(symbol("boolean_integer_refusal"), arith.mk_int()), m);
+        check(basic, m.mk_eq(integer_atom, integer_atom), nullptr);
         for (bool integer : {true, false}) {
             auto* s = integer ? arith.mk_int() : arith.mk_real();
             expr_ref x(m.mk_const(symbol("expansion_x"), s), m);
@@ -237,6 +321,7 @@ void tst_arena_certified_expansion() {
             }
         }
         seq_util seq(m);
+        array_util arrays(m);
         for (sort* s : {seq.str.mk_string_sort(), seq.str.mk_seq(arith.mk_int())}) {
             expr_ref x(m.mk_const(symbol("certified_seq_x"), s), m);
             expr_ref y(m.mk_const(symbol("certified_seq_y"), s), m);
@@ -269,6 +354,25 @@ void tst_arena_certified_expansion() {
                                         to_sort(s->get_parameter(0).get_ast())), m);
             expr_ref unit(seq.str.mk_unit(element), m);
             check(sequences, seq.str.mk_length(unit), one);
+            sort* element_sort = element->get_sort();
+            expr_ref mapping(m.mk_const(symbol("certified_map"),
+                                       arrays.mk_array_sort(element_sort, m.mk_bool_sort())), m);
+            expr_ref indexed(m.mk_const(symbol("certified_mapi"),
+                                       arrays.mk_array_sort(arith.mk_int(), element_sort, m.mk_bool_sort())), m);
+            expr_ref mapped(seq.str.mk_map(mapping, x), m);
+            expr_ref original_length(seq.str.mk_length(x), m);
+            check(sequences, seq.str.mk_length(mapped), original_length);
+            expr_ref start(m.mk_const(symbol("certified_map_start"), arith.mk_int()), m);
+            expr_ref mapped_indexed(seq.str.mk_mapi(indexed, start, x), m);
+            check(sequences, seq.str.mk_length(mapped_indexed), original_length);
+            expr_ref huge_start(arith.mk_numeral(rational("-100000000000000000000"), true), m);
+            expr_ref mapped_negative(seq.str.mk_mapi(indexed, huge_start, x), m);
+            check(sequences, seq.str.mk_length(mapped_negative), original_length);
+            sort* map_domain[] = {mapping->get_sort(), s};
+            func_decl_ref map_namesake(m.mk_func_decl(symbol("seq.map"), 2, map_domain,
+                                                     mapped->get_sort()), m);
+            expr_ref opaque_map(m.mk_app(map_namesake, mapping.get(), x.get()), m);
+            check(sequences, seq.str.mk_length(opaque_map), nullptr);
             check(sequences, m.mk_eq(empty, unit), f);
             check(sequences, m.mk_eq(unit, empty), f);
             check(sequences, m.mk_eq(empty, x), nullptr);

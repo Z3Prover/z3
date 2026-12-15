@@ -129,6 +129,6 @@ fn run (index:I.t)
       let b = R.mk_not_expr p;
       ArenaReplay.check (Rewrite a b) a b
     }
-    _ -> { 4294967295ul }
+    _ -> { ArenaPbTests.run index }
   }
 }

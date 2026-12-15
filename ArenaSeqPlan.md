@@ -22,6 +22,7 @@ discharge a checker leaf.
 | Seq-16: conditional length and typed element access | 11 | Reflect exact conditional lengths, exhausted conditional slices, bounded unit/literal/power/concat access and public `nth` expansion. Keep interpreted out-of-range and `nth_u` values separate and sort-indexed. Certify selection of the second unit from direct or right-nested concat prefixes. | Complete: 148/418 ACCEPT; one guarded producer schema; full matching replay and artifact tests pass |
 | Seq-17: lexicographic order and character projection | 12 | Follow the list order in Lean `TotalOrder.lean`; prove strict/weak lexicographic duality and boundary rules by induction. Reflect bounded character codes, `from_code`/`to_code` and decimal-digit tests from primitive code-point meanings. Add guarded lexicographic producer cases; cover r0769-r0779 and r0994 without conflating String and arbitrary sequences. | Complete: 160/418 ACCEPT; three guarded producer schemas; full matching replay and artifact tests pass |
 | Seq-18: clipped lengths, nested windows and emptiness | 10 | Extend the primitive `drop`/`take` substring semantics in Lean `StrFuns.lean` to recognized prefix/suffix windows, symbolic emptiness and power-length reasoning. Reflect original native leaves and certify guarded length-clipping producers. | Complete: 170/418 ACCEPT; one new partial producer schema; full matching replay and artifact tests pass |
+| Seq-19: typed maps and elementary folds | 10 | Use finite-list map, indexed-map and fold meanings, and Lean `StrFuns.substr`'s signed `drop`/`take` specification, for r0594-r0595, r0604, r0747-r0749, r0752-r0753 and r0758-r0759. Initially reflect exact closed Int-sequence/function signatures and certify map-length producers. Preserve fallback for unsupported element sorts, shifted lambdas and out-of-range mapped `nth_i`. | Complete: 180/418 ACCEPT; two complete polymorphic length producer schemas; full matching replay and 3,512 artifact/runtime tests pass |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -680,6 +681,58 @@ Keep this integration local until the next qualifying sequence milestone.
 The known checker-scope priority-batch failure remains separate, not rerun
 or claimed passing; no arena push or arena4 Pages deployment is claimed.
 
+### Seq-19 evidence
+
+The combined `1d118561b` / arena `a399887c8` sources pass full replay:
+**759 ACCEPT / 382 PARTIAL / 4 unsupported**. Exactly ten sequence rows
+improve against published owned milestone `4586e8016`:
+**r0594, r0595, r0604, r0747-r0749, r0752-r0753, r0758-r0759**.
+Sequence coverage increases **170 -> 180/418**. Inherited non-sequence
+coverage is not counted toward this milestone.
+
+The independent checker derives map/extract, map/mapi length, map
+empty/unit/concat, mapi empty/unit and elementary nonindexed folds from
+primitive finite lists and functional array selection. Signed extraction
+uses the `drop`/`take` specification in Lean `StrFuns.substr`. It accepts
+only exact closed Int-sequence and Int-valued function declarations, with
+512-node endpoint budgets. Thirty-two new compiled controls include wrong
+functions, operands, indices, declarations, open terms and unsupported sorts.
+Indexed folds, shifted lambdas, compositions, other checker carriers and
+out-of-range mapped `nth_i` remain unsupported; r0759's fixture covers the
+nonindexed fold, not every indexed variant named by the matrix row.
+
+Two certified polymorphic producers prove **len(map) / len(mapi)**,
+including different input/output element sorts, without changing the shared
+packet ABI. They increase **90 -> 92 schemas** and **44 full / 26 partial ->
+46 full / 26 partial** sequence producer rows. Fixtures r0594/r0595 require
+the generated producer, not native fallback. Native tests cover String/Int
+inputs, Bool outputs, symbolic/large-negative starts, proof reconstruction
+and an opaque namesake. Eight native suites pass with **522 certified
+sequence applications / 254 fallback controls**.
+
+The complete **359-source production closure**, **50 fixture modules** and
+**2,272 compiled controls** pass. Fresh native extraction passes 1,141 cases
+with four unsupported; all **3,512 Linux artifact/runtime tests** pass with
+four optional skips. Full default-budget producer regeneration verifies
+**90 sources / 113 hashes**; non-sequence generated C and every generated
+header remain byte-identical. No budgets, NBE or BV isolation are relaxed.
+Production/fixture verification takes **676.56 / 469.08 seconds**; the new
+higher-order fixture itself takes **2.21 seconds**, within that parallel
+fixture phase, not additive to it. Cherry extraction/C compilation take
+**33.04 / 117.45 seconds**. These are warm-cache phase measurements, not a
+controlled cold-build comparison.
+
+SVG/GIF/HTML distinguish ten checker gains and two complete producer gains,
+retaining 149 frozen parent histories. Publish only arena4 and immediately
+integrate arena afterward. The known checker-scope priority-batch failure
+remains separate; no arena4 Pages deployment is claimed.
+
+All **74 report/provenance checks** pass with four optional skips. The
+**113 producer / 61 replay / 359 dependency** hashes match both raw files
+and staged Git blobs; neither parent's ACCEPTs or pending counts regress.
+SVG/XML, the **150-frame GIF**, actual inline HTML JavaScript syntax and
+checkout-pinned SMT/Python-DLL/help smokes pass.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
@@ -693,7 +746,8 @@ or claimed passing; no arena push or arena4 Pages deployment is claimed.
 | Remaining string/character comparisons and conversions | Seq-17 covers primitive lexicographic self/empty/duality rules, bounded ground order, code-point conversions and singleton ASCII digit tests. Add numeric parsing/printing, remaining character operations and contextual comparison evidence; retain invalid-input conventions and the distinction between characters and arbitrary sequence elements. |
 | Regex loops, ranges and reverse | Repetition bounds, alphabet/code-point limits and congruence with complete language semantics. |
 | Nullability, derivatives, inclusion and ground matching | Certified recursive algorithms and termination/budget evidence, not assumed analysis answers. |
-| General replacement, conversion, map and folds | Seq-8 covers basic first-replacement identities only; retain the remaining search, replacement-all, higher-order/array and boundary work. |
+| General replacement and conversion | Seq-8 covers basic first-replacement identities only; retain remaining search, replacement-all, numeric conversion and boundary work. |
+| Remaining higher-order maps and folds | Seq-19 adds closed Int map/mapi and elementary nonindexed folds, plus polymorphic certified map lengths. Extend checker carriers, indexed folds, shifted-index extraction/concat, lambda identities/compositions and checked beta/scoping; do not assume out-of-range mapped `nth_i` commutation. |
 | Contextual rewriting and open terms | Explicit checked premises and context dependencies, capture-avoiding lifting under binders, then discrimination-tree indexing; never certify an ambient-context assumption as an unconditional rewrite. |
 
 These are not counted as complete or ACCEPTed merely by appearing in the plan.

@@ -521,6 +521,9 @@ struct exporter {
             case OP_STRING_IS_DIGIT: return 431;
             case OP_STRING_TO_CODE: return 432;
             case OP_STRING_FROM_CODE: return 433;
+            case OP_SEQ_MAP: return 434;
+            case OP_SEQ_MAPI: return 435;
+            case OP_SEQ_FOLDL: return 436;
             case OP_SEQ_TO_RE: return 401;
             case OP_RE_EMPTY_SET: return 402;
             case OP_RE_FULL_SEQ_SET: return 403;

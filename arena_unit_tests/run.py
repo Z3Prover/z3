@@ -841,6 +841,8 @@ add_controls({10100 + i: (f"sequence_character_accept_{i}", 0) for i in range(30
 add_controls({10130 + i: (f"sequence_character_reject_{i}", 1) for i in range(35)})
 add_controls({10200 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(28)})
 add_controls({10228 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
+add_controls({10300 + i: (f"sequence_higher_order_accept_{i}", 0) for i in range(16)})
+add_controls({10316 + i: (f"sequence_higher_order_reject_{i}", 1) for i in range(16)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -892,6 +894,12 @@ FINITE_SET_CONTROLS = {
     7047: ("finite_set_opaque_ground_empty", 1),
     7048: ("finite_set_legacy_constructor_tag", 1),
     7049: ("finite_set_legacy_accessor_tag", 1),
+    7050: ("finite_set_scoped_guard_normalization", 0),
+    7051: ("finite_set_scoped_guard_zero_threshold", 1),
+    7052: ("finite_set_scoped_guard_two_threshold", 1),
+    7053: ("finite_set_scoped_guard_wrong_coefficient", 1),
+    7054: ("finite_set_scoped_guard_wrong_operand", 1),
+    7055: ("finite_set_scoped_guard_symmetric_normalization", 0),
 }
 FINITE_FIELD_CONTROLS = {
     7100: ("finite_field_distribution", 0),
@@ -1024,6 +1032,14 @@ DATATYPE_CONTROLS = {
     15202: ("datatype_shared_pending_occurrences", 2),
 }
 add_controls(DATATYPE_CONTROLS)
+NATIVE_BINDER_CONTROLS = {
+    **{23000 + i: (f"binder_accept_{i}", 0) for i in range(7)},
+    **{23007 + i: (f"binder_reject_{i}", 1) for i in range(8)},
+    23015: ("binder_wrong_advertised_root", 4294967295),
+    23016: ("binder_symmetric_distribution", 0),
+    23017: ("binder_wrong_quantifier", 1),
+    23018: ("binder_unsupported_lambda", 1),
+}
 ARRAY_FUNCTION_CONTROLS = {
     **{18000 + i: (f"array_function_accept_{i}", 0) for i in range(24)},
     **{18100 + i: (f"array_function_reject_{i}", 1) for i in range(25)},
@@ -1043,6 +1059,7 @@ BINDER_CONTROLS = {
     19210: ("binder_source_within_budget", 0),
     19211: ("binder_source_over_budget", 1),
 }
+BINDER_CONTROLS.update(NATIVE_BINDER_CONTROLS)
 add_controls(BINDER_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
@@ -1082,6 +1099,46 @@ add_controls({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
 
 
 add_controls({
+    10800: ("power_choice_negative_odd", 0),
+    10801: ("power_choice_negative_even", 0),
+    10802: ("power_choice_negative_reverse", 0),
+    10803: ("power_choice_zero_base", 0),
+    10804: ("power_choice_zero_reverse", 0),
+    10805: ("power_choice_minus_one_base", 0),
+    10806: ("power_choice_minus_one_reverse", 0),
+    10807: ("power_choice_arbitrary_base", 0),
+    10808: ("power_choice_compound_exponent", 0),
+    10809: ("power_choice_unit_base", 0),
+    10810: ("power_choice_negative_zero_base", 0),
+    10811: ("power_choice_negative_parity", 0),
+    10812: ("power_choice_wrong_odd_parity_refusal", 1),
+    10813: ("power_choice_wrong_even_parity_refusal", 1),
+    10814: ("power_choice_wrong_unit_value_refusal", 1),
+    10815: ("power_choice_wrong_fallback_refusal", 1),
+    10816: ("power_choice_wrong_base_refusal", 1),
+    10817: ("power_choice_wrong_second_guard_refusal", 1),
+    10818: ("power_choice_positive_exponent_refusal", 1),
+    10819: ("power_choice_symbolic_negative_refusal", 1),
+    10820: ("power_choice_real_power_refusal", 1),
+    10821: ("power_choice_uninterpreted_power_refusal", 1),
+    10822: ("power_choice_power_name_refusal", 1),
+    10823: ("power_choice_power_parameter_refusal", 1),
+    10824: ("power_choice_power_tag_refusal", 1),
+    10825: ("power_choice_power_arity_refusal", 1),
+    10826: ("power_choice_fake_int_refusal", 1),
+    10827: ("power_choice_ite_name_refusal", 1),
+    10828: ("power_choice_ite_tag_refusal", 1),
+    10829: ("power_choice_equality_tag_refusal", 1),
+    10830: ("power_choice_modulus_refusal", 1),
+    10831: ("power_choice_quotient_refusal", 1),
+    10832: ("power_choice_uninterpreted_modulo_refusal", 1),
+    10833: ("power_choice_wrong_parity_operand_refusal", 1),
+    10834: ("power_choice_parity_value_refusal", 1),
+    10835: ("power_choice_zero_guard_refusal", 1),
+    10836: ("power_choice_zero_values_refusal", 1),
+    10837: ("power_choice_budget_refusal", 1),
+    10838: ("power_choice_modulo_parameter_refusal", 1),
+    10839: ("power_choice_zero_operand_refusal", 1),
     10700: ("power_one_base", 0),
     10701: ("power_zero_exponent_reverse", 0),
     10702: ("power_one_exponent", 0),
@@ -1319,6 +1376,17 @@ def mirror_verification_sources(source, directory, hashes):
             raise ValueError(f"Verification mirror changed: {name}")
 
 
+def stage_checker_sources(source, directory):
+    import checker_scope
+    hashes = {
+        path.relative_to(source).as_posix(): sha256(path)
+        for parent in checker_scope.source_directories(source)
+        for path in parent.iterdir()
+        if path.is_file() and path.suffix in (".fst", ".fsti")
+    }
+    mirror_verification_sources(source, directory, hashes)
+
+
 def prepare(args):
     if sys.platform != "linux":
         raise RuntimeError("Run F*/Pulse verification in Linux/WSL")
@@ -1328,15 +1396,20 @@ def prepare(args):
     cache.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(ROOT / "fstar" / "tools"))
     import checker_scope
+    verification_directory = cache / "arena-production-sources"
+    stage_checker_sources(ROOT / "fstar", verification_directory)
     sources = sorted(checker_scope.verification_closure(
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
+            "glue/proof/Z3.Proof.BinderGuard.fst",
+            "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
             "theories/finite_field/Z3.FiniteField.Soundness.fst",
             "theories/array/Z3.Array.RewriteDispatch.fst",
+            "theories/pb/Z3.PseudoBoolean.BoundedDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.ExhaustiveDispatch.fst",
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/array/Z3.Array.BooleanDispatch.fst",
@@ -1354,14 +1427,14 @@ def prepare(args):
             "theories/seq/Z3.Seq.ConditionalDispatch.fst",
             "theories/seq/Z3.Seq.ElementDispatch.fst",
             "theories/seq/Z3.Seq.CharacterDispatch.fst",
-            "theories/seq/Z3.Seq.BoundaryDispatch.fst"])))
+            "theories/seq/Z3.Seq.BoundaryDispatch.fst",
+            "theories/seq/Z3.Seq.HigherOrderDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
     match = re.search(r"Z3 version (\d+\.\d+\.\d+)", version)
     if not match:
         raise RuntimeError("Cannot determine checkout SMT version")
-    verification_directory = cache / "arena-production-sources"
     identity = dict(sources=hashes, fstar=command([args.fstar, "--version"]).strip(),
                     verification_directory=str(verification_directory),
                     smt_sha256=sha256(args.smt), z3rlimit_factor=16)
@@ -1369,8 +1442,6 @@ def prepare(args):
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
     checked = {name: sha256(cache / (Path(name).name + ".checked")) for name in sources
                if (cache / (Path(name).name + ".checked")).is_file()}
-    mirror_verification_sources(ROOT / "fstar", verification_directory,
-                                {name: hashes["fstar/" + name] for name in sources})
     if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
@@ -1477,10 +1548,10 @@ def pulse(args):
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
                        "datatype": "ArenaDatatypeTests",
+                       "binder": "ArenaBinderTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
-                       "binder": "ArenaBinderTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -1490,7 +1561,7 @@ def pulse(args):
               "--z3rlimit_factor", "16",
               "--cache_checked_modules", "--cache_dir", cache, "--include", cache,
               *checker_scope.include_arguments(cache / "arena-production-sources"),
-              *checker_scope.include_arguments(ROOT / "fstar"), "--include", HERE, "--include", generated,
+              "--include", HERE, "--include", generated,
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
     checks = [
@@ -1517,6 +1588,7 @@ def pulse(args):
         (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
         (HERE / "ArenaSequenceCharacterTests.fst", "sequence-character-verification.log", []),
         (HERE / "ArenaSequenceBoundaryTests.fst", "sequence-boundary-verification.log", []),
+        (HERE / "ArenaSequenceHigherOrderTests.fst", "sequence-higher-order-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1558,6 +1630,8 @@ def pulse(args):
                               "array-primitive-verification.log", []))
             checks.insert(2, (HERE / "ArenaArrayBooleanTests.fst",
                               "array-boolean-verification.log", []))
+        if family == "pseudo-Boolean":
+            checks.insert(1, (HERE / "ArenaPbTests.fst", "pb-verification.log", []))
         if family == "bit-vector":
             checks[1:1] = [
                 (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
@@ -1582,11 +1656,11 @@ def pulse(args):
                            "finite-field": FINITE_FIELD_CONTROLS,
                            "pseudo-boolean": PB_CONTROLS,
                            "datatype": DATATYPE_CONTROLS,
+                           "binder": BINDER_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
-                           "binder": BINDER_CONTROLS,
-                           "pseudo-Boolean": PSEUDO_BOOLEAN_CONTROLS}.get(family, CONTROLS)
+                           "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
