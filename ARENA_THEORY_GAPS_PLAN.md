@@ -9,6 +9,38 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+The ten two-index Array producer gains are published at **3e2ef80d0**.
+Bench **49575556861**, CoZ3 **ffa6fcfbbdcf** and Pages **49575646124**
+are successful; all three committed/live assets match that exact source.
+The mandatory actual pull obtained the newer **3dc59d737** and retains
+its ten membership ACCEPTs and two producer schemas, not new local gains.
+The union is **863 ACCEPT / 278 PARTIAL / 4 unsupported**.
+
+All 1,145 incoming measured dictionaries, eleven local scoped receipts
+and 200 distinct parent frames stay exact; append union frame 201.
+The Array-only generator genuinely verified its three-source closure and
+regenerated combined 142-file provenance with the intact incoming Seq
+receipt as retention parent. Never keep an automatic metadata hash union.
+All ten published Array signatures, eighteen algebra/closure artifact sets
+and ten incoming membership artifact sets are preserved.
+
+The changed 404-source production gate passes. Actual 28-DAG replay returns
+ACCEPT0, all 292 runtime controls pass, both native suites pass, and 21
+targeted harness/history tests pass. The scoped regex runner now forwards
+closure/membership controls with their explicit fixture roots; retain the
+failed and provisional receipts separately. No unrelated full matrix,
+bindings or solver smoke campaign ran. Keep the validated integration local
+until the next milestone; do not push the merge by itself.
+
+Next two-minute idle track: **acceptance**, requiring at least ten genuine
+actual native-DAG PARTIAL-to-ACCEPT0 conversions outside excluded native
+engines. Do not recount incoming gains. Continue only on `arena1`, use the
+aggregate eight-worker ceiling and private native Linux caches. Push only
+to `origin/arena1`, verify exact publication/assets, then actually pull
+`origin arena` again before advancing tracks.
+
+### Published Array producer milestone
+
 The next producer milestone adds ten genuine two-index Array signatures:
 **549, 550, 552, 555, 557-560, 562 and 563**. All decline the frozen
 pre-change producer and pass the new producer; all ten ordinary native

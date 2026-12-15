@@ -145,6 +145,10 @@ normally invoke it directly; run preparation separately only to isolate a gate.
 Never replace its source/tool/checked-file validation with saved metadata.
 Scoped fixture checks must explicitly list imported fixture test modules:
 `verify_fixtures` orders listed roots but does not add missing transitive roots.
+Scoped Python control catalogs must match the selected Pulse module's actual
+dispatcher. Adding IDs alone does not add forwarding branches: update those
+branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
+the compiled library rather than counting classifier verification as runtime.
 
 Finite-set-only producer edits can use `build_arena_pilot.py --finite-set-only`
 with the same explicit compiler, SMT backend, and warm build directory. This

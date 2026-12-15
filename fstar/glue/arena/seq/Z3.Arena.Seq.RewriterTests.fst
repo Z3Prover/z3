@@ -566,3 +566,32 @@ let controls_star_closures () : GTot bool =
   not (K.checked nested { (S.reduce nested) with result = nested.factor.id })
 let lemma_star_closures () : Lemma True =
   assert_norm (controls_star_closures ())
+
+let empty_membership (op:FStar.UInt32.t) =
+  let p = binary 104ul in
+  { p with source = { p.source with sort_tag = 0ul; width = 0ul };
+           left = { p.left with sort_tag = 5ul; width = 10ul; op = 88ul; parameters = 1ul };
+           right = { p.right with op = op; arity = 1ul; arg0 = 4ul; high = 10ul };
+           right0 = { p.factor with id = 4ul } }
+let controls_empty_membership () : GTot bool =
+  let p = empty_membership 109ul in
+  let o = empty_membership 111ul in
+  (S.reduce p).kind = 4ul && (S.reduce p).number = I.one &&
+  (S.reduce o).kind = 4ul && (S.reduce o).number = I.one &&
+  (S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arity = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg1 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with sort_tag = 5ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with op = 89ul; arity = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arity = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 2ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with op = 110ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with right0 = { p.right0 with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with right0 = { p.right0 with id = 4294967295ul } }).kind = 0ul &&
+  not (K.membership_checked p { (S.reduce p) with number = I.zero })
+let lemma_empty_membership () : Lemma True =
+  assert_norm (controls_empty_membership ())

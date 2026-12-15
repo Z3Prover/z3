@@ -787,6 +787,18 @@ void tst_arena_certified_expansion() {
             check(sequences, seq.re.mk_in_re(x, singleton), member_equality);
             check(sequences, seq.re.mk_in_re(x, r), nullptr);
             expr_ref star(seq.re.mk_star(r), m);
+            expr_ref optional(seq.re.mk_opt(r), m);
+            check(sequences, seq.re.mk_in_re(empty, star), t);
+            check(sequences, seq.re.mk_in_re(empty, optional), t);
+            check(sequences, seq.re.mk_in_re(x, star), nullptr);
+            check(sequences, seq.re.mk_in_re(x, optional), nullptr);
+            expr_ref positive(seq.re.mk_plus(r), m);
+            check(sequences, seq.re.mk_in_re(empty, positive), nullptr);
+            sort* member_domain[] = {s, re_sort};
+            func_decl_ref member_namesake(m.mk_func_decl(symbol("str.in_re"), 2,
+                                                         member_domain, m.mk_bool_sort()), m);
+            expr* member_args[] = {empty.get(), star.get()};
+            check(sequences, m.mk_app(member_namesake.get(), 2u, member_args), nullptr);
             for (bool swap : {false, true}) {
                 check(sequences, seq.re.mk_concat(swap ? r.get() : none.get(),
                                                  swap ? none.get() : r.get()), none);
