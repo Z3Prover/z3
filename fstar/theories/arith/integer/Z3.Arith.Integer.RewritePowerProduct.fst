@@ -71,7 +71,8 @@ let lemma_power (#base:sort -> Type0) (s:S.checked_schema)
     (bc:S.boolean_carrier base) (model:T.scalar_model base)
     (other:V.interpretation base (S.signature s)) (f:func_decl) (x y:expr)
   : Lemma (requires D.scoped [] (App f [x; y]) /\ I.classify f == I.Power)
-          (ensures
+          (ensures D.scoped [] x /\ D.scoped [] y /\
+            get_sort (App f [x; y]) == A.int_s /\
             (let number = AR.integer s bc model other []
               (T.empty_environment (S.signature s)) in
              number (App f [x; y]) == IP.exp (number x) (number y))) =
@@ -266,6 +267,70 @@ let lemma_odd_product_leaf (#base:sort -> Type0) (s:S.checked_schema)
     | None -> ()
   | _ -> ()
 
+#push-options "--fuel 0 --ifuel 0"
+let lemma_nonunit_product (x y:int)
+  : Lemma (requires x <> 1 /\ x <> -1)
+          (ensures x * y <> 1 /\ x * y <> -1) =
+  if x = 0 then ()
+  else if x >= 2 then
+    (if y = 0 then () else if y >= 1 then () else ())
+  else
+    (assert (x <= -2);
+     if y = 0 then () else if y >= 1 then () else ())
+
+let lemma_negative_common_exponent (x y:int) (e:int{e < 0})
+  : Lemma (IP.exp x e * IP.exp y e == IP.exp (x * y) e) =
+  IP.negative x e;
+  IP.negative y e;
+  IP.negative (x * y) e;
+  if x = 1 then ()
+  else if x = -1 then
+    (if y = 1 then ()
+     else if y = -1 then (if e % 2 = 0 then () else ())
+     else ())
+  else lemma_nonunit_product x y
+
+let lemma_common_exponent (x y e:int)
+  : Lemma (IP.exp x e * IP.exp y e == IP.exp (x * y) e) =
+  if e >= 0 then (
+    IP.nonnegative x e;
+    IP.nonnegative y e;
+    IP.nonnegative (x * y) e;
+    K.power_product x y e)
+  else lemma_negative_common_exponent x y e
+#pop-options
+
+#push-options "--fuel 0 --ifuel 0"
+let lemma_common_exponent_values (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ common_exponent_leaf a b)
+          (ensures get_sort a == A.int_s /\ get_sort b == A.int_s /\
+            (let number = AR.integer s bc model other []
+               (T.empty_environment (S.signature s)) in number a == number b)) =
+  reveal_opaque (`%common_exponent_leaf) (common_exponent_leaf a b);
+  let rho = T.empty_environment (S.signature s) in
+  let number = AR.integer s bc model other [] rho in
+  match a, b with
+  | App f [App p [x; e]; App q [y; d]], App r [App g [u; v]; w] ->
+    AR.lemma_int_binary s bc model other [] rho f (App p [x; e]) (App q [y; d]) A.Mul;
+    lemma_power s bc model other p x e;
+    lemma_power s bc model other q y d;
+    lemma_power s bc model other r (App g [u; v]) w;
+    AR.lemma_int_binary s bc model other [] rho g u v A.Mul;
+    lemma_common_exponent (number x) (number y) (number e)
+  | _ -> ()
+
+let lemma_common_exponent_leaf (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ common_exponent_leaf a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  lemma_common_exponent_values s bc model other a b;
+  AR.lemma_integer_equality s bc model other []
+    (T.empty_environment (S.signature s)) a b
+#pop-options
+
 let lemma_check (#base:sort -> Type0) (s:S.checked_schema)
     (bc:S.boolean_carrier base) (model:T.scalar_model base)
     (other:V.interpretation base (S.signature s)) (a b:expr)
@@ -278,4 +343,6 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema)
   else if odd_sign_leaf a b then lemma_odd_sign_leaf s bc model other a b
   else if odd_sign_leaf b a then lemma_odd_sign_leaf s bc model other b a
   else if odd_product_leaf a b then lemma_odd_product_leaf s bc model other a b
-  else lemma_odd_product_leaf s bc model other b a
+  else if odd_product_leaf b a then lemma_odd_product_leaf s bc model other b a
+  else if common_exponent_leaf a b then lemma_common_exponent_leaf s bc model other a b
+  else lemma_common_exponent_leaf s bc model other b a

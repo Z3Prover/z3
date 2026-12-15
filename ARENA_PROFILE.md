@@ -5,6 +5,57 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Native Int common-exponent milestone: 2026-12-15
+
+Base: published `7a3e1d367`; immediately pulled `arena`, already current.
+Snapshot: `/home/nbjorner/z3-arith-a462/source-common-exponent-v3`.
+Receipt: `build\arena_common_exponent_publish\results.json`, completed
+`2026-12-15T21:14:34.960225+00:00`. Retained explicit F*2026.12.06 /
+checkout SMT5.5.0 (`5b7ff75a`) / GCC15 identities; four proof workers.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Initial combined typed bridge | 2.592 declaration time | Resource10 failure; math-v1 log retained |
+| First separated value proof, still fuel1 | 2.466 declaration time | Resource10 failure; math-v2 log retained |
+| Final nonunit / negative / common-exponent scalar lemmas | 0.082 / 0.084 / 0.025 | Fuel0/ifuel0, resource10 |
+| Final value bridge / typed AST wrapper | 0.612 / 0.082 | Both fuel0/ifuel0, resource10 |
+| Complete normal dispatcher closure,64 sources | 9.85 | `build\arena_common_exponent_math_v3.log` |
+| Genuine complete production phase,406 sources | 190.327 | Fresh scoped receipt |
+| Four fixture roots /113 runtime controls | 27.455 | All expected outcomes match |
+| Extraction / GCC15 compilation | 11.112 / 36.248 | Command timing sidecars |
+| Actual replay wrapper elapsed | 311.387 | `build\arena_common_exponent_pulse.timing.json` |
+| Seven scoped-publication tests | 2.621 | `build\arena_common_exponent_harness.log` |
+
+```mermaid
+flowchart LR
+    A["Combined value/AST bridge fails"] --> B["Explicit scoped power readback;zero-fuel layers"]
+    B --> C["Value:612ms;AST:82ms;64-source cone:9.85s"]
+    C --> D["406-source production:190.327s"]
+    D --> E["Fixtures:27.455s"]
+    E --> F["Extract:11.112s;C:36.248s"]
+    F --> G["Row114 ACCEPT;113 controls;frame211"]
+```
+
+The replay phases are nested inside311.387s; they are not added to it.
+Python tests overlapped the replay. No continuous end-to-end clock was
+recorded. The normal cone reuses valid warm checked dependencies; the fresh
+production phase remains a genuine measured verification, not a cached
+parent duration advertised as new work.
+
+The mathematical split eliminates accidental recursive unfolding around
+three symbolic power readbacks. Explicit scoping/sort postconditions expose
+facts already established by the shared private readback helper, letting the
+final transport stay at zero fuel. All new scalar lemmas are below100ms.
+The existing odd-product AST glue still takes2.143s of declaration time and
+remains an observed hotspot, not a reason to raise proof limits.
+
+All changed source bytes were staged and checked before replay: no newline
+retry was needed. No142-file producer input/artifact or measured native
+executable changed, so no regeneration or native rebuild was required.
+Frame211 retains210 history dictionaries and all unselected cases, with
+713 mixed /150 arithmetic ACCEPTs and no producer gain. Next is115's actual
+common-base conditional, preserving both negative truncation and unit parity.
+
 ## Typed product-sign degree-reduction milestone: 2026-12-15
 
 Base: published `b2ae7c1f0`; the immediately required `arena` pull was already

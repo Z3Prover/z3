@@ -188,6 +188,47 @@ let product_ge_bad_cases : list (expr & expr) = [
      [binary_mul y x; num 0], product_ge_result y x (num 0))
 ]
 
+let e = atom A.int_s "power-product.exponent"
+let common_power_product (a b exponent:expr) =
+  binary_mul (pow a exponent) (pow b exponent)
+let common_power_merged (a b exponent:expr) = pow (binary_mul a b) exponent
+let common_exponent_cases : list (expr & expr) = [
+  (common_power_product x y e, common_power_merged x y e);
+  (common_power_merged x y e, common_power_product x y e);
+  (common_power_product x y (num 0), common_power_merged x y (num 0));
+  (common_power_product x y (num 1), common_power_merged x y (num 1));
+  (common_power_product x y (num (-1)), common_power_merged x y (num (-1)));
+  (common_power_product (num 0) (num 2) (num (-3)),
+   common_power_merged (num 0) (num 2) (num (-3)));
+  (common_power_product (num (-1)) (num (-1)) (num (-3)),
+   common_power_merged (num (-1)) (num (-1)) (num (-3)));
+  (common_power_product (num (-1)) (num 2) (num (-4)),
+   common_power_merged (num (-1)) (num 2) (num (-4)));
+  (common_power_product (num (-2)) (num (-2)) (num (-3)),
+   common_power_merged (num (-2)) (num (-2)) (num (-3)));
+  (common_power_product function_base y sum, common_power_merged function_base y sum)
+]
+let common_exponent_bad_cases : list (expr & expr) = [
+  (binary_mul (pow x e) (pow y x), common_power_merged x y e);
+  (common_power_product x y e, common_power_merged x x e);
+  (common_power_product x y e, common_power_merged x y x);
+  (common_power_product x y e, pow x e);
+  (App { (mul_decl [pow x e; pow y e]) with interp = None } [pow x e; pow y e],
+   common_power_merged x y e);
+  (App { (mul_decl [pow x e; pow y e]) with int_params = [1] } [pow x e; pow y e],
+   common_power_merged x y e);
+  (binary_mul (App { O.int_power_decl with interp = None } [x; e]) (pow y e),
+   common_power_merged x y e);
+  (binary_mul (App { O.int_power_decl with int_params = [1] } [x; e]) (pow y e),
+   common_power_merged x y e);
+  (common_power_product x y e,
+   App { O.int_power_decl with decl_name = "other" } [binary_mul x y; e]);
+  (common_power_product x y e,
+   pow (App { (mul_decl [x; y]) with interp = None } [x; y]) e);
+  (common_power_product real_x real_y e, common_power_merged real_x real_y e);
+  (common_power_product x y real_three, common_power_merged x y real_three)
+]
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
@@ -251,6 +292,16 @@ fn run (index:I.t)
   } else if (I.v index >= 41000 && I.v index < 41006) {
     match L.nth product_ge_bad_cases (I.v index - 41000) {
       Some pair -> { let a, b = pair; if (PS.check a b) { 1ul } else { 0ul } }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 41100 && I.v index < 41110) {
+    match L.nth common_exponent_cases (I.v index - 41100) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 41200 && I.v index < 41212) {
+    match L.nth common_exponent_bad_cases (I.v index - 41200) {
+      Some pair -> { let a, b = pair; if (P.check a b) { 1ul } else { 0ul } }
       None -> { 4294967294ul }
     }
   } else {
