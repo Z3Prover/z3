@@ -38,7 +38,23 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
 ## Retained arena1 milestone context
 
-The next acceptance milestone validates ten genuine native-DAG gains at
+FP arithmetic acceptance is published as `fcebba4f2`, verified through bench
+**49512475942**, exact-head Pages **49512538134**, CoZ3
+`e52e3361d17716718cbb1628288426063064a053` and all three committed/live
+assets. The required local integration of `86627ea88` preserves ten published
+FP gains plus all 764 incoming ACCEPTs: **774 ACCEPT / 367 PARTIAL /
+4 unsupported**, eight exact scoped receipts and 161 retained/union frames.
+Fresh preservation passes 22 FP/nine incoming power DAGs, 124/29 controls,
+the complete 365-source implementation closure, four native suites and 52
+focused Python tests. The 120-file producer receipt is genuinely rebased on
+the exact incoming 113-file attestation; FP generated C/header remain unchanged.
+Keep this integration local until the next validated milestone. After its final
+retention audit and local commit, the next scheduled track is **producer/rewrite**.
+Do not count retained or imported gains again. `ARENA_PROFILE.md` identifies
+inherited shared-checker obligations, not the small new FP/power lemmas, as the
+current proof-verification hotspots.
+
+The published acceptance milestone validates ten genuine native-DAG gains at
 **1000-1007, 1019 and 1022**: special-value FP arithmetic, definitional
 subtraction and NaN FMA propagation. This does not claim finite rounding or
 whole-row producer support. The complete 363-source production closure, 22

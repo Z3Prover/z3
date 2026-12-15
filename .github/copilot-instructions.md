@@ -247,6 +247,13 @@ native fixtures at 1000-1007. Preserve the 256-node/closed-sort guards and all
 Hide irrelevant primitive case splits during shape/composition proofs; the
 small arithmetic lemmas verify below 0.25s without changing fuel or limits.
 
+The imported `arithmetic-power` preservation family has its own fixture/control
+library. Its 25000-series IDs overlap the global native-binder controls: keep
+them family-scoped, not registered in `CONTROLS` or substituted for binder
+controls. Preserve all 96 binder controls. Run different scoped libraries
+sequentially against one cache, reusing an unchanged successful production
+stamp rather than repeating the full gate for each control family.
+
 The checked Boolean fallback reuses that kernel's Boolean fragment: at most
 three opaque Boolean atoms, 32 shared packet nodes and depth 12. Native Basic
 rules propose candidates; exhaustive source/target equivalence is the
@@ -305,6 +312,14 @@ Do not hand-edit generated C or provenance, skip required verification, or
 bypass CMake's source-byte hash gate. Honor `.gitattributes`, especially LF-pinned
 F* interfaces: CRLF conversion can invalidate otherwise unchanged source hashes.
 Run regeneration only when producer/provenance inputs are in the change cone.
+
+After merging producer metadata, valid individual file hashes are not enough:
+an automatic JSON merge can retain the wrong `retained_provenance` parent.
+Select the exact verified incoming receipt, then genuinely regenerate/check the
+changed producer scope. Verify its retained-parent SHA256, all current input
+hashes, byte-identical unaffected generated outputs and staged Git blobs.
+Never repair the attestation by hand-editing hashes or replacing its parent
+with a synthesized receipt.
 
 `build_ocaml_checker.ps1` accepts `-BuildJobs` and `-VerificationJobs`.
 Without `-RunTests` it verifies the extracted production closure, builds/installs

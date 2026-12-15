@@ -141,7 +141,7 @@ static bool Z3_Arena_Arith_Rewriter_checked(Z3_Arena_Protocol_request p, Z3_Aren
           _ct1 = (((Z3_Arena_Arith_Rewriter_one(p.left) || Z3_Arena_Protocol_zero(p.right)) && Z3_Arena_Arith_Rewriter_selects(r, p.right)) || ((Z3_Arena_Arith_Rewriter_one(p.right) || Z3_Arena_Protocol_zero(p.left)) && Z3_Arena_Arith_Rewriter_selects(r, p.left)));
         }
         else {
-          if (p.source.op == 115) {
+          if (p.source.op == 117) {
             _ct1 = (((p.source.sort_tag == 1) && (Z3_Arena_Arith_Rewriter_one(p.left) || Z3_Arena_Arith_Rewriter_one(p.right))) && Z3_Arena_Arith_Rewriter_selects(r, p.left));
           }
           else {
@@ -163,7 +163,7 @@ static bool Z3_Arena_Arith_Rewriter_binary_arithmetic(Z3_Arena_Protocol_request 
 }
 
 static bool Z3_Arena_Arith_Rewriter_integer_power(Z3_Arena_Protocol_request p) {
-  return ((Z3_Arena_Arith_Rewriter_binary_arithmetic(p) && (p.source.sort_tag == 1)) && (p.source.op == 115));
+  return ((Z3_Arena_Arith_Rewriter_binary_arithmetic(p) && (p.source.sort_tag == 1)) && (p.source.op == 117));
 }
 
 static Z3_Arena_Protocol_plan Z3_Arena_Arith_Rewriter_literal_plan(int32_t n) {

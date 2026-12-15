@@ -4,15 +4,15 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">floating-point-special-arithmetic-10: 771 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped floating-point replay 2026-12-15T09:46:20.401496+00:00; other rows retained from 2026-12-15T08:29:29.375783+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena1-retained-union-fp2-86627ea88: 774 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Producer 2026-12-15T10:01:29.678146+00:00; F* replay 2026-12-15T09:28:23.278130+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 255 (+0/-0) full, 120 (+0/-0) partial | Checker ACCEPT: 771 (+10/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 255 (+0/-0) full, 120 (+0/-0) partial | Checker ACCEPT: 774 (+3/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
-<text x="387" y="206" font-size="12" fill="#94a3b8">F* 143/222 matching rules checked</text>
+<text x="387" y="206" font-size="12" fill="#94a3b8">F* 146/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
 <text x="752" y="206" font-size="12" fill="#94a3b8">F* 254/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
@@ -1075,7 +1075,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="494.28" cy="289.17" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="146"><title>Row 146: In zero equalities, positive integral powers with exponent greater than one reduce to their bases
-F*: PARTIAL; producer: none; pending: 2
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M625.56 288.35l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="630.56" cy="293.35" r="1" fill="#fb923c"/>
@@ -1621,31 +1621,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="476.27" cy="275.68" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="222"><title>Row 222: Bounded nonnegative Int-power expansion under `expand_power` or `som`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M656.32 292.03l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="661.32" cy="297.03" r="1" fill="#fb923c"/>
 <path d="M656.32 287.53a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M656.32 287.53a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="656.32" cy="292.03" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="656.32" cy="292.03" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="223"><title>Row 223: Default small Int-power expansion for unsigned exponent at most 10 and `max_degree`, with `mul_to_power=false`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M501.77 343.23l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="506.77" cy="348.23" r="1" fill="#fb923c"/>
 <path d="M501.77 338.73a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M501.77 338.73a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="501.77" cy="343.23" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="501.77" cy="343.23" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="224"><title>Row 224: Same default small-power expansion with `mul_to_power=true` and no other expansion option
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M549.21 251.04l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="554.21" cy="256.03999999999996" r="1" fill="#fb923c"/>
 <path d="M549.21 246.54a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M549.21 246.54a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="549.21" cy="251.04" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="549.21" cy="251.04" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="225"><title>Row 225: Real `1^e=1`, `x^0=1`, `x^1=x`
 F*: PARTIAL; producer: none; pending: 1
