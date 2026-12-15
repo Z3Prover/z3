@@ -7424,3 +7424,85 @@ staging/discovery, not the small Array proofs. Measure those boundaries
 before changing caching or proof resources. Keep this integration local
 until the next ten-gain acceptance milestone; no repeated full matrix,
 bindings, CLI/help or solver smoke tests are in this cone.
+
+## Arena1 opaque-index Array producers: 2026-12-15
+
+Ten exact report-linked signatures now pass the certified producer where the
+frozen baseline declined: **549,550,552,555,557-560,562,563**. All ten ordinary
+native artifact sets stay byte-identical. These broaden existing partial
+signatures, not whole-row coverage or replay ACCEPTs. Counts remain
+**873 ACCEPT / 268 PARTIAL / 4 unsupported**; all 1,145 case dictionaries,
+twelve scoped receipts and 204 historical frames remain exact. Append
+producer-only frame 205. No native arithmetic/BV/sequence/regex engine changed.
+
+The semantic index is parameterized by an equality carrier; opaque indices
+are not assumed distinct from their AST IDs. Unknown equality remains an ITE,
+while a known-distinct literal coordinate justifies pair inequality. Preserve
+typed links and private-store/expansion/sort guards. Boolean-map guards and
+three-dimensional fallback stay restricted. Generated runtime ABI is unchanged.
+Genuine Array-only generation binds all 142 identities and retains the intact
+previous full receipt for 134 unaffected identities. All 406 production proof
+inputs are unchanged, so there is no unrelated production proof/replay run.
+
+| Measured phase | Seconds | Result |
+|---|---:|---|
+| Initial generation | 32.372 | Reserved F* `opaque` name; no publication |
+| Second generation | 96.743 | Failed control; hidden captured diagnostic |
+| Direct focused verification | 83.833 | Combined policy control fails; 61.205s in that lemma |
+| Split-control complete three-source verification | 31.037 | PASS, four workers, unchanged limits |
+| Genuine scoped generation | 13.251 | PASS; warm complete closure 1.12s |
+| Two affected native suites | 18.3 | PASS, two jobs |
+| Existing generator regressions | 1.204 | 28 PASS; unittest-reported duration |
+| Exact before/after extraction and comparison | 2.060 | Ten real gains; ten unchanged ordinary artifact sets |
+| Final byte-exact binary extraction and comparison | 1.145 | Same ten gains and unchanged ordinary artifacts |
+
+Build wall was not captured; the four-worker incremental `test-z3` build
+completed successfully. These are measured phases, not total milestone wall.
+Splitting the failed combined control into closed, top-level packets and four
+lemmas reduces individual checks to **0.056-3.631s**, without raising limits.
+Both failed generation receipts and the direct failure are retained. The wrapper
+now exposes captured subprocess diagnostics rather than only the traceback.
+The final audit binds **580 exact staged/worktree source identities**. A CRLF/LF
+mismatch in the compiled native test required normalizing that file, rebuilding
+only its object and rerunning its 0.08s test and the final extraction; the
+earlier binary and comparison remain retained, not relabeled.
+Evidence: `build/arena-producer-array-opaque`.
+## Arena1 retained structural/Array integration: 2026-12-15 (ae5574421)
+
+The structural acceptance milestone is published at **64a3d2272**.
+Bench **49587498038**, CoZ3 **590b299b4953** and Pages **49587600010**
+succeeded; all three exact committed/live visuals were independently checked.
+The actual mandatory pull obtained **ae5574421**, not an inferred merge tip.
+No native, producer or checker implementation changes and no ACCEPT gains
+arrive beyond the published milestone.
+
+Retain all 1,145 exact local measured dictionaries, twelve scoped receipts
+and 203 distinct exact parent frames; append union frame 204. Counts stay
+**873 ACCEPT / 268 PARTIAL / 4 unsupported**. Incoming full-campaign
+measurements remain original Git-parent/history evidence, not new local runs.
+The original upstream timing section below is retained historical evidence.
+
+The incoming genuine full producer receipt is retained byte-for-byte, with
+all 142 source/output identities equal to both parents and the merged tree.
+There is no reason to regenerate identical producers or hash-union metadata.
+The 406-source successful proof stamp, tool/resource identities and checked
+digests validate unchanged in **34.507s**, including source staging and
+dependency discovery. The stamp is byte-identical; no verifier was launched.
+Its old 45.150s verification field is retained provenance, not current work.
+All published runtime/native/proof inputs remain exact, so no native build,
+repeat proof, extraction, C compilation or unrelated tests are warranted.
+
+Evidence: `build/arena-merge-structural-ae5574421`. Keep this validated
+integration local until the next producer milestone. Source staging/discovery
+is now a measured cache-hit cost worth addressing separately from small proofs.
+
+| Measured integration phase | Wall seconds |
+|---|---:|
+| Current complete production cache identity validation | 34.507 |
+| Single 204-frame visual render | 39.044 |
+
+```mermaid
+pie title Measured integration phases only, not total integration wall
+    "Cache identity, staging and discovery" : 34.507
+    "Visual render" : 39.044
+```

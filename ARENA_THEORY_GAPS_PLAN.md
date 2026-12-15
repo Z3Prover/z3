@@ -9,6 +9,49 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Opaque-index Array producer milestone
+
+Ten genuine frozen-binary decline-to-PASS signatures broaden rows **549, 550,
+552, 555, 557-560, 562 and 563** to mixed Int/opaque index carriers. This is
+**zero new matrix marks and zero new ACCEPTs**: all ten rows remain partial.
+The semantic model now quantifies over an equality carrier rather than assuming
+opaque AST IDs denote different values. One/two-coordinate links and all
+private-store/expansion/sort guards remain; three-dimensional fallback and
+the restricted Boolean-map rules are unchanged.
+
+All three Array sources verify in 31.037s; genuine scoped generation takes
+13.251s (1.12s warm complete closure). Two affected native suites and all 28
+generator regressions pass. Ten ordinary native artifact sets are byte-identical.
+All 1,145 measured dictionaries, twelve scoped receipts, 406 production proof
+inputs and 204 prior frames remain exact; append producer-only frame 205.
+Retain the intact incoming full producer receipt as generation's parent.
+
+Publish only to `origin/arena1`, dispatch the pinned bench publisher, independently
+verify exact source/CoZ3/Pages/assets, then actually integrate `origin arena`
+and validate only its intersecting cone. Only then change the existing
+two-minute idle schedule's track back to **accept**.
+
+### Retained integration before opaque-index producers
+
+The structural acceptance milestone is published at **64a3d2272**.
+Bench **49587498038**, CoZ3 **590b299b4953**, Pages **49587600010**
+and independent exact committed/live asset checks succeeded. The mandatory
+actual pull retains **ae5574421** locally. It adds no implementation changes
+or ACCEPT gains to the published tree. Keep all 1,145 exact local cases,
+twelve scoped receipts and all 203 distinct parent frames; append union
+frame 204. The intact incoming full producer receipt has the same 142
+source/output identities; no regeneration or hash union is necessary.
+The complete 406-source source/tool/resource/checked cache identity validates
+unchanged in 34.507s, without launching a verifier or rebuilding native code.
+
+After committing this validated integration locally, next two-minute idle
+track: **producer/rewrite**, requiring at least ten genuine report-linked
+gains outside the excluded native engines. Retained incoming results do
+not count as new milestone gains. Do not push this integration by itself;
+include it in the next milestone on `arena1`.
+
+### Published structural acceptance milestone
+
 The structural-regex acceptance milestone has ten verified native-DAG
 PARTIAL1-to-ACCEPT0 conversions: **829, 833, 848, 850, 865-867, 872,
 873 and 878**. Counts are now **873 ACCEPT / 268 PARTIAL / 4 unsupported**.
@@ -19,12 +62,11 @@ compiled runtime controls and 28 targeted harness/history regressions pass.
 All ten actual native artifact sets, the binary and the entire 142-file
 producer receipt remain byte-identical. No excluded native engine changed.
 
-Keep the current acceptance track until this milestone is pushed only to
-`origin/arena1`, its exact bench/CoZ3/Pages/assets publication is independently
-verified, and an actual `origin arena` pull is integrated and validated
-locally. Only then advance to the next ten-gain producer/rewrite milestone.
-Continue the existing two-minute idle schedule, aggregate eight-worker ceiling
-and private native Linux caches; do not start a competing writer.
+Publication and the actual validated `origin arena` integration complete
+the acceptance track; only the local integration commit remains before
+advancing. Continue the existing two-minute idle schedule, aggregate
+eight-worker ceiling and private native Linux caches; do not start a
+competing writer.
 
 ### Retained integration before structural acceptance
 

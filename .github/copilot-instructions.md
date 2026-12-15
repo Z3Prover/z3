@@ -206,10 +206,20 @@ complete dependency closure and `--jobs` scheduler as finite sets. Split closed
 positive, link, shape, policy and nested refusal goals instead of grouping large
 normalization conjunctions. A-3 adds exactly two Bool/Int coordinates; preserve
 both domain/index links, the actual last store value and the private-store,
-expansion and sorting guards. Three-dimensional/non-Bool-or-Int indexed scalar
-rules still decline. Store order is declaration-ID structural order, not numeric
+expansion and sorting guards. A-4 parameterizes the semantic index carrier:
+one/two-coordinate indexed scalar rules also accept opaque native kind 3.
+Distinct AST IDs never prove opaque values unequal; require a known-distinct
+literal coordinate or retain the equality ITE. Three-dimensional scalar rules
+still decline, and Boolean-map `single` guards remain Bool/Int-only.
+Store order is declaration-ID structural order, not numeric
 literal order: create fixture numerals in an explicit order and preserve the
 same input in frozen-binary before/after comparisons.
+
+For closed refusal controls, name packets at top level and split each policy
+into its own lemma. A local record alias made one Array control fail after
+61.205s; four closed lemmas pass in 0.056-3.631s at unchanged limits.
+Capture `CalledProcessError.stdout` and `.stderr` in private build wrappers;
+a traceback alone hides the actual verifier failure. Preserve failed receipts.
 
 Byte preflight accepts raw bytes already equal to staged bytes, including
 deliberately retained CRLF files. Only otherwise compare a CRLF-to-LF view
