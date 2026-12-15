@@ -33,14 +33,17 @@ class StagedSourceTests(unittest.TestCase):
 
 
 class IncrementalArenaTests(unittest.TestCase):
-    def run_with_changed_digest(self, relative, array=False, datatype=False, finite_field=False, pb=False):
+    def run_with_changed_digest(self, relative, array=False, datatype=False, finite_field=False, pb=False,
+                                floating_point=False):
         target = pilot.ROOT / relative
         digest = pilot.digest
         with tempfile.TemporaryDirectory() as output:
             args = argparse.Namespace(
                 fstar=Path(output) / "fstar", smt=Path(output) / "z3",
-                build_dir=Path(output), check=False, finite_set_only=not (array or datatype or finite_field or pb),
-                array_only=array, datatype_only=datatype, finite_field_only=finite_field, pb_only=pb)
+                build_dir=Path(output), check=False,
+                finite_set_only=not (array or datatype or finite_field or pb or floating_point),
+                array_only=array, datatype_only=datatype, finite_field_only=finite_field, pb_only=pb,
+                floating_point_only=floating_point)
             with patch.object(pilot, "digest", side_effect=lambda path:
                               "0" * 64 if path == target else digest(path)):
                 with patch.object(pilot, "run", side_effect=ReachedVerifier) as run:
@@ -127,6 +130,49 @@ class IncrementalArenaTests(unittest.TestCase):
     def test_pb_scope_rejects_shared_protocol_change(self):
         with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
             self.run_with_changed_digest("fstar/glue/arena/Z3.Arena.Protocol.fsti", pb=True)
+
+    def test_fp_scope_allows_selected_source(self):
+        with self.assertRaises(ReachedVerifier):
+            self.run_with_changed_digest(
+                "fstar/glue/arena/fp/Z3.Arena.FloatingPoint.Rewriter.fsti", floating_point=True)
+
+    def test_fp_scope_rejects_changed_pb_checker(self):
+        with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
+            self.run_with_changed_digest(
+                "src/ast/arena/generated/Z3_Arena_Pb_Rewriter.c", floating_point=True)
+
+    def test_fp_scope_rejects_shared_protocol_change(self):
+        with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
+            self.run_with_changed_digest("fstar/glue/arena/Z3.Arena.Protocol.fsti", floating_point=True)
+
+    def test_fp_scope_discovers_complete_implementation_closure(self):
+        with tempfile.TemporaryDirectory() as output:
+            args = argparse.Namespace(
+                fstar=Path(output) / "fstar", smt=Path(output) / "z3",
+                build_dir=Path(output), check=False, finite_set_only=False, floating_point_only=True)
+            closure = {"glue/arena/fp/Z3.Arena.FloatingPoint.Rewriter.fsti",
+                       "glue/arena/fp/Z3.Arena.FloatingPoint.Rewriter.fst",
+                       "glue/arena/fp/Z3.Arena.FloatingPoint.RewriterTests.fst",
+                       "theories/fp/Z3.FloatingPoint.Value.fsti",
+                       "theories/fp/Z3.FloatingPoint.Value.fst"}
+
+            def run(command):
+                if command[-1] == "--version":
+                    return "Z3 version 5.4.2" if command[0] == args.smt else "FStar"
+                self.assertIn("--jobs", command)
+                self.assertIn("--directory", command)
+                self.assertTrue(closure.issubset({str(arg) for arg in command}))
+                raise ReachedVerifier
+
+            with patch.object(pilot, "stage_sources", return_value=Path(output)):
+                with patch.object(pilot.checker_scope, "verification_closure", return_value=closure) as discover:
+                    with patch.object(pilot, "run", side_effect=run):
+                        with self.assertRaises(ReachedVerifier):
+                            pilot.build(args)
+                    roots = {str(arg) for arg in discover.call_args.args[0]}
+                    self.assertIn("glue\\arena\\fp\\Z3.Arena.FloatingPoint.Rewriter.fst"
+                                  if pilot.ROOT.drive else "glue/arena/fp/Z3.Arena.FloatingPoint.Rewriter.fst",
+                                  roots)
 
     def test_pb_scope_starts_with_its_private_implementation(self):
         with tempfile.TemporaryDirectory() as output:

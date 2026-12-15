@@ -8,6 +8,7 @@ module L = FStar.List.Tot
 module I = FStar.UInt32
 module R = Z3.Proof.Clause
 module F = Z3.FloatingPoint.RewriteDispatch
+module A = Z3.FloatingPoint.ArithmeticDispatch
 
 let s = SortApp (FloatSymbol 8 24) []
 let wide = SortApp (FloatSymbol 11 53) []
@@ -79,12 +80,85 @@ let negatives : list (expr & expr) = [
 let rec chain (n:nat) : Tot expr (decreases n) =
   if n = 0 then pzero else neg (chain (n - 1))
 
+let arithmetic (op:nat) (xs:list expr) = app op s xs
+let add (a b:expr) = arithmetic 922 [rm 0; a; b]
+let sub (a b:expr) = arithmetic 923 [rm 0; a; b]
+let fma (a b c:expr) = arithmetic 926 [rm 0; a; b; c]
+let arithmetic_positives : list (expr & expr) = [
+  (add pinf pinf, pinf);
+  (sub pinf pinf, nan);
+  (arithmetic 924 [rm 0; pinf; pinf], pinf);
+  (arithmetic 925 [rm 0; pinf; pinf], nan);
+  (fma pzero pzero pinf, pinf);
+  (arithmetic 927 [rm 0; pzero], pzero);
+  (arithmetic 928 [rm 0; nzero], nzero);
+  (arithmetic 929 [pinf; pzero], nan);
+  (sub x y, add x (neg y));
+  (fma pzero x nan, nan);
+  (add ninf pinf, nan);
+  (arithmetic 922 [rm 3; pzero; nzero], nzero);
+  (add pzero nzero, pzero);
+  (arithmetic 924 [rm 0; nzero; ninf], nan);
+  (arithmetic 925 [rm 4; nzero; pinf], nzero);
+  (arithmetic 927 [rm 2; ninf], nan);
+  (arithmetic 928 [rm 1; ninf], ninf);
+  (fma nan x y, nan)
+]
+let arithmetic_negatives : list (expr & expr) = [
+  (add pinf pinf, ninf);
+  (sub pinf pinf, pinf);
+  (arithmetic 924 [rm 0; pinf; pinf], nan);
+  (arithmetic 925 [rm 0; pinf; pinf], pinf);
+  (fma pzero pzero pinf, nan);
+  (arithmetic 927 [rm 0; pzero], nzero);
+  (arithmetic 928 [rm 0; nzero], pzero);
+  (arithmetic 929 [pinf; pzero], pzero);
+  (sub x y, add x y);
+  (fma pzero x nan, pinf);
+  (arithmetic 922 [rm 0; x; y], arithmetic 922 [rm 0; y; x]);
+  (arithmetic 922 [rm 5; pinf; pinf], pinf);
+  (App {decl_name="fp.add"; domain=[F.rounding_sort; s; s]; range=s;
+        interp=None; int_params=[]} [rm 0; pinf; pinf], pinf);
+  (App {decl_name="fp.add"; domain=[F.rounding_sort; s; s]; range=s;
+        interp=Some 922; int_params=[0]} [rm 0; pinf; pinf], pinf);
+  (arithmetic 922 [rm 0; pinf; app 901 wide []], pinf);
+  (sub (Var 0 s) y, add (Var 0 s) (neg y))
+]
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 24000 && I.v index < 24044) {
+  if (I.v index >= 24044 && I.v index < 24080) {
+    let offset = I.v index - 24044;
+    match L.nth arithmetic_positives (offset / 2) {
+      Some pair -> {
+        let a, b = pair;
+        if (offset % 2 = 0) { ArenaReplay.check (Rewrite a b) a b }
+        else { ArenaReplay.check (Rewrite b a) b a }
+      }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index >= 24080 && I.v index < 24096) {
+    match L.nth arithmetic_negatives (I.v index - 24080) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index = 24096) {
+    ArenaReplay.check (Rewrite (sub x y) (add x (neg y))) (sub x y) x
+  } else if (I.v index = 24097) {
+    ArenaReplay.check (Trans (Rewrite (sub x y) (add x (neg y))) (Refl x)) (sub x y) x
+  } else if (I.v index = 24098) {
+    let bad = Rewrite (sub x y) (add x y);
+    ArenaReplay.check (Trans bad (Sym bad)) (sub x y) (sub x y)
+  } else if (I.v index = 24203 || I.v index = 24204) {
+    let e = chain (if I.v index = 24203 then 127 else 128);
+    if (A.check e e) { 0ul } else { 1ul }
+  } else if (I.v index = 24205) {
+    let target = arithmetic 922 [rm 4; x; neg y];
+    ArenaReplay.check (Rewrite (sub x y) target) (sub x y) target
+  } else if (I.v index >= 24000 && I.v index < 24044) {
     let offset = I.v index - 24000;
     match L.nth positives (offset / 2) {
       Some pair -> {

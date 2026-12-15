@@ -43,6 +43,7 @@ module CharacterSequence = ArenaSequenceCharacterTests
 module BoundarySequence = ArenaSequenceBoundaryTests
 module HigherOrderSequence = ArenaSequenceHigherOrderTests
 module ReverseRegex = ArenaRegexReverseTests
+module LoopRegex = ArenaRegexLoopTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 module PB = ArenaPbTests
@@ -68,10 +69,13 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 24000 && I.v index < 24213) {
+  if (ArenaValueTests.selected (I.v index)) {
+    ArenaValueTests.run index
+  } else if (I.v index >= 24000 && I.v index < 24213) {
     ArenaFloatingPointTests.run index
   } else if ((I.v index >= 19000 && I.v index < 19212) ||
-             (I.v index >= 23000 && I.v index < 23019)) {
+             (I.v index >= 23000 && I.v index < 23019) ||
+             (I.v index >= 25000 && I.v index < 25019)) {
     ArenaBinderTests.run index
   } else if (I.v index >= 18000 && I.v index < 18212) {
     ArenaArrayFunctionTests.run index
@@ -83,6 +87,10 @@ fn run (index:I.t)
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
+  } else if (I.v index >= 10500 && I.v index < 10532) {
+    LoopRegex.cases_length ();
+    let a, b = FStar.List.Tot.index LoopRegex.cases (I.v index - 10500);
+    ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 10400 && I.v index < 10440) {
     ReverseRegex.cases_length ();
     let a, b = FStar.List.Tot.index ReverseRegex.cases (I.v index - 10400);

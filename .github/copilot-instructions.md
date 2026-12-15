@@ -222,6 +222,31 @@ calls, keeping higher-order Boolean-cube helpers ghost-only. Run
 `arena_certified_pb`, `arena_theory_plugins` and `arena_certified_expansion`,
 plus selected report fixtures, not a full Pulse campaign for producer-only work.
 
+FP-only producer work uses `build_arena_pilot.py --floating-point-only`.
+It verifies the complete five-source implementation/test closure, including
+`FloatingPoint.Value.fst`, in a byte-exact native Linux mirror with bounded
+`--jobs`. Keep its private fixed-word ABI, shared ABI and retained producer
+hashes distinct. FP-1 covers twelve partial structural/special-value signatures,
+not new replay ACCEPTs or finite arithmetic/conversions. Native candidates need
+checked plugin declarations and endpoint links; unsupported cases must roll
+back and retain fallback. Test `arena_certified_fp`, `arena_fpa_rewriter`,
+`arena_theory_plugins`, `arena_certified_expansion`, `arena_rewriter` and the
+selected direct/public report fixtures. Separate packet-shape facts from IEEE
+semantics, prune irrelevant definitions with `using_facts_from`, and compose
+the proof at zero fuel; do not combine every guard into one postcondition.
+
+FP arithmetic acceptance uses the independent
+`FloatingPoint.ArithmeticDispatch`, not a change to FP-1 producer provenance.
+Native tags 922-929 authenticate arithmetic declarations, rounding/operand/result
+sorts, arities and parameters. Its special-value semantics leaves finite
+rounding unconstrained, shares addition's primitive for subtraction, and proves
+NaN FMA propagation. Do not infer finite-arithmetic coverage from the special
+native fixtures at 1000-1007. Preserve the 256-node/closed-sort guards and all
+124 FP controls within the existing 24000-series namespace. Use the same
+`--acceptance-family floating-point` path and complete implementation closure.
+Hide irrelevant primitive case splits during shape/composition proofs; the
+small arithmetic lemmas verify below 0.25s without changing fuel or limits.
+
 The checked Boolean fallback reuses that kernel's Boolean fragment: at most
 three opaque Boolean atoms, 32 shared packet nodes and depth 12. Native Basic
 rules propose candidates; exhaustive source/target equivalence is the
@@ -271,7 +296,7 @@ resource limits instead of supplying the missing proof steps.
 
 `fstar\tools\build_arena_pilot.py` verifies and regenerates certified C/header
 files and `src\ast\arena\generated\Z3_Arena_Protocol.json`; `--check` requires
-byte-identical regeneration. Full and finite-set generation discover the complete
+byte-identical regeneration. Full, finite-set and FP generation discover the complete
 implementation closure, stage exact sources and use `--jobs` (default four).
 Other scoped producer loops remain serial; `--jobs` does not parallelize them.
 When useful, preverify their complete closure into `<build-dir>\cache` with
@@ -322,10 +347,15 @@ provenance, prior selected-row evidence and a retained snapshot hash. It updates
 only measured cells and keeps other rows and the dated full-campaign metadata
 historical; mixed progress visuals label scoped and retained replay times.
 
-For binder acceptance use `--acceptance-family binder`. The combined
-`ArenaBinderTests` retains the 19000- and 23000-series controls; also verify
-the incoming `ArenaBoundedBinderTests` fixture before extraction. Keep both
-`RewriteDispatch` and `NativeRewriteDispatch` implementations. The retained
+For binder acceptance use `--acceptance-family binder`. `ArenaBinderTests`
+delegates retained 23000-series controls to `ArenaBoundedBinderTests`; verify
+both fixture roots before extraction. Keep the 19000-series controls and the
+independent general `RewriteDispatch` implementation as well. The retained
+`NativeRewriteDispatch` and its fixture bodies are independent too: native
+binder controls use 25000-series (a 2000 dispatch offset from their imported
+23000 labels), while bounded controls retain 23000-series. Preserve all 96
+controls and all three implementations when integrating either stream.
+The retained
 `BoundedDispatch` checks closed, correctly scoped endpoints with a 128-node budget;
 Boolean distribution permits at most eight binders. DER supports a closed
 single-variable witness or the checked acyclic two-variable dependency shape,

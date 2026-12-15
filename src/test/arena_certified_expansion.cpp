@@ -558,13 +558,24 @@ void tst_arena_certified_expansion() {
             expr_ref opaque_reverse(m.mk_app(reverse_namesake, r.get()), m);
             check(sequences, m.mk_app(reverse_namesake, reversed.get()), nullptr);
             check(sequences, seq.re.mk_reverse(opaque_reverse), nullptr);
+            expr_ref epsilon(seq.re.mk_to_re(empty), m);
+            check(sequences, seq.re.mk_loop(r, 4u, 2u), none);
+            check(sequences, seq.re.mk_loop(r, 0u, 0u), epsilon);
+            check(sequences, seq.re.mk_loop(r, 1u, 1u), r);
+            check(sequences, seq.re.mk_loop(none, 0u, 4u), epsilon);
+            check(sequences, seq.re.mk_loop(none, 2u, 4u), none);
+            check(sequences, seq.re.mk_loop(r, 2u, 4u), nullptr);
+            check(sequences, seq.re.mk_loop(r, 0u), nullptr);
+            check(sequences, seq.re.mk_power(r, 3), nullptr);
+            func_decl_ref loop_namesake(m.mk_func_decl(symbol("re.loop"), 1,
+                                                       reverse_domain, re_sort), m);
+            check(sequences, m.mk_app(loop_namesake, r.get()), nullptr);
             expr_ref singleton(seq.re.mk_to_re(y), m);
             expr_ref member_equality(m.mk_eq(x, y), m);
             check(sequences, seq.re.mk_in_re(x, none), f);
             check(sequences, seq.re.mk_in_re(x, all), t);
             check(sequences, seq.re.mk_in_re(x, singleton), member_equality);
             check(sequences, seq.re.mk_in_re(x, r), nullptr);
-            expr_ref epsilon(seq.re.mk_to_re(empty), m);
             expr_ref star(seq.re.mk_star(r), m);
             for (bool swap : {false, true}) {
                 check(sequences, seq.re.mk_concat(swap ? r.get() : none.get(),
