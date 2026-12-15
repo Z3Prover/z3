@@ -1,3 +1,32 @@
+## Arena1 native character acceptance: 2026-12-15
+
+Ten actual native proof DAGs at **986, 990-993 and 995-999** change from
+PARTIAL 1 to **ACCEPT 0**: contradictory character intervals, concrete and
+bounded/reflexive character ordering, concrete character/BV18 conversions,
+the valid character roundtrip, ASCII digit classification and literal
+character equality. Counts are **825 ACCEPT / 316 PARTIAL / 4 unsupported**.
+All 1,135 unselected case dictionaries, nine preceding scoped receipts,
+180 exact historical frames and all producer marks remain unchanged.
+
+The independent primitive model uses character codes **0..196607**, unsigned
+18-bit words and exact native declaration identities, signatures, parameters
+and actual operand sorts. Boolean evaluation, conversion normalization and
+interval contradiction have small separate proved lemmas. Out-of-alphabet
+BV-to-character conversion retains an arbitrary interpretation, not zero.
+Both endpoints must be closed and fit a combined 128-node budget. Feasible
+free-character intervals are not identically true; existential row 987 is
+not counted. Opaque/malformed declarations, invalid literals, wrong widths
+and unsupported signatures fail closed. Native transport, F* extraction and
+C compilation remain explicit trust boundaries.
+
+The complete 392-source production gate, ten-DAG runtime replay, 52 positive/
+refusal/structural/budget controls and 12 scoped harness tests pass. The
+eleven solver-proof payload sets are byte-identical to baseline; nine
+transport files gain authenticated tags, while retained `char.to_int` and
+literal-equality transport are unchanged. Keep the intact verified 136-file
+producer receipt. No arithmetic, BV or sequence/regex rewrite engine changes.
+This is a scoped acceptance milestone, not a fresh full matrix campaign.
+
 ## Arena1 retained post-Basic-producer integration: 2026-12-15 (528740240)
 
 Published producer milestone `afc3694c7` is independently verified through
@@ -2442,6 +2471,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 **`floating-point-special-arithmetic-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T09:46:20.401496+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`floating-point-exact-conversions`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T11:44:52.701997+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`character-native-primitives`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (character); replayed 2026-12-15T13:07:50.027428+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
@@ -5205,7 +5236,7 @@ not character-family dispatch.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
 | Otherwise-failed application with eligible ITE argument and shallow/uniquely referenced branch: lift ITE | ✓ | — | — | — | PARTIAL 1; 0.355 | N/A | — | N/A | — | N/A | — |
-| Recognized conjunction of character ranges has empty feasible intersection: false | ✓ | — | — | — | PARTIAL 1; 0.720 | N/A | — | N/A | — | FAILURE | — |
+| Recognized conjunction of character ranges has empty feasible intersection: false | ✓ | — | — | ✓ | ACCEPT 0; 0.096 | N/A | — | N/A | — | FAILURE | — |
 | All-range condition on uninterpreted character has nonempty feasible range: true | ✓ | — | — | — | PARTIAL 1; 0.221 | N/A | — | N/A | — | N/A | — |
 | Character-condition utility removes listed trivially true literal/reflexive comparisons and detects listed false comparisons | ✓ | — | — | — | PARTIAL 1; 2.552 | N/A | — | N/A | — | FAILURE | — |
 | Character-condition utility finds defining equality: substitute solution, retain defining equality for non-uninterpreted element | ✓ | — | — | — | PARTIAL 1; 1.374 | N/A | — | N/A | — | FAILURE | — |
@@ -5220,16 +5251,16 @@ Evidence: **LC:55-115; AC:14-63**. Literal equality also uses legacy Basic.
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| `char.le(0,c) = true` | ✓ | ✓ | — | — | PARTIAL 1; 0.214 | N/A | — | N/A | — | N/A | — |
-| `char.le(c,max_char) = true` | ✓ | ✓ | — | — | PARTIAL 1; 0.214 | N/A | — | N/A | — | N/A | — |
-| Concrete character less-or-equal evaluation | ✓ | ✓ | — | — | PARTIAL 1; 0.281 | N/A | — | N/A | — | N/A | — |
-| Symbolic `char.le(c,c) = true` | — | ✓ | — | — | PARTIAL 1; 0.215 | N/A | — | N/A | — | N/A | — |
+| `char.le(0,c) = true` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
+| `char.le(c,max_char) = true` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
+| Concrete character less-or-equal evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.057 | N/A | — | N/A | — | N/A | — |
+| Symbolic `char.le(c,c) = true` | — | ✓ | — | ✓ | ACCEPT 0; 0.052 | N/A | — | N/A | — | N/A | — |
 | Concrete `char.to_int` gives integer code point | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
-| Concrete `char.to_bv` gives code-point BV at character width | — | ✓ | — | — | PARTIAL 1; 0.140 | N/A | — | N/A | — | N/A | — |
-| `char.from_bv` of unsigned numeral at most `max_char` gives character constant | ✓ | ✓ | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
-| `char.from_bv(char.to_bv(c)) = c` | — | ✓ | — | — | PARTIAL 1; 0.135 | N/A | — | N/A | — | N/A | — |
-| Concrete character `is_digit` gives ASCII decimal-digit test | ✓ | ✓ | — | — | PARTIAL 1; 0.197 | N/A | — | N/A | — | N/A | — |
-| Literal character equality through legacy generic equality/arena character equality | ✓ | ✓ | — | — | PARTIAL 1; 0.246 | N/A | — | N/A | — | N/A | — |
+| Concrete `char.to_bv` gives code-point BV at character width | — | ✓ | — | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
+| `char.from_bv` of unsigned numeral at most `max_char` gives character constant | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
+| `char.from_bv(char.to_bv(c)) = c` | — | ✓ | — | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | N/A | — |
+| Concrete character `is_digit` gives ASCII decimal-digit test | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
+| Literal character equality through legacy generic equality/arena character equality | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.059 | N/A | — | N/A | — | N/A | — |
 
 </div>
 

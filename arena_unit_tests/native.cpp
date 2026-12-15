@@ -500,8 +500,29 @@ struct exporter {
             params.push_back(std::to_string(character));
             return 423;
         }
-        if (d->get_family_id() == seq.get_char_family_id() && k == OP_CHAR_TO_INT)
-            return d->get_num_parameters() == 0 ? 434 : 0;
+        if (d->get_family_id() == seq.get_char_family_id()) {
+            if (d->get_num_parameters() || d->get_arity() != a->get_num_args()) return 0;
+            for (unsigned i = 0; i < a->get_num_args(); ++i)
+                if (d->get_domain(i) != a->get_arg(i)->get_sort()) return 0;
+            if (k == OP_CHAR_TO_INT)
+                return a->get_num_args() == 1 && seq.is_char(a->get_arg(0)) &&
+                    arith.is_int(a->get_sort()) ? 434 : 0;
+            if (seq.max_char() != 196607) return 0;
+            if (k == OP_CHAR_LE)
+                return a->get_num_args() == 2 && seq.is_char(a->get_arg(0)) &&
+                    seq.is_char(a->get_arg(1)) && m.is_bool(a) ? 980 : 0;
+            if (a->get_num_args() != 1) return 0;
+            auto* x = a->get_arg(0);
+            if (k == OP_CHAR_TO_BV)
+                return seq.is_char(x) && bv.is_bv_sort(a->get_sort()) &&
+                    bv.get_bv_size(a->get_sort()) == 18 ? 981 : 0;
+            if (k == OP_CHAR_FROM_BV)
+                return bv.is_bv_sort(x->get_sort()) && bv.get_bv_size(x->get_sort()) == 18 &&
+                    seq.is_char(a) ? 982 : 0;
+            if (k == OP_CHAR_IS_DIGIT)
+                return seq.is_char(x) && m.is_bool(a) ? 983 : 0;
+            return 0;
+        }
         if (d->get_family_id() == m.get_basic_family_id()) {
             switch (k) {
             case OP_NOT: return 1; case OP_EQ: return 7; case OP_TRUE: return 8;

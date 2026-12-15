@@ -9,6 +9,24 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+Ten genuine character PARTIAL-to-ACCEPT0 conversions now pass on local
+`68a810e71`: **986, 990-993 and 995-999**. The independent character checker
+authenticates primitive declarations; no excluded rewrite engine changes.
+The 392-source production gate, ten actual native DAGs, 52 controls and
+12 scoped harness tests pass. Preserve all 1,135 unselected dictionaries,
+nine prior scoped receipts, 180 exact inherited frames and the intact
+136-file producer receipt. The resulting mixed snapshot is
+**825 ACCEPT / 316 PARTIAL / 4 unsupported**, with frame 181.
+
+Commit/push this milestone only to `origin/arena1`, dispatch the bench
+publisher with `arena_ref=arena1` and `refresh_nfv=false`, verify its exact
+source, CoZ3 commit, Pages deployment and all three committed/live assets,
+then pull `origin arena`. Preserve and validate that integration locally
+before switching the two-minute idle schedule back to the producer track.
+Do not count incoming improvements again or start concurrent output writers.
+
+### Previous published milestone and retained integration
+
 The ten partial Basic producer gains are published at `afc3694c7`, verified
 through bench `49541904786`, CoZ3 `1e429b395`, Pages `49541985393` and all
 three exact committed/live assets. The mandatory local pull retains incoming

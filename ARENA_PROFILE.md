@@ -5,6 +5,60 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 bounded character acceptance: 2026-12-15
+
+Source is local `68a810e71` plus the staged character milestone. Ten genuine
+native proof DAGs change from PARTIAL 1 to ACCEPT 0; all 52 positive, refusal,
+root, disconnected/shared-leaf and exact/over-budget controls pass.
+The original eleven solver-proof payload sets remain byte-identical; only
+nine authenticated transport files change. Retained `char.to_int` and
+literal-equality transport are unchanged. Preserve all 136 producer identities,
+390 previous proof-source identities, nine scoped receipts and 180 exact
+historical frames. No full matrix campaign, unrelated native suite or
+binding smoke test was run.
+
+| Phase | Wall seconds | Scope |
+|---|---:|---|
+| Focused preparation | 33.371 | Complete six-source character implementation closure; verifier itself 2.11s |
+| Native incremental build | 36.800 | Existing CMake/Ninja test-z3 target, four workers |
+| Production preparation | 81.419 | Complete 392-source gate; verifier 39.00s with four workers, remaining staging/discovery/hashing not separately isolated |
+| Scoped replay pipeline | 96.353 | Warm production gate reuse, four fixture modules, extraction, GCC 15 and five runtime repetitions |
+| Replay fixture proof | 10.893 | Native structural/semantic replay client |
+| Context replay proof | 6.091 | Shared context client; overlaps character controls |
+| Character controls proof | 2.803 | All 52 controls |
+| Native DAG fixture proof | 4.182 | Ten actual exported DAGs |
+| Cherry extraction | 9.952 | Scoped fixtures and their actual semantic dependencies |
+| GCC 15 shared library | 34.160 | Largest measured replay phase |
+| Scoped Python tests | 2.430 | 12 tests; runner-reported duration |
+
+```text
+Scoped replay pipeline  96.35s |################################|
+Production preparation 81.42s |###########################     |
+  production verifier  39.00s |#############                   |
+Native build           36.80s |############                    |
+GCC replay compilation 34.16s |###########                     |
+Replay client proof    10.89s |####                            |
+Cherry extraction       9.95s |###                             |
+```
+
+These are phase measurements, not additive end-to-end time: independent
+proof clients overlap, and extraction/compilation are included in replay.
+The proof is split into literal, interval, Boolean evaluation and separate
+character/word normalization lemmas. Every new declaration is at most 178ms
+(final theorem 33ms), with fuel 2, ifuel 1 and rlimit 10 unchanged. Private
+native-Linux sources and checked files avoid mounted-tree proof I/O; no
+production cache stamp is inferred from the focused six-source check.
+Total concurrency remains within eight workers, four per native/proof pool.
+
+The initial Python invocation needed source-rooted PYTHONPATH; the corrected
+12-test selection passes. An overly strict scratch comparison assumed every
+candidate needed new transport; literal equality already had exact tags.
+The corrected comparison reuses the same extraction, with no rewritten
+hashes or repeated build. No proof, native build or replay retry was needed.
+Receipts, all original failures and phase sidecars remain under
+`build/arena-accept-character`. Future optimization should target preparation
+and generated C compilation, not inflate the already small proof budgets.
+
 ## Arena1 retained Basic-producer integration: 2026-12-15 (528740240)
 
 The ten-producer milestone is published at `afc3694c7`, verified through bench
