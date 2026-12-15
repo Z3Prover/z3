@@ -70,10 +70,16 @@ let controls_search_rejections () : GTot bool =
   (S.reduce { same with source = { same.source with arity = 2ul } }).kind = 0ul &&
   (S.reduce { same with third = { same.third with sort_tag = 0ul } }).kind = 0ul &&
   not (S.search_checked negative { (failed ()) with rule = 400ul; kind = 302ul; number = I.zero })
-let lemma_search () : Lemma True =
-  assert_norm (controls_search_offsets ());
-  assert_norm (controls_search_boundaries ());
+let lemma_search_offsets () : Lemma True =
+  assert_norm (controls_search_offsets ())
+let lemma_search_boundaries () : Lemma True =
+  assert_norm (controls_search_boundaries ())
+let lemma_search_rejections () : Lemma True =
   assert_norm (controls_search_rejections ())
+let lemma_search () : Lemma True =
+  lemma_search_offsets ();
+  lemma_search_boundaries ();
+  lemma_search_rejections ()
 
 let controls_boundary_equality () : GTot bool =
   let base = binary 51ul in
