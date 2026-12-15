@@ -411,14 +411,17 @@ struct mbp_array_tg::impl {
             return progress;        
         // model based ackermannization: two reads of the same array are
         // related by their indices, which are either equal or different
-        // in the model.
+        // in the model. Arrays are compared modulo the equalities of the
+        // term graph: reads of select(a, i) and select(a, j) are reads of
+        // the same array once i = j was added.
         for (unsigned i = 0; i < rdTerms.size(); ++i) {
             app* e1 = rdTerms.get(i);
             expr* a1 = e1->get_arg(0);
             for (unsigned j = i + 1; j < rdTerms.size(); ++j) {
                 app* e2 = rdTerms.get(j);
                 expr* a2 = e2->get_arg(0);
-                if (!is_seen(e1, e2) && a1 == a2) {
+                if (!is_seen(e1, e2) && m_tg.are_equal(a1, a2)) {
+                    SASSERT(e1->get_num_args() == e2->get_num_args());
                     mark_seen(e1, e2);
                     progress = true;
                     for (unsigned k = 1; k < e1->get_num_args(); ++k) {
