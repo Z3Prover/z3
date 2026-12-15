@@ -1140,6 +1140,17 @@ FLOATING_POINT_CONTROLS = {
     24382: ("floating_point_conversion_shared_pending_occurrences", 2),
 }
 add_controls(FLOATING_POINT_CONTROLS)
+CHARACTER_CONTROLS = {
+    **{30000 + i: (f"character_accept_{i}", 0) for i in range(28)},
+    **{30100 + i: (f"character_reject_{i}", 1) for i in range(18)},
+    30200: ("character_wrong_advertised_root", 4294967295),
+    30201: ("character_disconnected_transitivity", 4294967295),
+    30202: ("character_shared_pending_occurrences", 2),
+    30210: ("character_endpoint_within_budget", 0),
+    30211: ("character_endpoint_over_budget", 1),
+    30212: ("character_open_endpoint", 1),
+}
+add_controls(CHARACTER_CONTROLS)
 ARITHMETIC_POWER_CONTROLS = {
     **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
     **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
@@ -1154,6 +1165,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "datatype": range(1113, 1124),
                    "binder": {1133, 1134, *range(1137, 1146)},
                    "floating-point": range(1000, 1044),
+                   "character": range(986, 1000),
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
@@ -1495,6 +1507,7 @@ def prepare(args):
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ConversionDispatch.fst",
+            "theories/seq/Z3.Char.NativeDispatch.fst",
             "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
@@ -1658,6 +1671,7 @@ def pulse(args):
                        "typed-value": "ArenaValueTests",
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
+                       "character": "ArenaCharacterTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
     ordered = sorted(successful, key=lambda item: item["row"])
@@ -1703,6 +1717,7 @@ def pulse(args):
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
         (HERE / "ArenaBoundedBinderTests.fst", "bounded-binder-verification.log", []),
         (HERE / "ArenaFloatingPointTests.fst", "floating-point-verification.log", []),
+        (HERE / "ArenaCharacterTests.fst", "character-verification.log", []),
         (HERE / "ArenaBinderTests.fst", "binder-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
@@ -1799,6 +1814,7 @@ def pulse(args):
                            "datatype": DATATYPE_CONTROLS,
                            "binder": BINDER_CONTROLS,
                            "floating-point": FLOATING_POINT_CONTROLS,
+                           "character": CHARACTER_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,

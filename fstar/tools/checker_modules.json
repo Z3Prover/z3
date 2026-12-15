@@ -322,6 +322,8 @@
     "theories/seq/Z3.Seq.Character.fst",
     "theories/seq/Z3.Seq.CharacterDispatch.fsti",
     "theories/seq/Z3.Seq.CharacterDispatch.fst",
+    "theories/seq/Z3.Char.NativeDispatch.fsti",
+    "theories/seq/Z3.Char.NativeDispatch.fst",
     "theories/seq/Z3.Seq.Search.fsti",
     "theories/seq/Z3.Seq.Search.fst",
     "theories/seq/Z3.Seq.SearchDispatch.fsti",

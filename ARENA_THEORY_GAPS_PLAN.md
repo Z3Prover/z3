@@ -1,11 +1,44 @@
 # Closing the remaining arena theory gaps
 
-Imported source-stream instructions below are historical branch context. The active arena integration retains its eight-worker aggregate ceiling and one-minute monitor.
+The source-stream instructions below are retained historical branch context, not instructions to change this arena1 checkout, its eight-worker ceiling or its two-minute idle schedule.
 
 Baseline: `fc383e092` on `arena`. Follow `.github/copilot-instructions.md`.
 This plan excludes arithmetic, bit-vector, and sequence/regex rewrite rules.
 Their existing semantic dependencies may be reused, but their rewrite engines,
 coverage claims, and historical checker measurements are not this work's targets.
+
+## Current arena1 continuation
+
+Ten genuine character PARTIAL-to-ACCEPT0 conversions now pass on local
+`68a810e71`: **986, 990-993 and 995-999**. The independent character checker
+authenticates primitive declarations; no excluded rewrite engine changes.
+The 392-source production gate, ten actual native DAGs, 52 controls and
+12 scoped harness tests pass. Preserve all 1,135 unselected dictionaries,
+nine prior scoped receipts, 180 exact inherited frames and the intact
+136-file producer receipt. The resulting mixed snapshot is
+**825 ACCEPT / 316 PARTIAL / 4 unsupported**, with frame 181.
+
+Commit/push this milestone only to `origin/arena1`, dispatch the bench
+publisher with `arena_ref=arena1` and `refresh_nfv=false`, verify its exact
+source, CoZ3 commit, Pages deployment and all three committed/live assets,
+then pull `origin arena`. Preserve and validate that integration locally
+before switching the two-minute idle schedule back to the producer track.
+Do not count incoming improvements again or start concurrent output writers.
+
+### Previous published milestone and retained integration
+
+The ten partial Basic producer gains are published at `afc3694c7`, verified
+through bench `49541904786`, CoZ3 `1e429b395`, Pages `49541985393` and all
+three exact committed/live assets. The mandatory local pull retains incoming
+`528740240`: all 1,145 fresh full-campaign measurements, nine earlier scoped
+receipts, 179 exact inherited frames and one local union frame. Counts remain
+**815 ACCEPT / 326 PARTIAL / 4 unsupported**. All implementation and proof
+bytes are unchanged, including the complete 390-source production closure;
+keep the exact verified 136-file producer receipt. Validate exact staged bytes
+and preserve this reporting-only integration locally, with no duplicate
+native/proof campaign. The next scheduled track is **acceptance**, requiring
+ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions outside excluded engines.
+All older branch-specific statements below remain historical, not active routing.
 
 ## arena3 retained integration of 81a330c61
 
@@ -48,7 +81,7 @@ an expensive campaign/publication; no sub-ten batch or recounted incoming gains.
 Recursive rows 1127-1132 still require definition correspondence, and array 580
 must preserve possibly finite or singleton carriers.
 
-## Current arena1 continuation
+## Earlier arena1 continuation
 
 The next producer milestone on `7931a5127` adds ten genuine partial producers:
 **34-38, 47, 53 and 59-61**. Every exact fixture declines the archived baseline
