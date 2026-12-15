@@ -483,6 +483,10 @@ class RegexLanguageScopedAcceptance(ScopedAcceptance):
     family = "regex-language"
     row_numbers = {931, 932, 933, 976, 977, 978, 980, 982, 983, 984}
 
+class RegexIntervalWordScopedAcceptance(ScopedAcceptance):
+    family = "regex-interval-word"
+    row_numbers = {830, 859, 862, 863, 876, 935, 943, 946, 947, 948}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"

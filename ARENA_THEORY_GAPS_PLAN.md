@@ -9,6 +9,49 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Regex interval and word-language acceptance milestone
+
+Baseline **e266277c5**, evidence `build/arena-accept-regex-frontier`.
+Ten unchanged actual native DAGs, rows **830, 859, 862-863, 876, 935, 943,
+946-948**, move from independently compiled PARTIAL1 baselines to ACCEPT0.
+Counts become **903 ACCEPT / 238 PARTIAL / 4 unsupported**. Preserve all
+1,135 unselected dictionaries, fourteen prior scoped receipts and 213 exact
+frames; append scoped receipt fifteen and frame **214**. All sixty fresh raw
+artifact files, historical canonical hashes, the native binary and the entire
+genuine 142-identity producer receipt remain exact.
+
+Prove interval union/intersection/prefix-difference, singleton concatenation,
+empty-word concatenation membership, conditional singleton membership and
+epsilon-union membership using only primitive semantic meanings. Both directed
+equality orientations remain guarded by declaration/sort/scope/budget checks.
+Do not count row 934: its derivative export is uninterpreted and cannot be
+authenticated by its name. Rows 825/919 remain outside this batch.
+
+All **476 compiled controls** (48 new, 428 retained), thirteen explicit fixture
+roots, the complete **412-source production closure** and all **49 affected
+Python tests** pass. The first scoped pipeline takes **174.475s**, including
+fresh production proof verification; final `replay-3` takes **133.909s**
+with all 412 production checked/source/tool identities authenticated.
+All thirteen scoped fixture checked artifacts exist without warnings 241/247.
+Pure congruence and narrow primitive helpers
+reduce the 38-source focused proof closure from **31.25s to 21.00s** and
+conditional membership from **7.818s to 480ms**, at unchanged fuel3/ifuel1/
+rlimit10. Retain both failed focused attempts and the successful optimization
+baseline. No native build, producer regeneration or excluded rewrite-engine
+development is performed.
+
+Keep the 48 new controls family-local, like arithmetic-power. The global
+catalog and dispatcher match the baseline exactly. Retain the superseded
+global probe's 1,549s censored observation, the 336.513s blanket-NBE failure
+and 11.394s missing-cache failure; do not present exploratory costs as
+successful gates. Avoid unrelated legacy normalization and blanket NBE.
+Final affected Python tests take 12.342s and the final 214-frame render 31.473s.
+
+Publish only to `origin/arena1`, dispatch the Bench Pages publisher with
+`arena_ref=arena1`, independently verify exact source/CoZ3/Pages/assets, then
+actually pull `origin arena` before advancing the existing two-minute idle
+schedule to its next **rewrite** milestone.
+
 ### Two-coordinate Boolean Array producer milestone
 
 Published **e937f1b98** on `arena1`, baseline **1237ac9dc**. Ten genuine frozen-

@@ -5,6 +5,96 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 regex interval and word-language acceptance: 2026-12-15
+
+Baseline **e266277c5**, evidence `build/arena-accept-regex-frontier`.
+Ten unchanged native DAGs, rows **830, 859, 862-863, 876, 935, 943, 946-948**,
+move from independently compiled PARTIAL1 baselines to ACCEPT0. Counts become
+**903 / 238 / 4**. Preserve all 1,135 unselected dictionaries, fourteen prior
+scoped receipts and 213 exact historical frames; append receipt fifteen and
+frame **214**. Native binary and all 142 genuine producer identities stay exact.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Initial 13-candidate frozen-DAG extraction/canonical comparison | 1.677 |
+| Independently compiled ten-PARTIAL1 baseline, four workers | 144.307 |
+| Complete 38-source focused proof before optimization | 31.250 |
+| Complete 38-source focused proof after optimization | 21.000 |
+| Final focused helper including identity work | 22.113 |
+| Final ten-DAG extraction/all sixty raw-file comparisons | 1.015 |
+| First successful scoped pipeline, fresh production gate, four workers | 174.475 |
+| Fresh complete 412-source verification command, included above | 42.734 |
+| Thirteen-fixture verification DAG, included above | 43.491 |
+| New 48-control fixture invocation, included above | 5.100 |
+| Cherry C extraction, included above | 10.413 |
+| GCC 15 compilation, included above | 39.509 |
+| Intermediate scoped replay with proposed global route | 142.558 |
+| Final family-local scoped replay, authenticated production cache | 133.909 |
+| Final thirteen-fixture verification DAG, included above | 32.554 |
+| Final new fixture invocation, included above | 3.283 |
+| Final Cherry extraction / GCC 15 compilation, included above | 10.858 / 39.208 |
+| Final forty-nine affected Python tests, separately timed | 12.342 |
+| First / final 214-frame GIF/SVG/HTML renders | 31.980 / 31.473 |
+
+```mermaid
+pie title First regex interval-word pipeline with fresh production verification
+    "Production proof verification command" : 42.734
+    "Fixture verification DAG" : 43.491
+    "Cherry extraction" : 10.413
+    "C compilation" : 39.509
+    "Preparation, identity, replay and unprofiled remainder" : 38.328
+```
+
+These are phase walls, not an end-to-end sum or cold whole-build benchmark.
+The first Python run overlaps the first scoped pipeline; final Python tests
+run afterward. Fixture invocations overlap within each bounded worker pool.
+The first successful pipeline performs fresh production verification: it is
+not directly comparable with warm-stamp-only pipelines. Final `replay-3`
+authenticates all 412 checked files and their source/tool identities; its
+retained 45.066s production duration is not fresh work in the 133.909s replay.
+The receipt's production verification duration is 45.066s including wrapper
+work; the separately timed verification command is 42.734s. The compiled
+baseline authenticates the unchanged prior 410-source stamp and all 428 old
+controls, rather than re-proving unrelated production sources.
+
+Split universal interval congruence from arithmetic: transfer falls from
+timeout to **150ms**. Narrow primitive model helpers reduce conditional
+membership from **7.818s to 480ms** and Boolean dispatch from **4.505s to
+835ms**. The final typed bridge takes **311ms**; unchanged fuel3/ifuel1/
+rlimit10 and the same complete 38-source closure apply. Empty concatenation
+membership remains the largest new helper at 4.125s; length-zero membership
+takes 2.261s. Do not trade soundness or resource limits for headline speed.
+
+Retain both failed focused receipts (**45.207s**, **22.025s**) and the
+successful pre-optimization receipt (**32.401s** including helper work).
+All three scoped pipelines pass all 476 controls (48 new, 428 retained),
+thirteen explicit fixture roots and ten actual ACCEPT0 DAGs. The final gate
+also verifies all thirteen checked artifacts exist and logs contain no
+missing-dependency/unwritten-cache warnings. All 49 affected Python tests
+pass again after the last harness edit. No native rebuild, producer
+regeneration, full runtime matrix or bindings tests run.
+
+An exploratory global-dispatch change widened static verification to 61
+legacy fixture/probe modules. It was removed, not made a milestone gate:
+the global catalog and dispatcher match the original baseline exactly,
+and new controls stay family-local like arithmetic-power. Retain the
+superseded default probe's censored **1,549s** wall observation; its three
+unfinished roots were observed at **1,523 / 1,516 / 1,502s**. Stop only that
+verified process tree once superseded; no orphan workers remain. A parallel
+blanket-NBE experiment failed on the sequence fixture after **336.513s**;
+the selective-cache attempt failed after **11.394s** because the arithmetic
+fixture had no checked artifact. These overlapping exploratory costs are
+not hidden in, or added to, the final scoped pipeline duration. Never enable
+NBE globally based on a few fast roots. `--warn_error +241` still returned
+zero with warnings 241/247 for an uncached implementation; validate complete
+dependencies and actual checked artifacts rather than trusting exit status.
+
+The derivative candidate is exported with `interp=None`; exclude it rather
+than recognizing an opaque declaration by name. All sixty raw artifacts
+match before/after, with historical canonical LF hashes checked separately.
+Primitive interval, integer equality and conditional meanings are modeled;
+none of the accepted rewrite equations is assumed.
+
 ## Arena1 two-coordinate Boolean Array producers: 2026-12-15
 
 Baseline **1237ac9dc**, evidence `build/arena-producer-array-two-boolean`.

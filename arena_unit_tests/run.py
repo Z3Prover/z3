@@ -1191,6 +1191,12 @@ REGEX_LANGUAGE_CONTROLS = {
 }
 add_controls({index: control for index, control in REGEX_LANGUAGE_CONTROLS.items()
               if 35000 <= index < 35048})
+# Keep new controls family-local, as with ARITHMETIC_POWER_CONTROLS below.
+REGEX_INTERVAL_WORD_CONTROLS = {
+    **REGEX_LANGUAGE_CONTROLS,
+    **{36000 + i: (f"regex_interval_word_accept_{i}", 0) for i in range(20)},
+    **{36020 + i: (f"regex_interval_word_refuse_{i}", 1) for i in range(28)},
+}
 ARITHMETIC_POWER_CONTROLS = {
     **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
     **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
@@ -1210,6 +1216,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "regex-structural": {829, 833, 848, 850, 865, 866, 867, 872, 873, 878},
                    "regex-ground": {917, 918, 939, 940, 941, 954, 955, 956, 958, 959},
                    "regex-language": {931, 932, 933, 976, 977, 978, 980, 982, 983, 984},
+                   "regex-interval-word": {830, 859, 862, 863, 876, 935, 943, 946, 947, 948},
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
@@ -1591,7 +1598,8 @@ def prepare(args):
             "theories/regex/Z3.Regex.MembershipDispatch.fst",
             "theories/regex/Z3.Regex.StructuralDispatch.fst",
             "theories/regex/Z3.Regex.GroundDispatch.fst",
-            "theories/regex/Z3.Regex.LanguageDispatch.fst"], verification_directory), verification_directory))
+            "theories/regex/Z3.Regex.LanguageDispatch.fst",
+            "theories/regex/Z3.Regex.IntervalWordDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1726,6 +1734,7 @@ def pulse(args):
                        "regex-structural": "ArenaRegexStructuralTests",
                        "regex-ground": "ArenaRegexGroundTests",
                        "regex-language": "ArenaRegexLanguageTests",
+                       "regex-interval-word": "ArenaRegexIntervalWordTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
     ordered = sorted(successful, key=lambda item: item["row"])
@@ -1799,6 +1808,7 @@ def pulse(args):
         (HERE / "ArenaRegexStructuralTests.fst", "regex-structural-verification.log", []),
         (HERE / "ArenaRegexGroundTests.fst", "regex-ground-verification.log", []),
         (HERE / "ArenaRegexLanguageTests.fst", "regex-language-verification.log", []),
+        (HERE / "ArenaRegexIntervalWordTests.fst", "regex-interval-word-verification.log", []),
         (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
@@ -1853,7 +1863,8 @@ def pulse(args):
                 (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
                 (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
             ]
-        if family in {"regex-algebra", "regex-structural", "regex-ground", "regex-language"}:
+        if family in {"regex-algebra", "regex-structural", "regex-ground", "regex-language",
+                      "regex-interval-word"}:
             checks[1:1] = [
                 (HERE / "ArenaSeqTests.fst", "regex-base-verification.log", []),
                 (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
@@ -1861,15 +1872,18 @@ def pulse(args):
                 (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
                 (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
             ]
-            if family in {"regex-structural", "regex-ground", "regex-language"}:
+            if family in {"regex-structural", "regex-ground", "regex-language", "regex-interval-word"}:
                 checks.insert(1, (HERE / "ArenaRegexAlgebraTests.fst",
                                   "regex-algebra-verification.log", []))
-            if family in {"regex-ground", "regex-language"}:
+            if family in {"regex-ground", "regex-language", "regex-interval-word"}:
                 checks.insert(1, (HERE / "ArenaRegexStructuralTests.fst",
                                   "regex-structural-verification.log", []))
-            if family == "regex-language":
+            if family in {"regex-language", "regex-interval-word"}:
                 checks.insert(1, (HERE / "ArenaRegexGroundTests.fst",
                                   "regex-ground-verification.log", []))
+            if family == "regex-interval-word":
+                checks.insert(1, (HERE / "ArenaRegexLanguageTests.fst",
+                                  "regex-language-verification.log", []))
     verify_fixtures(common, checks, output, args.jobs)
     verification_seconds = time.perf_counter() - start
     command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
@@ -1896,6 +1910,7 @@ def pulse(args):
                            "regex-structural": REGEX_STRUCTURAL_CONTROLS,
                            "regex-ground": REGEX_GROUND_CONTROLS,
                            "regex-language": REGEX_LANGUAGE_CONTROLS,
+                           "regex-interval-word": REGEX_INTERVAL_WORD_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,

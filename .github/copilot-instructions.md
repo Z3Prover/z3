@@ -192,6 +192,36 @@ After fixture failures, isolate that fixture against verified dependencies
 before extraction/C compilation; retain failed receipts and refresh native
 extraction's harness-source binding after any fixture edit.
 
+Regex interval/word acceptance uses `--acceptance-family regex-interval-word`,
+`ArenaRegexIntervalWordTests`, IDs 36000-36047, all 428 earlier regex controls,
+thirteen explicit fixture roots and the complete 412-source production gate.
+Replay the current checker on the selected actual DAGs before implementation:
+the ten compiled PARTIAL1 baselines distinguish new acceptance from stale
+historical labels. Keep native artifacts and producer identities exact.
+An opaque exported derivative with `interp=None` is not authenticated by its
+name; leave that transport outside a checker-only batch.
+
+Separate language-congruence transfer from interval arithmetic. Pass only the
+needed primitive model to constructor/member/equality helpers, rather than
+instantiating every regex, word and Boolean meaning at unrelated expressions.
+This reduces interval transfer from timeout to 150ms, conditional membership
+from 7.818s to 480ms and the 38-source focused closure from 31.25s to 21.00s,
+without changing proof limits. Preserve standard integer equality and Boolean/
+sequence conditional meanings; never assume the accepted membership equations.
+The first 174.475s pipeline includes fresh 412-source verification, unlike a
+warm-cache-only replay; compare phase receipts, not misleading total ratios.
+Keep new interval/word controls family-local, following arithmetic-power:
+do not add them to the global `CONTROLS` catalog without adding corresponding
+`ArenaControls.run` routes. No global dispatcher change is needed for a
+family-local gate. Verify the thirteen scoped fixture checked artifacts
+exist; a zero exit status alone is not a cache-completeness check.
+An exploratory global import pulled in unrelated legacy fixture normalization;
+do not widen this scoped milestone to that graph. Blanket `--use_nbe true`
+failed on a sequence fixture: never apply it globally without per-root proof.
+The configured `--warn_error +241` still emitted warnings 241/247 and returned
+zero for an uncached dependency. Inspect logs and actual checked artifacts,
+not the flag's name, before claiming complete cached verification.
+
 Finite-set-only producer edits can use `build_arena_pilot.py --finite-set-only`
 with the same explicit compiler, SMT backend, and warm build directory. This
 checks the finite-set implementation/test closure, preserves the legacy ABI,

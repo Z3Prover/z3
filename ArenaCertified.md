@@ -2796,7 +2796,7 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [Regex language emptiness and singleton reversal](#regex-language-emptiness-and-singleton-reversal)
+  - [Regex interval and word-language acceptance](#regex-interval-and-word-language-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -2983,7 +2983,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Arithmetic / polynomial rewrites | 222 | 221 | 221 | 146 | 75 | 1 | 51.475 |
 | Bit-vector rewrites | 262 | 259 | 259 | 254 | 5 | 3 | 14.366 |
 | Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 3.767 |
-| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 269 | 149 | 0 | 98.181 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 279 | 139 | 0 | 93.774 |
 | Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 7.308 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 3.160 |
 | Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.019 |
@@ -2991,7 +2991,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.584 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 21.702 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.455 |
-| **Total** | 1145 | 1141 | 1141 | 893 | 248 | 4 | 213.468 |
+| **Total** | 1145 | 1141 | 1141 | 903 | 238 | 4 | 209.061 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -3238,6 +3238,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | array-opaque-boolean-producers | 254 | 0 | 0 | 5 | 883 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | regex-language-emptiness-reversal | 254 | 0 | 0 | 5 | 893 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-two-coordinate-boolean-producers | 254 | 0 | 0 | 5 | 893 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| regex-interval-word-languages | 254 | 0 | 0 | 5 | 903 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3458,8 +3459,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | array-opaque-boolean-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | regex-language-emptiness-reversal | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-two-coordinate-boolean-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-interval-word-languages | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten genuine frozen-binary certified decline-to-PASS signatures over seven real rows 566-569,571-573: nested orders for 567/569 and an additional mixed-index 566. Seven exact public mismatches become PASS; sixty legacy raw files and all three previously passing public artifact sets stay byte-identical. Broaden only two Boolean eligibility guards to the existing one/two-coordinate index predicate; reuse unchanged generic pointwise proofs and native adapter. Preserve same-array domain/operator guards, three-coordinate fallback, unsupported maps, store equality and unary as-array restrictions. Complete three-source Array proof/genuine generation, two native suites, 222 direct/public checks, 78 refusal controls and 28 generator regressions pass. Whole 142-identity receipt changes only three identities and retains its exact original 134-identity parent. Zero new matrix marks/ACCEPTs; all 1145 dictionaries, fourteen scoped receipts, 410 production inputs and 212 historical frames remain exact. Native binary SHA256 47bf936fa8b8bfdee32111491dea3032bdcabe23a107b5a882b358a7f97495b7.
+**Latest round:** Ten unchanged native regex DAGs move compiled PARTIAL1 to ACCEPT0 through proved interval union/intersection/prefix-difference, singleton concatenation, empty-word concatenation membership, conditional singleton membership and epsilon-union membership. All 476 compiled controls (48 new, 428 retained), thirteen explicit fixture roots and the complete 412-source production closure pass. Separate congruence, shape and primitive-value lemmas keep fuel3/ifuel1/rlimit10 unchanged. All sixty raw artifacts, the native binary and genuine 142-identity producer receipt remain exact. Preserve 1135 unselected dictionaries, fourteen receipts and 213 frames. Opaque unauthenticated derivative transport is excluded, never accepted by name.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3544,6 +3546,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`regex-language-emptiness-reversal`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-language); replayed 2026-12-15T18:48:48.542393+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`regex-interval-word-languages`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-interval-word); replayed 2026-12-15T20:21:38.948933+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3560,29 +3564,39 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-### Regex language emptiness and singleton reversal
+### Regex interval and word-language acceptance
 
-The `regex-language-emptiness-reversal` scoped receipt converts ten unchanged
-actual native DAGs, rows 931-933, 976-978, 980 and 982-984, to ACCEPT0.
-Row 984 discharges both pending leaves. The semantic checker proves empty
-union/concatenation/star, valid bounded-loop/range emptiness, exposed union
-distribution under intersection, and singleton reversal for bounded concrete
-words, one symbolic character and binary symbolic sequence concatenation.
-Its model extends the existing primitive meanings only with standard
-extensional language equality, not the accepted rewrite equations.
+The `regex-interval-word-languages` scoped receipt converts ten unchanged
+actual native DAGs, rows 830, 859, 862-863, 876, 935, 943 and 946-948,
+from independently compiled PARTIAL1 baselines to ACCEPT0. The checker
+proves overlapping/adjacent interval union, nonempty interval intersection,
+prefix-clipping interval difference, singleton-word concatenation, empty-word
+concatenation membership, conditional singleton membership and epsilon-union
+membership from standard primitive meanings. It assumes no rewrite equations.
 
-All 428 compiled controls (48 new, 380 retained), twelve explicit fixture
-roots and the complete 410-source production closure pass. Sort, constructor
-and primitive-value lemmas keep fuel3/ifuel1/rlimit10 unchanged. Ground words
-remain bounded by 32 characters and endpoints by 512 nodes. Invalid bounds,
-unsupported language shapes, malformed declarations, bad sorts and free
-variables still decline. Both equality orientations are authenticated.
+All 476 compiled controls (48 new, 428 retained), thirteen explicit fixture
+roots and the complete 412-source production closure pass. Pure interval
+congruence, authenticated shapes and narrow primitive-value lemmas keep
+fuel3/ifuel1/rlimit10 unchanged. Conditional membership verification falls
+from 7.818s to 0.480s; the focused 38-source closure falls from 31.25s to
+21.00s. Ground words remain bounded by 32 characters and endpoints by
+512 nodes. Invalid bounds, disconnected ranges, unsupported middle cuts,
+malformed declarations, bad sorts and free variables continue to decline.
 
 All sixty fresh before/after raw artifact files, the native binary and the
-entire genuine 142-identity producer receipt remain byte-identical. Historical
-Linux LF hashes and fresh Windows CRLF hashes are documented separately.
-Rows 979/981 were already handled by the previous checker and are not gains.
-No excluded native arithmetic/BV/sequence/regex rewrite engine changes.
+entire genuine 142-identity producer receipt remain exact; canonical historical
+LF hashes also match. All 1,135 unselected dictionaries, fourteen prior scoped
+receipts and 213 historical frames are preserved. Rows 825/919 remain outside
+this batch. Row 934's derivative is exported as an uninterpreted declaration,
+so it is excluded rather than authenticated by its name. No native arithmetic,
+BV, sequence or regex rewrite engine is changed.
+
+The 48 new controls remain family-local, following the arithmetic-power
+family pattern. The global control catalog and dispatcher are unchanged.
+All thirteen scoped fixture checked artifacts are present, without missing
+dependency or unwritten-cache warnings. An exploratory global-routing
+experiment was superseded rather than expanding this regex-only milestone
+into unrelated legacy normalization; its receipts are retained separately.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -6107,7 +6121,7 @@ the explicitly implemented symmetric operand orders.
 | Empty regex concatenated with anything gives empty regex | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | Remove epsilon-regex concat factor | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
 | Unary regex concat gives argument | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
-| `T(s)·T(t) = T(s++t)` | ✓ | ✓ | — | — | PARTIAL 1; 0.191 | N/A | — | N/A | — | N/A | — |
+| `T(s)·T(t) = T(s++t)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.057 | N/A | — | N/A | — | N/A | — |
 | Both factors are ITE trees with singleton leaves: singleton regex of concatenated lifted sequence expressions | ✓ | — | — | — | PARTIAL 1; 0.558 | N/A | — | N/A | — | N/A | — |
 | `Σ*·Σ* = Σ*` | ✓ | — | — | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
 | One factor universal; other interpreted, nullable, and minimum length zero: universal regex | ✓ | — | — | ✓ | ACCEPT 0; 0.041 | N/A | — | N/A | — | N/A | — |
@@ -6148,11 +6162,11 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | Intersection with empty regex gives empty regex | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | Normalize union/intersection through sorted binary-set merging | ✓ | — | — | — | PARTIAL 2; 0.467 | N/A | — | N/A | — | N/A | — |
 | Complementary operands encountered in union/intersection give universal/empty regex respectively | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
-| Bounded subset checker proves `R` subset of `S`: union keeps `S`, intersection keeps `R` | ✓ | — | — | — | PARTIAL 1; 0.199 | N/A | — | N/A | — | N/A | — |
+| Bounded subset checker proves `R` subset of `S`: union keeps `S`, intersection keeps `R` | ✓ | — | — | ✓ | ACCEPT 0; 0.062 | N/A | — | N/A | — | N/A | — |
 | Union with `Σ+`, other operand positive minimum length: `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.185 | N/A | — | N/A | — | N/A | — |
 | Intersection with `Σ+`, other operand positive minimum length: other operand | ✓ | — | — | — | PARTIAL 1; 0.180 | N/A | — | N/A | — | N/A | — |
-| Concrete ranges overlap/are adjacent: union merges endpoints | ✓ | — | — | — | PARTIAL 1; 0.200 | N/A | — | N/A | — | N/A | — |
-| Concrete-range intersection: maximum lower bound and minimum upper bound | ✓ | — | — | — | PARTIAL 1; 0.200 | N/A | — | N/A | — | N/A | — |
+| Concrete ranges overlap/are adjacent: union merges endpoints | ✓ | — | — | ✓ | ACCEPT 0; 0.062 | N/A | — | N/A | — | N/A | — |
+| Concrete-range intersection: maximum lower bound and minimum upper bound | ✓ | — | — | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | N/A | — |
 | Both operands recognized by character-range predicate conversion: canonical union/intersection predicate regex | ✓ | — | — | — | PARTIAL 1; 0.359 | N/A | — | N/A | — | N/A | — |
 | `E` intersect known nullable regex gives `E` | ✓ | — | — | ✓ | ACCEPT 0; 0.049 | N/A | — | N/A | — | N/A | — |
 | `E` intersect known nonnullable regex gives empty regex | ✓ | — | — | ✓ | ACCEPT 0; 0.048 | N/A | — | N/A | — | N/A | — |
@@ -6165,7 +6179,7 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | Complement of regex ITE gives ITE of complements | ✓ | — | — | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | N/A | — |
 | `R\R`, `∅\R`, or `R\Σ*` gives empty regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | `R\∅ = R` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
-| Difference operands recognized by range-predicate conversion: canonical predicate difference | ✓ | — | — | — | PARTIAL 1; 0.209 | N/A | — | N/A | — | N/A | — |
+| Difference operands recognized by range-predicate conversion: canonical predicate difference | ✓ | — | — | ✓ | ACCEPT 0; 0.064 | N/A | — | N/A | — | N/A | — |
 | Other difference gives intersection with complemented right operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
 | Unary difference/XOR gives argument | ✓ | — | — | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | N/A | — |
 | XOR of identical operands gives empty regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
@@ -6249,7 +6263,7 @@ interfaces delegate to `seq::derive`; this is not an inventory of that engine.
 | Reverse of singleton unit regex gives operand | ✓ | — | — | ✓ | ACCEPT 0; 0.038 | N/A | — | N/A | — | N/A | — |
 | Reverse of singleton concat regex reverses singleton factors and their order | ✓ | — | — | ✓ | ACCEPT 0; 0.077 | N/A | — | N/A | — | N/A | — |
 | Explicit derivative gives delegated derivative-engine result | ✓ | — | — | — | PARTIAL 1; 0.161 | N/A | — | N/A | — | N/A | — |
-| Cached nullability gives delegated derivative-engine result | ✓ | — | — | — | PARTIAL 1; 0.754 | N/A | — | N/A | — | N/A | — |
+| Cached nullability gives delegated derivative-engine result | ✓ | — | — | ✓ | ACCEPT 0; 0.131 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
@@ -6270,12 +6284,12 @@ rows require a definite decision within those limits, not general symbolic evalu
 | Concrete membership in retained ground regex loops: derivative evaluation when nullability decides | ✓ | — | — | ✓ | ACCEPT 0; 0.074 | N/A | — | N/A | — | N/A | — |
 | Non-value compact ground sequence membership in ground regex: Boolean when witness acceptance decides | ✓ | — | — | ✓ | ACCEPT 0; 0.102 | N/A | — | N/A | — | N/A | — |
 | Range membership with nonconcrete singleton bounds: length-one constraints and lexicographic bounds | ✓ | — | — | — | PARTIAL 1; 2.517 | N/A | — | N/A | — | N/A | — |
-| Membership in ITE tree with singleton-regex leaves gives equality to lifted sequence ITE | ✓ | — | — | — | PARTIAL 1; 0.633 | N/A | — | N/A | — | N/A | — |
+| Membership in ITE tree with singleton-regex leaves gives equality to lifted sequence ITE | ✓ | — | — | ✓ | ACCEPT 0; 0.104 | N/A | — | N/A | — | N/A | — |
 | Membership in `T(p)·Σ*` gives prefix predicate | ✓ | — | — | — | PARTIAL 1; 0.373 | N/A | — | N/A | — | N/A | — |
 | Membership in `Σ*·T(p)` gives suffix predicate | ✓ | — | — | — | PARTIAL 1; 0.329 | N/A | — | N/A | — | N/A | — |
-| Membership in option regex: empty-subject ITE, otherwise body membership | ✓ | — | — | — | PARTIAL 1; 1.125 | N/A | — | N/A | — | N/A | — |
-| Membership in binary union with exposed epsilon arm: empty-subject ITE, otherwise other-arm membership | ✓ | — | — | — | PARTIAL 1; 1.181 | N/A | — | N/A | — | N/A | — |
-| Empty subject membership gives nullability formula, including symbolic regexes | ✓ | — | — | — | PARTIAL 1; 0.800 | N/A | — | N/A | — | N/A | — |
+| Membership in option regex: empty-subject ITE, otherwise body membership | ✓ | — | — | ✓ | ACCEPT 0; 0.191 | N/A | — | N/A | — | N/A | — |
+| Membership in binary union with exposed epsilon arm: empty-subject ITE, otherwise other-arm membership | ✓ | — | — | ✓ | ACCEPT 0; 0.224 | N/A | — | N/A | — | N/A | — |
+| Empty subject membership gives nullability formula, including symbolic regexes | ✓ | — | — | ✓ | ACCEPT 0; 0.128 | N/A | — | N/A | — | N/A | — |
 | `can_be_member` rejects subject/regex combination: false | ✓ | — | — | — | PARTIAL 1; 0.473 | N/A | — | N/A | — | N/A | — |
 | Subject `replace_all(s,p,p)`: membership of `s` through recursive replacement normalization | ✓ | ✓ | — | — | PARTIAL 1; 0.176 | N/A | — | N/A | — | N/A | — |
 | Subject `replace(s,p,p)`: membership of `s` through recursive replacement normalization | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
