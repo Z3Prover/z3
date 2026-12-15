@@ -1530,7 +1530,11 @@ def prepare(args):
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
     checked = {name: sha256(cache / (Path(name).name + ".checked")) for name in sources
                if (cache / (Path(name).name + ".checked")).is_file()}
-    if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
+    previous_identity = dict(previous.get("identity") or {})
+    previous_directory = previous_identity.pop("verification_directory", None)
+    current_identity = {key: value for key, value in identity.items()
+                        if key != "verification_directory"}
+    if previous_identity != current_identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
         wrapper = cache / "arena-verify-fstar"
@@ -1545,6 +1549,10 @@ def prepare(args):
             raise ValueError("Production proof sources changed during verification; no stamp written")
         previous = dict(identity=identity, seconds=time.perf_counter() - start,
                         checked={name: sha256(cache / (Path(name).name + ".checked")) for name in sources})
+        stamp.write_text(json.dumps(previous, indent=2) + "\n")
+    elif previous_directory != str(verification_directory):
+        previous = dict(previous, identity=identity,
+                        retained_verification_directory=previous_directory)
         stamp.write_text(json.dumps(previous, indent=2) + "\n")
     return dict(dependencies_sha256=hashes, fstar=identity["fstar"], smt=version,
                 z3rlimit_factor=16, dependency_verification_seconds=previous["seconds"]), match.group(1)
