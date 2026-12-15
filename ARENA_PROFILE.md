@@ -627,6 +627,39 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Seq-19 arena4 milestone: 2026-12-15
+
+Validated merge inputs: `1d118561b` and arena `a399887c8`; exact source
+identities are in the Seq-19 replay and producer receipts. Full matching
+replay has 759 ACCEPT / 382 PARTIAL / four unsupported, including ten owned
+sequence gains (170 -> 180/418). All 3,512 runtime/artifact tests pass with
+four optional skips. One resource pool runs at a time, capped at eight.
+
+```text
+Measured phase wall time (one # ~= 25 seconds; not a cold comparison)
+Production preparation  676.56s  ###########################
+50 fixture modules      469.08s  ###################
+C compilation           117.45s  #####
+Cherry extraction        33.04s  #
+```
+
+The new higher-order fixture itself takes 2.21s within the parallel fixture
+phase. Arithmetic (247.12s), quotient (177.26s) and generated-case
+(156.86s) fixture jobs overlap and must not be added as sequential wall
+time. The 359-source production closure and 50 fixture roots dominate this
+full integration gate, not the new higher-order proof. Timing sidecars are
+under `build\arena-seq19-certified`; production preparation includes its
+674.00s verifier subprocess. The separate 53-source preflight takes 59.29s;
+full default-budget producer verification takes 130.92s for 90 sources,
+excluding subsequent C extraction. Eight native suites take 20.0s.
+
+A first native build failed on a test-only sort-access API typo; the corrected
+build and suites pass. No end-to-end or failed-build duration was captured,
+so neither is invented. C generation changes only the sequence reducer and
+provenance; all other generated C/headers remain byte-identical. Existing
+dependency mirroring, proof factoring, budgets, NBE and BV isolation are
+preserved. Compilation optimization is complete; it is not restarted here.
+
 ## Eleventh full integration: 2026-12-15
 
 Validated source: `b7e01deeb5207a6295b3db261cc09b9871169051`.

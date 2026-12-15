@@ -841,6 +841,8 @@ add_controls({10100 + i: (f"sequence_character_accept_{i}", 0) for i in range(30
 add_controls({10130 + i: (f"sequence_character_reject_{i}", 1) for i in range(35)})
 add_controls({10200 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(28)})
 add_controls({10228 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
+add_controls({10300 + i: (f"sequence_higher_order_accept_{i}", 0) for i in range(16)})
+add_controls({10316 + i: (f"sequence_higher_order_reject_{i}", 1) for i in range(16)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -1512,7 +1514,8 @@ def prepare(args):
             "theories/seq/Z3.Seq.ConditionalDispatch.fst",
             "theories/seq/Z3.Seq.ElementDispatch.fst",
             "theories/seq/Z3.Seq.CharacterDispatch.fst",
-            "theories/seq/Z3.Seq.BoundaryDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.BoundaryDispatch.fst",
+            "theories/seq/Z3.Seq.HigherOrderDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1698,6 +1701,7 @@ def pulse(args):
         (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
         (HERE / "ArenaSequenceCharacterTests.fst", "sequence-character-verification.log", []),
         (HERE / "ArenaSequenceBoundaryTests.fst", "sequence-boundary-verification.log", []),
+        (HERE / "ArenaSequenceHigherOrderTests.fst", "sequence-higher-order-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),

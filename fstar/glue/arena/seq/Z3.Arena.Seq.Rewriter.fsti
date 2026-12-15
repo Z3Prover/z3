@@ -12,6 +12,7 @@ module X = Z3.Arena.Seq.Lex
 module P = Z3.Arena.Seq.Predicates
 module C = Z3.Arena.Seq.Closures
 module N = Z3.Arena.Seq.ClippedLength
+module M = Z3.Arena.Seq.MapLength
 module Q = Z3.Seq.Semantics
 module J = Z3.Seq.Search
 
@@ -190,7 +191,7 @@ let reduce (p:request)
   : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r \/ compact_checked p r \/ search_checked p r \/
            equality_checked p r \/
            B.checked p r \/ A.checked p r \/ X.checked p r \/ P.checked p r \/
-           C.checked p r \/ N.checked p r} =
+           C.checked p r \/ N.checked p r \/ M.checked p r} =
   let r = candidate p in
   if checked p r then r
   else let r = compact_reduce p in
@@ -207,7 +208,9 @@ let reduce (p:request)
     if r.kind <> 0ul then r
     else let r = P.reduce p in
     if r.kind <> 0ul then r
-    else let r = C.reduce p in if r.kind <> 0ul then r else N.reduce p
+    else let r = C.reduce p in
+    if r.kind <> 0ul then r
+    else let r = N.reduce p in if r.kind <> 0ul then r else M.reduce p
 
 let faithful_seq (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot prop =
   (empty_seq p.left ==> v p.left.id == []) /\

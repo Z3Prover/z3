@@ -49,6 +49,7 @@ module CharacterSequence = Z3.Seq.CharacterDispatch
 module FloatingPoint = Z3.FloatingPoint.RewriteDispatch
 module FloatingPointArithmetic = Z3.FloatingPoint.ArithmeticDispatch
 module BoundarySequence = Z3.Seq.BoundaryDispatch
+module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -67,7 +68,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
      ConditionalSequence.check a b || ElementSequence.check a b || CharacterSequence.check a b ||
-     BoundarySequence.check a b ||
+     BoundarySequence.check a b || HigherOrderSequence.check a b ||
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||

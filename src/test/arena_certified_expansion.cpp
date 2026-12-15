@@ -8,6 +8,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_bv_rewriter.h"
 #include "ast/arena/certified_seq_rewriter.h"
 #include "ast/seq_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/ast_pp.h"
@@ -328,6 +329,7 @@ void tst_arena_certified_expansion() {
             }
         }
         seq_util seq(m);
+        array_util arrays(m);
         for (sort* s : {seq.str.mk_string_sort(), seq.str.mk_seq(arith.mk_int())}) {
             expr_ref x(m.mk_const(symbol("certified_seq_x"), s), m);
             expr_ref y(m.mk_const(symbol("certified_seq_y"), s), m);
@@ -360,6 +362,25 @@ void tst_arena_certified_expansion() {
                                         to_sort(s->get_parameter(0).get_ast())), m);
             expr_ref unit(seq.str.mk_unit(element), m);
             check(sequences, seq.str.mk_length(unit), one);
+            sort* element_sort = element->get_sort();
+            expr_ref mapping(m.mk_const(symbol("certified_map"),
+                                       arrays.mk_array_sort(element_sort, m.mk_bool_sort())), m);
+            expr_ref indexed(m.mk_const(symbol("certified_mapi"),
+                                       arrays.mk_array_sort(arith.mk_int(), element_sort, m.mk_bool_sort())), m);
+            expr_ref mapped(seq.str.mk_map(mapping, x), m);
+            expr_ref original_length(seq.str.mk_length(x), m);
+            check(sequences, seq.str.mk_length(mapped), original_length);
+            expr_ref start(m.mk_const(symbol("certified_map_start"), arith.mk_int()), m);
+            expr_ref mapped_indexed(seq.str.mk_mapi(indexed, start, x), m);
+            check(sequences, seq.str.mk_length(mapped_indexed), original_length);
+            expr_ref huge_start(arith.mk_numeral(rational("-100000000000000000000"), true), m);
+            expr_ref mapped_negative(seq.str.mk_mapi(indexed, huge_start, x), m);
+            check(sequences, seq.str.mk_length(mapped_negative), original_length);
+            sort* map_domain[] = {mapping->get_sort(), s};
+            func_decl_ref map_namesake(m.mk_func_decl(symbol("seq.map"), 2, map_domain,
+                                                     mapped->get_sort()), m);
+            expr_ref opaque_map(m.mk_app(map_namesake, mapping.get(), x.get()), m);
+            check(sequences, seq.str.mk_length(opaque_map), nullptr);
             check(sequences, m.mk_eq(empty, unit), f);
             check(sequences, m.mk_eq(unit, empty), f);
             check(sequences, m.mk_eq(empty, x), nullptr);
