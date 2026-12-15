@@ -5,6 +5,70 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 FP special-arithmetic acceptance: 2026-12-15
+
+Ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions at **1000-1007, 1019,
+1022** reuse unchanged native rewrite engines. Exact declarations now transport
+arithmetic tags 922-929. An independent proof module supplies primitive IEEE
+special-value semantics, definitional subtraction, NaN FMA propagation, and
+small structural/computational soundness lemmas. Finite rounding remains
+unconstrained and unsupported; no arithmetic/BV/sequence rewrite engine or
+attested producer ABI changes.
+
+| Phase | Measured seconds | Scope |
+|---|---:|---|
+| Incremental native build | 36.083 | `test-z3`, four workers; overlaps production verification |
+| Production preparation | 83.979 | Complete 363-source closure, warm checked files cloned into a private native Linux cache, four workers |
+| Selected native extraction | 1.277 | Ten gains plus twelve retained FP cases |
+| Scoped Pulse pipeline | 119.688 | Reuses the successful production stamp; real 22-case library and 124 controls |
+| Fixture verification | 32.372 | Complete affected three-module fixture closure, including dependency discovery |
+| Cherry extraction | 12.858 | The real scoped native-DAG checker |
+| GCC 15 shared-library compilation | 34.347 | Existing `-O1`/tail-call/debug settings, unchanged |
+| Focused Python tests | 3.450 runner / 4.132 outer | 21 FP scope, control-registration and progress/history regressions |
+| Scoped update and visual refresh | 37.088 | One measured report update and one 158-frame render |
+
+```text
+Phase wall times (bars ~4 seconds; not additive)
+native build         #########                       36.1  overlaps production
+production closure   #####################           84.0
+scoped pipeline      ############################## 119.7  includes three rows below
+fixture checking     ########                        32.4
+Cherry extraction    ###                             12.9
+C compilation        #########                       34.3
+report/visuals       #########                       37.1
+```
+
+Phase substeps overlap or are included in pipeline totals; do not sum them into
+end-to-end time. The remaining pipeline time includes preparation, mirroring,
+hashing, tool startup and orchestration, not separately timed here.
+New lemma times are **0.227s** constant soundness, **0.095s** subtraction,
+**0.085s** NaN FMA, **0.077s** directed dispatch and **0.031s** final composition.
+Narrow SMT contexts hide irrelevant primitive case splits. These proofs, not
+higher fuel or relaxed contracts, keep the SMT work small; closure orchestration,
+fixture checking and C compilation dominate wall time.
+
+All 22 real DAGs return ACCEPT0 and all 124 controls pass. A gain-only receipt
+reuses that byte-identical verified library and independently invokes all ten
+gains and 124 controls, without regenerating or recompiling merely to filter.
+Raw pre/post-transport Windows DAG bytes are identical. Forty historical
+DAG/source/target identities differ only by CRLF versus LF; all raw current
+artifact hashes and historical previous-case records remain intact.
+Coverage becomes **771 ACCEPT / 370 PARTIAL / 4 unsupported**, with eight
+scoped receipts and 158 history frames. All 1,135 unselected measured cases,
+seven prior receipts, 157 historical frames, producer cells, external/Lean
+evidence and the exact 120-file producer receipt are preserved. Evidence is
+under `build\arena-accept-fp2`; no unrelated native suite or producer regeneration
+is run. Publish only to `arena1`, verify bench/CoZ3/Pages, then pull `arena`
+locally before the next rewrite track.
+
+The final staged audit passes **503 strict source identities** across runtime
+fixtures, all 363 production proof sources and the retained 120-file producer
+receipt, counting overlap once. Source bytes match both tested worktree inputs
+and staged Git blobs. All ten conversions, 1,135 untouched cases, seven prior
+receipts, 157 prior frames, producer columns and external/Lean evidence pass
+retention checks. No failed proof attempt, relaxed gate or unrelated test run
+is needed for this milestone.
+
 ## Arena1 post-FP-1 retained integration: 2026-12-15 (81a330c61)
 
 Published FP-1 source `975e958af` is verified through bench publisher

@@ -1077,6 +1077,14 @@ FLOATING_POINT_CONTROLS = {
     24210: ("floating_point_endpoint_within_budget", 0),
     24211: ("floating_point_endpoint_over_budget", 1),
     24212: ("floating_point_open_endpoint", 1),
+    24203: ("floating_point_arithmetic_endpoint_within_budget", 0),
+    24204: ("floating_point_arithmetic_endpoint_over_budget", 1),
+    24205: ("floating_point_arithmetic_changed_rounding_mode", 1),
+    **{24044 + i: (f"floating_point_arithmetic_accept_{i}", 0) for i in range(36)},
+    **{24080 + i: (f"floating_point_arithmetic_reject_{i}", 1) for i in range(16)},
+    24096: ("floating_point_arithmetic_wrong_advertised_root", 4294967295),
+    24097: ("floating_point_arithmetic_disconnected_transitivity", 4294967295),
+    24098: ("floating_point_arithmetic_shared_pending_occurrences", 2),
 }
 add_controls(FLOATING_POINT_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
@@ -1422,6 +1430,7 @@ def prepare(args):
             "glue/proof/Z3.Proof.BinderGuard.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
             "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",

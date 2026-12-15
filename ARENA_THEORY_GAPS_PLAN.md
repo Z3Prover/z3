@@ -38,6 +38,20 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
 ## Retained arena1 milestone context
 
+The next acceptance milestone validates ten genuine native-DAG gains at
+**1000-1007, 1019 and 1022**: special-value FP arithmetic, definitional
+subtraction and NaN FMA propagation. This does not claim finite rounding or
+whole-row producer support. The complete 363-source production closure, 22
+actual FP DAGs, all 124 scoped controls and 21 focused Python tests pass.
+Small proof helpers each verify in at most 0.227s; closure orchestration and
+C compilation dominate. The gain-only receipt links the unchanged broader
+library and independently replays all gains/controls. The mixed snapshot is
+**771 ACCEPT / 370 PARTIAL / 4 unsupported**, eight scoped receipts and 158
+frames, preserving all other measured evidence and exact 120-file producer
+provenance. Publish only to `arena1`, verify exact bench/CoZ3/Pages/assets, then
+pull `arena` locally before flipping to rewrite. Do not count the retained
+twelve structural FP ACCEPTs or any incoming gains again.
+
 FP-1 is published as `975e958af`: bench publisher **49506029624**, exact-head
 Pages **49506097732**, CoZ3 `a7a83f4f2619d46955161d2755342e404a2dbf4d`;
 all three committed/live asset hashes are verified. The required local pull

@@ -235,6 +235,18 @@ selected direct/public report fixtures. Separate packet-shape facts from IEEE
 semantics, prune irrelevant definitions with `using_facts_from`, and compose
 the proof at zero fuel; do not combine every guard into one postcondition.
 
+FP arithmetic acceptance uses the independent
+`FloatingPoint.ArithmeticDispatch`, not a change to FP-1 producer provenance.
+Native tags 922-929 authenticate arithmetic declarations, rounding/operand/result
+sorts, arities and parameters. Its special-value semantics leaves finite
+rounding unconstrained, shares addition's primitive for subtraction, and proves
+NaN FMA propagation. Do not infer finite-arithmetic coverage from the special
+native fixtures at 1000-1007. Preserve the 256-node/closed-sort guards and all
+124 FP controls within the existing 24000-series namespace. Use the same
+`--acceptance-family floating-point` path and complete implementation closure.
+Hide irrelevant primitive case splits during shape/composition proofs; the
+small arithmetic lemmas verify below 0.25s without changing fuel or limits.
+
 The checked Boolean fallback reuses that kernel's Boolean fragment: at most
 three opaque Boolean atoms, 32 shared packet nodes and depth 12. Native Basic
 rules propose candidates; exhaustive source/target equivalence is the

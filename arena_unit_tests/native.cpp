@@ -313,6 +313,28 @@ struct exporter {
             if (floats.is_nzero(a)) return 904;
             return 0;
         }
+        if (f->get_num_parameters() == 0) {
+            unsigned op = 0, arity = 3;
+            bool rounded = true;
+            switch (f->get_decl_kind()) {
+            case OP_FPA_ADD: op = 922; break;
+            case OP_FPA_SUB: op = 923; break;
+            case OP_FPA_MUL: op = 924; break;
+            case OP_FPA_DIV: op = 925; break;
+            case OP_FPA_FMA: op = 926; arity = 4; break;
+            case OP_FPA_SQRT: op = 927; arity = 2; break;
+            case OP_FPA_ROUND_TO_INTEGRAL: op = 928; arity = 2; break;
+            case OP_FPA_REM: op = 929; arity = 2; rounded = false; break;
+            default: break;
+            }
+            if (op) {
+                if (count != arity || !floats.is_float(f->get_range()) ||
+                    (rounded && !floats.is_rm(a->get_arg(0)))) return 0;
+                for (unsigned i = rounded ? 1 : 0; i < count; ++i)
+                    if (a->get_arg(i)->get_sort() != f->get_range()) return 0;
+                return op;
+            }
+        }
         if (f->get_num_parameters() != 0 || !floats.is_float(a->get_arg(0)))
             return 0;
         auto* s = a->get_arg(0)->get_sort();
