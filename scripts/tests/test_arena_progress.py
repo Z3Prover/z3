@@ -70,6 +70,19 @@ class ArenaProgress(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "supplemental.*shape"):
             progress.supplemental_rows(header + "| FP-N01 | missing evidence |\n")
 
+    def test_bv_semantic_evidence_stays_outside_replay_counts(self):
+        supplemental = progress.supplemental_rows(
+            "| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |\n"
+            "|---|---|---|\n"
+            "| BV-S01 | Left-fold subtraction | `Z3.Bv.NarySubtraction` |\n")
+        data = self.data(supplemental=supplemental)
+        self.assertEqual(len(data["nodes"]), 3)
+        self.assertEqual(data["rounds"][-1]["checked_rows"], [1, 2])
+        self.assertEqual(data["supplemental"][0]["theory_name"], "Bit-vector rewrites")
+        self.assertEqual(progress.supplemental_state(data["supplemental"][0], True), "SEMANTIC")
+        self.assertEqual(progress.supplemental_state(data["supplemental"][0], False), "UNKNOWN")
+        self.assertIn("BV-S01", progress.render_html(data))
+
     def test_inconsistent_measurements_are_rejected(self):
         rows, history, results, external = self.data(raw=True)
         results["cases"][1]["pending"] = 1

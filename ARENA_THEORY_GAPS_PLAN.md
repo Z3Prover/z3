@@ -23,6 +23,12 @@ incoming gains or run another expensive milestone campaign before ten new,
 genuine improvements. Publish the pinned validated arena3 source and verify
 the Pages deployment and all three exact live asset bytes.
 
+The subsequent required pull adds `017708dfa` locally: a proved left-fold
+n-ary BV subtraction foundation and its renderer badge, not native arity
+support or new replay ACCEPTs. The validated replay implementation is unchanged.
+Retain it for the next ten-gain milestone; current publication stays pinned to
+the pushed `4fe6969e2337fe202e63ef3e97178e707213d805`.
+
 ## Retained source-stream plan
 
 Baseline: `fc383e092` on `arena`. Follow `.github/copilot-instructions.md`.

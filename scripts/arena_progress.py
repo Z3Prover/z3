@@ -207,7 +207,8 @@ def supplemental_rows(text):
     headers = {"Native evidence": "NATIVE", "F* semantic evidence": "SEMANTIC"}
     theories = {"FP": "Floating point and rounding modes",
                 "FACTOR": "Arithmetic / polynomial rewrites",
-                "ARITH": "Arithmetic / polynomial rewrites"}
+                "ARITH": "Arithmetic / polynomial rewrites",
+                "BV": "Bit-vector rewrites"}
     status, seen, rows = None, set(), []
     for line in text.splitlines():
         if not line.startswith("|"):
@@ -219,7 +220,7 @@ def supplemental_rows(text):
             continue
         if status is None or all(re.fullmatch(r":?-+:?", field) for field in fields):
             continue
-        if len(fields) != 3 or not re.fullmatch(r"(?:FP-N|FACTOR-N|ARITH-S)\d+", fields[0]):
+        if len(fields) != 3 or not re.fullmatch(r"(?:FP-N|FACTOR-N|ARITH-S|BV-S)\d+", fields[0]):
             raise ValueError(f"Unexpected supplemental table shape: {line}")
         identifier, rule, evidence = fields
         if identifier in seen:
