@@ -1,5 +1,7 @@
 {
   "modules": [
+    "theories/arith/Z3.Arith.NaryDivision.fsti",
+    "theories/arith/Z3.Arith.NaryDivision.fst",
     "util/Z3.Util.List.fsti",
     "util/Z3.Util.List.fst",
     "ast/Z3.Ast.Syntax.fsti",
@@ -428,6 +430,7 @@
     "util/Z3.Util.IdTable-c.cherry.fst"
   ],
   "tests": [
+    "theories/arith/Z3.Arith.NaryDivisionTests.fst",
     "glue/checker/Z3.Checker.ProofIndex.fsti",
     "glue/checker/Z3.Checker.ProofIndex.fst",
     "theories/arith/linear/Z3.Arith.Linear.SyntaxTests.fst",

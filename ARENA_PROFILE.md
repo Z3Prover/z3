@@ -2784,6 +2784,56 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Supplemental rule visualization: 2026-12-15
+
+Source base `c2af5dc29`, plus the supplemental inventory renderer, focused
+tests, n-ary division foundation/registration, report and generated assets in
+this publication. No native reducer, production checker or producer input
+changed. All 1145 measured rule identities and all 207 recorded rounds remain;
+33 native proof cases and one standalone semantic foundation are accounted
+for separately, not added to unique-rule or replay-ACCEPT totals.
+
+| Phase | Seconds | Scope / outcome |
+|---|---:|---|
+| Initial graphics generation | 16.562 | SVG, all 207 GIF frames and self-contained HTML |
+| Final renderer regressions | 0.822 | 16 tests: 15 passed, optional Python Playwright test skipped |
+| Final graphics generation | 16.699 | Refreshed all assets after wording and browser-test adjustment |
+
+```mermaid
+pie showData
+    title Final supplemental graphics validation
+    "Renderer regressions" : 0.822
+    "SVG GIF HTML generation" : 16.699
+```
+
+Receipts: `build\arena-supplemental-{tests,graphics,graphics-initial}.log.timing.json`.
+These commands were sequential, not overlapping worker durations. Browser,
+editing, inspection and publication elapsed time were not instrumented; no
+end-to-end total is inferred. The first targeted tests exposed the absent
+accounting, then the implementation tests caught compact Markdown separators
+resetting the parser. Both failed attempts preceded the passing receipt.
+The full-animation audit initially required exact RGB equality for violet;
+GIF palette quantization changes that shade slightly. Its nearest-status
+classification is correct; no source status or raster was changed.
+
+The actual generated HTML was additionally exercised through MCP Playwright
+over an attached localhost preview: supplemental-only filtering, ID search,
+selection of semantic/native evidence, previous/next, play/pause and historical
+UNKNOWN status all passed with no application page errors. This is separate
+from the skipped optional Python browser dependency; no package installation
+was required. The preview is stopped after the check.
+
+The n-ary division closure retains its earlier complete three-source F*
+2026.12.06/checkout-Z3-5.5.0 proof: 2.87 s verification, 5.17 s including
+dependency analysis. Its exact source hashes are re-attested, not claimed as
+fresh verification. No solver build, producer regeneration or full matrix
+campaign is needed for the graphics cone.
+
+Rendering the recorded animation is the measured hotspot. The improvement is
+shared report-derived evidence accounting across SVG/GIF/HTML, with explicit
+native/semantic status and no invented historical certification. Build, F*
+and SMT orchestration were deliberately not exercised or weakened.
+
 ## Factor publication integration: 2026-12-15
 
 Source: factor/native-proof milestone `ac845eaf2` merged with incoming
