@@ -33,6 +33,27 @@ and verify the pinned publication and all three exact live asset bytes.
 
 ### Next milestone: remaining BV semantics
 
+Source investigation after integrating `86627ea88` (retained 774/367/4,
+163 history frames) establishes a semantic decision, not just missing tags:
+`Z3.Bv.Semantics.bvudiv/bvurem` use standard totalized SMT-LIB semantics.
+Native `bv_rewriter.cpp:1210-1213,1250-1255` instead introduces arbitrary unary
+div0 functions when `hi_div0=false`; those constructors currently lack native
+replay transport tags. The producer's existing
+`Z3.Arena.Bv.CertificateModel.fsti:89-97` already distinguishes these modes
+through a separate `external0` interpretation. Do not silently change the
+standard checker to use that interpretation.
+
+An explicitly separate legacy-div0 checker could target 517/520/524/526,
+leaving standard replay unchanged and retaining a named semantic contract.
+Row 527 needs separate treatment: native SMOD with zero dividend becomes UREM
+before the zero-divisor case (`bv_rewriter.cpp:1465-1473`). With independent
+arbitrary SMOD0/UREM0 functions, their values at zero need not agree. Merely
+adding legacy tags or assuming this rewrite is sound would not prove it.
+Keep 527 pending unless a source-enforced correspondence is established.
+Pending approval for a separate legacy semantic profile, do not implement it;
+if approved, combine its four genuine closures with six complementary gains
+before expensive validation/publication. No new acceptance is claimed here.
+
 The retained BV section has 254 ACCEPT, five PARTIAL and three unsupported
 rows. Prioritize 517/520/524/526/527: authenticate native div0/internal
 declarations, model the configured zero-divisor behavior (including unary
