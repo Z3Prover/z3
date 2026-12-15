@@ -80,6 +80,7 @@ module BvRewrite = Z3.Checker.BvRewrite
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
 module ReverseRegex = Z3.Regex.ReverseDispatch
+module LoopRegex = Z3.Regex.LoopDispatch
 module Sequence = Z3.Seq.RewriteDispatch
 module ScalarSequence = Z3.Seq.ScalarDispatch
 module PredicateSequence = Z3.Seq.PredicateDispatch
@@ -115,9 +116,9 @@ fn check_sequence_rewrite (source target:expr)
 fn check_regex_rewrite (source target:expr)
   requires emp
   returns accepted:bool
-  ensures pure (accepted == (Regex.check source target || ReverseRegex.check source target))
+  ensures pure (accepted == (Regex.check source target || ReverseRegex.check source target || LoopRegex.check source target))
 {
-  Regex.check source target || ReverseRegex.check source target
+  Regex.check source target || ReverseRegex.check source target || LoopRegex.check source target
 }
 
 fn check_basic_rewrite (source target:expr)

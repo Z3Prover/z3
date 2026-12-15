@@ -741,6 +741,18 @@ struct exporter {
                 if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_ast() ||
                     d->get_parameter(0).get_ast() != a->get_sort()) return 0;
             }
+            else if (k == OP_RE_LOOP || k == OP_RE_POWER) {
+                unsigned count = d->get_num_parameters();
+                if (count != 0) {
+                    if (a->get_num_args() != 1 || count > (k == OP_RE_LOOP ? 2u : 1u)) return 0;
+                    for (unsigned j = 0; j < count; ++j) {
+                        auto const& p = d->get_parameter(j);
+                        if (!p.is_int() || p.get_int() < 0) return 0;
+                        params.push_back(std::to_string(p.get_int()));
+                    }
+                }
+                else if (k == OP_RE_POWER) return 0;
+            }
             else if (k != OP_STRING_CONST && d->get_num_parameters() != 0) return 0;
             switch (k) {
             case OP_SEQ_EMPTY: return 400;
@@ -770,6 +782,8 @@ struct exporter {
             case OP_RE_REVERSE: return 437;
             case OP_RE_RANGE: return 438;
             case OP_RE_FULL_CHAR_SET: return 439;
+            case OP_RE_LOOP: return 440;
+            case OP_RE_POWER: return 441;
             case OP_SEQ_TO_RE: return 401;
             case OP_RE_EMPTY_SET: return 402;
             case OP_RE_FULL_SEQ_SET: return 403;

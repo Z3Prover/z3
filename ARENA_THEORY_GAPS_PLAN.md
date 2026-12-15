@@ -9,21 +9,26 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
-Ten genuine character PARTIAL-to-ACCEPT0 conversions now pass on local
-`68a810e71`: **986, 990-993 and 995-999**. The independent character checker
-authenticates primitive declarations; no excluded rewrite engine changes.
-The 392-source production gate, ten actual native DAGs, 52 controls and
-12 scoped harness tests pass. Preserve all 1,135 unselected dictionaries,
-nine prior scoped receipts, 180 exact inherited frames and the intact
-136-file producer receipt. The resulting mixed snapshot is
-**825 ACCEPT / 316 PARTIAL / 4 unsupported**, with frame 181.
+The ten character ACCEPT0s are published at `80eeaa4be`, independently
+verified through bench `49547744368`, CoZ3 `7d67fcce7`, Pages `49547993949`
+and all three exact committed/live assets. The mandatory pull retains
+incoming `2132e4d42`: **835 ACCEPT / 306 PARTIAL / 4 unsupported**, ten exact
+scoped receipts, 185 exact inherited frames and one local union frame.
+Preserve all 1,135 incoming case dictionaries outside the ten exact local
+character measurements. The incoming verified 140-file producer receipt
+matches every merged producer byte, including all ten partial Basic gains;
+retain it intact, without regeneration or a hash union.
 
-Commit/push this milestone only to `origin/arena1`, dispatch the bench
-publisher with `arena_ref=arena1` and `refresh_nfv=false`, verify its exact
-source, CoZ3 commit, Pages deployment and all three committed/live assets,
-then pull `origin arena`. Preserve and validate that integration locally
-before switching the two-minute idle schedule back to the producer track.
-Do not count incoming improvements again or start concurrent output writers.
+The merged 396-source production gate, 21 unchanged native artifact sets,
+fresh ten-DAG character ACCEPT0 replay, 52 runtime controls, 32 incoming
+classifier controls, 25 scoped harness/history tests and both affected
+native suites pass. Keep this validated integration local until the next
+milestone push. The next two-minute idle-schedule track is **producer/rewrite**:
+at least ten genuine report-linked producer gains outside the excluded engines.
+Push only `origin/arena1`, dispatch bench with `arena_ref=arena1` and
+`refresh_nfv=false`, verify exact publication/assets, then pull `origin arena`
+locally before advancing tracks. Do not recount incoming gains or start
+concurrent output writers. All older continuation sections are historical.
 
 ### Previous published milestone and retained integration
 

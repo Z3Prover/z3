@@ -24,6 +24,7 @@ discharge a checker leaf.
 | Seq-18: clipped lengths, nested windows and emptiness | 10 | Extend the primitive `drop`/`take` substring semantics in Lean `StrFuns.lean` to recognized prefix/suffix windows, symbolic emptiness and power-length reasoning. Reflect original native leaves and certify guarded length-clipping producers. | Complete: 170/418 ACCEPT; one new partial producer schema; full matching replay and artifact tests pass |
 | Seq-19: typed maps and elementary folds | 10 | Use finite-list map, indexed-map and fold meanings, and Lean `StrFuns.substr`'s signed `drop`/`take` specification, for r0594-r0595, r0604, r0747-r0749, r0752-r0753 and r0758-r0759. Initially reflect exact closed Int-sequence/function signatures and certify map-length producers. Preserve fallback for unsupported element sorts, shifted lambdas and out-of-range mapped `nth_i`. | Complete: 180/418 ACCEPT; two complete polymorphic length producer schemas; full matching replay and 3,512 artifact/runtime tests pass |
 | Seq-20: regex reversal and required constructor expansions | 11 | Use primitive reversed-word language membership and Lean `Regex.L`/EBA singleton classes. Target r0901, r0905, r0920-r0921, r0923-r0927 and r0929-r0930, including native plus/option expansion leaves. Add guarded double-reverse and empty/full reverse producers; retain fallback for loops, literal reversal and unsupported nested normalization. | Complete: 191/418 ACCEPT; three reversal producer schemas; full matching replay and 3,632 artifact/runtime tests pass |
+| Seq-21: bounded regex loops, powers and reversal normalization | 10 | Use primitive finite repetition and Lean `Regex.loopL`/`powL`. Target r0906-r0910, r0913-r0914, r0916, r0922 and r0928. Prove nested exact repetition by power composition, authenticate loop parameters and numeral-bound forms, and certify inverted/zero/one/empty-body bounded loops. Retain fallback for negative expression bounds and unsupported nested unbounded loops. | Complete: 201/418 ACCEPT; four bounded-loop producer schemas, three full and one partial new producer rows; full matching replay and 3,841 artifact/runtime tests pass |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -800,6 +801,33 @@ All **74 report/provenance checks** pass with four optional skips. The
 bytes. SVG/XML, the **158-frame GIF**, actual inline HTML JavaScript and pinned
 SMT/Python-DLL/help smokes pass. Publication remains arena4-only, followed
 immediately by the required arena integration.
+
+### Post-Seq-20 integration evidence
+
+The mandatory pull combines published Seq-20 `15c556053` with arena `86627ea88`.
+Full matching replay passes **785 ACCEPT / 356 PARTIAL / four unsupported**,
+retaining **191/418** sequence ACCEPTs. No parent ACCEPT or pending count
+regresses. Additional r0222-r0224 ACCEPTs are inherited arithmetic, not
+another owned milestone.
+
+The **423-file staged-byte preflight**, **96-source default-budget producer
+closure**, eight native suites and fresh extraction pass. Combined replay
+checks **369 production sources**, **53 fixture modules** and **2,378 controls**;
+all **3,639 artifact/runtime tests** pass with four optional skips. Incoming
+checker-scope tests pass on Linux, including the formerly failing priority
+case: **53 tests / 16 optional skips**.
+
+Production/fixture verification takes **663.74 / 418.93 seconds**. Producer
+proof checking takes **181.10 seconds** within **362.53 seconds** of generation;
+native build/tests take **48.53 / 20.11 seconds**. Full replay takes
+**1,457.17 seconds**. Preserve all **160 frozen histories**, distinguish inherited
+arithmetic from owned sequence gains, and retain integration locally until
+the next qualifying milestone.
+
+The **119 producer / 65 replay / 369 dependency** hashes match staged and
+worktree bytes. All **81 focused reporting/provenance checks** pass with four
+optional skips. Both-parent preservation, SVG/XML, the **161-frame GIF**,
+actual inline HTML JavaScript and pinned SMT/Python-DLL/help smokes pass.
 
 ## Remaining dependency-ordered backlog
 

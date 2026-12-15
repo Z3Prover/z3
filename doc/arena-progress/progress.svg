@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">character-native-primitives: 825 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped character replay 2026-12-15T13:07:50.027428+00:00; other rows retained from 2026-12-15T12:09:58.854221+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena1-retained-union-character-2132e4d42: 835 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Producer 2026-12-15T13:18:51.912153+00:00; F* replay 2026-12-15T13:07:37.909560+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 258 (+0/-0) full, 141 (+0/-0) partial | Checker ACCEPT: 825 (+10/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 261 (+3/-0) full, 142 (+1/-0) partial | Checker ACCEPT: 835 (+10/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -18,7 +18,7 @@
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 32/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
-<text x="22" y="426" font-size="12" fill="#94a3b8">F* 201/418 matching rules checked</text>
+<text x="22" y="426" font-size="12" fill="#94a3b8">F* 211/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
 <text x="387" y="426" font-size="12" fill="#94a3b8">F* 32/44 matching rules checked</text>
 <text x="752" y="407" font-size="15">Finite sets (not array-backed sets)</text>
@@ -6819,49 +6819,39 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="95.46" cy="573.62" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="906"><title>Row 906: Parameterized bounded loop has lower bound above upper bound: empty regex
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M201.19 448.94l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="206.19" cy="453.94" r="1" fill="#fb923c"/>
 <path d="M201.19 444.44a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M201.19 444.44a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="201.19" cy="448.94" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M201.19 445.74l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="907"><title>Row 907: Parameterized loop of empty regex: epsilon for zero lower bound, otherwise empty
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M285.71 578.13l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="290.71" cy="583.13" r="1" fill="#fb923c"/>
 <path d="M285.71 573.63a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M285.71 573.63a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="285.71" cy="578.13" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="283.10999999999996" y="575.53" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="908"><title>Row 908: Exact zero loop gives epsilon regex
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M54.81 512.39l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="59.81" cy="517.39" r="1" fill="#fb923c"/>
 <path d="M54.81 507.89a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M54.81 507.89a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="54.81" cy="512.39" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M54.81 509.19l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="909"><title>Row 909: Unbounded loop with zero lower bound gives star
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M311.07 479.9l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="316.07" cy="484.9" r="1" fill="#fb923c"/>
 <path d="M311.07 475.4a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M311.07 475.4a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="311.07" cy="479.9" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="311.07" cy="479.9" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="910"><title>Row 910: Exact one loop gives body
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M164.19 593.82l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="169.19" cy="598.82" r="1" fill="#fb923c"/>
 <path d="M164.19 589.32a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M164.19 589.32a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="164.19" cy="593.82" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M164.19 590.62l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="911"><title>Row 911: Loop of plus/body followed by star, after invalid/trivial cases: unbounded body loop with outer lower bound
 F*: PARTIAL; producer: none; pending: 1
@@ -6882,22 +6872,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="330.64" cy="544.27" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="913"><title>Row 913: Nested exact loops multiply bounds without overflow
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M65.79 553.16l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="70.79" cy="558.16" r="1" fill="#fb923c"/>
 <path d="M65.79 548.66a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M65.79 548.66a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="65.79" cy="553.16" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="65.79" cy="553.16" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="914"><title>Row 914: Expression-form unsigned numeral loop bounds become parameterized loop
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M249.79 453.65l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="254.79" cy="458.65" r="1" fill="#fb923c"/>
 <path d="M249.79 449.15a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M249.79 449.15a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="249.79" cy="453.65" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="249.79" cy="453.65" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="915"><title>Row 915: Expression-form negative numeral unbounded-loop lower bound gives empty regex
 F*: PARTIAL; producer: none; pending: 1
@@ -6909,13 +6895,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="243.68" cy="591.7" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="916"><title>Row 916: Regex power parameter `k` gives exact loop with bounds `k,k`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M68.15 487.61l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="73.15" cy="492.61" r="1" fill="#fb923c"/>
 <path d="M68.15 483.11a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M68.15 483.11a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="68.15" cy="487.61" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="68.15" cy="487.61" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="917"><title>Row 917: Concrete range endpoints, either nonsingleton or lower above upper: empty regex
 F*: PARTIAL; producer: none; pending: 1
@@ -6959,13 +6943,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="51.32" cy="528.35" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="922"><title>Row 922: Reverse commutes with plus
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M292.82 466.89l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="297.82" cy="471.89" r="1" fill="#fb923c"/>
 <path d="M292.82 462.39a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M292.82 462.39a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="292.82" cy="466.89" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="292.82" cy="466.89" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="923"><title>Row 923: Reverse distributes over union/intersection
 F*: ACCEPT; producer: none; pending: 0
@@ -7003,13 +6985,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="220.71" cy="447.73" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="928"><title>Row 928: Reverse commutes with parameterized bounded/unbounded loop
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M272.87 585.87l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="277.87" cy="590.87" r="1" fill="#fb923c"/>
 <path d="M272.87 581.37a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M272.87 581.37a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="272.87" cy="585.87" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="272.87" cy="585.87" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="929"><title>Row 929: Double regex reverse gives original regex
 F*: ACCEPT; producer: full; pending: 0
