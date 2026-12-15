@@ -336,10 +336,11 @@ described below. Historical tags 550-552 remain isolated in
 proved protocol when integrating branches. The historical semantic checker
 enumerates every valuation of three Boolean atoms and independently checks
 coverage, types, coefficient arity, eight-term/magnitude-128 limits and
-128-node endpoints. Retain all 29 controls, including malformed parameters,
+128-node endpoints. Retain all 29 original controls and the canonical-native
+transport controls, including malformed parameters,
 unsupported signatures, roots and repeated pending leaves. Split environment,
 lookup and Boolean-cube proofs; the cube uses zero unfolding fuel and verifies
-in 25ms. This scoped selector now runs both protocols' 98 controls through
+in 25ms. This scoped selector runs all 103 controls through
 `ArenaPseudoBooleanTests`, which delegates canonical cases to `ArenaPbTests`.
 Include all four fixture roots (`ArenaReplay`, `ArenaPbTests`,
 `ArenaPseudoBooleanTests` and generated `ArenaCases`) in this scoped gate:
@@ -347,6 +348,11 @@ omitting the delegated fixture fails strict warning 241 on a private cache.
 No producer regeneration is needed for these separate AST dispatchers.
 The arena integration already carries twenty integral PB ACCEPTs; refreshing
 their native DAGs is integration validation, not twenty new conversions.
+Keep the Shannon-based `RewriteDispatch`, historical `BoundedDispatch` and
+extended `ExhaustiveDispatch`
+implementations independent. Native PB transport retains tags 500-504 and
+implicit cardinality weights; the exhaustive engine also accepts its original
+550-552 fixture tags. Do not overwrite one engine or its controls with the other.
 
 Finite-field acceptance uses the same scoped phases with
 `--acceptance-family finite-field`, `ArenaFiniteFieldTests`, and rows 1078-1091.

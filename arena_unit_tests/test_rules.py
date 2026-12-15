@@ -290,6 +290,11 @@ class FiniteFieldScopedAcceptance(ScopedAcceptance):
     row_numbers = set(range(1078, 1091))
 
 
+class PbScopedAcceptance(ScopedAcceptance):
+    family = "pseudo-boolean"
+    row_numbers = set(range(1092, 1101)) | set(range(1102, 1113))
+
+
 class PseudoBooleanScopedAcceptance(ScopedAcceptance):
     family = "pseudo-Boolean"
     row_numbers = {*range(1092, 1101), 1102}
@@ -309,13 +314,13 @@ class PseudoBooleanScopedAcceptance(ScopedAcceptance):
         self.assertIn("ArenaPseudoBooleanTests.fst", names)
 
 
+class DatatypeScopedAcceptance(ScopedAcceptance):
+    family = "datatype"
+    row_numbers = set(range(1113, 1124))
+
+
 class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
     row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
-
-
-class PbScopedAcceptance(ScopedAcceptance):
-    family = "pseudo-boolean"
-    row_numbers = set(range(1092, 1101)) | set(range(1102, 1113))
 
 
 class BvScopedAcceptance(ScopedAcceptance):
@@ -333,6 +338,9 @@ class CertificationProgress(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))
         self.history = json.loads((run.HERE / "certification_rounds.json").read_text(encoding="utf-8"))
+        # Merged histories can end at another branch's earlier replay snapshot.
+        self.history = run.certification_history(
+            self.data, "Test: current replay baseline", history=self.history)
 
     def test_round_deltas_and_idempotence(self):
         previous = copy.deepcopy(self.history)

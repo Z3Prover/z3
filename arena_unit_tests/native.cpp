@@ -11,10 +11,10 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/array_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
 #include "ast/ff_decl_plugin.h"
-#include "ast/pb_decl_plugin.h"
-#include "ast/datatype_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
+#include "ast/pb_decl_plugin.h"
+#include "ast/datatype_decl_plugin.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/th_rewriter.h"
@@ -472,7 +472,7 @@ struct exporter {
             if (op == 417) declaration_name = "seq.power";
             if (op == 422) declaration_name = "String";
             if (op == 423) declaration_name = "Char";
-            if (a->get_family_id() == datatypes.get_family_id() && op >= 600 && op <= 604) {
+            if (a->get_decl()->get_family_id() == datatypes.get_family_id() && op >= 600 && op <= 604) {
                 char const* names[] = {"dt.constructor", "dt.symbolic-is", "dt.is", "dt.accessor", "dt.update"};
                 declaration_name = names[op - 600];
             }

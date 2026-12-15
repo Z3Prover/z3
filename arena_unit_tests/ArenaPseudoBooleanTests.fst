@@ -4,7 +4,7 @@ module ArenaPseudoBooleanTests
 open Pulse.Lib.Pervasives
 open Z3.Ast.Syntax
 open Z3.Proof.Semantics
-module F = Z3.PseudoBoolean.BoundedDispatch
+module F = Z3.PseudoBoolean.ExhaustiveDispatch
 module R = Z3.Proof.Clause
 module I = FStar.UInt32
 module L = FStar.List.Tot
@@ -17,6 +17,9 @@ let r = atom "r"
 let s = atom "s"
 let pb (tag:int) (parameters:list int) (args:list expr) =
   App { decl_name="native.pb"; domain=L.map get_sort args; range=bool_sort;
+        interp=Some tag; int_params=parameters } args
+let native_pb (name:string) (tag:int) (parameters:list int) (args:list expr) =
+  App { decl_name=name; domain=L.map get_sort args; range=bool_sort;
         interp=Some tag; int_params=parameters } args
 let source = pb 551 [3; 2; 2] [R.true_expr; p]
 let wrong = pb 551 [3; 2; 2] [p; q]
@@ -110,6 +113,22 @@ fn run (index:I.t)
       ArenaReplay.check (Rewrite a p) a p
     }
     7928 -> { ArenaReplay.check (Rewrite wrong p) wrong p }
+    7929 -> {
+      let a = native_pb "pbge" 500 [3; 2; 2] [R.true_expr; p];
+      ArenaReplay.check (Rewrite a p) a p
+    }
+    7930 -> {
+      let a = native_pb "at-most" 504 [0] [p; p; p; p; p];
+      let b = R.mk_not_expr p;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    7931 -> { refused (native_pb "at-most" 504 [0; 1] [p]) R.true_expr }
+    7932 -> { refused (native_pb "pbge" 500 [3; 2; 2] [R.true_expr; p]) q }
+    7933 -> {
+      let a = nested 5;
+      let b = R.mk_not_expr p;
+      ArenaReplay.check (Rewrite a b) a b
+    }
     _ -> { ArenaPbTests.run index }
   }
 }

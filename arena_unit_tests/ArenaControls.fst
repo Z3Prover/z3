@@ -41,6 +41,7 @@ module GroundPredicateSequence = ArenaSequenceGroundPredicateTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 module PB = ArenaPbTests
+module Datatypes = ArenaDatatypeTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -62,7 +63,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 14000 && I.v index < 14203) {
+  if (I.v index >= 15000 && I.v index < 15203) {
+    Datatypes.run index
+  } else if (I.v index >= 14000 && I.v index < 14203) {
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
@@ -1634,6 +1637,9 @@ fn run (index:I.t)
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 9400 && I.v index < 9432) {
         let a, b = A.absolute_pair (I.v index - 9400);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9440 && I.v index < 9472) {
+        let a, b = A.modular_inverse_pair (I.v index - 9440);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
