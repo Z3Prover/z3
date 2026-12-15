@@ -48,7 +48,13 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
     if (args.empty()) return BR_FAILED;
     auto& fm = u.fm();
     scoped_mpf x(fm), y(fm), z(fm), out(fm);
+    mpf_rounding_mode rm;
     if (k == OP_FPA_SUB) {
+        if (rounding(args[0], rm) && literal(args[1], x) && literal(args[2], y)) {
+            fm.sub(rm, x, y, out);
+            result = number(out);
+            return BR_DONE;
+        }
         auto negative = b.mk(get_family_id(), OP_FPA_NEG, {args[2]});
         result = b.mk(get_family_id(), OP_FPA_ADD, {args[0], args[1], negative});
         return BR_REWRITE_FULL;
@@ -138,13 +144,11 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
         if (!literal(args[0], x) || !literal(args[1], y)) return BR_FAILED;
         fm.rem(x, y, out); result = number(out); return BR_DONE;
     }
-    mpf_rounding_mode rm;
     if (!rounding(args[0], rm)) return BR_FAILED;
-    if (k == OP_FPA_ADD || k == OP_FPA_SUB || k == OP_FPA_MUL || k == OP_FPA_DIV || k == OP_FPA_FMA) {
+    if (k == OP_FPA_ADD || k == OP_FPA_MUL || k == OP_FPA_DIV || k == OP_FPA_FMA) {
         if (!literal(args[1], x) || !literal(args[2], y)) return BR_FAILED;
         switch (k) {
         case OP_FPA_ADD: fm.add(rm, x, y, out); break;
-        case OP_FPA_SUB: fm.sub(rm, x, y, out); break;
         case OP_FPA_MUL: fm.mul(rm, x, y, out); break;
         case OP_FPA_DIV: fm.div(rm, x, y, out); break;
         case OP_FPA_FMA:
