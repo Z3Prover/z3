@@ -7,6 +7,7 @@ module U = FStar.UInt32
 module I = FStar.Int32
 module F = Z3.FiniteSet.Semantics
 module C = FStar.FiniteSet.Base
+module E = Z3.FiniteSet.EqualityDispatch
 
 type node = {
   id: U.t; op: U.t; sort_tag: U.t; sort_id: U.t; width: U.t;
@@ -342,3 +343,285 @@ val lemma_extension_size (p:extension) (sets:U.t -> GTot (F.fset int))
                     (classify_extension p = 3ul || classify_extension p = 4ul))
           (ensures C.cardinality (extension_size_model p element) == extension_size_target p element /\
                    (forall x. C.mem x (extension_size_model p element) <==> F.mem (sets p.packet.left.id) x))
+
+type equality_node = {
+  operation:U.t; carrier:U.t; left:U.t; right:U.t; identity:U.t; literal:I.t
+}
+type equality_packet = {
+  n0:equality_node; n1:equality_node; n2:equality_node; n3:equality_node;
+  n4:equality_node; n5:equality_node; n6:equality_node; n7:equality_node;
+  n8:equality_node; n9:equality_node; n10:equality_node; n11:equality_node;
+  n12:equality_node; n13:equality_node; n14:equality_node; n15:equality_node;
+  n16:equality_node; n17:equality_node; n18:equality_node; n19:equality_node;
+  n20:equality_node; n21:equality_node; n22:equality_node; n23:equality_node;
+  n24:equality_node; n25:equality_node; n26:equality_node; n27:equality_node;
+  n28:equality_node; n29:equality_node; n30:equality_node; n31:equality_node;
+  source:U.t; target:U.t; value0:I.t; value1:I.t; value2:I.t
+}
+
+[@@"opaque_to_smt"]
+let equality_get (p:equality_packet) (i:U.t) : equality_node =
+  if i = 0ul then p.n0 else if i = 1ul then p.n1
+  else if i = 2ul then p.n2 else if i = 3ul then p.n3
+  else if i = 4ul then p.n4 else if i = 5ul then p.n5
+  else if i = 6ul then p.n6 else if i = 7ul then p.n7
+  else if i = 8ul then p.n8 else if i = 9ul then p.n9
+  else if i = 10ul then p.n10 else if i = 11ul then p.n11
+  else if i = 12ul then p.n12 else if i = 13ul then p.n13
+  else if i = 14ul then p.n14 else if i = 15ul then p.n15
+  else if i = 16ul then p.n16 else if i = 17ul then p.n17
+  else if i = 18ul then p.n18 else if i = 19ul then p.n19
+  else if i = 20ul then p.n20 else if i = 21ul then p.n21
+  else if i = 22ul then p.n22 else if i = 23ul then p.n23
+  else if i = 24ul then p.n24 else if i = 25ul then p.n25
+  else if i = 26ul then p.n26 else if i = 27ul then p.n27
+  else if i = 28ul then p.n28 else if i = 29ul then p.n29
+  else if i = 30ul then p.n30 else p.n31
+
+let equality_set_carrier (s:U.t) = s = 3ul || s = 5ul
+let equality_element_carrier (s:U.t) = if s = 3ul then 1ul else 4ul
+let equality_child (p:equality_packet) (i j carrier:U.t) =
+  U.lt j i && (equality_get p j).carrier = carrier
+let equality_valid_node (p:equality_packet) (i:U.t) =
+  let n = equality_get p i in
+  if n.operation = 0ul then n.carrier = 0ul
+  else if n.operation = 1ul then equality_set_carrier n.carrier
+  else if n.operation = 2ul then n.carrier = 1ul
+  else if n.operation = 3ul || n.operation = 42ul || n.operation = 43ul then n.carrier = 2ul
+  else if n.operation = 4ul then
+    (n.carrier = 1ul || n.carrier = 4ul) && U.lte n.identity 1ul
+  else if n.operation = 5ul then n.carrier = 1ul
+  else if n.operation = 10ul then equality_set_carrier n.carrier
+  else if n.operation = 11ul then equality_set_carrier n.carrier &&
+    equality_child p i n.left (equality_element_carrier n.carrier)
+  else if n.operation = 12ul || n.operation = 13ul || n.operation = 14ul then
+    equality_set_carrier n.carrier &&
+    equality_child p i n.left n.carrier && equality_child p i n.right n.carrier
+  else if n.operation = 15ul then equality_set_carrier n.carrier &&
+    equality_child p i n.left (if n.carrier = 3ul then 6ul else 7ul) &&
+    (equality_get p n.left).operation = 20ul &&
+    equality_child p i n.right n.carrier
+  else if n.operation = 20ul then
+    (n.carrier = 6ul || n.carrier = 7ul) && equality_child p i n.left 2ul
+  else if n.operation = 30ul then n.carrier = 2ul && U.lt n.left i &&
+    equality_set_carrier (equality_get p n.left).carrier &&
+    equality_child p i n.right (equality_get p n.left).carrier
+  else if n.operation = 31ul then n.carrier = 2ul && U.lt n.left i &&
+    ((equality_get p n.left).carrier = 1ul || (equality_get p n.left).carrier = 4ul) &&
+    equality_child p i n.right (equality_get p n.left).carrier
+  else if n.operation = 32ul || n.operation = 33ul ||
+          n.operation = 34ul || n.operation = 35ul then
+    n.carrier = 2ul && equality_child p i n.left 1ul && equality_child p i n.right 1ul
+  else if n.operation = 36ul || n.operation = 37ul || n.operation = 38ul then
+    n.carrier = 2ul && equality_child p i n.left 2ul && equality_child p i n.right 2ul
+  else if n.operation = 39ul then n.carrier = 2ul && equality_child p i n.left 2ul
+  else if n.operation = 40ul then n.carrier = 1ul && equality_child p i n.left 4ul
+  else n.operation = 41ul && n.carrier = 4ul && equality_child p i n.left 1ul
+
+let rec equality_valid_nodes (p:equality_packet) (i:U.t{U.v i <= 32}) : Tot bool
+  (decreases (32 - U.v i)) =
+  if i = 32ul then true
+  else equality_valid_node p i && equality_valid_nodes p (U.add i 1ul)
+
+type equality_ground = { supported:bool; member0:bool; member1:bool; member2:bool }
+let equality_no_ground () : equality_ground =
+  { supported=false; member0=false; member1=false; member2=false }
+
+let rec equality_evaluate_ground (p:equality_packet) (i:U.t) : Tot equality_ground
+  (decreases (U.v i)) =
+  if U.lte 32ul i then equality_no_ground () else
+  let n = equality_get p i in
+  if n.carrier <> 3ul then equality_no_ground ()
+  else if n.operation = 10ul then { (equality_no_ground ()) with supported=true }
+  else if n.operation = 11ul && U.lt n.left i then
+    let x = equality_get p n.left in
+    if x.operation <> 5ul then equality_no_ground () else
+    let a, b, c = x.literal = p.value0, x.literal = p.value1, x.literal = p.value2 in
+    { supported=a || b || c; member0=a; member1=b; member2=c }
+  else if (n.operation = 12ul || n.operation = 13ul || n.operation = 14ul) &&
+          U.lt n.left i && U.lt n.right i then
+    let a, b = equality_evaluate_ground p n.left, equality_evaluate_ground p n.right in
+    { supported=a.supported && b.supported;
+      member0=(if n.operation = 12ul then a.member0 || b.member0
+               else if n.operation = 13ul then a.member0 && b.member0
+               else a.member0 && not b.member0);
+      member1=(if n.operation = 12ul then a.member1 || b.member1
+               else if n.operation = 13ul then a.member1 && b.member1
+               else a.member1 && not b.member1);
+      member2=(if n.operation = 12ul then a.member2 || b.member2
+               else if n.operation = 13ul then a.member2 && b.member2
+               else a.member2 && not b.member2) }
+  else equality_no_ground ()
+
+let equality_same_ground (a b:equality_ground) =
+  a.member0 = b.member0 && a.member1 = b.member1 && a.member2 = b.member2
+let equality_distinct_values (p:equality_packet) =
+  p.value0 <> p.value1 && p.value0 <> p.value2 && p.value1 <> p.value2
+
+let equality_bound (p:equality_packet) (i index:U.t) =
+  U.lt i 32ul && (equality_get p i).operation = 4ul &&
+  (equality_get p i).identity = index
+let equality_independent (p:equality_packet) (i:U.t) =
+  U.lt i 32ul &&
+  ((equality_get p i).operation = 2ul || (equality_get p i).operation = 5ul)
+let equality_bound_zero (p:equality_packet) (i:U.t) =
+  equality_bound p i 0ul ||
+  (U.lt i 32ul && (equality_get p i).operation = 40ul &&
+   equality_bound p (equality_get p i).left 0ul)
+let equality_lower (p:equality_packet) (i:U.t) =
+  let n = equality_get p i in
+  if n.operation = 32ul && equality_bound_zero p n.right && equality_independent p n.left
+  then n.left
+  else if n.operation = 33ul && equality_bound_zero p n.left && equality_independent p n.right
+  then n.right else 32ul
+let equality_upper (p:equality_packet) (i:U.t) =
+  let n = equality_get p i in
+  if n.operation = 32ul && equality_bound_zero p n.left && equality_independent p n.right
+  then n.right
+  else if n.operation = 33ul && equality_bound_zero p n.right && equality_independent p n.left
+  then n.left else 32ul
+let equality_point (p:equality_packet) (i:U.t) =
+  let n = equality_get p i in
+  if n.operation = 31ul && equality_bound_zero p n.left && equality_independent p n.right
+  then n.right
+  else if n.operation = 31ul && equality_bound_zero p n.right && equality_independent p n.left
+  then n.left
+  else if n.operation = 36ul then
+    let a, b = equality_lower p n.left, equality_upper p n.right in
+    let c, d = equality_upper p n.left, equality_lower p n.right in
+    if a = b && U.lt a 32ul then a
+    else if c = d && U.lt c 32ul then c else 32ul
+  else 32ul
+
+type equality_decision = {
+  kind:U.t; operand:U.t; domain:U.t; guard:U.t; tail:U.t; binder:U.t
+}
+let equality_refuse () : equality_decision =
+  { kind=0ul; operand=32ul; domain=32ul; guard=32ul; tail=32ul; binder=32ul }
+
+let equality_maximum (p:equality_packet) (body domain:U.t) =
+  let q = equality_get p body in
+  let inner = equality_get p q.left in
+  let binder = equality_get p inner.left in
+  let bound = equality_get p binder.left in
+  q.operation = 30ul && q.right = domain &&
+  inner.operation = 15ul && inner.carrier = 3ul && inner.right = domain &&
+  binder.operation = 20ul && binder.carrier = 6ul &&
+  bound.operation = 32ul && equality_bound p bound.left 0ul &&
+  equality_bound p bound.right 1ul && (equality_get p domain).operation = 1ul
+
+let equality_candidate (p:equality_packet) : equality_decision =
+  let a, b = equality_get p p.source, equality_get p p.target in
+  let failure = equality_refuse () in
+  if (a.operation = 10ul && b.operation = 11ul) ||
+     (a.operation = 11ul && b.operation = 10ul)
+  then { failure with kind=1ul }
+  else if a.operation = 15ul then
+    let binder = equality_get p a.left in
+    let body = equality_get p binder.left in
+    let common = { failure with domain=a.right; binder=a.left } in
+    if b.operation = 10ul && (equality_get p a.right).operation = 10ul
+    then { common with kind=4ul }
+    else if p.target = a.right && body.operation = 3ul
+    then { common with kind=5ul; guard=binder.left }
+    else if b.operation = 10ul && U.lt (equality_point p binder.left) 32ul
+    then { common with kind=(if a.carrier = 3ul then 6ul else 7ul);
+                       operand=equality_point p binder.left }
+    else if b.operation = 10ul && a.carrier = 3ul &&
+            equality_maximum p binder.left a.right
+    then { common with kind=8ul }
+    else if p.target = a.right && (body.operation = 37ul || body.operation = 38ul) &&
+            (equality_get p body.left).operation = 3ul
+    then { common with kind=(if body.operation = 38ul then 9ul else 10ul);
+                       guard=body.left; tail=body.right }
+    else failure
+  else
+    let x, y = equality_evaluate_ground p p.source, equality_evaluate_ground p p.target in
+    if x.supported && y.supported && equality_distinct_values p
+    then { failure with kind=(if equality_same_ground x y then 2ul else 3ul) }
+    else failure
+
+let classify_equality (p:equality_packet) : equality_decision =
+  if U.lt p.source 32ul && U.lt p.target 32ul &&
+     equality_set_carrier (equality_get p p.source).carrier &&
+     (equality_get p p.source).carrier = (equality_get p p.target).carrier &&
+     equality_valid_nodes p 0ul
+  then equality_candidate p else equality_refuse ()
+
+(* Native identities are model keys, not de Bruijn binders. *)
+let equality_key (p:equality_packet) (i:U.t) : GTot Z3.Ast.Syntax.expr =
+  let n = equality_get p i in
+  let s = if n.carrier = 2ul then Z3.Ast.Syntax.bool_sort
+          else if equality_set_carrier n.carrier then
+            Z3.Ast.Syntax.SortApp Z3.Ast.Syntax.FiniteSetSymbol [E.integer_sort]
+          else E.integer_sort in
+  Z3.Ast.Syntax.Var (U.v n.identity) s
+
+let rec equality_integer (p:equality_packet) (i:U.t) : GTot E.integer
+  (decreases (U.v i)) =
+  if U.lte 32ul i then E.Number 0 else
+  let n = equality_get p i in
+  if n.operation = 2ul then E.Parameter (equality_key p i)
+  else if n.operation = 4ul then E.Bound (U.v n.identity)
+  else if n.operation = 5ul then E.Number (I.v n.literal)
+  else if (n.operation = 40ul || n.operation = 41ul) && U.lt n.left i
+  then equality_integer p n.left
+  else E.Number 0
+
+let rec equality_set (p:equality_packet) (i:U.t) : GTot E.set_term
+  (decreases (U.v i)) =
+  if U.lte 32ul i then E.Empty else
+  let n = equality_get p i in
+  if n.operation = 1ul then E.SetAtom (equality_key p i)
+  else if n.operation = 11ul && U.lt n.left i then E.Singleton (equality_integer p n.left)
+  else if (n.operation = 12ul || n.operation = 13ul || n.operation = 14ul) &&
+          U.lt n.left i && U.lt n.right i then
+    let a, b = equality_set p n.left, equality_set p n.right in
+    if n.operation = 12ul then E.Union a b
+    else if n.operation = 13ul then E.Intersect a b else E.Difference a b
+  else if n.operation = 15ul && U.lt n.left i && U.lt n.right i &&
+          U.lt (equality_get p n.left).left n.left
+  then E.Filter (equality_formula p (equality_get p n.left).left) (equality_set p n.right)
+  else E.Empty
+and equality_formula (p:equality_packet) (i:U.t) : GTot E.formula
+  (decreases (U.v i)) =
+  if U.lte 32ul i then E.Boolean false else
+  let n = equality_get p i in
+  if n.operation = 3ul then E.BooleanAtom (equality_key p i)
+  else if n.operation = 42ul then E.Boolean true
+  else if n.operation = 43ul then E.Boolean false
+  else if n.operation = 39ul && U.lt n.left i then E.Not (equality_formula p n.left)
+  else if U.lt n.left i && U.lt n.right i then
+    if n.operation = 30ul then E.SetEqual (equality_set p n.left) (equality_set p n.right)
+    else if n.operation = 31ul then E.IntegerEqual (equality_integer p n.left) (equality_integer p n.right)
+    else if n.operation = 32ul then E.LessEqual (equality_integer p n.left) (equality_integer p n.right)
+    else if n.operation = 33ul then E.LessEqual (equality_integer p n.right) (equality_integer p n.left)
+    else if n.operation = 34ul then E.Not (E.LessEqual (equality_integer p n.right) (equality_integer p n.left))
+    else if n.operation = 35ul then E.Not (E.LessEqual (equality_integer p n.left) (equality_integer p n.right))
+    else if n.operation = 36ul then E.And [equality_formula p n.left; equality_formula p n.right]
+    else if n.operation = 37ul then E.Or [equality_formula p n.left; equality_formula p n.right]
+    else if n.operation = 38ul then E.Implies (equality_formula p n.left) (equality_formula p n.right)
+    else E.Boolean false
+  else E.Boolean false
+
+let equality_source (p:equality_packet) : GTot E.formula =
+  E.SetEqual (equality_set p p.source) (equality_set p p.target)
+
+let equality_target (p:equality_packet) (r:equality_decision) : GTot E.formula =
+  if r.kind = 1ul || r.kind = 3ul then E.Boolean false
+  else if r.kind = 2ul || r.kind = 4ul then E.Boolean true
+  else if r.kind = 5ul then
+    E.Or [equality_formula p r.guard; E.SetEqual (equality_set p r.domain) E.Empty]
+  else if r.kind = 6ul || r.kind = 7ul then
+    E.Not (E.Member (equality_integer p r.operand) (equality_set p r.domain))
+  else if r.kind = 8ul then E.SetEqual (equality_set p r.domain) E.Empty
+  else
+    let guard = equality_formula p r.guard in
+    E.Or [(if r.kind = 9ul then E.Not guard else guard);
+          E.SetEqual (E.Filter (equality_formula p r.tail) (equality_set p r.domain))
+                     (equality_set p r.domain)]
+
+val lemma_equality (p:equality_packet) (m:E.model)
+  : Lemma (requires (classify_equality p).kind <> 0ul)
+          (ensures E.meaning m [] (equality_source p) <==>
+                   E.meaning m [] (equality_target p (classify_equality p)))

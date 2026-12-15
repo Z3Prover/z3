@@ -1,0 +1,14 @@
+simplify
+(goals
+(goal
+  (= (and (not (= x (_ -oo 8 24))) (not (= x (_ NaN 8 24)))) p)
+  (= (and (not (= x (_ +oo 8 24))) (not (= x (_ NaN 8 24)))) p)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (and (not (= x (_ -oo 8 24))) (not (= x (_ NaN 8 24)))) p)
+  (= (and (not (= x (_ +oo 8 24))) (not (= x (_ NaN 8 24)))) p)
+  :precision precise :depth 1)
+)

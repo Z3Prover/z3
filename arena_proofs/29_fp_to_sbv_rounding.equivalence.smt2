@@ -1,0 +1,20 @@
+; Native arena rewriter example: fp_to_sbv_rounding
+(set-logic ALL)
+(declare-fun x () Int)
+(declare-fun y () Int)
+(declare-fun r () Real)
+(declare-fun b () (_ BitVec 8))
+(declare-fun c () (_ BitVec 8))
+(declare-fun s () (_ BitVec 3))
+(declare-fun t () (_ BitVec 3))
+(declare-fun fp_x () (_ FloatingPoint 8 24))
+(declare-fun fp_y () (_ FloatingPoint 8 24))
+(declare-fun fp_condition () Bool)
+(declare-fun fp_rounding () RoundingMode)
+; Negation of the proof's equality; expected result: unsat.
+(assert (not (= (= ((_ fp.to_sbv 8)
+        roundNearestTiesToEven
+        (fp #b0 #x80 #b01000000000000000000000))
+      #x02)
+   true)))
+(check-sat)

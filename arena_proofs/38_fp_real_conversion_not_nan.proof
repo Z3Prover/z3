@@ -1,0 +1,9 @@
+; Z3 native proof AST returned by the arena rewriter.
+; Variable declarations are in the corresponding .input.smt2.
+; Proof checker: PASS; discharged rewrite side conditions: 2
+(trans (monotonicity ((_ rewrite fp.isNaN)
+                       (= (fp.isNaN ((_ to_fp 8 24) fp_rounding r)) false))
+                     (= (= (fp.isNaN ((_ to_fp 8 24) fp_rounding r)) false)
+                        (= false false)))
+       ((_ rewrite =) (= (= false false) true))
+       (= (= (fp.isNaN ((_ to_fp 8 24) fp_rounding r)) false) true))

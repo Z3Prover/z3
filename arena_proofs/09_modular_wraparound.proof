@@ -1,7 +1,7 @@
-; Z3 native proof AST, extracted from this example's arena node.
+; Z3 native proof AST returned by the arena rewriter.
 ; Variable declarations are in the corresponding .input.smt2.
 ; Proof checker: PASS; discharged rewrite side conditions: 2
-(trans (monotonicity ((_ rewrite |bv:bvadd|) (= (bvadd #xfa #x0a) #x04))
+(trans (monotonicity ((_ rewrite bvadd) (= (bvadd #xfa #x0a) #x04))
                      (= (= (bvadd #xfa #x0a) #x04) (= #x04 #x04)))
-       ((_ rewrite |basic:=|) (= (= #x04 #x04) true))
+       ((_ rewrite =) (= (= #x04 #x04) true))
        (= (= (bvadd #xfa #x0a) #x04) true))

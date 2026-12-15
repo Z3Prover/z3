@@ -1,51 +1,34 @@
-; Z3 native proof AST, extracted from this example's arena node.
+; Z3 native proof AST returned by the arena rewriter.
 ; Variable declarations are in the corresponding .input.smt2.
 ; Proof checker: PASS; discharged rewrite side conditions: 4
-(let ((a!1 (= (concat ((_ repeat 3) ((_ extract 2 2) s)) s)
-              (concat ((_ repeat 3) ((_ extract 2 2) s)) s)))
-      (a!2 (monotonicity ((_ rewrite |bv:repeat|)
-                           (= ((_ repeat 3) ((_ extract 2 2) s))
-                              (concat (concat ((_ extract 2 2) s) ((_ extract
-                                  2
-                                  2)
-                                s)) ((_ extract 2 2) s))))
-                         (= (concat ((_ repeat 3) ((_ extract 2 2) s)) s)
-                            (concat (concat (concat ((_ extract 2 2) s) ((_ extract
-                                        2
-                                        2)
-                                      s)) ((_ extract 2 2) s))
-                                    s))))
-      (a!3 (= (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2) s)) ((_ extract
-                          2
-                          2)
-                        s))
-                      s)
-              (concat ((_ repeat 3) ((_ extract 2 2) s)) s)))
-      (a!4 ((_ rewrite |bv:concat|)
-             (= (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2) s)) ((_ extract
-                            2
-                            2)
-                          s))
-                        s)
-                (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2) s)) ((_ extract
-                    2
-                    2)
-                  s)) s))))
-      (a!5 (= (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2) s)) ((_ extract
-                  2
-                  2)
-                s)) s)
-              (concat ((_ repeat 3) ((_ extract 2 2) s)) s)))
-      (a!6 (= (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2) s)) ((_ extract
-                  2
-                  2)
-                s)) s)
-              (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2) s)) ((_ extract
-                          2
-                          2)
-                        s))
-                      s)))
-      (a!7 (= (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2) s)) ((_ extract
+(let ((a!1 (trans (monotonicity ((_ rewrite repeat)
+                                  (= ((_ repeat 3) ((_ extract 2 2) s))
+                                     (concat (concat ((_ extract 2 2) s) ((_ extract
+                                         2
+                                         2)
+                                       s)) ((_ extract 2 2) s))))
+                                (= (concat ((_ repeat 3) ((_ extract 2 2) s)) s)
+                                   (concat (concat (concat ((_ extract 2 2) s) ((_ extract
+                                               2
+                                               2)
+                                             s)) ((_ extract 2 2) s))
+                                           s)))
+                  ((_ rewrite concat)
+                    (= (concat (concat (concat ((_ extract 2 2) s) ((_ extract
+                                   2
+                                   2)
+                                 s)) ((_ extract 2 2) s))
+                               s)
+                       (concat (concat (concat ((_ extract 2 2) s) ((_ extract
+                           2
+                           2)
+                         s)) ((_ extract 2 2) s)) s)))
+                  (= (concat ((_ repeat 3) ((_ extract 2 2) s)) s)
+                     (concat (concat (concat ((_ extract 2 2) s) ((_ extract
+                         2
+                         2)
+                       s)) ((_ extract 2 2) s)) s))))
+      (a!2 (= (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2) s)) ((_ extract
                   2
                   2)
                 s)) s)
@@ -53,42 +36,20 @@
                   2
                   2)
                 s)) s))))
-  (trans (trans (trans (trans (trans (monotonicity ((_ rewrite |bv:sign_extend|)
-                                                     (= ((_ sign_extend 3) s)
-                                                        (concat ((_ repeat 3)
-                                                                  ((_ extract
-                                                                      2
-                                                                      2)
-                                                                    s))
-                                                                s)))
-                                                   (= (= ((_ sign_extend 3) s)
-                                                         (concat ((_ repeat 3)
-                                                                   ((_ extract
-                                                                       2
-                                                                       2)
-                                                                     s))
-                                                                 s))
-                                                      a!1))
-                                     (monotonicity a!2 (= a!1 a!3))
-                                     (= (= ((_ sign_extend 3) s)
-                                           (concat ((_ repeat 3)
-                                                     ((_ extract 2 2) s))
-                                                   s))
-                                        a!3))
-                              (monotonicity a!4 (= a!3 a!5))
-                              (= (= ((_ sign_extend 3) s)
-                                    (concat ((_ repeat 3) ((_ extract 2 2) s))
-                                            s))
-                                 a!5))
-                       (monotonicity a!2 (= a!5 a!6))
+  (trans (monotonicity (trans ((_ rewrite sign_extend)
+                                (= ((_ sign_extend 3) s)
+                                   (concat ((_ repeat 3) ((_ extract 2 2) s)) s)))
+                              a!1
+                              (= ((_ sign_extend 3) s)
+                                 (concat (concat (concat ((_ extract 2 2) s) ((_ extract
+                                     2
+                                     2)
+                                   s)) ((_ extract 2 2) s)) s)))
+                       a!1
                        (= (= ((_ sign_extend 3) s)
                              (concat ((_ repeat 3) ((_ extract 2 2) s)) s))
-                          a!6))
-                (monotonicity a!4 (= a!6 a!7))
-                (= (= ((_ sign_extend 3) s)
-                      (concat ((_ repeat 3) ((_ extract 2 2) s)) s))
-                   a!7))
-         ((_ rewrite |basic:=|) (= a!7 true))
+                          a!2))
+         ((_ rewrite =) (= a!2 true))
          (= (= ((_ sign_extend 3) s)
                (concat ((_ repeat 3) ((_ extract 2 2) s)) s))
             true)))

@@ -1,0 +1,18 @@
+simplify
+(goals
+(goal
+  (= (fp.eq x x) equal)
+  (= (fp.mul roundNearestTiesToEven x (_ +zero 8 24)) y)
+  (= (fp.div roundNearestTiesToEven x x) y)
+  (= (fp.fma roundNearestTiesToEven x y x) z)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (fp.eq x x) equal)
+  (= (fp.mul roundNearestTiesToEven x (_ +zero 8 24)) y)
+  (= (fp.div roundNearestTiesToEven x x) y)
+  (= (fp.fma roundNearestTiesToEven x y x) z)
+  :precision precise :depth 1)
+)

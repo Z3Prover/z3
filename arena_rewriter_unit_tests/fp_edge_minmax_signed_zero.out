@@ -1,0 +1,14 @@
+simplify
+(goals
+(goal
+  (= (fp.min (_ +zero 8 24) (_ -zero 8 24)) x)
+  (= (fp.max (_ -zero 8 24) (_ +zero 8 24)) y)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (fp.min (_ +zero 8 24) (_ -zero 8 24)) x)
+  (= (fp.max (_ -zero 8 24) (_ +zero 8 24)) y)
+  :precision precise :depth 1)
+)

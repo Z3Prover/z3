@@ -6,6 +6,8 @@ open Z3.Arena.Protocol
 module U = FStar.UInt32
 module F = Z3.FiniteSet.Semantics
 module C = FStar.FiniteSet.Base
+module I = FStar.Int32
+module E = Z3.FiniteSet.EqualityDispatch
 
 let lemma_set_sound (#a:Type0) (p:request) (r:plan) (v:U.t -> a -> GTot bool)
                     (eq:a -> a -> GTot bool) (element:U.t -> GTot a) (x:a)
@@ -91,3 +93,238 @@ let lemma_extension_size p sets element =
       : Lemma (C.mem x (extension_size_model p element) <==> F.mem (sets q.left.id) x) =
       F.lemma_in_range lo hi x in
     FStar.Classical.forall_intro point)
+
+let rec lemma_equality_valid_suffix (p:equality_packet) (i:U.t{U.v i <= 32})
+  : Lemma (requires equality_valid_nodes p i)
+          (ensures forall j. U.lte i j /\ U.lt j 32ul ==> equality_valid_node p j)
+          (decreases (32 - U.v i)) =
+  if i <> 32ul then lemma_equality_valid_suffix p (U.add i 1ul)
+
+let lemma_equality_bound (p:equality_packet) (i index:U.t)
+  : Lemma (requires equality_bound p i index)
+          (ensures equality_integer p i == E.Bound (U.v index)) = ()
+
+let lemma_equality_zero (p:equality_packet) (i:U.t)
+  : Lemma (requires equality_valid_nodes p 0ul /\ equality_bound_zero p i)
+          (ensures equality_integer p i == E.Bound 0) =
+  if equality_bound p i 0ul then lemma_equality_bound p i 0ul
+  else (
+    lemma_equality_valid_suffix p 0ul;
+    assert (equality_valid_node p i);
+    lemma_equality_bound p (equality_get p i).left 0ul)
+
+let lemma_equality_independent (p:equality_packet) (i:U.t)
+  : Lemma (requires equality_independent p i)
+          (ensures E.independent (equality_integer p i)) = ()
+
+let lemma_equality_comparisons (p:equality_packet) (i:U.t)
+  : Lemma (requires equality_valid_nodes p 0ul /\ U.lt i 32ul)
+          (ensures
+            (U.lt (equality_lower p i) 32ul ==>
+              equality_formula p i == E.LessEqual (equality_integer p (equality_lower p i)) (E.Bound 0)) /\
+            (U.lt (equality_upper p i) 32ul ==>
+              equality_formula p i == E.LessEqual (E.Bound 0) (equality_integer p (equality_upper p i)))) =
+  lemma_equality_valid_suffix p 0ul;
+  let n = equality_get p i in
+  if U.lt (equality_lower p i) 32ul then
+    lemma_equality_zero p (if n.operation = 32ul then n.right else n.left);
+  if U.lt (equality_upper p i) 32ul then
+    lemma_equality_zero p (if n.operation = 32ul then n.left else n.right)
+
+let lemma_equality_point (p:equality_packet) (i:U.t)
+  : Lemma (requires equality_valid_nodes p 0ul /\ U.lt i 32ul /\
+                    U.lt (equality_point p i) 32ul)
+          (ensures E.point (equality_formula p i) == Some (equality_integer p (equality_point p i))) =
+  lemma_equality_valid_suffix p 0ul;
+  let n = equality_get p i in
+  assert (equality_valid_node p i);
+  if n.operation = 31ul then (
+    if equality_bound_zero p n.left then (
+      lemma_equality_zero p n.left;
+      lemma_equality_independent p n.right;
+      assert (equality_formula p i == E.IntegerEqual (E.Bound 0) (equality_integer p n.right)))
+    else (
+      lemma_equality_zero p n.right;
+      lemma_equality_independent p n.left;
+      assert (equality_formula p i == E.IntegerEqual (equality_integer p n.left) (E.Bound 0))))
+  else (
+    lemma_equality_comparisons p n.left;
+    lemma_equality_comparisons p n.right;
+    let a, b = equality_lower p n.left, equality_upper p n.right in
+    if a = b && U.lt a 32ul then (
+      lemma_equality_independent p a;
+      assert (equality_formula p i ==
+              E.And [E.LessEqual (equality_integer p a) (E.Bound 0);
+                     E.LessEqual (E.Bound 0) (equality_integer p a)]))
+    else (
+      let c = equality_upper p n.left in
+      lemma_equality_independent p c;
+      assert (equality_formula p i ==
+              E.And [E.LessEqual (E.Bound 0) (equality_integer p c);
+                     E.LessEqual (equality_integer p c) (E.Bound 0)])))
+
+let equality_ground_member (p:equality_packet) (r:equality_ground) (x:int) : GTot prop =
+  (x == I.v p.value0 /\ r.member0) \/
+  (x == I.v p.value1 /\ r.member1) \/
+  (x == I.v p.value2 /\ r.member2)
+
+let rec lemma_equality_ground (p:equality_packet) (m:E.model) (i:U.t)
+  : Lemma (requires U.lt i 32ul /\ equality_distinct_values p /\
+                    (equality_evaluate_ground p i).supported)
+          (ensures forall x. F.mem (E.meaning_set m [] (equality_set p i)) x <==>
+                             equality_ground_member p (equality_evaluate_ground p i) x)
+          (decreases (U.v i)) =
+  let n = equality_get p i in
+  if n.operation = 12ul || n.operation = 13ul || n.operation = 14ul then (
+    lemma_equality_ground p m n.left;
+    lemma_equality_ground p m n.right)
+
+let lemma_equality_classification (p:equality_packet)
+  : Lemma (requires (classify_equality p).kind <> 0ul)
+          (ensures U.lt p.source 32ul /\ U.lt p.target 32ul /\
+                   equality_valid_nodes p 0ul /\
+                   classify_equality p == equality_candidate p) = ()
+
+let lemma_equality_ground_pair (p:equality_packet) (m:E.model)
+  : Lemma (requires (classify_equality p).kind = 2ul || (classify_equality p).kind = 3ul)
+          (ensures E.meaning m [] (equality_source p) <==>
+                   E.meaning m [] (equality_target p (classify_equality p))) =
+  lemma_equality_classification p;
+  lemma_equality_ground p m p.source;
+  lemma_equality_ground p m p.target;
+  F.lemma_set_extensionality (E.meaning_set m [] (equality_set p p.source))
+                            (E.meaning_set m [] (equality_set p p.target))
+
+let lemma_equality_reduce_point (q:E.formula) (s:E.set_term) (x:E.integer)
+  : Lemma (requires E.point q == Some x /\ s <> E.Empty)
+          (ensures E.reduce (E.SetEqual (E.Filter q s) E.Empty) ==
+                   Some (E.Not (E.Member x s))) =
+  match q with
+  | E.IntegerEqual _ _ -> ()
+  | E.And _ -> ()
+  | _ -> ()
+
+let lemma_equality_set_shape (p:equality_packet) (i:U.t)
+  : Lemma (requires equality_valid_nodes p 0ul /\ U.lt i 32ul /\
+                    equality_set_carrier (equality_get p i).carrier)
+          (ensures equality_set p i == E.Empty <==> (equality_get p i).operation = 10ul) =
+  lemma_equality_valid_suffix p 0ul;
+  assert (equality_valid_node p i);
+  let n = equality_get p i in
+  if n.operation = 15ul then assert (equality_valid_node p n.left)
+
+let lemma_equality_filter_empty (p:equality_packet)
+  : Lemma (requires (classify_equality p).kind = 6ul ||
+                    (classify_equality p).kind = 7ul ||
+                    (classify_equality p).kind = 8ul)
+          (ensures (
+            let a = equality_get p p.source in
+            let body = (equality_get p a.left).left in
+            U.lt body 32ul /\
+            equality_source p ==
+              E.SetEqual (E.Filter (equality_formula p body) (equality_set p a.right)) E.Empty /\
+            (classify_equality p).domain = a.right)) =
+  lemma_equality_classification p;
+  lemma_equality_valid_suffix p 0ul;
+  let a = equality_get p p.source in
+  assert (equality_valid_node p p.source);
+  assert (equality_valid_node p a.left);
+  assert (equality_valid_node p p.target);
+  assert (equality_set p p.target == E.Empty);
+  assert (equality_set p p.source ==
+          E.Filter (equality_formula p (equality_get p a.left).left) (equality_set p a.right))
+
+let lemma_equality_point_lowering (p:equality_packet)
+  : Lemma (requires (classify_equality p).kind = 6ul ||
+                    (classify_equality p).kind = 7ul)
+          (ensures E.reduce (equality_source p) ==
+                   Some (equality_target p (classify_equality p))) =
+  lemma_equality_filter_empty p;
+  let a = equality_get p p.source in
+  let body = (equality_get p a.left).left in
+  lemma_equality_valid_suffix p 0ul;
+  assert (equality_valid_node p p.source);
+  lemma_equality_set_shape p a.right;
+  assert ((equality_get p a.right).operation <> 10ul);
+  assert ((classify_equality p).operand = equality_point p body);
+  lemma_equality_point p body;
+  lemma_equality_reduce_point (equality_formula p body) (equality_set p a.right)
+                             (equality_integer p (equality_point p body))
+
+let lemma_equality_maximum_lowering (p:equality_packet)
+  : Lemma (requires (classify_equality p).kind = 8ul)
+          (ensures E.reduce (equality_source p) ==
+                   Some (equality_target p (classify_equality p))) =
+  lemma_equality_filter_empty p;
+  lemma_equality_valid_suffix p 0ul;
+  let a = equality_get p p.source in
+  let body_id = (equality_get p a.left).left in
+  let body = equality_get p body_id in
+  let inner = equality_get p body.left in
+  let comparison_id = (equality_get p inner.left).left in
+  let comparison = equality_get p comparison_id in
+  assert (equality_maximum p body_id a.right);
+  assert (equality_valid_node p body_id);
+  assert (equality_valid_node p body.left);
+  assert (equality_valid_node p inner.left);
+  assert (equality_valid_node p comparison_id);
+  assert (equality_valid_node p a.right);
+  lemma_equality_bound p comparison.left 0ul;
+  lemma_equality_bound p comparison.right 1ul;
+  assert (equality_formula p comparison_id == E.LessEqual (E.Bound 0) (E.Bound 1));
+  let domain = E.SetAtom (equality_key p a.right) in
+  assert (equality_set p a.right == domain);
+  assert (equality_set p body.left ==
+          E.Filter (E.LessEqual (E.Bound 0) (E.Bound 1)) domain);
+  assert (equality_formula p body_id ==
+          E.SetEqual (E.Filter (E.LessEqual (E.Bound 0) (E.Bound 1)) domain) domain)
+
+let lemma_equality_simple_lowering (p:equality_packet)
+  : Lemma (requires (classify_equality p).kind <> 0ul /\
+                    (classify_equality p).kind <> 2ul /\
+                    (classify_equality p).kind <> 3ul /\
+                    (classify_equality p).kind <> 6ul /\
+                    (classify_equality p).kind <> 7ul /\
+                    (classify_equality p).kind <> 8ul)
+          (ensures E.reduce (equality_source p) ==
+                   Some (equality_target p (classify_equality p))) =
+  lemma_equality_classification p;
+  lemma_equality_valid_suffix p 0ul;
+  assert (equality_valid_node p p.source);
+  assert (equality_valid_node p p.target);
+  let r = classify_equality p in
+  if r.kind = 1ul then ()
+  else (
+    let a = equality_get p p.source in
+    assert (equality_valid_node p a.left);
+    let body_id = (equality_get p a.left).left in
+    assert (equality_valid_node p body_id);
+    if r.kind = 4ul then ()
+    else if r.kind = 5ul then ()
+    else (
+      assert (equality_valid_node p (equality_get p body_id).left);
+      if r.kind = 9ul then () else ()))
+
+#push-options "--fuel 0 --ifuel 0"
+let lemma_equality_lowering (p:equality_packet)
+  : Lemma (requires (classify_equality p).kind <> 0ul /\
+                    (classify_equality p).kind <> 2ul /\
+                    (classify_equality p).kind <> 3ul)
+          (ensures E.reduce (equality_source p) ==
+                   Some (equality_target p (classify_equality p))) =
+  let r = classify_equality p in
+  if r.kind = 6ul || r.kind = 7ul then lemma_equality_point_lowering p
+  else if r.kind = 8ul then lemma_equality_maximum_lowering p
+  else lemma_equality_simple_lowering p
+
+let lemma_equality (p:equality_packet) (m:E.model)
+  : Lemma (requires (classify_equality p).kind <> 0ul)
+          (ensures E.meaning m [] (equality_source p) <==>
+                   E.meaning m [] (equality_target p (classify_equality p))) =
+  let r = classify_equality p in
+  if r.kind = 2ul || r.kind = 3ul then (
+    lemma_equality_ground_pair p m)
+  else (
+    lemma_equality_lowering p;
+    E.lemma_reduce m [] (equality_source p) (equality_target p r))
+#pop-options
