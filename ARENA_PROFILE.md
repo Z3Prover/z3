@@ -26,6 +26,149 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Tenth full integration: 2026-12-15
+
+Validated source and final campaign:
+`3c2c2b1e6fe5b4b37f5eb5925e24312aecbc8629`. Fixed branch tips are
+`arena1` `8d86c4b08055e5e8e5082aefa1c23806e1e11c1f`,
+`arena2` `cbb3d67d15a2dcabee181a830c37bbcbcee0f630`,
+`arena3` `2edbfd6834cafc0cc83a97225b7cdeb41611e9be`, and
+`arena4` `75b15dce0b6529a7f3b0378afeaa3dd8b5988fa4`.
+Concurrent native FP test expansion through `9b0bb92569` is integrated.
+Later fetched source-branch tips are deliberately left for the next round.
+
+**Result:** 735 ACCEPT, 406 PARTIAL, four unsupported, zero REJECT;
+3392 tests with four skips; 2657 controls; 25 gains and no losses against
+round nine. Exact coverage is 58 roots, 398 replay/checker hashes and 107
+genuine producer hashes. Frame 140 preserves all 139 preceding records.
+Native validation covers twelve suites, 19 builder tests and 133 public
+fixtures with zero failures. Their 44 default-pair textual differences are
+documented normal-form differences, not blanket parity. Standalone OCaml
+bridge tests were not run.
+
+### Phase wall times
+
+| Phase | Seconds | Scope and cache interpretation |
+|---|---:|---|
+| Complete producer verification | 404.995 | Genuine 84-source proof; four workers |
+| Full producer regeneration | 26.652 | 21 artifacts; 107 source/generated hashes |
+| Supplementary verification | 2287.272 | Genuine 243-source/11-root proof at immutable `5531b0ade` |
+| Production preparation | 712.500 | Complete 339-source gate at `7575f1bd8`; backend 707.447 s |
+| Fixture-theory gate | 47.396 | Complete 340-source closure |
+| Private fixture proofs | 379.565 | All 47 roots; original revision retained |
+| Initial native configure/build | 1.680 / 41.397 | Warm Release tree, source `7575f1bd8` |
+| Initial native suites/builders/public fixtures | 21.547 / 0.374 / 8.105 | Twelve suites; before concurrent test expansion |
+| Final native configure/build | 1.794 / 59.220 | Genuine rebuild at `2bf43d7d0`; four workers |
+| Final native suites/builders/public fixtures | 20.751 / 0.361 / 8.466 | Twelve suites, 19 tests, 133 fixtures |
+| Native CLI/SMT/Python/help smokes | 0.167 | Current binary and checkout bindings |
+| Passing first replay extraction/Pulse/runtime | 3.497 / 456.036 / 9.108 | `a83595945`, before concurrent native rebuild |
+| Final exact-binary extraction/Pulse/runtime | 2.866 / 218.069 / 7.989 | `3c2c2b1e6`, independent output/cache |
+| Final pipeline dependency verification | 44.924 | Included in 218.069 s; validated physical cache copy, not fresh 339-source proof |
+| Final Cherry extraction/C compilation | 27.665 / 112.830 | Included in 218.069 s; validation C11/O1/TCO |
+| Final control identity checks/re-execution | 0.773 | All 2657 original compiled libraries, not recompilation |
+| Native proof generation/equivalences/input replay | 0.183 / 1.020 / 0.867 | 48 proof objects; 48 UNSAT equivalences; 47 SAT/one UNSAT inputs |
+| Renderer tests | 0.288 | 13 tests, one optional browser skip |
+| Six report/visual artifacts | 21.982 | Exact historical prefix and byte-checked output copies |
+
+Fresh control-group wall times were main **129.82 s**, field **81.72 s**,
+set **81.73 s**, BV **83.60 s**, array **73.52 s**, original PB **72.80 s**
+and exhaustive PB **71.94 s**. All seven groups compiled their own C11/O1/
+tail-call/PIC/shared/CHERRY_DEBUG libraries and passed. Their concurrent
+durations are not additive elapsed time. The later fixture/proof-test-only
+changes preserve all compilation inputs; final identity checks and actual
+re-execution justify retention, not a claim of another fresh compilation.
+
+```mermaid
+xychart-beta
+    title "Round ten selected phase wall seconds - overlapping, not additive"
+    x-axis ["Supplementary", "Production", "Producer", "Private roots", "Final Pulse", "Native build", "Rendering"]
+    y-axis "Seconds" 0 --> 2400
+    bar [2287.272, 712.500, 404.995, 379.565, 218.069, 59.220, 21.982]
+```
+
+Producer evidence is under `/root/arena-pilot-round10`; original private and
+control gates under `/root/arena-controls-round10`; supplementary proof and
+checked digests under `/root/arena-supplementary-round10`. Final native timing
+and proof-example receipts are under `/root/arena-native-round10-concurrent`.
+Final replay, per-command timing sidecars, complete source/binary/proof
+attestations, control delta and report receipts are under
+`/root/arena-replay-round10-final`. The two earlier replay attempts remain in
+`/root/arena-replay-round10` and `/root/arena-replay-round10-retry1`.
+Campaign commands use `run.py extract`, complete `run.py pulse --cc gcc-15`
+and source-rooted harness tests, with the explicit pinned SMT backend.
+Native commands are CMake configure, `cmake --build ... --target shell
+test-z3 libz3 --parallel 4`, the twelve named arena selectors and the full
+public-fixture runner; no blanket `test-z3 /a` was substituted.
+
+### Adopted measured improvement and rejected attempts
+
+The arithmetic checker-test lemma spent 178.716 s normalizing two closed
+assertions. Using the existing supported explicit tactic pattern
+`Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ()` for those same
+assertions preserves the contract, both propositions, fuel 6, ifuel 2 and
+SMT resource factor 16. Two isolated physical caches excluded the target
+checked file; both complete whole-module proofs passed against the exact
+current dependency closure. Baseline **398.501 s** versus candidate
+**210.852 s** is a **47.1% whole-module reduction**; target **178.716 s**
+versus **12.191 s** is a **93.18% declaration reduction**. Source SHA256 is
+`9a347dad1c088f89247b2ab65f4b70fcd981e447ce3bba49acd057e7edd4adc5`.
+Evidence: `/root/arena-checker-profile-round10-tactic/{source.json,baseline/timing.json,tactic-nbe/timing.json}`.
+The proof base is `a83595945`; the exact proven source is committed in
+`3c2c2b1e6`. This replaces only the modified supplementary root's proof;
+unchanged proofs retain their original revisions and checked-file digests.
+
+```mermaid
+xychart-beta
+    title "Matched fresh checker-test proof - same claims and limits"
+    x-axis ["Module baseline", "Module explicit NBE", "Lemma baseline", "Lemma explicit NBE"]
+    y-axis "Seconds" 0 --> 420
+    bar [398.501, 210.852, 178.716, 12.191]
+```
+
+An earlier local `#push-options "--use_nbe true"` probe failed after
+**152.355 s** with Error 65, unsupported option argument; its baseline
+passed in **407.068 s**. A failed option is neither a proof nor a speedup.
+Those receipts remain under `/root/arena-checker-profile-round10`.
+The adopted tactic uses supported syntax already present in the next lemma.
+
+The first matrix extraction failed after **3.56 s** on row 342's stale
+normal form. Only that fixture's expected term was repaired to flat XOR for
+odd three-argument left-folded XNOR; row 341 retains the legacy nested fold.
+The historical row label does not certify the obsolete NOT-of-flat-XOR form.
+Both native executables passed fifteen parity checks (widths 1/8/17, arities
+1..5). A subsequent successful full replay was retained as dated evidence.
+Concurrent native test expansion then changed actual shell/libz3 bytes on
+rebuild. The binary-identity guard correctly rejected source-only
+carryforward, so the complete exact-binary final campaign was genuinely
+rerun. Its lower 218.069 s pipeline time is **not attributed to the NBE
+change**: cache state, contention and workload differ from the earlier run.
+
+### Remaining bottlenecks and concrete opportunities
+
+| Layer | Measured evidence | Implemented change or next actionable work |
+|---|---|---|
+| Build orchestration | Supplementary 2287 s dominates; shared model/power changes invalidate old proofs | Immutable source snapshots, complete dependency identities, isolated native-Linux caches and an eight-worker shared ceiling are retained. Preserve unaffected checked results; do not call cached lookups fresh verification. |
+| F* source normalization | CheckerTests arithmetic assertion 260.017 s in the concurrent supplementary run; 178.716 s in the matched baseline | Adopted the isolated, genuinely proved explicit NBE tactic. Prefer concrete ground fixtures and focused computational lemmas; do not apply global NBE or raise limits indiscriminately. |
+| Other F* source goals | NnfReplay epsilon 116.167 s; Document nonnegative products 86.125 s, negative products 65.203 s; division tests 80.490/65.115 s | Collect matched per-declaration/query profiles, expose needed algebraic facts and split independent obligations. These are candidates, not claimed implemented speedups. |
+| Production proof sources | Array clause 69.717 s; BV bit equalities 51.381 s; character Boolean normalization 42.993 s; Real product equality 42.232 s | Separate normalization from semantic reasoning and isolate narrow helper contracts; validate each changed implementation and all affected clients. |
+| F* system | CheckerTests reached about 7.06 GB RSS; Document.SoundnessTests used about 498 F* CPU seconds while SMT used about two | Normalizer/elaborator allocation, sharing and GC deserve profiling before solver tuning. Finer-grained sound dependency reuse could reduce whole-module invalidation; it must retain implementation, tool, option and checked-digest identities. |
+| F* interface/configuration | Local `use_nbe` pragma rejected by this build | Supported explicit tactics give scoped control today. Better per-declaration normalizer diagnostics and clear local-option support would make optimization less trial-and-error. |
+| Extraction/native validation | Final C compilation 112.830 s versus extraction 27.665 s; native rebuild 59.220 s | Retain measured validation-only O1/TCO, warm Ninja objects and targeted suites. Native Release settings and guaranteed tail calls are unchanged; generated-code/compiler optimization is separate from proof speed. |
+
+The three earlier measured sequence search-proof helpers remain intact.
+No admissions, weakened contracts, fabricated cache stamps, provenance
+exceptions or resource-limit increases were introduced.
+
+**Publication accounting:** round nine actually completed at
+`2026-12-15T05:10:00.119Z`, **6490.857902 s** end to end. Publisher
+`49468074690` took **185 s**; exact downstream Pages `49468126667` took
+**105 s build + 47 s deploy + 4 s report**. All three live asset hashes
+were verified. Round ten began `2026-12-15T05:12:16.850Z`; its publication
+is pending at this report commit. Actual completion/deployment timings are
+recorded in the session publication receipt and carried into the next
+arena push, rather than inventing a total or creating an endless
+publication-only commit loop.
+
 ## FP tests integrated with concurrent arena updates: 2026-12-15
 
 Validated tree: test commit `c7596be70b4da73aa40d0b921c531c36bdfc6bb6`
