@@ -172,6 +172,7 @@
     X(ff_euf) \
     X(ff_native_proof) \
     X(finite_field) \
+    X(ff_unsat_cores) \
     X(flatten_clauses) \
     X(polynomial) \
     X(polynomial_factorization) \

@@ -208,8 +208,12 @@ public:
         }
         // Preserve native equality/Boolean reasoning on residual field goals;
     // the field theory itself supplies exact BV fallback when needed.
+    // The field logics use the tactic solver alone, which decides when it is created whether
+    // its goals track dependencies. check-sat-assuming needs them for (get-unsat-assumptions),
+    // and :produce-unsat-cores may be set after the solver was created (after the first
+    // declaration), so dependencies are always tracked; the field tactics support them.
     if (smt_logics::logic_is_ff(l))
-            return mk_tactic2solver(m, t.get(), p, proofs_enabled, models_enabled, unsat_core_enabled, l);
+            return mk_tactic2solver(m, t.get(), p, proofs_enabled, models_enabled, true, l);
         return mk_combined_solver(mk_tactic2solver(m, t.get(), p, proofs_enabled, models_enabled, unsat_core_enabled, l),
                                   mk_solver_for_logic(m, p, l),
                                   p);
