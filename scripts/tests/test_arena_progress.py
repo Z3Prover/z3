@@ -13,7 +13,7 @@ SPEC.loader.exec_module(progress)
 
 
 class ArenaProgress(unittest.TestCase):
-    def data(self, raw=False):
+    def data(self, raw=False, supplemental=()):
         rows = [dict(row=i, rule=f"rule {i}", section="Bool" if i < 3 else "BV") for i in range(1, 4)]
         rounds = [dict(round="first", timestamp="one", revision="1234567890", checked_rows=[1]),
                   dict(round="second", timestamp="two", revision="abcdef1234", checked_rows=[1, 2],
@@ -30,7 +30,58 @@ class ArenaProgress(unittest.TestCase):
         results = dict(pulse_timestamp="two", cases=cases)
         if raw:
             return rows, history, results, external
-        return progress.build_data(rows, history, results, external)
+        return progress.build_data(rows, history, results, external, supplemental=supplemental)
+
+    def supplemental(self):
+        return progress.supplemental_rows(
+            "| Evidence ID | Guarded rewrite / proof case | Native evidence |\n"
+            "|---|---|---|\n"
+            "| FP-N01 | IEEE conversion | `fp_to_fp_ieee` |\n"
+            "| FACTOR-N01 | Common factor | `factor_rules` |\n\n"
+            "| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |\n"
+            "|---|---|---|\n"
+            "| ARITH-S01 | Left-fold division | `Z3.Arith.NaryDivision` |\n")
+
+    def test_supplemental_evidence_does_not_inflate_measured_coverage(self):
+        data = self.data(supplemental=self.supplemental())
+        self.assertEqual(len(data["nodes"]), 3)
+        self.assertEqual(data["rounds"][-1]["checked_rows"], [1, 2])
+        self.assertEqual([item["id"] for item in data["supplemental"]],
+                         ["FP-N01", "FACTOR-N01", "ARITH-S01"])
+        self.assertEqual(progress.supplemental_state(data["supplemental"][0], True), "NATIVE")
+        self.assertEqual(progress.supplemental_state(data["supplemental"][2], True), "SEMANTIC")
+        self.assertEqual(progress.supplemental_state(data["supplemental"][0], False), "UNKNOWN")
+        self.assertIn("2 native proof cases", progress.supplemental_summary(data, True))
+        self.assertIn("1 semantic foundation", progress.supplemental_summary(data, True))
+        self.assertIn("not recorded", progress.supplemental_summary(data, False))
+        svg = ET.fromstring(progress.render_svg(data))
+        evidence = svg.findall(".//{http://www.w3.org/2000/svg}g[@data-evidence]")
+        self.assertEqual([node.attrib["data-evidence"] for node in evidence],
+                         ["FP-N01", "FACTOR-N01", "ARITH-S01"])
+        self.assertIn("ARITH-S01", progress.render_html(data))
+        self.assertNotEqual(progress.COLORS["NATIVE"], progress.COLORS["ACCEPT"])
+        self.assertNotEqual(progress.COLORS["SEMANTIC"], progress.COLORS["producer"])
+
+    def test_supplemental_inventory_rejects_duplicate_or_malformed_rows(self):
+        header = "| Evidence ID | Guarded rewrite / proof case | Native evidence |\n"
+        row = "| FP-N01 | IEEE conversion | native proof |\n"
+        with self.assertRaisesRegex(ValueError, "Duplicate supplemental"):
+            progress.supplemental_rows(header + row + row)
+        with self.assertRaisesRegex(ValueError, "supplemental.*shape"):
+            progress.supplemental_rows(header + "| FP-N01 | missing evidence |\n")
+
+    def test_bv_semantic_evidence_stays_outside_replay_counts(self):
+        supplemental = progress.supplemental_rows(
+            "| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |\n"
+            "|---|---|---|\n"
+            "| BV-S01 | Left-fold subtraction | `Z3.Bv.NarySubtraction` |\n")
+        data = self.data(supplemental=supplemental)
+        self.assertEqual(len(data["nodes"]), 3)
+        self.assertEqual(data["rounds"][-1]["checked_rows"], [1, 2])
+        self.assertEqual(data["supplemental"][0]["theory_name"], "Bit-vector rewrites")
+        self.assertEqual(progress.supplemental_state(data["supplemental"][0], True), "SEMANTIC")
+        self.assertEqual(progress.supplemental_state(data["supplemental"][0], False), "UNKNOWN")
+        self.assertIn("BV-S01", progress.render_html(data))
 
     def test_inconsistent_measurements_are_rejected(self):
         rows, history, results, external = self.data(raw=True)
@@ -151,6 +202,26 @@ class ArenaProgress(unittest.TestCase):
                 image.seek(1)
                 self.assertEqual(image.info["duration"], 5000)
 
+    def test_gif_supplemental_evidence_is_not_backdated(self):
+        try:
+            from PIL import Image, ImageColor
+        except ImportError:
+            self.skipTest("Install scripts/requirements-arena-progress.txt for GIF validation")
+        data = self.data(supplemental=self.supplemental())
+        node = data["supplemental"][0]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "progress.gif"
+            progress.render_gif(data, path)
+            with Image.open(path) as image:
+                self.assertEqual(image.n_frames, 2)
+                self.assertEqual(image.size, (data["width"], data["height"]))
+                pixel = (node["x"], node["y"])
+                self.assertEqual(image.convert("RGB").getpixel(pixel),
+                                 ImageColor.getrgb(progress.COLORS["UNKNOWN"]))
+                image.seek(1)
+                self.assertEqual(image.convert("RGB").getpixel(pixel),
+                                 ImageColor.getrgb(progress.COLORS["NATIVE"]))
+
     def test_reorganization_preserves_sections_and_is_idempotent(self):
         matrix = ("## Per-rule implementation and certification matrix\n\n"
                   "### Bool\n\n| A rule | \u2713 | \u2014 | \u2014 | \u2014 |\n")
@@ -190,7 +261,7 @@ class ArenaProgress(unittest.TestCase):
         except ImportError:
             self.skipTest("Install scripts/requirements-arena-progress-test.txt for browser validation")
         os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(progress.ROOT / "build" / "arena-progress-browsers"))
-        data = self.data()
+        data = self.data(supplemental=self.supplemental())
         with sync_playwright() as playwright:
             if not Path(playwright.chromium.executable_path).is_file():
                 self.skipTest("Install Playwright Chromium in PLAYWRIGHT_BROWSERS_PATH")
@@ -218,6 +289,18 @@ class ArenaProgress(unittest.TestCase):
                                  box["y"] + node["y"] / data["height"] * box["height"])
                 self.assertIn("Row 3", page.locator("#details").inner_text())
                 self.assertIn("PARTIAL", page.locator("#details").inner_text())
+                page.locator("#theory").select_option("supplemental")
+                page.locator("#search").fill("ARITH-S01")
+                node = data["supplemental"][2]
+                page.evaluate("window.scrollTo(0,document.body.scrollHeight)")
+                box = page.locator("#cloud").bounding_box()
+                page.mouse.click(box["x"] + node["x"] / data["width"] * box["width"],
+                                 box["y"] + node["y"] / data["height"] * box["height"])
+                self.assertIn("ARITH-S01", page.locator("#details").inner_text())
+                self.assertIn("F* semantics verified", page.locator("#details").inner_text())
+                page.locator("#previous").click()
+                self.assertIn("not recorded", page.locator("#supplemental-summary").inner_text())
+                self.assertIn("UNKNOWN", page.locator("#details").inner_text())
                 self.assertEqual(errors, [])
             finally:
                 browser.close()

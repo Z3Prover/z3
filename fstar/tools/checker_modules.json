@@ -1,5 +1,7 @@
 {
   "modules": [
+    "theories/arith/Z3.Arith.NaryDivision.fsti",
+    "theories/arith/Z3.Arith.NaryDivision.fst",
     "util/Z3.Util.List.fsti",
     "util/Z3.Util.List.fst",
     "ast/Z3.Ast.Syntax.fsti",
@@ -20,6 +22,8 @@
     "theories/seq/Z3.Seq.Semantics.fst",
     "theories/bv/Z3.Bv.Semantics.fsti",
     "theories/bv/Z3.Bv.Semantics.fst",
+    "theories/bv/Z3.Bv.NarySubtraction.fsti",
+    "theories/bv/Z3.Bv.NarySubtraction.fst",
     "ast/Z3.Ast.Operators.fsti",
     "ast/Z3.Ast.Operators.fst",
     "glue/proof/Z3.Proof.Semantics.fsti",
@@ -432,6 +436,7 @@
     "util/Z3.Util.IdTable-c.cherry.fst"
   ],
   "tests": [
+    "theories/arith/Z3.Arith.NaryDivisionTests.fst",
     "glue/checker/Z3.Checker.ProofIndex.fsti",
     "glue/checker/Z3.Checker.ProofIndex.fst",
     "theories/arith/linear/Z3.Arith.Linear.SyntaxTests.fst",
@@ -549,6 +554,7 @@
     "theories/boolean/Z3.Bool.ConjunctionTests.fst",
     "theories/array/Z3.Array.SoundnessTests.fst",
     "theories/bv/Z3.Bv.XnorTests.fst",
+    "theories/bv/Z3.Bv.NarySubtractionTests.fst",
     "theories/bv/Z3.Bv.SoundnessTests.fst",
     "theories/finite_field/Z3.FiniteField.SoundnessTests.fst",
     "glue/proof/Z3.Proof.ClauseSoundnessTests.fst",

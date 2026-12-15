@@ -979,6 +979,18 @@ Exact **142/76/410** producer/replay/dependency hashes match staged bytes.
 Both-parent preservation, **210 frozen histories**, the **211-frame**
 SVG/GIF/HTML and actual inline JavaScript/data checks pass.
 
+Published Seq-25 is **98daa082e** on `arena4`. Its mandatory pull integrates
+arena **017708dfa**, preserving **893 total / 269 Strings ACCEPTs** and all
+211 histories. The standalone arithmetic/BV foundations pass their complete
+eight-source closure; they add no owned sequence ACCEPTs. The incoming
+renderer separates 35 native/semantic badges from checker coverage.
+All **1,141 native DAGs / 2,912 controls** are freshly executed against the
+unchanged source-matching library; **87 reporting/provenance tests** pass
+(four optional skips). No producer, native or checker dependency changed,
+so original proof/extraction/compile receipts remain historical rather than
+being relabeled as fresh builds. Exact both-parent/source/visual audits pass.
+The integration-only merge remains local until the next milestone.
+
 ## Remaining dependency-ordered backlog
 
 The required post-Seq-24 pull of arena `c2af5dc29` into `97f175c58`

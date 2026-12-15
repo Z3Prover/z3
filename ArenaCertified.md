@@ -1355,6 +1355,69 @@ certification ticks, replay outcomes/timings and dated campaign totals remain
 unchanged by the supplemental rows. Existing Arena cells below are refreshed where the new native
 implementation supports the stated guarded rule.
 
+### N-ary division semantic foundation
+
+`fstar\theories\arith\Z3.Arith.NaryDivision.{fsti,fst}` now defines Int `div`
+and Real `/` on lists of at least two operands as explicit left folds.
+Nonzero steps use Euclidean integer division or ordinary Real division;
+zero steps reuse a supplied, arbitrary numerator-dependent choice. No zero
+value, nonzero-denominator assumption or division-by-product identity is
+introduced. Lowering, fold concatenation/extensionality and binary-model
+agreement lemmas cover arbitrary finite operand lists.
+
+The registered `Z3.Arith.NaryDivisionTests.fst` checks left versus right
+association, negative integer divisors, intermediate/final/repeated zero
+divisors, four-argument lowering and symbolic agreement with any binary
+interpretation satisfying the nonzero division laws. The complete three-source
+interface/implementation/test closure passed with strict F* 2026.12.06
+(`0d8280a1334fbb451565ec9936b718e430631d51`, Windows x64), checkout Z3 5.5.0
+and two workers: 2.87 s verification, 5.17 s including dependency analysis.
+The preceding strict-warning failures (unqualified append and a duplicate
+decreases annotation) are retained in the session receipts, not counted as
+successful verification. No limits or warning gates were weakened.
+
+This is the requested definitions-and-lemmas foundation only: production
+AST/root-model semantics, checker dispatch and native arity guards are
+unchanged. Row 196 therefore remains native-replay **UNAVAILABLE**, with no
+new producer, certified-unit-test or Pulse acceptance mark. Source base:
+`c2af5dc29`; the new module, test and manifest entries are included in this
+publication.
+
+| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |
+|---|---|---|
+| ARITH-S01 | Left-associative Int `div` and Real `/` for at least two operands, preserving binary zero-divisor choices | `Z3.Arith.NaryDivision` and `Z3.Arith.NaryDivisionTests`; complete three-source closure verified; production model/checker unchanged |
+
+### N-ary bit-vector subtraction semantic foundation
+
+`fstar\theories\bv\Z3.Bv.NarySubtraction.{fsti,fst}` defines subtraction on
+lists of at least two equal-width bit-vectors by left-folding the existing
+`Z3.Bv.Semantics.bvsub`. Widths are positive and retained by the types; there
+is no new unary or nullary `bvsub` convention. The proved modular value is
+`(head - sum(tail)) % 2^width`, not right-associated subtraction. Binary
+compatibility, stepwise lowering, fold concatenation and reducing the tail
+sum modulo the width are proved for arbitrary finite operand lists.
+
+The registered `Z3.Bv.NarySubtractionTests.fst` distinguishes left from right
+association and exercises underflow, overflowing tail sums, repeated/zero
+operands, four-argument and append lowering, symbolic arbitrary-tail
+aggregation, and widths 1, 8, 65 and 256. The complete five-source closure
+(including the existing semantic interface and implementation) passed strict
+F* 2026.12.06 with checkout Z3 5.5.0 and two workers: 3.07 s verification,
+4.25 s including dependency analysis. This final receipt attests the exact
+staged Git bytes; the earlier successful run over CRLF copies of the shared
+semantic sources is retained separately. No axioms, admissions or increased
+proof limits were introduced.
+
+This is a reusable semantic foundation for future certified `bvsub`
+checkers. Native declarations and the existing AST/root-model recognizer
+remain binary; checker dispatch, producer artifacts and recorded replay
+outcomes are unchanged. Source base: `6d4133b29`, plus the new module, test,
+manifest entries and supplemental visualization support in this publication.
+
+| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |
+|---|---|---|
+| BV-S01 | Left-fold subtraction of at least two positive, equal-width bit-vectors, with modular head-minus-tail-sum semantics | `Z3.Bv.NarySubtraction` and `Z3.Bv.NarySubtractionTests`; complete five-source closure verified; production model/checker unchanged |
+
 ### FP native proof-rule detail
 
 Names beginning `fp_` in the table refer to saved examples in
@@ -2833,6 +2896,7 @@ producer cells do not promote their other coverage claims.
   - [Seq-24: structural membership and certified union witnesses](#seq-24-structural-membership-and-certified-union-witnesses)
   - [Post-Seq-24: factor, Array and structural-regex integration](#post-seq-24-factor-array-and-structural-regex-integration)
   - [Seq-25: character ranges and certified regex nonemptiness](#seq-25-character-ranges-and-certified-regex-nonemptiness)
+  - [Post-Seq-25: supplemental evidence and standalone foundations](#post-seq-25-supplemental-evidence-and-standalone-foundations)
 
 ## Proof progress
 
@@ -2863,6 +2927,11 @@ snapshots are unknown, not zero certification. A satellite aggregates a rule's
 latest pending leaf occurrences; historical pending counts were not retained.
 Links connect rules only to those aggregates, not to invented dependencies.
 These are schema/fixture measurements, not exhaustive operand coverage.
+The separate supplemental panel accounts for native proof cases (blue) and
+standalone F* semantic foundations (violet). These can refine existing matrix
+rules: they are not added to the unique-rule denominator or replay ACCEPTs.
+Their current evidence is shown only in the latest frame; earlier frames say
+not recorded rather than inventing historical coverage.
 
 The SVG, GIF and HTML are regenerated by `arena_unit_tests\run.py update`
 and `arena_unit_tests\external.py report` from the checked-in round/result
@@ -10531,3 +10600,31 @@ their ACCEPTs, pending counts and external columns; **210 frozen histories**
 are unchanged. SVG/XML, the **211-frame GIF**, and actual inline HTML
 JavaScript syntax and embedded measured data all pass. No Pages deployment
 is claimed.
+
+### Post-Seq-25: supplemental evidence and standalone foundations
+
+After publishing **98daa082e** to `arena4`, the mandatory pull integrates
+arena **017708dfa**. Both reports are retained and conflicted visual
+artifacts are regenerated with the incoming renderer. It displays **35
+separate supplemental evidence badges** for native/semantic work, without
+counting them as new checker ACCEPTs or producer schemas.
+
+Incoming `NaryDivision` and `NarySubtraction` pass their complete **eight-source
+implementation/test closure**. These are standalone arithmetic/BV semantic
+foundations, not new sequence rules or native proof-DAG acceptance.
+The producer set, native binaries and **76 replay / 410 proof-dependency**
+source hashes remain unchanged. The retained complete campaign therefore
+stays dated **20:35:56 UTC**; no new extraction, compilation or verification
+timestamp is manufactured.
+
+A fresh execution of the source-matching compiled library passes all
+**1,141 native DAGs and 2,912 controls**, preserving **893 ACCEPT** and
+**269/418 Strings**. All **87 reporting/provenance tests** pass with four
+optional skips. Exact index/worktree hashes, both-parent ACCEPT/pending
+preservation, unchanged external columns and parent-identical generated
+kernels pass. All **211 histories** remain frozen; no extra progress frame
+is invented. The 211-frame GIF, SVG/XML and actual inline HTML JavaScript
+syntax/data, including all 35 badges, pass.
+
+This integration-only merge stays local until the next qualifying milestone.
+No arena4 Pages deployment is claimed.
