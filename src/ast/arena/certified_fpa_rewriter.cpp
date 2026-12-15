@@ -3,6 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/arena/certified_fpa_rewriter.h"
 #include "ast/arena/generated/Z3_Arena_FloatingPoint_Rewriter.h"
+#include "ast/arena/generated/Z3_Arena_FloatingPoint_Arithmetic.h"
 
 namespace arena {
 br_status certified_fpa_rewriter::rewrite(node_id lhs, node_id rhs, bool equality,
@@ -35,7 +36,7 @@ br_status certified_fpa_rewriter::rewrite(node_id lhs, node_id rhs, bool equalit
         if (f->get_family_id() != get_family_id() &&
             f->get_family_id() != b.m.get_basic_family_id()) return n;
         auto args = b.args_view(id);
-        if (args.size() > 2) return n;
+        if (args.size() > 4) return n;
         n.arity = args.size();
         n.parameters = f->get_num_parameters();
         if (f->get_arity() != args.size()) return n;
@@ -103,6 +104,14 @@ br_status certified_fpa_rewriter::rewrite(node_id lhs, node_id rhs, bool equalit
         case OP_FPA_RM_TOWARD_POSITIVE: n.op = 921; n.mode = 2; break;
         case OP_FPA_RM_TOWARD_NEGATIVE: n.op = 921; n.mode = 3; break;
         case OP_FPA_RM_TOWARD_ZERO: n.op = 921; n.mode = 4; break;
+        case OP_FPA_ADD: n.op = 922; break;
+        case OP_FPA_SUB: n.op = 923; break;
+        case OP_FPA_MUL: n.op = 924; break;
+        case OP_FPA_DIV: n.op = 925; break;
+        case OP_FPA_FMA: n.op = 926; break;
+        case OP_FPA_SQRT: n.op = 927; break;
+        case OP_FPA_ROUND_TO_INTEGRAL: n.op = 928; break;
+        case OP_FPA_REM: n.op = 929; break;
         default: break;
         }
         return n;
@@ -112,7 +121,7 @@ br_status certified_fpa_rewriter::rewrite(node_id lhs, node_id rhs, bool equalit
         auto source = equality ? b.mk_basic(OP_EQ, {lhs, rhs}) : lhs;
         Z3_Arena_FloatingPoint_Rewriter_request p{};
         p.source = describe(source);
-        if (p.source.op != 7 && (p.source.op < 905 || p.source.op > 920)) {
+        if (p.source.op != 7 && (p.source.op < 905 || p.source.op > 929 || p.source.op == 921)) {
             b.a.rollback(mark);
             return BR_FAILED;
         }
@@ -122,10 +131,55 @@ br_status certified_fpa_rewriter::rewrite(node_id lhs, node_id rhs, bool equalit
         p.b = describe(args.size() > 1 ? args[1] : node_id{});
         p.inner = describe(a != node_id{} && b.a.get_kind(a) == AST_APP && b.a.num_args(a) ?
                            b.a.arg(a, 0) : node_id{});
-        auto status = equality ? native.reduce_eq(lhs, rhs, result) : native.reduce(lhs, result);
+        auto status = BR_FAILED;
+        if (p.source.op == 926 && args.size() == 4)
+            for (unsigned i = 1; i < 4; ++i)
+                if (describe(args[i]).op == 900) {
+                    result = b.a.find(args[i]);
+                    status = BR_DONE;
+                    break;
+                }
+        if (status == BR_FAILED)
+            status = equality ? native.reduce_eq(lhs, rhs, result) : native.reduce(lhs, result);
         if (status != BR_FAILED && !b.equal(source, result)) {
             p.target = describe(result);
-            if (Z3_Arena_FloatingPoint_Rewriter_classify(p)) {
+            bool accepted = false;
+            if (p.source.op < 922) accepted = Z3_Arena_FloatingPoint_Rewriter_classify(p) != 0;
+            else {
+                auto arithmetic_node = [&](node_id id, Z3_Arena_FloatingPoint_Rewriter_node const& n) {
+                    Z3_Arena_FloatingPoint_Arithmetic_node r{
+                        n.id, n.sort, n.kind, n.ebits, n.sbits, n.op, n.arity, n.parameters,
+                        n.arg0, n.arg1, 0xffffffffu, 0xffffffffu, n.mode
+                    };
+                    if (id != node_id{} && b.a.get_kind(id) == AST_APP) {
+                        auto children = b.args_view(id);
+                        if (children.size() > 2) r.arg2 = b.a.find(children[2]).index;
+                        if (children.size() > 3) r.arg3 = b.a.find(children[3]).index;
+                    }
+                    return r;
+                };
+                auto argument = [&](unsigned index) {
+                    auto children = b.args_view(source);
+                    return index < children.size() ? children[index] : node_id{};
+                };
+                auto describe_arithmetic = [&](node_id id) {
+                    auto n = describe(id);
+                    return arithmetic_node(id, n);
+                };
+                bool remainder = p.source.op == 929;
+                Z3_Arena_FloatingPoint_Arithmetic_request q{};
+                q.source = arithmetic_node(source, p.source);
+                q.rm = describe_arithmetic(remainder ? node_id{} : argument(0));
+                q.a = describe_arithmetic(argument(remainder ? 0 : 1));
+                q.b = describe_arithmetic(argument(remainder ? 1 : 2));
+                q.c = describe_arithmetic(argument(3));
+                q.target = arithmetic_node(result, p.target);
+                auto negated = b.a.get_kind(result) == AST_APP && b.a.num_args(result) == 3 ?
+                               b.a.arg(result, 2) : node_id{};
+                q.negative = describe_arithmetic(negated);
+                accepted = Z3_Arena_FloatingPoint_Arithmetic_classify(q) != 0;
+            }
+            if (accepted) {
                 rule = equality ? symbol("=") : b.a.get_decl(lhs)->get_name();
                 return status;
             }
