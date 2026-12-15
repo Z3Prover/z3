@@ -302,3 +302,84 @@ Final incremental build and replay passed; the five suites passed again in
 Remaining work is broader branch/option parity, context inference proofs, and
 any unsupported driver/theory signatures identified by further focused probes;
 this is not an exhaustive port of every legacy reducer branch.
+
+### Shared value-distinctness follow-up
+
+On base `0e65dab3e`, `rewrite_builder::are_distinct` now centralizes sufficient
+disequality checks. It handles numeric/Boolean and theory-plugin leaf values,
+different datatype constructors, and recursively distinguishable constructor
+fields, sequence units, finite-set singletons and constant arrays. Traversal
+is iterative, memoizes expanded pairs, honors resource limits and resolves
+current arena representatives. Unknown symbolic pairs return false; ordinary
+uninterpreted functions are not assumed injective. No whole-term AST export
+is needed, and there is no persistent cache to invalidate after rollback.
+
+Array index comparison, basic equality/`distinct`, and datatype equality use
+the helper. New native regressions cover nested/symbolic constructor fields,
+strings and structured values, unknown controls, cancellation and replacement/
+rollback in proof-on/off modes. The two new paired public fixtures are
+`array_select_store_datatype_distinct` and `datatype_distinct_values`; both
+exhibited missing reductions with the previous executable and now match legacy
+output, including disabled select/store expansion.
+
+The existing ARM64 Release `shell test-z3` targets rebuilt with four workers.
+All five shared arena suites passed with two workers in 10.74 s end-to-end
+(10.6 s runner wall time); the final incremental build took 12.33 s.
+All 98 public snapshots matched; after the allocation-light traversal
+refinement, the four distinctness fixtures matched again. These warm timings
+exclude the earlier test-construction compile retry. Generated producers,
+F* contracts and historical certification measurements are unchanged.
+
+### Structured parameter and builder API follow-up
+
+On base `a8fb0afc6`, `src\params\arena_params.hpp` declares structured common,
+equation, linear and sharing controls. Arena consumers and native certified
+adapters use typed accessors; existing Boolean/arithmetic/polynomial/BV options
+reuse their existing parameter classes. Defaults and names are preserved,
+including the explicit opt-in for full Boolean ITE expansion. Standard
+`rewriter`-module settings now provide fallback, and explicit local values win.
+The model-reconstructing simplifier's drop-definitions default is flagged so
+an explicit global or local setting can override it.
+
+The value predicate is now named `rewrite_builder::distinct`, paired with
+`equal`; all native callers and tests were renamed. Array-backed set operations
+use a single flat dispatch with a shared map constructor. Arena cancellation
+checks use `ast_manager::inc()` without changing resource accounting.
+Focused regressions, shared/certified selections and all 98 public snapshots
+passed; exact selectors, timings and retry scope are in `ARENA_PROFILE.md`.
+
+### Floating-point reducer follow-up
+
+On base `4af44d6d0`, the missing active legacy FP branches were ported into
+`arena\fpa_rewriter.cpp`: literal bit-pattern/real/FP/signed-BV/unsigned-BV
+conversions, scaled real conversions in both argument orders, rounded signed/
+unsigned BV conversion including internal aliases, optional hardware NaN
+encoding, BV-to-rounding-mode decoding, wrapper reconstruction, symbolic
+comparison direction/infinity rules, classification of real/integer conversions
+and literal ITE branches, zero-multiplicand FMA lowering, and addition ordering.
+No whole-term AST import/export is used by these reductions.
+
+NaNs, distinct signed zeros, unknown rounding modes, out-of-range conversions,
+opposite-zero min/max fallback and large-exponent guards are retained.
+Unspecified conversions remain symbolic unless `hi_fp_unspecified` is enabled.
+Wrapper reconstruction requires correctly positioned, adjacent extracts of the
+same full-width source; matching widths alone are insufficient. Addition uses
+the arena's structural ordering rather than legacy expression-allocation IDs.
+
+The dedicated `arena_fpa_rewriter` selector covers direct native reductions,
+zero import/export/materialization counters, proof-on/off extraction and
+rollback. It also checks 2,160 concrete integer/classification boundary
+instances against `mpf_manager` across four formats and all five rounding modes.
+Keeping the new cases in their own manager avoids perturbing allocation-order-
+sensitive fixtures in unrelated theory tests. `arena_theory_plugins` and
+`arena_rewriter` also passed.
+
+Nineteen `fp_port_*` SMT2/output pairs were added; the pre-port probe demonstrated
+16 default-pair gaps. All 26 FP snapshots now replay successfully. Four new
+pairs retain equivalent differences: BV equality orientation, integer strict
+inequality normalization, and assertion ordering. These are not missing FP
+reductions; two older FP pairs already differed textually. Snapshot agreement
+and native proof checks are not new certified-producer or Pulse acceptance.
+The dated matrix cells remain historical; the native applicability follow-up
+is also recorded in `ArenaCertified.md`. Timings and retries are recorded in
+`ARENA_PROFILE.md`.

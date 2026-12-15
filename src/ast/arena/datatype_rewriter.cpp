@@ -6,7 +6,7 @@ Copyright (c) 2026 Microsoft Corporation
 namespace arena {
 br_status datatype_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto* f = b.a.get_decl(n);
     auto k = f->get_decl_kind();
     if (k != OP_DT_RECOGNISER && k != OP_DT_IS && k != OP_DT_ACCESSOR && k != OP_DT_UPDATE_FIELD) return BR_FAILED;
@@ -45,19 +45,19 @@ br_status datatype_rewriter::reduce(node_id n, node_id& result) {
     auto const& accessors = *u.get_constructor_accessors(constructor);
     vector<node_id> args;
     for (unsigned i = 0; i < accessors.size(); ++i) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         args.push_back(accessors[i] == accessor ? b.a.arg(n, 1) : b.a.arg(arg, i));
     }
     result = b.mk_app(constructor, args); return BR_REWRITE1;
 }
 br_status datatype_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     if (b.a.get_sort(lhs) != b.a.get_sort(rhs) || !is(lhs, OP_DT_CONSTRUCTOR) || !is(rhs, OP_DT_CONSTRUCTOR))
         return BR_FAILED;
-    if (b.a.get_decl(lhs) != b.a.get_decl(rhs)) { result = b.boolean(false); return BR_DONE; }
+    if (b.distinct(lhs, rhs)) { result = b.boolean(false); return BR_DONE; }
     vector<node_id> eqs;
     for (unsigned i = 0; i < b.a.num_args(lhs); ++i) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         eqs.push_back(b.mk_basic(OP_EQ, {b.a.arg(lhs, i), b.a.arg(rhs, i)}));
     }
     result = eqs.empty() ? b.boolean(true) : eqs.size() == 1 ? eqs[0] : b.mk_basic(OP_AND, eqs);

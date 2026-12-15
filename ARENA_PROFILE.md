@@ -26,6 +26,173 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Native floating-point parity port: 2026-12-15
+
+Source base: `4af44d6d086f47b06516fbeefc8083d3fc36bfc0`, plus the native
+FP implementation/tests, 19 paired public fixtures and reports in the commit
+containing this receipt. Reused the Windows ARM64 MSVC 14.52.37025 CMake/Ninja
+Release tree, with four build workers and two native test workers.
+
+| Selected successful warm phase | Seconds | Scope |
+|---|---:|---|
+| Final incremental build | 17.43 | `shell test-z3` |
+| Native FP and integration suites | 11.09 | `arena_fpa_rewriter arena_theory_plugins arena_rewriter` |
+| New snapshot generation | 1.85 | Only the 19 new `fp_port_*` cases |
+| Public FP replay | 1.96 | All 26 `fp*` snapshots, zero failures |
+
+```mermaid
+pie showData
+    title Final warm FP validation phases - not total development time
+    "Build" : 17.430
+    "Native suites" : 11.095
+    "New snapshots" : 1.853
+    "FP replay" : 1.962
+```
+
+Receipts: `build\fpa-port-final-build.log.timing.json`,
+`build\fpa-port-final-native.log.timing.json`,
+`build\fpa-port-new-fixtures.log.timing.json`, and
+`build\fpa-port-public.log.timing.json`. These final phases were sequential.
+The earlier cleanup publisher/Pages checks ran independently during FP
+development and are not included or added to these local wall times.
+
+Earlier attempts are excluded: a 30.88 s build failed on test overload
+ambiguities, followed by a 15.00 s successful build and an 8.04 s failed run
+caused by an invalid oversized test format. A later fixture-correction build
+took 15.97 s; its 0.23 s failed run exposed a one-step NaN-encoding shape
+expectation (the native result was already a BV numeral). Two diagnostic
+builds/runs and the subsequent PB-ordering failure were untimed. The
+initial public probe also exposed two unsupported legacy local-option spellings;
+those fixtures now use the registered global option. Editing and publication
+are excluded; this is not total development time or a cold-build measurement.
+
+The implementation ports active legacy FP branches without whole-term
+import/export. The new isolated selector checks semantic/proof/rollback
+behavior and 2,160 concrete integer-classification boundary instances across
+four formats and all five rounding modes. Six of the 26 public pairs differ
+textually, including four new pairs with equivalent surrounding normal forms;
+zero snapshot failures does not mean identical legacy/arena text.
+
+The broad integration selector remains the longest observed runtime phase
+(10.8 s runner time); the FP/public checks are small. A private FP selector
+avoids unrelated allocation-order-sensitive PB fixtures and permits focused
+future rounds. No per-function solver speedup is claimed. No F* source,
+producer artifact, extraction input or proof contract changed, so no F*
+verification/extraction campaign was run or bypassed. Historical certification
+counts and timings remain unchanged; this native port is not a measured
+whole-matrix certification gain.
+
+## Structured arena parameters and API cleanup: 2026-12-15
+
+Source base: `a8fb0afc638a835fda5fb855df081a146a4ee378`, plus the native
+changes in the commit containing this receipt. Reused the existing Windows
+ARM64 MSVC 14.52.37025 CMake/Ninja Release tree, with four build workers and
+two native test workers. These phases ran sequentially.
+
+| Selected warm phase | Seconds | Scope |
+|---|---:|---|
+| Final incremental build after API rename | 77.17 | `shell test-z3` |
+| Final parameter/distinctness regressions | 10.37 | `arena_rewriter arena_theory_plugins` |
+| Additional shared/certified suites, before rename | 0.48 | `rewrite_arena arena_bv_sharing arena_seq_rewriter arena_theory_plugins arena_certified_expansion arena_certified_array` |
+| Final public tactic snapshots | 5.87 | All 98 paired fixtures; zero failures |
+
+```mermaid
+pie showData
+    title Selected warm validation phases - not total development time
+    "Final build" : 77.166
+    "Final native regressions" : 10.373
+    "Additional native suites" : 0.476
+    "Final snapshots" : 5.867
+```
+
+Receipts are `build\arena-params-rename-build.log.timing.json`,
+`build\arena-params-rename-tests.log.timing.json`,
+`build\arena-params-suites.log.timing.json`, and
+`build\arena-params-final-fixtures.log.timing.json`. The first build failed
+after 63.91 s on two test-construction errors; the corrected build took
+25.48 s and its `arena_rewriter` run took 11.28 s. An earlier public replay
+took 8.15 s. Those attempts, earlier switch-only checks, editing, and publication
+are excluded from the visualization; this is not end-to-end elapsed time.
+The final rebuild/replay followed the requested API rename and additional
+global-option regression, not an unchanged validation rerun.
+
+Implemented changes centralize arena parameter names/defaults/descriptions,
+reuse existing structured theory parameters, and honor the standard
+`rewriter`-module fallback while giving explicit local values precedence.
+The engine retains definitions by default; the model-reconstructing simplifier
+uses an overridable default to drop them. Regressions exercise global fallback,
+local overrides and updates, native/certified agreement, and those contextual
+defaults. `rewrite_builder::distinct` now matches the naming of `equal`;
+arena resource checks use `ast_manager::inc()`, and array/set dispatch is flat.
+
+Header fan-out and executable linking dominate the observed final build; no
+per-object timing or solver-speedup claim is made. Keeping the warm tree and
+limiting rebuild targets remain useful. No F* source, generated producer,
+extraction input or proof contract changed, so F*/extraction campaigns and
+their optimization opportunities are outside this round. Historical matrix
+measurements and certification marks are unchanged.
+
+## Native assertion scans and value distinctness: 2026-12-15
+
+Source base: `0e65dab3e0ac9c8367bde34091a57fa0fac40335`, plus the native
+changes in the commit containing this receipt. Owned scope: equation-engine
+usage indexing/projected-drop filtering and its simplifier statistics,
+`rewrite_builder` value distinctness and the array/basic/datatype clients,
+two native test files, two paired public fixtures, and the existing integration/
+parity/profile reports. No producer, generated artifact, F* source or proof
+contract changed. Historical full-campaign measurements below remain historical.
+
+The existing Windows ARM64 MSVC 14.52.37025 Hostx64/ARM64 CMake/Ninja Release
+configuration was reused. Builds used four workers; native tests used two.
+The recorded phases ran sequentially, not in overlapping worker pools.
+
+| Selected successful warm phase | Seconds | Scope |
+|---|---:|---|
+| Assertion-scan incremental build | 31.16 | `shell test-z3` |
+| Assertion-scan native suites | 11.56 | `arena_rewriter arena_theory_plugins`; runner wall time 11.4 s |
+| Final distinctness incremental build | 12.33 | One changed implementation object and two executable links |
+| Final shared native suites | 10.74 | Five shared arena suites; runner wall time 10.6 s |
+
+```mermaid
+pie showData
+    title Selected warm native phases only - not total development time
+    "Assertion-scan build" : 31.163
+    "Assertion-scan tests" : 11.557
+    "Final distinctness build" : 12.334
+    "Final shared tests" : 10.737
+```
+
+Receipts: `build\section7-validation.timing.json` and
+`build\are-distinct-validation.timing.json`; corresponding command logs are
+under the same build directory. All 14 selected equation snapshots and then
+all 98 public snapshots matched. After the final allocation-light traversal
+refinement, the four distinctness fixtures matched again. Those fixture runs
+were not timed. Three test-construction compile failures, intermediate builds,
+the expected failing complexity regression, and editing time are excluded;
+the table is not a cold-build or end-to-end development measurement.
+
+Implemented improvements:
+
+- Atom-use scans fell from **33,504 to 672 visits** for the focused 32-definition
+  regression, with matching projected costs, outputs and scope behavior.
+  Compound candidates retain structural matching; this is not a whole-solver
+  speedup claim.
+- Per-slot projected-drop masks remove the nested root/definition filtering
+  scan without changing droppability analysis or retained-version pricing.
+- Shared value distinctness uses iterative constructor reasoning and existing
+  theory-plugin leaf checks. The common leaf path uses inline work storage
+  without allocating a pair table or exporting whole terms.
+
+The final incremental build still includes two executable links, while the
+native selection includes proof/model checks and large normalization cases.
+Per-compiler/per-test hotspot timings were not collected; no finer attribution
+is claimed. Reusing the configured tree and avoiding unnecessary header changes
+remain the immediate build-orchestration opportunities. Root ownership and
+dirty-only assertion publication remain a separate lifecycle milestone.
+F* source verification, extraction and checker C compilation are outside this
+native-only cone: there is no measured F* source/runtime hotspot or new F*
+optimization claim in this round, and no reason to weaken or bypass its gates.
+
 ## Completed local validation: 2026-12-15, eighth integration
 
 Validated source: `adeb0e12bef4e3f443fa9ebf9ba4bca007e1c61a`.

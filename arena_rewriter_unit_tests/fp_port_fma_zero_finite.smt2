@@ -1,0 +1,7 @@
+(declare-const x (_ FloatingPoint 8 24))
+(declare-const y (_ FloatingPoint 8 24))
+(assert (= (fp.fma RNE (_ +zero 8 24) x (fp #b0 #x7f #b00000000000000000000000)) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

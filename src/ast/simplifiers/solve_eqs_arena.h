@@ -23,7 +23,7 @@ class solve_eqs_arena_simplifier : public dependent_expr_simplifier {
 public:
     solve_eqs_arena_simplifier(ast_manager& m, params_ref const& p, dependent_expr_state& s, bool pipeline = false):
         dependent_expr_simplifier(m, s), m_params(p), m_pipeline(pipeline) {
-        if (!p.contains("arena_solve_eqs_drop_defs")) m_params.set_bool("arena_solve_eqs_drop_defs", true);
+        if (!p.contains("arena_solve_eqs_drop_defs")) m_params.set_default_bool("arena_solve_eqs_drop_defs", true);
     }
     char const* name() const override { return m_pipeline ? "arena-pipeline" : "solve-eqs-arena"; }
     bool supports_proofs() const override { return true; }
@@ -35,6 +35,7 @@ public:
         st.update("arena-solve-eqs-cycle-breaks", m_stats.cycle_breaks);
         st.update("arena-solve-eqs-cost-rejected", m_stats.cost_rejected);
         st.update("arena-solve-eqs-dropped", m_stats.dropped);
+        st.update("arena-solve-eqs-atom-use-visits", static_cast<double>(m_stats.atom_use_visits));
         if (m_pipeline) {
             st.update("arena-pipeline.imports", m_imports);
             st.update("arena-pipeline.exports", m_exports);
@@ -100,13 +101,12 @@ public:
             arena::linear_bv::get_param_descrs(r);
             r.erase("arena_max_steps");
             r.insert("arena_max_steps", CPK_UINT, "maximum committed normalization, equation, query lookahead, linear and sharing steps in one arena pipeline", "10000");
-            r.insert("arena_max_trials", CPK_UINT, "maximum arena pipeline compression candidate trials", "128");
         }
     }
     void reduce() override {
         unsigned first = qhead(), end = qtail();
-        bool query = m_params.get_bool("arena_query_lookahead", false);
-        bool linear = m_params.get_bool("arena_linear", false);
+        bool query = arena_params(m_params).query_lookahead();
+        bool linear = arena_linear_params(m_params).enabled();
         if (m_pipeline && (query || linear) && first == end) return;
         if (m_pipeline)
             for (unsigned i = first; i < end; ++i) {
@@ -183,6 +183,7 @@ public:
         m_stats.cycle_breaks += stats.cycle_breaks;
         m_stats.cost_rejected += stats.cost_rejected;
         m_stats.dropped += stats.dropped;
+        m_stats.atom_use_visits += stats.atom_use_visits;
         if (m_pipeline) {
             m_imports += end - first + context;
             m_exports += output.size() + definitions.size();

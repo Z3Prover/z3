@@ -2,6 +2,8 @@
 Copyright (c) 2026 Microsoft Corporation
 
 --*/
+#include "params/bool_rewriter_params.hpp"
+#include "params/bv_rewriter_params.hpp"
 #include "ast/arena/certified_rewrite_builder.h"
 #include "ast/arena/generated/Z3_Arena_Protocol.h"
 #include "ast/seq_decl_plugin.h"
@@ -291,15 +293,15 @@ Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source) const
 
 Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source, params_ref const& params) const {
     auto p = input(source);
-    p.flat = params.get_bool("flat", true);
+    p.flat = bool_rewriter_params(params).flat();
     for (auto child : b.args_view(source))
         if (!b.can_flatten(child)) p.flat = false;
-    p.extract_prop = params.get_bool("bv_extract_prop", false);
-    p.elim_sign_ext = params.get_bool("elim_sign_ext", true);
-    p.not_simpl = params.get_bool("bv_not_simpl", false);
-    p.hi_div0 = params.get_bool("hi_div0", true);
-    p.bit2bool = params.get_bool("bit2bool", true);
-    p.split_concat_eq = params.get_bool("split_concat_eq", false);
+    p.extract_prop = bv_rewriter_params(params).bv_extract_prop();
+    p.elim_sign_ext = bv_rewriter_params(params).elim_sign_ext();
+    p.not_simpl = bv_rewriter_params(params).bv_not_simpl();
+    p.hi_div0 = bv_rewriter_params(params).hi_div0();
+    p.bit2bool = bv_rewriter_params(params).bit2bool();
+    p.split_concat_eq = bv_rewriter_params(params).split_concat_eq();
     return p;
 }
 

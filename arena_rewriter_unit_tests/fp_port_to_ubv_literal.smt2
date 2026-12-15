@@ -1,0 +1,6 @@
+(declare-const x (_ BitVec 8))
+(assert (= ((_ fp.to_ubv 8) RTP (fp #b0 #x7f #b11000000000000000000000)) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

@@ -10,7 +10,7 @@ bool dl_rewriter::literal(node_id n, rational& value) const {
 }
 br_status dl_rewriter::reduce(node_id n, node_id& result) {
     if (!b.is(n, get_family_id(), datalog::OP_DL_LT)) return BR_FAILED;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto x = b.a.arg(n, 0), y = b.a.arg(n, 1);
     rational a, c;
     bool lx = literal(x, a), ly = literal(y, c);
@@ -23,7 +23,7 @@ br_status dl_rewriter::reduce(node_id n, node_id& result) {
     return BR_DONE;
 }
 br_status dl_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     if (b.a.get_sort(lhs) != b.a.get_sort(rhs)) return BR_FAILED;
     rational x, y;
     if (!literal(lhs, x) || !literal(rhs, y)) return BR_FAILED;

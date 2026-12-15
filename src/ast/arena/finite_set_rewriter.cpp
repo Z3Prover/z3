@@ -10,7 +10,7 @@ node_id finite_set_rewriter::empty(sort* s) {
 }
 br_status finite_set_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto args = b.args_view(n);
     auto k = b.a.get_decl(n)->get_decl_kind();
     switch (k) {
@@ -85,7 +85,7 @@ br_status finite_set_rewriter::reduce(node_id n, node_id& result) {
     }
 }
 br_status finite_set_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     if (b.a.get_sort(lhs) != b.a.get_sort(rhs)) return BR_FAILED;
     if (is(lhs, OP_FINITE_SET_SINGLETON) && is(rhs, OP_FINITE_SET_SINGLETON)) {
         result = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), b.a.arg(rhs, 0)}); return BR_REWRITE1;

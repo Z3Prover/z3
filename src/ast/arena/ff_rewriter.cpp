@@ -33,7 +33,7 @@ void ff_rewriter::collect(node_id n, rational scale, rational const& p,
                           coefficients& terms, rational& constant, unsigned& count) {
     std::vector<std::pair<node_id, rational>> todo{{n, scale}};
     while (!todo.empty()) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto [term, coefficient] = todo.back();
         todo.pop_back();
         term = b.a.find(term);
@@ -46,7 +46,7 @@ void ff_rewriter::collect(node_id n, rational scale, rational const& p,
         monomial factors;
         rational value;
         while (!pending.empty()) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             auto arg = b.a.find(pending.back());
             pending.pop_back();
             if (literal(arg, value)) coefficient = mod(coefficient * value, p);
@@ -75,7 +75,7 @@ bool ff_rewriter::occurs(node_id variable, node_id term) {
     vector<node_id> todo;
     todo.push_back(term);
     while (!todo.empty()) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto n = b.a.find(todo.back());
         todo.pop_back();
         if (n == variable) return true;
@@ -87,7 +87,7 @@ br_status ff_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id())
         return BR_FAILED;
     auto mark = b.a.mark();
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto k = b.a.get_decl(n)->get_decl_kind();
     auto args = b.args_view(n);
     auto* s = b.a.get_sort(n);
@@ -96,7 +96,7 @@ br_status ff_rewriter::reduce(node_id n, node_id& result) {
     if (k == OP_FF_BITSUM) {
         rational total(0), weight(1);
         for (auto arg : args) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (!literal(arg, value)) return BR_FAILED;
             total = mod(total + weight * value, p);
             weight = mod(weight * rational(2), p);
@@ -116,7 +116,7 @@ br_status ff_rewriter::reduce(node_id n, node_id& result) {
         for (auto arg : args) todo.push_back(arg);
         monomial factors;
         while (!todo.empty()) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             auto arg = b.a.find(todo.back());
             todo.pop_back();
             if (literal(arg, value)) coefficient = mod(coefficient * value, p);
@@ -140,7 +140,7 @@ br_status ff_rewriter::reduce(node_id n, node_id& result) {
     return BR_REWRITE1;
 }
 br_status ff_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto* s = b.a.get_sort(lhs);
     if (s != b.a.get_sort(rhs) || !u.is_ff(s)) return BR_FAILED;
     auto mark = b.a.mark();
