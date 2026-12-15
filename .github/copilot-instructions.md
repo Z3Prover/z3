@@ -150,6 +150,13 @@ dispatcher. Adding IDs alone does not add forwarding branches: update those
 branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
 the compiled library rather than counting classifier verification as runtime.
 
+For certified equality fixtures, authenticate the selected theory dispatcher:
+Array equality must call the Array producer's `reduce_eq`, not Basic `reduce`.
+Before counting new declines, run retained positive controls through that same
+route. If routing changes, compile an authenticated old-classifier baseline
+with the corrected route too; never count a dispatcher repair as producer gains.
+Keep all original calibration receipts and historical replay source bindings.
+
 Independent structural-regex acceptance uses `--acceptance-family regex-structural`,
 `ArenaRegexStructuralTests`, and controls 33000-33039, retaining the complete
 regex-algebra/closure/membership controls and their explicit fixture roots.

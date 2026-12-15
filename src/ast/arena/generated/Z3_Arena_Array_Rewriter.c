@@ -19,7 +19,6 @@ static bool Z3_Arena_Array_Rewriter_store(Z3_Arena_Array_Rewriter_request p);
 static bool Z3_Arena_Array_Rewriter_scalar_store(Z3_Arena_Array_Rewriter_request p);
 static bool Z3_Arena_Array_Rewriter_same_domain(Z3_Arena_Array_Rewriter_node n, Z3_Arena_Array_Rewriter_node m);
 static bool Z3_Arena_Array_Rewriter_equality(Z3_Arena_Array_Rewriter_request p);
-static bool Z3_Arena_Array_Rewriter_single(Z3_Arena_Array_Rewriter_node n);
 static bool Z3_Arena_Array_Rewriter_single_indexed(Z3_Arena_Array_Rewriter_node n);
 static bool Z3_Arena_Array_Rewriter_deep_store(Z3_Arena_Array_Rewriter_request p);
 static bool Z3_Arena_Array_Rewriter_boolean_map(Z3_Arena_Array_Rewriter_node n, uint32_t arity, uint32_t op);
@@ -98,10 +97,6 @@ static bool Z3_Arena_Array_Rewriter_equality(Z3_Arena_Array_Rewriter_request p) 
   return (((((((Z3_Arena_Array_Rewriter_valid(p.source) && (p.source.op == 6)) && (p.source.kind == 0)) && (p.source.arity == 2)) && (p.source.parameters == 0)) && Z3_Arena_Array_Rewriter_same_array(p.a, p.i)) && (p.source.arg0 == p.a.id)) && (p.source.arg1 == p.i.id));
 }
 
-static bool Z3_Arena_Array_Rewriter_single(Z3_Arena_Array_Rewriter_node n) {
-  return ((Z3_Arena_Array_Rewriter_array(n) && (n.dims == 1)) && ((n.domain_kind == 0) || (n.domain_kind == 1)));
-}
-
 static bool Z3_Arena_Array_Rewriter_single_indexed(Z3_Arena_Array_Rewriter_node n) {
   return (Z3_Arena_Array_Rewriter_indexed(n) && (n.dims == 1));
 }
@@ -160,7 +155,7 @@ static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p
                     }
                     else {
                       if (rule == 11) {
-                        return (((Z3_Arena_Array_Rewriter_equality(p) && Z3_Arena_Array_Rewriter_single(p.a)) && Z3_Arena_Array_Rewriter_stored(p)) && (p.i.id == p.base.id));
+                        return (((Z3_Arena_Array_Rewriter_equality(p) && Z3_Arena_Array_Rewriter_indexed(p.a)) && Z3_Arena_Array_Rewriter_stored(p)) && (p.i.id == p.base.id));
                       }
                       else {
                         if (rule == 12) {

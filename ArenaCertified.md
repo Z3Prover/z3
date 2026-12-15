@@ -52,6 +52,33 @@ No independent OCaml bridge gate is claimed.
 
 See `ARENA_PROFILE.md` for current measured timings and analysis.
 
+## Arena1 indexed Array store-equality producers: 2026-12-15
+
+Ten genuine certified Array declines become PASS on existing row **575**:
+opaque unary indices and all nine Bool/Int/opaque index-pair combinations.
+Only rule 11's eligibility broadens from `single` to existing `indexed`.
+The generic extensional store-equality proof, ABI and native adapter remain
+unchanged; both domain links, index sorts, base identity, canonical shapes
+and three-coordinate refusal remain enforced.
+
+The native fixture harness now routes Array equality to Array `reduce_eq`.
+The baseline recompiles the original authenticated 142-identity classifier
+with that same corrected route, confirming ten actual Array declines and
+two retained unary Bool/Int positive controls. Earlier Basic-dispatch
+declines are calibration only, not counted as Array improvements.
+Complete three-source proof verification/genuine regeneration, both affected
+native suites and all 28 generator regressions pass. Native tests include
+262 direct/public checks and 100 refusal controls in both proof modes.
+
+All sixty legacy and sixty public artifact files remain byte-identical:
+this is **zero new public normalizations, matrix marks or ACCEPTs**.
+Preserve counts **903 / 238 / 4**, all 1,145 measured dictionaries and
+fifteen historical scoped receipts with their original source bindings.
+Append producer-only frame **215**, preserving all 214 previous frames.
+All 412 production proof/source/checked/tool identities authenticate without
+reverification. Baseline `3e0f9f0cb`; evidence
+`build/arena-producer-array-store-equality`.
+
 ## Arena1 two-coordinate Boolean Array producers: 2026-12-15
 
 Ten genuine frozen-binary certified declines become PASS across seven
@@ -3307,6 +3334,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | regex-language-emptiness-reversal | 254 | 0 | 0 | 5 | 893 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-two-coordinate-boolean-producers | 254 | 0 | 0 | 5 | 893 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | regex-interval-word-languages | 254 | 0 | 0 | 5 | 903 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-indexed-store-equality-producers | 254 | 0 | 0 | 5 | 903 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3528,8 +3556,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | regex-language-emptiness-reversal | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-two-coordinate-boolean-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | regex-interval-word-languages | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-indexed-store-equality-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten unchanged native regex DAGs move compiled PARTIAL1 to ACCEPT0 through proved interval union/intersection/prefix-difference, singleton concatenation, empty-word concatenation membership, conditional singleton membership and epsilon-union membership. All 476 compiled controls (48 new, 428 retained), thirteen explicit fixture roots and the complete 412-source production closure pass. Separate congruence, shape and primitive-value lemmas keep fuel3/ifuel1/rlimit10 unchanged. All sixty raw artifacts, the native binary and genuine 142-identity producer receipt remain exact. Preserve 1135 unselected dictionaries, fourteen receipts and 213 frames. Opaque unauthenticated derivative transport is excluded, never accepted by name.
+**Latest round:** Ten actual old-Array-classifier certified declines become PASS on report row 575: opaque unary indices and all nine Bool/Int/opaque index-pair combinations. The baseline uses the original authenticated 142-identity classifier with the same corrected Array-equality native harness route as the candidate; two previously supported unary Bool/Int controls pass before and after. Initial Basic-dispatch declines are retained as calibration, not evidence of Array gains. Broaden only rule 11 from single to indexed; generic equality proof, ABI and native adapter are unchanged. Both orientations, foreign bases and three-index refusals are tested: 262 direct/public checks and 100 refusal controls in both proof modes. All sixty legacy and sixty public raw artifact files remain byte-identical; zero new public normalizations, matrix marks or ACCEPTs. Complete three-source Array proof/genuine regeneration, two native suites and 28 generator regressions pass. All 412 source/checked/tool production identities authenticate without reverification. Preserve all 1145 case dictionaries, fifteen historical scoped receipts and 214 exact frames. Native SHA256 f111fafd0a938776fd087870f7c9107f86e27efd5eec5eeea24b429b22a92b79.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 

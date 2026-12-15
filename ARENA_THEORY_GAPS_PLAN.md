@@ -9,6 +9,38 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Indexed Array store-equality producer milestone
+
+Baseline **3e0f9f0cb**, evidence `build/arena-producer-array-store-equality`.
+Ten actual certified Array declines become PASS on existing report row **575**:
+one opaque unary index and all nine Bool/Int/opaque index-pair combinations.
+Broaden only rule 11's `single` guard to existing `indexed`; reuse the unchanged
+generic equality proof, ABI and native adapter. Both index sort links,
+same-array/source/base checks and three-coordinate refusal remain enforced.
+
+Fix the directly coupled native harness route: Array equalities must reach
+Array `reduce_eq`, not Basic `reduce`. Recompile the authenticated old
+142-identity classifier with that same corrected route before counting gains.
+The ten old Array declines and two retained unary Bool/Int positive controls
+are confirmed; initial Basic-route declines remain calibration only.
+All sixty legacy and sixty public raw artifact files remain exact. This is
+**zero new public normalizations, matrix marks or ACCEPTs**: retain counts
+**903 / 238 / 4**, all 1,145 measured dictionaries and fifteen scoped receipts.
+Preserve all 214 historical frames; append producer-only frame **215**.
+
+The complete three-source proof closure/genuine Array regeneration takes
+**47.70s / 81.726s**. Two affected native suites pass: 262 direct/public
+checks and 100 refusal controls, including both equality orientations and
+foreign-base/three-index refusals. All 28 generator tests pass; the final
+native incremental build takes **14.806s**. All 412 production source/
+checked/tool identities authenticate in **32.131s**, without proof or
+checker rebuilding. The native harness source change is a new binding,
+not grounds to relabel fifteen historical replay receipts.
+
+Publish only to `origin/arena1`, immediately dispatch the Bench publisher,
+independently verify exact source/CoZ3/Pages/assets, actually pull `origin arena`,
+then advance the existing two-minute idle schedule to **accept**.
+
 ### Regex interval and word-language acceptance milestone
 
 Baseline **e266277c5**, evidence `build/arena-accept-regex-frontier`.

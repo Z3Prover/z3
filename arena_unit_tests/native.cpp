@@ -1591,11 +1591,13 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                     (fpa_util(m).is_float(to_app(source)->get_arg(0)->get_sort()) ||
                      fpa_util(m).is_rm(to_app(source)->get_arg(0)->get_sort()));
                 if (family == floating_point.get_family_id() || floating_point_equality) plugin = &floating_point;
-                if (family == arrays.get_family_id()) plugin = &arrays;
+                bool array_equality = m.is_eq(source) &&
+                    array_util(m).is_array(to_app(source)->get_arg(0)->get_sort());
+                if (family == arrays.get_family_id() || array_equality) plugin = &arrays;
                 if (!plugin) throw std::runtime_error("no certified producer for fixture family");
                 arena::node_id target;
                 symbol label;
-                auto status = finite_set_equality || floating_point_equality ?
+                auto status = finite_set_equality || floating_point_equality || array_equality ?
                     plugin->reduce_eq(a.arg(id, 0), a.arg(id, 1), target, label) :
                     plugin->reduce(id, target, label);
                 if (status == BR_FAILED) throw std::runtime_error("certified producer declined fixture");

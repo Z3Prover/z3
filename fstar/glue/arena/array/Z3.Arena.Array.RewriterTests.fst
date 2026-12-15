@@ -396,7 +396,9 @@ let carrier_two_indices = {
   carrier_double_not with source = two carrier_double_not.source;
     a = two carrier_double_not.a; base = two carrier_double_not.base;
 }
-let carrier_store_equality = carrier_request eq
+let carrier_store_equality = {
+  (carrier_request eq) with si = opaque_index eq.si;
+}
 let lemma_carrier_bad_domain () : Lemma True =
   assert_norm (classify carrier_bad_domain = 0ul)
 let lemma_carrier_bad_kind () : Lemma True =
@@ -406,7 +408,31 @@ let lemma_carrier_bad_function () : Lemma True =
 let lemma_carrier_two_indices () : Lemma True =
   assert_norm (classify carrier_two_indices = 17ul)
 let lemma_carrier_store_equality () : Lemma True =
-  assert_norm (classify carrier_store_equality = 0ul)
+  assert_norm (classify carrier_store_equality = 11ul)
+
+let paired_store_equality = { (lift eq) with a = read2.a }
+let lemma_paired_store_equality () : Lemma True =
+  assert_norm (classify paired_store_equality = 11ul);
+  assert_norm (classify (opaque_request paired_store_equality) = 11ul);
+  assert_norm (classify {
+    (carrier_request (opaque_request paired_store_equality)) with
+      si = opaque_index paired_store_equality.si;
+  } = 11ul)
+let lemma_store_equality_guards () : Lemma True =
+  assert_norm (classify { carrier_store_equality with
+    si = { carrier_store_equality.si with sort = 999ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    sj = { second with sort = 999ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    a = { paired_store_equality.a with arg2 = 99ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    a = { paired_store_equality.a with domain2 = 999ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    base = { paired_store_equality.base with id = 99ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    a = { paired_store_equality.a with parameters = 1ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    a = { paired_store_equality.a with dims = 3ul } } = 0ul)
 
 let paired_absorption = lift carrier_absorption
 let paired_absorption_right = lift carrier_absorption_right

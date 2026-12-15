@@ -313,6 +313,41 @@ void tst_arena_certified_array() {
             opaque_disabled.set_bool("arena_private_store", false);
             opaque_disabled.set_bool("expand_select_store", false);
             check(opaque_read, nullptr, &opaque_disabled);
+            if (domain == arith.mk_int()) {
+                auto store_equality = [&](sort* first_sort, sort* second_sort) {
+                    sort_ref type(second_sort ? arrays.mk_array_sort(first_sort, second_sort, opaque) :
+                                                arrays.mk_array_sort(first_sort, opaque), m);
+                    expr_ref array(m.mk_const("store_eq_array", type), m);
+                    expr_ref other_array(m.mk_const("store_eq_other", type), m);
+                    expr_ref first_index(m.mk_const("store_eq_first", first_sort), m);
+                    expr_ref second_index(m);
+                    expr_ref_vector args(m);
+                    args.push_back(array);
+                    args.push_back(first_index);
+                    if (second_sort) {
+                        second_index = m.mk_const("store_eq_second", second_sort);
+                        args.push_back(second_index);
+                    }
+                    args.push_back(y);
+                    expr_ref written(arrays.mk_store(args.size(), args.data()), m);
+                    expr_ref read(second_sort ? arrays.mk_select(array, first_index, second_index) :
+                                                arrays.mk_select(array, first_index), m);
+                    expr_ref expected(m.mk_eq(read, y), m);
+                    check(m.mk_eq(written, array), expected);
+                    check(m.mk_eq(array, written), expected);
+                    check(m.mk_eq(written, other_array), nullptr);
+                };
+                store_equality(opaque, nullptr);
+                for (sort* first_sort : {m.mk_bool_sort(), arith.mk_int(), opaque.get()})
+                    for (sort* second_sort : {m.mk_bool_sort(), arith.mk_int(), opaque.get()})
+                        store_equality(first_sort, second_sort);
+                sort* domains[] = {opaque, opaque, opaque};
+                sort_ref triple(arrays.mk_array_sort(3, domains, opaque), m);
+                expr_ref array(m.mk_const("store_eq_triple", triple), m);
+                expr* args[] = {array, x, x, x, y};
+                expr_ref written(arrays.mk_store(5, args), m);
+                check(m.mk_eq(written, array), nullptr);
+            }
         }
     }
     ENSURE(applications >= 130 && fallbacks >= 52);

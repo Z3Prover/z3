@@ -117,7 +117,7 @@ let applicable (p:request) (rule:U.t) =
     p.source.function_arity = 1ul && p.source.function_domain = p.a.range &&
     p.source.function_range = p.source.range
   else if rule = 10ul then equality p && constant p.a p.base && constant p.i p.other0
-  else if rule = 11ul then equality p && single p.a && stored p && p.i.id = p.base.id
+  else if rule = 11ul then equality p && indexed p.a && stored p && p.i.id = p.base.id
   else if rule = 12ul then same_array p.source p.a && p.source.range_kind = 0ul &&
     (unary p.source 10ul 1ul || unary p.source 11ul 0ul) && p.source.arg0 = p.a.id
   else if rule = 13ul then scalar_select p && unary p.a 4ul 1ul && indexed p.base &&

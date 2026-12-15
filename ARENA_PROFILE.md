@@ -5,6 +5,57 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 indexed Array store-equality producers: 2026-12-15
+
+Baseline **3e0f9f0cb**, evidence `build/arena-producer-array-store-equality`.
+Ten actual certified Array declines on existing row **575** become PASS:
+opaque unary indices and all nine Bool/Int/opaque index-pair combinations.
+Public normalization already passed all ten; all sixty public and sixty
+legacy raw artifacts remain byte-identical. Counts stay **903 / 238 / 4**,
+with zero new matrix marks or ACCEPTs. Preserve all 1,145 case dictionaries,
+fifteen scoped receipts and 214 exact frames; append producer-only frame 215.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Corrected-route old-Array baseline, ten declines and two retained controls | 9.769 |
+| Complete three-source Array proof closure | 47.700 |
+| Genuine Array generation including that closure, four workers | 81.726 |
+| Initial candidate native build, before routing correction | 32.829 |
+| Authenticated old-classifier/corrected-route baseline build | 22.864 |
+| Final candidate incremental native build, four workers | 14.806 |
+| Final two affected native suites, two workers | 0.450 |
+| Twenty-eight generator regressions | 1.700 |
+| Exact old/new producer, legacy/public and retained-control comparison | 10.790 |
+| Unchanged 412-source/checked/tool production cache authentication | 32.131 |
+| Single 215-frame GIF/SVG/HTML render | 36.166 |
+
+```mermaid
+pie title Array store-equality genuine generation phase only
+    "Complete three-source proof closure" : 47.700
+    "Dependency discovery, extraction and generation remainder" : 34.026
+```
+
+These are phase walls, not an end-to-end sum or cold-build measurement.
+Keep the 9.059s initial Basic-routing calibration and both earlier partial
+calibrations: their declines were not Array-producer evidence. The first
+post-change extraction exposed that missing route. Add Array `reduce_eq`
+routing and compile an old-classifier baseline under the exact same route;
+its original 142 genuine producer identities authenticate before building.
+Two retained unary Bool/Int positives independently verify the route, then
+ten real old Array declines establish the genuine behavioral baseline.
+The initial Python/cmd quoting attempt failed before compilation in 0.037s;
+retain it separately from successful build timings.
+
+Reuse the unchanged generic equality proof and two-coordinate adapter.
+The complete final native selection passes 262 direct/public checks and
+100 refusal controls in both proof modes, including reversed equality,
+foreign bases and three-coordinate refusal. The genuine 142-identity
+receipt changes only three identities and preserves its original exact
+134-identity parent. No proof limits, ABI, native adapter, historical
+replay data or unrelated rewrite engines are changed. Production cache
+authentication is not fresh proof verification; the native harness now
+has a new source binding, while old receipts retain their original ones.
+
 ## Arena1 regex interval and word-language acceptance: 2026-12-15
 
 Baseline **e266277c5**, evidence `build/arena-accept-regex-frontier`.
