@@ -93,6 +93,31 @@ class IncrementalArenaTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
             self.run_with_changed_digest("fstar/glue/arena/Z3.Arena.Protocol.fsti", array=True)
 
+    def test_array_scope_verifies_complete_closure_from_staged_sources(self):
+        with tempfile.TemporaryDirectory() as output:
+            args = argparse.Namespace(
+                fstar=Path(output) / "fstar", smt=Path(output) / "z3",
+                build_dir=Path(output), check=False, finite_set_only=False, array_only=True, jobs=3)
+            closure = {"glue/arena/array/Z3.Arena.Array.Rewriter.fsti",
+                       "glue/arena/array/Z3.Arena.Array.Rewriter.fst",
+                       "glue/arena/array/Z3.Arena.Array.RewriterTests.fst"}
+            staged = Path(output) / "sources"
+
+            def run(command):
+                if command[-1] == "--version":
+                    return "Z3 version 5.4.2" if command[0] == args.smt else "FStar"
+                self.assertEqual(command[command.index("--jobs") + 1], "3")
+                self.assertEqual(Path(command[command.index("--directory") + 1]), staged)
+                self.assertTrue(closure.issubset({str(arg) for arg in command}))
+                raise ReachedVerifier
+
+            with patch.object(pilot, "stage_sources", return_value=staged) as stage:
+                with patch.object(pilot.checker_scope, "verification_closure", return_value=closure):
+                    with patch.object(pilot, "run", side_effect=run):
+                        with self.assertRaises(ReachedVerifier):
+                            pilot.build(args)
+                stage.assert_called_once_with(pilot.ROOT / "fstar", staged)
+
     def test_datatype_scope_rejects_changed_array_checker(self):
         with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
             self.run_with_changed_digest(

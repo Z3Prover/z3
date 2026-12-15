@@ -12,6 +12,8 @@ module A = Z3.Regex.AlgebraDispatch
 module Legacy = ArenaSeqTests
 module Reverse = ArenaRegexReverseTests
 module Loop = ArenaRegexLoopTests
+module Closure = ArenaRegexClosureTests
+module Membership = ArenaRegexMembershipTests
 
 let s = SortApp ReSymbol [SortApp SeqSymbol [SortApp CharSymbol []]]
 let atom (name:string) =
@@ -128,6 +130,14 @@ fn run (index:I.t)
   } else if (I.v index >= 10500 && I.v index < 10532) {
     Loop.cases_length ();
     let a,b=L.index Loop.cases (I.v index-10500);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 10600 && I.v index < 10640) {
+    Closure.cases_length ();
+    let a,b=L.index Closure.cases (I.v index-10600);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 32000 && I.v index < 32040) {
+    Membership.cases_length ();
+    let a,b=L.index Membership.cases (I.v index-32000);
     ArenaReplay.check (Rewrite a b) a b
   } else { 4294967295ul }
 }

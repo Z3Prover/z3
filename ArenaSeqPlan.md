@@ -953,6 +953,25 @@ GIF/SVG and actual inline HTML JavaScript syntax checks pass.
 
 ## Remaining dependency-ordered backlog
 
+The required post-Seq-24 pull of arena `c2af5dc29` into `97f175c58`
+passes fresh complete replay at **2026-12-15 18:44:46 UTC**:
+**883 ACCEPT / 258 PARTIAL / four unsupported**, **259/418 Strings**.
+Its ten structural-regex gains are inherited, not a second owned milestone.
+Both parents retain all ACCEPTs and never increase pending counts.
+Both checker families remain; the owned 40 membership controls move to
+34000-34039 to avoid the incoming structural family's 33000-33039 IDs.
+All **408 dependencies / 63 fixture modules / 2,872 controls** pass.
+The full producer regenerates for the combined Array/sequence source set;
+the sequence count stays **105 schemas / 53 full / 29 partial rows**.
+All six native suites and 140 public fixtures pass. A capability-driven
+r0150 engine-switch regression is fixed by explicitly retaining its legacy
+engine, with all six native artifacts identical to the published baseline.
+The **210-frame** merged history preserves **209** parent entries; this
+integration-only commit remains local until the next qualifying milestone.
+Final **4,177 artifact/runtime** and **83 reporting/provenance** tests pass
+(four optional skips each), as do exact index/worktree source hashes,
+parent-identical generated kernels, SVG/XML/GIF and actual inline HTML JS.
+
 | Gap | Required semantic work before acceptance |
 |---|---|
 | Length arithmetic and in-bounds element access | Seq-16 adds exact equal-branch conditional lengths, bounded typed `nth`/`nth_i` selection, public guards and conditional congruence. Extend beyond the existing evaluation budgets to symbolic bounds and general vector traversal; keep `nth_u` independent and uninterpreted. |

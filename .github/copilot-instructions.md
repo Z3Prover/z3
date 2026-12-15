@@ -145,6 +145,20 @@ normally invoke it directly; run preparation separately only to isolate a gate.
 Never replace its source/tool/checked-file validation with saved metadata.
 Scoped fixture checks must explicitly list imported fixture test modules:
 `verify_fixtures` orders listed roots but does not add missing transitive roots.
+Scoped Python control catalogs must match the selected Pulse module's actual
+dispatcher. Adding IDs alone does not add forwarding branches: update those
+branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
+the compiled library rather than counting classifier verification as runtime.
+
+Independent structural-regex acceptance uses `--acceptance-family regex-structural`,
+`ArenaRegexStructuralTests`, and controls 33000-33039, retaining the complete
+regex-algebra/closure/membership controls and their explicit fixture roots.
+Authenticate canonical variadic declarations before applying unary identities.
+Model the general variadic folds and primitive constructors, never the accepted
+rewrite equations. Split empty-word, equality and conditional shape facts from
+language lemmas instead of increasing fuel or resource limits. Freeze actual
+baseline DAGs and confirm byte-identical new extraction; checker-only acceptance
+does not require a native rebuild or producer regeneration.
 
 Finite-set-only producer edits can use `build_arena_pilot.py --finite-set-only`
 with the same explicit compiler, SMT backend, and warm build directory. This
@@ -186,6 +200,30 @@ provenance, including finite sets. Switching scopes records the preceding
 complete metadata as the retention parent; repeated generation of the same
 scope keeps that parent stable. Never claim a restricted array signature as
 full row coverage, or loosen sort/link/option guards to match a fixture.
+
+Array generation now uses the same byte-exact native Linux source mirror,
+complete dependency closure and `--jobs` scheduler as finite sets. Split closed
+positive, link, shape, policy and nested refusal goals instead of grouping large
+normalization conjunctions. A-3 adds exactly two Bool/Int coordinates; preserve
+both domain/index links, the actual last store value and the private-store,
+expansion and sorting guards. A-4 parameterizes the semantic index carrier:
+one/two-coordinate indexed scalar rules also accept opaque native kind 3.
+Distinct AST IDs never prove opaque values unequal; require a known-distinct
+literal coordinate or retain the equality ITE. Three-dimensional scalar rules
+still decline, and Boolean-map `single` guards remain Bool/Int-only.
+Store order is declaration-ID structural order, not numeric
+literal order: create fixture numerals in an explicit order and preserve the
+same input in frozen-binary before/after comparisons.
+
+For closed refusal controls, name packets at top level and split each policy
+into its own lemma. A local record alias made one Array control fail after
+61.205s; four closed lemmas pass in 0.056-3.631s at unchanged limits.
+Capture `CalledProcessError.stdout` and `.stderr` in private build wrappers;
+a traceback alone hides the actual verifier failure. Preserve failed receipts.
+
+Byte preflight accepts raw bytes already equal to staged bytes, including
+deliberately retained CRLF files. Only otherwise compare a CRLF-to-LF view
+before normalizing a new input. Do not blanket-normalize retained attestations.
 
 A-2 extends that private Array ABI with unary read/map/as-array, literal store
 ordering, one intervening shadowed store and binary Boolean map/set laws.
