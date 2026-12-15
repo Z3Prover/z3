@@ -1177,6 +1177,13 @@ REGEX_STRUCTURAL_CONTROLS = {
 }
 add_controls({index: control for index, control in REGEX_STRUCTURAL_CONTROLS.items()
               if 33000 <= index < 33040})
+REGEX_GROUND_CONTROLS = {
+    **REGEX_STRUCTURAL_CONTROLS,
+    **{34000 + i: (f"regex_ground_accept_{i}", 0) for i in range(20)},
+    **{34020 + i: (f"regex_ground_refuse_{i}", 1) for i in range(28)},
+}
+add_controls({index: control for index, control in REGEX_GROUND_CONTROLS.items()
+              if 34000 <= index < 34048})
 ARITHMETIC_POWER_CONTROLS = {
     **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
     **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
@@ -1194,6 +1201,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "character": range(986, 1000),
                    "regex-algebra": {832, 834, 835, 838, 839, 840, 841, 849, 888, 900},
                    "regex-structural": {829, 833, 848, 850, 865, 866, 867, 872, 873, 878},
+                   "regex-ground": {917, 918, 939, 940, 941, 954, 955, 956, 958, 959},
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
@@ -1573,7 +1581,8 @@ def prepare(args):
             "theories/regex/Z3.Regex.LoopDispatch.fst",
             "theories/regex/Z3.Regex.ClosureDispatch.fst",
             "theories/regex/Z3.Regex.MembershipDispatch.fst",
-            "theories/regex/Z3.Regex.StructuralDispatch.fst"], verification_directory), verification_directory))
+            "theories/regex/Z3.Regex.StructuralDispatch.fst",
+            "theories/regex/Z3.Regex.GroundDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1706,6 +1715,7 @@ def pulse(args):
                        "character": "ArenaCharacterTests",
                        "regex-algebra": "ArenaRegexAlgebraTests",
                        "regex-structural": "ArenaRegexStructuralTests",
+                       "regex-ground": "ArenaRegexGroundTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
     ordered = sorted(successful, key=lambda item: item["row"])
@@ -1777,6 +1787,7 @@ def pulse(args):
         (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
         (HERE / "ArenaRegexAlgebraTests.fst", "regex-algebra-verification.log", []),
         (HERE / "ArenaRegexStructuralTests.fst", "regex-structural-verification.log", []),
+        (HERE / "ArenaRegexGroundTests.fst", "regex-ground-verification.log", []),
         (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
@@ -1831,7 +1842,7 @@ def pulse(args):
                 (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
                 (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
             ]
-        if family in {"regex-algebra", "regex-structural"}:
+        if family in {"regex-algebra", "regex-structural", "regex-ground"}:
             checks[1:1] = [
                 (HERE / "ArenaSeqTests.fst", "regex-base-verification.log", []),
                 (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
@@ -1839,9 +1850,12 @@ def pulse(args):
                 (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
                 (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
             ]
-            if family == "regex-structural":
+            if family in {"regex-structural", "regex-ground"}:
                 checks.insert(1, (HERE / "ArenaRegexAlgebraTests.fst",
                                   "regex-algebra-verification.log", []))
+            if family == "regex-ground":
+                checks.insert(1, (HERE / "ArenaRegexStructuralTests.fst",
+                                  "regex-structural-verification.log", []))
     verify_fixtures(common, checks, output, args.jobs)
     verification_seconds = time.perf_counter() - start
     command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
@@ -1866,6 +1880,7 @@ def pulse(args):
                            "character": CHARACTER_CONTROLS,
                            "regex-algebra": REGEX_ALGEBRA_CONTROLS,
                            "regex-structural": REGEX_STRUCTURAL_CONTROLS,
+                           "regex-ground": REGEX_GROUND_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,

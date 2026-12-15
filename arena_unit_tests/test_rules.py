@@ -475,6 +475,10 @@ class RegexStructuralScopedAcceptance(ScopedAcceptance):
     family = "regex-structural"
     row_numbers = {829, 833, 848, 850, 865, 866, 867, 872, 873, 878}
 
+class RegexGroundScopedAcceptance(ScopedAcceptance):
+    family = "regex-ground"
+    row_numbers = {917, 918, 939, 940, 941, 954, 955, 956, 958, 959}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"

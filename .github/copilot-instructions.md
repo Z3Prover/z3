@@ -160,6 +160,24 @@ language lemmas instead of increasing fuel or resource limits. Freeze actual
 baseline DAGs and confirm byte-identical new extraction; checker-only acceptance
 does not require a native rebuild or producer regeneration.
 
+Ground-regex acceptance uses `--acceptance-family regex-ground`,
+`ArenaRegexGroundTests` and IDs 34000-34047, retaining all 332 earlier regex
+controls and eleven explicit fixture roots. Inspect the actual native DAG:
+difference can rewrite to intersection/complement before its membership leaf;
+a passing direct source fixture does not establish that leaf's acceptance.
+Preserve raw Windows artifacts separately from historical Linux LF evidence,
+and compare both exact fresh before/after bytes and historical canonical hashes.
+
+In executable F* normalization, guard expensive recursive calls with explicit
+`if`, not `&&` arguments that can evaluate eagerly. Keep semantic Boolean helper
+lemmas separate from witness recursion. Bound search shapes as well as fuel:
+flat concatenation operands and fixed-positive-width repetition witnesses
+avoid combinatorial splits; unsupported/failed searches must remain unknown.
+Ground words cap at 32 characters, endpoints at 512 nodes and loop upper
+bounds at eight. Split closed fixture groups and keep resource limits unchanged.
+The complete 48-control ground fixture checks in 4.735s after the eager-search
+failure; retain the failed and nine-ACCEPT provisional receipts honestly.
+
 Finite-set-only producer edits can use `build_arena_pilot.py --finite-set-only`
 with the same explicit compiler, SMT backend, and warm build directory. This
 checks the finite-set implementation/test closure, preserves the legacy ABI,

@@ -9,6 +9,33 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+The next acceptance milestone converts ten unchanged actual native DAGs,
+rows **917, 918, 939-941, 954-956, 958 and 959**, from PARTIAL1 to ACCEPT0.
+Counts are **883 ACCEPT / 258 PARTIAL / 4 unsupported**. Preserve all
+1,135 unselected measured dictionaries, twelve prior scoped receipts and
+207 exact historical frames; append scoped receipt thirteen and frame **208**.
+The complete 408-source production closure, eleven explicit fixture roots,
+380 compiled controls (48 new, 332 retained) and 35 targeted harness tests pass.
+The entire genuine producer receipt, native binary and ten fresh before/after
+raw artifact sets remain byte-identical. Historical LF/fresh Windows CRLF is
+explicitly distinguished, with all sixty canonical hashes matching.
+
+The checker proves concrete range reductions and bounded ground/partial regex
+membership from primitive meanings. Explicit conditional witness search avoids
+eager suffix recursion; flat concatenation and fixed-positive-width repetition
+guards refuse ambiguous nested searches. Split arithmetic/Boolean/range facts
+keep fuel3/ifuel1/rlimit10 unchanged. Final scoped replay takes **162.417s**;
+the 48-control computational fixture takes **4.735s**. Retain the interrupted
+normalization receipt and nine-ACCEPT provisional replay; neither is final
+milestone evidence. No excluded native rewrite engine changes.
+
+Publish only to `origin/arena1`, dispatch the pinned bench publisher, verify
+exact source/CoZ3/Pages/assets independently, then actually integrate `origin
+arena` and validate its intersecting cone. Only then change the existing
+two-minute idle schedule back to **producer/rewrite**.
+
+### Retained integration before ground-regex acceptance
+
 The opaque-index milestone is published at **9891c264f**. Bench
 **49595078587**, CoZ3 **18ea4fee162e** and Pages **49595163678**
 pass independent exact committed/live asset checks. The mandatory actual pull

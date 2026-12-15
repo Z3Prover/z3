@@ -5,6 +5,51 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 bounded ground-regex acceptance: 2026-12-15
+
+Baseline **762fb69fc**, evidence `build/arena-accept-regex-ground`.
+Ten actual native DAGs, rows **917,918,939,940,941,954,955,956,958,959**,
+move PARTIAL1 to ACCEPT0. Counts become **883 / 258 / 4**. Preserve every
+1,135 unselected case dictionary, twelve prior scoped receipts and 207
+exact historical frames; append receipt thirteen and frame **208**.
+All 380 compiled controls (48 new, 332 retained), eleven fixture roots and
+35 targeted Python regressions pass. Native binary, ten fresh raw artifact
+sets and the entire genuine 142-identity producer receipt stay byte-identical.
+All sixty LF-normalized hashes match historical Linux evidence; fresh Windows
+CRLF raw hashes are retained separately, not called historical byte equality.
+
+### Actual scoped phase walls
+
+| Phase | Wall seconds |
+|---|---:|
+| Final focused 34-source implementation closure, four workers | 23.632 |
+| Final fresh extraction and exact raw artifact comparison | 0.557 |
+| Complete 408-source production verifier invocation | 42.779 |
+| Ground-regex computational fixture, all 48 controls | 4.735 |
+| Replay Cherry extraction | 10.637 |
+| Fresh replay C compilation | 39.987 |
+| Complete final scoped pipeline, including controls and ten DAGs | 162.417 |
+| 35 targeted Python tests, unittest-reported, not wrapper wall | 8.040 |
+| Single 208-frame GIF/SVG/HTML render | 31.182 |
+
+Phase walls overlap/are contained in the pipeline; do not sum them.
+Proof-body profiling attributes 15.251s to the mutual witness-soundness group,
+0.484s to range soundness and 1.372s to the directed typed bridge.
+Fuel3/ifuel1/rlimit10 and the existing production resource factor are unchanged.
+Small Boolean partial-result, character, range-shape and extensionality lemmas
+avoid increasing solver limits. Only this affected checker/harness cone ran;
+no native rebuild, producer generation, full matrix, bindings or solver smokes.
+
+Retain every failed focused attempt. `replay-1` is an explicitly interrupted
+235.765s normalization failure: eager `&&` evaluated recursive suffix searches
+even when the prefix failed. Explicit conditional calls plus flat-concatenation
+and fixed-positive-width repetition guards remove pathological searches.
+`replay-2` passes 376 controls but is provisional: nine ACCEPTs, one PARTIAL,
+186.701s. The actual tenth DAG first rewrites difference to intersection with
+complement; the final proved complement branch and exact intermediate control
+close that real leaf. Never equate a direct source fixture with the native DAG.
+The final computational fixture completes in 4.735s.
+
 ## Arena1 retained opaque-index integration: 2026-12-15 (40fb060c7)
 
 Published source **9891c264f**, bench **49595078587**, CoZ3 **18ea4fee162e**
