@@ -462,6 +462,17 @@ static void test_array_read_indices() {
     fml = m.mk_and(m.mk_eq(arrays.mk_select(A2, i, x), a.mk_int(0)),
                    m.mk_eq(arrays.mk_select(A2, j, x), a.mk_int(1)));
     check_array_projection(m, "test_array_read_indices: two index positions", vars, fml, m.mk_true(), eq_ij);
+
+    // nested arrays: M[i] and M[j] are the same array when i = j, so
+    //   exists M . M[i][x] = 0 /\ M[j][y] = 1    is equivalent to   i = j => x != y
+    sort* nested_array = arrays.mk_array_sort(integer, array_int);
+    app_ref M(m.mk_const("M", nested_array), m);
+    vars.reset();
+    vars.push_back(M);
+    fml = m.mk_and(m.mk_eq(arrays.mk_select(arrays.mk_select(M, i), x), a.mk_int(0)),
+                   m.mk_eq(arrays.mk_select(arrays.mk_select(M, j), y), a.mk_int(1)));
+    refuted = m.mk_and(eq_ij, m.mk_eq(x, y));
+    check_array_projection(m, "test_array_read_indices: nested arrays", vars, fml, eq_ij, refuted);
 }
 
 // The body of the step clause of issue #12128, reduced: two arrays over
