@@ -8,6 +8,7 @@ module A = Z3.Arena.Seq.AccessPrefix
 module X = Z3.Arena.Seq.Lex
 module N = Z3.Arena.Seq.ClippedLength
 module M = Z3.Arena.Seq.MapLength
+module E = Z3.Arena.Seq.Reverse
 module I = FStar.Int32
 
 let leaf : node = {
@@ -477,3 +478,33 @@ let controls_map_length () : GTot bool =
 
 let lemma_map_length () : Lemma True =
   assert_norm (controls_map_length ())
+
+let reverse (op:FStar.UInt32.t) : request =
+  let p = unary 119ul in
+  { p with left = { p.left with op = op; arity = (if op = 119ul then 1ul else 0ul);
+                               arg0 = p.factor.id } }
+
+let controls_reverse () : GTot bool =
+  let p = reverse 119ul in
+  let empty = reverse 92ul in
+  let full = reverse 93ul in
+  (S.reduce p).kind = 1ul && (S.reduce p).result = p.factor.id &&
+  (S.reduce empty).kind = 1ul && (S.reduce empty).result = empty.left.id &&
+  (S.reduce full).kind = 1ul && (S.reduce full).result = full.left.id &&
+  not (E.checked p { (S.reduce p) with result = p.left.id }) &&
+  (S.reduce { p with source = { p.source with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arity = 2ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with sort_tag = 5ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with sort_tag = 5ul } }).kind = 0ul &&
+  (S.reduce { empty with left = { empty.left with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { full with left = { full.left with arity = 1ul } }).kind = 0ul
+
+let lemma_reverse () : Lemma True =
+  assert_norm (controls_reverse ())

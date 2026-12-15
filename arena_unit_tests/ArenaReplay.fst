@@ -25,6 +25,7 @@ module Binders = Z3.Quantifier.RewriteDispatch
 module NativeBinders = Z3.Quantifier.NativeRewriteDispatch
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
+module ReverseRegex = Z3.Regex.ReverseDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
 module ExtendedSets = Z3.FiniteSet.ExtendedDispatch
 module EqualitySets = Z3.FiniteSet.EqualityDispatch
@@ -57,7 +58,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      BinderGuard.check scope a b || Binders.check a b || NativeBinders.check a b ||
      BoundedBinders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
-     Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
+     Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b || ReverseRegex.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      SearchSequence.check a b || GroundPredicateSequence.check a b ||

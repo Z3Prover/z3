@@ -434,6 +434,68 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Seq-20 arena4 milestone: 2026-12-15
+
+Base `aafd00e57` includes the validated integration of published Seq-19
+`f376c7bd2` and arena `81a330c61`. Matching source/binary identities are in
+`build\arena-seq20-certified\results.json` and the generated producer manifest.
+Full replay records **782 ACCEPT / 359 PARTIAL / four unsupported**, with
+eleven owned sequence/regex gains (**180 -> 191/418**). Producer schemas
+increase **92 -> 95** for Seq/regex, separately from checker ACCEPTs.
+
+| Phase | Seconds | Measurement boundary |
+|---|---:|---|
+| Focused checker closure, 20 sources | 18.67 | Successful proof run after initial type/termination fixes |
+| Focused producer/test closure, 39 sources | 61.88 | Complete local implementations |
+| Full producer closure, 96 sources | 63.16 | Default budgets; excludes C extraction |
+| Eight native suites | 20.36 | Timed command; runner reports 19.9 s |
+| Complete production closure, 367 sources | 511.87 | Initial successful production gate, subsequently reused unchanged |
+| Final fixture phase, 53 modules | 197.64 | Includes dependency scheduling and parallel workers |
+| New regex reversal fixture | 4.35 | Included within the fixture phase, not additive |
+| Final Cherry extraction | 31.94 | Separate command timing sidecar |
+| Final C compilation | 126.09 | Separate GCC 15 command timing sidecar |
+| First full attempt, failed control expectation | 1064.39 | Retained under `arena-seq20-controls-initial`; not a successful campaign |
+| Corrected full replay | 533.97 | Reuses the identical production proof stamp; source-matching fixtures and C rebuilt |
+
+```text
+Production gate     ########################## 511.87 s
+Final fixtures      ##########                 197.64 s
+C compilation       ######                     126.09 s
+Producer proofs     ###                         63.16 s
+Cherry extraction   ##                          31.94 s
+Native suites       #                           20.36 s
+```
+
+Bars are phase times, not an additive end-to-end breakdown. The production
+gate belongs to the initial run and is retained as valid proof evidence after
+a fixture-only correction. Parallel worker times are not summed. Native build
+and complete milestone wall time were not separately measured; no retrospective
+estimates or controlled cold-cache speedup are claimed. The first attempt's
+production verifier subprocess takes **507.21 s** within the **511.87 s** gate;
+its standalone new fixture takes **3.56 s**.
+
+The initial negative `(c,c)` is rejected by the regex dispatcher but correctly
+accepted by global Boolean reflexivity. Replacing it with `(c,d)` fixes the
+control, not a proof contract. Failed receipts and earlier focused failures
+remain separate. All **2,378 compiled controls** and **3,632 artifact/runtime
+tests** pass after correction. Native coverage is **534 certified sequence
+applications / 266 fallback controls**.
+
+Implemented work keeps the reverse dispatcher separate from primitive regex
+semantics and the three existing-node producer cases in a small private
+module. There is no shared ABI change, raised budget, NBE change or BV fixture
+dependency regression. Compilation optimization is not restarted: production
+checking, fixture evaluation and C compilation remain the measured costs.
+The **421-file staged-byte preflight** and final source/hash checks preserve
+complete implementation closure rather than trading assurance for timings.
+
+All **74 reporting/provenance checks** pass with four optional skips.
+The **119 producer / 64 replay / 367 dependency** hashes match staged and
+worktree bytes. Both-parent acceptance/pending preservation, all frozen
+histories, the **158-frame GIF**, SVG/XML, actual inline HTML JavaScript and
+checkout-pinned SMT/Python-DLL/help smokes pass. Artifact/runtime validation
+takes **30.71 s** as an independent eight-process command.
+
 ## Post-Seq-19 arena integration: 2026-12-15
 
 Fixed inputs: arena4 `f376c7bd2` and arena `81a330c61`. Full combined replay

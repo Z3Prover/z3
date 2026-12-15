@@ -51,6 +51,7 @@ PROOFS += [ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Semantics.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.Lex.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.ClippedLength.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.MapLength.fst",
+           MODULE.parent / "seq" / "Z3.Arena.Seq.Reverse.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.Predicates.fst"]
 PROOFS += [*[ROOT / "fstar" / "theories" / "regex" / f"Z3.Regex.{name}.fst"
              for name in ("Semantics", "Rewrites")],
