@@ -201,6 +201,8 @@
 #define FOR_EACH_EXTRA_TEST(X, X_ARGV) \
     X(seq_parikh_long) \
     X(seq_eq_approx_long) \
+    X(seq_eq_facet_long) \
+    X(smt_context_long) \
     X(opt_pareto_long) \
     X(total_order_long) \
     X(rational_perf) \

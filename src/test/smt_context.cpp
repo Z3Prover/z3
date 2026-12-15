@@ -3662,9 +3662,18 @@ static void check_issue_12066_negated_divisor() {
     }
 }
 
+void tst_smt_context_long() {
+    check_ematching_parent_rlimit();
+    check_intblast_signed_mod();
+    check_nseq_nested_index_replace();
+    check_nseq_binary_digit_reconciliation();
+    check_unknown_array_domains();
+    check_issue_12040_ncontains();
+    check_issue_12066_negated_divisor();
+}
+
 void tst_smt_context()
 {
-    check_ematching_parent_rlimit();
     check_nseq_bounded_replace_search();
     check_elim_predicates_named_assertions();
     check_nseq_incremental_length_model();
@@ -3702,7 +3711,6 @@ void tst_smt_context()
     check_integer_power(false);
     check_integer_power(true);
     check_case_split_relevant_first();
-    check_intblast_signed_mod();
     check_intblast_constant_multiple_index();
     check_qsat_proofs();
     check_qe_rec_proofs();
@@ -3720,15 +3728,12 @@ void tst_smt_context()
     check_real_power_bounds();
     check_symbolic_regex_substring();
     check_nseq_shared_ite_model();
-    check_nseq_nested_index_replace();
     check_nseq_decimal_bound_regex();
-    check_nseq_binary_digit_reconciliation();
     check_nseq_generic_contains_regex();
     check_sequence_last_index();
     check_array_index_dependencies();
     check_generated_quantifiers();
     check_stored_lambdas();
-    check_unknown_array_domains();
     check_patterned_lambda_store();
     check_uninterpreted_lambda_arguments();
     check_array_definitions_in_uninterpreted_arguments();
@@ -3740,8 +3745,6 @@ void tst_smt_context()
     check_issue_12040_nth_patterns();
     check_issue_12040_non_ground_regex();
     check_issue_12040_rejected_leaf();
-    check_issue_12040_ncontains();
-    check_issue_12066_negated_divisor();
 
     smt_params params;
 
