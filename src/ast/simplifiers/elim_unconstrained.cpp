@@ -107,6 +107,10 @@ eliminate:
      if r then        
         set_root(n, r)
 
+A top node is an asserted formula or takes the place of one, so it is constrained.
+It is not eliminated, and the inverter is not told that it is unconstrained
+when it is an argument of t.
+
 
 
 --*/
@@ -123,7 +127,8 @@ elim_unconstrained::elim_unconstrained(ast_manager& m, dependent_expr_state& fml
     dependent_expr_simplifier(m, fmls), m_inverter(m), m_lt(*this), m_heap(1024, m_lt), m_trail(m), m_args(m) {
     // an asserted constant is constrained by its assertion, also when it has a single parent
     std::function<bool(expr*)> is_var = [&](expr* e) {
-        return is_uninterp_const(e) && !m_fmls.frozen(e) && !m_disabled.is_marked(e) && get_node(e).is_root() && !get_node(e).is_top() && get_node(e).num_parents() <= 1;
+        return is_uninterp_const(e) && !m_fmls.frozen(e) && !m_disabled.is_marked(e) &&
+               get_node(e).is_root() && !get_node(e).is_top() && get_node(e).num_parents() <= 1;
     };
     m_inverter.set_is_var(is_var);
 }

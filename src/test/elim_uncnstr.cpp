@@ -188,6 +188,26 @@ namespace {
         check_top_level(pre + "(assert (= 2 (ite b 1 z)))", l_false);
         check_top_level(pre + "(assert (not (ite q b r)))(assert q)", l_false);
         check_top_level(pre + "(assert (= b q))", l_true);
+        // the inverter of store defines the stored value
+        check_top_level("(declare-const a (Array Int Bool))" + pre + "(assert (not (select (store a 0 b) 0)))", l_false);
+    }
+
+    // The default simplifier pipeline of a solver: solve-eqs makes the asserted literal and the
+    // negated one the same term, elim-unconstrained sees it asserted and under a negation, and the
+    // bound simplifier runs propagate-values and solve-eqs once more afterwards.
+    void check_default_pipeline() {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context ctx(false, &m);
+        std::istringstream stream(
+            "(declare-const x Int)(declare-const y Int)(declare-const z Int)(declare-const w Bool)"
+            "(assert (<= x 5))(assert (not (<= y 5)))(assert (= x y))"
+            "(assert (<= z 3))(assert (or (<= z 5) w))");
+        ENSURE(parse_smt2_commands(ctx, stream));
+        solver_ref s(mk_simplifier_solver(mk_smt_solver(m, params_ref(), symbol()), nullptr));
+        for (expr* f : ctx.assertions())
+            s->assert_expr(f);
+        ENSURE(s->check_sat() == l_false);
     }
 
     void check_rewrite(char const* input, bool changed, bool freeze = false, bool translate = false) {
@@ -258,6 +278,7 @@ namespace {
 void tst_elim_uncnstr() {
     check_regex_budget();
     check_top_level();
+    check_default_pipeline();
     check_contains_model(R"(
         (declare-const x String)
         (assert (str.in_re x (str.to_re "a")))
