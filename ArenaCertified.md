@@ -71,9 +71,11 @@ Rebuilt `shell test-z3` with four workers; the five shared arena suites plus
 `arena_certified_expansion` passed with two test workers in 10.8 s.
 All 96 public snapshots matched (36 equivalent/different-normal-form default
 pairs, not failures). The nine selected matrix cases passed the native proof
-checker. The upstream integration changed no source in the previously verified
-105-source XNOR/BV dispatch closure; no unrelated proof campaign or producer
-regeneration is claimed.
+checker. The first upstream integration changed no source in the previously
+verified closure. The later shared-semantics merge at `45617f22f` required a
+fresh complete 105-source XNOR/BV dispatch verification: it passed in 162.38 s
+with two workers and the same strict F*/SMT identities. No unrelated proof
+campaign or producer regeneration is claimed.
 
 ## Eighth full four-branch integration: 2026-12-15
 
