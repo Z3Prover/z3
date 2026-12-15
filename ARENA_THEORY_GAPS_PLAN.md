@@ -38,7 +38,19 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
 ## Retained arena1 milestone context
 
-The next arena1 acceptance milestone validates **twelve** structural FP rows:
+FP acceptance is published as `50ae597a7`: publisher **49494876937**, exact-head
+Pages **49494960107**, CoZ3 `bc72faedc27fa7f8cb186fc5bc4d9ddd24e71187`,
+and all three committed/live asset hashes are verified. The required pull at
+`062a6a2f4` retains **761 ACCEPT / 380 PARTIAL / 4 unsupported**, seven scoped
+receipts, 154 retained/union frames and the exact incoming 113-file producer
+receipt. Fresh preservation passes all twelve FP and thirteen binder DAGs,
+66/96 controls and the complete 361-source production closure. Four affected
+native suites, 35 focused harness tests, fourteen incoming native fixtures and
+eighteen retained Boolean producer fixtures pass. Keep this integration local;
+the next scheduled track is rewrite only after its final retention audit and
+local merge commit. Do not recount incoming or retained gains.
+
+The published arena1 acceptance milestone validates **twelve** structural FP rows:
 **1008-1017, 1021 and 1027**, previously valid native PASS / measured PARTIAL.
 The actual unchanged native DAGs now replay as **ACCEPT 0**, with 66 scoped
 controls and the complete 353-source production implementation closure passing.
@@ -49,9 +61,8 @@ values, signed-zero distinctions, classification, strict comparison and
 rounding constants use concrete primitive semantics and small proved helpers.
 Finite numeral arithmetic, conversions, broader FP arithmetic, non-NaN min/max
 choices and unsupported signatures remain pending. No new arithmetic, BV or
-sequence rewrite rules are introduced. Publish this validated milestone only
-to `arena1`, immediately verify bench/CoZ3 publication, then pull `arena`
-locally before advancing back to the rewrite track.
+sequence rewrite rules are introduced. Publication and post-push integration
+receipts are summarized above; keep that integration local until the next milestone.
 
 This checkout remains on `arena1`. Push only `origin/arena1`, publish with
 `arena_ref=arena1` and `refresh_nfv=false`, then integrate `origin arena`

@@ -212,6 +212,8 @@
     "theories/arith/integer/Z3.Arith.Integer.RewriteModular.fst",
     "theories/arith/integer/Z3.Arith.Integer.RewriteQuotient.fsti",
     "theories/arith/integer/Z3.Arith.Integer.RewriteQuotient.fst",
+    "theories/arith/integer/Z3.Arith.Integer.RewritePowerChoice.fsti",
+    "theories/arith/integer/Z3.Arith.Integer.RewritePowerChoice.fst",
     "theories/arith/integer/Z3.Arith.Integer.RewriteDivision.fsti",
     "theories/arith/integer/Z3.Arith.Integer.RewriteDivision.fst",
     "theories/arith/real/Z3.Arith.Real.RewriteFloor.fsti",
@@ -322,6 +324,10 @@
     "theories/seq/Z3.Seq.GroundPredicateDispatch.fst",
     "theories/seq/Z3.Seq.ConditionalDispatch.fsti",
     "theories/seq/Z3.Seq.ConditionalDispatch.fst",
+    "theories/seq/Z3.Seq.BoundaryLaws.fsti",
+    "theories/seq/Z3.Seq.BoundaryLaws.fst",
+    "theories/seq/Z3.Seq.BoundaryDispatch.fsti",
+    "theories/seq/Z3.Seq.BoundaryDispatch.fst",
     "theories/seq/Z3.Seq.ElementDispatch.fsti",
     "theories/seq/Z3.Seq.ElementDispatch.fst",
     "theories/regex/Z3.Regex.Semantics.fsti",
@@ -378,7 +384,9 @@
     "theories/finite_field/Z3.FiniteField.Tags.fst",
     "glue/native/Z3.Native.Api.fsti",
     "glue/native/Z3.Native.Proof.fsti",
-    "glue/native/Z3.Native.Proof.fst"
+    "glue/native/Z3.Native.Proof.fst",
+    "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fsti",
+    "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst"
   ],
   "cherry_modules": [
     "util/Z3.Util.IdTable-c.cherry.fst"

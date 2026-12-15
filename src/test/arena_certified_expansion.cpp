@@ -238,6 +238,14 @@ void tst_arena_certified_expansion() {
             check(arithmetic, arith.mk_sub(two, four), minus_two);
             check(arithmetic, arith.mk_mul(two, two), four);
             check(arithmetic, arith.mk_uminus(two), minus_two);
+            check(arithmetic, arith.mk_power(one, x), integer ? one.get() : nullptr);
+            check(arithmetic, arith.mk_power(x, zero), integer ? one.get() : nullptr);
+            check(arithmetic, arith.mk_power(x, one), integer ? x.get() : nullptr);
+            check(arithmetic, arith.mk_power(one, minus_two), integer ? one.get() : nullptr);
+            check(arithmetic, arith.mk_power(zero, zero), integer ? one.get() : nullptr);
+            check(arithmetic, arith.mk_power(x, two), nullptr);
+            check(arithmetic, arith.mk_power(two, two), nullptr);
+            check(arithmetic, arith.mk_power(x, minus_two), nullptr);
             expr_ref large(arith.mk_numeral(rational(2147483647), integer), m);
             expr_ref minimum(arith.mk_numeral(rational(-2147483647) - rational(1), integer), m);
             check(arithmetic, arith.mk_add(large, one), nullptr);
@@ -400,6 +408,19 @@ void tst_arena_certified_expansion() {
                 expr* args[] = {source, offset, count};
                 return expr_ref(m.mk_app(seq.get_family_id(), OP_SEQ_EXTRACT, 3, args), m);
             };
+            for (int count : {0, 5, 2147483647}) {
+                expr_ref n(arith.mk_int(count), m);
+                expr_ref prefix(extract(x, zero, n), m);
+                expr_ref condition(arith.mk_le(length, n), m);
+                expr_ref expected(m.mk_ite(condition, length, n), m);
+                check(sequences, seq.str.mk_length(prefix), expected);
+            }
+            for (expr* count : {negative.get(), huge.get(), huge_negative.get(), length.get()}) {
+                expr_ref prefix(extract(x, zero, count), m);
+                check(sequences, seq.str.mk_length(prefix), nullptr);
+            }
+            expr_ref nonzero_prefix(extract(x, one, three), m);
+            check(sequences, seq.str.mk_length(nonzero_prefix), nullptr);
             check(sequences, extract(empty, zero, length), empty);
             check(sequences, extract(x, negative, length), empty);
             check(sequences, extract(x, length, zero), empty);

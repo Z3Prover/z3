@@ -326,6 +326,11 @@ For binder acceptance use `--acceptance-family binder`. `ArenaBinderTests`
 delegates retained 23000-series controls to `ArenaBoundedBinderTests`; verify
 both fixture roots before extraction. Keep the 19000-series controls and the
 independent general `RewriteDispatch` implementation as well. The retained
+`NativeRewriteDispatch` and its fixture bodies are independent too: native
+binder controls use 25000-series (a 2000 dispatch offset from their imported
+23000 labels), while bounded controls retain 23000-series. Preserve all 96
+controls and all three implementations when integrating either stream.
+The retained
 `BoundedDispatch` checks closed, correctly scoped endpoints with a 128-node budget;
 Boolean distribution permits at most eight binders. DER supports a closed
 single-variable witness or the checked acyclic two-variable dependency shape,

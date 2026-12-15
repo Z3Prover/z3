@@ -685,7 +685,10 @@ def control_test(index, expected):
 for _row in ROWS:
     setattr(RewriteRules, f"test_r{_row['row']:04}", rule_test(_row))
 for _index, (_name, _expected) in run.CONTROLS.items():
-    setattr(RewriteRules, "test_control_" + _name, control_test(_index, _expected))
+    _method = "test_control_" + _name
+    if hasattr(RewriteRules, _method):
+        _method += f"_{_index}"
+    setattr(RewriteRules, _method, control_test(_index, _expected))
 
 
 if __name__ == "__main__":

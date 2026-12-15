@@ -342,6 +342,10 @@ def register():
     for row in (384, 385, 446):
         CASES[row]["exact"] = True
 
+    # The historical arena-only row has no tick after its incorrect NOT-XOR
+    # description was retired; do not fall back to the legacy normal form.
+    CASES[342]["engine"] = "arena"
+
     # These certified producers must see their original child constructors.
     # A full bottom-up driver expands positive zero extensions and SBV2INT
     # before the parent can match, and may revisit a retained extension result.

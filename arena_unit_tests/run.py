@@ -839,6 +839,8 @@ add_controls({10000 + i: (f"sequence_element_accept_{i}", 0) for i in range(26)}
 add_controls({10026 + i: (f"sequence_element_reject_{i}", 1) for i in range(34)})
 add_controls({10100 + i: (f"sequence_character_accept_{i}", 0) for i in range(30)})
 add_controls({10130 + i: (f"sequence_character_reject_{i}", 1) for i in range(35)})
+add_controls({10200 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(28)})
+add_controls({10228 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -1036,6 +1038,14 @@ BOUNDED_BINDER_CONTROLS = {
     23017: ("binder_wrong_quantifier", 1),
     23018: ("binder_unsupported_lambda", 1),
 }
+NATIVE_BINDER_CONTROLS = {
+    **{25000 + i: (f"native_binder_accept_{i}", 0) for i in range(7)},
+    **{25007 + i: (f"native_binder_reject_{i}", 1) for i in range(8)},
+    25015: ("native_binder_wrong_advertised_root", 4294967295),
+    25016: ("native_binder_symmetric_distribution", 0),
+    25017: ("native_binder_wrong_quantifier", 1),
+    25018: ("native_binder_unsupported_lambda", 1),
+}
 ARRAY_FUNCTION_CONTROLS = {
     **{18000 + i: (f"array_function_accept_{i}", 0) for i in range(24)},
     **{18100 + i: (f"array_function_reject_{i}", 1) for i in range(25)},
@@ -1056,6 +1066,7 @@ BINDER_CONTROLS = {
     19210: ("binder_source_within_budget", 0),
     19211: ("binder_source_over_budget", 1),
 }
+BINDER_CONTROLS.update(NATIVE_BINDER_CONTROLS)
 add_controls(BINDER_CONTROLS)
 FLOATING_POINT_CONTROLS = {
     **{24000 + i: (f"floating_point_accept_{i}", 0) for i in range(44)},
@@ -1106,6 +1117,46 @@ add_controls({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
 
 
 add_controls({
+    10800: ("power_choice_negative_odd", 0),
+    10801: ("power_choice_negative_even", 0),
+    10802: ("power_choice_negative_reverse", 0),
+    10803: ("power_choice_zero_base", 0),
+    10804: ("power_choice_zero_reverse", 0),
+    10805: ("power_choice_minus_one_base", 0),
+    10806: ("power_choice_minus_one_reverse", 0),
+    10807: ("power_choice_arbitrary_base", 0),
+    10808: ("power_choice_compound_exponent", 0),
+    10809: ("power_choice_unit_base", 0),
+    10810: ("power_choice_negative_zero_base", 0),
+    10811: ("power_choice_negative_parity", 0),
+    10812: ("power_choice_wrong_odd_parity_refusal", 1),
+    10813: ("power_choice_wrong_even_parity_refusal", 1),
+    10814: ("power_choice_wrong_unit_value_refusal", 1),
+    10815: ("power_choice_wrong_fallback_refusal", 1),
+    10816: ("power_choice_wrong_base_refusal", 1),
+    10817: ("power_choice_wrong_second_guard_refusal", 1),
+    10818: ("power_choice_positive_exponent_refusal", 1),
+    10819: ("power_choice_symbolic_negative_refusal", 1),
+    10820: ("power_choice_real_power_refusal", 1),
+    10821: ("power_choice_uninterpreted_power_refusal", 1),
+    10822: ("power_choice_power_name_refusal", 1),
+    10823: ("power_choice_power_parameter_refusal", 1),
+    10824: ("power_choice_power_tag_refusal", 1),
+    10825: ("power_choice_power_arity_refusal", 1),
+    10826: ("power_choice_fake_int_refusal", 1),
+    10827: ("power_choice_ite_name_refusal", 1),
+    10828: ("power_choice_ite_tag_refusal", 1),
+    10829: ("power_choice_equality_tag_refusal", 1),
+    10830: ("power_choice_modulus_refusal", 1),
+    10831: ("power_choice_quotient_refusal", 1),
+    10832: ("power_choice_uninterpreted_modulo_refusal", 1),
+    10833: ("power_choice_wrong_parity_operand_refusal", 1),
+    10834: ("power_choice_parity_value_refusal", 1),
+    10835: ("power_choice_zero_guard_refusal", 1),
+    10836: ("power_choice_zero_values_refusal", 1),
+    10837: ("power_choice_budget_refusal", 1),
+    10838: ("power_choice_modulo_parameter_refusal", 1),
+    10839: ("power_choice_zero_operand_refusal", 1),
     10700: ("power_one_base", 0),
     10701: ("power_zero_exponent_reverse", 0),
     10702: ("power_one_exponent", 0),
@@ -1371,6 +1422,7 @@ def prepare(args):
             "glue/proof/Z3.Proof.BinderGuard.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
+            "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
@@ -1394,7 +1446,8 @@ def prepare(args):
             "theories/seq/Z3.Seq.GroundPredicateDispatch.fst",
             "theories/seq/Z3.Seq.ConditionalDispatch.fst",
             "theories/seq/Z3.Seq.ElementDispatch.fst",
-            "theories/seq/Z3.Seq.CharacterDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.CharacterDispatch.fst",
+            "theories/seq/Z3.Seq.BoundaryDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1505,11 +1558,6 @@ def pulse(args):
 
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
-    text += ["fn run (index:I.t)", "  requires emp", "  returns result:I.t", "  ensures emp", "{",
-             "  match I.v index {"]
-    for item in successful:
-        text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
-                 "      ArenaReplay.check p a b", "    }"]
     controls_module = {"finite-set": "ArenaFiniteSetTests",
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
@@ -1520,7 +1568,22 @@ def pulse(args):
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
-    text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
+    header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
+    ordered = sorted(successful, key=lambda item: item["row"])
+    groups = [ordered[start:start + 64] for start in range(0, len(ordered), 64)]
+    for number, group in enumerate(groups):
+        text += [f"fn run_group_{number} (index:I.t)", *header, "  match I.v index {"]
+        for item in group:
+            text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
+                     "      ArenaReplay.check p a b", "    }"]
+        text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
+    text += ["fn run (index:I.t)", *header]
+    for number, group in enumerate(groups):
+        text += [f"  {'if' if number == 0 else '} else if'} (I.v index <= {group[-1]['row']}) {{",
+                 f"    run_group_{number} index"]
+    text += ([f"  }} else {{ {controls_module}.run index }}"] if groups
+             else [f"  {controls_module}.run index"])
+    text += ["}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
     cache.mkdir(parents=True, exist_ok=True)
@@ -1556,6 +1619,7 @@ def pulse(args):
         (HERE / "ArenaSequenceGroundPredicateTests.fst", "sequence-ground-predicate-verification.log", []),
         (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
         (HERE / "ArenaSequenceCharacterTests.fst", "sequence-character-verification.log", []),
+        (HERE / "ArenaSequenceBoundaryTests.fst", "sequence-boundary-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
