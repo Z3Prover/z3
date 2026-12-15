@@ -5,6 +5,166 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Eighteenth full integration: 2026-12-15
+
+Validated native/replay source: `5dad975b050ff84652025b6dab875bbbdbc517cf`.
+Original complete proof/regeneration source:
+`ce1e217dec458b35ad35022e4fd24388fbad83ec`.
+Only genuine regenerated Protocol metadata bridges the revisions; all
+selected proof inputs and all 24 generated C/header bytes are identical.
+Fixed tips: `arena1` `ceee81e3519a7a9078e22def249e18d5db665ebd`,
+`arena2` `b784d592c16d25981df20b67fe4197331b839b55`,
+`arena3` `96ad52f88f8f88c5ae3ffc76ec770d827403905f`, and
+`arena4` `36b47844d87fcae6294b2fdbbdee91fdd9f2b987`.
+Round started **12:25:08.105 UTC**, after **179.482s** of verified cooldown.
+The report checkpoint is **12:42:52.580 UTC**, **17m44.476s** after start,
+before push/deployment. This includes merge, evidence union and orchestration;
+independent overlapping phases below must not be summed into elapsed time.
+
+The complete 1145-row campaign yields **825 ACCEPT / 316 PARTIAL /
+4 unsupported / 0 REJECT**, with **ten regex loop/power gains and no losses**
+against published R17. All **3902 tests** pass, four skips. All **3169
+independently freshly compiled controls** pass and are reexecuted; **2618
+main IDs** occur once, retaining all **173 FP controls**. Frame **180**
+preserves the exact **179-record merged history prefix**.
+
+### Measured current work
+
+Evidence directories: `/root/arena-controls-round18`,
+`/root/arena-pilot-round18`, `/root/arena-supplementary-round18`,
+`/root/arena-native-round18`, `/root/arena-public-fp-round18` and
+`/root/arena-replay-round18`; source-byte preflight:
+`/root/arena-preflight-round18.json`. All values are wall seconds unless
+labeled F*-reported declaration times. Peak aggregate concurrency is **eight**:
+four producer workers initially overlap four production/private workers;
+four supplementary workers later overlap four independent control workers;
+then three native workers plus one real-F* scope worker overlap four controls.
+Full replay uses four workers; public FP uses two only after controls finish.
+Separate pools never share writable proof caches.
+
+| Phase | Wall seconds | Scope |
+|---|---:|---|
+| Complete source-byte preflight | 1.605 | All 933 tracked F* sources match Git in both canonical and immutable producer trees, including unused dependencies |
+| Complete production preparation | 82.202 | 394-source implementation-aware gate, genuine warm inputs |
+| Arithmetic regression closure | 11.343 | All 67 current sources |
+| All private fixtures | 91.339 | 57 roots; implementation closure 396 sources, no omissions |
+| Full producer verification/regeneration | 133.390 | 108 sources, 135 genuine source/generated hashes, 104 genuine warm checked inputs, four workers |
+| Complete supplementary gate | 48.898 | Actual 247-source/eleven-root closure, 483 physical warm copies, four workers |
+| Native configure | 2.920 | Genuine current 135-hash CMake provenance guards |
+| Native incremental build | 69.410 | CMake/Ninja Release shell, test-z3 and libz3; three workers |
+| Native checker suites | 33.646 | All thirteen pass |
+| Producer-builder regressions | 0.468 | All 24 pass |
+| Concurrent fresh checker-scope suite | 212.866 | 53 tests, nine PowerShell-only skips, six real-F* dependency tests enabled |
+| Public native tactic fixtures | 12.919 | All 134 pass |
+| CLI/SMT/Python/help smokes | 0.193 | Current actual binaries and checkout bindings |
+| Forced-arena public FP extraction / scoped Pulse | 0.331 / 78.720 | 42 native cases pass; current checker 31 ACCEPT / 11 PARTIAL / no REJECT |
+| Full matrix extraction / Pulse / tests | 3.679 / 291.761 / 12.196 | All 1145 current rows; 3902 tests, four skips |
+| Final fixture/adapter DAG verification | 119.499 | Actual wall interval, not sum of parallel module durations |
+| Final Cherry extraction | 28.351 | Complete current generated replay |
+| Final C11/O1/TCO compilation | 133.576 | Fresh validation library; native Release flags unchanged |
+| Final cache/source/runtime/orchestration remainder | 10.334 | Disjoint serial Pulse remainder |
+| Strict attestation/control reexecution | 5.525 | 68 roots, 463 replay/checker hashes, all 3169 controls and current binary/public-FP identities |
+| Reports and visual generation/transfer | 27.395 | Six artifacts; exact 179-record prefix, frame 180 and transfer byte checks |
+
+The **291.761-second serial Pulse** interval has disjoint components:
+
+```mermaid
+pie title R18 complete Pulse wall seconds
+    "Fixture and adapter DAG verification" : 119.499
+    "Cherry extraction" : 28.351
+    "Fresh validation C compilation" : 133.576
+    "Cache audit, sources, runtime and orchestration" : 10.334
+```
+
+Independent freshly compiled control-library phases:
+
+| Library | Verify | Cherry | C compile seconds |
+|---|---:|---:|---:|
+| Main2618 controls | 5.065 | 28.215 | 120.427 |
+| Finite field25 | 4.071 | 19.425 | 78.239 |
+| Finite set56 | 4.142 | 21.920 | 78.525 |
+| Bit-vector191 | 3.985 | 19.725 | 82.719 |
+| Array147 | 3.944 | 15.508 | 60.868 |
+| Bounded PB69 | 3.641 | 16.915 | 59.330 |
+| Exhaustive PB34 | 3.571 | 17.626 | 57.918 |
+| Standalone power29 | 3.362 | 14.328 | 46.227 |
+
+These eight groups overlap. New loop controls10500-10531 remain distinct
+from reverse10400-10439, all 96 binder controls and family-local power IDs.
+
+### Improvements retained and current build decisions
+
+**Required regeneration, minimal transfer.** Unlike R17's unchanged
+producer inputs, this merge adds loop laws/private producer proofs and
+changes the sequence classifier. The complete 108-source proof gate and
+real generator therefore run, retaining both FP producers and the earlier
+same-limit FP proof repair. All 24 generated C/header files match the
+merged artifacts byte-for-byte; only the genuine 135-hash Protocol metadata
+is transferred/committed. No synthetic hash repair, forged retained parent
+or unnecessary generated-source rewrite is used. Original proof source and
+the restricted metadata-only bridge remain explicit through final replay.
+
+**Cache and overlap.** Each isolated replay receives **488 genuine physical
+checked copies** and the complete successful current production stamp, with
+semantic identity and digest checks. Its saved dependency figure **76.861s**
+is the original parent gate duration, not current lookup or fresh work.
+The measured directory-relocation cache fix, executable-wrapper mode0700,
+scoped NBE, search helpers, 64-row dispatch, split 40-assertion proof,
+validation-only O1 and explicit TCO remain. Scope tests run genuinely
+against the changed real manifest while native work progresses; they are
+not retained merely because Python test/verifier code matches.
+Only bounded independent work is overlapped, with eight total workers.
+
+### Hotspots: build, F* files and F* system
+
+**Build.** Fresh C compilation costs **133.576s, 45.8%** of final serial
+Pulse; main-control C compilation costs120.427s, and Cherry costs28.351s.
+The compiler invocation still processes multiple translation units into
+one fresh library. A focused next experiment is per-unit timing and bounded
+parallel object compilation, followed by dependency-aware reuse of unchanged
+support/runtime objects. Preserve exact flags, headers, compiler/tool and
+environment identities, fresh linking and complete runtime equivalence/control
+checks; independent four-library pools must not each spawn four compilers
+and exceed the aggregate worker budget. No such unmeasured gain is claimed.
+
+**F* source.** Current producer declaration telemetry reports
+`Seq.RewriterTests.lemma_search_rejections`22.808s,
+`Seq.BoundsTests.lemma_boundaries`19.676s,
+`Seq.PredicateTests.lemma_contains_front_pair`16.149s,
+`lemma_search_boundaries`11.878s and `lemma_search_offsets`9.457s.
+The new `Regex.LoopLaws.lemma_power_product` costs5.685s; the private
+`Seq.Loops.lemma_sound` costs1.037s. These overlap across processes and are
+not additive wall phases. Candidate experiments are narrower SMT fact
+contexts and explicit arithmetic/induction bridges for the power product,
+plus smaller same-contract assertion groups for the retained search/boundary
+tests. Collect matched passing whole-module/query measurements at the same
+CPU/options and retain every assertion before adopting a change. New loop
+modules keep their incoming fuel3/ifuel1/SMT50; other modules keep their own
+original limits. There is no failed baseline or newly measured source
+speedup in this round.
+
+**F* system/orchestration.** Fixture/adapter verification costs
+**119.499s, 41.0%** of serial Pulse, while the independent fresh scope suite
+costs212.866s. Structured per-query/normalization/cache telemetry and per-test
+timings would distinguish proof work, startup/dependency-graph work and
+shared-host contention. Complete explicit-root/interface/body identities
+must remain part of incremental verification. Cross-round differences in
+these wall times are not controlled A/B speedups: workloads, worker counts,
+warm inputs and contention differ. Warm copied files are not fresh proofs.
+
+### Actual preceding publication
+
+R17 published commit `52874024052ec096efa1f77020ee76033fef45c9`:
+publisher **49538245277** succeeded, **184s job / 190s workflow**.
+Own CoZ3 commit `e65cee9291090f9eb0ed9efdc7fcb88a92d38e0e` had exact-head
+ordinary Pages run **49538304988** succeed: **109s build / 48s deploy /
+3s report / 168s workflow**. All three source/CoZ3 blob IDs/sizes and live
+HTTP200 identity SHA256 bytes matched; final heads were clean/equal and
+fixed tips were ancestors. Completion was **12:22:08.622651 UTC**,
+**1768.664651s elapsed**. R18 publication is not complete at this checkpoint;
+carry its actual receipt/timings into the next validated update rather than
+inventing them now or making a publication-only push.
+
 ## Seventeenth full integration: 2026-12-15
 
 Validated native, production, private and replay source:
