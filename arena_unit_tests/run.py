@@ -839,6 +839,8 @@ add_controls({10000 + i: (f"sequence_element_accept_{i}", 0) for i in range(26)}
 add_controls({10026 + i: (f"sequence_element_reject_{i}", 1) for i in range(34)})
 add_controls({10100 + i: (f"sequence_character_accept_{i}", 0) for i in range(30)})
 add_controls({10130 + i: (f"sequence_character_reject_{i}", 1) for i in range(35)})
+add_controls({10200 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(28)})
+add_controls({10228 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -1430,7 +1432,8 @@ def prepare(args):
             "theories/seq/Z3.Seq.GroundPredicateDispatch.fst",
             "theories/seq/Z3.Seq.ConditionalDispatch.fst",
             "theories/seq/Z3.Seq.ElementDispatch.fst",
-            "theories/seq/Z3.Seq.CharacterDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.CharacterDispatch.fst",
+            "theories/seq/Z3.Seq.BoundaryDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1541,11 +1544,6 @@ def pulse(args):
 
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
-    text += ["fn run (index:I.t)", "  requires emp", "  returns result:I.t", "  ensures emp", "{",
-             "  match I.v index {"]
-    for item in successful:
-        text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
-                 "      ArenaReplay.check p a b", "    }"]
     controls_module = {"finite-set": "ArenaFiniteSetTests",
                        "arithmetic-power": "ArenaIntegerPowerProductTests",
                        "finite-field": "ArenaFiniteFieldTests",
@@ -1556,7 +1554,22 @@ def pulse(args):
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
-    text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
+    header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
+    ordered = sorted(successful, key=lambda item: item["row"])
+    groups = [ordered[start:start + 64] for start in range(0, len(ordered), 64)]
+    for number, group in enumerate(groups):
+        text += [f"fn run_group_{number} (index:I.t)", *header, "  match I.v index {"]
+        for item in group:
+            text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
+                     "      ArenaReplay.check p a b", "    }"]
+        text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
+    text += ["fn run (index:I.t)", *header]
+    for number, group in enumerate(groups):
+        text += [f"  {'if' if number == 0 else '} else if'} (I.v index <= {group[-1]['row']}) {{",
+                 f"    run_group_{number} index"]
+    text += ([f"  }} else {{ {controls_module}.run index }}"] if groups
+             else [f"  {controls_module}.run index"])
+    text += ["}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
     cache.mkdir(parents=True, exist_ok=True)
@@ -1590,6 +1603,7 @@ def pulse(args):
         (HERE / "ArenaSequenceGroundPredicateTests.fst", "sequence-ground-predicate-verification.log", []),
         (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
         (HERE / "ArenaSequenceCharacterTests.fst", "sequence-character-verification.log", []),
+        (HERE / "ArenaSequenceBoundaryTests.fst", "sequence-boundary-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),

@@ -1,3 +1,94 @@
+## arena2 post-power-expansion integration: 2026-12-15
+
+The required post-`b784d592c` pull integrates `arena`
+`062a6a2f4acfb84e603933cf6cbc09bddcc03402`. The preservation gate retains
+the exact **152-record history union**, all four matrix fact columns and all
+**2,240 common controls**. The parent ACCEPT union is **752**, not a fresh
+campaign. The checked-in result/visualizations remain the dated mixed
+**709 ACCEPT / 146 arithmetic ACCEPT** expansion milestone; the incoming
+749-ACCEPT campaign below is separate retained evidence.
+
+Fresh native proofs and genuine Pulse replay pass **57 selected rows:
+56 ACCEPT / 1 PARTIAL**, including all 43 incoming gains relative to the
+retained mixed snapshot. Only row **1001** remains PARTIAL 1 in this selection.
+The separate arithmetic-power replay preserves all **three expansion
+ACCEPTs and 29 dedicated controls**. These private controls are not added
+to the common count. Both replays verify the **357-source production
+closure** in independent four-worker caches. Receipts:
+`build\arena_ninth_routing\results.json`,
+`build\arena_ninth_power\results.json` and
+`build\arena_ninth_integration\preservation.json`.
+
+Merged producer metadata was genuinely regenerated rather than splicing
+parent attestations: all **90 sources** pass, all **113 hashes** match both
+worktree and staged Git bytes, Int-power source opcode **117** remains
+disjoint from string LT/LE **115/116**, and the shared ABI is unchanged.
+Normal-limit boundary verification exposed inherited aggregate proof
+timeouts. Small Boolean-fold/sort lemmas, explicit readbacks and reduced
+unfolding close the **176-source changed-client closure** without higher
+resource limits or weaker contracts. Seven native suites and **134 public
+tactic fixtures** pass. Measured costs and retained failed attempts are in
+[ARENA_PROFILE.md](ARENA_PROFILE.md). Arithmetic work next targets row
+**146**'s exact remaining repeated-product zero-equality leaf, not its
+already certified power expansion.
+
+## Twelfth full four-branch integration: 2026-12-15
+
+Validated source: `b10184884902f49ab8e2cc68be1d7ce53f6c4b06`.
+Fixed tips: `arena1` `e02887d8f49dea1287d9f9c264f9a00130c51098`,
+`arena2` `5191f4232549907aee9a0f077826c516485cd592`,
+`arena3` `2edbfd6834cafc0cc83a97225b7cdeb41611e9be`, and
+`arena4` `4586e80164e658fa4acacda6d61499fd2a35468f`.
+The complete 1145-row campaign passed with **749 ACCEPT, 392 PARTIAL,
+four unsupported and zero REJECT**. The ten gains over round eleven are
+**597, 623, 626, 627, 630, 632, 804, 806, 807 and 808**, with **no losses**.
+All **3492 tests** passed with four skips; all **2762 freshly compiled
+controls** passed, with all **2240 main control tests** registered once.
+
+Ten sequence-boundary rewrites retain exact typed window, emptiness and
+power semantics. The clipped-length and Int-power unit native producers
+retain their faithful-value and bounded-reflection guards; producer-only
+progress is not additional Pulse acceptance. Both binder proof engines
+and all 77 binder controls, four array engines, three PB engines, scoped
+arithmetic, character rules and the earlier measured proof helpers remain.
+
+At immutable `143c30a00`, the complete **355-source production** and
+**67-source arithmetic regression** gates and all **48 private fixtures**
+passed. An independent implementation-aware audit covers the complete
+**358-source private F* closure**. The **245-source, eleven-root
+supplementary closure** passed with validated genuine warm inputs in
+**139.04 s**. Complete **90-source producer verification and full Custard-C
+regeneration** genuinely passed in **1823.96 s**, attesting **113 hashes**;
+all 20 regenerated C/header artifacts match the merged artifacts exactly.
+Only genuine combined provenance changed. Proof/native revisions and the
+renderer-only revision bridge are recorded explicitly.
+
+Partitioning generated replay dispatch into 64-row helpers preserves
+every row body, control fallback and Pulse contract. Matched fresh proofs
+of the same R11 workload took **357.41 / 219.42 s**: a **38.6% module**
+improvement, not a whole-build claim. Its extracted runtime matches the
+validated baseline on **23021 selectors**, including every old matrix row,
+all 2200 old main controls, gaps and `UINT32_MAX`. The actual renderer
+reproduces that candidate byte-for-byte; the separate complete current
+campaign validates the changed merged workload and all 2762 current controls.
+
+Current native build, twelve arena suites, 19 builder tests, 134 public
+fixtures and CLI/SMT/Python smokes passed; 44 documented default-pair textual
+differences are not failures. Native extraction/Pulse/runtime took
+**3.11 / 307.76 / 9.29 s**. Attestation covers **59 roots**, **415
+replay/checker hashes** and all producer source/generated/checked identities.
+Frame **151** preserves the exact **150-record prefix**.
+
+**Historical scope correction:** the R11 record
+`Four-branch integration b7e01deeb` (originally published as frame 146)
+inherited generic old narrative from a report-helper assignment bug.
+Its actual 739-ACCEPT source/counts and dated manual R11 receipt remain
+authoritative: R11 retained 107 genuine producer hashes and did **not**
+perform the legacy 64-source/86-hash producer regeneration described in
+that generic note. The helper is corrected; historical records are retained
+unchanged rather than silently rewritten. See [ARENA_PROFILE.md](ARENA_PROFILE.md)
+for measured timings, charts, cold-cache cost and remaining bottlenecks.
+
 ## Arena1 retained integration: 2026-12-15 (a19a20355)
 
 The required post-binder-milestone pull retains the incoming full 710-ACCEPT snapshot and the ten independently measured arena1 binder ACCEPTs: **720 ACCEPT / 421 PARTIAL / 4 unsupported**. All six scoped receipts, both parents' exact history frames, producer coverage and external/Lean evidence are retained. This union is not a fresh campaign or another milestone. The incoming full 103-file producer receipt matches exactly; no regeneration or provenance editing is required. Incoming row 342's corrected native coverage is retained, selecting its measured legacy path without modifying any excluded rewrite engine.
@@ -77,6 +168,51 @@ accounting are in [ARENA_PROFILE.md](ARENA_PROFILE.md). The next arithmetic
 stage closes bounded Int-power expansion, rows 222-224, using small
 factor-count/product lemmas rather than large normalization obligations.
 
+The complete 1145-row native/Pulse replay measured **735 ACCEPT, 406 PARTIAL,
+4 unsupported, zero REJECT**. All **3392 tests** passed with four skips.
+The **25 gains, no losses** against the ninth integration are **216-217,
+769-779, 994, 1133-1134 and 1137-1145**. Typed integer-power semantics,
+eleven binder closures and twelve sequence/character rules retain all prior
+array/PB engines, scoped arithmetic and three measured search-proof helpers.
+Binder controls **19000-19211** do not collide with function-array controls
+**18000-18211**, arithmetic **17k** or character **10100-10164**.
+
+The complete **84-source producer** verification and genuine regeneration
+attest **107 source/generated hashes**. Complete **339-source production**,
+**340-source fixture-theory** and **47 private fixture** gates passed at
+`7575f1bd8`. Shared model/power changes required genuine **243-source,
+eleven-root supplementary verification** at `5531b0ade`, taking **2287.27 s**.
+The modified whole `Z3.Proof.CheckerTests` module then passed a separate fresh
+proof with exact current dependencies: the same two arithmetic assertions,
+contract, fuel, ifuel and SMT limits now use explicit NBE tactics.
+Matched fresh whole-module time fell **398.50 to 210.85 s (47.1%)**;
+the targeted declaration fell **178.716 to 12.191 s**. This is not a
+whole-build or SMT speedup. The unsupported local-pragma experiment was
+rejected. Original proof revisions remain explicit, not relabeled as fresh
+243-source verification at the final revision.
+
+All **2657 controls** were freshly compiled after the shared changes and
+re-executed after exact source/Git, checker, compiler, binary and expectation
+attestation. The final re-execution took **0.77 s**, not another compilation.
+Coverage is **58 roots** and **398 replay/checker hashes**; history **140**
+preserves the exact **139-record prefix**. The native rebuild, **twelve
+arena suites**, **19 builder tests**, **133 public-tactic fixtures** and
+CLI/SMT/Python smokes passed. The **44 default-pair textual differences**
+are not fixture failures or blanket legacy-parity claims. Another **48
+native proof objects**, **48 UNSAT equivalences** and **47 SAT/one UNSAT**
+archived inputs passed; these are native checks, not extra Pulse ACCEPTs.
+
+The initial row **342** normal-form mismatch is repaired: its historical
+identity label remains, but the current fixture tests flat XOR for odd
+three-argument left-folded XNOR, not the obsolete NOT-of-flat-nary-XOR
+claim. Both native executables passed fifteen width/arity parity checks.
+After a concurrent test expansion rebuilt the native binaries, a byte-identity
+guard rejected carryforward despite unchanged runtime source. A genuine
+complete rerun against the exact new binaries passed: extraction **2.87 s**,
+Pulse pipeline **218.07 s**, runtime/harness **7.99 s**. No guard was weakened.
+See [ARENA_PROFILE.md](ARENA_PROFILE.md) for phase timings, visualization,
+retained failures and build/F*/system analysis. Earlier receipts remain
+evidence of their own revisions; standalone OCaml bridge tests were not run.
 ## Int-power unit producer milestone: 2026-12-15
 
 The generated arithmetic producer now implements all three Int-unit schemas
@@ -1191,6 +1327,7 @@ This producer-only history frame preserves all 135 earlier frames.
     - [Seq-15: bounded ground predicates and compact equality](#seq-15-bounded-ground-predicates-and-compact-equality)
     - [Seq-16: conditional length and typed element access](#seq-16-conditional-length-and-typed-element-access)
     - [Seq-17: lexicographic order and character projection](#seq-17-lexicographic-order-and-character-projection)
+    - [Seq-18: clipped lengths, nested windows and emptiness](#seq-18-clipped-lengths-nested-windows-and-emptiness)
     - [F* compilation checkpoint](#f-compilation-checkpoint)
     - [Certification stages](#certification-stages)
     - [Sequence construction, length, and power](#sequence-construction-length-and-power)
@@ -1262,6 +1399,7 @@ This producer-only history frame preserves all 135 earlier frames.
   - [Pre-Seq-16 arena integration](#pre-seq-16-arena-integration)
   - [Post-Seq-16 arena integration](#post-seq-16-arena-integration)
   - [Pre-Seq-17 arena integration](#pre-seq-17-arena-integration)
+  - [Post-Seq-17 arena integration](#post-seq-17-arena-integration)
 
 ## Proof progress
 
@@ -1653,6 +1791,7 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | arithmetic-int-power-conditional-choices | 143 | 6 | 0 | 78 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arithmetic-int-power-unit-producer | 143 | 0 | 0 | 78 | 1 | 26 (+1/-0) | 0 (+0/-0) |
 | arithmetic-int-power-unit-lf-publication | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration b10184884 | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** LF publication of the verified Int-unit producer: canonical 84-source gate 216.26s; all 107 hashes match staged bytes. Two newline-only Swine dependencies canonicalized; generated C/headers unchanged. Exact rebuilt native binary passes three suites and 134 public fixtures. Initial producer frame retained, no further coverage gain; dated 706/143 Pulse replay retained.
 
@@ -2267,35 +2406,35 @@ For Certified ticks, retain these additional producer/checker restrictions:
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
-| Unary ADD or MUL application reduces to its sole operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | SUCCESS | 89.313 | SUCCESS | 924.318 | N/A | — |
+| Unary ADD or MUL application reduces to its sole operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | SUCCESS | 89.313 | SUCCESS | 924.318 | N/A | — |
 | Unary SUB application reduces to its sole operand | ✓ | ✓ | — | — | UNAVAILABLE | N/A | — | N/A | — | N/A | — |
 | Binary `x+0=0+x=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | SUCCESS | 87.267 | SUCCESS | 887.148 | N/A | — |
-| Binary `x−0=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | SUCCESS | 87.198 | SUCCESS | 107.683 | N/A | — |
-| Binary `x×1=1×x=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | SUCCESS | 88.163 | SUCCESS | 122.070 | N/A | — |
-| Binary `x×0=0×x=0` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | SUCCESS | 91.227 | SUCCESS | 92.197 | N/A | — |
-| Binary `x−x=0` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | SUCCESS | 85.717 | SUCCESS | 93.994 | N/A | — |
-| `−(−x)=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | SUCCESS | 88.393 | SUCCESS | 86.770 | N/A | — |
-| Binary subtraction becomes addition of a negation | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | SUCCESS | 91.321 | SUCCESS | 93.228 | N/A | — |
+| Binary `x−0=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | SUCCESS | 87.198 | SUCCESS | 107.683 | N/A | — |
+| Binary `x×1=1×x=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | SUCCESS | 88.163 | SUCCESS | 122.070 | N/A | — |
+| Binary `x×0=0×x=0` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | SUCCESS | 91.227 | SUCCESS | 92.197 | N/A | — |
+| Binary `x−x=0` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | SUCCESS | 85.717 | SUCCESS | 93.994 | N/A | — |
+| `−(−x)=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | SUCCESS | 88.393 | SUCCESS | 86.770 | N/A | — |
+| Binary subtraction becomes addition of a negation | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | SUCCESS | 91.321 | SUCCESS | 93.228 | N/A | — |
 | SUB with more than two operands becomes the first operand plus negated remaining operands | ✓ | ✓ | — | — | UNAVAILABLE | N/A | — | N/A | — | N/A | — |
-| Negation distributes over ADD with at least two operands | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | SUCCESS | 89.431 | SUCCESS | 93.785 | N/A | — |
-| General numeral ADD, MUL, SUB and NEG evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.014 | SUCCESS | 94.196 | SUCCESS | 106.128 | N/A | — |
-| Negation lowers to multiplication by `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.009 | SUCCESS | 96.136 | SUCCESS | 115.461 | N/A | — |
-| A normalized coefficient `ALL`, with `w>1`, renders as unary NEG | — | ✓ | partial | ✓ | ACCEPT 0; 0.009 | SUCCESS | 87.731 | SUCCESS | 98.880 | N/A | — |
-| ADD/MUL flattening at the first child, both arities at least two; legacy requires `flat` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | SUCCESS | 84.959 | SUCCESS | 93.137 | N/A | — |
-| ADD/MUL flattening at other operand positions; legacy requires `flat` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.010 | SUCCESS | 87.158 | SUCCESS | 97.726 | N/A | — |
-| Additive numeral accumulation and modular wraparound, including separated/nested constants | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.009 | SUCCESS | 86.008 | SUCCESS | 94.351 | N/A | — |
-| Multiplicative numeral accumulation modulo `2^w` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | FAILURE | 87.684 | SUCCESS | 98.168 | N/A | — |
+| Negation distributes over ADD with at least two operands | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.015 | SUCCESS | 89.431 | SUCCESS | 93.785 | N/A | — |
+| General numeral ADD, MUL, SUB and NEG evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | SUCCESS | 94.196 | SUCCESS | 106.128 | N/A | — |
+| Negation lowers to multiplication by `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | SUCCESS | 96.136 | SUCCESS | 115.461 | N/A | — |
+| A normalized coefficient `ALL`, with `w>1`, renders as unary NEG | — | ✓ | partial | ✓ | ACCEPT 0; 0.010 | SUCCESS | 87.731 | SUCCESS | 98.880 | N/A | — |
+| ADD/MUL flattening at the first child, both arities at least two; legacy requires `flat` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | SUCCESS | 84.959 | SUCCESS | 93.137 | N/A | — |
+| ADD/MUL flattening at other operand positions; legacy requires `flat` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | SUCCESS | 87.158 | SUCCESS | 97.726 | N/A | — |
+| Additive numeral accumulation and modular wraparound, including separated/nested constants | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.010 | SUCCESS | 86.008 | SUCCESS | 94.351 | N/A | — |
+| Multiplicative numeral accumulation modulo `2^w` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.012 | FAILURE | 87.684 | SUCCESS | 98.168 | N/A | — |
 | `c×(d×x)` combines the coefficients, including with legacy `flat=false` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.015 | SUCCESS | 88.782 | SUCCESS | 92.559 | N/A | — |
-| Equal monomials combine by adding coefficients modulo `2^w`; zero coefficients disappear | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.013 | FAILURE | 84.032 | SUCCESS | 878.279 | N/A | — |
-| Additive operands are reordered when `bv_sort_ac=true` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.008 | SUCCESS | 83.233 | SUCCESS | 868.827 | N/A | — |
-| Multiplicative factors are canonically reordered | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | SUCCESS | 84.167 | SUCCESS | 1685.270 | N/A | — |
-| A numeral coefficient distributes over one ADD operand | ✓ | — | — | ✓ | ACCEPT 0; 0.026 | SUCCESS | 85.087 | SUCCESS | 99.266 | N/A | — |
-| Products distribute over ADD operands with `som=true`, `flat=true`, subject to `som_blowup` | ✓ | — | — | ✓ | ACCEPT 0; 0.090 | TIMEOUT | — | TIMEOUT | 10021.194 | N/A | — |
-| Common multiplicative factors are hoisted from summands with `hoist_mul=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.079 | SUCCESS | 86.430 | TIMEOUT | 10018.800 | N/A | — |
-| Common uniquely occurring summands are hoisted out of ITE leaves with `hoist_ite=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.066 | FAILURE | 89.248 | SUCCESS | 251.603 | N/A | — |
-| ADD becomes OR when every bit position has at most one potentially nonzero operand, using numeral/concat zero-bit recognition | ✓ | — | — | ✓ | ACCEPT 0; 0.126 | FAILURE | 81.603 | SUCCESS | 1295.286 | N/A | — |
-| A SHL factor is hoisted: `shl(x,s)×ys = shl(x×ys,s)` | ✓ | — | — | ✓ | ACCEPT 0; 0.040 | UNSUPPORTED | — | SUCCESS | 5096.143 | N/A | — |
-| Multiplication by `2^k`, `0<k<w`, becomes low extraction plus zero suffix with `mul2concat=true` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.022 | FAILURE | 92.853 | SUCCESS | 157.266 | N/A | — |
+| Equal monomials combine by adding coefficients modulo `2^w`; zero coefficients disappear | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.014 | FAILURE | 84.032 | SUCCESS | 878.279 | N/A | — |
+| Additive operands are reordered when `bv_sort_ac=true` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.009 | SUCCESS | 83.233 | SUCCESS | 868.827 | N/A | — |
+| Multiplicative factors are canonically reordered | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.012 | SUCCESS | 84.167 | SUCCESS | 1685.270 | N/A | — |
+| A numeral coefficient distributes over one ADD operand | ✓ | — | — | ✓ | ACCEPT 0; 0.019 | SUCCESS | 85.087 | SUCCESS | 99.266 | N/A | — |
+| Products distribute over ADD operands with `som=true`, `flat=true`, subject to `som_blowup` | ✓ | — | — | ✓ | ACCEPT 0; 0.089 | TIMEOUT | — | TIMEOUT | 10021.194 | N/A | — |
+| Common multiplicative factors are hoisted from summands with `hoist_mul=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.080 | SUCCESS | 86.430 | TIMEOUT | 10018.800 | N/A | — |
+| Common uniquely occurring summands are hoisted out of ITE leaves with `hoist_ite=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.067 | FAILURE | 89.248 | SUCCESS | 251.603 | N/A | — |
+| ADD becomes OR when every bit position has at most one potentially nonzero operand, using numeral/concat zero-bit recognition | ✓ | — | — | ✓ | ACCEPT 0; 0.117 | FAILURE | 81.603 | SUCCESS | 1295.286 | N/A | — |
+| A SHL factor is hoisted: `shl(x,s)×ys = shl(x×ys,s)` | ✓ | — | — | ✓ | ACCEPT 0; 0.042 | UNSUPPORTED | — | SUCCESS | 5096.143 | N/A | — |
+| Multiplication by `2^k`, `0<k<w`, becomes low extraction plus zero suffix with `mul2concat=true` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.023 | FAILURE | 92.853 | SUCCESS | 157.266 | N/A | — |
 | Binary multiplication by `2^k`, `0<k<w`, becomes extraction plus zero suffix through arena lookahead, independently of `mul2concat` | — | ✓ | — | ✓ | ACCEPT 0; 0.034 | FAILURE | 85.596 | SUCCESS | 228.210 | N/A | — |
 
 </div>
@@ -2428,13 +2567,13 @@ not relabeled as evidence for the corrected rule.
 | Arena XNOR with more than two operands becomes NOT of n-ary XOR | — | ✓ | — | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
 | Unary XNOR becomes bitwise complement; arity exactly one | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.024 | SUCCESS | 80.155 | SUCCESS | 163.027 | N/A | — |
 | NOT distributes over concat with at least two children and `bv_not_simpl=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | FAILURE | 88.429 | SUCCESS | 195.965 | N/A | — |
-| NOT distributes over concat even with `bv_not_simpl=false` | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | FAILURE | 79.021 | SUCCESS | 169.666 | N/A | — |
+| NOT distributes over concat even with `bv_not_simpl=false` | ✓ | — | — | ✓ | ACCEPT 0; 0.009 | FAILURE | 79.021 | SUCCESS | 169.666 | N/A | — |
 | NOT distributes over ITE when at least one branch is a BV numeral | ✓ | — | — | ✓ | ACCEPT 0; 0.041 | FAILURE | 86.502 | SUCCESS | 160.562 | N/A | — |
-| `~(ALL×x)=x−1` with `bv_not_simpl=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.012 | FAILURE | 86.055 | SUCCESS | 102.272 | N/A | — |
-| `~(x+y)=~x+~y+1` with `bv_not_simpl=true`, binary ADD, and each operand a numeral or NOT | ✓ | — | — | ✓ | ACCEPT 0; 0.032 | FAILURE | 91.218 | SUCCESS | 103.163 | N/A | — |
+| `~(ALL×x)=x−1` with `bv_not_simpl=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.013 | FAILURE | 86.055 | SUCCESS | 102.272 | N/A | — |
+| `~(x+y)=~x+~y+1` with `bv_not_simpl=true`, binary ADD, and each operand a numeral or NOT | ✓ | — | — | ✓ | ACCEPT 0; 0.033 | FAILURE | 91.218 | SUCCESS | 103.163 | N/A | — |
 | AND/OR of equally zero-prefixed binary concats factors the zero extension; at least two operands and equal inner widths, without arena lookahead | ✓ | — | — | ✓ | ACCEPT 0; 0.060 | FAILURE | 84.384 | SUCCESS | 224.885 | N/A | — |
-| Same zero-prefix factoring through accepted concat-distribution lookahead | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.112 | FAILURE | 86.147 | SUCCESS | 724.633 | N/A | — |
-| Binary OR of concats with disjoint potentially nonzero bits becomes a concat of surviving slices, without arena lookahead | ✓ | — | — | ✓ | ACCEPT 0; 0.066 | FAILURE | 84.787 | SUCCESS | 1151.668 | N/A | — |
+| Same zero-prefix factoring through accepted concat-distribution lookahead | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.115 | FAILURE | 86.147 | SUCCESS | 724.633 | N/A | — |
+| Binary OR of concats with disjoint potentially nonzero bits becomes a concat of surviving slices, without arena lookahead | ✓ | — | — | ✓ | ACCEPT 0; 0.065 | FAILURE | 84.787 | SUCCESS | 1151.668 | N/A | — |
 | Same disjoint-support concat reduction through accepted concat-distribution lookahead | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.128 | FAILURE | 86.077 | SUCCESS | 697.612 | N/A | — |
 | OR with a nonzero literal mask and one surviving symbolic operand becomes literal-one runs and operand slices | ✓ | — | — | ✓ | ACCEPT 0; 0.030 | UNSUPPORTED | — | SUCCESS | 158.241 | N/A | — |
 | XOR with exactly one nonnumeral operand and a nonzero aggregate mask becomes slices of that operand or its complement | ✓ | — | — | ✓ | ACCEPT 0; 0.052 | FAILURE | 81.370 | SUCCESS | 228.305 | N/A | — |
@@ -2465,8 +2604,8 @@ Certified: producer `bitwise`; plans 1/3/5/100/146/147. Independent proofs: Comm
 | First-child concat flattening, both arities at least two; legacy requires `flat=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.031 | SUCCESS | 86.000 | SUCCESS | 156.061 | N/A | — |
 | Other-position concat flattening; legacy requires `flat=true` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.009 | SUCCESS | 84.309 | SUCCESS | 158.383 | N/A | — |
 | Concat of identical ITE operands moves the ITE outside | ✓ | — | — | ✓ | ACCEPT 0; 0.045 | FAILURE | 86.969 | SUCCESS | 157.664 | N/A | — |
-| Extract distributes over ITE when either branch has reference count one, or at least one branch is not an ITE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.026 | FAILURE | 86.220 | SUCCESS | 157.315 | N/A | — |
-| Extract distributes over ITE outside that legacy sharing guard | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.100 | FAILURE | 87.910 | SUCCESS | 296.943 | N/A | — |
+| Extract distributes over ITE when either branch has reference count one, or at least one branch is not an ITE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.027 | FAILURE | 86.220 | SUCCESS | 157.315 | N/A | — |
+| Extract distributes over ITE outside that legacy sharing guard | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.102 | FAILURE | 87.910 | SUCCESS | 296.943 | N/A | — |
 | Extract distributes over NOT/AND/OR/XOR with `bv_extract_prop=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | FAILURE | 81.640 | SUCCESS | 157.642 | N/A | — |
 | Extract distributes over NOT/OR/XOR with `bv_extract_prop=false` | ✓ | — | — | ✓ | ACCEPT 0; 0.009 | FAILURE | 83.027 | SUCCESS | 911.791 | N/A | — |
 | Low extraction distributes over ADD/MUL with at least two operands and `bv_extract_prop=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | FAILURE | 81.123 | SUCCESS | 939.261 | N/A | — |
@@ -2480,7 +2619,7 @@ Certified: producer `bitwise`; plans 1/3/5/100/146/147. Independent proofs: Comm
 | Low extraction of constant ASHR becomes an offset slice when `high < w−amount` | ✓ | — | — | ✓ | ACCEPT 0; 0.017 | FAILURE | 85.273 | SUCCESS | 163.843 | N/A | — |
 | `zext_0(x)=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 83.714 | SUCCESS | 168.475 | N/A | — |
 | `sext_0(x)=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 82.324 | SUCCESS | 167.623 | N/A | — |
-| Same-kind extension nodes fuse, retaining an extension node; parameter sum and result width fit `M` for Certified | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | FAILURE | 84.752 | SUCCESS | 163.667 | N/A | — |
+| Same-kind extension nodes fuse, retaining an extension node; parameter sum and result width fit `M` for Certified | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | FAILURE | 84.752 | SUCCESS | 163.667 | N/A | — |
 | `sext_a(zext_b(x))=zext_(a+b)(x)` for `b>0`, retaining an extension node | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | FAILURE | 88.123 | SUCCESS | 166.947 | N/A | — |
 | Positive zero extension expands to a zero prefix and the operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | FAILURE | 89.192 | SUCCESS | 159.978 | N/A | — |
 | Positive sign extension expands to repeated sign-bit fill and the operand with `elim_sign_ext=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.062 | FAILURE | 90.197 | SUCCESS | 224.295 | N/A | — |
@@ -2534,10 +2673,10 @@ or generated-producer coverage. Signed comparisons are not handled by this path.
 | Signed `x<MIN` or `MAX<x` gives false | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | FAILURE | 86.997 | SUCCESS | 157.537 | N/A | — |
 | Unsigned endpoint comparison `x<=MIN` or `MAX<=x` becomes equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | FAILURE | 94.539 | SUCCESS | 161.157 | N/A | — |
 | Signed endpoint comparison `x<=MIN` or `MAX<=x` becomes equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | FAILURE | 81.688 | SUCCESS | 174.642 | N/A | — |
-| Unsigned strict comparison normalizes to negated reversed ULE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | FAILURE | 84.374 | SUCCESS | 161.873 | N/A | — |
-| Signed strict comparison normalizes to negated reversed SLE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.027 | FAILURE | 80.567 | SUCCESS | 156.965 | N/A | — |
+| Unsigned strict comparison normalizes to negated reversed ULE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | FAILURE | 84.374 | SUCCESS | 161.873 | N/A | — |
+| Signed strict comparison normalizes to negated reversed SLE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | FAILURE | 80.567 | SUCCESS | 156.965 | N/A | — |
 | UGE normalizes to reversed ULE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | FAILURE | 83.207 | SUCCESS | 160.521 | N/A | — |
-| SGE normalizes to reversed SLE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 81.826 | SUCCESS | 157.460 | N/A | — |
+| SGE normalizes to reversed SLE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | FAILURE | 81.826 | SUCCESS | 157.460 | N/A | — |
 | General numeral signed/unsigned comparison evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.010 | SUCCESS | 83.681 | SUCCESS | 164.233 | N/A | — |
 | SLE of equally zero-prefixed binary concats becomes ULE of equal-width suffixes | ✓ | — | — | ✓ | ACCEPT 0; 0.015 | FAILURE | 87.687 | SUCCESS | 160.994 | N/A | — |
 | Signed `(x−srem_i(x,c1))<=c2` becomes `x<=c1+c2−1`, in the recognized ADD/MUL form, with signed `c1>0`, `c2>0`, `c2 mod c1=0`, and `c1+c2−1<2^(w−1)` | ✓ | — | — | ✓ | ACCEPT 0; 0.061 | N/A | — | N/A | — | N/A | — |
@@ -2568,16 +2707,16 @@ Certified: `comparisons`, plans 4/6/112/113; independent Extra `extra_comparison
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
 | Reflexive BV equality gives true | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.015 | FAILURE | 86.457 | SUCCESS | 89.469 | N/A | — |
 | Equality of BV numerals evaluates | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | SUCCESS | 81.758 | SUCCESS | 88.170 | N/A | — |
-| Equality of two negated operands cancels negation; legacy uses normalized polynomial form | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | FAILURE | 86.352 | SUCCESS | 158.730 | N/A | — |
-| Width-one equality to zero/one becomes bit0 or its negation for arbitrary operands; `bit2bool=true` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.026 | FAILURE | 86.129 | SUCCESS | 239.065 | N/A | — |
-| Width-one equality to a numeral pushes through ITE; `bit2bool=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.072 | FAILURE | 87.699 | SUCCESS | 1217.440 | N/A | — |
-| Width-one `~x=c` flips the compared bit; `bit2bool=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.041 | FAILURE | 88.922 | SUCCESS | 311.435 | N/A | — |
-| Width-one OR/XOR equality to zero/one becomes Boolean OR/XOR, optionally negated; `bit2bool=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.063 | FAILURE | 91.084 | SUCCESS | 401.491 | N/A | — |
+| Equality of two negated operands cancels negation; legacy uses normalized polynomial form | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | FAILURE | 86.352 | SUCCESS | 158.730 | N/A | — |
+| Width-one equality to zero/one becomes bit0 or its negation for arbitrary operands; `bit2bool=true` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.028 | FAILURE | 86.129 | SUCCESS | 239.065 | N/A | — |
+| Width-one equality to a numeral pushes through ITE; `bit2bool=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.076 | FAILURE | 87.699 | SUCCESS | 1217.440 | N/A | — |
+| Width-one `~x=c` flips the compared bit; `bit2bool=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.046 | FAILURE | 88.922 | SUCCESS | 311.435 | N/A | — |
+| Width-one OR/XOR equality to zero/one becomes Boolean OR/XOR, optionally negated; `bit2bool=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.067 | FAILURE | 91.084 | SUCCESS | 401.491 | N/A | — |
 | Concat equality splits against a non-variable opposite operand; `split_concat_eq=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.044 | SUCCESS | 88.072 | SUCCESS | 172.408 | N/A | — |
-| Concat equality splits against a bare de Bruijn variable; `split_concat_eq=true` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
-| Concat equality automatically splits against concat, numeral or BOR with `split_concat_eq=false` | ✓ | — | — | ✓ | ACCEPT 0; 0.044 | FAILURE | 93.210 | SUCCESS | 169.237 | N/A | — |
-| Numeral equality with concat removes matching numeral children, rejects mismatches, and repacks remaining symbolic children | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.054 | FAILURE | 85.817 | SUCCESS | 178.845 | N/A | — |
-| Invertible numeral coefficient cancellation: `c×x=d` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | FAILURE | 86.555 | SUCCESS | 187.201 | N/A | — |
+| Concat equality splits against a bare de Bruijn variable; `split_concat_eq=true` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| Concat equality automatically splits against concat, numeral or BOR with `split_concat_eq=false` | ✓ | — | — | ✓ | ACCEPT 0; 0.043 | FAILURE | 93.210 | SUCCESS | 169.237 | N/A | — |
+| Numeral equality with concat removes matching numeral children, rejects mismatches, and repacks remaining symbolic children | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.055 | FAILURE | 85.817 | SUCCESS | 178.845 | N/A | — |
+| Invertible numeral coefficient cancellation: `c×x=d` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.019 | FAILURE | 86.555 | SUCCESS | 187.201 | N/A | — |
 | Invertible numeral coefficient cancellation: `c×x=d×y` | ✓ | — | — | ✓ | ACCEPT 0; 0.023 | FAILURE | 98.935 | SUCCESS | 181.138 | N/A | — |
 | Invertible `c` is removed from `c×x=sum` when every summand is a numeral or recognized numeral-coefficient product | ✓ | — | — | ✓ | ACCEPT 0; 0.088 | FAILURE | 121.793 | SUCCESS | 219.300 | N/A | — |
 | Numeral-versus-sum equality is scaled by an invertible summand coefficient when every summand has the recognized numeral/coefficient form | ✓ | — | — | ✓ | ACCEPT 0; 0.149 | FAILURE | 139.436 | SUCCESS | 1041.847 | N/A | — |
@@ -2605,22 +2744,22 @@ Certified: `comparisons`, plans 4/113/127/128; independent Extra `extra_equality
 | SHL/LSHR/ASHR of zero by a symbolic amount returns zero | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | FAILURE | 99.262 | SUCCESS | 246.611 | N/A | — |
 | SHL by recognized constant `0<k<w` becomes low slice plus zero suffix | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.028 | FAILURE | 93.325 | SUCCESS | 172.216 | N/A | — |
 | LSHR by recognized constant `0<k<w` becomes zero prefix plus upper slice | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.027 | FAILURE | 92.984 | SUCCESS | 175.806 | N/A | — |
-| ASHR by recognized constant `0<k<w` becomes repeated sign-bit prefix plus upper slice | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.103 | FAILURE | 89.695 | SUCCESS | 247.323 | N/A | — |
+| ASHR by recognized constant `0<k<w` becomes repeated sign-bit prefix plus upper slice | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.080 | FAILURE | 89.695 | SUCCESS | 247.323 | N/A | — |
 | SHL/LSHR by recognized unsigned-32-bit `k>=w` becomes zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | FAILURE | 89.526 | SUCCESS | 195.126 | N/A | — |
 | ASHR by recognized unsigned-32-bit `k>=w` becomes sign-controlled `ALL` or zero | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.051 | FAILURE | 86.025 | SUCCESS | 175.074 | N/A | — |
-| SHL/LSHR by numeral `k>4294967295` and `k>=w` becomes zero | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.060 | FAILURE | 86.474 | SUCCESS | 172.790 | N/A | — |
-| ASHR by numeral `k>4294967295` and `k>=w` becomes sign fill | — | ✓ | — | ✓ | ACCEPT 0; 0.243 | FAILURE | 91.452 | SUCCESS | 172.514 | N/A | — |
+| SHL/LSHR by numeral `k>4294967295` and `k>=w` becomes zero | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.057 | FAILURE | 86.474 | SUCCESS | 172.790 | N/A | — |
+| ASHR by numeral `k>4294967295` and `k>=w` becomes sign fill | — | ✓ | — | ✓ | ACCEPT 0; 0.233 | FAILURE | 91.452 | SUCCESS | 172.514 | N/A | — |
 | General numeral SHL/LSHR/ASHR evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.090 | FAILURE | 88.628 | SUCCESS | 452.741 | N/A | — |
-| `lshr(x,x)=0` | ✓ | — | — | ✓ | ACCEPT 0; 0.016 | UNSUPPORTED | — | SUCCESS | 165.588 | N/A | — |
-| Nested SHL combines symbolic amounts and guards against modular addition overflow | ✓ | — | — | ✓ | ACCEPT 0; 0.043 | UNSUPPORTED | — | SUCCESS | 242.619 | N/A | — |
-| Nested constant ASHR combines amounts and saturates the sum at `w` | ✓ | — | — | ✓ | ACCEPT 0; 0.047 | FAILURE | 93.958 | SUCCESS | 166.830 | N/A | — |
-| Constant ASHR of an operand with recognized leading zero bits becomes logical shifting or zero | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.146 | FAILURE | 95.002 | SUCCESS | 489.494 | N/A | — |
+| `lshr(x,x)=0` | ✓ | — | — | ✓ | ACCEPT 0; 0.017 | UNSUPPORTED | — | SUCCESS | 165.588 | N/A | — |
+| Nested SHL combines symbolic amounts and guards against modular addition overflow | ✓ | — | — | ✓ | ACCEPT 0; 0.075 | UNSUPPORTED | — | SUCCESS | 242.619 | N/A | — |
+| Nested constant ASHR combines amounts and saturates the sum at `w` | ✓ | — | — | ✓ | ACCEPT 0; 0.035 | FAILURE | 93.958 | SUCCESS | 166.830 | N/A | — |
+| Constant ASHR of an operand with recognized leading zero bits becomes logical shifting or zero | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.137 | FAILURE | 95.002 | SUCCESS | 489.494 | N/A | — |
 | Parameterized rotate-left/right with amount divisible by width returns the operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | SUCCESS | 77.548 | SUCCESS | 91.814 | N/A | — |
-| Other parameterized rotate-left/right reduces the amount modulo width and concatenates two slices | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.025 | SUCCESS | 78.175 | SUCCESS | 91.229 | N/A | — |
+| Other parameterized rotate-left/right reduces the amount modulo width and concatenates two slices | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.022 | SUCCESS | 78.175 | SUCCESS | 91.229 | N/A | — |
 | Extended rotate with recognized unsigned-32-bit numeral amount divisible by width returns the operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
-| Other extended rotate with recognized unsigned-32-bit numeral amount reduces modulo width and concatenates two slices | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
-| Extended rotate with a numeral amount above unsigned-32-bit range still reduces modulo width | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.085 | N/A | — | N/A | — | N/A | — |
-| Numeral parameterized or constant-amount extended rotation evaluates, reducing the amount modulo width | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.061 | SUCCESS | 84.919 | SUCCESS | 295.007 | N/A | — |
+| Other extended rotate with recognized unsigned-32-bit numeral amount reduces modulo width and concatenates two slices | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
+| Extended rotate with a numeral amount above unsigned-32-bit range still reduces modulo width | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.083 | N/A | — | N/A | — | N/A | — |
+| Numeral parameterized or constant-amount extended rotation evaluates, reducing the amount modulo width | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.053 | SUCCESS | 84.919 | SUCCESS | 295.007 | N/A | — |
 | Opposite extended rotations with the same symbolic amount cancel, for any width | ✓ | — | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
 | Nested same-direction extended rotations add symbolic amounts when width is a power of two | ✓ | — | — | ✓ | ACCEPT 0; 0.040 | N/A | — | N/A | — | N/A | — |
 | Nested opposite-direction extended rotations subtract symbolic amounts when width is a power of two | ✓ | — | — | ✓ | ACCEPT 0; 0.059 | N/A | — | N/A | — | N/A | — |
@@ -2640,18 +2779,18 @@ The historical catalog below excludes in-range nonzero ASHR; the current produce
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
 | BIT0/BIT1 constructors become width-one numerals | ✓ | — | — | ✓ | ACCEPT 0; 0.003 | SUCCESS | 74.608 | SUCCESS | 101.140 | N/A | — |
-| Numeral `bit_i` evaluates, with a valid index | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.008 | SUCCESS | 81.632 | SUCCESS | 154.162 | N/A | — |
-| `bit_i(mkbv(bs))=bs[i]`, LSB-first | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.107 | FAILURE | 85.602 | SUCCESS | 364.068 | N/A | — |
-| `bit_i(extract(h,l,x))=bit_(i+l)(x)` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | FAILURE | 90.997 | SUCCESS | 167.250 | N/A | — |
-| `bit_i(~x)=not(bit_i(x))` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 87.205 | SUCCESS | 192.060 | N/A | — |
-| Bit selection from concat chooses the containing child and adjusts the index | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 93.043 | SUCCESS | 165.866 | N/A | — |
+| Numeral `bit_i` evaluates, with a valid index | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.009 | SUCCESS | 81.632 | SUCCESS | 154.162 | N/A | — |
+| `bit_i(mkbv(bs))=bs[i]`, LSB-first | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.114 | FAILURE | 85.602 | SUCCESS | 364.068 | N/A | — |
+| `bit_i(extract(h,l,x))=bit_(i+l)(x)` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 90.997 | SUCCESS | 167.250 | N/A | — |
+| `bit_i(~x)=not(bit_i(x))` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | FAILURE | 87.205 | SUCCESS | 192.060 | N/A | — |
+| Bit selection from concat chooses the containing child and adjusts the index | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | FAILURE | 93.043 | SUCCESS | 165.866 | N/A | — |
 | Bit selection distributes through ITE | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.021 | FAILURE | 94.688 | SUCCESS | 1012.651 | N/A | — |
-| Bit selection through AND/OR/XOR becomes the corresponding Boolean connective; n-ary XOR is left-folded | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | FAILURE | 87.212 | SUCCESS | 994.992 | N/A | — |
-| MKBV expands to MSB-first concat of Boolean-controlled one-bit numerals | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.046 | SUCCESS | 85.709 | SUCCESS | 100.916 | N/A | — |
-| MKBV of Boolean literals evaluates to a numeral; legacy requires `mkbv2num`, arena expands and normalizes | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.097 | FAILURE | 91.421 | SUCCESS | 467.202 | N/A | — |
+| Bit selection through AND/OR/XOR becomes the corresponding Boolean connective; n-ary XOR is left-folded | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | FAILURE | 87.212 | SUCCESS | 994.992 | N/A | — |
+| MKBV expands to MSB-first concat of Boolean-controlled one-bit numerals | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.041 | SUCCESS | 85.709 | SUCCESS | 100.916 | N/A | — |
+| MKBV of Boolean literals evaluates to a numeral; legacy requires `mkbv2num`, arena expands and normalizes | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.102 | FAILURE | 91.421 | SUCCESS | 467.202 | N/A | — |
 | General BCOMP becomes `ite(x=y,1,0)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | SUCCESS | 86.800 | SUCCESS | 100.862 | N/A | — |
-| BCOMP reflexivity or numeral operands evaluate to a width-one numeral | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.057 | FAILURE | 88.813 | SUCCESS | 219.241 | N/A | — |
-| General REDOR becomes `ite(x!=0,1,0)` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.037 | SUCCESS | 83.611 | SUCCESS | 153.186 | N/A | — |
+| BCOMP reflexivity or numeral operands evaluate to a width-one numeral | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.041 | FAILURE | 88.813 | SUCCESS | 219.241 | N/A | — |
+| General REDOR becomes `ite(x!=0,1,0)` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.036 | SUCCESS | 83.611 | SUCCESS | 153.186 | N/A | — |
 | General REDAND becomes `ite(x=ALL,1,0)` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | SUCCESS | 76.066 | SUCCESS | 86.547 | N/A | — |
 | Numeral REDOR/REDAND evaluate to width-one numerals | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.036 | SUCCESS | 81.935 | SUCCESS | 221.082 | N/A | — |
 | Boolean CARRY expands to the disjunction of its three pairwise conjunctions | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | SUCCESS | 76.191 | SUCCESS | 95.391 | FAILURE | — |
@@ -2680,8 +2819,8 @@ bitwise-constructor fixture evidence, not the generated-producer trust boundary.
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
 | General numeral INT2BV evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | N/A | — |
 | `int2bv_n(ubv2int_w(x))`, `n=w`, returns `x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
-| Unsigned round trip with `n<w` returns low `n` bits | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
-| Unsigned round trip with `n>w` zero-extends | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.040 | N/A | — | N/A | — | N/A | — |
+| Unsigned round trip with `n<w` returns low `n` bits | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | N/A | — | N/A | — | N/A | — |
+| Unsigned round trip with `n>w` zero-extends | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
 | Signed round trip with `n<=w` returns low `n` bits, or identity at equal width | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
 | Signed round trip with `n>w` sign-extends | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
 | INT2BV distributes over nonempty integer ADD/MUL | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — | N/A | — |
@@ -2713,21 +2852,21 @@ These rows cover regular and internal total forms where stated. Regular forms us
 | Unsigned remainder by one returns zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | FAILURE | 83.913 | SUCCESS | 161.382 | N/A | — |
 | Signed quotient by positive one returns the dividend, `w>1` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | FAILURE | 87.811 | SUCCESS | 897.971 | N/A | — |
 | Signed remainder/modulo by positive one returns zero, `w>1` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 86.070 | SUCCESS | 916.767 | N/A | — |
-| Signed quotient by `ALL` becomes negation, `w>1` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 84.422 | SUCCESS | 166.774 | N/A | — |
+| Signed quotient by `ALL` becomes negation, `w>1` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | FAILURE | 84.422 | SUCCESS | 166.774 | N/A | — |
 | Signed quotient by `ALL` at width one uses the minus-one schema; generated result is NEG | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.016 | FAILURE | 84.342 | SUCCESS | 152.648 | N/A | — |
 | Signed remainder by `ALL` becomes zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 84.064 | SUCCESS | 170.857 | N/A | — |
 | Signed modulo by `ALL` becomes zero | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 84.054 | SUCCESS | 160.426 | N/A | — |
 | Unsigned quotient by `2^k`, `0<k<w`, becomes logical right shift or its concat decomposition | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.024 | FAILURE | 85.510 | SUCCESS | 160.449 | N/A | — |
-| Unsigned remainder by `2^k`, `0<k<w`, keeps the low bits using zero-prefix extraction or mask `2^k−1` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.038 | UNSUPPORTED | — | SUCCESS | 174.549 | N/A | — |
+| Unsigned remainder by `2^k`, `0<k<w`, keeps the low bits using zero-prefix extraction or mask `2^k−1` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.037 | UNSUPPORTED | — | SUCCESS | 174.549 | N/A | — |
 | Unsigned total quotient by zero gives `ALL` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | FAILURE | 90.378 | SUCCESS | 161.932 | N/A | — |
 | Signed total quotient by zero gives `ite(sign(x),1,ALL)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | FAILURE | 84.881 | SUCCESS | 165.742 | N/A | — |
 | Total remainder/modulo by zero returns the dividend | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | TIMEOUT | — | SUCCESS | 988.638 | N/A | — |
-| Regular zero-divisor operation with `hi_div0=false` becomes its unary div0 function | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.168 | N/A | — | N/A | — | N/A | — |
-| Regular operation with `hi_div0=true` lowers to its internal operation after special cases | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
+| Regular zero-divisor operation with `hi_div0=false` becomes its unary div0 function | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.182 | N/A | — | N/A | — | N/A | — |
+| Regular operation with `hi_div0=true` lowers to its internal operation after special cases | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
 | Regular operation with a known nonzero numeral divisor lowers to internal form after special cases; legacy SMOD can introduce a subsequently decidable guard | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
-| Regular operation with a potentially zero divisor and `hi_div0=false` becomes the div0/internal ITE | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.294 | N/A | — | N/A | — | N/A | — |
-| General nonzero-divisor numeral quotient/remainder/modulo evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.060 | N/A | — | N/A | — | N/A | — |
-| `srem(srem_i(x,d1),d2)` becomes `srem_i(x,d2)` for nonzero signed numeral divisors and `d1 mod d2=0` | ✓ | — | — | ✓ | ACCEPT 0; 0.054 | N/A | — | N/A | — | N/A | — |
+| Regular operation with a potentially zero divisor and `hi_div0=false` becomes the div0/internal ITE | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.288 | N/A | — | N/A | — | N/A | — |
+| General nonzero-divisor numeral quotient/remainder/modulo evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
+| `srem(srem_i(x,d1),d2)` becomes `srem_i(x,d2)` for nonzero signed numeral divisors and `d1 mod d2=0` | ✓ | — | — | ✓ | ACCEPT 0; 0.057 | N/A | — | N/A | — | N/A | — |
 | `urem(0,x)=0` under total semantics | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | UNSUPPORTED | — | SUCCESS | 279.756 | N/A | — |
 | `urem(0,x)` with configured div0 semantics becomes `ite(x=0,urem0(0),0)` | ✓ | ✓ | ✓ | — | PARTIAL 2; 0.452 | N/A | — | N/A | — | N/A | — |
 | `urem(x−1,x)=x−1` under total semantics, with recognized binary ADD of `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | TIMEOUT | — | SUCCESS | 1037.697 | N/A | — |
@@ -2794,7 +2933,7 @@ These additional BV-specific ITE/distinct laws supplement the Basic table; share
 | ITE of recognized matched sign extensions factors the sign extension when inner widths agree | ✓ | — | — | ✓ | ACCEPT 0; 0.038 | FAILURE | 91.069 | SUCCESS | 197.170 | N/A | — |
 | Width-one numeral branches selected by equality to a bit collapse to the compared term or its complement | ✓ | — | — | ✓ | ACCEPT 0; 0.021 | FAILURE | 103.079 | SUCCESS | 176.645 | N/A | — |
 | `ite(a=b,a,b)` and the exchanged-branch form collapse to the else branch with `bv_ite2id=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.007 | FAILURE | 252.807 | SUCCESS | 248.234 | N/A | — |
-| Equality-to-bit ITE with wider zero/one numeral branches becomes zero extension of that bit or its complement; `bv_ite2id=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.037 | FAILURE | 103.481 | SUCCESS | 182.641 | N/A | — |
+| Equality-to-bit ITE with wider zero/one numeral branches becomes zero extension of that bit or its complement; `bv_ite2id=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.036 | FAILURE | 103.481 | SUCCESS | 182.641 | N/A | — |
 | BV DISTINCT gives false when `w<32` and operand count exceeds `2^w` | ✓ | — | — | ✓ | ACCEPT 0; 0.021 | FAILURE | 104.222 | SUCCESS | 186.194 | N/A | — |
 
 </div>
@@ -3712,6 +3851,55 @@ and external-result columns. No arena-only Pages dispatch or arena4
 deployment is claimed. The known checker-scope priority-batch failure
 remains separate, not rerun or claimed passing.
 
+#### Seq-18: clipped lengths, nested windows and emptiness
+
+Complete source-matching replay ACCEPTs **ten new sequence rows**:
+r0597, r0623, r0626-r0627, r0630, r0632, r0804 and r0806-r0808.
+Sequence coverage increases **160 -> 170/418** against published Seq-17
+`75b15dce0`, validated integration `d750df253` and startup merge `9daa369c0`.
+Whole-matrix results are **722 ACCEPT / 419 PARTIAL / 4 unsupported**.
+No ACCEPT is lost and no pending count increases. The thirteen inherited
+non-sequence gains since Seq-17 are not owned sequence improvements.
+
+The twelve primitive boundary lemmas follow the signed-index, `drop`/`take`
+substring meanings in Lean `StrFuns.lean`. They prove prefix/suffix window
+composition, extraction and `at` emptiness, power emptiness and power equality
+from concrete lists and lengths, not assumed rewrite equations.
+`Z3.Seq.BoundaryDispatch` checks exact canonical declarations and reflects
+sequence, integer and Boolean results through typed projections. Comparisons,
+Boolean connectors and sequence/integer ITEs have primitive meanings.
+The actual native intermediate arithmetic shapes are retained; existing
+arithmetic and kernel checking discharge the other leaves. The 512-node and
+closed-term guards and all existing budgets and NBE/BV isolation are unchanged.
+The complete **55-source focused closure** and all ten original native proof
+trees pass, followed by the full **329-source production closure**, **47 fixture
+modules** and **2,047 compiled controls**. The new fixture has 28 positives and
+12 negatives over String and integer sequences, including malformed metadata,
+open terms, wrong bounds and a count beyond the producer's Int32 range.
+
+`Z3.Arena.Seq.ClippedLength` adds the guarded nonnegative Int32-count subset
+of `len(extract(s,0,n))`. Primitive list extraction and length prove the plan;
+the native adapter builds `if len(s)<=n then len(s) else n`, reusing the count
+node without changing the packet ABI. Valid IDs, sort identities, links,
+arities, parameters, zero offset and numeral bounds are checked. Larger or
+symbolic counts and nonzero offsets retain fallback. This is one producer
+schema, **89 -> 90**, and changes r0597 to partial, not full, certification.
+The fixture explicitly invokes the generated producer. Producer matrix coverage
+becomes **44 full / 26 partial** rows. Default-budget real regeneration and all
+seven native arena suites pass, including **510** sequence/regex applications
+and **250** fallback controls. Fresh extraction passes **1,141 native cases**,
+with four unsupported inputs. All **3,232 artifact/runtime tests** pass with
+four optional skips. Production/fixture verification takes **405.54/282.93
+seconds**, excluding earlier failed focused attempts; these are not controlled
+cold-build comparisons.
+
+The progress SVG/GIF/HTML distinguish ten checker gains from one partial
+producer schema and preserve all **130 frozen histories** and external-result
+columns. Publication is to arena4 only and must be followed immediately by
+the required arena merge. No arena-only Pages dispatch or arena4 deployment
+is claimed. The known checker-scope priority-batch failure remains separate,
+not rerun or claimed passing.
+
 #### F* compilation checkpoint
 
 The BV-only Pulse facade `Z3.Checker.BvRewrite` preserves the existing
@@ -3808,24 +3996,24 @@ Evidence: **L:431-930; A:10-101,284-305**.
 | `unit(concrete character)` becomes singleton string (`coalesce_chars`) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
 | Nonempty string literal becomes character-unit concatenation when coalescing is disabled | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.068 | N/A | — | N/A | — | N/A | — |
 | Unary sequence concat becomes argument | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | N/A | — | N/A | — | N/A | — |
-| Remove empty concat operands; all-empty concat becomes `ε` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.020 | N/A | — | N/A | — | N/A | — |
-| Flatten/reassociate sequence concatenations | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
-| Coalesce adjacent concrete string pieces when enabled | ✓ | ✓ | — | — | PARTIAL 1; 0.372 | N/A | — | N/A | — | N/A | — |
-| Length of literal, empty sequence, or unit becomes constant | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
-| Length of concat becomes sum of operand lengths | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.024 | N/A | — | N/A | — | N/A | — |
+| Remove empty concat operands; all-empty concat becomes `ε` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.019 | N/A | — | N/A | — | N/A | — |
+| Flatten/reassociate sequence concatenations | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
+| Coalesce adjacent concrete string pieces when enabled | ✓ | ✓ | — | — | PARTIAL 1; 0.392 | N/A | — | N/A | — | N/A | — |
+| Length of literal, empty sequence, or unit becomes constant | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — | N/A | — |
+| Length of concat becomes sum of operand lengths | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.023 | N/A | — | N/A | — | N/A | — |
 | Collect literal/empty/unit length contributions after concat distribution | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.103 | N/A | — | N/A | — | N/A | — |
-| Sequence ITE with equal exact branch lengths contributes that exact length | ✓ | — | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
-| Compute compact ground length through concats and numeral sequence powers | ✓ | — | partial | ✓ | ACCEPT 0; 0.030 | N/A | — | N/A | — | N/A | — |
-| `len(replace(s,p,q)) = len(s)` when `eq_length(p,q)` proves equal exact lengths | ✓ | — | — | — | PARTIAL 1; 0.249 | N/A | — | N/A | — | N/A | — |
-| `len(map(f,s)) = len(s)` | ✓ | — | — | — | PARTIAL 1; 0.202 | N/A | — | N/A | — | N/A | — |
-| `len(mapi(f,i,s)) = len(s)` | ✓ | — | — | — | PARTIAL 1; 0.213 | N/A | — | N/A | — | N/A | — |
-| `len(s^n) = n*len(s)`, numeral `n>=0` | ✓ | — | — | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | N/A | — |
-| `len(extract(s,0,n)) = ite(len(s)<=n,len(s),n)`, numeral `n>=0` | ✓ | — | — | — | PARTIAL 1; 0.343 | N/A | — | N/A | — | N/A | — |
-| `ε^n = ε` | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — | N/A | — |
-| `s^n = ε`, numeral `n<=0` | ✓ | — | — | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | N/A | — |
-| `s^1 = s` | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — | N/A | — |
-| `(s^k)^n = s^(k*n)` after trivial outer cases, when outer exponent is numeral or inner exponent is positive numeral | ✓ | — | — | ✓ | ACCEPT 0; 0.043 | N/A | — | N/A | — | N/A | — |
-| Expand literal sequence power for positive numeral exponent within `max_power_expansion` and representable output length | ✓ | — | — | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | N/A | — |
+| Sequence ITE with equal exact branch lengths contributes that exact length | ✓ | — | — | ✓ | ACCEPT 0; 0.024 | N/A | — | N/A | — | N/A | — |
+| Compute compact ground length through concats and numeral sequence powers | ✓ | — | partial | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
+| `len(replace(s,p,q)) = len(s)` when `eq_length(p,q)` proves equal exact lengths | ✓ | — | — | — | PARTIAL 1; 0.240 | N/A | — | N/A | — | N/A | — |
+| `len(map(f,s)) = len(s)` | ✓ | — | — | — | PARTIAL 1; 0.215 | N/A | — | N/A | — | N/A | — |
+| `len(mapi(f,i,s)) = len(s)` | ✓ | — | — | — | PARTIAL 1; 0.229 | N/A | — | N/A | — | N/A | — |
+| `len(s^n) = n*len(s)`, numeral `n>=0` | ✓ | — | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
+| `len(extract(s,0,n)) = ite(len(s)<=n,len(s),n)`, numeral `n>=0` | ✓ | — | partial | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
+| `ε^n = ε` | ✓ | — | — | ✓ | ACCEPT 0; 0.009 | N/A | — | N/A | — | N/A | — |
+| `s^n = ε`, numeral `n<=0` | ✓ | — | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
+| `s^1 = s` | ✓ | — | — | ✓ | ACCEPT 0; 0.009 | N/A | — | N/A | — | N/A | — |
+| `(s^k)^n = s^(k*n)` after trivial outer cases, when outer exponent is numeral or inner exponent is positive numeral | ✓ | — | — | ✓ | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
+| Expand literal sequence power for positive numeral exponent within `max_power_expansion` and representable output length | ✓ | — | — | ✓ | ACCEPT 0; 0.065 | N/A | — | N/A | — | N/A | — |
 | Expand other sequence power into repeated concat within `max_power_expansion` | ✓ | — | — | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | N/A | — |
 
 </div>
@@ -3843,30 +4031,30 @@ Evidence: **L:1132-1474; A:307-325**. Compact ground slicing has work/depth guar
 | Concrete-string extraction at nonnegative numeral offset and positive numeral length, clipped at string end | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.035 | N/A | — | N/A | — | N/A | — |
 | Extract from empty sequence becomes `ε` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — | N/A | — |
 | Negative numeral offset or nonpositive numeral length gives `ε` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
-| Length expression classified negative by `sign_is_determined` gives `ε` | ✓ | — | — | ✓ | ACCEPT 0; 0.118 | N/A | — | N/A | — | N/A | — |
+| Length expression classified negative by `sign_is_determined` gives `ε` | ✓ | — | — | ✓ | ACCEPT 0; 0.125 | N/A | — | N/A | — | N/A | — |
 | Numeral offset at or beyond concrete-string length gives `ε` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.023 | N/A | — | N/A | — | N/A | — |
-| Numeral offset at or beyond computed upper length bound gives `ε` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.093 | N/A | — | N/A | — | N/A | — |
-| Product offset contains `len(source)` and every other flattened factor is numeral at least one: result `ε` | ✓ | — | partial | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
+| Numeral offset at or beyond computed upper length bound gives `ε` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.092 | N/A | — | N/A | — | N/A | — |
+| Product offset contains `len(source)` and every other flattened factor is numeral at least one: result `ε` | ✓ | — | partial | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | N/A | — |
 | `extract(s,i,1)` becomes retained `at(s,i)` form | ✓ | — | — | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | N/A | — |
-| `extract(s,0,len(s)) = s` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
+| `extract(s,0,len(s)) = s` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
 | `extract(unit(x),0,n) = unit(x)`, positive numeral `n` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
-| Numeral extraction from compact ground concat slices pieces without expanding powers | ✓ | — | — | ✓ | ACCEPT 0; 0.182 | N/A | — | N/A | — | N/A | — |
-| Numeral extraction from compact power produces periodic partial prefix, whole repetitions, and partial suffix | ✓ | — | — | ✓ | ACCEPT 0; 0.129 | N/A | — | N/A | — | N/A | — |
-| Numeral window ends within known minimum-length prefix: drop unused concat suffix | ✓ | — | — | ✓ | ACCEPT 0; 0.222 | N/A | — | N/A | — | N/A | — |
-| Nonnegative length-sum offset accounts for leading operands: remove them and subtract their lengths | ✓ | — | — | ✓ | ACCEPT 0; 0.037 | N/A | — | N/A | — | N/A | — |
+| Numeral extraction from compact ground concat slices pieces without expanding powers | ✓ | — | — | ✓ | ACCEPT 0; 0.167 | N/A | — | N/A | — | N/A | — |
+| Numeral extraction from compact power produces periodic partial prefix, whole repetitions, and partial suffix | ✓ | — | — | ✓ | ACCEPT 0; 0.128 | N/A | — | N/A | — | N/A | — |
+| Numeral window ends within known minimum-length prefix: drop unused concat suffix | ✓ | — | — | ✓ | ACCEPT 0; 0.249 | N/A | — | N/A | — | N/A | — |
+| Nonnegative length-sum offset accounts for leading operands: remove them and subtract their lengths | ✓ | — | — | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
 | Positive constant component of length-sum offset accounts for leading units: consume units | ✓ | — | — | ✓ | ACCEPT 0; 0.065 | N/A | — | N/A | — | N/A | — |
 | Zero-offset extraction length accounts for every operand through nonnegative length-sum matching: return source | ✓ | — | — | ✓ | ACCEPT 0; 0.066 | N/A | — | N/A | — | N/A | — |
 | Length accounts for proper leading prefix: preserve prefix and extract residual length from tail | ✓ | — | — | ✓ | ACCEPT 0; 0.163 | N/A | — | N/A | — | N/A | — |
-| Nested recognized suffix extracts combine offsets and subtract outer offset from inner length | ✓ | — | — | — | PARTIAL 1; 0.689 | N/A | — | N/A | — | N/A | — |
+| Nested recognized suffix extracts combine offsets and subtract outer offset from inner length | ✓ | — | — | ✓ | PARTIAL 1; 0.689 | N/A | — | N/A | — | N/A | — |
 | Inner numeral extract starts at zero and covers outer nonnegative numeral window: remove inner extract | ✓ | — | — | ✓ | ACCEPT 0; 0.043 | N/A | — | N/A | — | N/A | — |
 | Nested unsigned-numeral windows with outer offset not exceeding inner length: add offsets and clip length | ✓ | — | — | ✓ | ACCEPT 0; 0.043 | N/A | — | N/A | — | N/A | — |
-| Nested recognized prefix extracts combine prefix lengths | ✓ | — | — | — | PARTIAL 1; 1.018 | N/A | — | N/A | — | N/A | — |
-| Recognized prefix of recognized suffix extract uses original base and adjusted suffix length | ✓ | — | — | — | PARTIAL 1; 0.919 | N/A | — | N/A | — | N/A | — |
+| Nested recognized prefix extracts combine prefix lengths | ✓ | — | — | ✓ | PARTIAL 1; 1.018 | N/A | — | N/A | — | N/A | — |
+| Recognized prefix of recognized suffix extract uses original base and adjusted suffix length | ✓ | — | — | ✓ | PARTIAL 1; 0.919 | N/A | — | N/A | — | N/A | — |
 | `extract(extract(s,p,n),0,len(s))` becomes inner extract | ✓ | — | ✓ | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
 | `extract(extract(s,p,n),0,n)` becomes inner extract | ✓ | — | ✓ | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | N/A | — |
-| Recognized suffix of numeral-window extract adds offsets and subtracts lengths | ✓ | — | — | — | PARTIAL 1; 0.475 | N/A | — | N/A | — | N/A | — |
+| Recognized suffix of numeral-window extract adds offsets and subtracts lengths | ✓ | — | — | ✓ | PARTIAL 1; 0.475 | N/A | — | N/A | — | N/A | — |
 | `extract(unit(x)++t,k,k) = extract(t,k-1,k)`, nonconstant shared offset/length | ✓ | — | — | ✓ | ACCEPT 0; 0.101 | N/A | — | N/A | — | N/A | — |
-| Zero-offset extraction from all-unit sequence with nonnumeral length becomes guarded prefix ITE chain | ✓ | — | — | — | PARTIAL 1; 0.715 | N/A | — | N/A | — | N/A | — |
+| Zero-offset extraction from all-unit sequence with nonnumeral length becomes guarded prefix ITE chain | ✓ | — | — | ✓ | PARTIAL 1; 0.715 | N/A | — | N/A | — | N/A | — |
 | Unsigned numeral offset/length identifies complete leading-unit window: select those units | ✓ | — | — | ✓ | ACCEPT 0; 0.326 | N/A | — | N/A | — | N/A | — |
 | Unsigned numeral window reaches end of all-unit remainder: return available remainder | ✓ | — | — | ✓ | ACCEPT 0; 0.054 | N/A | — | N/A | — | N/A | — |
 | Numeral offset consumes all available units: return `ε` | ✓ | — | — | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
@@ -4132,11 +4320,11 @@ Compact ground operations are bounded. Reversal rows describe callable
 | Equal-total-length powers have equal base lengths: compare bases | ✓ | — | — | ✓ | ACCEPT 0; 0.042 | N/A | — | N/A | — | N/A | — |
 | Equal-total-length powers have different period lengths whose sum is below total length: compare prefixes of summed period lengths | ✓ | — | — | ✓ | ACCEPT 0; 0.047 | N/A | — | N/A | — | N/A | — |
 | Remaining compact ground equality recursively compares aligned slices within work limits | ✓ | — | — | ✓ | ACCEPT 0; 0.052 | N/A | — | N/A | — | N/A | — |
-| `extract(s,i,n)=ε` becomes `i<0 or s=ε or n<=0 or len(s)<=i` | ✓ | — | — | — | PARTIAL 1; 1.474 | N/A | — | N/A | — | N/A | — |
+| `extract(s,i,n)=ε` becomes `i<0 or s=ε or n<=0 or len(s)<=i` | ✓ | — | — | ✓ | PARTIAL 1; 1.474 | N/A | — | N/A | — | N/A | — |
 | `itos(n)=ε` becomes `n<0` | ✓ | — | — | — | PARTIAL 1; 0.340 | N/A | — | N/A | — | N/A | — |
-| `s^n=ε` becomes `n<=0 or s=ε` | ✓ | — | — | — | PARTIAL 1; 0.808 | N/A | — | N/A | — | N/A | — |
-| `at(s,i)=ε` becomes `len(s)<=i or i<0` | ✓ | — | — | — | PARTIAL 1; 0.759 | N/A | — | N/A | — | N/A | — |
-| `s^n=s^k`: empty base, both nonpositive, or equal positive exponents | ✓ | — | — | — | PARTIAL 1; 2.375 | N/A | — | N/A | — | N/A | — |
+| `s^n=ε` becomes `n<=0 or s=ε` | ✓ | — | — | ✓ | PARTIAL 1; 0.808 | N/A | — | N/A | — | N/A | — |
+| `at(s,i)=ε` becomes `len(s)<=i or i<0` | ✓ | — | — | ✓ | PARTIAL 1; 0.759 | N/A | — | N/A | — | N/A | — |
+| `s^n=s^k`: empty base, both nonpositive, or equal positive exponents | ✓ | — | — | ✓ | PARTIAL 1; 2.375 | N/A | — | N/A | — | N/A | — |
 | Single-character literal `replace_all` equals literal string: singleton-regex membership obligation | ✓ | — | — | — | PARTIAL 2; 0.752 | N/A | — | N/A | — | N/A | — |
 | Cancel identical proper concat prefixes/suffixes from equality | ✓ | — | — | — | PARTIAL 1; 0.382 | N/A | — | N/A | — | N/A | — |
 | Aligned units at concat edges emit element equality obligations and residual equality | ✓ | — | — | — | PARTIAL 1; 0.745 | N/A | — | N/A | — | N/A | — |
@@ -4169,26 +4357,26 @@ the explicitly implemented symmetric operand orders.
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
 | Empty regex concatenated with anything gives empty regex | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | N/A | — |
 | Remove epsilon-regex concat factor | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
-| Unary regex concat gives argument | ✓ | ✓ | — | — | PARTIAL 1; 0.151 | N/A | — | N/A | — | N/A | — |
-| `T(s)·T(t) = T(s++t)` | ✓ | ✓ | — | — | PARTIAL 1; 0.178 | N/A | — | N/A | — | N/A | — |
-| Both factors are ITE trees with singleton leaves: singleton regex of concatenated lifted sequence expressions | ✓ | — | — | — | PARTIAL 1; 0.583 | N/A | — | N/A | — | N/A | — |
-| `Σ*·Σ* = Σ*` | ✓ | — | — | — | PARTIAL 1; 0.145 | N/A | — | N/A | — | N/A | — |
-| One factor universal; other interpreted, nullable, and minimum length zero: universal regex | ✓ | — | — | — | PARTIAL 1; 0.151 | N/A | — | N/A | — | N/A | — |
-| Right factor universal and left concat ends universal: left factor | ✓ | — | — | — | PARTIAL 1; 0.174 | N/A | — | N/A | — | N/A | — |
-| Left factor universal and right factor starts universal: right factor | ✓ | — | — | — | PARTIAL 1; 0.185 | N/A | — | N/A | — | N/A | — |
-| Left universal, right union has arm starting universal: distribute and normalize union | ✓ | — | — | — | PARTIAL 1; 0.336 | N/A | — | N/A | — | N/A | — |
-| Left intersection has every arm ending universal, right universal: intersection unchanged | ✓ | — | — | — | PARTIAL 1; 0.280 | N/A | — | N/A | — | N/A | — |
-| `Σ·Σ*` or `Σ*·Σ` becomes `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.155 | N/A | — | N/A | — | N/A | — |
-| `R*·R* = R*` | ✓ | — | — | — | PARTIAL 1; 0.169 | N/A | — | N/A | — | N/A | — |
-| `R*·(R*·S) = R*·S` | ✓ | — | — | — | PARTIAL 1; 0.203 | N/A | — | N/A | — | N/A | — |
-| `R*·R = R·R*` | ✓ | — | — | — | PARTIAL 1; 0.214 | N/A | — | N/A | — | N/A | — |
-| Same-body valid bounded loops: add lower/upper bounds without upper-bound overflow | ✓ | — | — | — | PARTIAL 1; 0.163 | N/A | — | N/A | — | N/A | — |
-| Same-body unbounded loops: add lower bounds without overflow | ✓ | — | — | — | PARTIAL 1; 0.163 | N/A | — | N/A | — | N/A | — |
-| Same-body valid bounded/unbounded loops: unbounded loop with summed lower bounds without overflow | ✓ | — | — | — | PARTIAL 1; 0.165 | N/A | — | N/A | — | N/A | — |
-| Valid bounded loop and same-body star: unbounded loop retaining lower bound | ✓ | — | — | — | PARTIAL 1; 0.162 | N/A | — | N/A | — | N/A | — |
-| Unbounded loop and same-body star: loop unchanged | ✓ | — | — | — | PARTIAL 1; 0.161 | N/A | — | N/A | — | N/A | — |
+| Unary regex concat gives argument | ✓ | ✓ | — | — | PARTIAL 1; 0.133 | N/A | — | N/A | — | N/A | — |
+| `T(s)·T(t) = T(s++t)` | ✓ | ✓ | — | — | PARTIAL 1; 0.177 | N/A | — | N/A | — | N/A | — |
+| Both factors are ITE trees with singleton leaves: singleton regex of concatenated lifted sequence expressions | ✓ | — | — | — | PARTIAL 1; 0.566 | N/A | — | N/A | — | N/A | — |
+| `Σ*·Σ* = Σ*` | ✓ | — | — | — | PARTIAL 1; 0.139 | N/A | — | N/A | — | N/A | — |
+| One factor universal; other interpreted, nullable, and minimum length zero: universal regex | ✓ | — | — | — | PARTIAL 1; 0.154 | N/A | — | N/A | — | N/A | — |
+| Right factor universal and left concat ends universal: left factor | ✓ | — | — | — | PARTIAL 1; 0.186 | N/A | — | N/A | — | N/A | — |
+| Left factor universal and right factor starts universal: right factor | ✓ | — | — | — | PARTIAL 1; 0.190 | N/A | — | N/A | — | N/A | — |
+| Left universal, right union has arm starting universal: distribute and normalize union | ✓ | — | — | — | PARTIAL 1; 0.328 | N/A | — | N/A | — | N/A | — |
+| Left intersection has every arm ending universal, right universal: intersection unchanged | ✓ | — | — | — | PARTIAL 1; 0.315 | N/A | — | N/A | — | N/A | — |
+| `Σ·Σ*` or `Σ*·Σ` becomes `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.148 | N/A | — | N/A | — | N/A | — |
+| `R*·R* = R*` | ✓ | — | — | — | PARTIAL 1; 0.166 | N/A | — | N/A | — | N/A | — |
+| `R*·(R*·S) = R*·S` | ✓ | — | — | — | PARTIAL 1; 0.213 | N/A | — | N/A | — | N/A | — |
+| `R*·R = R·R*` | ✓ | — | — | — | PARTIAL 1; 0.183 | N/A | — | N/A | — | N/A | — |
+| Same-body valid bounded loops: add lower/upper bounds without upper-bound overflow | ✓ | — | — | — | PARTIAL 1; 0.167 | N/A | — | N/A | — | N/A | — |
+| Same-body unbounded loops: add lower bounds without overflow | ✓ | — | — | — | PARTIAL 1; 0.167 | N/A | — | N/A | — | N/A | — |
+| Same-body valid bounded/unbounded loops: unbounded loop with summed lower bounds without overflow | ✓ | — | — | — | PARTIAL 1; 0.174 | N/A | — | N/A | — | N/A | — |
+| Valid bounded loop and same-body star: unbounded loop retaining lower bound | ✓ | — | — | — | PARTIAL 1; 0.167 | N/A | — | N/A | — | N/A | — |
+| Unbounded loop and same-body star: loop unchanged | ✓ | — | — | — | PARTIAL 1; 0.167 | N/A | — | N/A | — | N/A | — |
 | Valid bounded loop and one body occurrence: increment bounds when upper bound below `UINT_MAX` | ✓ | — | — | — | PARTIAL 1; 0.158 | N/A | — | N/A | — | N/A | — |
-| ITE in either concat factor: ITE of concatenations | ✓ | — | — | — | PARTIAL 1; 0.350 | N/A | — | N/A | — | N/A | — |
+| ITE in either concat factor: ITE of concatenations | ✓ | — | — | — | PARTIAL 1; 0.333 | N/A | — | N/A | — | N/A | — |
 | Left concat factor is concat: normalize right association | ✓ | — | — | — | PARTIAL 1; 0.202 | N/A | — | N/A | — | N/A | — |
 
 </div>
@@ -4209,23 +4397,23 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | Intersection with universal regex gives other operand | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | Union with universal regex gives universal regex | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | Intersection with empty regex gives empty regex | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
-| Normalize union/intersection through sorted binary-set merging | ✓ | — | — | — | PARTIAL 2; 0.391 | N/A | — | N/A | — | N/A | — |
-| Complementary operands encountered in union/intersection give universal/empty regex respectively | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
-| Bounded subset checker proves `R` subset of `S`: union keeps `S`, intersection keeps `R` | ✓ | — | — | — | PARTIAL 1; 0.223 | N/A | — | N/A | — | N/A | — |
-| Union with `Σ+`, other operand positive minimum length: `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.173 | N/A | — | N/A | — | N/A | — |
-| Intersection with `Σ+`, other operand positive minimum length: other operand | ✓ | — | — | — | PARTIAL 1; 0.162 | N/A | — | N/A | — | N/A | — |
-| Concrete ranges overlap/are adjacent: union merges endpoints | ✓ | — | — | — | PARTIAL 1; 0.189 | N/A | — | N/A | — | N/A | — |
-| Concrete-range intersection: maximum lower bound and minimum upper bound | ✓ | — | — | — | PARTIAL 1; 0.180 | N/A | — | N/A | — | N/A | — |
-| Both operands recognized by character-range predicate conversion: canonical union/intersection predicate regex | ✓ | — | — | — | PARTIAL 1; 0.390 | N/A | — | N/A | — | N/A | — |
-| `E` intersect known nullable regex gives `E` | ✓ | — | — | — | PARTIAL 1; 0.164 | N/A | — | N/A | — | N/A | — |
-| `E` intersect known nonnullable regex gives empty regex | ✓ | — | — | — | PARTIAL 1; 0.165 | N/A | — | N/A | — | N/A | — |
-| `E` intersect unknown-nullability regex: `ite(nullable(R),E,∅)` | ✓ | — | — | — | PARTIAL 1; 0.268 | N/A | — | N/A | — | N/A | — |
-| Double regex complement gives original regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
-| Complement of empty/universal regex gives universal/empty regex respectively | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | N/A | — | N/A | — | N/A | — |
-| Complement of intersection gives union of complements | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
-| Complement of union gives intersection of complements | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
-| Complement of epsilon regex gives `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | N/A | — |
-| Complement of regex ITE gives ITE of complements | ✓ | — | — | — | PARTIAL 1; 0.259 | N/A | — | N/A | — | N/A | — |
+| Normalize union/intersection through sorted binary-set merging | ✓ | — | — | — | PARTIAL 2; 0.442 | N/A | — | N/A | — | N/A | — |
+| Complementary operands encountered in union/intersection give universal/empty regex respectively | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
+| Bounded subset checker proves `R` subset of `S`: union keeps `S`, intersection keeps `R` | ✓ | — | — | — | PARTIAL 1; 0.197 | N/A | — | N/A | — | N/A | — |
+| Union with `Σ+`, other operand positive minimum length: `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.167 | N/A | — | N/A | — | N/A | — |
+| Intersection with `Σ+`, other operand positive minimum length: other operand | ✓ | — | — | — | PARTIAL 1; 0.229 | N/A | — | N/A | — | N/A | — |
+| Concrete ranges overlap/are adjacent: union merges endpoints | ✓ | — | — | — | PARTIAL 1; 0.186 | N/A | — | N/A | — | N/A | — |
+| Concrete-range intersection: maximum lower bound and minimum upper bound | ✓ | — | — | — | PARTIAL 1; 0.190 | N/A | — | N/A | — | N/A | — |
+| Both operands recognized by character-range predicate conversion: canonical union/intersection predicate regex | ✓ | — | — | — | PARTIAL 1; 0.325 | N/A | — | N/A | — | N/A | — |
+| `E` intersect known nullable regex gives `E` | ✓ | — | — | — | PARTIAL 1; 0.166 | N/A | — | N/A | — | N/A | — |
+| `E` intersect known nonnullable regex gives empty regex | ✓ | — | — | — | PARTIAL 1; 0.167 | N/A | — | N/A | — | N/A | — |
+| `E` intersect unknown-nullability regex: `ite(nullable(R),E,∅)` | ✓ | — | — | — | PARTIAL 1; 0.275 | N/A | — | N/A | — | N/A | — |
+| Double regex complement gives original regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| Complement of empty/universal regex gives universal/empty regex respectively | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | N/A | — | N/A | — | N/A | — |
+| Complement of intersection gives union of complements | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
+| Complement of union gives intersection of complements | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
+| Complement of epsilon regex gives `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.143 | N/A | — | N/A | — | N/A | — |
+| Complement of regex ITE gives ITE of complements | ✓ | — | — | — | PARTIAL 1; 0.270 | N/A | — | N/A | — | N/A | — |
 | `R\R`, `∅\R`, or `R\Σ*` gives empty regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | `R\∅ = R` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | Difference operands recognized by range-predicate conversion: canonical predicate difference | ✓ | — | — | — | PARTIAL 1; 0.192 | N/A | — | N/A | — | N/A | — |
@@ -4253,25 +4441,25 @@ standalone `star(plus(R))`.
 | Star of universal regex gives universal regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | N/A | — | N/A | — | N/A | — |
 | Star of empty regex gives epsilon regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
 | Star of epsilon regex gives epsilon regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
-| Star of all-character regex gives universal regex | ✓ | — | — | — | PARTIAL 1; 0.121 | N/A | — | N/A | — | N/A | — |
-| Star of plus gives star of body, including all-character specialization | ✓ | — | — | — | PARTIAL 1; 0.129 | N/A | — | N/A | — | N/A | — |
-| Outer star of union with exposed starred arm removes that arm's star | ✓ | ✓ | — | — | PARTIAL 1; 0.185 | N/A | — | N/A | — | N/A | — |
-| Outer star of union with plus arm strips plus during arena union walk | — | ✓ | — | — | PARTIAL 1; 0.191 | N/A | — | N/A | — | N/A | — |
-| Outer star of nested union flattens alternatives and strips encountered star/plus wrappers within budget | — | ✓ | — | — | PARTIAL 1; 0.245 | N/A | — | N/A | — | N/A | — |
-| Outer star of union with exposed epsilon arm gives star of other arm | ✓ | — | — | — | PARTIAL 1; 0.187 | N/A | — | N/A | — | N/A | — |
-| Star of concat of two stars gives star of union of bodies | ✓ | — | — | — | PARTIAL 1; 0.228 | N/A | — | N/A | — | N/A | — |
-| Star of `Σ*·R` gives `E` union `Σ*·R` | ✓ | — | — | — | PARTIAL 1; 0.198 | N/A | — | N/A | — | N/A | — |
-| Star of ITE whose branches are all-character/universal gives universal regex | ✓ | — | — | — | PARTIAL 1; 0.182 | N/A | — | N/A | — | N/A | — |
-| Other star of regex ITE gives ITE of branch stars | ✓ | — | — | — | PARTIAL 1; 0.274 | N/A | — | N/A | — | N/A | — |
-| Plus of empty/epsilon regex gives operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — | N/A | — |
+| Star of all-character regex gives universal regex | ✓ | — | — | — | PARTIAL 1; 0.124 | N/A | — | N/A | — | N/A | — |
+| Star of plus gives star of body, including all-character specialization | ✓ | — | — | — | PARTIAL 1; 0.133 | N/A | — | N/A | — | N/A | — |
+| Outer star of union with exposed starred arm removes that arm's star | ✓ | ✓ | — | — | PARTIAL 1; 0.189 | N/A | — | N/A | — | N/A | — |
+| Outer star of union with plus arm strips plus during arena union walk | — | ✓ | — | — | PARTIAL 1; 0.190 | N/A | — | N/A | — | N/A | — |
+| Outer star of nested union flattens alternatives and strips encountered star/plus wrappers within budget | — | ✓ | — | — | PARTIAL 1; 0.260 | N/A | — | N/A | — | N/A | — |
+| Outer star of union with exposed epsilon arm gives star of other arm | ✓ | — | — | — | PARTIAL 1; 0.186 | N/A | — | N/A | — | N/A | — |
+| Star of concat of two stars gives star of union of bodies | ✓ | — | — | — | PARTIAL 1; 0.193 | N/A | — | N/A | — | N/A | — |
+| Star of `Σ*·R` gives `E` union `Σ*·R` | ✓ | — | — | — | PARTIAL 1; 0.196 | N/A | — | N/A | — | N/A | — |
+| Star of ITE whose branches are all-character/universal gives universal regex | ✓ | — | — | — | PARTIAL 1; 0.184 | N/A | — | N/A | — | N/A | — |
+| Other star of regex ITE gives ITE of branch stars | ✓ | — | — | — | PARTIAL 1; 0.264 | N/A | — | N/A | — | N/A | — |
+| Plus of empty/epsilon regex gives operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | N/A | — | N/A | — | N/A | — |
 | Plus of star/universal regex gives operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
-| Plus of plus gives inner plus | ✓ | — | — | — | PARTIAL 1; 0.140 | N/A | — | N/A | — | N/A | — |
-| Other plus, excluding canonical all-character plus, gives body concatenated with star | ✓ | — | — | — | PARTIAL 1; 0.173 | N/A | — | N/A | — | N/A | — |
-| Option of empty regex gives epsilon regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
-| Option of epsilon regex gives epsilon regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | N/A | — |
+| Plus of plus gives inner plus | ✓ | — | — | — | PARTIAL 1; 0.155 | N/A | — | N/A | — | N/A | — |
+| Other plus, excluding canonical all-character plus, gives body concatenated with star | ✓ | — | — | — | PARTIAL 1; 0.159 | N/A | — | N/A | — | N/A | — |
+| Option of empty regex gives epsilon regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| Option of epsilon regex gives epsilon regex | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
 | Option of star/universal regex gives operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
-| General option gives normalized union with epsilon regex | ✓ | — | — | — | PARTIAL 1; 0.155 | N/A | — | N/A | — | N/A | — |
-| Parameterized bounded loop has lower bound above upper bound: empty regex | ✓ | — | — | — | PARTIAL 1; 0.121 | N/A | — | N/A | — | N/A | — |
+| General option gives normalized union with epsilon regex | ✓ | — | — | — | PARTIAL 1; 0.157 | N/A | — | N/A | — | N/A | — |
+| Parameterized bounded loop has lower bound above upper bound: empty regex | ✓ | — | — | — | PARTIAL 1; 0.123 | N/A | — | N/A | — | N/A | — |
 | Parameterized loop of empty regex: epsilon for zero lower bound, otherwise empty | ✓ | — | — | — | PARTIAL 1; 0.138 | N/A | — | N/A | — | N/A | — |
 | Exact zero loop gives epsilon regex | ✓ | — | — | — | PARTIAL 1; 0.126 | N/A | — | N/A | — | N/A | — |
 | Unbounded loop with zero lower bound gives star | ✓ | — | — | — | PARTIAL 1; 0.140 | N/A | — | N/A | — | N/A | — |
@@ -4751,21 +4939,21 @@ every historical replay measurement unchanged.
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
 | Remove true arguments and adjust the bound by their coefficients | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
 | Remove false arguments / zero coefficients | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
-| Decide tautological/infeasible constraints from coefficient-sum intervals | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
-| A singleton weighted constraint becomes true/false/literal/negated literal | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.020 | N/A | — | N/A | — | N/A | — |
+| Decide tautological/infeasible constraints from coefficient-sum intervals | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
+| A singleton weighted constraint becomes true/false/literal/negated literal | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | N/A | — |
 | Rebuild adjusted residual constraint after removing constants | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
 | Normalize `<=` to negated coefficients and `>=` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.040 | N/A | — | N/A | — | N/A | — |
-| `c*not(p)` moved into the bound and a signed coefficient of `p` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.038 | N/A | — | N/A | — | N/A | — |
-| Sort and combine repeated/complementary literals | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
-| Convert negative coefficients into positive coefficients on negated literals | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
-| Clear rational coefficient denominators | ✓ | ✓ | partial | — | PARTIAL 1; 0.319 | N/A | — | N/A | — | FAILURE | — |
-| Cap positive inequality coefficients at the bound | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
-| Tight bound equal to coefficient sum: normalize coefficients to one | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.035 | N/A | — | N/A | — | N/A | — |
-| GCD/cutting-plane coefficient and bound rounding | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.042 | N/A | — | N/A | — | N/A | — |
+| `c*not(p)` moved into the bound and a signed coefficient of `p` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
+| Sort and combine repeated/complementary literals | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
+| Convert negative coefficients into positive coefficients on negated literals | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.030 | N/A | — | N/A | — | N/A | — |
+| Clear rational coefficient denominators | ✓ | ✓ | partial | — | PARTIAL 1; 0.286 | N/A | — | N/A | — | FAILURE | — |
+| Cap positive inequality coefficients at the bound | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
+| Tight bound equal to coefficient sum: normalize coefficients to one | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
+| GCD/cutting-plane coefficient and bound rounding | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.040 | N/A | — | N/A | — | N/A | — |
 | Equal-threshold / common coefficient-interval reduction to cardinality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.038 | N/A | — | N/A | — | N/A | — |
-| Prune coefficients whose total cannot reach the inequality threshold | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
+| Prune coefficients whose total cannot reach the inequality threshold | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
 | Equality with zero target becomes conjunction of negated operands | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.037 | N/A | — | N/A | — | N/A | — |
-| Equality at total slack becomes conjunction of operands | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.048 | N/A | — | N/A | — | N/A | — |
+| Equality at total slack becomes conjunction of operands | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.035 | N/A | — | N/A | — | N/A | — |
 | Unit-weight at-least-one becomes OR (legacy small-size guard) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
 | Unit-weight all-required constraint becomes AND | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.043 | N/A | — | N/A | — | N/A | — |
 | Pull mandatory literals into a conjunction | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.048 | N/A | — | N/A | — | N/A | — |
@@ -4811,8 +4999,8 @@ milestone does not replace any historical external replay result.
 | `is-C(C(args)) = true`; `is-C(D(args)) = false` for `C != D` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.023 | N/A | — | N/A | — | N/A | — |
 | Matching accessor of a constructor = corresponding field | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
 | Accessor of updated field = new value (single-constructor sort) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.024 | N/A | — | N/A | — | N/A | — |
-| Other accessor through update = accessor on original value (single-constructor sort) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
-| Field update on matching constructor rebuilds that constructor | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
+| Other accessor through update = accessor on original value (single-constructor sort) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
+| Field update on matching constructor rebuilds that constructor | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
 | Field update on a different constructor leaves it unchanged | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
 | Different constructors are unequal | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.037 | N/A | — | N/A | — | N/A | — |
 | Equality of matching constructors becomes conjunction of field equalities | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.137 | N/A | — | N/A | — | N/A | — |
@@ -8024,3 +8212,45 @@ pinned SMT/Python/help smokes pass.
 Keep this integration local until the next qualifying sequence milestone.
 The known checker-scope priority-batch failure remains separate, not rerun
 or claimed passing. No push to `arena` or arena-only Pages dispatch is made.
+
+### Post-Seq-17 arena integration
+
+The required post-push pull integrates arena `0e65dab3e` into published Seq-17
+`75b15dce0`. Complete combined-source replay passes **712 ACCEPT / 429 PARTIAL /
+4 unsupported**, with **160/418** sequence ACCEPTs and no lost ACCEPTs or
+increased pending counts against either parent. The thirteen inherited
+non-sequence gains are not another owned sequence milestone.
+Producer coverage retains **89 schemas**, including **44 full / 25 partial**
+sequence rows.
+
+The complete **68-source producer closure**, default-budget real regeneration
+and **208-source changed model/checker-test closure** pass. All **90 producer**,
+**56 replay** and **325 dependency** raw/index hashes match, and all 20
+generated C/header outputs retain their tested identities. Seven native suites,
+**96 public-tactic golden fixtures**, and full native extraction
+(**1,141 passing cases**, four unsupported inputs) pass. The golden fixtures
+include 36 documented default-pair textual differences; they do not establish
+universal legacy normal-form parity.
+
+Validation exposed two integration regressions. The corrected ternary-XNOR
+fixture is now explicitly routed through the arena engine, rather than
+defaulting to legacy after the obsolete NOT-of-n-ary-XOR tick was retired.
+The frozen historical row label is retained. Literal floating-point subtraction
+again evaluates directly before the retained symbolic expansion, restoring
+r1001's one pending leaf rather than relaxing its baseline to three.
+Finite and infinity subtraction tests cover all five rounding modes with
+proofs enabled and disabled; both affected native suites pass after the repair.
+
+Strict checking covers **325 production sources**, **46 fixtures** and
+**2,007 compiled controls**. All **3,232 artifact/runtime tests** pass with four
+optional skips. Recorded production/fixture verification takes
+**389.90/238.77 seconds**, not a controlled cold-build comparison; these
+successful-phase times exclude the preceding failed attempts.
+The matching SVG/GIF/HTML integration frame preserves **129 frozen parent
+history entries** and external columns. All **73 final reporting/provenance
+checks** pass, with four optional skips; SVG/XML, GIF frame count, actual HTML
+JavaScript syntax and pinned SMT/Python/help smokes pass.
+Keep this integration local until the
+next qualifying sequence milestone. The known checker-scope priority-batch
+failure remains separate, not rerun or claimed passing; no push to `arena`,
+arena-only Pages dispatch or arena4 deployment is claimed.
