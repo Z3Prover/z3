@@ -281,3 +281,62 @@ let lemma_two_index_nested_guards () : Lemma True =
   assert_norm (classify { ordered2 with index_before = false } = 0ul);
   assert_norm (classify { back_write2 with v = { back_write2.v with arg2 = 99ul } } = 0ul);
   assert_norm (classify { map_read2 with base = { map_read2.base with domain2 = 999ul } } = 0ul)
+
+let opaque_array (n:node) =
+  if n.kind = 2ul then { n with domain2 = 400ul; domain2_kind = 3ul } else n
+let opaque_index (n:node) =
+  { n with sort = 400ul; kind = 3ul; op = 0ul; number_valid = false }
+let opaque_request (p:request) : request = {
+  p with source = opaque_array p.source; a = opaque_array p.a;
+    i = opaque_array p.i; v = opaque_array p.v;
+    base = opaque_array p.base; si = opaque_array p.si; sv = opaque_array p.sv;
+    other0 = opaque_array p.other0; other1 = opaque_array p.other1;
+    deep0 = opaque_array p.deep0; deep1 = opaque_array p.deep1; deep2 = opaque_array p.deep2;
+    j = opaque_index p.j; sj = opaque_index p.sj;
+    oj = opaque_index p.oj; dj = opaque_index p.dj;
+}
+let opaque_read = opaque_request read2
+let opaque_different = {
+  opaque_read with i = different.i; si = different.si;
+                   a = { opaque_read.a with arg1 = 11ul };
+}
+let opaque_ordered = {
+  (opaque_request write2) with i = different.i; si = different.si;
+                      a = { opaque_read.a with arg1 = 11ul };
+                      sort_store = true; index_before = true;
+}
+let opaque_single = {
+  read with a = { read.a with domain = 400ul; domain_kind = 3ul };
+            base = { read.base with domain = 400ul; domain_kind = 3ul };
+            i = opaque_index read.i; si = opaque_index read.si;
+}
+let lemma_opaque_reads () : Lemma True =
+  assert_norm (classify opaque_single = 1ul);
+  assert_norm (classify opaque_read = 1ul);
+  assert_norm (classify opaque_different = 2ul);
+  assert_norm (classify (opaque_request unknown2) = 3ul);
+  assert_norm (classify (opaque_request map_read2) = 13ul);
+  assert_norm (classify (opaque_request choice_read2) = 5ul)
+let lemma_opaque_stores () : Lemma True =
+  assert_norm (classify (opaque_request write2) = 6ul);
+  assert_norm (classify opaque_ordered = 15ul);
+  assert_norm (classify (opaque_request overwritten2) = 16ul);
+  assert_norm (classify (opaque_request back_write2) = 8ul);
+  assert_norm (classify (opaque_request (lift mapped)) = 9ul)
+let lemma_opaque_links () : Lemma True =
+  assert_norm (classify { opaque_read with j = second } = 0ul);
+  assert_norm (classify { opaque_read with a = { opaque_read.a with domain2_kind = 2ul } } = 0ul);
+  assert_norm (classify { opaque_read with a = { opaque_read.a with domain2 = 999ul } } = 0ul);
+  assert_norm (classify { opaque_read with source = { opaque_read.source with arg2 = 99ul } } = 0ul)
+let opaque_private = { (opaque_request unknown2) with private_store = true }
+let opaque_no_expand = { (opaque_request unknown2) with expand_store = false }
+let opaque_no_order = { opaque_ordered with index_before = false }
+let opaque_no_sort = { opaque_ordered with sort_store = false }
+let lemma_opaque_private () : Lemma True =
+  assert_norm (classify opaque_private = 0ul)
+let lemma_opaque_no_expand () : Lemma True =
+  assert_norm (classify opaque_no_expand = 0ul)
+let lemma_opaque_no_order () : Lemma True =
+  assert_norm (classify opaque_no_order = 0ul)
+let lemma_opaque_no_sort () : Lemma True =
+  assert_norm (classify opaque_no_sort = 0ul)

@@ -9,6 +9,30 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Opaque-index Array producer milestone
+
+Ten genuine frozen-binary decline-to-PASS signatures broaden rows **549, 550,
+552, 555, 557-560, 562 and 563** to mixed Int/opaque index carriers. This is
+**zero new matrix marks and zero new ACCEPTs**: all ten rows remain partial.
+The semantic model now quantifies over an equality carrier rather than assuming
+opaque AST IDs denote different values. One/two-coordinate links and all
+private-store/expansion/sort guards remain; three-dimensional fallback and
+the restricted Boolean-map rules are unchanged.
+
+All three Array sources verify in 31.037s; genuine scoped generation takes
+13.251s (1.12s warm complete closure). Two affected native suites and all 28
+generator regressions pass. Ten ordinary native artifact sets are byte-identical.
+All 1,145 measured dictionaries, twelve scoped receipts, 406 production proof
+inputs and 204 prior frames remain exact; append producer-only frame 205.
+Retain the intact incoming full producer receipt as generation's parent.
+
+Publish only to `origin/arena1`, dispatch the pinned bench publisher, independently
+verify exact source/CoZ3/Pages/assets, then actually integrate `origin arena`
+and validate only its intersecting cone. Only then change the existing
+two-minute idle schedule's track back to **accept**.
+
+### Retained integration before opaque-index producers
+
 The structural acceptance milestone is published at **64a3d2272**.
 Bench **49587498038**, CoZ3 **590b299b4953**, Pages **49587600010**
 and independent exact committed/live asset checks succeeded. The mandatory

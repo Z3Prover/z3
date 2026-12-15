@@ -32,10 +32,10 @@ let same_array (n m:node) =
   (n.dims = 1ul || (n.domain2 = m.domain2 && n.domain2_kind = m.domain2_kind)) &&
   n.range = m.range && n.range_kind = m.range_kind
 let single (n:node) = array n && n.dims = 1ul && (n.domain_kind = 0ul || n.domain_kind = 1ul)
+let index_kind (kind:U.t) = kind = 0ul || kind = 1ul || kind = 3ul
 let indexed (n:node) =
-  single n || (array n && n.dims = 2ul &&
-    (n.domain_kind = 0ul || n.domain_kind = 1ul) &&
-    (n.domain2_kind = 0ul || n.domain2_kind = 1ul))
+  array n && (n.dims = 1ul || n.dims = 2ul) && index_kind n.domain_kind &&
+  (n.dims = 1ul || index_kind n.domain2_kind)
 let same_domain (n m:node) =
   n.dims = m.dims && n.domain = m.domain && n.domain_kind = m.domain_kind &&
   (n.dims = 1ul || (n.domain2 = m.domain2 && n.domain2_kind = m.domain2_kind))
@@ -167,22 +167,26 @@ let classify (p:request) : r:U.t{r = 0ul \/ applicable p r} =
   else if applicable p 21ul then 21ul else if applicable p 22ul then 22ul
   else if applicable p 23ul then 23ul else 0ul
 
-type index = | Integer: int -> index | Boolean: bool -> index | Pair: index -> index -> index
-let point (a:node) (ix:U.t -> GTot index) (i j:node) : GTot index =
+type index (carrier:eqtype) =
+  | Integer: int -> index carrier
+  | Boolean: bool -> index carrier
+  | Atom: carrier -> index carrier
+  | Pair: index carrier -> index carrier -> index carrier
+let point (#carrier:eqtype) (a:node) (ix:U.t -> GTot (index carrier)) (i j:node) : GTot (index carrier) =
   if a.dims = 2ul then Pair (ix i.id) (ix j.id) else ix i.id
-let literal (n:node) (ix:U.t -> GTot index) : GTot prop =
+let literal (#carrier:eqtype) (n:node) (ix:U.t -> GTot (index carrier)) : GTot prop =
   (n.op = 9ul /\ n.number_valid ==> ix n.id == Integer (I.v n.number)) /\
   (n.op = 7ul ==> ix n.id == Boolean true) /\
   (n.op = 8ul ==> ix n.id == Boolean false)
-val lemma_distinct (n m:node) (ix:U.t -> GTot index)
+val lemma_distinct (#carrier:eqtype) (n m:node) (ix:U.t -> GTot (index carrier))
   : Lemma (requires distinct_index n m /\ literal n ix /\ literal m ix)
           (ensures ix n.id <> ix m.id)
-val lemma_distinct_point (a i j si sj:node) (ix:U.t -> GTot index)
+val lemma_distinct_point (#carrier:eqtype) (a i j si sj:node) (ix:U.t -> GTot (index carrier))
   : Lemma (requires distinct_point a i j si sj /\ literal i ix /\ literal si ix /\
                     literal j ix /\ literal sj ix)
           (ensures point a ix i j <> point a ix si sj)
-let faithful (#b:Type0) (p:request) (av:U.t -> index -> GTot b)
-             (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool)
+let faithful (#carrier:eqtype) (#b:Type0) (p:request) (av:U.t -> (index carrier) -> GTot b)
+             (value:U.t -> GTot b) (ix:U.t -> GTot (index carrier)) (condition:U.t -> GTot bool)
   : GTot prop =
   literal p.i ix /\ literal p.si ix /\ literal p.j ix /\ literal p.sj ix /\
   (forall j. (p.a.op = 2ul ==> av p.a.id j ==
@@ -192,33 +196,33 @@ let faithful (#b:Type0) (p:request) (av:U.t -> index -> GTot b)
       (if condition p.base.id then av p.si.id j else av p.sv.id j)) /\
     (p.i.op = 3ul ==> av p.i.id j == value p.other0.id)) /\
   (p.v.op = 1ul ==> value p.v.id == av p.other0.id (point p.other0 ix p.other1 p.oj))
-let read_target (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
-                (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool) : GTot b =
+let read_target (#carrier:eqtype) (#b:Type0) (p:request) (r:U.t) (av:U.t -> (index carrier) -> GTot b)
+                (value:U.t -> GTot b) (ix:U.t -> GTot (index carrier)) (condition:U.t -> GTot bool) : GTot b =
   if r = 1ul then value p.sv.id
   else if r = 2ul then av p.base.id (point p.a ix p.i p.j)
   else if r = 3ul then
     if point p.a ix p.si p.sj = point p.a ix p.i p.j then value p.sv.id else av p.base.id (point p.a ix p.i p.j)
   else if r = 4ul then value p.base.id
   else if condition p.base.id then av p.si.id (point p.a ix p.i p.j) else av p.sv.id (point p.a ix p.i p.j)
-val lemma_read (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
-               (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool)
+val lemma_read (#carrier:eqtype) (#b:Type0) (p:request) (r:U.t) (av:U.t -> (index carrier) -> GTot b)
+               (value:U.t -> GTot b) (ix:U.t -> GTot (index carrier)) (condition:U.t -> GTot bool)
   : Lemma (requires applicable p r /\ U.gte r 1ul /\ U.lte r 5ul /\ faithful p av value ix condition)
           (ensures av p.a.id (point p.a ix p.i p.j) == read_target p r av value ix condition)
-let update (#b:Type0) (a:index -> GTot b) (i:index) (v:b) (j:index) : GTot b =
+let update (#carrier:eqtype) (#b:Type0) (a:(index carrier) -> GTot b) (i:(index carrier)) (v:b) (j:(index carrier)) : GTot b =
   if j = i then v else a j
-let store_target (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
-                 (value:U.t -> GTot b) (ix:U.t -> GTot index) (j:index) : GTot b =
+let store_target (#carrier:eqtype) (#b:Type0) (p:request) (r:U.t) (av:U.t -> (index carrier) -> GTot b)
+                 (value:U.t -> GTot b) (ix:U.t -> GTot (index carrier)) (j:(index carrier)) : GTot b =
   if r = 6ul then update (av p.base.id) (point p.source ix p.i p.j) (value p.v.id) j else av p.a.id j
-val lemma_store (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
-                (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool) (j:index)
+val lemma_store (#carrier:eqtype) (#b:Type0) (p:request) (r:U.t) (av:U.t -> (index carrier) -> GTot b)
+                (value:U.t -> GTot b) (ix:U.t -> GTot (index carrier)) (condition:U.t -> GTot bool) (j:(index carrier))
   : Lemma (requires applicable p r /\ U.gte r 6ul /\ U.lte r 8ul /\ faithful p av value ix condition)
           (ensures update (av p.a.id) (point p.source ix p.i p.j) (value p.v.id) j == store_target p r av value ix j)
-val lemma_map (#b:Type0) (#c:Type0) (p:request) (av:U.t -> index -> GTot b)
-              (value:U.t -> GTot b) (f:U.t -> b -> GTot c) (j:index)
+val lemma_map (#carrier:eqtype) (#b:Type0) (#c:Type0) (p:request) (av:U.t -> (index carrier) -> GTot b)
+              (value:U.t -> GTot b) (f:U.t -> b -> GTot c) (j:(index carrier))
   : Lemma (requires applicable p 9ul /\ (forall k. av p.a.id k == value p.base.id))
           (ensures f p.source.function_id (av p.a.id j) == f p.source.function_id (value p.base.id))
-val lemma_equality (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
-                   (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool)
+val lemma_equality (#carrier:eqtype) (#b:Type0) (p:request) (r:U.t) (av:U.t -> (index carrier) -> GTot b)
+                   (value:U.t -> GTot b) (ix:U.t -> GTot (index carrier)) (condition:U.t -> GTot bool)
   : Lemma (requires applicable p r /\ (r = 10ul \/ r = 11ul) /\ faithful p av value ix condition)
           (ensures (forall j. av p.a.id j == av p.i.id j) <==>
             (if r = 10ul then value p.base.id == value p.other0.id
@@ -234,24 +238,24 @@ let unary_set (op:U.t) (value:bool) : GTot bool =
 val lemma_unary_set (p:request) (value:bool)
   : Lemma (requires applicable p 12ul) (ensures unary_set p.source.op value = value)
 
-val lemma_select_map (#b #c:Type0) (p:request) (base:index -> GTot b)
-                     (mapped:index -> GTot c) (f:b -> GTot c) (point:index)
+val lemma_select_map (#carrier:eqtype) (#b #c:Type0) (p:request) (base:(index carrier) -> GTot b)
+                     (mapped:(index carrier) -> GTot c) (f:b -> GTot c) (point:(index carrier))
   : Lemma (requires applicable p 13ul /\ (forall j. mapped j == f (base j)))
           (ensures mapped point == f (base point))
-val lemma_select_as_array (#b:Type0) (p:request) (array:index -> GTot b)
-                          (f:index -> GTot b) (point:index)
+val lemma_select_as_array (#carrier:eqtype) (#b:Type0) (p:request) (array:(index carrier) -> GTot b)
+                          (f:(index carrier) -> GTot b) (point:(index carrier))
   : Lemma (requires applicable p 14ul /\ (forall j. array j == f j))
           (ensures array point == f point)
-val lemma_store_order (#b:Type0) (p:request) (base:index -> GTot b)
-                      (ix:U.t -> GTot index) (value:U.t -> GTot b) (j:index)
+val lemma_store_order (#carrier:eqtype) (#b:Type0) (p:request) (base:(index carrier) -> GTot b)
+                      (ix:U.t -> GTot (index carrier)) (value:U.t -> GTot b) (j:(index carrier))
   : Lemma (requires applicable p 15ul /\ literal p.i ix /\ literal p.si ix /\
                     literal p.j ix /\ literal p.sj ix)
           (ensures update (update base (point p.source ix p.si p.sj) (value p.sv.id))
                           (point p.source ix p.i p.j) (value p.v.id) j ==
                    update (update base (point p.source ix p.i p.j) (value p.v.id))
                           (point p.source ix p.si p.sj) (value p.sv.id) j)
-val lemma_nonconsecutive_store (#b:Type0) (p:request) (base:index -> GTot b)
-                               (ix:U.t -> GTot index) (value:U.t -> GTot b) (j:index)
+val lemma_nonconsecutive_store (#carrier:eqtype) (#b:Type0) (p:request) (base:(index carrier) -> GTot b)
+                               (ix:U.t -> GTot (index carrier)) (value:U.t -> GTot b) (j:(index carrier))
   : Lemma (requires applicable p 16ul)
           (ensures update (update (update base (point p.source ix p.deep1 p.dj) (value p.deep2.id))
                                   (point p.source ix p.si p.sj) (value p.sv.id))
@@ -260,13 +264,13 @@ val lemma_nonconsecutive_store (#b:Type0) (p:request) (base:index -> GTot b)
                           (point p.source ix p.i p.j) (value p.v.id) j)
 
 (* Primitive pointwise map/set meanings, never accepted rewrite equations. *)
-let boolean_meaning (n:node) (av:U.t -> index -> GTot bool) : GTot prop =
+let boolean_meaning (#carrier:eqtype) (n:node) (av:U.t -> (index carrier) -> GTot bool) : GTot prop =
   forall j.
     (n.op = 4ul /\ n.function_op = 1ul ==> av n.id j == not (av n.arg0 j)) /\
     (n.op = 4ul /\ n.function_op = 2ul ==> av n.id j == (av n.arg0 j && av n.arg1 j)) /\
     (n.op = 10ul ==> av n.id j == (av n.arg0 j || av n.arg1 j)) /\
     (n.op = 13ul ==> av n.id j == (av n.arg0 j && not (av n.arg1 j)))
-let boolean_target (p:request) (r:U.t) (av:U.t -> index -> GTot bool) (j:index) : GTot bool =
+let boolean_target (#carrier:eqtype) (p:request) (r:U.t) (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier)) : GTot bool =
   if r = 17ul then av p.base.id j
   else if r = 18ul then av p.i.id j
   else if r = 19ul then false
@@ -274,12 +278,12 @@ let boolean_target (p:request) (r:U.t) (av:U.t -> index -> GTot bool) (j:index) 
     not (av (if p.a.id = p.deep0.id then p.deep1.id else p.deep0.id) j)
   else if r = 21ul then av p.a.id j || av p.i.id j
   else av p.a.id j && not (av p.i.id j)
-val lemma_boolean (p:request) (r:U.t) (av:U.t -> index -> GTot bool) (j:index)
+val lemma_boolean (#carrier:eqtype) (p:request) (r:U.t) (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
   : Lemma (requires applicable p r /\ U.gte r 17ul /\ U.lte r 22ul /\
                     boolean_meaning p.source av /\ boolean_meaning p.a av /\
                     boolean_meaning p.i av /\ boolean_meaning p.other0 av)
           (ensures av p.source.id j == boolean_target p r av j)
-val lemma_subset (p:request) (av:U.t -> index -> GTot bool)
+val lemma_subset (#carrier:eqtype) (p:request) (av:U.t -> (index carrier) -> GTot bool)
   : Lemma (requires applicable p 23ul)
           (ensures (forall j. av p.a.id j ==> av p.i.id j) <==>
                    (forall j. (av p.a.id j && av p.i.id j) == av p.a.id j))

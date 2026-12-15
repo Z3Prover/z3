@@ -2960,6 +2960,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration cf9b837b8 | 254 | 0 | 0 | 5 | 863 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | regex-structural-language | 254 | 0 | 0 | 5 | 873 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | arena1-retained-structural-array-ae5574421 | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-opaque-index-producers | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3171,8 +3172,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration cf9b837b8 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | regex-structural-language | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | arena1-retained-structural-array-ae5574421 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-opaque-index-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Published structural native-DAG ACCEPT0s remain exact. Actual pull ae5574421 adds no checker/native/producer implementation changes or ACCEPT gains. Retain all 1145 local case dictionaries, twelve scoped receipts, 203 exact parent frames and the intact incoming full 142-identity producer receipt. All published proof/runtime/native source bytes remain unchanged; reuse their genuine successful validation rather than rebuilding an empty cone.
+**Latest round:** Ten genuine frozen-binary certified decline-to-PASS signatures broaden rows 549,550,552,555,557-560,562,563 to mixed Int/opaque index carriers. Zero new matrix marks or ACCEPTs; all ten rows remain partial. Parameterized equality-carrier semantics preserve typed links, actual equality ITEs, known-distinct literal coordinates and private-store/expansion/sort policy guards. Three-dimensional fallback and Boolean-map restrictions remain. Complete three-source Array closure and genuine scoped extraction pass; retain all 134 unaffected producer identities and the intact preceding full metadata. Ten ordinary native artifact sets, all 1145 measured dictionaries, twelve scoped receipts, 406 production proof sources and 204 historical frames remain exact. Two native suites and 28 generator tests pass. Split closed policy controls into four small lemmas at unchanged limits.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
