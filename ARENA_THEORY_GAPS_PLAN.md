@@ -50,16 +50,30 @@ must preserve possibly finite or singleton carriers.
 
 ## Current arena1 continuation
 
-The exact FP conversion acceptance batch on local integration `e9069f3ab`
-converts native rows **1020, 1031-1037, 1039 and 1041** from real PARTIAL
-checks to **ACCEPT0**. All 173 FP controls, the complete 388-source production
-gate, 32 native extractions and 24 focused harness tests pass. The combined
-snapshot is **804 ACCEPT / 337 PARTIAL / 4 unsupported**. No producer coverage
-is added; preserve all 1,135 other case dictionaries, eight old scoped
-receipts, 172 old frames and the unchanged 129-file producer receipt.
-Push only `arena1`, verify exact bench/CoZ3/Pages/assets publication, then pull
-`arena` locally before marking this acceptance milestone complete and
-switching the scheduled track back to **producer/rewrite**.
+The next producer milestone on `7931a5127` adds ten genuine partial producers:
+**34-38, 47, 53 and 59-61**. Every exact fixture declines the archived baseline
+and passes the new independent typed Basic kernel. The complete four-source
+closure verifies in 13.09s (1.43s warm); all ten ordinary native artifact sets
+remain byte-identical, so no unrelated production proof gate or DAG replay is
+needed. Preserve all 1,145 measured dictionaries, nine scoped receipts,
+177 inherited frames, existing producer C/header bytes and 815 ACCEPTs.
+Publish only to `arena1`, verify bench/CoZ3/Pages/assets, then pull `arena`
+locally and validate its actual intersecting cone before advancing the next
+scheduled track to **acceptance**. Do not count this producer batch as
+PARTIAL-to-ACCEPT conversions.
+
+The ten exact FP conversion ACCEPT0s are published at `ceee81e35`, verified
+through bench `49532889869`, CoZ3 `e8b6f7d93`, Pages `49532973888` and all
+three exact committed/live assets. The mandatory local pull retains incoming
+`24ced64a4`: **815 ACCEPT / 326 PARTIAL / 4 unsupported**, nine exact scoped
+receipts, 176 exact inherited frames and one local union frame. All 43 native
+artifact sets match parent evidence; fresh ten-DAG replay preserves every
+published FP gain and all 173 controls against the complete 390-source gate.
+The intact incoming 131-file producer receipt matches every merged producer
+byte. Two imported native suites and 48 focused harness tests pass. No imported
+regex gain is developed or recounted. Keep this integration local until the
+next milestone; the next scheduled track is **producer/rewrite**, requiring
+at least ten genuine report-linked producer gains outside excluded engines.
 
 The ten FP-2 producer gains are published at `621b8ba45`; exact CoZ3 committed
 and live visuals are independently verified. The mandatory local pull retains
