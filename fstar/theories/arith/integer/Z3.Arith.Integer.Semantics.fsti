@@ -25,6 +25,7 @@ type operation =
   | Compare : A.relation -> operation
   | Other
   | Divisible : pos -> operation
+  | Absolute
 
 let divisibility_parameter (f:func_decl) : option pos =
   if f.decl_name = "divisible" && f.interp = Some op_divisible &&
@@ -46,6 +47,7 @@ let operation_typed (f:func_decl) (op:operation) : bool =
   | Compare r ->
     f.domain = [A.int_s; A.int_s] && f.range = bool_sort && r <> A.Eq
   | Divisible k -> f.domain = [A.int_s] && f.range = bool_sort && f.int_params = [k]
+  | Absolute -> f.domain = [A.int_s] && f.range = A.int_s
   | Other -> true
 
 let classify (f:func_decl) : op:operation{operation_typed f op} =
@@ -58,7 +60,7 @@ let classify (f:func_decl) : op:operation{operation_typed f op} =
      | Some A.Add -> Calculate A.Add
      | Some A.Mul -> Calculate A.Mul
      | Some A.Sub -> Calculate A.Sub
-     | _ -> Other)
+     | _ -> if f = A.int_abs_decl then Absolute else Other)
   else if f.domain = [A.int_s; A.int_s] && f.range = bool_sort then
     (match A.comparison (App f [Var 0 A.int_s; Var 0 A.int_s]) with
      | Some (r, _, _) -> if r <> A.Eq then Compare r else Other
@@ -105,6 +107,9 @@ val lemma_value (#base:sort -> Type0) (s:S.checked_schema) (integers:carrier bas
                 (v:V.value base (S.signature s) A.int_s)
   : Lemma (value s integers (number s integers v) == v)
 
+val lemma_number (#base:sort -> Type0) (s:S.checked_schema) (integers:carrier base) (n:int)
+  : Lemma (number s integers (value s integers n) == n)
+
 let rec numbers (#base:sort -> Type0) (s:S.checked_schema) (integers:carrier base)
                 (ss:list sort{integer_sorts ss})
                 (xs:V.arguments base (S.signature s) ss)
@@ -132,6 +137,10 @@ let application (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
   | Divisible k ->
     (match xs with
      | [x] -> V.Scalar bool_sort (bc.encode_bool (number s integers x % k = 0))
+     | _ -> FStar.Pervasives.false_elim ())
+  | Absolute ->
+    (match xs with
+     | [x] -> value s integers (abs (number s integers x))
      | _ -> FStar.Pervasives.false_elim ())
   | Other -> S.application s bc other f xs
 

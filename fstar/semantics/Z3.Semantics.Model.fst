@@ -45,10 +45,10 @@ module Z3.Semantics.Model
    remainder x % y of F*, x = y * (x / y) + x % y and 0 <= x % y < |y|),
    divisor-signed Int rem at a nonzero divisor (sharing mod's arbitrary
    choice at zero, not assigning a numeric zero),
-   to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
+   Int abs, to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
-   is a free choice in `symbols` (uninterpreted symbols, Int abs, Int div
+   is a free choice in `symbols` (uninterpreted symbols, Int div
    and mod by ZERO, n-ary distinct, const-array, array-ext, BV/FF/Seq/FP
    operators, real division by zero, ill-matched datatype selectors, and
    select/store/lambda at array sorts mentioning a datatype). Int div/mod
@@ -56,6 +56,9 @@ module Z3.Semantics.Model
    the root class now fixes them at a nonzero divisor (and only there), so
    every model that interprets a canonical div or mod differently at a
    nonzero divisor, e.g. mod as the constant -1, left the class.
+   Canonical unary Int abs likewise now has its standard absolute-value
+   meaning; it was previously free. Its exact declaration is A.int_abs_decl;
+   lookalikes with another name, tag, domain, range or parameters stay free.
 
    Contract (corrected): `root_model` = R1 quantifiers, R2 operators (single
    definitional source `interpreted`), R3 lambdas, R4 constructors, R5
@@ -378,7 +381,7 @@ let lemma_difference (#a #b:Type0) (fn gn:func_space a b) (fallback:a)
 (* and the expected mathematical value (F* bool/int/FStar.Real operators,  *)
 (* typed argument lists, constructor trees) as its conclusion. Kernels     *)
 (* cite these laws; they never need to unfold `interpreted`/`standard`.    *)
-(* Operators outside this list (n-ary distinct, op_num_int numerals, Int abs, *)
+(* Operators outside this list (n-ary distinct, op_num_int numerals,          *)
 (* Int div/mod by ZERO, to_int/is_int, const-array, array-ext, op_oeq,     *)
 (* n-ary =, n-ary =>, BV/FF/Seq/FP/String/Regex, real x/0, unmatched       *)
 (* selectors,                                                              *)
@@ -634,6 +637,12 @@ let law_int_divisible (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch
                       (f:func_decl) (k:pos) (x:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntDivisible k)
           (ensures truth sch (i.application f [x]) == (int_of sch x % k = 0)) =
+  lemma_operator i f [x]
+
+let law_int_abs (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                (f:func_decl) (x:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntAbs)
+          (ensures int_of sch (i.application f [x]) == abs (int_of sch x)) =
   lemma_operator i f [x]
 
 let law_to_real (#u:uninterpreted) (#sch:supported_schema) (i:interp u sch) (f:func_decl)

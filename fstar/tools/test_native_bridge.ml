@@ -1536,6 +1536,64 @@ let arithmetic_unary_identity_transport () =
       "canonical division or cast acquired unary identity semantics")
     ([idiv, x; rdiv, r] @ canonical_casts)
 
+let arithmetic_absolute_value_transport () =
+  let c = context () in
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check expected (source, target) =
+    let native = List.hd (parse c
+      (Printf.sprintf "(declare-const x Int)(declare-const y Int)(assert (= %s %s))"
+        source target)) in
+    let st = B.marshal_expressions (B.empty_state ()) [native] in
+    match B.cached_expression st native with
+    | A.App (_, [a; b]) ->
+      require (accepted a b = expected && accepted b a = expected)
+        ("native absolute-value rewrite mismatch: " ^ source);
+      if expected then
+        (match a with
+         | A.App (f, args) when f.A.decl_name = "abs" ->
+           require (f.A.interp = Some Z3_Ast_Tags.op_abs &&
+                    f.A.domain = [fixture_sort "Int"] && f.A.range = fixture_sort "Int" &&
+                    f.A.int_params = []) "native abs lost its strict declaration";
+           List.iter (fun forged ->
+             require (not (accepted (A.App (forged, args)) b))
+               "native absolute value accepted counterfeit metadata")
+             [{ f with A.interp = None };
+              { f with A.decl_name = "absolute" };
+              { f with A.interp = Some Z3_Ast_Tags.op_idiv };
+              { f with A.int_params = [Z.zero] }]
+         | _ -> ())
+    | _ -> failwith "expected native absolute-value equation" in
+  List.iter (check true)
+    ["(abs x)", "(ite (>= x 0) x (- x))";
+     "(abs x)", "(ite (>= x 0) x (* (- 1) x))";
+     "(abs (+ x y))", "(ite (>= (+ x y) 0) (+ x y) (- (+ x y)))";
+     "(abs 7)", "7"; "(abs (- 7))", "7"; "(abs 0)", "0";
+     "(abs (- (- 7)))", "7"; "(abs (+ x (- x)))", "0";
+     "(+ (abs x) 1)", "(+ (ite (>= x 0) x (- x)) 1)"];
+  List.iter (check false)
+    ["(abs x)", "(ite (>= x 0) y (- x))";
+     "(abs x)", "(ite (>= x 0) x (- y))";
+     "(abs x)", "(ite (>= y 0) x (- x))";
+     "(abs x)", "(ite (< x 0) x (- x))";
+     "(abs (- 7))", "8"; "(abs (- 7))", "(- 7)"];
+  let sort = Z3native.mk_int_sort c in
+  let x = Z3native.mk_const c (Z3native.mk_string_symbol c "absolute-x") sort in
+  let d = Z3native.mk_func_decl c (Z3native.mk_string_symbol c "abs") 1 [sort] sort in
+  let opaque = Z3native.mk_app c d 1 [x] in
+  let target = Z3native.mk_ite c
+    (Z3native.mk_ge c x (Z3native.mk_numeral c "0" sort)) x (Z3native.mk_unary_minus c x) in
+  let st = B.marshal_expressions (B.empty_state ()) [opaque; target] in
+  let a, b = B.cached_expression st opaque, B.cached_expression st target in
+  (match a with
+   | A.App (f, _) -> require (f.A.interp = None) "uninterpreted abs acquired a theory tag"
+   | _ -> failwith "expected uninterpreted abs");
+  require (not (accepted a b || accepted b a)) "uninterpreted abs acquired absolute-value semantics"
+
 let arithmetic_quotient_normalization_transport () =
   let schema = { S.sorts = []; cases = [] } in
   let accepted a b =
@@ -4661,6 +4719,7 @@ let () =
      "arithmetic-signed-remainder-transport", arithmetic_signed_remainder_transport;
      "arithmetic-divisibility-transport", arithmetic_divisibility_transport;
      "arithmetic-unary-identity-transport", arithmetic_unary_identity_transport;
+     "arithmetic-absolute-value-transport", arithmetic_absolute_value_transport;
      "arithmetic-quotient-normalization-transport", arithmetic_quotient_normalization_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;

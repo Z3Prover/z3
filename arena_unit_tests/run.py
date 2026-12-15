@@ -714,6 +714,38 @@ add_controls({
     9397: ("native_unary_real_division_binary_refusal", 1),
     9398: ("native_same_sort_to_real_binary_refusal", 1),
     9399: ("native_same_sort_to_int_binary_refusal", 1),
+    9400: ("absolute_symbolic", 0),
+    9401: ("absolute_symbolic_reverse", 0),
+    9402: ("absolute_product_negation", 0),
+    9403: ("absolute_positive_numeral", 0),
+    9404: ("absolute_negative_numeral", 0),
+    9405: ("absolute_zero_numeral", 0),
+    9406: ("absolute_negated_negative_numeral", 0),
+    9407: ("absolute_constant_polynomial", 0),
+    9408: ("absolute_congruence", 0),
+    9409: ("absolute_unary_negative_numeral", 0),
+    9410: ("absolute_compound_operand", 0),
+    9411: ("absolute_numeral_reverse", 0),
+    9412: ("absolute_untagged_refusal", 1),
+    9413: ("absolute_parameter_refusal", 1),
+    9414: ("absolute_wrong_tag_refusal", 1),
+    9415: ("absolute_wrong_name_refusal", 1),
+    9416: ("absolute_real_operand_refusal", 1),
+    9417: ("absolute_opaque_sort_refusal", 1),
+    9418: ("absolute_wrong_range_refusal", 1),
+    9419: ("absolute_nullary_refusal", 1),
+    9420: ("absolute_binary_refusal", 1),
+    9421: ("absolute_changed_positive_branch_refusal", 1),
+    9422: ("absolute_changed_negative_branch_refusal", 1),
+    9423: ("absolute_changed_guard_operand_refusal", 1),
+    9424: ("absolute_noncanonical_guard_bound_refusal", 1),
+    9425: ("absolute_wrong_guard_relation_refusal", 1),
+    9426: ("absolute_untagged_guard_refusal", 1),
+    9427: ("absolute_wrong_ite_tag_refusal", 1),
+    9428: ("absolute_untagged_negation_refusal", 1),
+    9429: ("absolute_wrong_numeral_refusal", 1),
+    9430: ("absolute_negative_result_refusal", 1),
+    9431: ("absolute_changed_source_operand_refusal", 1),
     9500: ("field_negation_coefficient", 0),
     9501: ("field_negated_coefficient", 0),
     9502: ("field_double_negation", 0),
@@ -737,6 +769,8 @@ add_controls({9700 + i: (f"sequence_ground_accept_{i}", 0) for i in range(26)})
 add_controls({9726 + i: (f"sequence_ground_reject_{i}", 1) for i in range(24)})
 add_controls({9800 + i: (f"sequence_search_accept_{i}", 0) for i in range(24)})
 add_controls({9824 + i: (f"sequence_search_reject_{i}", 1) for i in range(25)})
+add_controls({9900 + i: (f"sequence_ground_predicate_accept_{i}", 0) for i in range(24)})
+add_controls({9924 + i: (f"sequence_ground_predicate_reject_{i}", 1) for i in range(24)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -835,18 +869,43 @@ PSEUDO_BOOLEAN_CONTROLS = {
     7927: ("pb_coefficient_capping", 0),
     7928: ("pb_wrong_threshold_reduction", 1),
 }
-ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
-                   "bit-vector": range(287, 549), "array": range(549, 582),
-                   "pseudo-Boolean": range(1092, 1113)}
 ARRAY_PRIMITIVE_CONTROLS = {
     **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(26)},
     **{13100 + i: (f"array_primitive_reject_{i}", 1) for i in range(22)},
     13200: ("array_wrong_advertised_root", 4294967295),
     13201: ("array_disconnected_transitivity", 4294967295),
     13202: ("array_shared_pending_occurrences", 2),
+    13300: ("array_integrated_read_same", 0),
+    13301: ("array_integrated_wrong_read", 1),
+    13302: ("array_integrated_unknown_indices_not_distinct", 1),
+    13303: ("array_integrated_spoofed_read", 1),
+    13304: ("array_integrated_parameterized_read", 1),
+    13305: ("array_integrated_unsupported_carrier", 1),
+    13306: ("array_integrated_wrong_advertised_root", 4294967295),
+    13307: ("array_integrated_disconnected_transitivity", 4294967295),
+    13308: ("array_integrated_shared_pending_occurrences", 2),
+    13309: ("array_integrated_wrong_reordered_values", 1),
+    13310: ("array_integrated_unknown_reorder_indices", 1),
+    13311: ("array_integrated_shadowed_store", 0),
+    13312: ("array_integrated_wrong_shadow_index", 1),
+    13313: ("array_integrated_wrong_constant_equality", 1),
+    13314: ("array_integrated_wrong_store_equality", 1),
+    13315: ("array_integrated_wrong_ite_condition", 1),
 }
 ARRAY_CONTROLS.update(ARRAY_PRIMITIVE_CONTROLS)
 add_controls(ARRAY_PRIMITIVE_CONTROLS)
+PB_CONTROLS = {
+    **{14000 + i: (f"pb_integer_accept_{i}", 0) for i in range(44)},
+    **{14100 + i: (f"pb_integer_reject_{i}", 1) for i in range(22)},
+    14200: ("pb_wrong_advertised_root", 4294967295),
+    14201: ("pb_disconnected_transitivity", 4294967295),
+    14202: ("pb_shared_pending_occurrences", 2),
+}
+add_controls(PB_CONTROLS)
+ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "bit-vector": range(287, 549), "array": range(549, 582),
+                   "pseudo-boolean": range(1092, 1113),
+                   "pseudo-Boolean": range(1092, 1113)}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1107,12 +1166,15 @@ def prepare(args):
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
             "theories/finite_field/Z3.FiniteField.Soundness.fst",
             "theories/array/Z3.Array.RewriteDispatch.fst",
-            "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
+            "theories/pb/Z3.PseudoBoolean.BoundedDispatch.fst",
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
+            "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
+            "theories/seq/Z3.Seq.TraversalDispatch.fst",
             "theories/seq/Z3.Seq.WindowDispatch.fst",
             "theories/seq/Z3.Seq.GroundDispatch.fst",
-            "theories/seq/Z3.Seq.SearchDispatch.fst"])))
+            "theories/seq/Z3.Seq.SearchDispatch.fst",
+            "theories/seq/Z3.Seq.GroundPredicateDispatch.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1233,6 +1295,7 @@ def pulse(args):
                  "      ArenaReplay.check p a b", "    }"]
     controls_module = {"finite-set": "ArenaFiniteSetTests",
                        "finite-field": "ArenaFiniteFieldTests",
+                       "pseudo-boolean": "ArenaPbTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
@@ -1251,6 +1314,7 @@ def pulse(args):
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
+        (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
         (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
         (HERE / "ArenaSequenceTests.fst", "sequence-verification.log", []),
@@ -1261,6 +1325,7 @@ def pulse(args):
         (HERE / "ArenaSequenceWindowTests.fst", "sequence-window-verification.log", []),
         (HERE / "ArenaSequenceGroundTests.fst", "sequence-ground-verification.log", []),
         (HERE / "ArenaSequenceSearchTests.fst", "sequence-search-verification.log", []),
+        (HERE / "ArenaSequenceGroundPredicateTests.fst", "sequence-ground-predicate-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1300,6 +1365,8 @@ def pulse(args):
         if family == "array":
             checks.insert(1, (HERE / "ArenaArrayPrimitiveTests.fst",
                               "array-primitive-verification.log", []))
+        if family == "pseudo-Boolean":
+            checks.insert(1, (HERE / "ArenaPbTests.fst", "pb-verification.log", []))
         if family == "bit-vector":
             checks[1:1] = [
                 (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
@@ -1322,9 +1389,10 @@ def pulse(args):
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
                            "finite-field": FINITE_FIELD_CONTROLS,
+                           "pseudo-boolean": PB_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
-                           "pseudo-Boolean": PSEUDO_BOOLEAN_CONTROLS}.get(family, CONTROLS)
+                           "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
@@ -1469,7 +1537,7 @@ def update_scoped(args):
                   "integer-literal distinctness. Its theorem interprets only primitive "
                   "functional reads, updates, constants, equality, ITE and integer values; "
                   "store commutation and shadow elimination are derived from proved array "
-                  "laws. The checker bounds each endpoint to 128 expression nodes. Opaque "
+                  "laws. The checker has a combined 512-node budget and a 64-store shadow-search bound. Opaque "
                   "map/as-array operators, other carriers, malformed declarations and "
                   "unsupported signatures remain pending; structural/root checks are unchanged.", ""]
         notes += ["The additional primitive array engine checks one-dimensional Int-indexed, Int-valued arrays "
@@ -1480,7 +1548,9 @@ def update_scoped(args):
                   "Other element/index sorts and broader array operations remain outside this engine. "
                   "Producer certification flags and unrelated replay measurements are preserved.", ""]
     if any(entry["replay"]["replay_scope"] == "pseudo-Boolean" for entry in mixed["scoped_replays"]):
-        notes += ["Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact "
+        notes += ["Historical pseudo-Boolean tags 550-552 remain supported by BoundedDispatch, "
+                  "separately from the current canonical native tags 500-504 and their "
+                  "Shannon compiler. The historical protocol carries exact "
                   "integer bounds and coefficients, including implicit unit cardinality weights. "
                   "The checker proves equality of signed mathematical sum predicates for every "
                   "valuation of at most three Boolean atoms, independently checks atom coverage, "
@@ -1489,6 +1559,14 @@ def update_scoped(args):
                   "magnitude at most 128. Unsupported signatures, nonintegral transport and malformed "
                   "parameters remain pending. This is exhaustive semantics, not sampled PB predicates, "
                   "rewrite-law axioms or fresh SMT solving.", ""]
+    if any(entry["replay"]["replay_scope"] == "pseudo-boolean" for entry in mixed["scoped_replays"]):
+        notes += ["Pseudo-Boolean replay interprets genuine integer threshold/coefficient "
+                  "parameters and cardinalities, with exact declarations and Boolean signatures. "
+                  "A proved Shannon compiler reduces weighted sums to the existing exhaustive "
+                  "Boolean truth-table checker, not a fresh solver query. Scope is closed "
+                  "Boolean formulas with at most three atoms, four arguments per weighted "
+                  "constraint, depth four and 64 combined AST nodes. Nonintegral native "
+                  "parameters and larger signatures remain pending.", ""]
     notes += ["<!-- arena-scoped-acceptance:end -->"]
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")
@@ -2051,8 +2129,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array",
-                                                       "pseudo-Boolean"),
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "pseudo-boolean", "pseudo-Boolean"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

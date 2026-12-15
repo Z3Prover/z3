@@ -4,7 +4,7 @@ module ArenaPseudoBooleanTests
 open Pulse.Lib.Pervasives
 open Z3.Ast.Syntax
 open Z3.Proof.Semantics
-module F = Z3.PseudoBoolean.RewriteDispatch
+module F = Z3.PseudoBoolean.BoundedDispatch
 module R = Z3.Proof.Clause
 module I = FStar.UInt32
 module L = FStar.List.Tot
@@ -110,6 +110,6 @@ fn run (index:I.t)
       ArenaReplay.check (Rewrite a p) a p
     }
     7928 -> { ArenaReplay.check (Rewrite wrong p) wrong p }
-    _ -> { 4294967295ul }
+    _ -> { ArenaPbTests.run index }
   }
 }

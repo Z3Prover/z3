@@ -1,104 +1,66 @@
 module Z3.PseudoBoolean.RewriteDispatch
 
-#set-options "--fuel 2 --ifuel 1 --z3rlimit 20"
+#set-options "--fuel 2 --ifuel 1 --z3rlimit 10"
 
 open Z3.Ast.Syntax
 module L = FStar.List.Tot
+module T = Z3.Bool.TruthTable
+module D = Z3.Ast.Scope
 
-let rec lemma_environment (atoms:list expr) (e:expr) (left right:assignment)
-  : Lemma (requires covered atoms e /\
-                    (forall (a:expr). L.mem a atoms ==> left a == right a))
-          (ensures evaluate left e == evaluate right e)
-          (decreases e) =
-  match e with
-  | App f args ->
-    let op = opcode f args in
-    if op = 1 then
-      (match args with [a] -> lemma_environment atoms a left right | _ -> ())
-    else if op = 7 then
-      (match args with
-       | [a; b] ->
-         assert (covered_args atoms [a; b]);
-         assert (covered_args atoms [b]);
-         lemma_environment atoms a left right;
-         lemma_environment atoms b left right
-       | _ -> ())
-    else if op = 13 || op = 14 then lemma_environment_args atoms args left right op
-    else if op = 550 || op = 551 || op = 552 then
-      (match f.int_params with
-       | _ :: coefficients -> lemma_environment_weighted atoms args coefficients left right
-       | _ -> ())
-    else ()
-  | _ -> ()
-and lemma_environment_args (atoms:list expr) (args:list expr)
-                           (left right:assignment) (op:nat)
-  : Lemma (requires covered_args atoms args /\
-                    (forall (a:expr). L.mem a atoms ==> left a == right a))
-          (ensures evaluate_args left op args == evaluate_args right op args)
-          (decreases args) =
-  match args with
-  | [] -> ()
-  | a :: rest ->
-    lemma_environment atoms a left right;
-    lemma_environment_args atoms rest left right op
-and lemma_environment_weighted (atoms:list expr) (args:list expr) (coefficients:list int)
-                               (left right:assignment)
-  : Lemma (requires covered_args atoms args /\
-                    (forall (a:expr). L.mem a atoms ==> left a == right a))
-          (ensures weighted left coefficients args == weighted right coefficients args)
-          (decreases args) =
-  match args, coefficients with
-  | a :: rest, _ :: coefficients' ->
-    lemma_environment atoms a left right;
-    lemma_environment_weighted atoms rest coefficients' left right
-  | _ -> ()
+let rec lemma_weighted (rho:expr -> GTot bool) (op:comparison) (k:int)
+    (cs:list int) (args:list T.skeleton) (values:list formula)
+  : Lemma
+      (requires args == compile_args values /\
+                (forall x. L.mem x values ==> T.geval rho (compile x) == eval rho x))
+      (ensures T.geval rho (weighted op k cs args) == compare op (sum rho cs values) k)
+      (decreases cs)
+  = match cs, values with
+    | c :: rest, x :: xs ->
+      lemma_weighted rho op (k - c) rest (compile_args xs) xs;
+      lemma_weighted rho op k rest (compile_args xs) xs;
+      T.lemma_boolean_ite_geval rho (compile x)
+        (weighted op (k - c) rest (compile_args xs))
+        (weighted op k rest (compile_args xs));
+      if eval rho x then () else ()
+    | _, _ -> ()
 
-let lemma_lookup (atoms:list expr) (env:assignment) (a:expr)
-  : Lemma (requires L.length atoms <= 3 /\ L.mem a atoms)
-          (ensures lookup atoms (env (sample atoms 0)) (env (sample atoms 1))
-                                (env (sample atoms 2)) a == env a) =
-  match atoms with
-  | [] -> ()
-  | first :: rest ->
-    assert (L.length rest <= 2);
-    assert (sample atoms 0 == first);
-    (match rest with
-     | [] -> ()
-     | second :: rest' ->
-       assert (L.length rest' <= 1);
-       assert (L.nth rest 0 == Some second);
-       assert (sample atoms 1 == second);
-       (match rest' with
-        | [] ->
-          assert (L.mem a rest ==> a == second);
-          assert (a == first \/ a == second)
-        | third :: tail ->
-          assert (L.length tail == 0);
-          assert (tail == []);
-          assert (L.nth rest' 0 == Some third);
-          assert (L.nth rest 1 == Some third);
-          assert (L.nth atoms 2 == Some third);
-          assert (sample atoms 2 == third);
-          assert (L.mem a rest' ==> a == third);
-          assert (L.mem a rest ==> a == second \/ a == third);
-          assert (a == first \/ a == second \/ a == third)))
+let rec lemma_compile (rho:expr -> GTot bool) (e:formula)
+  : Lemma (T.geval rho (compile e) == eval rho e) (decreases e)
+  = match e with
+    | Atom _ | Constant _ -> ()
+    | Negate x -> lemma_compile rho x
+    | Nary op args -> lemma_compile_args rho op args
+    | Equal x y | Implies x y -> lemma_compile rho x; lemma_compile rho y
+    | Choose c t u ->
+      lemma_compile rho c;
+      lemma_compile rho t;
+      lemma_compile rho u;
+      T.lemma_boolean_ite_geval rho (compile c) (compile t) (compile u)
+    | Weighted op k cs args ->
+      lemma_compile_values rho args;
+      lemma_weighted rho op k cs (compile_args args) args
+and lemma_compile_args (rho:expr -> GTot bool) (op:T.nary_op) (args:list formula)
+  : Lemma (T.geval_args rho op (compile_args args) == eval_args rho op args)
+      (decreases args)
+  = match args with
+    | [] -> ()
+    | x :: xs -> lemma_compile rho x; lemma_compile_args rho op xs
+and lemma_compile_values (rho:expr -> GTot bool) (args:list formula)
+  : Lemma (forall x. L.mem x args ==> T.geval rho (compile x) == eval rho x)
+      (decreases args)
+  = match args with
+    | [] -> ()
+    | x :: xs -> lemma_compile rho x; lemma_compile_values rho xs
 
-#push-options "--fuel 0 --ifuel 0"
-let lemma_cube (atoms:list expr) (a b:expr) (x y z:bool)
-  : Lemma (requires cube atoms a b) (ensures agrees atoms a b x y z) =
-  if x then
-    (if y then (if z then () else ()) else (if z then () else ()))
-  else
-    (if y then (if z then () else ()) else (if z then () else ()))
-#pop-options
-
-let lemma_check a b env =
-  let atoms = collect b (collect a []) in
-  let x, y, z = env (sample atoms 0), env (sample atoms 1), env (sample atoms 2) in
-  let local = lookup atoms x y z in
-  lemma_cube atoms a b x y z;
-  let point (e:expr) : Lemma (L.mem e atoms ==> local e == env e) =
-    if L.mem e atoms then lemma_lookup atoms env e else () in
-  FStar.Classical.forall_intro point;
-  lemma_environment atoms a local env;
-  lemma_environment atoms b local env
+let lemma_check (rho:expr -> GTot bool) (s t:expr)
+  : Lemma (requires check s t)
+          (ensures D.scoped [] s /\ D.scoped [] t /\
+                   eval rho (parse s) == eval rho (parse t))
+  = let a = compile (parse s) in
+    let b = compile (parse t) in
+    let support = L.append (T.support a) (T.support b) in
+    T.lemma_unique_mem support;
+    T.lemma_mem_append (T.support a) (T.support b);
+    T.lemma_check_rows_sound_ghost (T.unique support) (fun _ -> false) rho a b;
+    lemma_compile rho (parse s);
+    lemma_compile rho (parse t)

@@ -294,9 +294,28 @@ class PseudoBooleanScopedAcceptance(ScopedAcceptance):
     family = "pseudo-Boolean"
     row_numbers = {*range(1092, 1101), 1102}
 
+    def test_scoped_controls_include_the_imported_canonical_fixture(self):
+        (self.output / "extracted.json").write_text(json.dumps(dict(cases=[])), encoding="utf-8")
+        self.args.cache, self.args.jobs = self.output / "cache", 4
+        self.args.fstar, self.args.smt = "fstar", "z3"
+        with patch.object(run.sys, "platform", "linux"), \
+             patch.object(run, "prepare", return_value=({}, "5.4.2")), \
+             patch.dict("sys.modules", checker_scope=SimpleNamespace(include_arguments=lambda _: [])), \
+             patch.object(run, "verify_fixtures", side_effect=RuntimeError("stop before extraction")) as verify:
+            with self.assertRaisesRegex(RuntimeError, "stop before extraction"):
+                run.pulse(self.args)
+        names = {source.name for source, _, _ in verify.call_args.args[1]}
+        self.assertIn("ArenaPbTests.fst", names)
+        self.assertIn("ArenaPseudoBooleanTests.fst", names)
+
 
 class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
     row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
+
+
+class PbScopedAcceptance(ScopedAcceptance):
+    family = "pseudo-boolean"
+    row_numbers = set(range(1092, 1101)) | set(range(1102, 1113))
 
 
 class BvScopedAcceptance(ScopedAcceptance):

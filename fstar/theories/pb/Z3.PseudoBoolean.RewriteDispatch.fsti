@@ -1,127 +1,130 @@
 module Z3.PseudoBoolean.RewriteDispatch
 
-#set-options "--fuel 2 --ifuel 1 --z3rlimit 20"
+#set-options "--fuel 2 --ifuel 1 --z3rlimit 10"
 
 open Z3.Ast.Syntax
 module L = FStar.List.Tot
+module T = Z3.Bool.TruthTable
+module B = Z3.Bool.Syntax
 module D = Z3.Ast.Scope
-module R = Z3.Proof.Clause
 
-type assignment = expr -> bool
+type comparison = | AtLeast | AtMost | Exactly
+type formula =
+  | Atom : e:expr -> formula
+  | Constant : b:bool -> formula
+  | Negate : x:formula -> formula
+  | Nary : op:T.nary_op -> args:list formula -> formula
+  | Equal : x:formula -> y:formula -> formula
+  | Implies : x:formula -> y:formula -> formula
+  | Choose : c:formula -> t:formula -> u:formula -> formula
+  | Weighted : op:comparison -> bound:int -> coefficients:list int -> args:list formula -> formula
 
-let bounded (n:int) = -128 <= n && n <= 128
-let opcode (f:func_decl) (args:list expr) : nat =
-  if f.domain <> L.map get_sort args || f.range <> bool_sort ||
-     not (L.for_all (fun a -> get_sort a = bool_sort) args) then 0
-  else if f.interp = Some 550 || f.interp = Some 551 || f.interp = Some 552 then
-    (match f.int_params with
-     | k :: coefficients ->
-       if bounded k && L.length args <= 8 && L.length coefficients = L.length args &&
-          L.for_all bounded coefficients then
-         if f.interp = Some 550 then 550 else if f.interp = Some 551 then 551 else 552
-       else 0
-     | _ -> 0)
-  else if f.int_params <> [] then 0
-  else if f.interp = None && args = [] then 1000
-  else if App f args = R.true_expr then 8
-  else if App f args = R.false_expr then 9
-  else if f = R.not_decl && L.length args = 1 then 1
-  else if f = R.and_decl args then 13
-  else if f = R.or_decl args then 14
-  else if f = R.eq_decl bool_sort && L.length args = 2 then 7
-  else 0
+let compare (op:comparison) (sum bound:int) =
+  match op with AtLeast -> sum >= bound | AtMost -> sum <= bound | Exactly -> sum = bound
 
-let rec covered (atoms:list expr) (e:expr) : Tot bool (decreases e) =
+let rec ones (n:nat) : Tot (list int) (decreases n) =
+  if n = 0 then [] else 1 :: ones (n - 1)
+
+let constraint_parts (f:func_decl) (args:list expr) : option (comparison & int & list int) =
+  if f.range <> bool_sort || not (T.bool_domain f.domain) ||
+     not (sorts_match args f.domain) || L.length f.domain <> L.length args ||
+     L.length args > 4 then None
+  else match f.int_params with
+  | k :: cs ->
+    if f.interp = Some 500 && f.decl_name = "pbge" && L.length cs = L.length args
+    then Some (AtLeast, k, cs)
+    else if f.interp = Some 501 && f.decl_name = "pble" && L.length cs = L.length args
+    then Some (AtMost, k, cs)
+    else if f.interp = Some 502 && f.decl_name = "pbeq" && L.length cs = L.length args
+    then Some (Exactly, k, cs)
+    else if f.interp = Some 503 && f.decl_name = "at-least" && cs = [] && k >= 0
+    then Some (AtLeast, k, ones (L.length args))
+    else if f.interp = Some 504 && f.decl_name = "at-most" && cs = [] && k >= 0
+    then Some (AtMost, k, ones (L.length args))
+    else None
+  | [] -> None
+
+let rec parse (e:expr) : Tot formula (decreases e) =
   match e with
   | App f args ->
-    let op = opcode f args in
-    if op = 1000 then L.mem e atoms
-    else if op = 8 || op = 9 then true
-    else if op = 1 || op = 7 || op = 13 || op = 14 ||
-            op = 550 || op = 551 || op = 552 then covered_args atoms args
-    else false
-  | _ -> false
-and covered_args (atoms:list expr) (args:list expr) : Tot bool (decreases args) =
-  match args with [] -> true | a :: rest -> covered atoms a && covered_args atoms rest
+    (match constraint_parts f args with
+     | Some (op, k, cs) -> Weighted op k cs (parse_args args)
+     | None ->
+       match B.native_bool_op f args, args with
+       | T.BTrue, _ -> Constant true
+       | T.BFalse, _ -> Constant false
+       | T.BNary op, _ -> Nary op (parse_args args)
+       | T.BNot, [x] -> Negate (parse x)
+       | T.BEq, [x; y] -> Equal (parse x) (parse y)
+       | T.BImplies, [x; y] -> Implies (parse x) (parse y)
+       | T.BIte, [c; t; u] -> Choose (parse c) (parse t) (parse u)
+       | _, _ -> Atom e)
+  | _ -> Atom e
+and parse_args (args:list expr) : Tot (list formula) (decreases args) =
+  match args with [] -> [] | x :: xs -> parse x :: parse_args xs
 
-let rec collect (e:expr) (atoms:list expr) : Tot (list expr) (decreases e) =
-  match e with
-  | App f args ->
-    if opcode f args = 1000 then
-      if L.mem e atoms || L.length atoms >= 3 then atoms else e :: atoms
-    else collect_args args atoms
-  | _ -> atoms
-and collect_args (args:list expr) (atoms:list expr) : Tot (list expr) (decreases args) =
-  match args with [] -> atoms | a :: rest -> collect_args rest (collect a atoms)
+let rec weighted (op:comparison) (k:int) (cs:list int) (args:list T.skeleton)
+  : Tot T.skeleton (decreases cs) =
+  match cs, args with
+  | c :: rest, x :: xs ->
+    T.boolean_ite x (weighted op (k - c) rest xs) (weighted op k rest xs)
+  | _, _ -> T.Bool (compare op 0 k)
 
-let rec evaluate (env:assignment) (e:expr) : Tot bool (decreases e) =
+let rec compile (e:formula) : Tot T.skeleton (decreases e) =
   match e with
-  | App f args ->
-    let op = opcode f args in
-    if op = 1000 then env e
-    else if op = 8 then true
-    else if op = 1 then
-      (match args with [a] -> not (evaluate env a) | _ -> false)
-    else if op = 7 then
-      (match args with [a; b] -> evaluate env a = evaluate env b | _ -> false)
-    else if op = 13 || op = 14 then evaluate_args env op args
-    else if op = 550 || op = 551 || op = 552 then
-      (match f.int_params with
-       | k :: coefficients ->
-         let value = weighted env coefficients args in
-         if op = 550 then value <= k else if op = 551 then value >= k else value = k
-       | _ -> false)
-    else false
-  | _ -> false
-and evaluate_args (env:assignment) (op:nat) (args:list expr)
-  : Tot bool (decreases args) =
+  | Atom a -> T.Atom a
+  | Constant b -> T.Bool b
+  | Negate x -> T.Not (compile x)
+  | Nary op args -> T.Nary op (compile_args args)
+  | Equal x y -> T.Eq (compile x) (compile y)
+  | Implies x y -> T.Implies (compile x) (compile y)
+  | Choose c t u -> T.boolean_ite (compile c) (compile t) (compile u)
+  | Weighted op k cs args -> weighted op k cs (compile_args args)
+and compile_args (args:list formula) : Tot (list T.skeleton) (decreases args) =
+  match args with [] -> [] | x :: xs -> compile x :: compile_args xs
+
+let rec eval (rho:expr -> GTot bool) (e:formula) : GTot bool (decreases e) =
+  match e with
+  | Atom a -> rho a
+  | Constant b -> b
+  | Negate x -> not (eval rho x)
+  | Nary op args -> eval_args rho op args
+  | Equal x y -> eval rho x = eval rho y
+  | Implies x y -> not (eval rho x) || eval rho y
+  | Choose c t u -> if eval rho c then eval rho t else eval rho u
+  | Weighted op k cs args -> compare op (sum rho cs args) k
+and eval_args (rho:expr -> GTot bool) (op:T.nary_op) (args:list formula)
+  : GTot bool (decreases args) =
   match args with
-  | [] -> op = 13
-  | a :: rest ->
-    let x = evaluate env a in
-    let y = evaluate_args env op rest in
-    if op = 13 then x && y else x || y
-and weighted (env:assignment) (coefficients:list int) (args:list expr)
-  : Tot int (decreases args) =
-  match args, coefficients with
-  | a :: rest, c :: coefficients' ->
-    (if evaluate env a then c else 0) + weighted env coefficients' rest
-  | _ -> 0
+  | [] -> T.neutral op
+  | x :: xs -> T.combine op (eval rho x) (eval_args rho op xs)
+and sum (rho:expr -> GTot bool) (cs:list int) (args:list formula)
+  : GTot int (decreases args) =
+  match cs, args with
+  | c :: rest, x :: xs -> (if eval rho x then c else 0) + sum rho rest xs
+  | _, _ -> 0
 
-let lookup (atoms:list expr) (x y z:bool) (e:expr) : bool =
-  match atoms with
-  | [] -> false
-  | a :: rest ->
-    if e = a then x else
-    (match rest with
-     | [] -> false
-     | b :: rest' ->
-       if e = b then y else
-       (match rest' with [] -> false | c :: _ -> if e = c then z else false))
+let rec depth (fuel:nat) (es:list expr) : Tot bool (decreases %[fuel; es]) =
+  match es with
+  | [] -> true
+  | e :: rest ->
+    fuel > 0 &&
+    (match e with App _ args -> depth (fuel - 1) args | _ -> true) &&
+    depth fuel rest
 
-let sample (atoms:list expr) (i:nat) : expr =
-  match L.nth atoms i with Some a -> a | None -> R.true_expr
+let check (s t:expr) : bool =
+  if get_sort s <> bool_sort || get_sort t <> bool_sort ||
+     not (D.scoped [] s && D.scoped [] t) ||
+     not (Some? (arguments_budget 64 [s; t])) || not (depth 4 [s; t]) then false
+  else
+    let a = compile (parse s) in
+    let b = compile (parse t) in
+    let atoms = T.unique (L.append (T.support a) (T.support b)) in
+    L.length atoms <= 3 && T.check_rows atoms (fun _ -> false) a b
 
-let agrees (atoms:list expr) (a b:expr) (x y z:bool) =
-  evaluate (lookup atoms x y z) a = evaluate (lookup atoms x y z) b
-
-let cube (atoms:list expr) (a b:expr) =
-  agrees atoms a b false false false && agrees atoms a b false false true &&
-  agrees atoms a b false true false && agrees atoms a b false true true &&
-  agrees atoms a b true false false && agrees atoms a b true false true &&
-  agrees atoms a b true true false && agrees atoms a b true true true
-
-let check (a b:expr) =
-  if Some? (expression_budget 128 a) && Some? (expression_budget 128 b) &&
-     D.scoped [] a && D.scoped [] b && get_sort a = bool_sort && get_sort b = bool_sort then
-    let atoms = collect b (collect a []) in
-    L.length atoms <= 3 && covered atoms a && covered atoms b && cube atoms a b
-  else false
-
-val lemma_environment (atoms:list expr) (e:expr) (left right:assignment)
-  : Lemma (requires covered atoms e /\
-                    (forall (a:expr). L.mem a atoms ==> left a == right a))
-          (ensures evaluate left e == evaluate right e)
-
-val lemma_check (a b:expr) (env:assignment)
-  : Lemma (requires check a b) (ensures evaluate env a == evaluate env b)
+val lemma_compile (rho:expr -> GTot bool) (e:formula)
+  : Lemma (T.geval rho (compile e) == eval rho e)
+val lemma_check (rho:expr -> GTot bool) (s t:expr)
+  : Lemma (requires check s t)
+          (ensures D.scoped [] s /\ D.scoped [] t /\
+                   eval rho (parse s) == eval rho (parse t))

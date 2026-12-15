@@ -91,10 +91,10 @@ struct exporter {
     array_util arrays;
     finite_set_util sets;
     ff_util fields;
-    pb_util pb;
     seq_util seq;
+    pb_util pb;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), pb(m), seq(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m) {}
 
     std::string sort_text(sort* s) {
         if (m.is_bool(s)) return "(SortApp BoolSymbol [])";
@@ -140,22 +140,31 @@ struct exporter {
         rational n;
         if (d->get_family_id() == pb.get_family_id()) {
             unsigned result;
+            bool cardinality = false;
             switch (k) {
-            case OP_AT_MOST_K: case OP_PB_LE: result = 550; break;
-            case OP_AT_LEAST_K: case OP_PB_GE: result = 551; break;
-            case OP_PB_EQ: result = 552; break;
+            case OP_PB_GE: result = 500; break;
+            case OP_PB_LE: result = 501; break;
+            case OP_PB_EQ: result = 502; break;
+            case OP_AT_LEAST_K: result = 503; cardinality = true; break;
+            case OP_AT_MOST_K: result = 504; cardinality = true; break;
             default: return 0;
             }
-            if (!m.is_bool(a) ||
-                d->get_num_parameters() != ((k == OP_AT_MOST_K || k == OP_AT_LEAST_K) ? 1 : a->get_num_args() + 1))
+            if (!m.is_bool(a) || d->get_num_parameters() != (cardinality ? 1 : a->get_num_args() + 1))
                 return 0;
-            for (expr* arg : *a)
-                if (!m.is_bool(arg)) return 0;
-            for (unsigned i = 0; i <= a->get_num_args(); ++i) {
-                rational value = i == 0 ? pb.get_k(a) : pb.get_coeff(a, i - 1);
-                if (!value.is_int()) { params.clear(); return 0; }
-                params.push_back(value.to_string());
+            for (auto const& p : d->parameters())
+                if (!p.is_int() && !p.is_rational()) return 0;
+            n = pb.get_k(d);
+            if (!n.is_int() || (cardinality && n.is_neg())) return 0;
+            std::vector<std::string> values{n.to_string()};
+            for (unsigned i = 0; i < a->get_num_args(); ++i) {
+                if (!m.is_bool(a->get_arg(i))) return 0;
+                if (!cardinality) {
+                    n = pb.get_coeff(d, i);
+                    if (!n.is_int()) return 0;
+                    values.push_back(n.to_string());
+                }
             }
+            params = std::move(values);
             return result;
         }
         if (arith.is_numeral(a, n)) {
@@ -174,6 +183,7 @@ struct exporter {
             case OP_TO_INT: return d->get_num_parameters() == 0 ? 35 : 0;
             case OP_IS_INT: return d->get_num_parameters() == 0 ? 36 : 0;
             case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
+            case OP_ABS: return d->get_num_parameters() == 0 ? 39 : 0;
             case OP_IDIVIDES:
                 if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_int())
                     return 0;
@@ -646,6 +656,47 @@ void test_finite_field_transport() {
     }
 }
 
+void test_pseudo_boolean_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    pb_util pb(m);
+    expr_ref p(m.mk_const("pb-p", m.mk_bool_sort()), m);
+    expr_ref q(m.mk_const("pb-q", m.mk_bool_sort()), m);
+    expr* args[] = {p, q};
+    sort* domain[] = {m.mk_bool_sort(), m.mk_bool_sort()};
+    std::ostringstream output;
+    exporter e(m, output);
+    parameter parameters[] = {parameter(4), parameter(2), parameter(3)};
+    for (auto [kind, expected] : {std::pair{OP_PB_GE, 500u}, std::pair{OP_PB_LE, 501u},
+                                 std::pair{OP_PB_EQ, 502u}, std::pair{OP_AT_LEAST_K, 503u},
+                                 std::pair{OP_AT_MOST_K, 504u}}) {
+        bool cardinality = kind == OP_AT_LEAST_K || kind == OP_AT_MOST_K;
+        expr_ref term(m.mk_app(pb.get_family_id(), kind, cardinality ? 1 : 3,
+                              parameters, 2, args), m);
+        std::vector<std::string> values;
+        std::vector<std::string> wanted = cardinality ?
+            std::vector<std::string>{"4"} : std::vector<std::string>{"4", "2", "3"};
+        if (e.tag(to_app(term), values) != expected || values != wanted)
+            throw std::runtime_error("incorrect pseudo-Boolean parameter transport");
+        func_decl_ref opaque(m.mk_func_decl(to_app(term)->get_decl()->get_name(),
+                                           2, domain, m.mk_bool_sort()), m);
+        expr_ref counterfeit(m.mk_app(opaque.get(), 2u, args), m);
+        if (e.tag(to_app(counterfeit), values) != 0)
+            throw std::runtime_error("uninterpreted pseudo-Boolean operator acquired a builtin tag");
+    }
+    parameter fractions[] = {parameter(rational(3, 2)), parameter(rational(1, 2)), parameter(1)};
+    expr_ref fractional(m.mk_app(pb.get_family_id(), OP_PB_GE, 3, fractions, 2, args), m);
+    std::vector<std::string> values;
+    if (e.tag(to_app(fractional), values) != 0 || !values.empty())
+        throw std::runtime_error("fractional pseudo-Boolean parameters were truncated");
+    parameter malformed[] = {parameter(m.mk_bool_sort()), parameter(2), parameter(3)};
+    func_decl_info info(pb.get_family_id(), OP_PB_GE, 3, malformed);
+    func_decl_ref bad(m.mk_func_decl(symbol("pbge"), 2, domain, m.mk_bool_sort(), info), m);
+    expr_ref invalid(m.mk_app(bad.get(), 2u, args), m);
+    if (e.tag(to_app(invalid), values) != 0 || !values.empty())
+        throw std::runtime_error("non-numeric pseudo-Boolean parameters acquired a builtin tag");
+}
+
 void test_bit_predicate_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -669,6 +720,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     test_bit_predicate_parameters();
     test_arithmetic_cast_transport();
     test_finite_field_transport();
+    test_pseudo_boolean_transport();
     std::ifstream input(argv[++i]);
     std::filesystem::path directory(argv[++i]);
     if (!input) throw std::runtime_error("cannot open arena cases");

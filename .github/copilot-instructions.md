@@ -306,14 +306,23 @@ never rewrite measured hashes to pretend the old bytes were verified.
 Pseudo-Boolean acceptance uses `--acceptance-family pseudo-Boolean`,
 `ArenaPseudoBooleanTests` and rows 1092-1112. The first ten conversions are
 1092-1100 and 1102; do not relabel the rational-coefficient row 1101.
-Native transport derives LE/GE/EQ tags and exact integer parameters from the
-PB plugin, including implicit unit cardinality weights. The semantic checker
+Current native transport uses canonical tags 500-504 and the Shannon checker
+described below. Historical tags 550-552 remain isolated in
+`Z3.PseudoBoolean.BoundedDispatch`; do not overwrite either independently
+proved protocol when integrating branches. The historical semantic checker
 enumerates every valuation of three Boolean atoms and independently checks
 coverage, types, coefficient arity, eight-term/magnitude-128 limits and
 128-node endpoints. Retain all 29 controls, including malformed parameters,
 unsupported signatures, roots and repeated pending leaves. Split environment,
 lookup and Boolean-cube proofs; the cube uses zero unfolding fuel and verifies
-in 25ms. No producer regeneration is needed for this separate AST dispatcher.
+in 25ms. This scoped selector now runs both protocols' 98 controls through
+`ArenaPseudoBooleanTests`, which delegates canonical cases to `ArenaPbTests`.
+Include all four fixture roots (`ArenaReplay`, `ArenaPbTests`,
+`ArenaPseudoBooleanTests` and generated `ArenaCases`) in this scoped gate:
+omitting the delegated fixture fails strict warning 241 on a private cache.
+No producer regeneration is needed for these separate AST dispatchers.
+The arena integration already carries twenty integral PB ACCEPTs; refreshing
+their native DAGs is integration validation, not twenty new conversions.
 
 Finite-field acceptance uses the same scoped phases with
 `--acceptance-family finite-field`, `ArenaFiniteFieldTests`, and rows 1078-1091.
@@ -338,7 +347,7 @@ unrelated dated measurements during concurrent theory development.
 Array acceptance uses `--acceptance-family array` with `ArenaArrayTests` and
 rows 549-581. The first scoped batch converts thirteen prior PARTIAL rows:
 549-554, 558-562, 574-575. Its checker currently requires one Int index, Int
-elements and at most 128 nodes per endpoint; declarations, tags, parameters,
+elements, a combined 512-node budget and a 64-store shadow-search bound; declarations, tags, parameters,
 literal denominators and child sorts must match exactly. Primitive functional
 read/store/constant/equality/ITE semantics justify the derived array laws;
 do not infer map/as-array meanings from their opaque transported names. Retain
@@ -347,6 +356,15 @@ disconnected-root and shared-leaf-occurrence controls. Use the same scoped
 publication/preservation gate as finite sets and fields, never a full-matrix
 replay merely to validate these selected rows.
 
+Pseudo-Boolean acceptance uses `--acceptance-family pseudo-boolean` with
+`ArenaPbTests` and rows 1092-1112. Native transport preserves integer
+thresholds and coefficients; nonintegral parameters stay opaque. The checker
+proves its weighted Shannon compilation against concrete integer-sum semantics,
+then uses the existing exhaustive Boolean truth-table theorem. Keep the
+three-atom, four-weighted-argument, depth-four and combined 64-node limits,
+closed scopes, exact declarations, negative controls and scoped preservation
+gate. Rational source row 1101 remains outside this integer-only milestone.
+
 ## Cross-machine handoff and safe publication
 
 ### Arena1 milestone stream
@@ -354,8 +372,11 @@ replay merely to validate these selected rows.
 Continue the theory-gap/acceptance milestone stream on `arena1`, preserving its
 local work. Commit and push each validated milestone to `origin/arena1`, never
 to `arena`. After every successful push, publish its visuals with
-`gh workflow run update-coz3-pages.yml --repo Z3Prover/bench -f arena_ref=arena1`
-and verify the publisher, Pages deployment and exact live artifacts.
+`gh workflow run update-coz3-pages.yml --repo Z3Prover/bench -f arena_ref=arena1 -f refresh_nfv=false`
+and verify the publisher, Pages deployment and exact live artifacts. The
+publisher retains its global lock through live-byte verification; do not
+release it at the Git push or refresh unrelated NFV history for an arena-only
+milestone.
 Then pull `origin arena` into `arena1` before beginning the next milestone;
 preserve concurrent changes and revalidate only the intersecting cone. Keep the
 merge local until the next milestone push, and never force-push either branch.

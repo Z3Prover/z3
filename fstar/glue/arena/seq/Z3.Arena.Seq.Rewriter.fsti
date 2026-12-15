@@ -89,6 +89,18 @@ let search_reduce (p:request)
     if search_checked p r then r else failed ()
   | None -> failed ()
 
+let equality_checked (p:request) (r:plan) =
+  r.rule = 400ul && r.kind = 4ul && r.number = I.zero &&
+  valid_id p.source && binary p.source 51ul && p.source.sort_tag = 0ul &&
+  p.source.width = 0ul && valid_id p.left && same_sort p.right p.left &&
+  p.left.sort_tag = 5ul && p.source.arg0 = p.left.id && p.source.arg1 = p.right.id &&
+  ((empty_seq p.left && U.lte p.left.parameters 1ul && unary p.right 89ul) ||
+   (empty_seq p.right && U.lte p.right.parameters 1ul && unary p.left 89ul))
+let equality_reduce (p:request)
+  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ equality_checked p r} =
+  let r = { (failed ()) with rule = 400ul; kind = 4ul; number = I.zero } in
+  if equality_checked p r then r else failed ()
+
 let checked (p:request) (r:plan) =
   r.rule = 400ul && valid_id p.source && valid_id p.left &&
   p.source.parameters = 0ul && p.source.arg0 = p.left.id &&
@@ -173,12 +185,15 @@ let candidate (p:request) : plan =
 
 let reduce (p:request)
   : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r \/ compact_checked p r \/ search_checked p r \/
+           equality_checked p r \/
            B.checked p r \/ P.checked p r \/ C.checked p r} =
   let r = candidate p in
   if checked p r then r
   else let r = compact_reduce p in
     if r.kind <> 0ul then r
     else let r = search_reduce p in
+    if r.kind <> 0ul then r
+    else let r = equality_reduce p in
     if r.kind <> 0ul then r
     else let r = B.reduce p in
     if r.kind <> 0ul then r
@@ -218,6 +233,15 @@ let search_source (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot int =
 val lemma_search_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
   : Lemma (requires search_checked p r /\ (empty_seq p.right ==> v p.right.id == []))
           (ensures search_source p v == I.v r.number)
+
+let faithful_equality (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot prop =
+  (empty_seq p.left ==> v p.left.id == []) /\
+  (empty_seq p.right ==> v p.right.id == []) /\
+  (unary p.left 89ul ==> L.length (v p.left.id) = 1) /\
+  (unary p.right 89ul ==> L.length (v p.right.id) = 1)
+val lemma_equality_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
+  : Lemma (requires equality_checked p r /\ faithful_equality p v)
+          (ensures (v p.left.id == v p.right.id <==> r.number = I.one))
 
 (* Membership at any fixed word; pointwise equality establishes language equality. *)
 let faithful_re (p:request) (v:U.t -> GTot bool) : GTot prop =

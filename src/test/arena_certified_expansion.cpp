@@ -249,6 +249,10 @@ void tst_arena_certified_expansion() {
                                         to_sort(s->get_parameter(0).get_ast())), m);
             expr_ref unit(seq.str.mk_unit(element), m);
             check(sequences, seq.str.mk_length(unit), one);
+            check(sequences, m.mk_eq(empty, unit), f);
+            check(sequences, m.mk_eq(unit, empty), f);
+            check(sequences, m.mk_eq(empty, x), nullptr);
+            check(sequences, m.mk_eq(unit, x), nullptr);
             expr_ref negative(arith.mk_int(-1), m), three(arith.mk_int(3), m);
             expr_ref length(seq.str.mk_length(x), m), other_length(seq.str.mk_length(y), m);
             expr_ref huge(arith.mk_numeral(rational("2147483648"), true), m);

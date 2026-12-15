@@ -18,6 +18,7 @@ discharge a checker leaf.
 | Seq-12: clipped windows and length bounds | At least 10 | Prove numeric window composition, prefix-window clipping/reassembly, shared offset/count skipping, nonpositive length arithmetic and nested-concat length reflection. Extend the producer with own-length and positive-scaled-length exhaustion. | Complete: 10 new ACCEPT rows and four guarded producer schemas |
 | Seq-13: literal content and bounded ground evaluation | 11 | Transport exact Z3 character code points; prove literal/unit conversion, compact powers and lengths, extraction and `at` from primitive list semantics. Extend certified producers with binary empty/unit concat lengths and numeral powers of empty/unit sequences. | Complete: 115/418 ACCEPT; six guarded producer schemas; full matching replay and artifact tests pass |
 | Seq-14: first/last occurrence search | 12 | Follow Lean `StrFuns.indexOf`: primitive first/last occurrence recursion, offset clipping, empty/self needles and length impossibility; reflect exact native search declarations. Add guarded search-boundary producers without changing the packet ABI. | Complete: 127/418 ACCEPT; five guarded producer schemas; full matching replay and artifact tests pass |
+| Seq-15: bounded ground predicates and compact equality | 10 | Reflect containment/prefix and compact ground equality from primitive list meanings and canonical-character injectivity. Prove known concat-chunk containment and prefix extension past unknown suffixes. Certify symmetric empty-versus-unit equality from sequence lengths. | Complete: 137/418 ACCEPT; one symmetric producer schema; full matching replay and artifact tests pass |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -353,16 +354,56 @@ SMT/Python/help smoke checks pass. SVG/GIF/HTML show both checker and producer
 gains while preserving all 87 preceding frozen history entries and external
 columns. Deferred progress-snapshot checks run after the refresh.
 
+### Seq-15 evidence
+
+The complete source-matching campaign ACCEPTs ten new Seq/regex rows:
+r0662, r0665, r0683, r0689, r0794, r0796-r0797 and r0801-r0803.
+Coverage increases **127 -> 137/418** against published Seq-14 `382be9701`;
+whole-matrix results are **593 ACCEPT / 548 PARTIAL / 4 unsupported**.
+No ACCEPTs or pending-count improvements are lost against either Seq-14 or
+integrated arena `f8bdc579e`.
+
+`Z3.Seq.GroundPredicateDispatch` proves containment, prefix and compact
+equality from primitive lists, following Lean `StrFuns.lean` prefix/infix
+meanings. Character comparisons use exact canonical-character injectivity;
+different computed lengths prove disequality without comparing unknown
+elements. Recursive lemmas extend known-prefix truth past unknown suffixes
+and known-chunk containment through arbitrary surrounding concat pieces.
+The actual nested-binary-concat fixture uses the existing proved flattening
+operation. The 512-element/depth-16 evaluation and 512-node expression
+budgets are unchanged; larger or noncanonical content retains fallback.
+
+The complete **47-source** focused closure, **eleven original native leaves**
+(including one existing reflexivity leaf), **293 production sources**,
+**36 fixtures**, **1,376 compiled controls** and **2,548 artifact/runtime tests**
+pass. The 48 new controls comprise 24 positives and 24 negatives, covering
+wrong results, malformed declarations, code-point limits, unknown pieces,
+open terms and budget fallback. The actual pure fixture is also verified
+directly and replayed from `ArenaControls`, following the existing non-Pulse
+scalar-test pattern.
+
+One symmetric empty-versus-unit equality producer schema increases **84 -> 85**,
+with **41 full / 24 partial** matrix rows; r0794 is newly fully certified.
+Both orientations follow from empty length zero and unit length one, not
+assumed element distinctness. Wrong links, metadata and sorts retain fallback.
+Real regeneration and all **78** provenance entries pass, with **74** preceding
+hashes unchanged. Three native suites pass, including **466** Seq/regex
+applications and **180** fallback controls. Native extraction retains 1,141
+passing cases and four unsupported inputs; checkout-pinned SMT/Python/help
+smoke checks pass. SVG/GIF/HTML distinguish the ten checker gains and one
+producer schema, preserving all 88 preceding frozen history entries and
+external columns. Deferred progress-snapshot checks run after the refresh.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
 |---|---|
 | Length arithmetic and in-bounds element access | Seq-13 adds bounded literal/compact ground length evaluation. Extend beyond these budgets and add conditional length normalization and typed `nth`/`nth_i` projections with explicit bounds; keep `nth_u` uninterpreted. |
-| Remaining contains, prefix, suffix and membership | Seq-10 adds singleton containment and binary concat/prefix/suffix cancellation proofs. Extend these bounded structural patterns to general vector traversal, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
+| Remaining contains, prefix, suffix and membership | Seq-15 adds bounded ground contains/prefix reflection, known concat-chunk containment and prefix extension past unknown suffixes. Extend the Seq-10 cancellation patterns to general vector traversal, suffix reflection, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
 | Remaining concat normalization and literal folding | Seq-13 adds exact String code-point transport and bounded fully ground folding. Add partial literal coalescing among unknown concat pieces (r0587), general producer literal packets and ordering evidence. |
 | Nested slicing, compact powers and concat traversal | Seq-12 adds numeric window composition, bounded leading-unit windows and prefix reassembly. Add signed symbolic suffix/prefix trims, general minimum/maximum bounds and compact powers with overflow-free host-side indices; the full traversal algorithms remain unproved. |
 | Remaining first/last occurrence search | Seq-14 proves primitive first/last recursion, offset clipping, empty/self needles, extraction bounds, length impossibility and bounded canonical-character search. Extend to symbolic concat skipping, contextual occurrence bounds and general element equality; preserve the `-1` failure convention and extremality. |
-| Sequence equality and compact ground utilities | Seq-13 adds concrete-string equality via checked literal/unit presentations and bounded expansion. Add general endpoint cancellation, length-split disjunctions and larger or partially symbolic compact utilities using the checked length/literal foundation. |
+| Sequence equality and compact ground utilities | Seq-15 adds bounded compact-power/concat equality and disequality, plus arbitrary-element length disequality and a symmetric empty-versus-unit producer. Add general endpoint cancellation, length-split disjunctions and larger or partially symbolic compact utilities using the checked length/literal foundation. |
 | String/character comparisons and conversions | Lexicographic order, code-point limits, numeric parsing/printing and invalid-input conventions; preserve the distinction between characters and arbitrary sequence elements. |
 | Regex loops, ranges and reverse | Repetition bounds, alphabet/code-point limits and congruence with complete language semantics. |
 | Nullability, derivatives, inclusion and ground matching | Certified recursive algorithms and termination/budget evidence, not assumed analysis answers. |

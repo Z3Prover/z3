@@ -34,6 +34,49 @@ Skipped busy ticks never advance the alternation; advance only after a pushed
 milestone's CoZ3 publication is verified. Stop only when both producer gaps and
 improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
+## Active arena1 milestone stream
+
+This checkout remains on `arena1`. Push only `origin/arena1`, publish with
+`arena_ref=arena1` and `refresh_nfv=false`, then integrate `origin arena`
+locally before the next milestone. The concurrent arena3 checkpoint below
+is retained progress context, not permission to switch this checkout.
+PB-2 publication and the post-push integration are complete. Acceptance is
+next; the thirteen array candidates 555, 556 and 563-573 remain PARTIAL in
+the retained campaign. Do not recount the twenty already accepted PB rows.
+
+## Concurrent arena3 proof-acceptance checkpoint
+
+The following checkpoint belongs to the separate `arena3` stream. Share at most 32
+workers across builds and tests. Batch at least ten genuine new closures before
+expensive validation, push milestones only to `arena3`, then immediately pull
+`origin arena`. Keep the five-minute arena monitor active.
+
+1. **Validated: twenty integer PB closures.** Rows 1092-1100 and 1102-1112
+   now pass actual native proof-DAG replay. Integer-sum semantics and a proved
+   Shannon compiler feed the exhaustive Boolean checker. All 69 scoped and
+   1,530 merged controls pass, together with the 297-source production closure
+   and fresh unscaled PB proof/client checks. Retain the incoming full campaign,
+   all 95 earlier rounds and all 1,125 unselected cases. The new mixed snapshot
+   is 615 ACCEPT / 526 PARTIAL / 4 unsupported; producer flags are unchanged.
+2. **Next candidate: thirteen array-map/as-array/set closures.** Assess rows
+   555, 556 and 563-573 against their exact native DAGs. Carry mapped-function
+   identity and complete signatures faithfully, define pointwise Boolean
+   array/set semantics, and prove any required lambda/binder substitution.
+   Do not relabel opaque mapped calls or extend Int-only claims to other
+   carriers. Reach ten valid closures before replay; combine independent
+   eligible obligations if some candidate rows require a larger proof boundary.
+3. **Then: finite/default array equality and binder obligations.** Rows
+   576-581 need checked finite-domain/default reasoning and capture-aware
+   substitution. Combine these six with a compatible unfinished batch rather
+   than lowering the ten-gain threshold or counting old array closures again.
+4. **Retain explicit semantic blockers.** Rational PB row 1101 needs faithful
+   rational transport and exact denominator/inequality reasoning. BV rows
+   341/342 need a resolved odd-arity XNOR interpretation; 517/520/524/526/527
+   retain their configurable legacy-div0 boundary. Unsupported rows
+   196/288/296/340 need genuine native arities or an explicit representation
+   change, not checker acceptance of nonexistent ASTs. Keep these out of gain
+   counts until their independent obligations are established.
+
 ## Ordered milestones
 
 | Milestone | Minimum improvements | Work and proof boundary |
@@ -112,10 +155,10 @@ Keep a ledger of delivered rows and explicit restrictions below.
 | ACCEPT-FS-2 | Ten conversions validated on merged arena1 | Rows 1048, 1056, 1060-1066, 1068 changed from PARTIAL to actual native proof-DAG ACCEPT 0 at merged source `ff1f1b1ef`. Typed Int ranges, finite cardinality, unary Int-to-Int maps, Int-to-Bool filters and singleton equality use primitive semantics, finite membership coherence and a fresh-insertion interval proof, not assumed rewrite laws. Each endpoint is bounded to 128 nodes; malformed declarations, unsupported carriers, map-intersection and malformed roots retain refusal. All twenty positive/refusal/root/shared-leaf controls passed. Splitting a 15.544s combined proof into six family lemmas and shape reduced the complete 18-source dispatcher closure to 18.28s, with a 45ms zero-fuel wrapper. The final exact-Git-byte replay passed all 285 production sources in 1075.12s (the observed long-running dependency was imported `Z3.Bv.Soundness`); three scoped fixtures took 304.54s. Cherry/GCC 15 replay measured 0.013-0.106 ms per row over five warmed calls. Restored merged transport passed 41 focused harness tests and fresh ten-row extraction. Line-ending-only input differences were formatted to their staged bytes, with LF defaults preserving older byte-exact producer exceptions; no unrelated source content changed. Round `accept-finite-set-fs2-10` retains all 1,135 unselected rows, all external/Lean and producer evidence, and all 88 prior history frames. Publish only to arena1, verify selected-ref CoZ3 visuals and complete the post-push arena pull before switching to rewrites. |
 | PB-1 | Eleven bounded producer schemas validated on arena1 | Rows 1092-1102 gain partial producer coverage; six native gaps close. A private shared 32-node packet, depth 12, three Boolean atoms and eight terms per constraint represents signed coefficients/bounds up to 128 after exact denominator clearing. All eight valuations are checked against signed mathematical meanings; typed declarations, topological/sort/root guards and unsupported fallback remain. Strict two-source closure passed in 18.51s/9.74s and real Custard extraction retains other producers and ABI. Operator induction plus zero-fuel Boolean-cube lemmas replaced a final-wrapper SMT expansion failure without raising limits; runtime calls are fully applied for Custard C. Native build, three affected suites, 28 direct/public positives and eight fallbacks in both proof modes, independent legacy equivalence and eleven arena-engine report fixtures pass; eighteen generator controls passed. Three coupled fixture cases require and test sole-sufficient-literal collapse. Producer-only round `pb-pb1-11` retains all historical checker measurements. Publication and post-push arena pull remain required. |
 | ACCEPT-PB-1 | Ten conversions validated on arena1 | Rows 1092-1100 and 1102 reached actual native proof-DAG ACCEPT 0. Declaration-derived LE/GE/EQ tags preserve exact integer thresholds/weights and implicit unit cardinality weights. Exhaustive signed mathematical sums cover all valuations of at most three Boolean atoms, independently checked for coverage; bounds are eight terms, magnitude 128 and 128 nodes per endpoint. Unsupported carriers/parameters, unbound variables, excess atoms and malformed/disconnected roots remain refused or pending. All 29 controls and twelve focused harness tests pass. The complete 16-source dispatcher closure passed in 34.59s, with environment/lookup/cube/final proof steps of 509/157/25/65ms. All 299 production dependencies passed in 30.22s; three scoped fixtures took 287.95s; Cherry/GCC 15 native-DAG replay took 0.0246-0.0445ms per row. All 413 recorded inputs match staged Git and worktree bytes. Round `accept-pb-pb1-10` retains 1,135 unselected cases, all prior scoped receipts, producer/external/Lean evidence and all 97 prior frames; the combined snapshot has 615 retained ACCEPTs. Rational row 1101 remains dated PARTIAL, with no denominator-semantics claim. Publication and post-push arena integration must finish before switching to rewrites. |
-| PB-2 | Ten bounded producer schemas validated on arena1 | Rows 1103-1112 gain partial producer coverage for tight-sum/GCD/common-coefficient normalization, general subthreshold pruning, EQ endpoints, unit OR/AND and mandatory/sufficient-literal decomposition. The multiple-sufficient pruning witness is new, not a relabel of PB-1's sole-sufficient shortcut. All 54 direct/public positives and eight fallbacks pass in both proof modes, with independent exhaustive equivalence, proof structure and rollback; three affected native suites and ten actual arena-engine report fixtures pass. Existing exhaustive proof kernel, generated artifacts, bounds and ABI are unchanged, so no redundant F* regeneration or unrelated full suite was run. Producer-only round `pb-pb2-10` retains all historical checker evidence. Publication and post-push integration remain required before switching to acceptance. |
+| PB-2 | Ten bounded producer schemas published; integration complete | Rows 1103-1112 gain partial producer coverage for tight-sum/GCD/common-coefficient normalization, general subthreshold pruning, EQ endpoints, unit OR/AND and mandatory/sufficient-literal decomposition. The multiple-sufficient pruning witness is new, not a relabel of PB-1's sole-sufficient shortcut. All 54 direct/public positives and eight fallbacks pass in both proof modes, with independent exhaustive equivalence, proof structure and rollback; three affected native suites and ten actual arena-engine report fixtures pass. Existing exhaustive proof kernel, generated artifacts, bounds and ABI are unchanged, so no redundant F* regeneration or unrelated full suite was run. Producer-only round `pb-pb2-10` was pushed in `e5ca659a4`; publisher 49421169930, exact-head Pages 49421303758 and all committed/live assets passed. Post-push arena integration retains 652 ACCEPTs and all prior evidence; twenty refreshed PB DAGs and 98 controls pass. Acceptance is next. |
 | Other milestones | Planned | Execute against the latest report and preceding milestone evidence. |
 
-PB-1 is the current validated rewrite batch: rows 1092-1102, eleven new
+PB-1 was validated before PB-2: rows 1092-1102, eleven new
 producer schemas rather than carrier/operand variants of an existing tick.
 The native candidate adds signed/negated-literal normalization, duplicate
 combination, positive denominator clearing, LE-to-GE orientation and inequality
