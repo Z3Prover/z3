@@ -580,10 +580,6 @@ namespace seq {
 
     expr_ref derive::is_nullable(expr* r) {
         SASSERT(m_util.is_re(r) || m_util.is_seq(r));
-        expr* r1 = nullptr, * r2 = nullptr, * cond = nullptr;
-        sort* seq_sort = nullptr;
-        unsigned lo = 0, hi = 0;
-        zstring s1;
         if (m_util.is_re(r)) {
             auto info = re().get_info(r);
             switch (info.nullable) {
@@ -592,23 +588,81 @@ namespace seq {
             default: break;
             }
         }
+        // Derivatives can nest regexes very deeply (one ite per element of a long word),
+        // so the nullability is computed bottom up with an explicit stack instead of a
+        // recursion over the structure of r. The results of subterms are cached for the
+        // duration of the call.
+        obj_map<expr, expr*> cache;
+        expr_ref_vector pinned(m);
+        ptr_buffer<expr> todo;
         expr_ref result(m);
+        todo.push_back(r);
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            if (cache.contains(e)) {
+                todo.pop_back();
+                continue;
+            }
+            if (!is_nullable_step(e, cache, todo, result))
+                continue;
+            todo.pop_back();
+            pinned.push_back(result);
+            cache.insert(e, result);
+        }
+        expr* n = nullptr;
+        VERIFY(cache.find(r, n));
+        return expr_ref(n, m);
+    }
+
+    // Computes the nullability of r from the nullability of its arguments in cache.
+    // If an argument is not in the cache yet, it pushes the missing arguments on todo,
+    // the one that is needed first on top, and returns false.
+    bool derive::is_nullable_step(expr* r, obj_map<expr, expr*> const& cache, ptr_buffer<expr>& todo, expr_ref& result) {
+        SASSERT(m_util.is_re(r) || m_util.is_seq(r));
+        expr* r1 = nullptr, * r2 = nullptr, * cond = nullptr;
+        sort* seq_sort = nullptr;
+        unsigned lo = 0, hi = 0;
+        zstring s1;
+        if (m_util.is_re(r)) {
+            auto info = re().get_info(r);
+            switch (info.nullable) {
+            case l_true: result = m.mk_true(); return true;
+            case l_false: result = m.mk_false(); return true;
+            default: break;
+            }
+        }
+        // nullable1, nullable2 := the cached nullability of a and b (b may be null)
+        expr* nullable1 = nullptr, * nullable2 = nullptr;
+        auto args = [&](expr* a, expr* b) {
+            bool has_a = cache.find(a, nullable1);
+            bool has_b = !b || cache.find(b, nullable2);
+            if (!has_b)
+                todo.push_back(b);
+            if (!has_a)
+                todo.push_back(a);
+            return has_a && has_b;
+        };
         if (re().is_concat(r, r1, r2) ||
             re().is_intersection(r, r1, r2)) {
-            expr_ref nullable1 = is_nullable(r1);
-            m_br.mk_and(nullable1, is_nullable(r2), result);
+            if (!args(r1, r2))
+                return false;
+            m_br.mk_and(nullable1, nullable2, result);
         }
         else if (re().is_union(r, r1, r2)) {
-            expr_ref nullable1 = is_nullable(r1);
-            m_br.mk_or(nullable1, is_nullable(r2), result);
+            if (!args(r1, r2))
+                return false;
+            m_br.mk_or(nullable1, nullable2, result);
         }
         else if (re().is_diff(r, r1, r2)) {
-            m_br.mk_not(is_nullable(r2), result);
-            m_br.mk_and(result, is_nullable(r1), result);
+            if (!args(r2, r1))
+                return false;
+            m_br.mk_not(nullable1, result);
+            m_br.mk_and(result, nullable2, result);
         }
         else if (re().is_xor(r, r1, r2)) {
-            expr_ref nullable1 = is_nullable(r1);
-            m_br.mk_xor(nullable1, is_nullable(r2), result);
+            if (!args(r1, r2))
+                return false;
+            m_br.mk_xor(nullable1, nullable2, result);
         }
         else if (re().is_star(r) ||
             re().is_opt(r) ||
@@ -628,24 +682,32 @@ namespace seq {
             (re().is_loop(r, r1, lo) && lo > 0) ||
             (re().is_loop(r, r1, lo, hi) && lo > 0) ||
             (re().is_reverse(r, r1))) {
-            result = is_nullable(r1);
+            if (!args(r1, nullptr))
+                return false;
+            result = nullable1;
         }
         else if (re().is_complement(r, r1)) {
-            m_br.mk_not(is_nullable(r1), result);
+            if (!args(r1, nullptr))
+                return false;
+            m_br.mk_not(nullable1, result);
         }
         else if (re().is_to_re(r, r1)) {
-            result = is_nullable(r1);
+            if (!args(r1, nullptr))
+                return false;
+            result = nullable1;
         }
         else if (m.is_ite(r, cond, r1, r2)) {
-            expr_ref nullable1 = is_nullable(r1);
-            m_br.mk_ite(cond, nullable1, is_nullable(r2), result);
+            if (!args(r1, r2))
+                return false;
+            m_br.mk_ite(cond, nullable1, nullable2, result);
         }
         else if (m_util.is_re(r, seq_sort)) {
             result = is_nullable_symbolic_regex(r, seq_sort);
         }
         else if (u().str.is_concat(r, r1, r2)) {
-            expr_ref nullable1 = is_nullable(r1);
-            m_br.mk_and(nullable1, is_nullable(r2), result);
+            if (!args(r1, r2))
+                return false;
+            m_br.mk_and(nullable1, nullable2, result);
         }
         else if (u().str.is_empty(r)) {
             result = m.mk_true();
@@ -660,7 +722,7 @@ namespace seq {
             SASSERT(m_util.is_seq(r));
             result = m.mk_eq(u().str.mk_empty(r->get_sort()), r);
         }
-        return result;
+        return true;
     }
 
     expr_ref derive::is_nullable_symbolic_regex(expr* r, sort* seq_sort) {
