@@ -52,6 +52,14 @@ Only three of the genuine 142 producer identities change; its original
 410-source production stamp is authenticated without staging/discovery or
 reverification. No failed validation or retried proof phase occurred.
 
+Published source **e937f1b98** passes independent Bench **49623965384**,
+CoZ3 **f99ab7d6c566**, Pages **49624041009** and exact committed/live
+GIF/SVG/HTML verification. The publisher job takes **3m3s**, including
+external Pages queue/deployment waiting, not local proof/build time.
+The subsequent actual `git pull --no-commit --no-ff origin arena` reports
+Already up to date at **c2af5dc29** in **0.958s**. No integration frame,
+native rebuild or unchanged validation is repeated.
+
 ## Arena1 regex language acceptance: 2026-12-15
 
 Baseline **03f02a371**, evidence `build/arena-accept-regex-empty`.

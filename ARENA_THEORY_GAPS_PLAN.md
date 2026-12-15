@@ -11,7 +11,7 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ### Two-coordinate Boolean Array producer milestone
 
-Locally verified on `arena1`, baseline **1237ac9dc**. Ten genuine frozen-
+Published **e937f1b98** on `arena1`, baseline **1237ac9dc**. Ten genuine frozen-
 binary certified declines become PASS across seven existing report rows
 **566-569, 571-573**. Rows 567/569 include both nested operand orders;
 566 also includes an Int/opaque mixed-index tuple. Seven previously failing
@@ -37,10 +37,17 @@ frame **213**. Counts remain **893 ACCEPT / 248 PARTIAL / 4 unsupported**:
 zero new matrix marks or ACCEPTs. Evidence:
 `build/arena-producer-array-two-boolean`.
 
-Publication and the mandatory actual `origin arena` pull are pending.
-Only after exact downstream source/Pages/asset verification and that pull,
-advance the existing two-minute idle schedule to **accept**. Push only
-`origin/arena1`; retain the aggregate eight-worker ceiling.
+Bench **49623965384**, CoZ3 **f99ab7d6c566** and Pages **49624041009**
+pass independent exact source/committed/live GIF, SVG and HTML verification.
+The subsequent actual `git pull --no-commit --no-ff origin arena` reports
+**Already up to date** at **c2af5dc29** in **0.958s**. No integration frame
+or unchanged tests are repeated. Retain this handoff locally until the
+next milestone.
+
+The existing two-minute idle schedule now advances to **accept**, requiring
+at least ten genuine actual native-DAG PARTIAL-to-ACCEPT0 conversions.
+Push only `origin/arena1`; retain the aggregate eight-worker ceiling and
+the exclusions on native arithmetic/BV/sequence/regex rewrite development.
 
 ### Regex language emptiness and singleton-reversal acceptance
 
