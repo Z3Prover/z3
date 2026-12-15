@@ -38,6 +38,21 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
 ## Retained arena1 milestone context
 
+The next arena1 acceptance milestone validates **twelve** structural FP rows:
+**1008-1017, 1021 and 1027**, previously valid native PASS / measured PARTIAL.
+The actual unchanged native DAGs now replay as **ACCEPT 0**, with 66 scoped
+controls and the complete 353-source production implementation closure passing.
+The mixed snapshot becomes **747 ACCEPT / 394 PARTIAL / 4 unsupported**,
+retaining all 1,133 unselected case dictionaries, six previous scoped receipts,
+145 historical frames and all producer/external/Lean evidence. IEEE special
+values, signed-zero distinctions, classification, strict comparison and
+rounding constants use concrete primitive semantics and small proved helpers.
+Finite numeral arithmetic, conversions, broader FP arithmetic, non-NaN min/max
+choices and unsupported signatures remain pending. No new arithmetic, BV or
+sequence rewrite rules are introduced. Publish this validated milestone only
+to `arena1`, immediately verify bench/CoZ3 publication, then pull `arena`
+locally before advancing back to the rewrite track.
+
 This checkout remains on `arena1`. Push only `origin/arena1`, publish with
 `arena_ref=arena1` and `refresh_nfv=false`, then integrate `origin arena`
 locally before the next milestone. The concurrent arena3 checkpoint below
@@ -140,8 +155,28 @@ rewriter, theory-plugin and sharing validation pass. Effective Boolean options
 are forwarded to both candidate reducers. Producer-only round `boolean-b1-18`
 keeps every measured replay record and the first 135 history frames exact;
 the unchanged 103-file producer receipt needs no regeneration or F* rerun.
-Finish its retention audit, arena1 publication and post-push arena pull before
-advancing back to acceptance.
+Its retention audit, arena1 publication and required post-push arena pull are
+now validated as described below; do not recount producer gains as ACCEPTs.
+
+B-1 is published as `e02887d8f`: publisher `49480703212`, exact-head Pages
+`49480756166` and all three committed/live asset hashes are verified for CoZ3
+`d873980e9`. The required integration at `3f49bc264` preserves all 1,145
+incoming case dictionaries exactly: **735 ACCEPT / 406 PARTIAL / 4 unsupported**,
+all six scoped receipts, 145 history frames and eighteen partial Boolean
+producer cells. All 107 incoming full-producer files match without regeneration.
+Both independent binder dispatchers and both control namespaces are retained;
+the original small implementation is now `BoundedDispatch`. The native cone
+passes 12 suites and all eighteen canonical producer fixtures; 26 focused
+binder/history harness tests pass. The complete 349-source proof gate and fresh
+scoped replay preserve 13 binder, 10 array-function and 20 PB ACCEPTs, the expected
+rational PB PARTIAL and all 77/54/103 controls. Six newly reached dependencies
+were normalized from existing CRLF worktrees to their staged LF bytes; initial
+gate/replay evidence remains archived rather than relabeled. Final audit checks
+480 exact staged/worktree source hashes and seven separate C++ source identities.
+Measured phase/retry timings and the remaining unchanged proof bottlenecks are
+in `ARENA_PROFILE.md`. Commit this validated integration locally, keep it
+unpushed until the next ten-improvement milestone, then change the next track
+to acceptance and re-triage against the retained 735-ACCEPT baseline.
 
 ## Concurrent arena3 proof-acceptance checkpoint
 

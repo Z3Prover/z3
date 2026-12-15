@@ -3222,3 +3222,136 @@ cache are under
 `/home/nbjorner/.cache/copilot-runs/arena-producer-fs3-bb11b4ed`.
 No unrelated full checker campaign, solver/binding smoke test or full unit
 suite was run. Publication and the post-push arena pull remain the next gate.
+
+## Arena1 FP structural acceptance: 2026-12-15
+
+Baseline is local retained integration `16f0a8e6034677b34a5c5b0bece8e61ea0e9e810`.
+Rows **1008-1017, 1021 and 1027** change from genuine recorded PARTIAL to
+native proof-DAG **ACCEPT 0**. All twelve native source/actual/expected formulas
+and proof DAGs remain byte-identical to their pre-change diagnostics. Only
+authenticated FP/rounding transport and proved semantic leaf coverage change.
+All 66 controls pass, including wrong roots, disconnected transitivity,
+repeated pending occurrences, signed-zero/NaN mistakes, spoofed names,
+malformed declarations, mixed formats, invalid rounding modes and budget edges.
+
+| Phase | Wall seconds | Meaning |
+|---|---:|---|
+| Initial 18-source FP implementation diagnostic | 3.22 | Two-worker scheduler; 49.889 outer seconds including staging/discovery |
+| Initial native build | 29.567 | Failed ambiguous overload in a new regression test; archived separately |
+| Corrected native build | 15.920 | Four workers, only remaining native harness object/link |
+| Replay/FP fixture diagnostic | 23.837 | Both changed fixture roots pass against verified dependencies |
+| Complete 353-source production verification | 35.33 | Four-worker scheduler, valid warm checked dependencies |
+| Production verifier subprocess | 37.943 | Included in the 39.951-second production gate |
+| Three scoped fixtures and their dependency scan | 19.016 | Replay, FP controls and twelve actual native DAGs |
+| Cherry extraction | 10.755 | Real extracted runtime, not a surrogate checker |
+| GCC 15.2 compilation | 32.459 | Guaranteed-tail-call gate retained |
+| Final production/replay pipeline | 145.455 | Includes preparation, discovery, hashing and all four preceding phases |
+| Scoped report update and one visual render | 34.797 | Windows Python/Pillow, 146 retained/new frames |
+| Twelve progress/history regressions | 1.087 | Separate from the seven scoped-update tests |
+
+```mermaid
+flowchart LR
+    D["New FP closure: 3.22s"] --> P["Complete production gate: 39.95s warm"]
+    P --> F["Scoped fixtures: 19.02s"]
+    F --> E["Cherry: 10.76s"]
+    E --> C["GCC: 32.46s"]
+    C --> A["12 ACCEPT 0 + 66 controls"]
+```
+
+The value laws, constant evaluator links, literal link, directed rewrites and
+final checker wrapper are separate small proofs at fuel 2, ifuel 1 and rlimit
+10. The largest new diagnostic proof, `lemma_directed`, takes **351 ms**.
+No imported BV/arithmetic/sequence proof or rewrite engine changed. The
+353-source gate reused byte-valid existing checked modules: its improvement
+over the preceding 1111.300-second integration gate is **warm-cache reuse**,
+not a claimed optimization of those old BV proof bodies. Complete implementation
+closures, source stability, tool identities and checked-digest stamps remain
+enforced. Do not sum overlapping native/proof diagnostics as end-to-end time.
+
+Before that gate, all **485** production/replay/producer source bytes matched
+the index and all **107** producer files retained their exact provenance.
+An initial overly broad all-repository preflight refused unrelated, unreached
+CRLF worktrees; none was normalized. A scoped-update invocation missing its
+required explicit rows was refused before writing reports; the corrected
+invocation retains the complete prior snapshot. Seven focused harness tests
+passed in 2.187 seconds. Evidence is under `build\arena-accept-fp12`.
+No full solver campaign, unrelated native suite, binding smoke test or producer
+regeneration was run.
+## Arena1 post-B-1 retained integration: 2026-12-15 (3f49bc264)
+
+Validated parents are published `e02887d8f49dea1287d9f9c264f9a00130c51098`
+and incoming `3f49bc2640c770a47cc0d0a048dfcdd5512e4dee`. The retained snapshot
+keeps every incoming case dictionary: **735 ACCEPT / 406 PARTIAL / 4 unsupported**,
+all six scoped receipts, 145 exact retained/new history frames and the eighteen
+B-1 partial producer cells. This is local integration, not another gain milestone
+or a fresh whole-matrix campaign; keep it unpushed until the next milestone.
+
+The incoming general binder dispatcher is retained byte-exactly. The independent
+arena1 implementation and fixtures are retained byte-exactly except for their
+new `BoundedDispatch` / `ArenaBoundedBinderTests` module names. The combined
+binder selector verifies both fixture roots and all 77 controls. Scoped replay
+covers that merge, its lambda/array-function caller and the dual PB control
+namespaces; unchanged theory campaigns are not rerun. All eighteen canonical
+Boolean fixtures still pass the real producer. The full incoming 107-file
+producer receipt matches without regeneration.
+
+| Phase | Elapsed seconds | Outcome |
+|---|---:|---|
+| Native incremental build, four workers | 40.71 | Affected target builds successfully |
+| Native arena cone, four workers | 19.69 | 12 suites pass |
+| Initial broader Python selection | 30.11 | 108 tests pass; unrelated full-campaign class lacks local campaign |
+| Corrected focused Python selection | 6.07 | 26 binder/history tests pass |
+| Four native extractions, sequential timer sum | 2.05 | 13 binder, 10 array-function, 21 PB and 18 certified Boolean cases pass |
+| Retained-union visuals | 22.40 | 145 frames rendered once |
+| Initial complete proof gate, four workers | 1159.40 | 349 sources pass; pre-LF evidence archived |
+| Initial sequential scoped pipelines | 311.61 | All three pass; pre-LF evidence archived |
+| Final exact-staged proof gate, four workers | 1111.30 | 349 sources pass; verifier subprocess 1065.73 |
+| Final binder pipeline | 113.81 | 13 ACCEPT, 77 controls |
+| Final array-function pipeline | 94.63 | 10 ACCEPT, 54 controls |
+| Final PB pipeline | 101.00 | 20 ACCEPT, expected rational PARTIAL, 103 controls |
+
+These are phase measurements, not additive end-to-end time. Native build,
+tests, extraction and rendering overlapped the initial proof gate; focused
+Python checks overlapped the initial scoped pipelines. The final three scoped
+pipelines are sequential (309.45 seconds total). Binary archive copying is
+outside the four native extraction timers. The chart compares measured phase
+durations, not a summed wall-clock budget:
+
+```mermaid
+xychart-beta
+    title "Final phase seconds (overlapping work is not additive)"
+    x-axis ["Proof gate", "Scoped replay", "Native build", "Native tests", "Focused Python", "Visuals"]
+    y-axis "Elapsed seconds" 0 --> 1200
+    bar [1111.30, 309.45, 40.71, 19.69, 6.07, 22.40]
+```
+
+The first post-replay audit exposed six pre-existing CRLF working copies newly
+entering the proof closure: the Lambda semantics, Lambda syntax and Swine Power
+interface/implementation pairs. All differed from staged blobs only by CRLF;
+none belongs to signed producer metadata. Original inputs, successful initial
+gate/replay receipts and the failed audit are preserved under
+`build\arena-merge-bool-b1-3f49\pre-lf`. Normalize only those six inputs, then
+validate their real staged bytes; do not rewrite measured receipt hashes.
+Native code, binary and extraction inputs remain unchanged, so their successful
+checks are reused. Publication instructions now require this cheap whole-closure
+staged-byte preflight before an expensive merge gate.
+
+Final audit passes **480 strict worktree/staged source hashes**, plus seven
+separately recorded native C++ working/index identities allowing only CRLF-to-LF
+conversion. All historical frames, measured case dictionaries, scoped receipts,
+artifact/library hashes and exact controls are retained. Receipts and timings:
+`build\arena-merge-bool-b1-3f49`.
+
+The final gate profiles 4,764 declarations. Three unchanged sequential BV
+soundness bridges still dominate: `lemma_equality_rewrite` **340.529s**,
+`lemma_bit_equalities` **313.403s**, and `lemma_addition_rewrite` **197.911s**
+(**851.843s** combined inside one module). These remain proof-factoring targets,
+not an implemented speedup or new BV rule work. No proof limits were raised,
+implementation closures omitted or cache stamps fabricated.
+
+B-1 publication is independently verified for source `e02887d8f`: bench
+`49480703212`, exact-head Pages `49480756166`, CoZ3
+`d873980e920553f9a462faa8b9038aacde343049`, and all three committed/live
+Git-blob hashes. Its receipt remains under
+`build\arena-rewrite-bool-b1-10\publication-receipt.json`; later live publications
+may supersede that exact verified deployment.
