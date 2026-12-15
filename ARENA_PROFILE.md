@@ -26,6 +26,74 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## arena3 Boolean/constant-array acceptance batch: 2026-12-15
+
+Source: `4842c2a45` merging `22d4b7b1d`, plus this checker/transport batch.
+Ten genuinely PARTIAL rows (566-573, 576, 577) reach ACCEPT 0; the mixed total
+is 673 ACCEPT / 468 PARTIAL / 4 unsupported across 110 records. The newer
+`be24e0491` arena checkpoint was fetched during validation and queued for the
+required post-push pull, not silently included in these frozen source inputs.
+Pools share at most 32 workers. Native work used 16 alongside at most five
+fixture modules, or 31 alongside one isolated proof/extraction worker.
+
+| Phase | Seconds | Scope and cache interpretation |
+|---|---:|---|
+| Initial production gate after integration | 229.56 | Complete 311-source closure; valid checked-cache reuse; not a cold toolchain build |
+| Final production refresh | 12.80 | Same complete closure after the final primitive interface/body edits; warm dependencies |
+| Final scoped fixture gate | 350.16 | Five dependency-scheduled roots; at most 32 workers |
+| Scoped Cherry extraction | 81.11 | Ten genuinely new native cases and 147 controls |
+| Scoped GCC compilation | 27.99 | Retained O1/tail-call/debug flags, GCC 15 |
+| Scoped native runtime | 0.0000149-0.0003262 | Per-row warmed medians, not campaign elapsed |
+| Shared-client fixture gate | 464.69 | 43 roots; complete affected main-control entry point |
+| Regression Cherry extraction | 93.51 | 55 retained native cases and 1,818 main controls |
+| Regression GCC compilation | 44.33 | Same retained compiler flags; all cases/controls pass |
+| CLI/library/binding incremental build | 11.17 | Native objects already built; excludes earlier unmeasured test-z3 compile diagnostics |
+| Six affected native suites | 0.19 | Six ready parallel jobs; overlaps the separate fixture task |
+| Final focused harness tests | 18.19 | 79 tests; excludes the explicitly full-matrix-only runtime class |
+
+```mermaid
+pie showData
+    title Final array gates - selected elapsed phases, not end-to-end time
+    "Scoped fixture gate" : 350.16
+    "Scoped Cherry" : 81.11
+    "Scoped GCC" : 27.99
+    "Shared fixture gate" : 464.69
+    "Regression Cherry" : 93.51
+    "Regression GCC" : 44.33
+```
+
+Final receipts are `build\arena_array_boolean\results.json`,
+`build\arena_array_boolean_regression\results.json` and their timing sidecars.
+Regression preparation was a cache hit: it has no new dependency-verification
+sidecar and is not another 12.80-second proof run. All 430 source hashes,
+including 84 producer/artifact entries, match working and staged canonical
+bytes. All 1,135 unselected dictionaries and 109 earlier records are retained.
+Thirteen renderer tests and rebuilt CLI/Python smokes also pass.
+
+The Boolean interface/body passed fresh unscaled checks in 8.55/8.44 s;
+the final primitive pair in 24.49/26.00 s; and the datatype pair in 7.69/7.85 s.
+These use fresh solvers at factor 1 with valid parent caches, not cold builds.
+Proofs use explicit pointwise/read facts at local resource limit 10. Native
+Boolean identities, union carrier links and the datatype tag migration are
+checked rather than weakening signatures or proof budgets.
+
+Rework is excluded from the diagram. An initial Pulse-wrapper syntax error
+stopped dependency scanning. A nine-of-ten runtime attempt exposed the missing
+store read-conjunction leaf. A later selection passed ten rows but only nine
+were new: the recording guard caught already-accepted 557 before any history
+update. Its 350.77-second scoped and 544.71-second shared fixture gates are
+diagnostic costs, not the final timings above or ten-gain evidence.
+Row 577 replaced 557; 557's redundant new ITE rule was removed and its retained
+native regression still passes. Diagnostic receipts/timings are archived in
+`diagnostic-nine-of-ten` and `pre-count-correction` subdirectories of the outputs.
+
+Shared fixture verification remains the largest measured final phase.
+Command times include startup, dependency/cache work and typechecking; they
+are not pure SMT time. Profile source discovery/staging and F* initialization
+before changing limits. More cores cannot shorten dependency chains by itself.
+Neither overlapping worker durations nor the diagram represents end-to-end
+implementation, diagnostics, publication or deployment time.
+
 ## Completed local validation: 2026-12-15, fifth integration
 
 Validated source: `4590461fd1e2d17d6d0e0a13a5b56f972154b797`.

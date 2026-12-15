@@ -907,8 +907,8 @@ PSEUDO_BOOLEAN_CONTROLS = {
     7933: ("pb_exhaustive_deep_boolean_equivalence", 0),
 }
 ARRAY_PRIMITIVE_CONTROLS = {
-    **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(26)},
-    **{13100 + i: (f"array_primitive_reject_{i}", 1) for i in range(22)},
+    **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(36)},
+    **{13100 + i: (f"array_primitive_reject_{i}", 1) for i in range(34)},
     13200: ("array_wrong_advertised_root", 4294967295),
     13201: ("array_disconnected_transitivity", 4294967295),
     13202: ("array_shared_pending_occurrences", 2),
@@ -931,6 +931,15 @@ ARRAY_PRIMITIVE_CONTROLS = {
 }
 ARRAY_CONTROLS.update(ARRAY_PRIMITIVE_CONTROLS)
 add_controls(ARRAY_PRIMITIVE_CONTROLS)
+BOOLEAN_ARRAY_CONTROLS = {
+    **{16000 + i: (f"boolean_array_accept_{i}", 0) for i in range(18)},
+    **{16100 + i: (f"boolean_array_reject_{i}", 1) for i in range(21)},
+    16200: ("boolean_array_wrong_advertised_root", 4294967295),
+    16201: ("boolean_array_disconnected_transitivity", 4294967295),
+    16202: ("boolean_array_shared_pending_occurrences", 2),
+}
+ARRAY_CONTROLS.update(BOOLEAN_ARRAY_CONTROLS)
+add_controls(BOOLEAN_ARRAY_CONTROLS)
 PB_CONTROLS = {
     **{14000 + i: (f"pb_integer_accept_{i}", 0) for i in range(44)},
     **{14100 + i: (f"pb_integer_reject_{i}", 1) for i in range(22)},
@@ -941,7 +950,7 @@ PB_CONTROLS = {
 add_controls(PB_CONTROLS)
 DATATYPE_CONTROLS = {
     **{15000 + i: (f"datatype_accept_{i}", 0) for i in range(28)},
-    **{15100 + i: (f"datatype_reject_{i}", 1) for i in range(22)},
+    **{15100 + i: (f"datatype_reject_{i}", 1) for i in range(24)},
     15200: ("datatype_wrong_advertised_root", 4294967295),
     15201: ("datatype_disconnected_transitivity", 4294967295),
     15202: ("datatype_shared_pending_occurrences", 2),
@@ -1213,6 +1222,7 @@ def prepare(args):
             "theories/array/Z3.Array.RewriteDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.ExhaustiveDispatch.fst",
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
+            "theories/array/Z3.Array.BooleanDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1360,6 +1370,7 @@ def pulse(args):
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
+        (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
         (HERE / "ArenaPseudoBooleanTests.fst", "pb-exhaustive-verification.log", []),
@@ -1414,6 +1425,8 @@ def pulse(args):
         if family == "array":
             checks.insert(1, (HERE / "ArenaArrayPrimitiveTests.fst",
                               "array-primitive-verification.log", []))
+            checks.insert(2, (HERE / "ArenaArrayBooleanTests.fst",
+                              "array-boolean-verification.log", []))
         if family == "bit-vector":
             checks[1:1] = [
                 (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
@@ -1580,7 +1593,7 @@ def update_scoped(args):
                   "malformed advertised roots, disconnected transitivity and repeated pending "
                   "leaf occurrences. Other theories retain their dated measurements.", ""]
     if any(entry["replay"]["replay_scope"] == "array" for entry in mixed["scoped_replays"]):
-        notes += ["Array replay currently covers one Int index and Int elements, with exact "
+        notes += ["The retained Int-array replay engines cover one Int index and Int elements, with exact "
                   "select/store/constant/equality/ITE declaration signatures and canonical "
                   "integer-literal distinctness. Its theorem interprets only primitive "
                   "functional reads, updates, constants, equality, ITE and integer values; "
@@ -1590,11 +1603,20 @@ def update_scoped(args):
                   "unsupported signatures remain pending; structural/root checks are unchanged.", ""]
         notes += ["The additional primitive array engine checks one-dimensional Int-indexed, Int-valued arrays "
                   "with concrete primitive select/store/constant, Int equality, array extensional "
-                  "equality and integer ITE semantics. Opaque terms have arbitrary interpretations; "
+                  "equality, integer ITE, Boolean conjunction, same-base/index equal-store "
+                  "and constant-store/default equality semantics. "
+                  "Opaque terms have arbitrary interpretations; "
                   "no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, "
                   "a combined 512-node budget and a 64-store shadow-search limit fail closed. "
                   "Other element/index sorts and broader array operations remain outside this engine. "
                   "Producer certification flags and unrelated replay measurements are preserved.", ""]
+        notes += ["Boolean-array replay interprets authenticated native Boolean map/set declarations "
+                  "pointwise over Int indices and Bool elements. Exhaustive truth-table soundness "
+                  "covers every valuation of at most three opaque array atoms, with 128 combined "
+                  "AST nodes; subset and array equality quantify over every Int index. Boolean "
+                  "literal constants, NOT, AND, OR, union and difference have concrete primitive "
+                  "meanings, not assumed rewrite laws or sampled indices. Opaque mapped functions, "
+                  "other carriers and binder/default-array laws remain outside this engine.", ""]
     if any(entry["replay"]["replay_scope"] == "pseudo-boolean" for entry in mixed["scoped_replays"]):
         notes += ["Pseudo-Boolean replay interprets genuine integer threshold/coefficient "
                   "parameters and cardinalities, with exact declarations and Boolean signatures. "

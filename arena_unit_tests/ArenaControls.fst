@@ -63,7 +63,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 15000 && I.v index < 15203) {
+  if (I.v index >= 16000 && I.v index < 16203) {
+    ArenaArrayBooleanTests.run index
+  } else if (I.v index >= 15000 && I.v index < 15203) {
     Datatypes.run index
   } else if (I.v index >= 14000 && I.v index < 14203) {
     PB.run index
