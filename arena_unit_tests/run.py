@@ -839,6 +839,8 @@ add_controls({10000 + i: (f"sequence_element_accept_{i}", 0) for i in range(26)}
 add_controls({10026 + i: (f"sequence_element_reject_{i}", 1) for i in range(34)})
 add_controls({10100 + i: (f"sequence_character_accept_{i}", 0) for i in range(30)})
 add_controls({10130 + i: (f"sequence_character_reject_{i}", 1) for i in range(35)})
+add_controls({10200 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(28)})
+add_controls({10228 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -1078,7 +1080,7 @@ MODEL_VALUE_CONTROLS = {
 }
 add_controls(MODEL_VALUE_CONTROLS)
 add_controls({
-    24000 + i: (f"distinct_rewrite_{i}", 0 if i in {0, 1, 3, 4, 6, 7, 12, 14, 16} else 1)
+    28000 + i: (f"distinct_rewrite_{i}", 0 if i in {0, 1, 3, 4, 6, 7, 12, 14, 16} else 1)
     for i in range(18)
 })
 add_controls({
@@ -1095,14 +1097,26 @@ add_controls({
 })
 TYPED_VALUE_CONTROLS = {
     index: CONTROLS[index]
-    for group in (range(22000, 22017), range(24000, 24018), range(25000, 25015),
+    for group in (range(22000, 22017), range(28000, 28018), range(25000, 25015),
                   range(26000, 26016), range(27000, 27016))
     for index in group
 }
+FLOATING_POINT_CONTROLS = {
+    **{24000 + i: (f"floating_point_accept_{i}", 0) for i in range(44)},
+    **{24100 + i: (f"floating_point_reject_{i}", 1) for i in range(16)},
+    24200: ("floating_point_wrong_advertised_root", 4294967295),
+    24201: ("floating_point_disconnected_transitivity", 4294967295),
+    24202: ("floating_point_shared_pending_occurrences", 2),
+    24210: ("floating_point_endpoint_within_budget", 0),
+    24211: ("floating_point_endpoint_over_budget", 1),
+    24212: ("floating_point_open_endpoint", 1),
+}
+add_controls(FLOATING_POINT_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
                    "datatype": range(1113, 1124),
+                   "floating-point": range(1000, 1044),
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "binder": {1133, 1134, *range(1137, 1146)},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
@@ -1442,6 +1456,8 @@ def prepare(args):
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "glue/proof/Z3.Proof.BinderGuard.fst",
             "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
+            "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
@@ -1470,7 +1486,8 @@ def prepare(args):
             "theories/seq/Z3.Seq.GroundPredicateDispatch.fst",
             "theories/seq/Z3.Seq.ConditionalDispatch.fst",
             "theories/seq/Z3.Seq.ElementDispatch.fst",
-            "theories/seq/Z3.Seq.CharacterDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.CharacterDispatch.fst",
+            "theories/seq/Z3.Seq.BoundaryDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1581,30 +1598,41 @@ def pulse(args):
 
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
-    text += ["fn run (index:I.t)", "  requires emp", "  returns result:I.t", "  ensures emp", "{",
-             "  match I.v index {"]
-    for item in successful:
-        contextual = "fixture_model_values:true" in item.get("options", "").split()
-        entry = "ArenaContextReplay.check" if contextual else "ArenaReplay.check"
-        if contextual:
-            item["semantic_context"] = {
-                "kind": "checked-finite-native-model-values",
-                "max_points": 16,
-                "contract": "Z3.Semantics.FiniteContext.admissible",
-            }
-        text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
-                 f"      {entry} p a b", "    }"]
     controls_module = {"finite-set": "ArenaFiniteSetTests",
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
                        "datatype": "ArenaDatatypeTests",
-                       "binder": "ArenaBinderTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
                        "typed-value": "ArenaValueTests",
+                       "binder": "ArenaBinderTests",
+                       "floating-point": "ArenaFloatingPointTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
-    text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
+    header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
+    ordered = sorted(successful, key=lambda item: item["row"])
+    groups = [ordered[start:start + 64] for start in range(0, len(ordered), 64)]
+    for number, group in enumerate(groups):
+        text += [f"fn run_group_{number} (index:I.t)", *header, "  match I.v index {"]
+        for item in group:
+            contextual = "fixture_model_values:true" in item.get("options", "").split()
+            entry = "ArenaContextReplay.check" if contextual else "ArenaReplay.check"
+            if contextual:
+                item["semantic_context"] = {
+                    "kind": "checked-finite-native-model-values",
+                    "max_points": 16,
+                    "contract": "Z3.Semantics.FiniteContext.admissible",
+                }
+            text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
+                     f"      {entry} p a b", "    }"]
+        text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
+    text += ["fn run (index:I.t)", *header]
+    for number, group in enumerate(groups):
+        text += [f"  {'if' if number == 0 else '} else if'} (I.v index <= {group[-1]['row']}) {{",
+                 f"    run_group_{number} index"]
+    text += ([f"  }} else {{ {controls_module}.run index }}"] if groups
+             else [f"  {controls_module}.run index"])
+    text += ["}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
     cache.mkdir(parents=True, exist_ok=True)
@@ -1623,6 +1651,8 @@ def pulse(args):
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
+        (HERE / "ArenaBoundedBinderTests.fst", "bounded-binder-verification.log", []),
+        (HERE / "ArenaFloatingPointTests.fst", "floating-point-verification.log", []),
         (HERE / "ArenaBinderTests.fst", "binder-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
@@ -1641,6 +1671,7 @@ def pulse(args):
         (HERE / "ArenaSequenceGroundPredicateTests.fst", "sequence-ground-predicate-verification.log", []),
         (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
         (HERE / "ArenaSequenceCharacterTests.fst", "sequence-character-verification.log", []),
+        (HERE / "ArenaSequenceBoundaryTests.fst", "sequence-boundary-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1685,6 +1716,9 @@ def pulse(args):
                               "array-boolean-verification.log", []))
         if family == "pseudo-Boolean":
             checks.insert(1, (HERE / "ArenaPbTests.fst", "pb-verification.log", []))
+        if family == "binder":
+            checks.insert(1, (HERE / "ArenaBoundedBinderTests.fst",
+                              "bounded-binder-verification.log", []))
         if family == "bit-vector":
             checks[1:1] = [
                 (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
@@ -1710,6 +1744,7 @@ def pulse(args):
                            "pseudo-boolean": PB_CONTROLS,
                            "datatype": DATATYPE_CONTROLS,
                            "binder": BINDER_CONTROLS,
+                           "floating-point": FLOATING_POINT_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
@@ -2483,7 +2518,7 @@ def main():
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
     parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function", "binder", "typed-value",
-                                                       "pseudo-boolean", "pseudo-Boolean", "datatype"),
+                                                       "pseudo-boolean", "pseudo-Boolean", "datatype", "floating-point"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

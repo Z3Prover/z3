@@ -12,6 +12,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/array_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
 #include "ast/ff_decl_plugin.h"
+#include "ast/fpa_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/pb_decl_plugin.h"
@@ -98,8 +99,9 @@ struct exporter {
     pb_util pb;
     datatype_util datatypes;
     datalog::dl_decl_util domains;
+    fpa_util floats;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m), domains(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m), domains(m), floats(m) {}
 
     bool datatype_shape(sort* s, unsigned& first, int& second) {
         if (!datatypes.is_datatype(s)) return false;
@@ -125,9 +127,13 @@ struct exporter {
         if (domains.is_finite_sort(s)) {
             auto size = domains.try_get_size(s);
             if (size && *size > 0)
-                return "(SortApp (ExtensionSymbol 910 " + std::to_string(*size) +
+                return "(SortApp (ExtensionSymbol 940 " + std::to_string(*size) +
                     ") [(BaseSort " + quote("finite-domain!" + std::to_string(s->get_id())) + ")])";
         }
+        if (floats.is_float(s))
+            return "(SortApp (FloatSymbol " + std::to_string(floats.get_ebits(s)) +
+                " " + std::to_string(floats.get_sbits(s)) + ") [])";
+        if (floats.is_rm(s)) return "(SortApp RoundingModeSymbol [])";
         sort* element = nullptr;
         if (sets.is_finite_set(s, element))
             return "(SortApp FiniteSetSymbol [" + sort_text(element) + "])";
@@ -300,7 +306,7 @@ struct exporter {
             if (!size || *size == 0 || !n.is_uint64() || n.get_uint64() >= *size)
                 return 0;
             params = {n.to_string()};
-            return 910;
+            return 940;
         }
         if (d->get_decl_kind() != datalog::OP_DL_LT || d->get_arity() != 2 ||
             d->get_num_parameters() != 0 || !m.is_bool(a))
@@ -310,7 +316,67 @@ struct exporter {
             d->get_domain(0) != s || d->get_domain(1) != s)
             return 0;
         auto size = domains.try_get_size(s);
-        return size && *size > 0 ? 911 : 0;
+        return size && *size > 0 ? 941 : 0;
+    }
+
+    unsigned floating_tag(app* a, std::vector<std::string>& params) {
+        auto* f = a->get_decl();
+        unsigned count = a->get_num_args();
+        if (f->get_family_id() != floats.get_family_id() || f->get_arity() != count)
+            return 0;
+        for (unsigned i = 0; i < count; ++i)
+            if (f->get_domain(i) != a->get_arg(i)->get_sort()) return 0;
+        if (count == 0) {
+            if (floats.is_rm(a) && f->get_num_parameters() == 0) {
+                unsigned mode;
+                switch (f->get_decl_kind()) {
+                case OP_FPA_RM_NEAREST_TIES_TO_EVEN: mode = 0; break;
+                case OP_FPA_RM_NEAREST_TIES_TO_AWAY: mode = 1; break;
+                case OP_FPA_RM_TOWARD_POSITIVE: mode = 2; break;
+                case OP_FPA_RM_TOWARD_NEGATIVE: mode = 3; break;
+                case OP_FPA_RM_TOWARD_ZERO: mode = 4; break;
+                default: return 0;
+                }
+                params = {std::to_string(mode)};
+                return 921;
+            }
+            if (!floats.is_float(a) || !floats.is_numeral(a)) return 0;
+            if (floats.is_nan(a)) return 900;
+            if (floats.is_pinf(a)) return 901;
+            if (floats.is_ninf(a)) return 902;
+            if (floats.is_pzero(a)) return 903;
+            if (floats.is_nzero(a)) return 904;
+            return 0;
+        }
+        if (f->get_num_parameters() != 0 || !floats.is_float(a->get_arg(0)))
+            return 0;
+        auto* s = a->get_arg(0)->get_sort();
+        unsigned op;
+        bool boolean = false;
+        unsigned arity = 1;
+        switch (f->get_decl_kind()) {
+        case OP_FPA_NEG: op = 905; break;
+        case OP_FPA_ABS: op = 906; break;
+        case OP_FPA_LT: op = 907; boolean = true; arity = 2; break;
+        case OP_FPA_LE: op = 908; boolean = true; arity = 2; break;
+        case OP_FPA_GT: op = 909; boolean = true; arity = 2; break;
+        case OP_FPA_GE: op = 910; boolean = true; arity = 2; break;
+        case OP_FPA_EQ: op = 911; boolean = true; arity = 2; break;
+        case OP_FPA_IS_NAN: op = 912; boolean = true; break;
+        case OP_FPA_IS_INF: op = 913; boolean = true; break;
+        case OP_FPA_IS_ZERO: op = 914; boolean = true; break;
+        case OP_FPA_IS_NORMAL: op = 915; boolean = true; break;
+        case OP_FPA_IS_SUBNORMAL: op = 916; boolean = true; break;
+        case OP_FPA_IS_NEGATIVE: op = 917; boolean = true; break;
+        case OP_FPA_IS_POSITIVE: op = 918; boolean = true; break;
+        case OP_FPA_MIN: op = 919; arity = 2; break;
+        case OP_FPA_MAX: op = 920; arity = 2; break;
+        default: return 0;
+        }
+        if (count != arity || (boolean ? !m.is_bool(f->get_range()) : f->get_range() != s))
+            return 0;
+        for (expr* arg : *a) if (arg->get_sort() != s) return 0;
+        return op;
     }
 
     unsigned tag(app* a, std::vector<std::string>& params) {
@@ -323,10 +389,11 @@ struct exporter {
                 d->get_parameter(1).get_ast() != a->get_sort())
                 return 0;
             params = {std::to_string(static_cast<unsigned>(d->get_parameter(0).get_int()))};
-            return 900;
+            return 930;
         }
         if (d->get_family_id() == domains.get_family_id())
             return finite_domain_tag(a, params);
+        if (d->get_family_id() == floats.get_family_id()) return floating_tag(a, params);
         if (integer_function(d) && a->get_num_args() == d->get_arity()) {
             for (unsigned i = 0; i < a->get_num_args(); ++i)
                 if (a->get_arg(i)->get_sort() != d->get_domain(i)) return 0;
@@ -645,9 +712,9 @@ struct exporter {
             if (op == 706) declaration_name = "array.map.function";
             if (op == 707) declaration_name = "array.as-function";
             if (op == 708) declaration_name = "int.function";
-            if (op == 900) declaration_name = "model.value";
-            if (op == 910) declaration_name = "fd.numeral";
-            if (op == 911) declaration_name = "fd.lt";
+            if (op == 930) declaration_name = "model.value";
+            if (op == 940) declaration_name = "fd.numeral";
+            if (op == 941) declaration_name = "fd.lt";
             if (op == 520) declaration_name = "pbge.rational";
             if (op == 521) declaration_name = "pble.rational";
             if (op == 522) declaration_name = "pbeq.rational";
@@ -825,6 +892,39 @@ struct external_exporter {
         out << "]}\n";
     }
 };
+
+void test_floating_point_transport() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    fpa_util fp(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    auto* s = fp.mk_float_sort(8, 24);
+    if (e.sort_text(s) != "(SortApp (FloatSymbol 8 24) [])" ||
+        e.sort_text(fp.mk_rm_sort()) != "(SortApp RoundingModeSymbol [])")
+        throw std::runtime_error("incorrect floating-point sort transport");
+    expr_ref values[] = {
+        expr_ref(fp.mk_nan(s), m), expr_ref(fp.mk_pinf(s), m),
+        expr_ref(fp.mk_ninf(s), m), expr_ref(fp.mk_pzero(s), m),
+        expr_ref(fp.mk_nzero(s), m)
+    };
+    for (unsigned i = 0; i < 5; ++i) {
+        std::vector<std::string> params;
+        if (e.tag(to_app(values[i].get()), params) != 900 + i || !params.empty())
+            throw std::runtime_error("incorrect floating-point special-value transport");
+    }
+    expr_ref rm(fp.mk_round_toward_zero(), m);
+    std::vector<std::string> params;
+    if (e.tag(to_app(rm.get()), params) != 921 || params != std::vector<std::string>{"4"})
+        throw std::runtime_error("incorrect rounding-mode transport");
+    expr_ref x(m.mk_const("fp-x", s), m);
+    sort* domain[] = {s};
+    func_decl_ref fake(m.mk_func_decl(symbol("fp.neg"), 1, domain, s), m);
+    expr_ref opaque(m.mk_app(fake.get(), x.get()), m);
+    params.clear();
+    if (e.tag(to_app(opaque.get()), params) != 0)
+        throw std::runtime_error("opaque floating-point name acquired a primitive tag");
+}
 
 void test_rotation_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
@@ -1081,7 +1181,7 @@ void test_model_value_transport() {
     for (unsigned index : {0u, 1u, 4294967295u}) {
         expr_ref value(m.mk_model_value(index, carrier), m);
         std::vector<std::string> parameters;
-        if (e.tag(to_app(value), parameters) != 900 ||
+        if (e.tag(to_app(value), parameters) != 930 ||
             parameters != std::vector<std::string>{std::to_string(index)})
             throw std::runtime_error("native model-value identity was not preserved");
     }
@@ -1089,7 +1189,7 @@ void test_model_value_transport() {
     expr_ref interpreted(m.mk_model_value(0, arith.mk_int()), m);
     for (expr* value : {named.get(), interpreted.get()}) {
         std::vector<std::string> parameters;
-        if (e.tag(to_app(value), parameters) == 900)
+        if (e.tag(to_app(value), parameters) == 930)
             throw std::runtime_error("non-carrier model value acquired a finite-context identity");
     }
     parameter wrong_link[] = {parameter(0), parameter(arith.mk_int())};
@@ -1110,16 +1210,16 @@ void test_finite_domain_transport() {
     std::ostringstream output;
     exporter e(m, output);
     if (e.sort_text(domain) == e.sort_text(other) ||
-        e.sort_text(domain).find("(ExtensionSymbol 910 4)") == std::string::npos)
+        e.sort_text(domain).find("(ExtensionSymbol 940 4)") == std::string::npos)
         throw std::runtime_error("finite-domain sort identity or cardinality was lost");
     expr_ref one(dl.mk_numeral(1, domain), m);
     expr_ref two(dl.mk_numeral(2, domain), m);
     expr_ref less(dl.mk_lt(one, two), m);
     std::vector<std::string> parameters;
-    if (e.tag(to_app(one), parameters) != 910 || parameters != std::vector<std::string>{"1"})
+    if (e.tag(to_app(one), parameters) != 940 || parameters != std::vector<std::string>{"1"})
         throw std::runtime_error("finite-domain numeral was not transported");
     parameters.clear();
-    if (e.tag(to_app(less), parameters) != 911 || !parameters.empty())
+    if (e.tag(to_app(less), parameters) != 941 || !parameters.empty())
         throw std::runtime_error("finite-domain comparison was not transported");
     for (auto const& n : {rational(-1), rational(1, 2), rational(4)}) {
         parameter ps[] = {parameter(n), parameter(domain.get())};
@@ -1167,6 +1267,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     test_rotation_parameters();
     test_bit_predicate_parameters();
     test_arithmetic_cast_transport();
+    test_floating_point_transport();
     test_finite_field_transport();
     test_pseudo_boolean_transport();
     test_extended_finite_set_names();

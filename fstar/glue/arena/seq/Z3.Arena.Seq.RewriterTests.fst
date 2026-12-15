@@ -6,6 +6,7 @@ open Z3.Arena.Protocol
 module S = Z3.Arena.Seq.Rewriter
 module A = Z3.Arena.Seq.AccessPrefix
 module X = Z3.Arena.Seq.Lex
+module N = Z3.Arena.Seq.ClippedLength
 module I = FStar.Int32
 
 let leaf : node = {
@@ -400,3 +401,42 @@ let controls_lex () : GTot bool =
 
 let lemma_lex () : Lemma True =
   assert_norm (controls_lex ())
+
+let clipped_length () : request =
+  let p = unary 91ul in
+  { p with
+    source = { p.source with sort_tag = 1ul; width = 0ul };
+    left = { p.left with sort_tag = 5ul; op = 100ul; arity = 3ul;
+                         arg0 = 4ul; arg1 = 5ul; arg2 = 6ul };
+    factor = { leaf with id = 4ul; sort_tag = 5ul };
+    atom = { leaf with id = 5ul; sort_tag = 1ul; width = 0ul; op = 5ul;
+                       parameters = 2ul; number_valid = true };
+    bound = { leaf with id = 6ul; sort_tag = 1ul; width = 0ul; op = 6ul;
+                        parameters = 2ul; number_valid = true; number = 5l } }
+
+let controls_clipped_length () : GTot bool =
+  let p = clipped_length () in
+  (S.reduce p).kind = 312ul &&
+  (S.reduce p).operand = p.factor.id && (S.reduce p).second = p.bound.id &&
+  (S.reduce { p with bound = { p.bound with number = 2147483647l } }).kind = 312ul &&
+  (S.reduce { p with bound = { p.bound with op = 5ul; number = I.zero } }).kind = 312ul &&
+  not (N.checked p { (S.reduce p) with operand = 9ul }) &&
+  not (N.checked p { (S.reduce p) with second = 9ul }) &&
+  (S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with sort_tag = 0ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with width = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arity = 2ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arg2 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with atom = { p.atom with number_valid = false } }).kind = 0ul &&
+  (S.reduce { p with atom = { p.atom with op = 6ul; number = I.one } }).kind = 0ul &&
+  (S.reduce { p with bound = { p.bound with number_valid = false } }).kind = 0ul &&
+  (S.reduce { p with bound = { p.bound with number = -1l } }).kind = 0ul &&
+  (S.reduce { p with bound = { p.bound with width = 1ul } }).kind = 0ul &&
+  (S.reduce { p with bound = { p.bound with sort_tag = 2ul } }).kind = 0ul
+
+let lemma_clipped_length () : Lemma True =
+  assert_norm (controls_clipped_length ())

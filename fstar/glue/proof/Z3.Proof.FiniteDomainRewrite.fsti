@@ -11,16 +11,16 @@ module T = Z3.Semantics.Core
 
 let cardinality (s:sort) : option pos =
   match s with
-  | SortApp (ExtensionSymbol 910 n) [BaseSort _] ->
+  | SortApp (ExtensionSymbol 940 n) [BaseSort _] ->
     if n > 0 && n <= 18446744073709551615 then Some n else None
   | _ -> None
 
 let numeral_decl (s:sort) (n:int) : func_decl = {
-  decl_name = "fd.numeral"; domain = []; range = s; interp = Some 910; int_params = [n];
+  decl_name = "fd.numeral"; domain = []; range = s; interp = Some 940; int_params = [n];
 }
 
 let lt_decl (s:sort) : func_decl = {
-  decl_name = "fd.lt"; domain = [s; s]; range = bool_sort; interp = Some 911; int_params = [];
+  decl_name = "fd.lt"; domain = [s; s]; range = bool_sort; interp = Some 941; int_params = [];
 }
 
 let numeral (e:expr) : option nat =

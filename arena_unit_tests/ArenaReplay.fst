@@ -14,6 +14,7 @@ module ScopedArithmetic = Z3.Arith.Integer.ScopedComparison
 module B = Z3.Bv.RewriteDispatch
 module ScopedConcat = Z3.Bv.ScopedConcat
 module BinderGuard = Z3.Proof.BinderGuard
+module BoundedBinders = Z3.Quantifier.BoundedDispatch
 module Arrays = Z3.Array.RewriteDispatch
 module PB = Z3.PseudoBoolean.RewriteDispatch
 module Datatypes = Z3.Datatype.RewriteDispatch
@@ -45,6 +46,8 @@ module GroundPredicateSequence = Z3.Seq.GroundPredicateDispatch
 module ConditionalSequence = Z3.Seq.ConditionalDispatch
 module ElementSequence = Z3.Seq.ElementDispatch
 module CharacterSequence = Z3.Seq.CharacterDispatch
+module BoundarySequence = Z3.Seq.BoundaryDispatch
+module FloatingPoint = Z3.FloatingPoint.RewriteDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -54,6 +57,7 @@ let empty_schema : S.checked_schema =
 let leaf_pending_in (scope:list sort) (a b:expr) : nat =
   if ScopedConcat.check scope a b || ScopedArithmetic.check scope a b ||
      BinderGuard.check scope a b || Binders.check a b || NativeBinders.check a b ||
+     BoundedBinders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
      Basic.check a b || Distinct.check a b || ValueIte.check a b ||
      FiniteDomain.check a b ||
@@ -62,10 +66,11 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
      ConditionalSequence.check a b || ElementSequence.check a b || CharacterSequence.check a b ||
+     BoundarySequence.check a b ||
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||
-     BoundedPB.check a b || PseudoBoolean.check a b then 0
+     BoundedPB.check a b || PseudoBoolean.check a b || FloatingPoint.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with

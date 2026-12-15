@@ -322,9 +322,11 @@ provenance, prior selected-row evidence and a retained snapshot hash. It updates
 only measured cells and keeps other rows and the dated full-campaign metadata
 historical; mixed progress visuals label scoped and retained replay times.
 
-For non-lambda binder acceptance use `--acceptance-family binder`. Its standalone
-`ArenaBinderTests` controls are not part of the common control library. The
-dispatcher checks closed, correctly scoped endpoints with a 128-node budget;
+For binder acceptance use `--acceptance-family binder`. The combined
+`ArenaBinderTests` retains the 19000- and 23000-series controls; also verify
+the incoming `ArenaBoundedBinderTests` fixture before extraction. Keep both
+`RewriteDispatch` and `NativeRewriteDispatch` implementations. The retained
+`BoundedDispatch` checks closed, correctly scoped endpoints with a 128-node budget;
 Boolean distribution permits at most eight binders. DER supports a closed
 single-variable witness or the checked acyclic two-variable dependency shape,
 with typed capture-avoiding substitution. Preserve exact declarations, sorts,
@@ -380,6 +382,11 @@ replay/dependency hashes against staged blobs, not just generated producer
 metadata. If line endings differ, format only byte-different inputs to their
 staged form, preserve the old receipt, and replay the selected cone again;
 never rewrite measured hashes to pretend the old bytes were verified.
+For a merge's pre-publication gate, preflight the newly discovered closure
+against staged bytes before expensive verification, including unchanged tracked
+dependencies newly entering that closure. Updated attributes do not normalize
+an existing worktree. This index-parity preflight is for publication validation,
+not a requirement to stage unfinished proof development.
 
 Pseudo-Boolean acceptance uses `--acceptance-family pseudo-Boolean`,
 `ArenaPseudoBooleanTests` and rows 1092-1112. The first ten conversions are

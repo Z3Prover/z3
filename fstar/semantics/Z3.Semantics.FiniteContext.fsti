@@ -9,7 +9,7 @@ module L = FStar.List.Tot
 module R = Z3.Proof.Clause
 module A = Z3.Proof.Distinct
 
-let model_value_tag : int = 900
+let model_value_tag : int = 930
 
 let model_value_declaration (f:func_decl) : bool =
   f.decl_name = "model.value" && f.domain = [] &&

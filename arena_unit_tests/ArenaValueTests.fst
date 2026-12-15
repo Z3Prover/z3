@@ -9,7 +9,7 @@ module L = FStar.List.Tot
 
 let selected (index:nat) =
   (index >= 22000 && index < 22017) ||
-  (index >= 24000 && index < 24018) ||
+  (index >= 28000 && index < 28018) ||
   (index >= 25000 && index < 25015) ||
   (index >= 26000 && index < 26016) ||
   (index >= 27000 && index < 27016)
@@ -31,9 +31,9 @@ fn run (index:I.t)
     Z3.Proof.ValueIteTests.cases_length ();
     let a, b = L.index Z3.Proof.ValueIteTests.cases (I.v index - 25000);
     ArenaReplay.check (Rewrite a b) a b
-  } else if (I.v index >= 24000 && I.v index < 24018) {
+  } else if (I.v index >= 28000 && I.v index < 28018) {
     Z3.Proof.DistinctRewriteTests.cases_length ();
-    let a, b = L.index Z3.Proof.DistinctRewriteTests.cases (I.v index - 24000);
+    let a, b = L.index Z3.Proof.DistinctRewriteTests.cases (I.v index - 28000);
     ArenaReplay.check (Rewrite a b) a b
   } else {
     ArenaModelValueTests.run index

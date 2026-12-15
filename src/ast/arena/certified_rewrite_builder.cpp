@@ -97,6 +97,9 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
     else if (b.is_arith(n, OP_LE)) result.op = 7;
     else if (b.is_arith(n, OP_SUB)) result.op = 80;
     else if (b.is_arith(n, OP_UMINUS)) result.op = 81;
+    else if (b.is_arith(n, OP_POWER) && result.sort_tag == 1 && decl->get_arity() == 2 &&
+             b.arith.is_int(decl->get_domain(0)) && b.arith.is_int(decl->get_domain(1)))
+        result.op = 115;
     else if (b.is_basic(n, OP_EQ)) result.op = 51;
     else if (b.is_basic(n, OP_ITE)) result.op = 52;
     else if (b.is_basic(n, OP_TRUE)) result.op = 82;
@@ -277,6 +280,8 @@ Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source) const
     auto p = describe(source, source);
     if (p.source.op == 100)
         p.bound = view({p.third.arg0});
+    else if (p.source.op == 91 && p.left.op == 100)
+        p.bound = view({p.left.arg2});
     else if ((p.source.op == 102 || p.source.op == 103) && p.left.op == 90) {
         if (p.atom.op == 90 && p.atom.arity == 2) {
             p.third = view({p.atom.arg0});
@@ -341,6 +346,12 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
         result = b.mk(m_seq_family, OP_SEQ_EMPTY, {}, 0, nullptr, b.a.get_sort(source));
     else if (plan.kind == 310)
         result = b.mk_basic(OP_EQ, {{plan.operand}, {plan.second}});
+    else if (plan.kind == 312) {
+        auto length = b.mk(m_seq_family, OP_SEQ_LENGTH, {{plan.operand}});
+        node_id count{plan.second};
+        auto condition = b.mk_arith(OP_LE, {length, count});
+        result = b.mk_basic(OP_ITE, {condition, length, count});
+    }
     else if (plan.kind == 400) {
         parameter s(b.a.get_sort(source));
         result = b.mk(m_finite_set_family, OP_FINITE_SET_EMPTY, {}, 1, &s);

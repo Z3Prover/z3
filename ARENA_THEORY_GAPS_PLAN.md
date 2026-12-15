@@ -7,6 +7,47 @@ This plan excludes arithmetic, bit-vector, and sequence/regex rewrite rules.
 Their existing semantic dependencies may be reused, but their rewrite engines,
 coverage claims, and historical checker measurements are not this work's targets.
 
+## arena3 retained integration of 81a330c61
+
+The current working branch is arena3; older branch-specific instructions below
+are historical. Local a3da0cc6c retains ten typed-value gains and integrates
+81a330c61, yielding **771 ACCEPT / 370 PARTIAL / 4 unsupported**. All incoming
+active case dictionaries except those ten remain exact; those ten retain the
+exact local measurements. Both complete histories, scoped receipts and parent
+hashes are retained. The incoming 22 gains are not new arena3 improvements.
+
+Concurrent FP transport owns tags 900-921 and controls 24000-24212. The merged
+typed-value implementation therefore uses model tag 930, finite-domain tags
+940/941 and distinct controls 28000-28017. Historical receipts keep their exact
+old IDs and source hashes. Original binder controls remain 18000-18211, native
+binder controls 23000-23018 and length controls 19000-19031. Contextual replay
+is preserved in the incoming grouped-fixture generator.
+
+This is a retained union, not a fresh full campaign or additional gains.
+The merged 376-source gate, 54 clients, 22 actual native DAGs and 148 controls
+pass. Fresh factor-one verification passes the complete 69-source value/FP
+implementation cone with an initially empty project cache and fresh solvers.
+Native `/a` passes all 161 tests, and CLI/Python smoke checks pass.
+All 113 producer hashes remain exact. Push only arena3, immediately pull arena,
+and verify the pinned publication and all three exact live asset bytes.
+
+### Next milestone: remaining BV semantics
+
+The retained BV section has 254 ACCEPT, five PARTIAL and three unsupported
+rows. Prioritize 517/520/524/526/527: authenticate native div0/internal
+declarations, model the configured zero-divisor behavior (including unary
+div0 functions), then prove each actual native intermediate rather than
+substituting high-level SMT division semantics. Add wrong-mode, wrong-symbol,
+zero/nonzero divisor and endpoint-budget refusal controls.
+
+Rows 288/296/340 are native unsupported-arity obligations, not proved rewrites;
+do not manufacture acceptance by replacing their source operations. Preserve
+the left-folded binary-XNOR boundary for 342. Pair genuine closures of the five
+remaining BV partials with at least five additional source-grounded gains before
+an expensive campaign/publication; no sub-ten batch or recounted incoming gains.
+Recursive rows 1127-1132 still require definition correspondence, and array 580
+must preserve possibly finite or singleton carriers.
+
 ## Inventory and completion criteria
 
 The remaining sections contain 243 report rows: Boolean/basic 64, arrays 33,
@@ -38,6 +79,38 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
 ## Retained arena1 milestone context
 
+
+The next arena1 acceptance milestone validates **twelve** structural FP rows:
+**1008-1017, 1021 and 1027**, previously valid native PASS / measured PARTIAL.
+The actual unchanged native DAGs now replay as **ACCEPT 0**, with 66 scoped
+controls and the complete 353-source production implementation closure passing.
+The mixed snapshot becomes **747 ACCEPT / 394 PARTIAL / 4 unsupported**,
+retaining all 1,133 unselected case dictionaries, six previous scoped receipts,
+145 historical frames and all producer/external/Lean evidence. IEEE special
+values, signed-zero distinctions, classification, strict comparison and
+rounding constants use concrete primitive semantics and small proved helpers.
+Finite numeral arithmetic, conversions, broader FP arithmetic, non-NaN min/max
+choices and unsupported signatures remain pending. No new arithmetic, BV or
+sequence rewrite rules are introduced. Publish this validated milestone only
+to `arena1`, immediately verify bench/CoZ3 publication, then pull `arena`
+locally before advancing back to the rewrite track.
+
+This checkout remains on `arena1`. Push only `origin/arena1`, publish with
+`arena_ref=arena1` and `refresh_nfv=false`, then integrate `origin arena`
+locally before the next milestone. The concurrent arena3 checkpoint below
+is retained progress context, not permission to switch this checkout.
+PB-2 publication and the post-push integration are complete. FS-3 acceptance
+is pushed as `2bf5fe0d1`: ten genuine gains, with all 34 finite-set DAGs and 48
+controls passing. Publisher `49435947863`, exact-head Pages `49436449984`
+and all three committed/live asset hashes are verified for CoZ3 `fe5e525`.
+The required `arena` pull at `be24e0491` retains 676 ACCEPTs, all five scoped
+receipts and all 118 historical frames. Fresh scoped preservation passes all
+34 finite-set DAGs and 48 controls, plus 20 PB ACCEPTs, the expected rational
+PARTIAL and 103 controls; 29 targeted Python regressions pass. Keep the
+validated merge local until the next ten-improvement rewrite milestone push.
+Do not count the retained union as another acceptance milestone. The thirteen array
+candidates below overlap concurrent arena3 work; do not duplicate them or
+recount the twenty already accepted PB rows.
 
 ### Imported arena1 checkpoint at a399887c8 (historical context)
 
@@ -148,6 +221,100 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 >
 > ## Concurrent arena3 proof-acceptance checkpoint
 >
+
+The required `arena` integration at `e6ab22391` retains all 1,145 incoming case
+records exactly: **697 ACCEPT / 444 PARTIAL / 4 unsupported**, all five arena1
+scoped receipts and both parents' exact history frames (127 after the labeled
+retained-union frame). The new producer exposed two existing bound-variable
+normalization leaves in rows 1076/1077. A narrow, proved `[Int]` binder adapter
+restores those DAGs using existing integer semantic primitives; it does not
+change an arithmetic rewrite engine or count as new acceptance. Final real
+scoped replay preserves 34 finite-set, 20 PB, 24 array and 11 datatype ACCEPTs,
+with all 56/103/147/55 family controls. The 323-source production closure passes.
+Keep this integration local until the next milestone push. The next track is
+acceptance, only after the local merge/retention audit completes; re-triage
+remaining valid PARTIALs against the retained 697-ACCEPT baseline.
+
+That audit and local merge are complete at `45a6421c1`. The next milestone,
+`binder-accept-10`, validates ten genuine native-DAG PARTIAL-to-ACCEPT0
+conversions: **1133, 1134, 1138-1145**. Existing unused-binder and flattening
+proofs are reused; small new Boolean distribution and typed one/two-variable
+DER lemmas cover the remaining obligations. All 329 production proof sources,
+19 binder controls and 17 focused harness tests pass. No native solver or
+producer changes are needed. Endpoints are closed and bounded to 128 nodes;
+distribution allows at most eight binders; DER witnesses are closed, with
+acyclic dependent substitution and exact declaration/sort/root checks.
+Lambda rows 1135-1137 remain PARTIAL and are not counted. The mixed snapshot
+retains all 1,135 unselected records, all five earlier scoped receipts and all
+127 preceding frames: **707 ACCEPT / 434 PARTIAL / 4 unsupported**, 128 frames.
+Complete this milestone's arena1 publication and required arena pull before
+flipping back to rewrite work.
+
+Binder milestone `bbd211f8d` is published: bench publisher `49470365229`,
+exact-head Pages `49470412092` and all three committed/live Git-blob hashes
+are verified for CoZ3 `e609aa613`. The required pull at `a19a20355` has passed
+its native/proof/replay validation locally. Its retained union has **720 ACCEPT / 421 PARTIAL /
+4 unsupported**, six exact scoped receipts and 135 history frames. All 103
+incoming full-producer hashes match; no regeneration was needed. Retain the
+incoming native-coverage correction at row 342 so extraction follows its
+measured legacy route, not the obsolete arena tick. The rebuilt native
+executable passes 13 arena suites; the additional `finite_set:420` failure
+reproduces in the archived pre-pull executable. All 43 focused harness tests
+and seven fresh scoped native extractions pass. The complete 335-source proof
+gate passes in 1158.38 seconds. Real scoped Pulse preservation retains 10
+binder, 10 array-function/lambda, 34 finite-set, 20 PB, 32 array, 11 datatype
+and two corrected incoming XNOR ACCEPTs, with all 19/54/56/103/147/55/191
+family controls and two expected PARTIALs. Existing array rows overlap two
+scopes; no retained checks count as new gains. Three unchanged BV soundness
+declarations account for 861.31 sequential seconds in the invalidated gate;
+their named timings and proof-factoring targets are in `ARENA_PROFILE.md`.
+The exact retention audit passes: all 462 attested staged/worktree source
+hashes, six scoped receipts and both parents' history dictionaries are intact.
+Keep this integration local until the next ten-improvement milestone push.
+After committing the local merge, change the next track to rewrite work;
+do not recount these retained ACCEPTs.
+
+The next rewrite batch, B-1, validates eighteen canonical producer gains
+from local merge `c014c4202`.
+It extends the Boolean certified adapter using the existing proved PB kernel's
+Boolean fragment: all eight valuations of at most three opaque Boolean atoms,
+32 shared packet nodes and depth 12. Native Boolean rules propose candidates;
+only exhaustively checked equivalences survive, with rollback on refusal or
+exception and synchronized parameters. No generated source, shared ABI or
+producer provenance changes are needed. All canonical fixtures at rows
+10, 11, 13-18, 22, 23, 30, 41-45 and 48-49 now pass the real producer, while
+the archived producer declines all eighteen. These are bounded partial
+producer signatures, not additional proof-DAG ACCEPTs. Direct/public
+native tests include parameter changes, no-op rejection, a fourth Boolean atom,
+depth overflow and non-Boolean equality refusal. Certified expansion, arena
+rewriter, theory-plugin and sharing validation pass. Effective Boolean options
+are forwarded to both candidate reducers. Producer-only round `boolean-b1-18`
+keeps every measured replay record and the first 135 history frames exact;
+the unchanged 103-file producer receipt needs no regeneration or F* rerun.
+Its retention audit, arena1 publication and required post-push arena pull are
+now validated as described below; do not recount producer gains as ACCEPTs.
+
+B-1 is published as `e02887d8f`: publisher `49480703212`, exact-head Pages
+`49480756166` and all three committed/live asset hashes are verified for CoZ3
+`d873980e9`. The required integration at `3f49bc264` preserves all 1,145
+incoming case dictionaries exactly: **735 ACCEPT / 406 PARTIAL / 4 unsupported**,
+all six scoped receipts, 145 history frames and eighteen partial Boolean
+producer cells. All 107 incoming full-producer files match without regeneration.
+Both independent binder dispatchers and both control namespaces are retained;
+the original small implementation is now `BoundedDispatch`. The native cone
+passes 12 suites and all eighteen canonical producer fixtures; 26 focused
+binder/history harness tests pass. The complete 349-source proof gate and fresh
+scoped replay preserve 13 binder, 10 array-function and 20 PB ACCEPTs, the expected
+rational PB PARTIAL and all 77/54/103 controls. Six newly reached dependencies
+were normalized from existing CRLF worktrees to their staged LF bytes; initial
+gate/replay evidence remains archived rather than relabeled. Final audit checks
+480 exact staged/worktree source hashes and seven separate C++ source identities.
+Measured phase/retry timings and the remaining unchanged proof bottlenecks are
+in `ARENA_PROFILE.md`. Commit this validated integration locally, keep it
+unpushed until the next ten-improvement milestone, then change the next track
+to acceptance and re-triage against the retained 735-ACCEPT baseline.
+
+## Concurrent arena3 proof-acceptance checkpoint
 
 The imported arena1 stream pushes only `origin/arena1`, publishes with
 `arena_ref=arena1` and `refresh_nfv=false`, then integrates `origin arena`.

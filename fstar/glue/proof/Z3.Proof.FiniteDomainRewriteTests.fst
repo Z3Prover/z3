@@ -12,8 +12,8 @@ module V = Z3.Datatype.Value
 module I = Z3.Arith.Integer.Semantics
 module L = FStar.List.Tot
 
-let domain = SortApp (ExtensionSymbol 910 4) [BaseSort "finite-domain.test"]
-let other_domain = SortApp (ExtensionSymbol 910 4) [BaseSort "finite-domain.other"]
+let domain = SortApp (ExtensionSymbol 940 4) [BaseSort "finite-domain.test"]
+let other_domain = SortApp (ExtensionSymbol 940 4) [BaseSort "finite-domain.other"]
 let number (n:int) : expr = App (F.numeral_decl domain n) []
 let x = App { decl_name = "fd.x"; domain = []; range = domain;
               interp = None; int_params = [] } []
@@ -89,7 +89,7 @@ let lemma_carrier (s:sort) (size:pos)
     (ensures base s == bounded size) =
   match s with
   | SortApp (ExtensionSymbol family n) [BaseSort _] ->
-    assert (family == 910 /\ n == size);
+    assert (family == 940 /\ n == size);
     assert ((s = int_sort) == false);
     assert ((s = bool_sort) == false)
   | _ -> ()
