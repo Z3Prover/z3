@@ -1,3 +1,27 @@
+## Arena1 restricted typed Basic producers: 2026-12-15
+
+On local integration `7931a5127`, ten previously declined real certified
+fixtures at **34-38, 47, 53 and 59-61** now pass: Int-valued ITE constants,
+equal branches, negated guards, repeated guards and shared-leaf merging;
+Int reflexive/literal equality; duplicate Int distinctness, three-Boolean
+distinctness and binary Int distinctness. These are **partial producer**
+gains, not new ACCEPTs. All 1,145 measured case dictionaries and nine scoped
+receipts remain exact: **815 ACCEPT / 326 PARTIAL / 4 unsupported**.
+All ten ordinary native artifact sets are byte-identical before and after;
+no changed proof DAG requires replay.
+
+The separate generated kernel reuses the existing proved PB truth-table
+semantics for at most three Boolean atoms and four arbitrary Int leaves.
+Each of four selectors has at most 32 nodes and depth 12. Small independent
+lemmas cover primitive equality and distinctness; literal magnitudes fit
+UInt32, and other carriers, larger signatures and unsupported parameters
+retain native fallback. Native AST-to-packet compilation and extraction/C
+compilation remain explicit trust boundaries. No arithmetic, BV or
+sequence/regex rewrite engine is developed. The complete four-source producer
+closure, byte-identical regeneration, focused native direct/public/proof/
+rollback checks and 27 generator tests pass; existing producer bytes and all
+131 prior provenance identities except the changed generator are retained.
+
 ## Arena1 retained post-FP-conversion integration: 2026-12-15 (24ced64a4)
 
 The required local pull preserves all 805 incoming ACCEPTs and ten independently
@@ -2070,6 +2094,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration 1f52c4625 | 254 | 0 | 0 | 5 | 805 | 11 | 0 | 135 (+0/-0) | 258 (+1/-0) | 1 (+0/-0) | 131 (+1/-0) |
 | floating-point-exact-conversions | 254 | 0 | 0 | 5 | 804 | 10 | 11 | 135 (+0/-0) | 257 (+0/-1) | 1 (+0/-0) | 130 (+0/-1) |
 | arena1-retained-union-fp-conversion-24ced64a4 | 254 | 0 | 0 | 5 | 815 | 11 | 0 | 135 (+0/-0) | 258 (+1/-0) | 1 (+0/-0) | 131 (+1/-0) |
+| basic-typed-choice-producers | 254 | 0 | 0 | 5 | 815 | 0 | 0 | 135 (+0/-0) | 258 (+0/-0) | 1 (+0/-0) | 141 (+10/-0) |
 
 ###### Arithmetic certification by round
 
@@ -2254,8 +2279,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration 1f52c4625 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | floating-point-exact-conversions | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | arena1-retained-union-fp-conversion-24ced64a4 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| basic-typed-choice-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Retain incoming805ACCEPT campaign and ten published FP conversion ACCEPT0s, nine exact scoped receipts and176exact inherited frames. Local post-push integration, not new milestone gains.
+**Latest round:** Ten actual baseline producer declines become restricted Basic passes at 34-38,47,53,59-61; complete four-source proof closure, byte-identical regeneration, focused native direct/public/proof/rollback checks and 27 generator tests pass. All 1145 measured cases, nine receipts, 815 ACCEPTs and ten native DAG artifact sets remain unchanged.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -2450,11 +2476,11 @@ checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
 | `ite(true,p,q) = p`, Boolean branches | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | SUCCESS | 78.235 | SUCCESS | 90.912 | SUCCESS | 2433.419 |
 | `ite(false,p,q) = q`, Boolean branches | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | SUCCESS | 80.664 | SUCCESS | 88.335 | SUCCESS | 2638.678 |
 | `ite(c,p,p) = p`, Boolean branches | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | SUCCESS | 78.064 | SUCCESS | 100.190 | SUCCESS | 2556.597 |
-| Constant condition, non-Boolean ITE | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | SUCCESS | 2556.143 |
-| Equal branches, non-Boolean ITE | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | SUCCESS | 2540.365 |
-| `ite(not(c),x,y) = ite(c,y,x)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.069 | N/A | — | N/A | — | SUCCESS | 2910.657 |
-| `ite(c,ite(c,x,y),z) = ite(c,x,z)` and else-branch dual | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.108 | N/A | — | N/A | — | SUCCESS | 2649.983 |
-| Merge shared then/else ITE leaves using OR/AND conditions (arena sharing/size guards) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.082 | N/A | — | N/A | — | SUCCESS | 2654.771 |
+| Constant condition, non-Boolean ITE | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | SUCCESS | 2556.143 |
+| Equal branches, non-Boolean ITE | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | SUCCESS | 2540.365 |
+| `ite(not(c),x,y) = ite(c,y,x)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.069 | N/A | — | N/A | — | SUCCESS | 2910.657 |
+| `ite(c,ite(c,x,y),z) = ite(c,x,z)` and else-branch dual | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.108 | N/A | — | N/A | — | SUCCESS | 2649.983 |
+| Merge shared then/else ITE leaves using OR/AND conditions (arena sharing/size guards) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.082 | N/A | — | N/A | — | SUCCESS | 2654.771 |
 | Merge common opposite ITE leaf using a complemented inner condition | ✓ | — | — | ✓ | ACCEPT 0; 0.089 | N/A | — | N/A | — | SUCCESS | 2675.004 |
 | Merge two nested ITE branches with equal or exchanged leaf pairs | ✓ | — | — | ✓ | ACCEPT 0; 0.449 | N/A | — | N/A | — | SUCCESS | 3361.025 |
 | `ite(c,true,false) = c`; `ite(c,false,true) = not(c)` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.014 | FAILURE | 79.123 | SUCCESS | 113.985 | SUCCESS | 3234.135 |
@@ -2463,21 +2489,21 @@ checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
 | Complementary Boolean ITE branches lowered to equality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.022 | FAILURE | 78.536 | SUCCESS | 98.036 | SUCCESS | 2901.509 |
 | Arbitrary Boolean ITE lowered to disjunctive normal form (`elim_ite`, arena) | — | ✓ | partial | ✓ | ACCEPT 0; 0.028 | SUCCESS | 81.273 | SUCCESS | 101.584 | SUCCESS | 2548.997 |
 | Composite `ite(not(p),ite(q,x,y),y) = ite(or(p,not(q)),y,x)` | ✓ | — | — | ✓ | ACCEPT 0; 0.092 | N/A | — | N/A | — | SUCCESS | 2568.775 |
-| `x = x` becomes true | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.019 | N/A | — | N/A | — | SUCCESS | 2523.777 |
+| `x = x` becomes true | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.019 | N/A | — | N/A | — | SUCCESS | 2523.777 |
 | Boolean equality with true/false becomes operand/negation | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.016 | FAILURE | 83.792 | SUCCESS | 91.326 | SUCCESS | 2771.290 |
 | `(not(p) = not(q)) = (p = q)`; complementary operands give false | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.022 | SUCCESS | 83.368 | SUCCESS | 95.406 | SUCCESS | 2557.700 |
 | `(not(p) = q) = not(p = q)` | ✓ | — | — | ✓ | ACCEPT 0; 0.030 | SUCCESS | 81.826 | SUCCESS | 93.319 | SUCCESS | 2565.743 |
 | Nested IFFs differing by exactly one complemented operand give false | ✓ | — | — | ✓ | ACCEPT 0; 0.051 | FAILURE | 86.019 | SUCCESS | 94.334 | SUCCESS | 2551.298 |
 | Orient equality (`sort_eq`) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | SUCCESS | 78.027 | SUCCESS | 94.214 | SUCCESS | 3311.933 |
-| Evaluate literal Boolean/Int/BV equalities | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.020 | N/A | — | N/A | — | SUCCESS | 3150.696 |
+| Evaluate literal Boolean/Int/BV equalities | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.020 | N/A | — | N/A | — | SUCCESS | 3150.696 |
 | Detect distinct arbitrary model values beyond arena literal/theory hooks | ✓ | — | — | ✓ | ACCEPT 0; 0.002 | N/A | — | N/A | — | FAILURE | — |
 | Equality of an ITE with a branch, when the other branch is distinct | ✓ | — | — | ✓ | ACCEPT 0; 0.097 | N/A | — | N/A | — | SUCCESS | 3197.926 |
 | ITE/value equality: one branch matches or is distinct | ✓ | — | — | ✓ | ACCEPT 0; 0.070 | N/A | — | N/A | — | SUCCESS | 3221.608 |
 | Equality of a value with an ITE tree whose leaves are all distinct from it = false | ✓ | — | — | ✓ | ACCEPT 0; 0.170 | N/A | — | N/A | — | SUCCESS | 2973.603 |
 | Equality of two value-leaf ITEs expanded into guarded equalities | ✓ | — | — | ✓ | ACCEPT 0; 0.378 | N/A | — | N/A | — | SUCCESS | 2703.985 |
-| `distinct()` / `distinct(x)` = true; duplicate operand gives false | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | SUCCESS | 2551.336 |
-| More than two Boolean arguments to distinct gives false | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.017 | FAILURE | 81.035 | SUCCESS | 92.011 | SUCCESS | 2666.581 |
-| Binary distinct = negated equality | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.084 | N/A | — | N/A | — | SUCCESS | 2815.052 |
+| `distinct()` / `distinct(x)` = true; duplicate operand gives false | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | SUCCESS | 2551.336 |
+| More than two Boolean arguments to distinct gives false | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.017 | FAILURE | 81.035 | SUCCESS | 92.011 | SUCCESS | 2666.581 |
+| Binary distinct = negated equality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.084 | N/A | — | N/A | — | SUCCESS | 2815.052 |
 | All distinct literal Boolean/Int/BV values give true | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | SUCCESS | 2596.250 |
 | All pairwise-distinct general values give true | ✓ | — | — | ✓ | ACCEPT 0; 0.002 | N/A | — | N/A | — | FAILURE | — |
 | Blast distinct into pairwise disequalities (legacy threshold; arena option) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.190 | N/A | — | N/A | — | SUCCESS | 2715.123 |

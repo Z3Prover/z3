@@ -134,7 +134,7 @@ void tst_arena_certified_expansion() {
         check(basic, m.mk_and(conjuncts), pq);
 
         params_ref boolean_params;
-        auto boolean_check = [&](expr* source, expr* expected) {
+        auto boolean_check = [&](expr* source, expr* expected, bool semantic = false) {
             expr_ref before(source, m), after(expected, m), actual(m);
             check(basic, before, after);
             arena::arena_rewriter rw(m, boolean_params);
@@ -144,7 +144,19 @@ void tst_arena_certified_expansion() {
             th_rewriter canonical(m);
             canonical(actual);
             canonical(after);
-            ENSURE(actual == after);
+            if (semantic) {
+                solver_ref solver = mk_smt_solver(m, params_ref(), symbol::null);
+                expr_ref negated(m.mk_not(m.mk_eq(actual, after)), m);
+                solver->assert_expr(negated);
+                scoped_rlimit limit(m.limit(), 1000000);
+                ENSURE(solver->check_sat(0, nullptr) == l_false);
+            }
+            else if (actual != after) {
+                std::cerr << "Public mismatch: " << mk_pp(before, m)
+                          << "\nActual: " << mk_pp(actual, m)
+                          << "\nExpected: " << mk_pp(after, m) << "\n";
+                ENSURE(actual == after);
+            }
         };
         expr_ref r(m.mk_const(symbol("expansion_r"), m.mk_bool_sort()), m);
         expr* duplicates[] = {p, t, q, p};
@@ -213,7 +225,38 @@ void tst_arena_certified_expansion() {
 
         arith_util arith(m);
         expr_ref integer_atom(m.mk_const(symbol("boolean_integer_refusal"), arith.mk_int()), m);
-        check(basic, m.mk_eq(integer_atom, integer_atom), nullptr);
+        expr_ref integer_y(m.mk_const(symbol("choice_y"), arith.mk_int()), m);
+        expr_ref integer_z(m.mk_const(symbol("choice_z"), arith.mk_int()), m);
+        boolean_check(m.mk_eq(integer_atom, integer_atom), t);
+        boolean_check(m.mk_ite(t, integer_atom, integer_y), integer_atom);
+        boolean_check(m.mk_ite(p, integer_atom, integer_atom), integer_atom);
+        expr_ref swapped(m.mk_ite(p, integer_y, integer_atom), m);
+        boolean_check(m.mk_ite(not_p, integer_atom, integer_y), swapped);
+        expr_ref inner_same(m.mk_ite(p, integer_atom, integer_y), m);
+        expr_ref same_target(m.mk_ite(p, integer_atom, integer_z), m);
+        boolean_check(m.mk_ite(p, inner_same, integer_z), same_target);
+        expr_ref inner_other(m.mk_ite(q, integer_atom, integer_y), m);
+        expr_ref merged_target(m.mk_ite(p_or_q, integer_atom, integer_y), m);
+        boolean_check(m.mk_ite(p, integer_atom, inner_other), merged_target);
+        expr_ref int_one(arith.mk_int(1), m), int_two(arith.mk_int(2), m);
+        boolean_check(m.mk_eq(int_one, int_two), f);
+        expr* int_duplicates[] = {integer_atom, integer_y, integer_atom};
+        boolean_check(m.mk_distinct(3, int_duplicates), f);
+        expr* bool_distinct[] = {p, q, r};
+        boolean_check(m.mk_distinct(3, bool_distinct), f);
+        expr* int_pair[] = {integer_atom, integer_y};
+        expr_ref int_equality(m.mk_eq(integer_atom, integer_y), m);
+        boolean_check(m.mk_distinct(2, int_pair), m.mk_not(int_equality), true);
+        expr_ref real_atom(m.mk_const(symbol("choice_real_refusal"), arith.mk_real()), m);
+        check(basic, m.mk_eq(real_atom, real_atom), nullptr);
+        check(basic, m.mk_eq(integer_atom, integer_y), nullptr);
+        expr_ref large_one(arith.mk_numeral(rational("4294967296"), true), m);
+        expr_ref large_two(arith.mk_numeral(rational("4294967297"), true), m);
+        check(basic, m.mk_eq(large_one, large_two), nullptr);
+        expr* four_atoms[] = {p, q, r, fourth};
+        expr_ref conjunction(m.mk_and(four_atoms), m);
+        expr_ref not_conjunction(m.mk_not(conjunction), m);
+        check(basic, m.mk_ite(not_conjunction, integer_atom, integer_y), nullptr);
         for (bool integer : {true, false}) {
             auto* s = integer ? arith.mk_int() : arith.mk_real();
             expr_ref x(m.mk_const(symbol("expansion_x"), s), m);

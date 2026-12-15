@@ -9,6 +9,18 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+The next producer milestone on `7931a5127` adds ten genuine partial producers:
+**34-38, 47, 53 and 59-61**. Every exact fixture declines the archived baseline
+and passes the new independent typed Basic kernel. The complete four-source
+closure verifies in 13.09s (1.43s warm); all ten ordinary native artifact sets
+remain byte-identical, so no unrelated production proof gate or DAG replay is
+needed. Preserve all 1,145 measured dictionaries, nine scoped receipts,
+177 inherited frames, existing producer C/header bytes and 815 ACCEPTs.
+Publish only to `arena1`, verify bench/CoZ3/Pages/assets, then pull `arena`
+locally and validate its actual intersecting cone before advancing the next
+scheduled track to **acceptance**. Do not count this producer batch as
+PARTIAL-to-ACCEPT conversions.
+
 The ten exact FP conversion ACCEPT0s are published at `ceee81e35`, verified
 through bench `49532889869`, CoZ3 `e8b6f7d93`, Pages `49532973888` and all
 three exact committed/live assets. The mandatory local pull retains incoming

@@ -34,16 +34,16 @@ class StagedSourceTests(unittest.TestCase):
 
 class IncrementalArenaTests(unittest.TestCase):
     def run_with_changed_digest(self, relative, array=False, datatype=False, finite_field=False, pb=False,
-                                floating_point=False):
+                                floating_point=False, basic=False):
         target = pilot.ROOT / relative
         digest = pilot.digest
         with tempfile.TemporaryDirectory() as output:
             args = argparse.Namespace(
                 fstar=Path(output) / "fstar", smt=Path(output) / "z3",
                 build_dir=Path(output), check=False,
-                finite_set_only=not (array or datatype or finite_field or pb or floating_point),
+                finite_set_only=not (array or datatype or finite_field or pb or floating_point or basic),
                 array_only=array, datatype_only=datatype, finite_field_only=finite_field, pb_only=pb,
-                floating_point_only=floating_point)
+                floating_point_only=floating_point, basic_only=basic)
             with patch.object(pilot, "digest", side_effect=lambda path:
                               "0" * 64 if path == target else digest(path)):
                 with patch.object(pilot, "run", side_effect=ReachedVerifier) as run:
@@ -201,6 +201,40 @@ class IncrementalArenaTests(unittest.TestCase):
             with patch.object(pilot, "run", side_effect=run):
                 with self.assertRaises(ReachedVerifier):
                     pilot.build(args)
+
+    def test_basic_scope_allows_selected_source(self):
+        with self.assertRaises(ReachedVerifier):
+            self.run_with_changed_digest(
+                "fstar/glue/arena/bool/Z3.Arena.Bool.Choice.fsti", basic=True)
+
+    def test_basic_scope_rejects_changed_pb_dependency(self):
+        with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
+            self.run_with_changed_digest(
+                "fstar/glue/arena/pb/Z3.Arena.Pb.Rewriter.fst", basic=True)
+
+    def test_basic_scope_discovers_complete_implementation_closure(self):
+        with tempfile.TemporaryDirectory() as output:
+            args = argparse.Namespace(
+                fstar=Path(output) / "fstar", smt=Path(output) / "z3",
+                build_dir=Path(output), check=False, finite_set_only=False, basic_only=True)
+            closure = {"glue/arena/bool/Z3.Arena.Bool.Choice.fsti",
+                       "glue/arena/bool/Z3.Arena.Bool.Choice.fst",
+                       "glue/arena/bool/Z3.Arena.Bool.ChoiceTests.fst",
+                       "glue/arena/pb/Z3.Arena.Pb.Rewriter.fst"}
+
+            def run(command):
+                if command[-1] == "--version":
+                    return "Z3 version 5.4.2" if command[0] == args.smt else "FStar"
+                self.assertIn("--jobs", command)
+                self.assertIn("--directory", command)
+                self.assertTrue(closure.issubset({str(arg) for arg in command}))
+                raise ReachedVerifier
+
+            with patch.object(pilot, "stage_sources", return_value=Path(output)):
+                with patch.object(pilot.checker_scope, "verification_closure", return_value=closure):
+                    with patch.object(pilot, "run", side_effect=run):
+                        with self.assertRaises(ReachedVerifier):
+                            pilot.build(args)
 
 
 if __name__ == "__main__":
