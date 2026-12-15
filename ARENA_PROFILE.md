@@ -59,6 +59,12 @@ All 72 native artifacts, historical LF hashes, the binary and the entire genuine
 global controls stay unchanged. No native rewrite engine, producer generation,
 native build or unrelated test suite is changed/run.
 
+Published **35ae225dd**: Bench **49653504763**, CoZ3 **4dff2a97b359**
+and Pages **49653581623** independently match exact committed/live GIF,
+SVG and HTML assets. Actual post-push pull of **017708dfa** is already up
+to date in **0.643s**. Keep this publication/pull handoff local until the
+next genuine milestone; the next scheduled track is **rewrite**.
+
 ## Arena1 indexed Array store-equality producers: 2026-12-15
 
 Baseline **3e0f9f0cb**, evidence `build/arena-producer-array-store-equality`.

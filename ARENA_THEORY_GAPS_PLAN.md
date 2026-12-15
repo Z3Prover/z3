@@ -34,10 +34,17 @@ all **33 affected Python tests** pass in 5.019s including runner setup. No nativ
 rewrite-engine changes, producer regeneration or native build is performed.
 Retain the independently compiled baseline and failed syntax/stale-cache probes.
 
-Push this validated milestone only to `origin/arena1`, immediately dispatch the
-Bench publisher, independently verify exact source/CoZ3/Pages/live assets, then
-actually pull `origin arena`. Flip to **rewrite** only after both publication
-and pull complete; retain any integration handoff locally for the next milestone.
+Published **35ae225dd** to `origin/arena1`. Bench **49653504763**, CoZ3
+**4dff2a97b359** and Pages **49653581623** pass independent exact
+source/committed/live GIF, SVG and HTML verification. The actual post-push
+`git pull --no-commit --no-ff origin arena` is already up to date at
+**017708dfa** in **0.643s**. Retain this documentation-only handoff locally;
+do not push it alone or repeat unchanged checks.
+
+The existing two-minute idle schedule advances to **rewrite**, requiring at
+least ten genuine report-linked producer improvements. Continue to push only
+`origin/arena1`, with the same worker ceiling and native arithmetic/BV/sequence/
+regex rewrite-engine exclusions. Pull `arena` after the next milestone push.
 
 ### Indexed Array store-equality producer milestone
 
