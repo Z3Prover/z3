@@ -10,6 +10,7 @@ module R = Z3.Arith.Syntax
 module IR = Z3.Arith.Integer.Rewrite
 module AR = Z3.Arith.Soundness
 module I = Z3.Arith.Integer.Semantics
+module IP = Z3.Arith.Integer.Power
 module T = Z3.Semantics.Core
 module V = Z3.Datatype.Value
 module S = Z3.Datatype.Signature
@@ -273,6 +274,71 @@ let lemma_length_bound (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_
   T.lemma_boolean s bc (T.evaluate s bc model other b)
 #pop-options
 
+#push-options "--fuel 1 --ifuel 0 --z3rlimit 10"
+let lemma_power_result (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (x y result:expr)
+  : Lemma (requires D.scoped [] x /\ D.scoped [] y /\ D.scoped [] result /\
+                    get_sort x == A.int_s /\ get_sort y == A.int_s /\
+                    get_sort result == A.int_s /\ power_result x y result)
+          (ensures
+            (let number = AR.integer s bc model other [] (T.empty_environment (S.signature s)) in
+             IP.exp (number x) (number y) == number result)) =
+  reveal_opaque (`%power_result) (power_result x y result);
+  let rho = T.empty_environment (S.signature s) in
+  let number = AR.integer s bc model other [] rho in
+  if AR.int_numeral 1 x && AR.int_numeral 1 result then (
+    AR.lemma_int_numeral s bc model other [] rho 1 x;
+    AR.lemma_int_numeral s bc model other [] rho 1 result;
+    IP.one_base (number y))
+  else if AR.int_numeral 0 y && AR.int_numeral 1 result then (
+    AR.lemma_int_numeral s bc model other [] rho 0 y;
+    AR.lemma_int_numeral s bc model other [] rho 1 result;
+    IP.zero_exponent (number x))
+  else if AR.int_numeral 1 y && result = x then (
+    AR.lemma_int_numeral s bc model other [] rho 1 y;
+    IP.one_exponent (number x))
+  else match A.numeral x, A.numeral y, A.numeral result with
+  | Some (a, ad), Some (b, bd), Some (c, cd) ->
+    assert (ad == 1 /\ bd == 1 /\ cd == 1);
+    assert (AR.int_numeral a x /\ AR.int_numeral b y /\ AR.int_numeral c result);
+    AR.lemma_int_numeral s bc model other [] rho a x;
+    AR.lemma_int_numeral s bc model other [] rho b y;
+    AR.lemma_int_numeral s bc model other [] rho c result;
+    IP.numeral_sound a b c
+  | _, _, _ -> ()
+
+let lemma_power (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ power a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  reveal_opaque (`%power) (power a b);
+  let rho = T.empty_environment (S.signature s) in
+  match a with
+  | App f [x; y] ->
+    assert (I.classify f == I.Power);
+    assert (f.domain == [A.int_s; A.int_s] /\ f.range == A.int_s);
+    assert (D.scoped_args [] [x; y]);
+    assert (D.scoped [] x /\ D.scoped_args [] [y]);
+    assert (D.scoped [] y);
+    I.lemma_argument_sorts [x; y] f.domain;
+    assert (L.map get_sort [y] == [A.int_s]);
+    assert (get_sort y == A.int_s);
+    AR.lemma_application s bc model other [] rho f [x; y];
+    let vx : V.value base (S.signature s) A.int_s = T.evaluate_at s bc model other [] rho x in
+    let vy : V.value base (S.signature s) A.int_s = T.evaluate_at s bc model other [] rho y in
+    assert_norm (T.evaluate_arguments_at s bc model other [] rho [x; y] [A.int_s; A.int_s] == [vx; vy]);
+    assert (I.application s bc model.T.integers other f [vx; vy] ==
+            I.value s model.T.integers
+              (IP.exp (I.number s model.T.integers vx) (I.number s model.T.integers vy)));
+    I.lemma_number s model.T.integers
+      (IP.exp (I.number s model.T.integers vx) (I.number s model.T.integers vy));
+    assert (AR.integer s bc model other [] rho a ==
+            IP.exp (AR.integer s bc model other [] rho x) (AR.integer s bc model other [] rho y));
+    lemma_power_result s bc model other x y b;
+    AR.lemma_integer_equality s bc model other [] rho a b
+  | _ -> ()
+#pop-options
+
 let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (a b:expr)
   : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ leaf a b)
@@ -288,6 +354,8 @@ let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier 
   else if absolute b a then lemma_absolute s bc model other b a
   else if length_bound a b then lemma_length_bound s bc model other a b
   else if length_bound b a then lemma_length_bound s bc model other b a
+  else if power a b then lemma_power s bc model other a b
+  else if power b a then lemma_power s bc model other b a
   else (
     if rounded a b then (
       if T.truth s bc model other a then lemma_implication s bc model other a b;

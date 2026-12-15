@@ -1,0 +1,20 @@
+simplify
+(goals
+(goal
+  (= (_ +oo 2 2) a)
+  (= (_ +oo 2 2) b)
+  (= (_ +oo 2 2) c)
+  (= (fp #b0 #b10 #b1) d)
+  (= (fp #b0 #b10 #b1) e)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (_ +oo 2 2) a)
+  (= (_ +oo 2 2) b)
+  (= (_ +oo 2 2) c)
+  (= (fp #b0 #b10 #b1) d)
+  (= (fp #b0 #b10 #b1) e)
+  :precision precise :depth 1)
+)

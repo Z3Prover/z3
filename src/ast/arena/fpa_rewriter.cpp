@@ -262,6 +262,7 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
     if (args.empty()) return BR_FAILED;
     auto& fm = u.fm();
     scoped_mpf x(fm), y(fm), z(fm), out(fm);
+    mpf_rounding_mode rm;
     if (k == OP_FPA_TO_FP || k == OP_FPA_TO_FP_UNSIGNED) {
         if (args.size() == 3 && b.bv.is_bv_sort(b.a.get_sort(args[0]))) k = OP_FPA_FP;
         else return to_fp(n, result);
@@ -305,7 +306,6 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
         return BR_DONE;
     }
     if (k == OP_FPA_SUB) {
-        mpf_rounding_mode rm;
         if (rounding(args[0], rm) && literal(args[1], x) && literal(args[2], y)) {
             fm.sub(rm, x, y, out);
             result = number(out);
@@ -417,7 +417,6 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
         if (!literal(args[0], x) || !literal(args[1], y)) return BR_FAILED;
         fm.rem(x, y, out); result = number(out); return BR_DONE;
     }
-    mpf_rounding_mode rm;
     bool known_rm = rounding(args[0], rm);
     if (k == OP_FPA_ADD && (!known_rm || !literal(args[1], x) || !literal(args[2], y)) &&
         b.compare(args[2], args[1]) < 0) {
@@ -425,12 +424,11 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
         return BR_REWRITE2;
     }
     if (!known_rm) return BR_FAILED;
-    if (k == OP_FPA_ADD || k == OP_FPA_SUB || k == OP_FPA_MUL || k == OP_FPA_DIV || k == OP_FPA_FMA) {
+    if (k == OP_FPA_ADD || k == OP_FPA_MUL || k == OP_FPA_DIV || k == OP_FPA_FMA) {
         if (!literal(args[1], x) || !literal(args[2], y))
             return k == OP_FPA_FMA ? zero_fma(args, result) : BR_FAILED;
         switch (k) {
         case OP_FPA_ADD: fm.add(rm, x, y, out); break;
-        case OP_FPA_SUB: fm.sub(rm, x, y, out); break;
         case OP_FPA_MUL: fm.mul(rm, x, y, out); break;
         case OP_FPA_DIV: fm.div(rm, x, y, out); break;
         case OP_FPA_FMA:

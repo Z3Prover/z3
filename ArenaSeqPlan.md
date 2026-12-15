@@ -653,6 +653,33 @@ external columns. Publish only arena4, then immediately integrate arena.
 The known checker-scope priority-batch failure remains separate; no Pages
 deployment is claimed.
 
+### Post-Seq-18 integration evidence
+
+The mandatory post-push pull combines published Seq-18 `4586e8016` with arena
+`3f49bc264`. Full matching replay passes **745 ACCEPT / 396 PARTIAL / 4
+unsupported**, retaining **170/418** sequence ACCEPTs and all ten Seq-18 gains.
+The 23 additional whole-matrix ACCEPTs are inherited non-sequence coverage,
+not another owned milestone. Neither parent's ACCEPTs or pending counts regress.
+
+The complete **343-source production closure**, **49 fixture modules** and
+**2,181 compiled controls** pass. Eight native suites, 48 native arena proofs,
+133 public-tactic goldens and 1,141 extracted cases pass. The 44 documented
+default-pair textual differences are not universal legacy parity.
+All **3,380 Linux artifact/runtime tests** pass with four optional skips.
+Producer regeneration verifies its complete **86-source closure** and all
+**109 source/generated hashes**. The newly hashed verifier is pinned LF so
+worktree and staged Git bytes agree; no proof or generated C behavior changes.
+
+SVG/GIF/HTML retain **142 frozen parent histories** and add one integration
+frame. Production/fixture verification takes **848.25/531.38 seconds**;
+these are measured phases, not a controlled cold-build comparison.
+All **74 reporting/provenance checks** pass with four optional skips;
+SVG/XML, the 143-frame GIF, actual HTML JavaScript syntax and pinned
+SMT/Python-DLL/help smokes pass.
+Keep this integration local until the next qualifying sequence milestone.
+The known checker-scope priority-batch failure remains separate, not rerun
+or claimed passing; no arena push or arena4 Pages deployment is claimed.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |

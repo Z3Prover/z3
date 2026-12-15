@@ -14,8 +14,7 @@ module K = Z3.Arith.Swine.Power
    required when instantiating the bridge with an external operation such
    as Z3.Arith.Swine.StandardPower.exp. No equality to an uninterpreted external
    operation is assumed globally. *)
-let integer_exp (x y:int) : int =
-  if y < 0 && x <> 1 && x <> -1 then 0 else K.exp x y
+let integer_exp = Z3.Arith.Integer.Power.exp
 
 let standard_power_contract (op:int -> int -> Tot int) : prop =
   forall (x y:int).

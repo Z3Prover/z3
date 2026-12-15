@@ -1024,10 +1024,32 @@ DATATYPE_CONTROLS = {
     15202: ("datatype_shared_pending_occurrences", 2),
 }
 add_controls(DATATYPE_CONTROLS)
+ARRAY_FUNCTION_CONTROLS = {
+    **{18000 + i: (f"array_function_accept_{i}", 0) for i in range(24)},
+    **{18100 + i: (f"array_function_reject_{i}", 1) for i in range(25)},
+    18200: ("array_function_wrong_advertised_root", 4294967295),
+    18201: ("array_function_disconnected_transitivity", 4294967295),
+    18202: ("array_function_shared_pending_occurrences", 2),
+    18210: ("array_function_normal_output_within_budget", 0),
+    18211: ("array_function_normal_output_over_budget", 1),
+}
+add_controls(ARRAY_FUNCTION_CONTROLS)
+BINDER_CONTROLS = {
+    **{19000 + i: (f"binder_accept_{i}", 0) for i in range(32)},
+    **{19100 + i: (f"binder_reject_{i}", 1) for i in range(21)},
+    19200: ("binder_wrong_advertised_root", 4294967295),
+    19201: ("binder_disconnected_transitivity", 4294967295),
+    19202: ("binder_shared_pending_occurrences", 2),
+    19210: ("binder_source_within_budget", 0),
+    19211: ("binder_source_over_budget", 1),
+}
+add_controls(BINDER_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
-                   "datatype": range(1113, 1124)}
+                   "datatype": range(1113, 1124),
+                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
+                   "binder": {1133, 1134, *range(1137, 1146)}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1057,6 +1079,32 @@ BITVECTOR_CONTROLS.update({
     7803: ("bv_reflexive_root", 0),
 })
 add_controls({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
+
+
+add_controls({
+    10700: ("power_one_base", 0),
+    10701: ("power_zero_exponent_reverse", 0),
+    10702: ("power_one_exponent", 0),
+    10703: ("power_numeral", 0),
+    10704: ("power_numeral_degree_boundary", 0),
+    10705: ("power_negative_truncation", 0),
+    10706: ("power_negative_odd_unit", 0),
+    10707: ("power_zero_zero", 0),
+    10708: ("power_negative_even_unit", 0),
+    10709: ("power_zero_negative", 0),
+    10710: ("power_wrong_numeral", 1),
+    10711: ("power_wrong_identity_target", 1),
+    10712: ("power_symbolic_negative_not_zero", 1),
+    10713: ("power_real_not_integer", 1),
+    10714: ("power_uninterpreted_refusal", 1),
+    10715: ("power_wrong_name", 1),
+    10716: ("power_wrong_parameter", 1),
+    10717: ("power_wrong_tag", 1),
+    10718: ("power_wrong_arity", 1),
+    10719: ("power_numeral_degree_refusal", 1),
+    10720: ("power_endpoint_budget_refusal", 1),
+    10721: ("power_named_sort_refusal", 1),
+})
 
 
 def sha256(path):
@@ -1292,6 +1340,9 @@ def prepare(args):
             "theories/pb/Z3.PseudoBoolean.ExhaustiveDispatch.fst",
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/array/Z3.Array.BooleanDispatch.fst",
+            "theories/array/Z3.Array.FunctionDispatch.fst",
+            "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
+            "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1428,6 +1479,8 @@ def pulse(args):
                        "datatype": "ArenaDatatypeTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
+                       "array-function": "ArenaArrayFunctionTests",
+                       "binder": "ArenaBinderTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -1444,6 +1497,8 @@ def pulse(args):
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
+        (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
+        (HERE / "ArenaBinderTests.fst", "binder-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
         (HERE / "ArenaPseudoBooleanTests.fst", "pb-exhaustive-verification.log", []),
@@ -1529,6 +1584,8 @@ def pulse(args):
                            "datatype": DATATYPE_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
+                           "array-function": ARRAY_FUNCTION_CONTROLS,
+                           "binder": BINDER_CONTROLS,
                            "pseudo-Boolean": PSEUDO_BOOLEAN_CONTROLS}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
@@ -1711,6 +1768,21 @@ def update_scoped(args):
                   "magnitude at most 128. Unsupported signatures, nonintegral transport and malformed "
                   "parameters remain pending. This is exhaustive semantics, not sampled PB predicates, "
                   "rewrite-law axioms or fresh SMT solving.", ""]
+    if any(entry["replay"]["replay_scope"] == "array-function" for entry in mixed["scoped_replays"]):
+        notes += ["Int-array/function replay authenticates unary/binary uninterpreted Int-function "
+                  "declaration identities and signatures in maps, as-array and scalar calls. "
+                  "A proved symbolic pointwise normalizer interprets reads, stores, constants, "
+                  "Int lambdas and universal scalar equalities over every Int index, not samples. "
+                  "Opaque terms must be closed; source occurrences, conditional distribution and "
+                  "normal-form output are bounded independently. Other index carriers and broader "
+                  "function signatures remain outside this scope.", ""]
+    if any(entry["replay"]["replay_scope"] == "binder" for entry in mixed["scoped_replays"]):
+        notes += ["Binder replay reuses typed capture-avoiding substitution and quantifier semantics "
+                  "for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, "
+                  "Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted "
+                  "carriers retain universal/existential semantics, never finite sampling. Native "
+                  "declaration identities, scope/sort checks, bounded normalization and independent "
+                  "source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.", ""]
     if any(entry["replay"]["replay_scope"] == "datatype" for entry in mixed["scoped_replays"]):
         notes += ["Datatype replay carries native sort/constructor identity, complete bounded "
                   "constructor shapes and checked recognizer/accessor/update associations. "
@@ -2282,7 +2354,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array",
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function", "binder",
                                                        "pseudo-boolean", "pseudo-Boolean", "datatype"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,

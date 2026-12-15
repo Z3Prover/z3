@@ -1,94 +1,100 @@
-; Z3 native proof AST, extracted from this example's arena node.
+; Z3 native proof AST returned by the arena rewriter.
 ; Variable declarations are in the corresponding .input.smt2.
-; Proof checker: PASS; discharged rewrite side conditions: 5
-(let ((a!1 (bvmul (concat ((_ repeat 3) ((_ extract 2 2) s)) s)
-                  (concat ((_ repeat 3) ((_ extract 2 2) t)) t)))
-      (a!2 (bvmul (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2)
-                            s)) ((_ extract 2 2) s))
-                          s)
-                  (concat ((_ repeat 3) ((_ extract 2 2) t)) t)))
-      (a!3 (bvmul (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2)
-                    s)) ((_ extract 2 2) s)) s)
-                  (concat ((_ repeat 3) ((_ extract 2 2) t)) t)))
-      (a!4 (bvmul (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2)
-                    s)) ((_ extract 2 2) s)) s)
-                  (concat (concat (concat ((_ extract 2 2) t) ((_ extract 2 2)
-                            t)) ((_ extract 2 2) t))
-                          t)))
-      (a!5 (bvmul (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2)
+; Proof checker: PASS; discharged rewrite side conditions: 7
+(let ((a!1 (bvmul (concat (concat (concat ((_ extract 2 2) s) ((_ extract 2 2)
                     s)) ((_ extract 2 2) s)) s)
                   (concat (concat (concat ((_ extract 2 2) t) ((_ extract 2 2)
                     t)) ((_ extract 2 2) t)) t))))
-  (trans ((_ rewrite |bv:bvsmul_noovfl|)
-           (= (bvsmul_noovfl s t) (bvsle a!1 #b000011)))
-         (trans (trans (trans (monotonicity (monotonicity (monotonicity ((_ rewrite
-                                                                            |bv:repeat|)
-                                                                          (= ((_ repeat
-                                                                                 3)
-                                                                               ((_ extract
-                                                                                   2
-                                                                                   2)
-                                                                                 s))
-                                                                             (concat (concat ((_ extract
-                                                                                 2
-                                                                                 2)
-                                                                               s) ((_ extract
-                                                                                 2
-                                                                                 2)
-                                                                               s)) ((_ extract
-                                                                                 2
-                                                                                 2)
-                                                                               s))))
-                                                                        (= (concat ((_ repeat
-                                                                                       3)
-                                                                                     ((_ extract
-                                                                                         2
-                                                                                         2)
-                                                                                       s))
-                                                                                   s)
-                                                                           (concat (concat (concat ((_ extract
-                                                                                       2
-                                                                                       2)
-                                                                                     s) ((_ extract
-                                                                                       2
-                                                                                       2)
-                                                                                     s)) ((_ extract
-                                                                                       2
-                                                                                       2)
-                                                                                     s))
-                                                                                   s)))
-                                                          (= a!1 a!2))
-                                            (= (bvsle a!1 #b000011)
-                                               (bvsle a!2 #b000011)))
-                              (monotonicity (monotonicity ((_ rewrite
-                                                              |bv:concat|)
-                                                            (= (concat (concat (concat ((_ extract
-                                                                           2
-                                                                           2)
-                                                                         s) ((_ extract
-                                                                           2
-                                                                           2)
-                                                                         s)) ((_ extract
-                                                                           2
-                                                                           2)
-                                                                         s))
-                                                                       s)
-                                                               (concat (concat (concat ((_ extract
-                                                                   2
-                                                                   2)
-                                                                 s) ((_ extract
-                                                                   2
-                                                                   2)
-                                                                 s)) ((_ extract
-                                                                   2
-                                                                   2)
-                                                                 s)) s)))
-                                                          (= a!2 a!3))
-                                            (= (bvsle a!2 #b000011)
-                                               (bvsle a!3 #b000011)))
-                              (= (bvsle a!1 #b000011) (bvsle a!3 #b000011)))
-                       (monotonicity (monotonicity (monotonicity ((_ rewrite
-                                                                     |bv:repeat|)
+  (trans ((_ rewrite bvsmul_noovfl)
+           (= (bvsmul_noovfl s t)
+              (bvsle (bvmul ((_ sign_extend 3) s) ((_ sign_extend 3) t))
+                     #b000011)))
+         (monotonicity (monotonicity (trans ((_ rewrite sign_extend)
+                                              (= ((_ sign_extend 3) s)
+                                                 (concat ((_ repeat 3)
+                                                           ((_ extract 2 2) s))
+                                                         s)))
+                                            (trans (monotonicity ((_ rewrite
+                                                                     repeat)
+                                                                   (= ((_ repeat
+                                                                          3)
+                                                                        ((_ extract
+                                                                            2
+                                                                            2)
+                                                                          s))
+                                                                      (concat (concat ((_ extract
+                                                                          2
+                                                                          2)
+                                                                        s) ((_ extract
+                                                                          2
+                                                                          2)
+                                                                        s)) ((_ extract
+                                                                          2
+                                                                          2)
+                                                                        s))))
+                                                                 (= (concat ((_ repeat
+                                                                                3)
+                                                                              ((_ extract
+                                                                                  2
+                                                                                  2)
+                                                                                s))
+                                                                            s)
+                                                                    (concat (concat (concat ((_ extract
+                                                                                2
+                                                                                2)
+                                                                              s) ((_ extract
+                                                                                2
+                                                                                2)
+                                                                              s)) ((_ extract
+                                                                                2
+                                                                                2)
+                                                                              s))
+                                                                            s)))
+                                                   ((_ rewrite concat)
+                                                     (= (concat (concat (concat ((_ extract
+                                                                    2
+                                                                    2)
+                                                                  s) ((_ extract
+                                                                    2
+                                                                    2)
+                                                                  s)) ((_ extract
+                                                                    2
+                                                                    2)
+                                                                  s))
+                                                                s)
+                                                        (concat (concat (concat ((_ extract
+                                                            2
+                                                            2)
+                                                          s) ((_ extract 2 2) s)) ((_ extract
+                                                            2
+                                                            2)
+                                                          s)) s)))
+                                                   (= (concat ((_ repeat 3)
+                                                                ((_ extract 2 2)
+                                                                  s))
+                                                              s)
+                                                      (concat (concat (concat ((_ extract
+                                                          2
+                                                          2)
+                                                        s) ((_ extract 2 2) s)) ((_ extract
+                                                          2
+                                                          2)
+                                                        s)) s)))
+                                            (= ((_ sign_extend 3) s)
+                                               (concat (concat (concat ((_ extract
+                                                   2
+                                                   2)
+                                                 s) ((_ extract 2 2) s)) ((_ extract
+                                                   2
+                                                   2)
+                                                 s)) s)))
+                                     (trans ((_ rewrite sign_extend)
+                                              (= ((_ sign_extend 3) t)
+                                                 (concat ((_ repeat 3)
+                                                           ((_ extract 2 2) t))
+                                                         t)))
+                                            (trans (monotonicity ((_ rewrite
+                                                                     repeat)
                                                                    (= ((_ repeat
                                                                           3)
                                                                         ((_ extract
@@ -123,26 +129,49 @@
                                                                                 2)
                                                                               t))
                                                                             t)))
-                                                   (= a!3 a!4))
-                                     (= (bvsle a!3 #b000011)
-                                        (bvsle a!4 #b000011)))
-                       (= (bvsle a!1 #b000011) (bvsle a!4 #b000011)))
-                (monotonicity (monotonicity ((_ rewrite |bv:concat|)
-                                              (= (concat (concat (concat ((_ extract
-                                                             2
-                                                             2)
-                                                           t) ((_ extract 2 2)
-                                                           t)) ((_ extract 2 2)
-                                                           t))
-                                                         t)
-                                                 (concat (concat (concat ((_ extract
-                                                     2
-                                                     2)
-                                                   t) ((_ extract 2 2) t)) ((_ extract
-                                                     2
-                                                     2)
-                                                   t)) t)))
-                                            (= a!4 a!5))
-                              (= (bvsle a!4 #b000011) (bvsle a!5 #b000011)))
-                (= (bvsle a!1 #b000011) (bvsle a!5 #b000011)))
-         (= (bvsmul_noovfl s t) (bvsle a!5 #b000011))))
+                                                   ((_ rewrite concat)
+                                                     (= (concat (concat (concat ((_ extract
+                                                                    2
+                                                                    2)
+                                                                  t) ((_ extract
+                                                                    2
+                                                                    2)
+                                                                  t)) ((_ extract
+                                                                    2
+                                                                    2)
+                                                                  t))
+                                                                t)
+                                                        (concat (concat (concat ((_ extract
+                                                            2
+                                                            2)
+                                                          t) ((_ extract 2 2) t)) ((_ extract
+                                                            2
+                                                            2)
+                                                          t)) t)))
+                                                   (= (concat ((_ repeat 3)
+                                                                ((_ extract 2 2)
+                                                                  t))
+                                                              t)
+                                                      (concat (concat (concat ((_ extract
+                                                          2
+                                                          2)
+                                                        t) ((_ extract 2 2) t)) ((_ extract
+                                                          2
+                                                          2)
+                                                        t)) t)))
+                                            (= ((_ sign_extend 3) t)
+                                               (concat (concat (concat ((_ extract
+                                                   2
+                                                   2)
+                                                 t) ((_ extract 2 2) t)) ((_ extract
+                                                   2
+                                                   2)
+                                                 t)) t)))
+                                     (= (bvmul ((_ sign_extend 3) s)
+                                               ((_ sign_extend 3) t))
+                                        a!1))
+                       (= (bvsle (bvmul ((_ sign_extend 3) s)
+                                        ((_ sign_extend 3) t))
+                                 #b000011)
+                          (bvsle a!1 #b000011)))
+         (= (bvsmul_noovfl s t) (bvsle a!1 #b000011))))

@@ -1,0 +1,28 @@
+simplify
+(goals
+(goal
+  (= a #x02)
+  (= b #x03)
+  (= c #xfe)
+  (= d #xfd)
+  (= e #x7f)
+  (= ((_ fp.to_sbv 8)
+       roundNearestTiesToAway
+       (fp #b1 #x86 #b00000001000000000000000))
+     f)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= #x02 a)
+  (= #x03 b)
+  (= #xfe c)
+  (= #xfd d)
+  (= #x7f e)
+  (= ((_ fp.to_sbv 8)
+       roundNearestTiesToAway
+       (fp #b1 #x86 #b00000001000000000000000))
+     f)
+  :precision precise :depth 1)
+)

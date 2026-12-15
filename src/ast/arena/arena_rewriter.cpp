@@ -493,6 +493,27 @@ struct arena_rewriter::imp::ast_rewriter {
                         continue;
                     }
                     if (!request.annotation) config.step(owner.steps);
+                    // Preserve certified signatures before arithmetic and binder normalization.
+                    if (!request.annotation && !config.app_reduce && kind == AST_APP && b.is_basic(source, OP_EQ)) {
+                        auto family = a.get_sort(a.arg(source, 0))->get_family_id();
+                        if (auto* plugin = config.get_certified_plugin(family)) {
+                            auto mark = a.mark();
+                            node_id candidate;
+                            symbol rule;
+                            auto status = plugin->reduce_eq_pre(a.arg(source, 0), a.arg(source, 1), candidate, rule);
+                            if (status == BR_FAILED || b.equal(source, candidate))
+                                a.rollback(mark);
+                            else {
+                                unsigned reason = proofs ? trace.rewrite(source, candidate, rule) : proof_trace::none;
+                                if (status == BR_DONE) { finish({candidate, reason}); continue; }
+                                f.prefix = reason;
+                                f.state = frame::revisit;
+                                push({candidate, request.scope,
+                                      status == BR_REWRITE_FULL ? unbounded : static_cast<unsigned>(status) + 1, false});
+                                continue;
+                            }
+                        }
+                    }
                     f.state = frame::children;
                 }
                 if (f.state == frame::revisit) {
