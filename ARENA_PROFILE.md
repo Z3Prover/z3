@@ -26,6 +26,120 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Completed local validation: 2026-12-15, eighth integration
+
+Validated source: `adeb0e12bef4e3f443fa9ebf9ba4bca007e1c61a`.
+Integrated arena2 `a2b4801c4`; arena1 `2bf5fe0d1`, arena3 `8bc9c9787`
+and arena4 `646f1d298` were already merged. Result: **698 ACCEPT,
+443 PARTIAL, 4 unsupported, zero REJECT**. The sole gain over the seventh
+integration is **row 137**, with no losses. All **3179 runtime/harness tests**
+passed with four skips; all **2458 independent compiled controls** passed.
+History round **126** preserves all **125** prior dictionaries exactly.
+All **374 replay/checker source hashes** match committed Git bytes.
+
+The shared root-model/Integer sequence-length semantics changed, so the prior
+closed-input supplementary attestation is invalid. The complete **232-source,
+ten-root supplementary gate was genuinely rerun**, alongside complete
+319-source production, 320-source fixture-theory and 43 private fixture gates.
+Exact current coverage is **53 roots**, with matching independently prepared
+production identities, pinned tools and resource factor 16. This is not a
+comparison between equivalent warm-cache builds: shared semantic invalidation
+explains substantial cold proof work. Separate four-worker pools shared the
+eight-worker ceiling, each with its own physical cache and one writer.
+Overlapping phase durations below must not be summed as elapsed round time.
+
+| Phase | Seconds | Scope and cache interpretation |
+|---|---:|---|
+| Producer/native input identity | 1.71 | Complete 64-source producer closure and genuine 86-hash receipt unchanged |
+| Current CMake guard | 2.10 | Exact producer/protocol hashes; no native rebuild claimed |
+| Producer-builder regressions | 0.40 | All 18 tests passed |
+| Production preparation | 1003.13 | Complete 319-source gate after shared semantic invalidation |
+| Fixture-theory gate | 59.41 | Complete 320-source closure using newly verified dependencies |
+| Private fixture gate | 381.90 | All 43 current immediate fixture roots |
+| Supplementary proof gate | 2467.07 | Genuine current 232-source/ten-root verification, including changed nonproduction clients |
+| Native matrix extraction | 3.42 | Actual checkout-built exporter; all 1145 rows |
+| Full Pulse pipeline | 389.72 | Sequential pipeline partitioned below |
+| Of which: dependency refresh | 41.24 | Stable physical checked-cache snapshot; exact 319-source identity |
+| Of which: replay verification | 177.18 | Static fixtures and generated matrix |
+| Of which: generated matrix | 157.11 | Nested inside 177.18 s, not additional time |
+| Of which: Cherry extraction | 28.12 | Complete replay entry point |
+| Of which: GCC compilation | 132.90 | C11/O1/tail-call/PIC/shared/CHERRY_DEBUG; native Release flags unchanged |
+| Runtime/harness suite | 9.21 | Source-rooted 3179 tests, four skips |
+| Report generation/transfer | 72.20 | Six regenerated artifacts, byte checked; 125 historical records preserved |
+
+This pie partitions only the sequential **389.72 s** Pulse pipeline, not the
+overlapping proof campaigns or the integration's end-to-end duration.
+
+```mermaid
+pie showData
+    title Eighth integration - full Pulse pipeline, 389.72 seconds
+    "Production dependency refresh" : 41.237
+    "Replay verification" : 177.182
+    "Cherry extraction" : 28.119
+    "GCC compilation" : 132.900
+    "Other harness overhead" : 10.284
+```
+
+All seven control libraries were freshly verified, extracted, compiled and
+executed. Their concurrent per-group durations are not additive.
+
+| Control library | Controls | Seconds |
+|---|---:|---:|
+| Main | 1942 | 147.24 |
+| Finite field | 25 | 97.94 |
+| Finite set | 50 | 96.42 |
+| Bit-vector | 191 | 99.43 |
+| Array | 147 | 85.23 |
+| Original PB | 69 | 82.50 |
+| Exhaustive PB | 34 | 84.61 |
+
+**Measured hotspots.** Fresh supplementary declaration profiles report
+`Proof.CheckerTests.focused_arithmetic_rewrite_checked` **247.699 s**,
+`Quantifier.NnfReplayTests.c2_epsilon_certified` **133.376 s**,
+`Array.Soundness.lemma_array_clause` **91.435 s**, and
+`Document.SoundnessTests.nonnegative_integer_products` **85.677 s**.
+Fresh production declarations include `Array.Soundness.lemma_array_clause`
+**104.718 s**, `Bv.Soundness.lemma_bit_equalities` **102.216 s**, and
+`Arith.Real.Product.lemma_equality_check` **73.321 s**.
+These are declaration wall/profile times, not SMT-only times, and declarations
+on different workers overlap. One live NnfReplay process snapshot measured
+**160.2 F* CPU seconds versus 1.0 Z3 CPU second** after 161.2 elapsed seconds:
+that observed phase is F*-side work, not evidence that every hotspot is
+normalization or that SMT is globally negligible.
+
+**Implemented build improvement.** Exact current source/Git identities prove
+the entire producer closure, genuine generated receipt, native C/C++ exporter
+and generated C/headers unchanged. Reuse of the actual seventh-round binaries
+avoids unnecessary regeneration/native compilation, while current CMake/builder
+guards and real native extraction/checker replay still run. No new producer
+proof or native build is claimed. The seventh-round measured search-proof
+isolation remains intact; no new source speedup is claimed in this round.
+
+**Actionable analysis by layer.** At the **build layer**, independent cold
+production and supplementary gates repeat shared proofs (for example array
+soundness); a union dependency-DAG verification followed by immutable physical
+snapshots could remove that duplication while retaining complete roots and
+exact stamp identities. It has not been implemented or timed here. The warm
+dependency refresh still costs **41.24 s**, and GCC **132.90 s**; source/tool/
+checked-digest-aware incremental preparation and bounded compilation sharding
+need matched experiments before adoption. At the **F* source layer**, focus
+matched isolated-goal experiments on the 247.70 s checker test and 133.38 s
+epsilon proof, preserving every assertion and current limits; the successful
+round-seven isolation is a precedent, not proof these candidates improve.
+At the **F* system layer**, profile normalization, repeated typechecking,
+dependency loading and extraction separately; the CPU snapshot justifies
+investigating F*-side work rather than raising SMT limits. Cached declaration
+timings are not substituted for fresh measurements, and no global NBE change,
+weaker contract, admission or fabricated checked file was introduced.
+
+Receipts: `/root/arena-controls-round8`, `/root/arena-supplementary-round8`,
+`/root/arena-replay-round8`, timing sidecars, `fixture-coverage.json`,
+`integration-delta.json` and fresh declaration-hotspot JSON files.
+The seventh integration's completed publication measured publisher **165 s**,
+Pages build **89 s**, deploy **47 s**, exact live hashes verified, and complete
+round elapsed **2250.610 s**. Eighth-round deployment and final elapsed time
+follow this pre-push snapshot and are not predicted here.
+
 ## Completed local validation: 2026-12-15, seventh integration
 
 Full-matrix validated source: `8b0f0e987e89498ae0efd6f1b14b9b4dcaf14ca3`.
