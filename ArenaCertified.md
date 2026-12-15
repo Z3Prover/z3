@@ -10,6 +10,40 @@ its evidence and intentionally partial matrix coverage are tracked in the
 Certification of a group does not imply complete parity with every native
 rule or parameter.
 
+## Int-power unit producer milestone: 2026-12-15
+
+The generated arithmetic producer now implements all three Int-unit schemas
+in row **216**: `1**e=1`, `x**0=1` and `x**1=x`. Mathematical semantics use
+the existing proved `Z3.Arith.Integer.Power` model, including arbitrary
+negative exponents for base one and `0**0=1`. This adds **one arithmetic
+producer row, 25 to 26**, not another Pulse ACCEPT.
+
+The complete **84-source producer closure**, real C regeneration and **107
+source/generated hash** gate pass. Final canonical verification takes
+**216.26 s**; new helper proofs use resource limit **10** and take
+**0.462 s** and **1.969 s**. Existing plan kinds **1/302**
+and rules **301/302** are reused; the shared ABI is unchanged. Int-only
+operator/signature, literal, sort, parameter, child-link and result guards
+retain unsupported fallback. Real powers and nonunit numeral powers remain
+separate gaps.
+
+Native tests pass in both proof modes, checking ten new applications and
+twenty-two refusals, proof conclusions/side conditions, no AST materialization
+and rollback. The full arithmetic fixture now has **94 applications / 70
+fallbacks**. All three affected native suites and **134 public-tactic
+fixtures** pass, including the new proof-enabled Int-power unit fixture.
+Logs, timings and the archived binary are in
+`build\arena_power_units_producer`. The history/visualization update is
+explicitly **producer-only**: it retains the dated **706-ACCEPT / 143
+arithmetic-ACCEPT** replay instead of inventing a new complete campaign.
+All **135** preceding history records and the initial producer frame remain
+unchanged; a separate LF-publication frame brings the total to **137**.
+The first successful producer receipt used CRLF bytes for two newly hashed
+Swine power dependencies. Canonicalizing only those newline-equivalent inputs
+and genuinely reverifying fixes the staged-byte mismatch. Generated C/headers
+are identical across those two receipts; the rebuilt publication executable
+was retested and archived separately.
+
 ## arena2 post-conditional-power integration: 2026-12-15
 
 After publishing `8eff6bf5a` on `arena2`, the required pull integrates
@@ -1088,7 +1122,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 - `r0296`: N-ary OP_BSUB cannot be a well-sorted AST with the genuine fixed-binary, non-associative BV declaration. Plugin and AST constructors reject its arity, and the arena independently checks it. legacy-bv-local can test the reducer's argument-vector branch but cannot supply a well-sorted n-ary SUB source for the required extracted equality proof without a declaration/AST representation change.
 - `r0340`: N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.
 
-**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2004 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2058 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -1241,9 +1275,14 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arena3-array-function-10-2026-12-15 | 252 | 0 | 0 | 7 | 686 | 10 | 21 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 78 (+0/-1) |
 | arithmetic-sequence-length-nonnegativity | 252 | 0 | 0 | 7 | 656 | 1 | 31 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 68 (+0/-10) |
 | Four-branch integration adeb0e12b | 252 | 0 | 0 | 7 | 698 | 42 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+11/-0) |
-| arithmetic-int-power-units-numerals | 252 | 0 | 0 | 7 | 700 | 2 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-0) |
-| arithmetic-int-power-lf-publication | 252 | 0 | 0 | 7 | 700 | 0 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-0) |
-| arithmetic-int-power-conditional-choices | 254 | 2 | 0 | 5 | 706 | 6 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-0) |
+| finite-set-fs3-10 | 252 | 0 | 0 | 7 | 676 | 0 | 22 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 88 (+10/-1) |
+| arithmetic-int-power-units-numerals | 252 | 0 | 0 | 7 | 700 | 24 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+1/-10) |
+| Four-branch integration 049787b17 | 252 | 0 | 0 | 7 | 708 | 10 | 2 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 89 (+10/-0) |
+| arithmetic-int-power-lf-publication | 252 | 0 | 0 | 7 | 700 | 2 | 10 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-10) |
+| Four-branch integration 9815404ca | 254 | 2 | 0 | 5 | 710 | 12 | 2 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 89 (+10/-0) |
+| arithmetic-int-power-conditional-choices | 254 | 0 | 0 | 5 | 706 | 6 | 10 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-10) |
+| arithmetic-int-power-unit-producer | 254 | 0 | 0 | 5 | 706 | 0 | 0 | 135 (+0/-0) | 252 (+1/-0) | 1 (+0/-0) | 89 (+10/-0) |
+| arithmetic-int-power-unit-lf-publication | 254 | 0 | 0 | 5 | 706 | 0 | 0 | 135 (+0/-0) | 252 (+0/-0) | 1 (+0/-0) | 89 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -1377,13 +1416,19 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Seq-16: 11 ACCEPTs + 1 certified schema | 131 | 0 | 5 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration 54b47f076 | 136 | 5 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration 8b0f0e987 | 136 | 0 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3-array-function-10-2026-12-15 | 136 | 0 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arithmetic-sequence-length-nonnegativity | 137 | 1 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration adeb0e12b | 137 | 0 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
-| arithmetic-int-power-units-numerals | 139 | 2 | 0 | 82 | 1 | 25 (+0/-0) | 0 (+0/-0) |
-| arithmetic-int-power-lf-publication | 139 | 0 | 0 | 82 | 1 | 25 (+0/-0) | 0 (+0/-0) |
-| arithmetic-int-power-conditional-choices | 143 | 4 | 0 | 78 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| finite-set-fs3-10 | 136 | 0 | 1 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-power-units-numerals | 139 | 3 | 0 | 82 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 049787b17 | 137 | 0 | 2 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-power-lf-publication | 139 | 2 | 0 | 82 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 9815404ca | 137 | 0 | 2 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-power-conditional-choices | 143 | 6 | 0 | 78 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-power-unit-producer | 143 | 0 | 0 | 78 | 1 | 26 (+1/-0) | 0 (+0/-0) |
+| arithmetic-int-power-unit-lf-publication | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Typed Int negative-exponent, zero-base and minus-one parity choices through existing actual division semantics; preserve merged parent ACCEPT/control/history union; no new generated producer.
+**Latest round:** LF publication of the verified Int-unit producer: canonical 84-source gate 216.26s; all 107 hashes match staged bytes. Two newline-only Swine dependencies canonicalized; generated C/headers unchanged. Exact rebuilt native binary passes three suites and 134 public fixtures. Initial producer frame retained, no further coverage gain; dated 706/143 Pulse replay retained.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -1916,7 +1961,7 @@ Arena immediately declines numeral-zero divisors; legacy `elim_rem` can still lo
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
-| Int `1**e=1`, `x**0=1`, `x**1=x` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | N/A | — |
+| Int `1**e=1`, `x**0=1`, `x**1=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | N/A | — |
 | Int numeral power evaluation for nonnegative unsigned exponent at most `max_degree` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
 | Int negative numeral exponent: return zero except unit-base/parity exceptions | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.361 | N/A | — | N/A | — | N/A | — |
 | Int zero base and symbolic exponent become zero-exponent ITE | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.133 | N/A | — | N/A | — | N/A | — |
@@ -4877,10 +4922,10 @@ primitive-model evidence.
 | A0: Inventory and evidence boundary | 65-286 | Pin baseline counts; distinguish producer proofs, checked rewrite leaves, and unavailable transport. | Complete; baseline above. |
 | A1: Polynomial shape and Boolean arithmetic bridges | 94, 106-111, 130 | Reuse primitive Int/Real meanings for multiplicative identities, distribution/factoring and equality-to-inequalities. Check actual native endpoints, not just hand-written canonical forms; reject changed factors, sorts, declarations and bounds. | Complete: eight newly checked rows; the A1 round has 73 checked, 148 PARTIAL, one unavailable; no regressions. |
 | A2: Guarded integer division/modulo | 133, 159-161, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction uses independently checked polynomial identities. | Complete for these native schemas: rows 133/159-161/164-194 ACCEPT. Modular coefficient inversion now checks inverse and polynomial-multiple witnesses for signed nonzero moduli. Signed-remainder lowering and zero-divisor coherence are retained; zero-index divisibility remains an explicit unsupported boundary outside the accepted indexed-divisibility fixture. |
-| A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution complete: rows 105/106 certified and measured; 25 arithmetic producer rows, with options and rollback preserved. |
+| A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution 105/106 and Int-power unit row 216 certified and measured; 26 arithmetic producer rows, with options, fallback and rollback preserved. |
 | A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Coercions, integrality and Int absolute values are complete for their native schemas. Sign/power and algebraic-value boundaries remain; see C3/C4/C6 below. |
 | A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep the upstream row-279 arithmetic ASHR fix as a native regression gate; it does not supply missing checker semantics. | Included in the continuation; not covered by polynomial certification. Sequence-length row 137 belongs to C3. |
-| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Current matching receipt: 700 ACCEPT, 441 PARTIAL, four unavailable; 1,964 controls pass. All 698 ACCEPTs and 1,942 controls in the integration-parent union are retained, with rows 216-217 the only new ACCEPTs beyond that union. Arithmetic has 139 ACCEPTs; producer coverage remains 25 rows. Matrix, 127 immutable rounds and SVG/GIF/HTML use this matching complete campaign. The LF publication refresh claims no further gain. |
+| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Dated complete receipt: 706 ACCEPT, 435 PARTIAL, four unavailable; 2,004 controls. Arithmetic: 143 ACCEPT, 78 PARTIAL, one unavailable. Subsequent integration retains 135 immutable rounds and verifies 24 selected rows / 2,058 live controls; the parent ACCEPT union of 716 is not a new whole-matrix measurement. The Int-unit producer snapshot adds only certified row 216, bringing arithmetic producers to 26, with dated replay retained in history/visuals. |
 
 Each completed implementation milestone is committed and pushed separately.
 The original delivery completed A1, the initial A2/A3 subsets and A6.
@@ -4894,7 +4939,7 @@ publish a measured coverage gain.
 | C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Full-corpus ACCEPT. Original merged focused receipt: 215 production dependencies, 18 fixture modules and 329 runtime controls pass at `ba5c85850`. |
 | C2: Casts, floor, integrality and Int absolute values | Rows 151, 156-157, 201-215: transport casts, `is_int` and `abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Complete for all 18 native schemas: ACCEPT. Exact native identity/abs transport and arbitrary-value root/standard-model witnesses verify. Row 158 is already ACCEPT polynomial-predicate orientation; 159-161 are separately checked modular coefficient inversion under C5, not integrality. |
 | C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Euclidean modulo range, typed bounds, zero-product/sum-of-squares, factored zero/sign equations, consecutive-integer products and sequence-length inequalities are integrated and measured: rows 133/134/136-145/149-150 ACCEPT. Row 137 uses proved primitive list-length semantics, not an assumed rewrite law. Powers remain in C4. |
-| C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | In progress: canonical Int power has primitive/root semantics, actual native transport, unit laws and numeral checking through nonnegative exponent 64; rows 216-217 ACCEPT. Negative scalar semantics are proved, but the native conditional chain in row 218 remains PARTIAL. Conditional bases, nested/expanded powers, collection rules, bounds and Real powers/roots remain; see the checkpoint table below. |
+| C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Rows 216-221 ACCEPT: typed units/numerals and negative/zero/minus-one conditional choices. Row 216 additionally has a generated Int-unit producer. Nested row 221 closes through conditional leaves, not a general nested shortcut. Bounded expansion 222-224, collection rules, power bounds and Real powers/roots remain; see the checkpoint table below. |
 | C5: Advanced modular arithmetic and division | Modular coefficient inversion 159-161 is checked; remaining rows 196-199 need native construction and algebraic Real division. Retain zero-divisor underspecification. | Rows 159-161 now ACCEPT using independently checked inverse and polynomial-multiple identities, signed nonzero moduli and in-range targets. Signed-remainder lowering/coherence 190/192/193, indexed divisibility 194 and raw unary Int division 195 remain ACCEPT, alongside the preceding guarded, quotient and modular rows. Row 196 still needs an available native construction fixture; algebraic division 197-199 remains. |
 | C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
 | C7: Transcendentals | Rows 240-270: typed trig/hyperbolic/exponential/logarithm meanings and proved domain-sensitive identities. | Pending. |
@@ -6271,7 +6316,8 @@ Both endpoints retain a **256-node** budget.
 
 | C4 slice | Rows | Integrated proof/checker scope | Measured native status / next step |
 |---|---|---|---|
-| Int units and numeral powers | 216-217 | Exact typed transport, primitive/root agreement, unit laws and bounded exact evaluation | ACCEPT; no generated producer added |
+| Int unit powers | 216 | Exact typed transport, primitive/root agreement and unit laws for arbitrary exponents/base values | ACCEPT; generated producer and native proof/fallback tests complete |
+| Int numeral powers | 217 | Exact typed transport and bounded exact evaluation | ACCEPT; generated producer remains open |
 | Negative Int exponents | 218 | Scalar truncation, unit/parity laws and native nested unit-base ITE | ACCEPT in the conditional-choice checkpoint below; no generated producer added |
 | Zero/minus-one symbolic bases | 219-220 | Typed exponent-zero and modulo-two choices through actual division semantics | ACCEPT in the conditional-choice checkpoint below |
 | Nested Int powers | 221 | The native fixture closes via two conditional-power leaves | ACCEPT; a general direct nested-power AST rule remains future work |
@@ -6438,9 +6484,9 @@ All **3,154** selected matrix/control/provenance tests pass in **32.95 s**
 (four unavailable rows skipped); the unrelated signed-BV solver sweep is not
 rerun. The **22** report/registry/scheduler/mirror tests also pass.
 
-Next add generated producers for the already-proved Int unit identities
-`1**e`, `x**1` and `x**0`, reusing the existing child/literal plan kinds.
-Then connect bounded Int expansion/collection and corrected direct nested
+The subsequent Int-unit producer milestone above closes generated production
+for `1**e`, `x**1` and `x**0`, reusing the existing child/literal plan kinds.
+Next connect bounded Int expansion/collection and corrected direct nested
 powers. Real power/root domains and power bounds remain separate proof gaps.
 
 Validation for the original measured delivery passes all **155 native suites**, all **193

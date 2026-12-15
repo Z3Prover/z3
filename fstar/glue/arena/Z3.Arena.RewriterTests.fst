@@ -178,6 +178,48 @@ let lemma_arithmetic_identity_controls () : Lemma True =
   assert_norm ((A.reduce { neg with factor = { neg.factor with sort_tag = 2ul } }).kind = 0ul);
   assert_norm ((A.reduce { neg with factor = { neg.factor with id = 4294967295ul } }).kind = 0ul)
 
+let power_zero : request = {
+  add_zero with
+  source = { add_zero.source with op = 115ul };
+}
+let power_one_base : request = {
+  power_zero with
+  left = { power_zero.left with op = 6ul; arity = 0ul; parameters = 2ul;
+           number_valid = true; number = I.one };
+  right = { empty with id = 2ul; sort_tag = 1ul };
+}
+let power_one_exponent : request = {
+  power_zero with right = { power_zero.right with op = 6ul; number = I.one };
+}
+
+let lemma_power_units () : Lemma True =
+  assert_norm ((A.reduce power_zero).rule = 302ul);
+  assert_norm ((A.reduce power_zero).number = I.one);
+  assert_norm ((A.reduce power_one_base).rule = 301ul);
+  assert_norm ((A.reduce power_one_base).result = 1ul);
+  assert_norm ((A.reduce power_one_exponent).rule = 301ul);
+  assert_norm ((A.reduce power_one_exponent).result = 1ul);
+  assert_norm (not (A.checked power_one_base (existing 301ul 2ul)));
+  assert_norm (not (A.literal_checked power_zero (A.literal_plan I.zero)))
+
+let lemma_power_shape_refusals () : Lemma True =
+  assert_norm ((A.reduce { power_zero with source = { power_zero.source with arity = 3ul } }).kind = 0ul);
+  assert_norm ((A.reduce { power_zero with source = { power_zero.source with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((A.reduce { power_zero with source = { power_zero.source with arg1 = 9ul } }).kind = 0ul);
+  assert_norm ((A.reduce { power_zero with right = { power_zero.right with sort_tag = 2ul } }).kind = 0ul);
+  assert_norm ((A.reduce { power_zero with right = { power_zero.right with number_valid = false } }).kind = 0ul)
+
+let lemma_power_domain_refusals () : Lemma True =
+  let real = { power_zero with source = { power_zero.source with sort_tag = 2ul };
+                              left = { power_zero.left with sort_tag = 2ul };
+                              right = { power_zero.right with sort_tag = 2ul } } in
+  assert_norm ((A.reduce real).kind = 0ul);
+  assert_norm ((A.reduce { power_one_exponent with
+    right = { power_one_exponent.right with number = I.int_to_t 2 } }).kind = 0ul);
+  assert_norm ((A.reduce { power_one_exponent with
+    left = { power_one_exponent.left with op = 6ul; parameters = 2ul; number_valid = true; number = I.int_to_t 2 };
+    right = { power_one_exponent.right with number = I.int_to_t 2 } }).kind = 0ul)
+
 let shifting : request = { bv_request with source = { bv_request.source with op = 22ul } }
 let lemma_arithmetic_expansion_controls () : Lemma True =
   let numeral = { add_zero.right with op = 6ul; number = I.int_to_t 2 } in

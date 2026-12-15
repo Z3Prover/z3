@@ -155,6 +155,14 @@ void tst_arena_certified_expansion() {
             check(arithmetic, arith.mk_sub(two, four), minus_two);
             check(arithmetic, arith.mk_mul(two, two), four);
             check(arithmetic, arith.mk_uminus(two), minus_two);
+            check(arithmetic, arith.mk_power(one, x), integer ? one.get() : nullptr);
+            check(arithmetic, arith.mk_power(x, zero), integer ? one.get() : nullptr);
+            check(arithmetic, arith.mk_power(x, one), integer ? x.get() : nullptr);
+            check(arithmetic, arith.mk_power(one, minus_two), integer ? one.get() : nullptr);
+            check(arithmetic, arith.mk_power(zero, zero), integer ? one.get() : nullptr);
+            check(arithmetic, arith.mk_power(x, two), nullptr);
+            check(arithmetic, arith.mk_power(two, two), nullptr);
+            check(arithmetic, arith.mk_power(x, minus_two), nullptr);
             expr_ref large(arith.mk_numeral(rational(2147483647), integer), m);
             expr_ref minimum(arith.mk_numeral(rational(-2147483647) - rational(1), integer), m);
             check(arithmetic, arith.mk_add(large, one), nullptr);
