@@ -12,6 +12,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/array_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
 #include "ast/ff_decl_plugin.h"
+#include "ast/fpa_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/pb_decl_plugin.h"
@@ -96,8 +97,9 @@ struct exporter {
     seq_util seq;
     pb_util pb;
     datatype_util datatypes;
+    fpa_util floats;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m), floats(m) {}
 
     bool datatype_shape(sort* s, unsigned& first, int& second) {
         if (!datatypes.is_datatype(s)) return false;
@@ -120,6 +122,10 @@ struct exporter {
         if (bv.is_bv_sort(s)) return "(SortApp (BvSymbol " + std::to_string(bv.get_bv_size(s)) + ") [])";
         if (fields.is_ff(s))
             return "(SortApp (FiniteFieldSymbol " + fields.modulus(s).to_string() + ") [])";
+        if (floats.is_float(s))
+            return "(SortApp (FloatSymbol " + std::to_string(floats.get_ebits(s)) +
+                " " + std::to_string(floats.get_sbits(s)) + ") [])";
+        if (floats.is_rm(s)) return "(SortApp RoundingModeSymbol [])";
         sort* element = nullptr;
         if (sets.is_finite_set(s, element))
             return "(SortApp FiniteSetSymbol [" + sort_text(element) + "])";
@@ -277,9 +283,70 @@ struct exporter {
         }
     }
 
+    unsigned floating_tag(app* a, std::vector<std::string>& params) {
+        auto* f = a->get_decl();
+        unsigned count = a->get_num_args();
+        if (f->get_family_id() != floats.get_family_id() || f->get_arity() != count)
+            return 0;
+        for (unsigned i = 0; i < count; ++i)
+            if (f->get_domain(i) != a->get_arg(i)->get_sort()) return 0;
+        if (count == 0) {
+            if (floats.is_rm(a) && f->get_num_parameters() == 0) {
+                unsigned mode;
+                switch (f->get_decl_kind()) {
+                case OP_FPA_RM_NEAREST_TIES_TO_EVEN: mode = 0; break;
+                case OP_FPA_RM_NEAREST_TIES_TO_AWAY: mode = 1; break;
+                case OP_FPA_RM_TOWARD_POSITIVE: mode = 2; break;
+                case OP_FPA_RM_TOWARD_NEGATIVE: mode = 3; break;
+                case OP_FPA_RM_TOWARD_ZERO: mode = 4; break;
+                default: return 0;
+                }
+                params = {std::to_string(mode)};
+                return 921;
+            }
+            if (!floats.is_float(a) || !floats.is_numeral(a)) return 0;
+            if (floats.is_nan(a)) return 900;
+            if (floats.is_pinf(a)) return 901;
+            if (floats.is_ninf(a)) return 902;
+            if (floats.is_pzero(a)) return 903;
+            if (floats.is_nzero(a)) return 904;
+            return 0;
+        }
+        if (f->get_num_parameters() != 0 || !floats.is_float(a->get_arg(0)))
+            return 0;
+        auto* s = a->get_arg(0)->get_sort();
+        unsigned op;
+        bool boolean = false;
+        unsigned arity = 1;
+        switch (f->get_decl_kind()) {
+        case OP_FPA_NEG: op = 905; break;
+        case OP_FPA_ABS: op = 906; break;
+        case OP_FPA_LT: op = 907; boolean = true; arity = 2; break;
+        case OP_FPA_LE: op = 908; boolean = true; arity = 2; break;
+        case OP_FPA_GT: op = 909; boolean = true; arity = 2; break;
+        case OP_FPA_GE: op = 910; boolean = true; arity = 2; break;
+        case OP_FPA_EQ: op = 911; boolean = true; arity = 2; break;
+        case OP_FPA_IS_NAN: op = 912; boolean = true; break;
+        case OP_FPA_IS_INF: op = 913; boolean = true; break;
+        case OP_FPA_IS_ZERO: op = 914; boolean = true; break;
+        case OP_FPA_IS_NORMAL: op = 915; boolean = true; break;
+        case OP_FPA_IS_SUBNORMAL: op = 916; boolean = true; break;
+        case OP_FPA_IS_NEGATIVE: op = 917; boolean = true; break;
+        case OP_FPA_IS_POSITIVE: op = 918; boolean = true; break;
+        case OP_FPA_MIN: op = 919; arity = 2; break;
+        case OP_FPA_MAX: op = 920; arity = 2; break;
+        default: return 0;
+        }
+        if (count != arity || (boolean ? !m.is_bool(f->get_range()) : f->get_range() != s))
+            return 0;
+        for (expr* arg : *a) if (arg->get_sort() != s) return 0;
+        return op;
+    }
+
     unsigned tag(app* a, std::vector<std::string>& params) {
         auto* d = a->get_decl();
         auto k = d->get_decl_kind();
+        if (d->get_family_id() == floats.get_family_id()) return floating_tag(a, params);
         if (integer_function(d) && a->get_num_args() == d->get_arity()) {
             for (unsigned i = 0; i < a->get_num_args(); ++i)
                 if (a->get_arg(i)->get_sort() != d->get_domain(i)) return 0;
@@ -763,6 +830,39 @@ struct external_exporter {
     }
 };
 
+void test_floating_point_transport() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    fpa_util fp(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    auto* s = fp.mk_float_sort(8, 24);
+    if (e.sort_text(s) != "(SortApp (FloatSymbol 8 24) [])" ||
+        e.sort_text(fp.mk_rm_sort()) != "(SortApp RoundingModeSymbol [])")
+        throw std::runtime_error("incorrect floating-point sort transport");
+    expr_ref values[] = {
+        expr_ref(fp.mk_nan(s), m), expr_ref(fp.mk_pinf(s), m),
+        expr_ref(fp.mk_ninf(s), m), expr_ref(fp.mk_pzero(s), m),
+        expr_ref(fp.mk_nzero(s), m)
+    };
+    for (unsigned i = 0; i < 5; ++i) {
+        std::vector<std::string> params;
+        if (e.tag(to_app(values[i].get()), params) != 900 + i || !params.empty())
+            throw std::runtime_error("incorrect floating-point special-value transport");
+    }
+    expr_ref rm(fp.mk_round_toward_zero(), m);
+    std::vector<std::string> params;
+    if (e.tag(to_app(rm.get()), params) != 921 || params != std::vector<std::string>{"4"})
+        throw std::runtime_error("incorrect rounding-mode transport");
+    expr_ref x(m.mk_const("fp-x", s), m);
+    sort* domain[] = {s};
+    func_decl_ref fake(m.mk_func_decl(symbol("fp.neg"), 1, domain, s), m);
+    expr_ref opaque(m.mk_app(fake.get(), x.get()), m);
+    params.clear();
+    if (e.tag(to_app(opaque.get()), params) != 0)
+        throw std::runtime_error("opaque floating-point name acquired a primitive tag");
+}
+
 void test_rotation_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -1028,6 +1128,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     test_rotation_parameters();
     test_bit_predicate_parameters();
     test_arithmetic_cast_transport();
+    test_floating_point_transport();
     test_finite_field_transport();
     test_pseudo_boolean_transport();
     test_extended_finite_set_names();

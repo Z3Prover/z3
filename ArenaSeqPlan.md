@@ -733,6 +733,33 @@ and staged Git blobs; neither parent's ACCEPTs or pending counts regress.
 SVG/XML, the **150-frame GIF**, actual inline HTML JavaScript syntax and
 checkout-pinned SMT/Python-DLL/help smokes pass.
 
+### Post-Seq-19 integration evidence
+
+The mandatory pull combines published `f376c7bd2` and arena `81a330c61`.
+Full matching replay passes **771 ACCEPT / 370 PARTIAL / four unsupported**,
+retaining **180/418** sequence ACCEPTs with no lost ACCEPT or increased
+pending count against either parent. Twelve inherited non-sequence gains
+are not counted as another owned milestone.
+
+All **417 production/producer closure files** match staged bytes before
+verification. The complete **365-source production closure**, **52 fixture
+modules**, **2,338 compiled controls**, **94-source default-budget producer
+closure** and **117 producer hashes** pass. Eight native suites and fresh
+native extraction pass; all **3,592 Linux artifact/runtime tests** pass with
+four optional skips. Higher-order sequences, incoming FP reflection and
+every independent binder engine remain enabled.
+
+SVG/GIF/HTML preserve **156 frozen histories** and add an integration frame.
+Production/fixture verification takes **468.99 / 195.69 seconds**; producer
+verification takes **324.60 seconds**, excluding extraction. These are
+warm-cache phase measurements, not controlled cold-build comparisons.
+All **74 report/provenance checks** pass with four optional skips; the
+**117 producer / 63 replay / 365 dependency** hashes match worktree and
+staged bytes. SVG/XML, the **157-frame GIF**, actual inline HTML JavaScript
+syntax and pinned SMT/Python-DLL/help smokes pass.
+Keep the integration local until the next qualifying milestone, preserve
+the separate priority-batch failure and do not claim arena4 Pages deployment.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
