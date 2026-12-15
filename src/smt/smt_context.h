@@ -756,6 +756,10 @@ namespace smt {
 
         void reinit_clauses(unsigned num_scopes, unsigned num_bool_vars);
 
+        void reinit_clauses_core(unsigned lim, unsigned num_bool_vars, unsigned & i, unsigned & k, bool & detached);
+
+        void del_clauses_to_reinit(unsigned lvl, unsigned idx, unsigned lim, unsigned num_bool_vars, bool detached);
+
         void reassert_units(unsigned units_to_reassert_lim);
 
     public:
