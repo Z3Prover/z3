@@ -3473,3 +3473,132 @@ B-1 publication is independently verified for source `e02887d8f`: bench
 Git-blob hashes. Its receipt remains under
 `build\arena-rewrite-bool-b1-10\publication-receipt.json`; later live publications
 may supersede that exact verified deployment.
+
+## Bounded Int-power expansion milestone: 2026-12-15
+
+Base: verified merge `dcc4d491a`, plus the exact source/artifact hashes in
+`build\arena_power_product_publish\results.json`. Proof snapshot:
+`/home/nbjorner/z3-arith-a462/source-power-product-v4`.
+
+| Successful phase | Seconds | Evidence |
+|---|---:|---|
+| Initial new mathematical closure, 56 sources, four workers | 5.57 | `build\arena_power_product_math_v3.log` |
+| Final dispatcher closure, 64 sources, four workers, normal limits | 23.42 | `build\arena_power_product_dispatch_math.log` |
+| New argument-product / expanded-value proofs | 0.410 / 0.093 | Same final log |
+| New typed-power / leaf / wrapper proofs | 0.222 / 0.225 / 0.053 | Same final log |
+| Retained successful production gate, 353 sources, four workers | 178.382 | Publication receipt; initially verified during the first replay attempt |
+| Four-row diagnostic fixture gate, three modules | 17.912 | `build\arena_power_product_v2\results.json` |
+| Exact three-gain publication fixture gate, three modules | 16.649 | `build\arena_power_product_publish\results.json` |
+| Publication fixture dependency discovery | 3.427 | `fixture-dependencies.log.timing.json` |
+| Publication extraction / C compilation | 10.611 / 31.224 | Publication output's command timing sidecars |
+| Scheduler/scope tests, 67, including 19 unavailable-tool skips | 4.095 | `build\arena_power_product_scheduler_tests.log` |
+| Targeted reporting/retention/family tests, 28 | 5.758 | `build\arena_power_product_harness_tests_v2.log` |
+| Progress/visualization tests, 13, including one browser skip | 2.783 | `build\arena_power_product_progress_tests.log` |
+
+```mermaid
+flowchart LR
+    M["64-source normal proof gate: 23.42s"] --> P["353-source producer-independent replay gate: 178.382s"]
+    P --> F["Exact 3-gain fixture gate: 16.649s"]
+    F --> E["Extraction: 10.611s"]
+    E --> C["C compilation: 31.224s"]
+    C --> R["3 ACCEPT; 29 controls; frame 149"]
+```
+
+The mathematical gate and initial production replay preparation overlapped,
+using separate caches with a combined eight-worker ceiling. The 353-source
+time is retained provenance from that successful dependency gate, not elapsed
+time newly spent by each warm retry. The four-row diagnostic and exact
+three-row publication runs are separate genuine replays. The diagnostic
+leaves row 146 PARTIAL 1; only rows 222-224 enter the acceptance update.
+No new native build or producer regeneration is required: C++ and all 111
+attested producer hashes remain those of the measured integration binary.
+Native extraction is fresh against that same archived executable.
+
+Rather than normalizing large power expressions in the proof, the new checker
+proves a recursive argument-product invariant, then separately transports
+typed multiplication, typed power, leaf equality and dispatcher equality.
+Every new helper uses resource limit 10; the slowest takes 0.410s. Existing
+dispatcher distribution and leaf-glue proofs take 3.062s and 4.773s, respectively;
+these inherited broad obligations remain profiling targets, not new limits.
+
+Initial development failures are retained: structural list termination with
+zero induction fuel needed an explicit list-length measure, and the new
+implementation needed its own namespace imports. Neither fix raises limits.
+The first full replay passed production and fixture verification but its
+runtime controls caught a test constructor using binary multiplication tag 17
+for an n-ary term. Correcting it to arithmetic tag 24 matches the real native
+proofs, without weakening the classifier. Its log/output remain in
+`build\arena_power_product_pulse.log` / `build\arena_power_product`.
+The 29 successful controls distinguish twelve full-DAG acceptances, fourteen
+classifier refusals and three graph-integrity/pending-occurrence checks.
+
+The generated mixed snapshot records 709 ACCEPTs, including 146 arithmetic
+ACCEPTs, and retains all 148 preceding history dictionaries. Its unselected
+cases keep their original receipts. Neither the incoming 739-row parent union
+nor the new scoped gains are advertised as a fresh complete campaign.
+The publication guard checks exact staged bytes for changed checker inputs
+and all 111 producer inputs/outputs. It separately records 298 unchanged
+inherited checker/harness inputs with CRLF worktree versus LF Git bytes,
+verifying that their only difference is newline encoding. It does not claim
+whole-checker Git-byte identity, alter those unrelated inputs or replace the
+real replay's exact worktree/source-stability checks.
+## arena2 post-unit-producer integration: 2026-12-15
+
+Inputs: published `arena2` `5191f4232` and incoming `arena`
+`a399887c85f8481aa7fb0608f53b94feec9ee1a4`. Source snapshot:
+`/home/nbjorner/z3-arith-a462/source-eighth-integration`. The preservation
+receipt is `build\arena_eighth_integration\preservation.json`: 148 exact
+history records, monotonic matrix facts, 111 worktree/index hashes and
+unchanged dated complete results/visualizations. The 739-row parent ACCEPT
+union is not a fresh campaign.
+
+| Successful phase | Seconds | Evidence |
+|---|---:|---|
+| Full producer closure, 88 sources, four workers, reused cache | 228.02 | Private `seventh-producer-full/verification-eighth-integration.log` |
+| Normal-limit merged proof closure, 327 sources, four workers | 362.14 | `build\arena_eighth_integration_math.log` |
+| Incremental native `test-z3 shell` build, four workers | 54.487 | `build\arena_eighth_integration\native.timing.json` |
+| Seven affected native suites | 18.618 | Same sidecar |
+| Public tactic snapshots, 134 fixtures | 11.652 | Same sidecar |
+| Common replay production closure, 351 sources, four workers | 444.916 | `build\arena_eighth_routing\results.json` |
+| Common replay fixture gate, 48 modules | 278.578 | Same receipt |
+| Common replay extraction / C compilation | 12.614 / 50.348 | Output directory's command timing sidecars |
+| Binder replay production closure, 351 sources, four workers | 444.877 | `build\arena_eighth_binder\results.json` |
+| Binder fixture gate, three modules | 24.544 | Same receipt |
+| Binder extraction / C compilation | 11.356 / 35.265 | Output directory's command timing sidecars |
+| Generator regressions, 19 | 1.760 | Integration test output |
+| Scheduler/scope tests, 67, including 19 unavailable-tool skips | 3.805 | `scheduler-tests.log` in integration directory |
+| Receipt-independent harness tests, 101 | 26.427 | `harness-tests.log` in integration directory |
+| Progress tests, 13, including one browser skip | 2.840 | Integration test output |
+
+```mermaid
+flowchart LR
+    P["88-source producer gate: 228.02s"] --> N["Native build: 54.487s"]
+    N --> T["7 suites / 134 fixtures: 18.618s / 11.652s"]
+    M["327-source normal proofs: 362.14s"] --> C["Common: 351 dependencies / 48 fixtures"]
+    T --> C
+    M --> B["Binder: 351 dependencies / 3 fixtures"]
+    T --> B
+    C --> V["47 rows: 43 ACCEPT / 4 PARTIAL; 2200 controls"]
+    B --> V2["11 ACCEPT; 77 controls, subset of common"]
+```
+
+The two real replays overlap with separate writable caches and a combined
+eight-worker ceiling, not eight workers per pool. Do not sum their durations
+as elapsed time. The binder cache was seeded while the common cache was idle.
+Their closure times include cache reuse/invalidation, not cold full builds.
+Fixture dependency scans separately take 8.550s common and 3.743s binder;
+unmeasured enclosing time is not inferred. The common run includes all 77
+binder controls; the explicit binder scope verifies that routing independently.
+
+The integration resolves the concurrent Int-power/string source-tag collision
+by moving only Int power to 117, followed by genuine regeneration; no shared
+ABI change, proof admission or solver-limit increase is used. A failing
+dependency-priority regression exposed a stale helper selection and an
+overbroad mocked closure; both are corrected without changing the scheduler.
+An initial unscoped Python unit invocation also attempted the receipt-backed
+whole-matrix test class without its complete replay directory. The successful
+101-test run explicitly selects receipt-independent classes; actual scoped
+native/Pulse receipts provide the integration evidence, not that failed
+invocation. Existing large fixture verification remains the principal replay
+cost; the next arithmetic proofs will use small typed readback and
+factor-count lemmas rather than extending monolithic normalization blocks.

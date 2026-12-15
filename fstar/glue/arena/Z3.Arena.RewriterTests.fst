@@ -180,7 +180,7 @@ let lemma_arithmetic_identity_controls () : Lemma True =
 
 let power_zero : request = {
   add_zero with
-  source = { add_zero.source with op = 115ul };
+  source = { add_zero.source with op = 117ul };
 }
 let power_one_base : request = {
   power_zero with
