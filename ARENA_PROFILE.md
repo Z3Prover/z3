@@ -5,6 +5,199 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Fourteenth full integration: 2026-12-15
+
+Validated source: `8ddde9e9df28a3ba9c9a1fbc9be06fa2058fa023`.
+Fixed tips: `arena1` `50ae597a76d4d81e453b6024213c02507a01e432`,
+`arena2` `b784d592c16d25981df20b67fe4197331b839b55`,
+`arena3` `2edbfd6834cafc0cc83a97225b7cdeb41611e9be`, and
+`arena4` `4586e80164e658fa4acacda6d61499fd2a35468f`.
+Round started **08:39:28.225 UTC**. The complete current campaign measured
+**764 ACCEPT / 377 PARTIAL / 4 unsupported / 0 REJECT**: gains **222-224**,
+no losses. All **3579 replay tests**, four skips, and **2857 independently
+compiled controls** passed. The 29 new standalone Int-power controls retain
+typed factor identity, exponent 2-64, endpoint-budget and proof-DAG guards.
+Frame **156** preserves the exact **155-record merged prefix**.
+
+### Measured current work
+
+Times are wall seconds from receipts in `/root/arena-controls-round14`,
+`/root/arena-supplementary-round14`, `/root/arena-pilot-round14`,
+`/root/arena-pilot-round14-optimized`, `/root/arena-native-round14` and
+`/root/arena-replay-round14`. Proof pools, controls and diagnostic experiments
+overlap. **Do not sum these rows into end-to-end elapsed time.** At most
+eight workers were used in aggregate, with isolated native Linux caches.
+
+| Phase | Wall seconds | Scope |
+|---|---:|---|
+| Production preparation | 249.036 | Complete 363-source implementation-aware gate |
+| Arithmetic regression closure | 8.217 | 67-source closure |
+| All private fixtures | 302.168 | 51 modules; complete private closure audited at 366 sources |
+| Fresh supplementary gate | 1705.425 | Current 247-source/eleven-root closure, two workers |
+| Initial full producer gate/regeneration | 342.061 | 90 sources, 113 hashes; 90 genuine R12 warm inputs |
+| Optimized full producer gate/regeneration | 28.642 | 90 sources; includes independently freshly proved helper root as genuine warm input |
+| Native configure | 1.971 | Current genuine CMake provenance guards |
+| Native incremental build | 40.827 | CMake/Ninja Release shell, test-z3 and libz3; two workers |
+| Native arena suites | 21.023 | Twelve passed, zero failed |
+| Producer-builder regressions | 0.461 | 19 tests |
+| Source-rooted checker-scope suite | 1.587 | 53 tests, initially 15 skipped |
+| Real-F* dependency/carrier supplement | 160.926 | Six previously skipped tests enabled with `FSTAR_EXE`; all passed |
+| Public native tactic fixtures | 9.077 | Complete imported fixture set |
+| Required CLI/SMT/Python/help smokes | 0.187 | Actual current executables, bindings and library |
+| Fresh native matrix extraction | 4.877 | All 1145 rows and exporter self-tests |
+| Complete current Pulse pipeline | 417.943 | Dependency/fixture gates, Cherry and C compilation |
+| Replay unit tests | 13.389 | 3579 tests, four skips |
+| Final provenance/control attestation | 6.790 | 62 roots, 426 replay/checker hashes; all 2857 controls reexecuted |
+| Six certification/visual artifacts | 31.694 | Frame 156; exact 155-record prefix retained |
+
+The initial source-rooted scope-test log and its skips remain unchanged.
+Explicitly selecting the installed pinned F* compiler subsequently ran all
+six available real-compiler tests; the remaining nine PowerShell-only wiring
+tests are not claimed. Physical warm copies are **inputs**, not invented
+fresh kernel proofs: the supplementary gate received **448**, the independent
+campaign **451**, and the optimized producer gate **90** genuine copies.
+The changed shared arithmetic dispatch required the current full supplementary
+gate; retaining R13's old 245-source proof would have been incorrect.
+
+The pie partitions **one serial Pulse pipeline**, not overlapping work.
+The fixture schedule includes the generated `ArenaCases` proof's **106.372 s**;
+do not add that inner proof to the **138.283 s** schedule a second time.
+
+```mermaid
+pie showData
+  title R14 complete Pulse pipeline wall seconds
+  "Dependency verification" : 74.795
+  "Fixture proof schedule" : 138.283
+  "Cherry extraction" : 30.998
+  "C compilation" : 160.342
+  "Other pipeline overhead" : 13.524
+```
+
+Independent control bars are complete library gates, overlap and are
+**not additive**. Power is the separate 29-control fixture, not part of the
+2306 main control IDs.
+
+```mermaid
+xychart-beta
+  title "R14 independent control-library wall seconds"
+  x-axis [Main, FF, FS, BV, Array, PB, ExhaustivePB, Power]
+  y-axis "seconds" 0 --> 160
+  bar [138.705, 90.155, 90.901, 94.306, 88.685, 86.073, 102.128, 88.269]
+```
+
+### Adopted source improvement and rejected experiments
+
+The measured producer-test hotspots were closed regression lemmas with large
+cumulative SMT contexts. In `Z3.Arena.RewriterTests`, the same **40 assertions**
+(24 control and 16 arithmetic-expansion assertions) are now checked in ten
+helpers of at most four. The original `Lemma True` wrappers call every helper.
+All propositions and local bindings are preserved; the exact candidate SHA256
+is `881be67f658ade017fe06ef2b3d6d5dd00357f370710c3c2b812637646cf1ea0`,
+committed at `7a7212c6473b09c7127aaf0f1220627872364205`.
+
+| Matched fresh proof measurement | Baseline seconds | Helper seconds | Observed reduction |
+|---|---:|---:|---:|
+| Complete producer-test module, initial pair | 411.537 | 213.679 | 48.1% |
+| Complete module, simultaneous equal-CPU confirmation | 256.015 | 168.175 | 34.3% |
+| Control declaration / helpers plus wrapper | 84.341 | 10.935 | 87.0% |
+| Arithmetic-expansion declaration / helpers plus wrapper | 126.239 | 62.710 | 50.3% |
+| Both targeted declarations combined | 210.580 | 73.645 | 65.0% |
+
+Both whole-module proofs are fresh with the same **89 genuine checked
+dependencies**, compiler and pinned SMT bytes. The source retains
+`--smtencoding.nl_arith_repr native --fuel 3 --ifuel 1 --z3rlimit 50`
+and the original producer CLI defaults. There are no additional hypotheses,
+admissions, changed assertions, NBE policy changes or raised limits.
+These are module/declaration observations on a shared host, **not whole-build
+speedups**.
+
+The confirmation starts both fresh proofs together, pins F* and its SMT
+child to one CPU per variant on two distinct CPUs, and again excludes the
+target's checked file. Both proofs pass with the same 89 genuine dependency
+bytes and unchanged original options/defaults. It confirms the improvement
+with equal CPU allocation: **256.015085 -> 168.174638 s (34.3%)**.
+The shared CPUs are not exclusive. Keep both observations rather than
+attributing host-load variation to the source change or selecting only the
+larger 48.1% observation.
+
+Full current producer verification/regeneration then reused the exact freshly
+proved helper module as a source/tool-validated warm input. Its **28.642 s**
+is **not** a new fresh-module time or a matched comparison with the initial
+**342.061 s** gate: the warm inputs differ. All **20 generated C/header files**
+are byte-identical to the R14 merged artifacts. Only genuinely regenerated
+metadata for the producer-test source changes; no provenance hash was edited
+by hand. Private/supplementary proof revision `0e9620e63`, producer proof
+revision `7a7212c64` and metadata/native/campaign revision `8ddde9e9d` remain
+explicit. The guarded bridge permits only that proof body and real metadata;
+all other current source/Git/checked/tool/resource/binary identities match.
+
+Two explicit-NBE alternatives were **not adopted**. The first correctly failed
+after **1.906 s** because machine-integer boundary goals did not normalize to
+triviality. The second retained ordinary SMT discharge but was still running
+after exceeding the successful baseline by over three times. It was stopped
+as a **superseded optional diagnostic**: elapsed receipt **1516.991 s**, return
+code **130**, with an explicit interruption marker and original output kept.
+No required proof or native build was canceled, and no incomplete experiment
+is counted as a pass.
+
+### Remaining bottlenecks: build, F* sources and F* system
+
+**Build orchestration and compilation:** the complete Pulse pipeline spends
+**160.342 s** in validation C compilation. The main control library spends
+**109.770 s** in C compilation, **21.575 s** in Cherry extraction and
+**4.365 s** in cached verification, within its **138.705 s** total.
+Reuse of extraction intermediates or objects could reduce repeated lowering
+of unchanged dependencies, but requires complete source/tool/flag/cone keys.
+No unsafe object reuse was added. Validation C remains C11/O1 with explicit
+tail-call optimization and `CHERRY_DEBUG`; the native solver remains Release.
+Cross-filesystem Git preflights also merit improvement: Linux/Windows index
+stat churn can be avoided by native-Linux Git blob checks plus an explicit
+Windows clean check. The new transfer helper already reads proof blobs from
+the native clone, but no unmeasured preflight speedup is claimed.
+
+**F* sources:** the supplementary gate is the largest required phase.
+Actual declaration timings include `Z3.Document.SoundnessTests` nonnegative
+products **113.305 s**, positive products **89.292 s**, nonpositive products
+**72.691 s**, both-nonpositive products **69.166 s**, negative products
+**65.243 s** and both-negative products **58.785 s**.
+`Z3.Quantifier.NnfReplayTests.c2_epsilon_certified` costs **132.536 s**;
+integer-division positives/certification cost **106.268 / 83.477 s**.
+These are targets for smaller independently proved verdict lemmas and
+carefully scoped normalization, retaining every original conclusion and
+negative control. The successful producer grouping does not prove that the
+same transformation speeds up these stronger document contracts.
+No speculative document/quantifier proof rewrite was adopted.
+
+**F* system:** an owned-process sample of the active document module showed
+F* at **99.5% CPU**, about **2.7 GiB RSS**, while its SMT child used only
+**0.3% CPU**. This points to the F* frontend/normalization critical path,
+not a need for higher SMT limits. Avoiding repeated normalization of large
+closed document checks, preserving reusable checked interfaces and adding
+finer-grained normalization/declaration caching are system opportunities.
+The serial module tail cannot be accelerated merely by adding idle workers.
+The pipeline's **74.795 s** dependency gate and the six real dependency tests'
+**160.926 s** also expose repeated compiler-startup/dependency-discovery cost;
+safe batched discovery or complete-identity-keyed DAG reuse could help.
+These system changes remain analysis, not claimed implemented speedups.
+
+The earlier scoped checker-test NBE, search-proof helpers, 64-row replay
+partitioning and validation-only O1/TCO policy remain. Both original binder
+engines/all 77 controls, incoming bounded binder fixture, all 66 FP controls,
+four array engines, three PB engines and sequence-boundary checks remain.
+All 155 historical records and the explicit R12 correction of the old R11
+narrative are preserved, not silently rewritten.
+
+**Previous publication, now fully accounted:** R13 arena `81a330c616` publisher
+`49498351819` succeeded: **175 s job**, **238 s created-to-updated workflow
+span**, including time queued behind another publisher. Exact CoZ3
+`6b44846f71234776367b927e785724e89f0aea32` Pages `49498575780` succeeded
+with **96 s build / 49 s deploy / 4 s report**; overlapping jobs are not summed.
+All three live HTTP assets matched their exact Git blobs and SHA256s.
+R13 completed at **08:38:02.1972413 UTC**, **1445.609241 s** after its start.
+Current push/publication durations will be archived after exact live
+verification and carried into the next profile update, avoiding a
+publication-only commit loop.
+
 ## Thirteenth full integration: 2026-12-15
 
 Validated source: `9e43f7a57668da8ad9fda583121d2b8e71286530`.
