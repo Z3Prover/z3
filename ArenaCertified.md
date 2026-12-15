@@ -52,108 +52,6 @@ No independent OCaml bridge gate is claimed.
 
 See `ARENA_PROFILE.md` for current measured timings and analysis.
 
-## Native proof-rule additions: 2026-12-15
-
-The following supplemental rows detail the new FP proof regressions and the
-opt-in factor plugin. FP evidence is committed in `c7596be70`, integrated at
-`9b0bb9256`; factor evidence is committed in `ac845eaf2`, based on that
-integration. These are native rewrite/proof-object checks, **not new
-F*-verified producer rules or Pulse ACCEPT results**.
-
-The publication merge with `95b340a5c` independently brings newer FP producer
-and checker coverage. Its certification ticks and measured replay results
-are retained below; the supplemental native evidence does not replace them.
-
-The `FP-N` and `FACTOR-N` identifiers are local evidence identifiers, outside
-the numbered replay matrix. Some specialize schemas already present there;
-they are not an additional unique-rule count. The 1145 measured row identities,
-certification ticks, replay outcomes/timings and dated campaign totals remain
-unchanged by the supplemental rows. Existing Arena cells below are refreshed where the new native
-implementation supports the stated guarded rule.
-
-### FP native proof-rule detail
-
-Names beginning `fp_` in the table refer to saved examples in
-`src\test\arena_rewriter.cpp`, `tst_arena_proofs`; `fpa_*` names refer to
-direct-plugin helpers in `src\test\arena_theory_plugins.cpp`.
-The 28 new FP examples
-require their asserted rewrite equalities to normalize to `true`, bringing
-the complete saved native corpus to 48 proof objects. Internal BV2RM and
-BVWRAP operators have in-process proof checks in
-`src\test\arena_theory_plugins.cpp`, but no standalone SMT2 export because
-the public parser does not expose them. The 42 public FP snapshots include
-16 `fp_edge_*` cases alongside the earlier `fp_port_*` and original cases.
-Rounded literal conversions, integer overflow/normal classification and
-zero-multiplicand FMA lowering require concrete rounding modes and supported
-formats. Structural ordering, symbolic comparison and literal-ITE
-classification do not require a concrete rounding mode; FP-N13 explicitly
-allows a symbolic one.
-
-| Evidence ID | Guarded rewrite / proof case | Native evidence |
-|---|---|---|
-| FP-N01 | Literal IEEE BV bit-pattern reinterpretation as FP, with matching total width | `fp_to_fp_ieee` |
-| FP-N02 | Literal Real-to-FP conversion with concrete rounding mode | `fp_to_fp_real` |
-| FP-N03 | Literal FP precision conversion with concrete rounding mode | `fp_to_fp_precision`; precision-tie boundary controls |
-| FP-N04 | Literal signed BV-to-FP conversion | `fp_to_fp_signed_bv` |
-| FP-N05 | Literal unsigned BV-to-FP conversion | `fp_to_fp_unsigned_bv` |
-| FP-N06 | Scaled literal Real/Int-to-FP conversion, in both supported argument orders | `fp_to_fp_scaled_real`, `fp_to_fp_scaled_integer_first` |
-| FP-N07 | FP conversion from literal sign/exponent/significand BV fields | `fp_to_fp_three_bv` |
-| FP-N08 | In-range literal FP-to-signed-BV conversion after rounding | `fp_to_sbv_rounding`; tie and signed-boundary controls |
-| FP-N09 | In-range literal FP-to-unsigned-BV conversion after rounding | `fp_to_ubv_rounding`; tie and unsigned-boundary controls |
-| FP-N10 | Internal IEEE-BV, Real, signed-BV and unsigned-BV conversion aliases, retaining the corresponding conversion guards | `fp_to_ieee_bv_internal`, `fp_to_real_internal`, `fp_to_sbv_internal`, `fp_to_ubv_internal` |
-| FP-N11 | Reverse symbolic `fp.gt` / `fp.ge` to `fp.lt` / `fp.le` | `fp_gt_direction`, `fp_ge_direction` |
-| FP-N12 | Strict comparison against infinity, excluding NaN and the equal infinity | `fp_strict_infinity` |
-| FP-N13 | Real-to-FP conversion cannot produce NaN, including symbolic rounding mode | `fp_real_conversion_not_nan` |
-| FP-N14 | Integer-to-FP infinity classification using the format/rounding-specific overflow bound | `fp_integer_conversion_infinite`; `fpa_integer_boundaries` |
-| FP-N15 | Integer-to-FP normal classification using nonzero and no overflow | `fp_integer_conversion_normal`; `fpa_integer_boundaries` |
-| FP-N16 | `isNaN` through an ITE of FP literals | `fp_nan_ite` |
-| FP-N17 | `isInf` through an ITE of FP literals | `fp_infinity_ite` |
-| FP-N18 | `isNormal` through an ITE of FP literals | `fp_normal_ite` |
-| FP-N19 | Zero-multiplicand FMA with finite literal other factor lowers to signed-zero addition | `fp_zero_fma_finite_factor` |
-| FP-N20 | Zero-multiplicand FMA with nonzero non-NaN literal addend lowers to a finiteness ITE | `fp_zero_fma_literal_addend` |
-| FP-N21 | General zero-multiplicand FMA preserves factor sign, signed zero, finiteness and rounded addition | `fp_zero_fma_symbolic_addend` |
-| FP-N22 | Zero-multiplicand FMA with infinite other factor produces NaN | `fp_zero_fma_infinite_factor`; exceptional-FMA controls |
-| FP-N23 | Structural operand ordering of symbolic `fp.add` | `fp_add_ordering` |
-| FP-N24 | Decode literal BV rounding-mode encoding with legacy-compatible treatment of all eight three-bit patterns | `fpa_conversion_rules`, in-process proof checks |
-| FP-N25 | Reconstruct `bvwrap(fp(extracts(x)))` only for exact field positions and matching source/total widths | `fpa_conversion_rules`, including wrong-slice rejection |
-| FP-N26 | Choose zero for unspecified FP-to-BV conversion only under `hi_fp_unspecified` | `fpa_conversion_rules`, NaN/infinity/out-of-range/large-exponent controls |
-| FP-N27 | Choose the hardware NaN-to-IEEE-BV payload only under `hi_fp_unspecified` | `fpa_conversion_rules`, configured payload check |
-
-`arena_fpa_rewriter` exercises the direct plugin in proof-on/off runs;
-`arena_proofs` checks the saved objects. The native checker checks facts and
-proof structure, and its semantic side conditions are validated by the native
-test helpers, including legacy normalization and SMT where needed. This is
-not independent F*/Pulse replay of FP semantics. Unknown rounding, unsupported
-formats, default unspecified conversions and malformed wrapper slices retain
-fallback; negative controls do not earn positive certification ticks.
-
-### Factor native proof-rule detail
-
-Source: `src\ast\arena\factor_rewriter.cpp`, composed inside the arithmetic
-plugin. Public use requires `arena_factor=true` (default `false`), for example
-`(apply (using-params arena-simplify :arena_factor true))`. These are syntactic
-common-factor/sign reductions over Int/Real, not general polynomial
-factorization. Multiplicity and zero cases are retained.
-
-| Evidence ID | Guarded rewrite / proof case | Native evidence |
-|---|---|---|
-| FACTOR-N01 | Product or common-factor sum equal to zero becomes zero-factor alternatives | `factor_rules`; `factor_common_equality.smt2` |
-| FACTOR-N02 | Common factors on both sides of equality, e.g. `x*y=x*z`, retain the common-factor-zero alternative | `factor_rules`, both Int and Real |
-| FACTOR-N03 | Common-factor extraction from a sum/difference inside `<`, `<=`, `>` or `>=` | `factor_rules`; `factor_common_inequality.smt2` |
-| FACTOR-N04 | Strict product comparisons use nonzero factor-sign cases, including negative numeral factors | `factor_rules`; `factor_product_strict.smt2` |
-| FACTOR-N05 | Non-strict product comparisons additionally preserve zero-factor alternatives | `factor_rules`; `factor_product_nonpositive.smt2` |
-| FACTOR-N06 | Repeated factors use multiplicity parity for signs without losing their zero cases | `factor_rules`; `factor_repeated_factors.smt2` |
-
-`factor_rules` runs in `arena_factor_rewriter` with proofs off/on and both
-numeric sorts. It validates semantic equivalence with the legacy
-`factor_rewriter`, checks generated proof objects and their side conditions,
-and verifies rollback and absence of AST bridge operations during reduction.
-`factor_backend_rules` in `arena_rewriter` checks opt-in dispatch,
-parameter/cache behavior and typed binders; `factor_under_binders.smt2`
-adds the public binder fixture. The three selected native suites and six
-paired factor snapshots passed. This does not claim new generated producer,
-Pulse or external-checker coverage for the factor plugin.
-
 ## Arena1 two-coordinate Boolean Array producers: 2026-12-15
 
 Ten genuine frozen-binary certified declines become PASS across seven
@@ -1526,6 +1424,171 @@ its evidence and intentionally partial matrix coverage are tracked in the
 [sequence certification batch table](#sequence-certification-batches).
 Certification of a group does not imply complete parity with every native
 rule or parameter.
+
+## Native proof-rule additions: 2026-12-15
+
+The following supplemental rows detail the new FP proof regressions and the
+opt-in factor plugin. FP evidence is committed in `c7596be70`, integrated at
+`9b0bb9256`; factor evidence is committed in `ac845eaf2`, based on that
+integration. These are native rewrite/proof-object checks, **not new
+F*-verified producer rules or Pulse ACCEPT results**.
+
+The publication merge with `95b340a5c` independently brings newer FP producer
+and checker coverage. Its certification ticks and measured replay results
+are retained below; the supplemental native evidence does not replace them.
+
+The `FP-N` and `FACTOR-N` identifiers are local evidence identifiers, outside
+the numbered replay matrix. Some specialize schemas already present there;
+they are not an additional unique-rule count. The 1145 measured row identities,
+certification ticks, replay outcomes/timings and dated campaign totals remain
+unchanged by the supplemental rows. Existing Arena cells below are refreshed where the new native
+implementation supports the stated guarded rule.
+
+### N-ary division semantic foundation
+
+`fstar\theories\arith\Z3.Arith.NaryDivision.{fsti,fst}` now defines Int `div`
+and Real `/` on lists of at least two operands as explicit left folds.
+Nonzero steps use Euclidean integer division or ordinary Real division;
+zero steps reuse a supplied, arbitrary numerator-dependent choice. No zero
+value, nonzero-denominator assumption or division-by-product identity is
+introduced. Lowering, fold concatenation/extensionality and binary-model
+agreement lemmas cover arbitrary finite operand lists.
+
+The registered `Z3.Arith.NaryDivisionTests.fst` checks left versus right
+association, negative integer divisors, intermediate/final/repeated zero
+divisors, four-argument lowering and symbolic agreement with any binary
+interpretation satisfying the nonzero division laws. The complete three-source
+interface/implementation/test closure passed with strict F* 2026.12.06
+(`0d8280a1334fbb451565ec9936b718e430631d51`, Windows x64), checkout Z3 5.5.0
+and two workers: 2.87 s verification, 5.17 s including dependency analysis.
+The preceding strict-warning failures (unqualified append and a duplicate
+decreases annotation) are retained in the session receipts, not counted as
+successful verification. No limits or warning gates were weakened.
+
+This is the requested definitions-and-lemmas foundation only: production
+AST/root-model semantics, checker dispatch and native arity guards are
+unchanged. Row 196 therefore remains native-replay **UNAVAILABLE**, with no
+new producer, certified-unit-test or Pulse acceptance mark. Source base:
+`c2af5dc29`; the new module, test and manifest entries are included in this
+publication.
+
+| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |
+|---|---|---|
+| ARITH-S01 | Left-associative Int `div` and Real `/` for at least two operands, preserving binary zero-divisor choices | `Z3.Arith.NaryDivision` and `Z3.Arith.NaryDivisionTests`; complete three-source closure verified; production model/checker unchanged |
+
+### N-ary bit-vector subtraction semantic foundation
+
+`fstar\theories\bv\Z3.Bv.NarySubtraction.{fsti,fst}` defines subtraction on
+lists of at least two equal-width bit-vectors by left-folding the existing
+`Z3.Bv.Semantics.bvsub`. Widths are positive and retained by the types; there
+is no new unary or nullary `bvsub` convention. The proved modular value is
+`(head - sum(tail)) % 2^width`, not right-associated subtraction. Binary
+compatibility, stepwise lowering, fold concatenation and reducing the tail
+sum modulo the width are proved for arbitrary finite operand lists.
+
+The registered `Z3.Bv.NarySubtractionTests.fst` distinguishes left from right
+association and exercises underflow, overflowing tail sums, repeated/zero
+operands, four-argument and append lowering, symbolic arbitrary-tail
+aggregation, and widths 1, 8, 65 and 256. The complete five-source closure
+(including the existing semantic interface and implementation) passed strict
+F* 2026.12.06 with checkout Z3 5.5.0 and two workers: 3.07 s verification,
+4.25 s including dependency analysis. This final receipt attests the exact
+staged Git bytes; the earlier successful run over CRLF copies of the shared
+semantic sources is retained separately. No axioms, admissions or increased
+proof limits were introduced.
+
+This is a reusable semantic foundation for future certified `bvsub`
+checkers. Native declarations and the existing AST/root-model recognizer
+remain binary; checker dispatch, producer artifacts and recorded replay
+outcomes are unchanged. Source base: `6d4133b29`, plus the new module, test,
+manifest entries and supplemental visualization support in this publication.
+
+| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |
+|---|---|---|
+| BV-S01 | Left-fold subtraction of at least two positive, equal-width bit-vectors, with modular head-minus-tail-sum semantics | `Z3.Bv.NarySubtraction` and `Z3.Bv.NarySubtractionTests`; complete five-source closure verified; production model/checker unchanged |
+
+### FP native proof-rule detail
+
+Names beginning `fp_` in the table refer to saved examples in
+`src\test\arena_rewriter.cpp`, `tst_arena_proofs`; `fpa_*` names refer to
+direct-plugin helpers in `src\test\arena_theory_plugins.cpp`.
+The 28 new FP examples
+require their asserted rewrite equalities to normalize to `true`, bringing
+the complete saved native corpus to 48 proof objects. Internal BV2RM and
+BVWRAP operators have in-process proof checks in
+`src\test\arena_theory_plugins.cpp`, but no standalone SMT2 export because
+the public parser does not expose them. The 42 public FP snapshots include
+16 `fp_edge_*` cases alongside the earlier `fp_port_*` and original cases.
+Rounded literal conversions, integer overflow/normal classification and
+zero-multiplicand FMA lowering require concrete rounding modes and supported
+formats. Structural ordering, symbolic comparison and literal-ITE
+classification do not require a concrete rounding mode; FP-N13 explicitly
+allows a symbolic one.
+
+| Evidence ID | Guarded rewrite / proof case | Native evidence |
+|---|---|---|
+| FP-N01 | Literal IEEE BV bit-pattern reinterpretation as FP, with matching total width | `fp_to_fp_ieee` |
+| FP-N02 | Literal Real-to-FP conversion with concrete rounding mode | `fp_to_fp_real` |
+| FP-N03 | Literal FP precision conversion with concrete rounding mode | `fp_to_fp_precision`; precision-tie boundary controls |
+| FP-N04 | Literal signed BV-to-FP conversion | `fp_to_fp_signed_bv` |
+| FP-N05 | Literal unsigned BV-to-FP conversion | `fp_to_fp_unsigned_bv` |
+| FP-N06 | Scaled literal Real/Int-to-FP conversion, in both supported argument orders | `fp_to_fp_scaled_real`, `fp_to_fp_scaled_integer_first` |
+| FP-N07 | FP conversion from literal sign/exponent/significand BV fields | `fp_to_fp_three_bv` |
+| FP-N08 | In-range literal FP-to-signed-BV conversion after rounding | `fp_to_sbv_rounding`; tie and signed-boundary controls |
+| FP-N09 | In-range literal FP-to-unsigned-BV conversion after rounding | `fp_to_ubv_rounding`; tie and unsigned-boundary controls |
+| FP-N10 | Internal IEEE-BV, Real, signed-BV and unsigned-BV conversion aliases, retaining the corresponding conversion guards | `fp_to_ieee_bv_internal`, `fp_to_real_internal`, `fp_to_sbv_internal`, `fp_to_ubv_internal` |
+| FP-N11 | Reverse symbolic `fp.gt` / `fp.ge` to `fp.lt` / `fp.le` | `fp_gt_direction`, `fp_ge_direction` |
+| FP-N12 | Strict comparison against infinity, excluding NaN and the equal infinity | `fp_strict_infinity` |
+| FP-N13 | Real-to-FP conversion cannot produce NaN, including symbolic rounding mode | `fp_real_conversion_not_nan` |
+| FP-N14 | Integer-to-FP infinity classification using the format/rounding-specific overflow bound | `fp_integer_conversion_infinite`; `fpa_integer_boundaries` |
+| FP-N15 | Integer-to-FP normal classification using nonzero and no overflow | `fp_integer_conversion_normal`; `fpa_integer_boundaries` |
+| FP-N16 | `isNaN` through an ITE of FP literals | `fp_nan_ite` |
+| FP-N17 | `isInf` through an ITE of FP literals | `fp_infinity_ite` |
+| FP-N18 | `isNormal` through an ITE of FP literals | `fp_normal_ite` |
+| FP-N19 | Zero-multiplicand FMA with finite literal other factor lowers to signed-zero addition | `fp_zero_fma_finite_factor` |
+| FP-N20 | Zero-multiplicand FMA with nonzero non-NaN literal addend lowers to a finiteness ITE | `fp_zero_fma_literal_addend` |
+| FP-N21 | General zero-multiplicand FMA preserves factor sign, signed zero, finiteness and rounded addition | `fp_zero_fma_symbolic_addend` |
+| FP-N22 | Zero-multiplicand FMA with infinite other factor produces NaN | `fp_zero_fma_infinite_factor`; exceptional-FMA controls |
+| FP-N23 | Structural operand ordering of symbolic `fp.add` | `fp_add_ordering` |
+| FP-N24 | Decode literal BV rounding-mode encoding with legacy-compatible treatment of all eight three-bit patterns | `fpa_conversion_rules`, in-process proof checks |
+| FP-N25 | Reconstruct `bvwrap(fp(extracts(x)))` only for exact field positions and matching source/total widths | `fpa_conversion_rules`, including wrong-slice rejection |
+| FP-N26 | Choose zero for unspecified FP-to-BV conversion only under `hi_fp_unspecified` | `fpa_conversion_rules`, NaN/infinity/out-of-range/large-exponent controls |
+| FP-N27 | Choose the hardware NaN-to-IEEE-BV payload only under `hi_fp_unspecified` | `fpa_conversion_rules`, configured payload check |
+
+`arena_fpa_rewriter` exercises the direct plugin in proof-on/off runs;
+`arena_proofs` checks the saved objects. The native checker checks facts and
+proof structure, and its semantic side conditions are validated by the native
+test helpers, including legacy normalization and SMT where needed. This is
+not independent F*/Pulse replay of FP semantics. Unknown rounding, unsupported
+formats, default unspecified conversions and malformed wrapper slices retain
+fallback; negative controls do not earn positive certification ticks.
+
+### Factor native proof-rule detail
+
+Source: `src\ast\arena\factor_rewriter.cpp`, composed inside the arithmetic
+plugin. Public use requires `arena_factor=true` (default `false`), for example
+`(apply (using-params arena-simplify :arena_factor true))`. These are syntactic
+common-factor/sign reductions over Int/Real, not general polynomial
+factorization. Multiplicity and zero cases are retained.
+
+| Evidence ID | Guarded rewrite / proof case | Native evidence |
+|---|---|---|
+| FACTOR-N01 | Product or common-factor sum equal to zero becomes zero-factor alternatives | `factor_rules`; `factor_common_equality.smt2` |
+| FACTOR-N02 | Common factors on both sides of equality, e.g. `x*y=x*z`, retain the common-factor-zero alternative | `factor_rules`, both Int and Real |
+| FACTOR-N03 | Common-factor extraction from a sum/difference inside `<`, `<=`, `>` or `>=` | `factor_rules`; `factor_common_inequality.smt2` |
+| FACTOR-N04 | Strict product comparisons use nonzero factor-sign cases, including negative numeral factors | `factor_rules`; `factor_product_strict.smt2` |
+| FACTOR-N05 | Non-strict product comparisons additionally preserve zero-factor alternatives | `factor_rules`; `factor_product_nonpositive.smt2` |
+| FACTOR-N06 | Repeated factors use multiplicity parity for signs without losing their zero cases | `factor_rules`; `factor_repeated_factors.smt2` |
+
+`factor_rules` runs in `arena_factor_rewriter` with proofs off/on and both
+numeric sorts. It validates semantic equivalence with the legacy
+`factor_rewriter`, checks generated proof objects and their side conditions,
+and verifies rollback and absence of AST bridge operations during reduction.
+`factor_backend_rules` in `arena_rewriter` checks opt-in dispatch,
+parameter/cache behavior and typed binders; `factor_under_binders.smt2`
+adds the public binder fixture. The three selected native suites and six
+paired factor snapshots passed. This does not claim new generated producer,
+Pulse or external-checker coverage for the factor plugin.
 
 ## Eleventh full four-branch integration: 2026-12-15
 ## Bounded Int-power expansion milestone: 2026-12-15
@@ -2949,6 +3012,11 @@ snapshots are unknown, not zero certification. A satellite aggregates a rule's
 latest pending leaf occurrences; historical pending counts were not retained.
 Links connect rules only to those aggregates, not to invented dependencies.
 These are schema/fixture measurements, not exhaustive operand coverage.
+The separate supplemental panel accounts for native proof cases (blue) and
+standalone F* semantic foundations (violet). These can refine existing matrix
+rules: they are not added to the unique-rule denominator or replay ACCEPTs.
+Their current evidence is shown only in the latest frame; earlier frames say
+not recorded rather than inventing historical coverage.
 
 The SVG, GIF and HTML are regenerated by `arena_unit_tests\run.py update`
 and `arena_unit_tests\external.py report` from the checked-in round/result

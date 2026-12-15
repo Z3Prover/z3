@@ -95,6 +95,18 @@ match before/after, with historical canonical LF hashes checked separately.
 Primitive interval, integer equality and conditional meanings are modeled;
 none of the accepted rewrite equations is assumed.
 
+Published **4fe9b2b66**: Bench **49639226000**, CoZ3 **76707c8392b1**
+and Pages **49639333880** independently match exact committed/live assets.
+Actual post-publication pull of **017708dfa** takes **1.260s**, with
+report/asset conflicts. Its renderer's 17 tests pass in **0.830s** (one
+optional skip). First merged render fails in **0.362s** on an exact duplicate
+native supplement introduced by the merge; preserve that evidence once,
+without weakening duplicate checks. The corrected render takes **36.085s**:
+214 rounds and 35 separate supplemental badges. Preserve all measured
+dictionaries/receipts/frames and proof/native identities; no unrelated math
+proof suites are rerun for this report/renderer integration. Retain the merge
+and publication handoff locally until the next producer milestone.
+
 ## Arena1 two-coordinate Boolean Array producers: 2026-12-15
 
 Baseline **1237ac9dc**, evidence `build/arena-producer-array-two-boolean`.
@@ -3576,6 +3588,210 @@ time and return code. This separates future verification, Cherry extraction
 and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
+
+## N-ary BV subtraction foundation: 2026-12-15
+
+Source base `6d4133b29`, plus `Z3.Bv.NarySubtraction.{fsti,fst}`,
+its registered test, manifest entries, report and BV supplemental badge support.
+The native binary declaration/recognizer, production dispatch and producer
+inputs are unchanged. The regenerated graphics retain 1145 matrix identities
+and 207 historical rounds, with 33 native cases and two semantic foundations
+outside replay and producer totals.
+
+| Phase | Seconds | Scope / outcome |
+|---|---:|---|
+| Initial proof command wall time | 4.492 | New local cache; driver 4.058 s, nested two-worker scheduler 2.660 s; passed |
+| Renderer regressions | 0.801 | 17 tests: 16 passed, optional Python Playwright dependency skipped |
+| SVG/GIF/HTML regeneration | 16.552 | 35 separate supplemental badges; all 207 measured frames |
+| Final exact-Git-byte proof command | 4.615 | Warm cache after LF normalization; driver 4.246 s, nested scheduler 3.070 s; passed |
+
+```mermaid
+pie showData
+    title Final BV subtraction validation command times
+    "F* proof command" : 4.615
+    "Renderer regressions" : 0.801
+    "SVG GIF HTML generation" : 16.552
+```
+
+Commands were `python <session-files>\verify_nary_subtraction.py`,
+`python -m unittest discover -s scripts\tests -p test_arena_progress.py`,
+and `python scripts\arena_progress.py`. The proof driver computes the
+complete `checker_scope` verification closure before calling
+`verify_checker.verify(..., jobs=2)`. Its roots, five source hashes, tool
+paths, outcome and dependency-inclusive timing are recorded in session
+`nary-subtraction-{scope,verification}.json`; the proof command has its
+`nary-subtraction-verification.log.timing.json` sidecar. Rendering/test
+sidecars are `build\arena-bsub-{renderer-tests,graphics}.log.timing.json`.
+
+The proof uses F* 2026.12.06
+(`0d8280a1334fbb451565ec9936b718e430631d51`, Windows x64) and checkout
+`build\z3.exe` 5.5.0. Its dedicated local cache was new; the toolchain's
+prechecked standard library was reused. No whole-machine cold-cache claim is
+made. The initial proof passed, but the staged-blob audit found pre-existing
+CRLF copies of both shared `Z3.Bv.Semantics` sources. Only their line endings
+were restored to the exact staged LF bytes (no Git content change), and the
+complete five-source closure was reverified. The initial receipt/log/timing
+remain under the session `nary-subtraction-before-eol-*` names; the final
+receipt attests both worktree and staged hashes. No warning or limit changed.
+The tests distinguish left/right association and cover underflow, overflowing
+tail sums, zero/repeated operands, symbolic arbitrary-length lowering and
+widths 1/8/65/256.
+
+The command phases were sequential; their elapsed times are not worker
+CPU totals. Editing, inspection and publication were not instrumented, so no
+end-to-end total is inferred. No extraction, C compilation, native build or
+matrix-wide campaign is required for this definitions-only cone.
+The renderer's animation remains the measured hotspot; the initial run's
+slowest new proof/test declaration was 167 ms. Reusing the existing binary BV
+semantics and modular-arithmetic lemmas kept the proof closure to five
+sources and avoided new assumptions or broader verifier work. BV evidence
+now uses the same separate, history-preserving visualization as arithmetic;
+it is not represented as a new replay ACCEPT.
+
+The preceding graphics publication is attested by publisher `49629551631`,
+CoZ3 `08b5ff9f60847fb3ab26e65162f69eb54adc3267` and successful Pages run
+`49629602819`; its live SVG, GIF and HTML hashes all matched `6d4133b29`.
+
+## Supplemental rule visualization: 2026-12-15
+
+Source base `c2af5dc29`, plus the supplemental inventory renderer, focused
+tests, n-ary division foundation/registration, report and generated assets in
+this publication. No native reducer, production checker or producer input
+changed. All 1145 measured rule identities and all 207 recorded rounds remain;
+33 native proof cases and one standalone semantic foundation are accounted
+for separately, not added to unique-rule or replay-ACCEPT totals.
+
+| Phase | Seconds | Scope / outcome |
+|---|---:|---|
+| Initial graphics generation | 16.562 | SVG, all 207 GIF frames and self-contained HTML |
+| Final renderer regressions | 0.822 | 16 tests: 15 passed, optional Python Playwright test skipped |
+| Final graphics generation | 16.699 | Refreshed all assets after wording and browser-test adjustment |
+
+```mermaid
+pie showData
+    title Final supplemental graphics validation
+    "Renderer regressions" : 0.822
+    "SVG GIF HTML generation" : 16.699
+```
+
+Receipts: `build\arena-supplemental-{tests,graphics,graphics-initial}.log.timing.json`.
+These commands were sequential, not overlapping worker durations. Browser,
+editing, inspection and publication elapsed time were not instrumented; no
+end-to-end total is inferred. The first targeted tests exposed the absent
+accounting, then the implementation tests caught compact Markdown separators
+resetting the parser. Both failed attempts preceded the passing receipt.
+The full-animation audit initially required exact RGB equality for violet;
+GIF palette quantization changes that shade slightly. Its nearest-status
+classification is correct; no source status or raster was changed.
+
+The actual generated HTML was additionally exercised through MCP Playwright
+over an attached localhost preview: supplemental-only filtering, ID search,
+selection of semantic/native evidence, previous/next, play/pause and historical
+UNKNOWN status all passed with no application page errors. This is separate
+from the skipped optional Python browser dependency; no package installation
+was required. The preview is stopped after the check.
+
+The n-ary division closure retains its earlier complete three-source F*
+2026.12.06/checkout-Z3-5.5.0 proof: 2.87 s verification, 5.17 s including
+dependency analysis. Its exact source hashes are re-attested, not claimed as
+fresh verification. No solver build, producer regeneration or full matrix
+campaign is needed for the graphics cone.
+
+Rendering the recorded animation is the measured hotspot. The improvement is
+shared report-derived evidence accounting across SVG/GIF/HTML, with explicit
+native/semantic status and no invented historical certification. Build, F*
+and SMT orchestration were deliberately not exercised or weakened.
+
+## Factor publication integration: 2026-12-15
+
+Source: factor/native-proof milestone `ac845eaf2` merged with incoming
+`95b340a5c` (127 concurrent commits since its base). Both sets of dated
+receipts are retained. The merge combines our native applicability cells with
+the incoming matrix's newer producer/checker marks and measured replay cells;
+it does not replace newer FP certification with our older native-only status.
+
+| Merge-validation phase | Seconds | Outcome |
+|---|---:|---|
+| Initial CMake/build attempt | 10.782 | Source-byte gate rejected two CRLF-only imported Swine Power inputs |
+| Incremental build retry | 53.558 | Passed `shell test-z3`, four workers, reused Release tree |
+| Intersecting native cone | 13.733 | Nine suites passed, two workers |
+| Public FP snapshots | 2.845 | All 42 passed |
+| Public factor snapshots | 0.801 | All six passed |
+
+```mermaid
+pie showData
+    title Successful warm factor integration validation
+    "Build" : 53.558
+    "Native suites" : 13.733
+    "FP snapshots" : 2.845
+    "Factor snapshots" : 0.801
+```
+
+Receipts: `build\arena-factor-merge-{build,build-retry,native,public,public-factor}.log.timing.json`.
+The phases were sequential; the measured first-attempt-to-last-check window
+was approximately 150 s, including review gaps, not total development or
+publication time. The failed configuration is excluded from the success-only
+chart. Only exact EOL differences were restored to staged bytes; both staged
+hashes already matched the retained protocol metadata. No regeneration,
+weaker hash gate or fabricated proof verification was used.
+
+The native cone was `rewrite_arena arena_rewriter arena_bv_sharing
+arena_seq_rewriter arena_theory_plugins arena_factor_rewriter
+arena_fpa_rewriter arena_certified_fp arena_certified_expansion`: shared
+lifecycle invariants plus the changed arithmetic/plugin dispatch and incoming
+FP/basic certified pre-dispatch. The public runner accepts one `--case`
+selector; the repeated-selector invocation selected only the final `fp_*`,
+so factor cases were replayed separately. Textual differences remain recorded
+normal-form differences, not failures.
+
+Compilation/linking remains the measured hotspot. Reusing the existing native
+tree and limiting the validation cone avoided a cold build and unrelated
+proof/matrix campaigns. Incoming producer/Pulse receipts retain their own
+source/tool identities; no F* source or generated producer bytes are changed
+by the factor milestone or this merge resolution.
+
+## Opt-in arena factor plugin: 2026-12-15
+
+Source base `9b0bb92569ceb996f7ee5d2235382ee1fa305327`, plus the native
+factor plugin, arithmetic composition, structured option, tests and reports
+in the current worktree. Reused the Windows ARM64 MSVC 14.52.37025 Release
+CMake/Ninja tree with four build workers and two native test workers.
+
+| Final successful phase | Seconds | Scope |
+|---|---:|---|
+| Incremental build | 24.433 | `cmake --build build --target shell test-z3 --parallel 4` |
+| Native selection | 11.503 | `.\build\test-z3.exe /j:2 arena_factor_rewriter arena_rewriter arena_theory_plugins` |
+| New snapshots | 0.945 | Public runner `--case 'factor_*' --update` |
+| Snapshot replay | 0.518 | Same six cases without `--update` |
+
+```mermaid
+pie showData
+    title Final warm factor validation - not total development time
+    "Build" : 24.433
+    "Native suites" : 11.503
+    "New snapshots" : 0.945
+    "Public replay" : 0.518
+```
+
+Receipts: `build\arena-factor-final-{build,native}.log.timing.json`,
+`build\arena-factor-{snapshots,public}.log.timing.json`. These final phases
+were sequential. Earlier measured attempts are excluded: the 83.486 s initial
+build compiled most of the structured-parameter dependency cone but failed on
+a misplaced test-function brace; a 25.522 s successful retry was followed by
+a 0.378 s failed semantic regression run. That run caught the new plugin's
+use of overlapping basic-equality/arithmetic-`<=` operator numbers. A separate
+equality sentinel fixed the implementation; no test claim or proof condition
+was weakened. Editing, review and Row-196 investigation are not measured here.
+
+The native factor/proof/rollback tests, shared arithmetic driver selection,
+parameter/cache/binder tests and all six new public snapshots passed. All six
+default legacy/arena pairs differ textually; the snapshots separately record
+the opt-in plugin result, not a promise of default textual parity. Factoring
+is off by default and uses no whole-term AST bridge. Compilation/linking is
+the measured hotspot; the broad arena selection accounts for most native
+runtime. No solver performance gain or cold-build timing is claimed.
+No F* source, producer artifact, proof contract or certification count changed,
+so no proof/extraction/matrix campaign was run.
 
 ## Seq-20 arena4 milestone: 2026-12-15
 

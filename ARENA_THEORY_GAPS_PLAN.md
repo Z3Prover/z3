@@ -47,10 +47,22 @@ and 11.394s missing-cache failure; do not present exploratory costs as
 successful gates. Avoid unrelated legacy normalization and blanket NBE.
 Final affected Python tests take 12.342s and the final 214-frame render 31.473s.
 
-Publish only to `origin/arena1`, dispatch the Bench Pages publisher with
-`arena_ref=arena1`, independently verify exact source/CoZ3/Pages/assets, then
-actually pull `origin arena` before advancing the existing two-minute idle
-schedule to its next **rewrite** milestone.
+Published **4fe9b2b66** to `origin/arena1`. Bench **49639226000**, CoZ3
+**76707c8392b1** and Pages **49639333880** pass independent exact
+source/committed/live GIF, SVG and HTML verification. The subsequent actual
+pull obtains **017708dfa** in **1.260s**, with report/asset conflicts.
+Preserve the entire incoming semantic/native supplement and all local
+measured evidence; retain the exact duplicate native supplement only once.
+
+The incoming renderer's 17 tests pass (one optional test skipped), and merged
+assets regenerate in **36.085s**: 1,145 measured rows, 214 rounds and 35
+separate native/semantic badges, not new ACCEPTs. Retain the initial 0.362s
+duplicate-supplement render failure. All 587 published attested identities
+except the intentionally extended manifest stay exact; production proofs,
+native producer and replay sources are unchanged. Keep this integration/
+publication handoff local until the next milestone. Advance the existing
+two-minute idle schedule to **rewrite**, requiring ten genuine producer gains;
+continue to push only `origin/arena1`.
 
 ### Two-coordinate Boolean Array producer milestone
 
