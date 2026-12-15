@@ -803,6 +803,8 @@ add_controls({9800 + i: (f"sequence_search_accept_{i}", 0) for i in range(24)})
 add_controls({9824 + i: (f"sequence_search_reject_{i}", 1) for i in range(25)})
 add_controls({9900 + i: (f"sequence_ground_predicate_accept_{i}", 0) for i in range(24)})
 add_controls({9924 + i: (f"sequence_ground_predicate_reject_{i}", 1) for i in range(24)})
+add_controls({10000 + i: (f"sequence_element_accept_{i}", 0) for i in range(26)})
+add_controls({10026 + i: (f"sequence_element_reject_{i}", 1) for i in range(34)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -824,6 +826,36 @@ FINITE_SET_CONTROLS = {
     7017: ("finite_set_extended_wrong_root", 4294967295),
     7018: ("finite_set_extended_disconnected_transitivity", 4294967295),
     7019: ("finite_set_extended_shared_pending_occurrences", 2),
+    7020: ("finite_set_empty_singleton_inequality", 0),
+    7021: ("finite_set_ground_union_equality", 0),
+    7022: ("finite_set_ground_intersection_equality", 0),
+    7023: ("finite_set_lambda_filter_empty", 0),
+    7024: ("finite_set_constant_filter_equality", 0),
+    7025: ("finite_set_point_filter_equality", 0),
+    7026: ("finite_set_boxed_point_filter_equality", 0),
+    7027: ("finite_set_finite_maximum_filter", 0),
+    7028: ("finite_set_implication_filter_equality", 0),
+    7029: ("finite_set_disjunction_filter_equality", 0),
+    7030: ("finite_set_ground_wrong_answer", 1),
+    7031: ("finite_set_point_wrong_member", 1),
+    7032: ("finite_set_point_different_bounds", 1),
+    7033: ("finite_set_parameterized_lambda_filter", 1),
+    7034: ("finite_set_opaque_projection", 1),
+    7035: ("finite_set_multifield_projection", 1),
+    7036: ("finite_set_datatype_tag_collision", 1),
+    7037: ("finite_set_maximum_wrong_indices", 1),
+    7038: ("finite_set_maximum_different_domain", 1),
+    7039: ("finite_set_maximum_wrong_answer", 1),
+    7040: ("finite_set_equality_wrong_root", 4294967295),
+    7041: ("finite_set_equality_disconnected_transitivity", 4294967295),
+    7042: ("finite_set_equality_shared_pending_occurrences", 2),
+    7043: ("finite_set_point_open_body", 1),
+    7044: ("finite_set_opaque_constructor", 1),
+    7045: ("finite_set_multiconstructor_projection", 1),
+    7046: ("finite_set_equality_congruence", 0),
+    7047: ("finite_set_opaque_ground_empty", 1),
+    7048: ("finite_set_legacy_constructor_tag", 1),
+    7049: ("finite_set_legacy_accessor_tag", 1),
 }
 FINITE_FIELD_CONTROLS = {
     7100: ("finite_field_distribution", 0),
@@ -1217,6 +1249,7 @@ def prepare(args):
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
+            "theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst",
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
             "theories/finite_field/Z3.FiniteField.Soundness.fst",
             "theories/array/Z3.Array.RewriteDispatch.fst",
@@ -1230,7 +1263,9 @@ def prepare(args):
             "theories/seq/Z3.Seq.WindowDispatch.fst",
             "theories/seq/Z3.Seq.GroundDispatch.fst",
             "theories/seq/Z3.Seq.SearchDispatch.fst",
-            "theories/seq/Z3.Seq.GroundPredicateDispatch.fst"])))
+            "theories/seq/Z3.Seq.GroundPredicateDispatch.fst",
+            "theories/seq/Z3.Seq.ConditionalDispatch.fst",
+            "theories/seq/Z3.Seq.ElementDispatch.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1386,6 +1421,7 @@ def pulse(args):
         (HERE / "ArenaSequenceGroundTests.fst", "sequence-ground-verification.log", []),
         (HERE / "ArenaSequenceSearchTests.fst", "sequence-search-verification.log", []),
         (HERE / "ArenaSequenceGroundPredicateTests.fst", "sequence-ground-predicate-verification.log", []),
+        (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),

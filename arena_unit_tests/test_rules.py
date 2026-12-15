@@ -299,7 +299,6 @@ class PseudoBooleanScopedAcceptance(ScopedAcceptance):
     family = "pseudo-Boolean"
     row_numbers = {*range(1092, 1101), 1102}
 
-
 class DatatypeScopedAcceptance(ScopedAcceptance):
     family = "datatype"
     row_numbers = set(range(1113, 1124))
