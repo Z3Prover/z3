@@ -212,6 +212,8 @@
     "theories/arith/integer/Z3.Arith.Integer.RewriteModular.fst",
     "theories/arith/integer/Z3.Arith.Integer.RewriteQuotient.fsti",
     "theories/arith/integer/Z3.Arith.Integer.RewriteQuotient.fst",
+    "theories/arith/integer/Z3.Arith.Integer.RewritePowerChoice.fsti",
+    "theories/arith/integer/Z3.Arith.Integer.RewritePowerChoice.fst",
     "theories/arith/integer/Z3.Arith.Integer.RewriteDivision.fsti",
     "theories/arith/integer/Z3.Arith.Integer.RewriteDivision.fst",
     "theories/arith/real/Z3.Arith.Real.RewriteFloor.fsti",
