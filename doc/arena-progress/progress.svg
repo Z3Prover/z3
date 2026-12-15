@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">Four-branch integration 4ea8f9159: 825 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">2026-12-15T13:07:37.909560+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">Four-branch integration 1b55723a4: 835 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">2026-12-15T13:38:16.554878+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 261 (+0/-0) full, 142 (+10/-0) partial | Checker ACCEPT: 825 (+0/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 261 (+3/-0) full, 142 (+1/-0) partial | Checker ACCEPT: 835 (+10/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -18,7 +18,7 @@
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 32/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
-<text x="22" y="426" font-size="12" fill="#94a3b8">F* 201/418 matching rules checked</text>
+<text x="22" y="426" font-size="12" fill="#94a3b8">F* 211/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
 <text x="387" y="426" font-size="12" fill="#94a3b8">F* 32/44 matching rules checked</text>
 <text x="752" y="407" font-size="15">Finite sets (not array-backed sets)</text>
@@ -7499,13 +7499,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="338.19" cy="488.35" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="986"><title>Row 986: Recognized conjunction of character ranges has empty feasible intersection: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M133.16 597.08l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="138.16" cy="602.08" r="1" fill="#fb923c"/>
 <path d="M133.16 592.58a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M133.16 592.58a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="133.16" cy="597.08" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="133.16" cy="597.08" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="987"><title>Row 987: All-range condition on uninterpreted character has nonempty feasible range: true
 F*: PARTIAL; producer: none; pending: 1
@@ -7535,40 +7533,32 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="41.94" cy="542.3" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="990"><title>Row 990: `char.le(0,c) = true`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M281.53 453.32l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="286.53" cy="458.32" r="1" fill="#fb923c"/>
 <path d="M281.53 448.82a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M281.53 448.82a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="281.53" cy="453.32" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="281.53" cy="453.32" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="991"><title>Row 991: `char.le(c,max_char) = true`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M220.66 603.07l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="225.66" cy="608.07" r="1" fill="#fb923c"/>
 <path d="M220.66 598.57a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M220.66 598.57a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="220.66" cy="603.07" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="220.66" cy="603.07" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="992"><title>Row 992: Concrete character less-or-equal evaluation
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M70.37 471.15l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="75.37" cy="476.15" r="1" fill="#fb923c"/>
 <path d="M70.37 466.65a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M70.37 466.65a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="70.37" cy="471.15" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="70.37" cy="471.15" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="993"><title>Row 993: Symbolic `char.le(c,c) = true`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M353.3 515.81l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="358.3" cy="520.81" r="1" fill="#fb923c"/>
 <path d="M353.3 511.30999999999995a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M353.3 511.30999999999995a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="353.3" cy="515.81" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="353.3" cy="515.81" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="994"><title>Row 994: Concrete `char.to_int` gives integer code point
 F*: ACCEPT; producer: none; pending: 0
@@ -7578,49 +7568,39 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="86.2" cy="582.11" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="995"><title>Row 995: Concrete `char.to_bv` gives code-point BV at character width
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M196.96 439.45l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="201.96" cy="444.45" r="1" fill="#fb923c"/>
 <path d="M196.96 434.95a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M196.96 434.95a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="196.96" cy="439.45" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="196.96" cy="439.45" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="996"><title>Row 996: `char.from_bv` of unsigned numeral at most `max_char` gives character constant
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M301.17 583.63l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="306.17" cy="588.63" r="1" fill="#fb923c"/>
 <path d="M301.17 579.13a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M301.17 579.13a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="301.17" cy="583.63" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="301.17" cy="583.63" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="997"><title>Row 997: `char.from_bv(char.to_bv(c)) = c`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M36.27 513.75l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="41.27" cy="518.75" r="1" fill="#fb923c"/>
 <path d="M36.27 509.25a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M36.27 509.25a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="36.27" cy="513.75" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="36.27" cy="513.75" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="998"><title>Row 998: Concrete character `is_digit` gives ASCII decimal-digit test
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M322.94 472.4l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="327.94" cy="477.4" r="1" fill="#fb923c"/>
 <path d="M322.94 467.9a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M322.94 467.9a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="322.94" cy="472.4" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="322.94" cy="472.4" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="999"><title>Row 999: Literal character equality through legacy generic equality/arena character equality
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M165.21 603.5l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="170.21" cy="608.5" r="1" fill="#fb923c"/>
 <path d="M165.21 599.0a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M165.21 599.0a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="165.21" cy="603.5" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="165.21" cy="603.5" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1000"><title>Row 1000: Literal `fp.add` with concrete rounding mode
 F*: ACCEPT; producer: partial; pending: 0
