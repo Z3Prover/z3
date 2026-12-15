@@ -74,11 +74,14 @@ workers across builds and tests. Batch at least ten genuine new closures before
 expensive validation, push milestones only to `arena3`, then immediately pull
 `origin arena`. Keep the five-minute arena monitor active.
 
-The fourth incoming integration (`22d4b7b1d`) retains a 652-ACCEPT full
-campaign plus the eleven independently verified datatype closures from
-`4842c2a45`: **663 ACCEPT / 478 PARTIAL / 4 unsupported**. This 109-record
-union is not a fresh replay or new gain. The datatype milestone's publisher,
-Pages deployment and all three public assets have been verified.
+After pushing the ten-array milestone `8bc9c9787`, the required pull of
+`be24e0491` retains its 666-ACCEPT full campaign and the ten independently
+verified array closures: **676 ACCEPT / 465 PARTIAL / 4 unsupported**.
+All 115 incoming records and the two missing arena3 records are preserved;
+the separately labeled retained-union checkpoint brings the history to 118.
+This union is not a fresh replay or new gain. The array milestone's pinned
+publisher retry, actual Pages deployment and all three public Git-blob bytes
+have been verified.
 
 1. **Validated: twenty integer PB closures.** Rows 1092-1100 and 1102-1112
    now pass actual native proof-DAG replay. Integer-sum semantics and a proved
@@ -111,15 +114,21 @@ Pages deployment and all three public assets have been verified.
    total is 673 ACCEPT / 468 PARTIAL / 4 unsupported; all 1,135 unselected cases
    and 109 earlier records are retained. The datatype/finite-set tag collision
    is repaired and regressed, without counting recovery as another gain.
-4. **Then: function/binder transport with the remaining nine array rows.**
-   Rows 555, 556, 563-565 and 578-581 need general mapped-function
-   identity/signatures, lambda substitution and finite/store-chain equality.
-   After the required arena pull, re-triage actual PARTIAL statuses and native
-   DAGs, then combine these nine with at least one genuine binder/function
-   obligation in a coherent batch of ten or more. Transport identities
-   faithfully; do not relabel opaque calls, extend Int-only claims to other
-   carriers, lower the threshold or recount 557/577. The newly fetched arena
-   checkpoint is not part of this milestone's frozen validation inputs.
+4. **Validated: eight Int-array rows and two lambda rows.** Rows 555, 556,
+   563-565, 578, 579, 581, 1135 and 1136 now replay ACCEPT 0. Native
+   one/two-argument uninterpreted Int-function identities and exact
+   signatures connect maps/as-array to matching calls. A bounded symbolic
+   pointwise normalizer proves map/read/store/constant/lambda and universal
+   scalar equalities at every Int index, including ground-lambda and eta
+   laws. All 54 scoped controls, 68 retained regressions, 1,904 shared controls,
+   315 production sources, 45 fixture roots and fresh unscaled soundness
+   proofs pass. The mixed total is 686 ACCEPT / 455 PARTIAL / 4 unsupported
+   across 119 records; all 1,135 other cases and 118 prior records are retained.
+   Scope/capture checks, 256 source occurrences, 512 normal nodes and bounded
+   distribution remain conservative. Row 580's arbitrary uninterpreted
+   carrier is outside this Int-only model. Producer flags are unchanged.
+   The next inventory must follow the required post-push arena pull; never
+   recount these ten rows, 557/577 or separately retained incoming gains.
 5. **Retain explicit semantic blockers.** Rational PB row 1101 needs faithful
    rational transport and exact denominator/inequality reasoning. BV rows
    341/342 need a resolved odd-arity XNOR interpretation; 517/520/524/526/527
