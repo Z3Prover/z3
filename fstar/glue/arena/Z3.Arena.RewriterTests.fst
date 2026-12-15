@@ -63,35 +63,52 @@ let extract_full : request = {
   hi_div0 = true; bit2bool = true; split_concat_eq = false;
 }
 
-let lemma_controls () : Lemma True =
+let lemma_controls_group_0 () : Lemma True =
   assert_norm (check not_not = 1ul);
   assert_norm (check { not_not with target = { not_not.target with id = 9ul } } = 0ul);
   assert_norm (check { not_not with left = { not_not.left with sort_tag = 1ul } } = 0ul);
-  assert_norm (check { not_not with source = { not_not.source with arity = 2ul } } = 0ul);
+  assert_norm (check { not_not with source = { not_not.source with arity = 2ul } } = 0ul)
+
+let lemma_controls_group_1 () : Lemma True =
   assert_norm (check { not_not with source = { not_not.source with op = 0ul } } = 0ul);
   assert_norm (check add_zero = 2ul);
   assert_norm (check { add_zero with right = { add_zero.right with number = I.one } } = 0ul);
-  assert_norm (check { add_zero with target = { add_zero.target with sort_tag = 2ul } } = 0ul);
+  assert_norm (check { add_zero with target = { add_zero.target with sort_tag = 2ul } } = 0ul)
+
+let lemma_controls_group_2 () : Lemma True =
   assert_norm (check rounded = 3ul);
   assert_norm (check { rounded with bound = { rounded.bound with number = I.int_to_t 3 } } = 0ul);
   assert_norm (check { rounded with factor = { rounded.factor with number = I.zero } } = 0ul);
-  assert_norm (check { rounded with factor = { rounded.factor with op = 5ul } } = 0ul);
+  assert_norm (check { rounded with factor = { rounded.factor with op = 5ul } } = 0ul)
+
+let lemma_controls_group_3 () : Lemma True =
   assert_norm (check { rounded with factor = { rounded.factor with number = I.int_to_t (-2) } } = 0ul);
   assert_norm (check { rounded with right = { rounded.right with number_valid = false } } = 0ul);
   assert_norm (check { rounded with right = { rounded.right with number = I.int_to_t (-5) };
                                    bound = { rounded.bound with number = I.int_to_t (-3) } } = 3ul);
   assert_norm (check { rounded with factor = { rounded.factor with number = I.int_to_t 2147483647 };
                                    right = { rounded.right with number = I.int_to_t 2147483647 };
-                                   bound = { rounded.bound with op = 5ul; number = I.zero } } = 3ul);
+                                   bound = { rounded.bound with op = 5ul; number = I.zero } } = 3ul)
+
+let lemma_controls_group_4 () : Lemma True =
   assert_norm (check { rounded with bound = { rounded.bound with number = I.int_to_t 2147483647 } } = 0ul);
   assert_norm (check { rounded with bound = { rounded.bound with number = I.int_to_t (-2147483648) } } = 0ul);
   assert_norm (check extract_full = 4ul);
-  assert_norm (check { extract_full with source = { extract_full.source with high = 6ul } } = 0ul);
+  assert_norm (check { extract_full with source = { extract_full.source with high = 6ul } } = 0ul)
+
+let lemma_controls_group_5 () : Lemma True =
   assert_norm (check { extract_full with source = { extract_full.source with low = 1ul } } = 0ul);
   assert_norm (check { extract_full with target = { extract_full.target with width = 7ul } } = 0ul);
   assert_norm (check { extract_full with left = { extract_full.left with width = 0ul } } = 0ul);
   assert_norm (check { extract_full with target = { extract_full.target with id = 4294967295ul } } = 0ul)
 
+let lemma_controls () : Lemma True =
+  lemma_controls_group_0 ();
+  lemma_controls_group_1 ();
+  lemma_controls_group_2 ();
+  lemma_controls_group_3 ();
+  lemma_controls_group_4 ();
+  lemma_controls_group_5 ()
 let lemma_producer_controls () : Lemma True =
   let b = B.reduce not_not in
   assert_norm (b.rule = 1ul /\ b.kind = 1ul /\ b.result = 1ul);
@@ -221,7 +238,7 @@ let lemma_power_domain_refusals () : Lemma True =
     right = { power_one_exponent.right with number = I.int_to_t 2 } }).kind = 0ul)
 
 let shifting : request = { bv_request with source = { bv_request.source with op = 22ul } }
-let lemma_arithmetic_expansion_controls () : Lemma True =
+let lemma_arithmetic_expansion_controls_group_0 () : Lemma True =
   let numeral = { add_zero.right with op = 6ul; number = I.int_to_t 2 } in
   let p = { add_zero with left = { numeral with id = 1ul }; right = numeral } in
   assert_norm ((A.reduce p).kind = 302ul /\ (A.reduce p).number = I.int_to_t 4);
@@ -230,19 +247,47 @@ let lemma_arithmetic_expansion_controls () : Lemma True =
   let sub = { p with source = { p.source with op = 80ul } } in
   assert_norm ((A.reduce sub).kind = 302ul /\ (A.reduce sub).number = I.zero);
   let large = { p with left = { p.left with number = I.int_to_t 2147483647 } } in
-  assert_norm ((A.reduce large).kind = 0ul);
+  assert_norm ((A.reduce large).kind = 0ul)
+
+let lemma_arithmetic_expansion_controls_group_1 () : Lemma True =
+  let numeral = { add_zero.right with op = 6ul; number = I.int_to_t 2 } in
+  let p = { add_zero with left = { numeral with id = 1ul }; right = numeral } in
+  let mul = { p with source = { p.source with op = 3ul } } in
+  let sub = { p with source = { p.source with op = 80ul } } in
+  let large = { p with left = { p.left with number = I.int_to_t 2147483647 } } in
   assert_norm (not (A.literal_checked p (A.literal_plan I.zero)));
   assert_norm ((A.reduce { p with right = { p.right with number_valid = false } }).kind = 0ul);
   assert_norm ((A.reduce { p with source = { p.source with arg1 = 9ul } }).kind = 0ul);
   let sum = { p.right with op = 2ul; arity = 2ul; parameters = 0ul; arg0 = 4ul; arg1 = 5ul } in
   let d = { mul with right = sum; right0 = { p.left with id = 4ul; op = 0ul };
                                  right1 = { p.left with id = 5ul; op = 0ul } } in
-  assert_norm ((A.reduce d).kind = 303ul);
+  assert_norm ((A.reduce d).kind = 303ul)
+
+let lemma_arithmetic_expansion_controls_group_2 () : Lemma True =
+  let numeral = { add_zero.right with op = 6ul; number = I.int_to_t 2 } in
+  let p = { add_zero with left = { numeral with id = 1ul }; right = numeral } in
+  let mul = { p with source = { p.source with op = 3ul } } in
+  let sub = { p with source = { p.source with op = 80ul } } in
+  let large = { p with left = { p.left with number = I.int_to_t 2147483647 } } in
+  let sum = { p.right with op = 2ul; arity = 2ul; parameters = 0ul; arg0 = 4ul; arg1 = 5ul } in
+  let d = { mul with right = sum; right0 = { p.left with id = 4ul; op = 0ul };
+                                 right1 = { p.left with id = 5ul; op = 0ul } } in
   assert_norm (not (A.distribution_checked d { (A.reduce d) with second = 6ul }));
   assert_norm ((A.reduce { d with right0 = { d.right0 with sort_tag = 2ul } }).kind = 0ul);
   let symbolic = { d with left = { d.left with op = 0ul; parameters = 0ul; number_valid = false } } in
   assert_norm ((A.reduce symbolic).kind = 303ul);
-  assert_norm (A.distribution_checked symbolic (A.reduce symbolic));
+  assert_norm (A.distribution_checked symbolic (A.reduce symbolic))
+
+let lemma_arithmetic_expansion_controls_group_3 () : Lemma True =
+  let numeral = { add_zero.right with op = 6ul; number = I.int_to_t 2 } in
+  let p = { add_zero with left = { numeral with id = 1ul }; right = numeral } in
+  let mul = { p with source = { p.source with op = 3ul } } in
+  let sub = { p with source = { p.source with op = 80ul } } in
+  let large = { p with left = { p.left with number = I.int_to_t 2147483647 } } in
+  let sum = { p.right with op = 2ul; arity = 2ul; parameters = 0ul; arg0 = 4ul; arg1 = 5ul } in
+  let d = { mul with right = sum; right0 = { p.left with id = 4ul; op = 0ul };
+                                 right1 = { p.left with id = 5ul; op = 0ul } } in
+  let symbolic = { d with left = { d.left with op = 0ul; parameters = 0ul; number_valid = false } } in
   assert_norm (not (A.distribution_checked symbolic { (A.reduce symbolic) with operand = 6ul }));
   assert_norm ((A.reduce { symbolic with source = { symbolic.source with parameters = 1ul } }).kind = 0ul);
   let real = { symbolic with source = { symbolic.source with sort_tag = 2ul };
@@ -252,6 +297,12 @@ let lemma_arithmetic_expansion_controls () : Lemma True =
                             right1 = { symbolic.right1 with sort_tag = 2ul } } in
   assert_norm ((A.reduce real).kind = 303ul);
   assert_norm ((A.reduce { real with left = { real.left with sort_tag = 1ul } }).kind = 0ul)
+
+let lemma_arithmetic_expansion_controls () : Lemma True =
+  lemma_arithmetic_expansion_controls_group_0 ();
+  lemma_arithmetic_expansion_controls_group_1 ();
+  lemma_arithmetic_expansion_controls_group_2 ();
+  lemma_arithmetic_expansion_controls_group_3 ()
 let unary_bv_request (op width:FStar.UInt32.t) : request = {
   bv_request with
   source = { empty with id = 3ul; op = op; sort_tag = 3ul; width = width; arity = 1ul; arg0 = 1ul };
