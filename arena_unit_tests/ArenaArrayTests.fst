@@ -6,6 +6,7 @@ open Z3.Ast.Syntax
 open Z3.Proof.Semantics
 module F = Z3.Array.RewriteDispatch
 module Primitive = ArenaArrayPrimitiveTests
+module BooleanArrays = ArenaArrayBooleanTests
 module R = Z3.Proof.Clause
 module I = FStar.UInt32
 
@@ -92,6 +93,12 @@ fn run (index:I.t)
       let y = App F.choose_decl [R.mk_eq_expr i i; v; F.read a j];
       ArenaReplay.check (Rewrite x y) x y
     }
-    _ -> { Primitive.run index }
+    _ -> {
+      if (I.v index >= 16000 && I.v index < 16203) {
+        BooleanArrays.run index
+      } else {
+        Primitive.run index
+      }
+    }
   }
 }

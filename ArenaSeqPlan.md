@@ -504,6 +504,29 @@ milestone. The known checker-scope priority-batch failure remains separate,
 not rerun or claimed passing. No push to `arena` or arena-only Pages dispatch
 is performed.
 
+### Pre-Seq-17 integration receipt
+
+The next required startup pull integrates arena `ae13e2009` into local merge
+`80d3f786e`. Complete matching replay passes **687 ACCEPT / 454 PARTIAL /
+4 unsupported**, with no lost ACCEPTs or increased pending counts against
+either parent. Seq/regex stays **148/418**; the ten inherited Boolean-array
+gains are not new sequence rules.
+
+All **86** retained producer/generated hashes are unchanged, so producer
+regeneration is not repeated. The changed native exporter is rebuilt;
+both affected array/core suites and native extraction (1,141 passing cases,
+four unsupported inputs) pass. Strict verification covers **317 production
+sources**, **45 fixtures** and **1,910 compiled controls**. The **3,135
+artifact/runtime tests** complete successfully with four optional skips.
+Recorded production/fixture verification takes **383.28/288.20 seconds**;
+these are incremental measurements, not controlled cold-build comparisons.
+Both parents' **122 frozen history entries** and external columns are retained
+in a separate integration frame. All **73** reporting/provenance checks pass,
+with four optional skips; pinned SMT/Python/help smokes pass.
+Keep this merge local until the next qualifying
+sequence milestone, then continue the remaining dependency-ordered gap
+within this already-started round.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
