@@ -5,7 +5,6 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
-<<<<<<< HEAD
 ## Post-Seq-21 arena integration: 2026-12-15
 
 Validated sources: published `36b47844d` plus required incoming arena
@@ -103,7 +102,7 @@ Publication validation also passes **78 reporting/provenance tests** with
 four optional skips, all staged/worktree hash comparisons, both-parent
 preservation, 172 frozen histories, the 173-frame GIF/SVG/actual HTML
 JavaScript and checkout-pinned SMT/Python-DLL/help smokes.
-=======
+
 ## Sixteenth full integration: 2026-12-15
 
 Validated native/replay source: `1f52c46258000abf1324f7abbad2a3a01f2aa6f8`.
@@ -280,7 +279,6 @@ were clean/equal and every fixed tip an ancestor. Completion:
 This push's publisher/Pages/live-asset timings become knowable only after
 the push. Archive them in its durable publication receipt and carry them
 into the next integration profile; do not create a publication-only loop.
->>>>>>> origin/arena
 
 ## Fifteenth full integration: 2026-12-15
 
