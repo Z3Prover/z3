@@ -46,10 +46,10 @@ module Z3.Semantics.Model
    divisor-signed Int rem at a nonzero divisor (sharing mod's arbitrary
    choice at zero, not assigning a numeric zero), positive-index Int divisibility
    (the integer operand's Euclidean remainder modulo the index is zero),
-   to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
+   Int abs, to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
-   is a free choice in `symbols` (uninterpreted symbols, Int abs, Int div
+   is a free choice in `symbols` (uninterpreted symbols, Int div
    and mod by ZERO, n-ary distinct, const-array, array-ext, BV/FF/Seq/FP
    operators, real division by zero, ill-matched datatype selectors, and
    select/store/lambda at array sorts mentioning a datatype). Int div/mod
@@ -57,6 +57,9 @@ module Z3.Semantics.Model
    the root class now fixes them at a nonzero divisor (and only there), so
    every model that interprets a canonical div or mod differently at a
    nonzero divisor, e.g. mod as the constant -1, left the class.
+   Canonical unary Int abs likewise now has its standard absolute-value
+   meaning; it was previously free. Its exact declaration is A.int_abs_decl;
+   lookalikes with another name, tag, domain, range or parameters stay free.
 
    Contract (corrected): `root_model` = R1 quantifiers, R2 operators (single
    definitional source `interpreted`), R3 lambdas, R4 constructors, R5
@@ -306,6 +309,7 @@ type theory_op =
   | Other
   | IntRem
   | IntDivisible : pos -> theory_op
+  | IntAbs
 
 let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   match op with
@@ -330,6 +334,7 @@ let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   | IntDivisible k ->
     f.domain = [int_s] && f.range = bool_sort && f.int_params = [k] &&
     not (V.datatype_sort sigma int_s)
+  | IntAbs -> f.domain = [int_s] && f.range = int_s && not (V.datatype_sort sigma int_s)
   | ToReal -> f.domain = [int_s] && f.range = real_s && not (V.datatype_sort sigma real_s) &&
               not (V.datatype_sort sigma int_s)
   | ToInt -> f.domain = [real_s] && f.range = int_s && not (V.datatype_sort sigma real_s) &&
@@ -425,7 +430,8 @@ let numeric (sigma:V.signature) (f:func_decl) : op:theory_op{op_typed sigma f op
      | _ ->
        if canonical_int_division f false then IntDiv
        else if canonical_int_division f true then IntMod
-       else if canonical_int_rem f then IntRem else Other)
+       else if canonical_int_rem f then IntRem
+       else if f = A.int_abs_decl then IntAbs else Other)
   else if s = real_s && f.domain = [int_s] && not (V.datatype_sort sigma real_s) &&
           not (V.datatype_sort sigma int_s) then
     (match A.operation_of f (S.dummy_fields f.domain) with Some A.ToReal -> ToReal | _ -> Other)
@@ -609,6 +615,10 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
   | IntDivisible k ->
     (match xs with
      | [x] -> Some (boolean sch (scalar #u #sigma int_s x % k = 0))
+     | _ -> FStar.Pervasives.false_elim ())
+  | IntAbs ->
+    (match xs with
+     | [x] -> Some (make #u #sigma int_s (abs (scalar #u #sigma int_s x)))
      | _ -> FStar.Pervasives.false_elim ())
   | ToReal ->
     (match xs with
@@ -1216,6 +1226,11 @@ val law_int_divisible (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch
                       (f:func_decl) (k:pos) (x:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntDivisible k)
           (ensures truth sch (i.application f [x]) == (int_of sch x % k = 0))
+
+val law_int_abs (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                (f:func_decl) (x:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntAbs)
+          (ensures int_of sch (i.application f [x]) == abs (int_of sch x))
 
 val law_to_real (#u:uninterpreted) (#sch:supported_schema) (i:interp u sch) (f:func_decl)
                 (x:tvalue u sch int_s)

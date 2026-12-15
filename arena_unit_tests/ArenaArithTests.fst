@@ -619,6 +619,63 @@ let lemma_native_identity_cases () : Lemma True =
     [12; 13; 14; 15; 16; 17; 18; 19; 20; 21; 22; 23; 24; 25;
      26; 27; 28; 29; 30; 31; 32; 33; 34; 35; 36; 37; 38; 39])
 
+let absolute_pair (variant:nat) : expr & expr =
+  let s = A.int_s in
+  let n = num s in
+  let x, y = atom s "x", atom s "y" in
+  let minus (e:expr) = app s "-" op_arith_sub [e] in
+  let operand =
+    if variant = 3 then n 7
+    else if variant = 4 || variant = 11 || variant = 29 || variant = 30 then n (-7)
+    else if variant = 5 then n 0
+    else if variant = 6 then minus (n (-7))
+    else if variant = 7 then add s [x; minus x]
+    else if variant = 9 then minus (n 7)
+    else if variant = 10 then add s [x; y]
+    else if variant = 16 then atom A.real_s "x"
+    else if variant = 17 then atom (BaseSort "Int") "x"
+    else x in
+  let f =
+    match variant with
+    | 12 -> { A.int_abs_decl with interp = None }
+    | 13 -> { A.int_abs_decl with int_params = [0] }
+    | 14 -> { A.int_abs_decl with interp = Some op_idiv }
+    | 15 -> { A.int_abs_decl with decl_name = "absolute" }
+    | 16 | 17 -> { A.int_abs_decl with domain = [get_sort operand] }
+    | 18 -> { A.int_abs_decl with range = A.real_s }
+    | 19 -> { A.int_abs_decl with domain = [] }
+    | 20 -> { A.int_abs_decl with domain = [s; s] }
+    | _ -> A.int_abs_decl in
+  let source = App f (if variant = 19 then [] else if variant = 20 then [x; y] else [operand]) in
+  let guard = app bool_sort (if variant = 25 then "<" else ">=")
+    (if variant = 25 then op_arith_lt else op_arith_ge)
+    [if variant = 23 then y else operand; n (if variant = 24 then 1 else 0)] in
+  let guard = if variant = 26 then
+    (match guard with App g args -> App { g with interp = None } args | _ -> guard) else guard in
+  let no =
+    if variant = 2 then mul s [n (-1); operand]
+    else if variant = 22 then minus y
+    else if variant = 28 then App {
+      decl_name = "-"; domain = [s]; range = s; interp = None; int_params = [];
+    } [operand]
+    else minus operand in
+  let target =
+    if (variant >= 3 && variant <= 7) || variant = 9 || variant = 11 || variant = 29 || variant = 30 then
+      n (if variant = 5 || variant = 7 then 0 else if variant = 29 then 8 else if variant = 30 then -7 else 7)
+    else app s "if" (if variant = 27 then op_arith_add else op_ite)
+      [guard; if variant = 21 then y else operand; no] in
+  if variant = 1 || variant = 11 then target, source
+  else if variant = 8 then add s [source; n 1], add s [target; n 1]
+  else if variant = 31 then App A.int_abs_decl [y], target
+  else source, target
+
+let lemma_absolute_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = absolute_pair index in
+    Z3.Arith.RewriteDispatch.check 8 a b) [0; 1; 2; 3; 4; 5; 6; 7; 8; 9; 10; 11]);
+  assert_norm (L.for_all (fun index -> let a, b = absolute_pair index in
+    not (Z3.Arith.RewriteDispatch.check 8 a b))
+    [12; 13; 14; 15; 16; 17; 18; 19; 20; 21; 22; 23; 24; 25; 26; 27; 28; 29; 30; 31])
+
 let modulo_range_pair (variant:nat) : expr & expr =
   let n = num A.int_s in
   let x = atom A.int_s "x" in

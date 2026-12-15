@@ -31,10 +31,39 @@ let distributed (a b:expr) : bool =
   get_sort a = A.int_s &&
   (R.distributed_product false a = Some b || R.distributed_product true a = Some b)
 
+let negative (x:expr) : expr =
+  let minus_one = App {
+    decl_name = "num"; domain = []; range = A.int_s;
+    interp = Some Z3.Ast.Tags.op_num_rational; int_params = [-1; 1];
+  } [] in
+  App { decl_name = "*"; domain = [A.int_s; A.int_s]; range = A.int_s;
+        interp = Some Z3.Ast.Tags.op_mul; int_params = [] } [minus_one; x]
+
+let absolute_numeral (x result:expr) : bool =
+  match A.numeral result with
+  | Some (n, 1) -> n >= 0 && (AR.equivalent x result || AR.equivalent (negative x) result)
+  | _ -> false
+
+let absolute_symbolic (x result:expr) : bool =
+  match result with
+  | App f [guard; yes; no] ->
+    f = T.ite_decl A.int_s && yes = x && AR.equivalent no (negative x) &&
+    (match A.comparison guard with
+     | Some (A.Ge, y, zero) -> y = x && AR.int_numeral 0 zero
+     | _ -> false)
+  | _ -> false
+
+let absolute (a b:expr) : bool =
+  get_sort a = A.int_s && get_sort b = A.int_s &&
+  Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
+  (match a with
+   | App f [x] -> I.classify f = I.Absolute && (absolute_numeral x b || absolute_symbolic x b)
+   | _ -> false)
+
 let leaf (a b:expr) : bool =
   AR.equivalent a b || rounded a b ||
   (b = C.false_expr && indivisible a) || (a = C.false_expr && indivisible b) ||
-  distributed a b || distributed b a
+  distributed a b || distributed b a || absolute a b || absolute b a
 
 [@@"opaque_to_smt"]
 let rec check (fuel:nat) (a b:expr) : Tot bool (decreases %[fuel; 0]) =

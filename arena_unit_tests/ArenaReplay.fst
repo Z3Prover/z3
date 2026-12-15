@@ -16,6 +16,7 @@ module Arrays = Z3.Array.RewriteDispatch
 module PB = Z3.PseudoBoolean.RewriteDispatch
 module Datatypes = Z3.Datatype.RewriteDispatch
 module PrimitiveArrays = Z3.Array.PrimitiveDispatch
+module BooleanArrays = Z3.Array.BooleanDispatch
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
@@ -29,6 +30,7 @@ module TraversalSequence = Z3.Seq.TraversalDispatch
 module WindowSequence = Z3.Seq.WindowDispatch
 module GroundSequence = Z3.Seq.GroundDispatch
 module SearchSequence = Z3.Seq.SearchDispatch
+module GroundPredicateSequence = Z3.Seq.GroundPredicateDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -40,9 +42,9 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
-     SearchSequence.check a b ||
+     SearchSequence.check a b || GroundPredicateSequence.check a b ||
      Sets.check a b || ExtendedSets.check a b || Fields.check a b || Field.term_equivalent a b ||
-     PrimitiveArrays.check a b then 0
+     PrimitiveArrays.check a b || BooleanArrays.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with

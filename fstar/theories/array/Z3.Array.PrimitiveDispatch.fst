@@ -37,7 +37,8 @@ and read (m:interpretation) (e:expr) (q:int) : GTot int (decreases e) =
 and truth (m:interpretation) (e:expr) : GTot bool (decreases e) =
   match e with
   | App f [a; b] ->
-    if A.equality_parts e = Some (a, b) then
+    if conjunction_parts e = Some (a, b) then truth m a && truth m b
+    else if A.equality_parts e = Some (a, b) then
       if get_sort a = N.int_s then number m a = number m b
       else if get_sort a = int_array then
         ID.strong_excluded_middle (forall (q:int). read m a q == read m b q)
@@ -61,6 +62,9 @@ let lemma_ite (m:interpretation) (e c t u:expr) =
   match e with App _ [_; _; _] -> () | _ -> ()
 
 let lemma_equality (m:interpretation) (e a b:expr) =
+  match e with App _ [_; _] -> () | _ -> ()
+
+let lemma_conjunction (m:interpretation) (e a b:expr) =
   match e with App _ [_; _] -> () | _ -> ()
 
 let lemma_different (m:interpretation) (a b:expr)
@@ -194,11 +198,98 @@ let lemma_stored_equality (m:interpretation) (a b t:expr)
   lemma_equality m t x y;
   lemma_stored m a base k v
 
+let lemma_equal_stores (m:interpretation) (a b t:expr)
+  : Lemma (requires equal_stores a b t)
+          (ensures get_sort a == int_array /\ get_sort b == int_array /\
+                   get_sort t == bool_sort /\ (truth m t <==> same_array m a b)) =
+  let base, k, v = Some?.v (store_parts a) in
+  let other, j, w = Some?.v (store_parts b) in
+  let x, y = Some?.v (A.equality_parts t) in
+  lemma_store m a base k v (number m k);
+  lemma_store m b other j w (number m k);
+  lemma_equality m t x y;
+  if number m v = number m w then (
+    let point (q:int) : Lemma (read m a q == read m b q) =
+      lemma_store m a base k v q;
+      lemma_store m b other j w q in
+    FStar.Classical.forall_intro point)
+
+let lemma_read_equality (m:interpretation) (e a b k:expr)
+  : Lemma (requires read_equality e a b k)
+          (ensures get_sort e == bool_sort /\
+                   (truth m e <==> read m a (number m k) == read m b (number m k))) =
+  let x, y = Some?.v (A.equality_parts e) in
+  if select_parts x = Some (a, k) then (
+    lemma_select m x a k;
+    lemma_select m y b k)
+  else (
+    lemma_select m x b k;
+    lemma_select m y a k);
+  lemma_equality m e x y
+
+let lemma_expanded_equal_stores (m:interpretation) (a b t:expr)
+  : Lemma (requires expanded_equal_stores a b t)
+          (ensures get_sort a == int_array /\ get_sort b == int_array /\
+                   get_sort t == bool_sort /\ (truth m t <==> same_array m a b)) =
+  let base, k, v = Some?.v (store_parts a) in
+  let other, j, w = Some?.v (store_parts b) in
+  let x, y = Some?.v (conjunction_parts t) in
+  lemma_read_equality m x a b k;
+  lemma_read_equality m y a b k;
+  lemma_conjunction m t x y;
+  lemma_store m a base k v (number m k);
+  lemma_store m b other j w (number m k);
+  assert (truth m t <==> number m v == number m w);
+  if number m v = number m w then (
+    let point (q:int) : Lemma (read m a q == read m b q) =
+      lemma_store m a base k v q;
+      lemma_store m b other j w q in
+    FStar.Classical.forall_intro point)
+
+let lemma_value_equality (m:interpretation) (e x y:expr)
+  : Lemma (requires value_equality e x y)
+          (ensures truth m e <==> number m x == number m y) =
+  let a, b = Some?.v (A.equality_parts e) in
+  lemma_equality m e a b
+
+let lemma_constant_store_equality (m:interpretation) (a b t:expr)
+  : Lemma (requires constant_store_equality a b t)
+          (ensures get_sort a == int_array /\ get_sort b == int_array /\
+                   get_sort t == bool_sort /\ (truth m t <==> same_array m a b)) =
+  let base, k, v = Some?.v (store_parts a) in
+  let w = Some?.v (constant_parts b) in
+  let z = Some?.v (constant_parts base) in
+  let x, y = Some?.v (conjunction_parts t) in
+  if value_equality x w v then (
+    lemma_value_equality m x w v;
+    lemma_value_equality m y w z)
+  else (
+    lemma_value_equality m y w v;
+    lemma_value_equality m x w z);
+  lemma_conjunction m t x y;
+  lemma_store m a base k v (number m k);
+  lemma_constant m b w (number m k);
+  let fresh = number m k + 1 in
+  lemma_store m a base k v fresh;
+  lemma_constant m base z fresh;
+  lemma_constant m b w fresh;
+  assert (truth m t <==> (number m w == number m v /\ number m w == number m z));
+  if truth m t then (
+    let point (q:int) : Lemma (read m a q == read m b q) =
+      lemma_store m a base k v q;
+      lemma_constant m base z q;
+      lemma_constant m b w q in
+    FStar.Classical.forall_intro point)
+
 let lemma_equality_contract (m:interpretation) (s t:expr)
   : Lemma (requires equality_contract s t) (ensures equivalent m s t) =
   let a, b = Some?.v (A.equality_parts s) in
   lemma_equality m s a b;
-  match constant_parts a, constant_parts b with
+  if equal_stores a b t then lemma_equal_stores m a b t
+  else if expanded_equal_stores a b t then lemma_expanded_equal_stores m a b t
+  else if constant_store_equality a b t then lemma_constant_store_equality m a b t
+  else if constant_store_equality b a t then lemma_constant_store_equality m b a t
+  else match constant_parts a, constant_parts b with
   | Some x, Some y ->
     if value_equality t x y then (
       let u, v = Some?.v (A.equality_parts t) in

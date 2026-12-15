@@ -24,7 +24,6 @@ fstar/glue/arena/**/*.fst text eol=lf
 fstar/glue/arena/**/*.fsti text eol=lf
 fstar/theories/finite_set/Z3.FiniteSet.Semantics.fst text eol=lf
 fstar/theories/finite_set/Z3.FiniteSet.Semantics.fsti text eol=lf
-fstar/theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst* text eol=lf
 fstar/theories/seq/Z3.Seq.Semantics.fst text eol=lf
 fstar/theories/seq/Z3.Seq.Semantics.fsti text eol=lf
 fstar/theories/seq/Z3.Seq.Semantics.fst* text eol=lf

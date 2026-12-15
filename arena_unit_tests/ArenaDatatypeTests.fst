@@ -20,17 +20,17 @@ let p = atom "dt.pair" (D.carrier pair)
 let q = atom "dt.choice" (D.carrier choice)
 let constructor (s:D.schema) (c:int) (args:list expr) =
   App {decl_name="dt.constructor"; domain=D.domains (D.arity s c); range=D.carrier s;
-       interp=Some 600; int_params=[c; 0]} args
+       interp=Some 800; int_params=[c; 0]} args
 let recognize (symbolic:bool) (s:D.schema) (c:int) (d:expr) =
   App {decl_name=(if symbolic then "dt.symbolic-is" else "dt.is");
        domain=[D.carrier s]; range=bool_sort;
-       interp=Some (if symbolic then 601 else 602); int_params=[c; 0]} [d]
+       interp=Some (if symbolic then 801 else 802); int_params=[c; 0]} [d]
 let read (s:D.schema) (c:int) (n:nat) (d:expr) =
   App {decl_name="dt.accessor"; domain=[D.carrier s]; range=D.integer_sort;
-       interp=Some 603; int_params=[c; n]} [d]
+       interp=Some 803; int_params=[c; n]} [d]
 let write (s:D.schema) (c:int) (n:nat) (d v:expr) =
   App {decl_name="dt.update"; domain=[D.carrier s; D.integer_sort]; range=D.carrier s;
-       interp=Some 604; int_params=[c; n]} [d; v]
+       interp=Some 804; int_params=[c; n]} [d; v]
 let make_pair (a b:expr) = constructor pair 0 [a; b]
 let some (a:expr) = constructor choice 0 [a]
 let none = constructor choice 1 []
@@ -73,16 +73,18 @@ let negatives : list (expr & expr) = [
   (write choice 0 0 none x, some x);
   (C.mk_eq_expr (make_pair x y) (make_pair y z), C.mk_eq_expr x y);
   (retag source None [], x);
-  (retag source (Some 603) [0; 2], x);
-  (retag source (Some 603) [1; 0], x);
-  (retag source (Some 603) [0; 0; 1], x);
+  (retag source (Some 803) [0; 2], x);
+  (retag source (Some 803) [1; 0], x);
+  (retag source (Some 803) [0; 0; 1], x);
   (rename source, x);
   (read pair 0 0 (retag (make_pair x y) None []), x);
   (read pair 0 0 (rename (make_pair x y)), x);
-  (read pair 0 0 (retag (make_pair x y) (Some 600) [0; 1]), x);
+  (read pair 0 0 (retag (make_pair x y) (Some 800) [0; 1]), x);
   (read pair 0 0 (write pair 0 1 p y), x);
   (read pair 0 0 (updates 31), x);
-  (read pair 0 0 (make_pair (Var 0 D.integer_sort) y), Var 0 D.integer_sort)
+  (read pair 0 0 (make_pair (Var 0 D.integer_sort) y), Var 0 D.integer_sort);
+  (retag source (Some 603) [0; 0], x);
+  (retag (recognize false pair 0 p) (Some 602) [0; 0], C.true_expr)
 ]
 
 fn run (index:I.t)
@@ -107,7 +109,7 @@ fn run (index:I.t)
       }
       None -> { 4294967295ul }
     }
-  } else if (I.v index >= 15100 && I.v index < 15122) {
+  } else if (I.v index >= 15100 && I.v index < 15124) {
     match L.nth negatives (I.v index - 15100) {
       Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
       None -> { 4294967295ul }

@@ -745,6 +745,18 @@ class DirectCheckerTests(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
                          result.stderr)
 
+    def test_integer_absolute_value_rewrites_are_fully_checked(self):
+        for source, target in (
+                ("(abs x)", "(ite (>= x 0) x (- x))"),
+                ("(abs (- 7))", "7"),
+                ("(abs 0)", "0")):
+            with self.subTest(source=source):
+                result = self.run_checker(
+                    f"(declare-const x Int)(assert (not (= {source} {target})))",
+                    "--diagnostics")
+                self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
+                                 result.stderr)
+
     def test_integer_rounding_reports_unsupported_ring_steps(self):
         # SMT-LIB 2025 QF_LIA ring benchmarks (Alberto Griggio), verbatim. Their carry lemmas hold over
         # the integers but not over the rationals, and z3 labels them `arith unsupported`: each lemma

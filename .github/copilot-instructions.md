@@ -182,6 +182,19 @@ canonical residues, topological/depth guards and unsupported fallback intact.
 Enumerating every valuation is the certificate; do not replace it with samples
 or a fresh satisfiability check, or count this producer evidence as Pulse ACCEPT.
 
+PB-only producer work uses `build_arena_pilot.py --pb-only` with its independent
+two-source closure and private warm cache. Retain the shared ABI and every other
+producer hash. The current kernel exhaustively enumerates three Boolean atoms,
+32 shared nodes, depth 12, eight weighted terms and scaled magnitudes up to 128;
+these are partial signatures, not native proof-DAG ACCEPTs. Separate structural
+machine/signed-sum correspondence from Boolean-cube introduction and use a
+zero-fuel final wrapper: automatic expansion previously made the final universal
+goal overflow, while the split implementation verifies in about 19 seconds.
+Custard C rejects runtime partial applications; use fully applied valuation
+calls, keeping higher-order Boolean-cube helpers ghost-only. Run
+`arena_certified_pb`, `arena_theory_plugins` and `arena_certified_expansion`,
+plus selected report fixtures, not a full Pulse campaign for producer-only work.
+
 Start with up to four F* workers, bounded by available cores and memory; increase
 only after observing per-worker memory and useful independent ready modules.
 Use `--jobs 1` for startup-saving interface-safe batches on constrained hosts.
