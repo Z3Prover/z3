@@ -812,6 +812,68 @@ let lemma_length_cases () : Lemma True =
   assert_norm (L.for_all (fun index -> let a, b = length_pair index in
     not (Z3.Arith.RewriteDispatch.leaf a b)) [22; 23; 24; 25; 26; 27; 28; 29; 30; 31])
 
+let rec power_operand (depth:nat) (x:expr) : Tot expr (decreases depth) =
+  if depth = 0 then x
+  else App { decl_name = "f"; domain = [A.int_s]; range = A.int_s;
+             interp = None; int_params = [] } [power_operand (depth - 1) x]
+
+[@@"opaque_to_smt"]
+let power_pair (variant:nat) : expr & expr =
+  let n = num A.int_s in
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let f = Z3.Ast.Operators.int_power_decl in
+  let pow a b = App f [a; b] in
+  if variant = 0 then pow (n 1) y, n 1
+  else if variant = 1 then n 1, pow x (n 0)
+  else if variant = 2 then pow x (n 1), x
+  else if variant = 3 then pow (n 2) (n 5), n 32
+  else if variant = 4 then pow (n 2) (n 64), n 18446744073709551616
+  else if variant = 5 then pow (n 2) (n (-3)), n 0
+  else if variant = 6 then pow (n (-1)) (n (-3)), n (-1)
+  else if variant = 7 then pow (n 0) (n 0), n 1
+  else if variant = 8 then pow (n (-1)) (n (-4)), n 1
+  else if variant = 9 then pow (n 0) (n (-1)), n 0
+  else if variant = 10 then pow (n 2) (n 5), n 31
+  else if variant = 11 then pow x (n 1), y
+  else if variant = 12 then pow x (n (-1)), n 0
+  else if variant = 13 then
+    app A.real_s "^" op_power [num A.real_s 1; atom A.real_s "r"], num A.real_s 1
+  else if variant = 14 then App { f with interp = None } [n 1; y], n 1
+  else if variant = 15 then App { f with decl_name = "power" } [n 1; y], n 1
+  else if variant = 16 then App { f with int_params = [0] } [n 1; y], n 1
+  else if variant = 17 then App { f with interp = Some op_mul } [n 1; y], n 1
+  else if variant = 18 then App { f with domain = [A.int_s] } [n 1], n 1
+  else if variant = 19 then pow (n 2) (n 65), n 36893488147419103232
+  else if variant = 20 then pow (power_operand 260 x) (n 0), n 1
+  else
+    let s = BaseSort "Int" in
+    let fake = { f with domain = [s; s]; range = s } in
+    App fake [num s 1; atom s "e"], num s 1
+
+let lemma_power_cases () : Lemma True =
+  assert_norm (let a, b = power_pair 0 in Z3.Arith.RewriteDispatch.leaf a b);
+  assert_norm (let a, b = power_pair 1 in Z3.Arith.RewriteDispatch.leaf a b);
+  assert_norm (let a, b = power_pair 2 in Z3.Arith.RewriteDispatch.leaf a b);
+  assert_norm (let a, b = power_pair 3 in Z3.Arith.RewriteDispatch.leaf a b);
+  assert_norm (let a, b = power_pair 4 in Z3.Arith.RewriteDispatch.leaf a b);
+  assert_norm (let a, b = power_pair 5 in Z3.Arith.RewriteDispatch.leaf a b);
+  assert_norm (let a, b = power_pair 6 in Z3.Arith.RewriteDispatch.leaf a b);
+  assert_norm (let a, b = power_pair 7 in Z3.Arith.RewriteDispatch.leaf a b);
+  assert_norm (let a, b = power_pair 8 in Z3.Arith.RewriteDispatch.leaf a b);
+  assert_norm (let a, b = power_pair 9 in Z3.Arith.RewriteDispatch.leaf a b);
+  assert_norm (let a, b = power_pair 10 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 11 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 12 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 13 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 14 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 15 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 16 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 17 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 18 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 19 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 20 in not (Z3.Arith.RewriteDispatch.leaf a b));
+  assert_norm (let a, b = power_pair 21 in not (Z3.Arith.RewriteDispatch.leaf a b))
+
 let modulo_range_pair (variant:nat) : expr & expr =
   let n = num A.int_s in
   let x = atom A.int_s "x" in

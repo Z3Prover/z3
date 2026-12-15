@@ -93,6 +93,20 @@ let standard_sequence_length (u:TR.uninterpreted) (uf:TR.symbols u sch)
   TR.lemma_standard_root u sch uf;
   root_sequence_length u (TR.standard u sch uf) element xs
 
+let root_integer_negative_power (u:TR.uninterpreted) (i:model u)
+  : Lemma (int_v (i.application Z3.Ast.Operators.int_power_decl
+             [TR.make #u #sigma int_s 2; TR.make #u #sigma int_s (-1)]) == 0) =
+  assert_norm (TR.classify sigma Z3.Ast.Operators.int_power_decl == TR.IntPower);
+  TR.law_int_power i Z3.Ast.Operators.int_power_decl
+    (TR.make #u #sigma int_s 2) (TR.make #u #sigma int_s (-1));
+  Z3.Arith.Integer.Power.negative 2 (-1)
+
+let standard_integer_negative_power (u:TR.uninterpreted) (uf:TR.symbols u sch)
+  : Lemma (int_v ((TR.standard u sch uf).application Z3.Ast.Operators.int_power_decl
+             [TR.make #u #sigma int_s 2; TR.make #u #sigma int_s (-1)]) == 0) =
+  TR.lemma_standard_root u sch uf;
+  root_integer_negative_power u (TR.standard u sch uf)
+
 (* --- Production terms ---------------------------------------------------- *)
 
 let inum (n:int) : expr = App (TR.int_numeral n) []
