@@ -1,0 +1,20 @@
+; Native arena rewriter example: fp_normal_ite
+(set-logic ALL)
+(declare-fun x () Int)
+(declare-fun y () Int)
+(declare-fun r () Real)
+(declare-fun b () (_ BitVec 8))
+(declare-fun c () (_ BitVec 8))
+(declare-fun s () (_ BitVec 3))
+(declare-fun t () (_ BitVec 3))
+(declare-fun fp_x () (_ FloatingPoint 8 24))
+(declare-fun fp_y () (_ FloatingPoint 8 24))
+(declare-fun fp_condition () Bool)
+(declare-fun fp_rounding () RoundingMode)
+; Negation of the proof's equality; expected result: unsat.
+(assert (not (= (= (fp.isNormal (ite fp_condition
+                        (fp #b0 #x7f #b00000000000000000000000)
+                        (_ +oo 8 24)))
+      fp_condition)
+   true)))
+(check-sat)

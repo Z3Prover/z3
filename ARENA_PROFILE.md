@@ -26,6 +26,76 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## FP rewrite and proof-object test expansion: 2026-12-15
+
+Source base: `64d97dc2c634eabb808c0ad37435ed2ff4adef9a`, plus the test,
+snapshot, native proof-corpus and report changes in this commit. No production
+reducer, F* source, generated producer or extraction input changed. Reused the
+Windows ARM64 MSVC 14.52.37025 CMake/Ninja Release tree and existing
+`build\z3.exe`; requested only `test-z3`, with four build workers. Native
+selectors used two workers.
+
+| Successful selected phase | Seconds | Scope |
+|---|---:|---|
+| FP boundary/fallback incremental build | 14.757 | `cmake --build build --target test-z3 --parallel 4` |
+| FP/native proof selection | 0.411 | `.\build\test-z3.exe /j:2 arena_fpa_rewriter arena_proofs` |
+| Final proof-export scope rebuild | 21.640 | Same target; only the proof test source changed |
+| Final proof-object generation/check | 0.334 | `.\build\test-z3.exe arena_proofs`: 48 proofs |
+| New public snapshots | 1.061 | `python arena_rewriter_unit_tests\run.py --z3 build\z3.exe --case 'fp_edge_*' --update`: 16 cases |
+| Full FP snapshot selection | 2.317 | Same runner, `--case 'fp*'`: 42 cases |
+| Saved FP SMT2 replay | 1.854 | 28 manifest FP rows, both input/equivalence: 56 checks |
+
+```mermaid
+pie showData
+    title Selected FP test phases - overlapping work is not elapsed time
+    "FP test rebuild" : 14.757
+    "FP/native selection" : 0.411
+    "Proof export rebuild" : 21.640
+    "Proof objects" : 0.334
+    "New snapshots" : 1.061
+    "FP replay" : 2.317
+    "Saved SMT2 replay" : 1.854
+```
+
+Receipts: `build\fpa-tests-final-{build,native}.log.timing.json`,
+`build\fpa-tests-export-{build,native}.log.timing.json`,
+`build\fpa-tests-{snapshots,public}.log.timing.json` and
+`build\fpa-tests-proof-replay-final.log.timing.json` (brace notation denotes
+the individual files). The snapshot phases overlapped the initial build,
+not either final rebuild; do not sum the table as end-to-end time.
+
+Earlier measured work is excluded from that selected-phase visualization:
+the initial successful build took 43.594 s, including CMake reconfiguration
+and version-dependent objects; a diagnostic rebuild took 14.508 s. The first
+0.456 s selection and 0.254 s diagnostic run failed because the new fallback
+test incorrectly required zero driver steps on its first traversal. The term
+was unchanged; the counter includes visits. The corrected test checks the
+actual fallback result and reflexivity proof rather than that proxy.
+
+An intermediate export checked 50 proof objects. Its 2.163 s saved-file
+replay found four parser errors in the two internal-only BV/RM and wrapper
+examples. These operators remain covered by in-process native proof checks;
+they were removed only from standalone SMT2 export. The final 48-proof
+generation and 56-file replay passed. Returned native proof ASTs are checked
+before printing; saved SMT2 replay independently refutes their negated
+equalities, not the serialized proof ASTs themselves.
+
+The generator refreshed the existing twenty proof objects/manifest counters
+alongside the 28 new FP objects. Dated F*/OCaml/native replay receipts were not
+rewritten or claimed fresh; their recorded hashes/revisions remain the
+authority, and the polynomial equality's serialized normal form changed.
+No full proof/matrix campaign or F* verification/extraction was needed or
+claimed. Ten of 42 public tactic pairs differ textually; four new differences
+are equality orientation, arithmetic equality normalization or FP-add ordering.
+
+The observed cost is incremental C++ compilation/linking and initial CMake
+reconfiguration, not native proof checking or public replay. Reusing the
+existing shell avoided an unnecessary executable relink; no solver speedup
+is claimed. New native expected-value tests cover seven FP-to-BV inputs in
+all five rounding modes, precision ties, tiny-format overflow/underflow,
+negative/zero FMA factors and eleven explicit unsupported controls. Editing,
+publication and untimed review are excluded from these measurements.
+
 ## Native floating-point parity port: 2026-12-15
 
 Source base: `4af44d6d086f47b06516fbeefc8083d3fc36bfc0`, plus the native
