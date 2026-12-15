@@ -171,6 +171,12 @@ route. If routing changes, compile an authenticated old-classifier baseline
 with the corrected route too; never count a dispatcher repair as producer gains.
 Keep all original calibration receipts and historical replay source bindings.
 
+Two-coordinate `as-array` reads require the attested node's
+`function_domain2`, not just the array's second index sort. Rule 14 authenticates
+function arity against dimensions, both function-domain identities, both select
+indices and the result sort before emitting `f(i,j)`. Regenerate the C/header
+together after ABI changes; keep unary reads and three-coordinate refusal.
+
 Independent structural-regex acceptance uses `--acceptance-family regex-structural`,
 `ArenaRegexStructuralTests`, and controls 33000-33039, retaining the complete
 regex-algebra/closure/membership controls and their explicit fixture roots.

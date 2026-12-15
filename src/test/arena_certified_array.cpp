@@ -314,6 +314,30 @@ void tst_arena_certified_array() {
             opaque_disabled.set_bool("expand_select_store", false);
             check(opaque_read, nullptr, &opaque_disabled);
             if (domain == arith.mk_int()) {
+                for (sort* first_sort : {m.mk_bool_sort(), arith.mk_int(), opaque.get()})
+                    for (sort* second_sort : {m.mk_bool_sort(), arith.mk_int(), opaque.get()})
+                        for (sort* result_sort : {m.mk_bool_sort(), opaque.get()}) {
+                            sort* domains[] = {first_sort, second_sort};
+                            func_decl_ref function(m.mk_func_decl(symbol("binary_array_function"), 2, domains, result_sort), m);
+                            expr_ref function_array(arrays.mk_as_array(function), m);
+                            expr_ref first(m.mk_const("binary_array_first", first_sort), m);
+                            expr_ref second(m.mk_const("binary_array_second", second_sort), m);
+                            expr* indices[] = {first, second};
+                            expr_ref applied(m.mk_app(function.get(), 2, indices), m);
+                            check(arrays.mk_select(function_array, first, second), applied);
+                            expr_ref other_array(m.mk_const("binary_array_opaque", function_array->get_sort()), m);
+                            check(arrays.mk_select(other_array, first, second), nullptr);
+                        }
+                for (sort* result_sort : {m.mk_bool_sort(), opaque.get()}) {
+                    sort* domains[] = {arith.mk_int(), opaque, m.mk_bool_sort()};
+                    func_decl_ref function(m.mk_func_decl(symbol("triple_array_function"), 3, domains, result_sort), m);
+                    expr_ref function_array(arrays.mk_as_array(function), m);
+                    expr_ref first(arith.mk_numeral(rational(0), true), m);
+                    expr_ref third(m.mk_true(), m);
+                    expr* args[] = {function_array, first, x, third};
+                    expr_ref selected(arrays.mk_select(4, args), m);
+                    check(selected, nullptr);
+                }
                 auto store_equality = [&](sort* first_sort, sort* second_sort) {
                     sort_ref type(second_sort ? arrays.mk_array_sort(first_sort, second_sort, opaque) :
                                                 arrays.mk_array_sort(first_sort, opaque), m);

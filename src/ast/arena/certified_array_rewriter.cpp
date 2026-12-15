@@ -65,6 +65,7 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
                     n.function_id = f->get_id();
                     n.function_arity = f->get_arity();
                     if (f->get_arity()) n.function_domain = f->get_domain(0)->get_id();
+                    if (f->get_arity() > 1) n.function_domain2 = f->get_domain(1)->get_id();
                     n.function_range = f->get_range()->get_id();
                     if (f->get_family_id() == b.m.get_basic_family_id() &&
                         ((f->get_decl_kind() == OP_NOT && f->get_arity() == 1) ||
@@ -207,7 +208,7 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     }
     case 14: {
         auto* f = arrays.get_as_array_func_decl(b.a.get_decl(a));
-        result = b.mk_app(f, {i});
+        result = p.a.dims == 1 ? b.mk_app(f, {i}) : b.mk_app(f, {i, j});
         break;
     }
     case 15: {

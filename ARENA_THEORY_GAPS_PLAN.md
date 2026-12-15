@@ -9,6 +9,40 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Two-coordinate Array function-read producers
+
+Baseline **22905a570**, evidence `build/arena-producer-array-binary-function`.
+Eighteen actual frozen-binary certified declines become PASS on existing
+report row **565**: all nine ordered Bool/Int/opaque index pairs, with
+Bool and separately opaque result sorts. Three retained unary Bool/Int/opaque
+controls pass before and after on the same Array route.
+
+Add the second function-domain ID to the attested node ABI. Rule 14 now requires
+function arity equal to the one/two array dimensions, both function-domain/index
+links and the result link before building a one/two-argument application.
+Reuse the unchanged generic as-array semantic proof. Preserve malformed shape,
+unsupported kind and three-coordinate refusals; arbitrary arrays are not
+mistaken for function arrays.
+
+The complete three-source proof closure/genuine generation pass in
+**54.87s / 88.346s**. Both native suites pass: **298 direct/public checks,
+140 refusal controls**, both proof modes and rollback. All **28 generator
+regressions** pass. Retain the 27.829s initial build failure (test-only overload
+ambiguity); the corrected incremental build takes **14.446s** with four workers.
+
+All **108 legacy / 108 public / 18 retained unary** raw artifact files remain
+byte-identical. This is **zero new public normalizations, matrix marks or
+ACCEPTs**: retain **915 / 226 / 4**, all 1,145 measured case dictionaries,
+sixteen scoped receipts and 216 exact frames; append producer-only frame **217**.
+The genuine 142-identity receipt changes exactly four Array identities, retaining
+the exact original parent. All **414** production source/checked/tool identities
+authenticate in **32.949s**, with no production proof or checker rebuild.
+
+Push only `origin/arena1`, immediately dispatch the Bench publisher, verify exact
+source/CoZ3/Pages/live assets, then actually pull `origin arena`. Flip to
+**accept** only after publication and pull both complete; retain the handoff
+locally until the next milestone.
+
 ### Sequence equality and prefix cancellation acceptance
 
 Baseline **96d41c1bd**, evidence `build/arena-accept-sequence-equality`.

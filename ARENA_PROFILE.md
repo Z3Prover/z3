@@ -5,6 +5,57 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 two-coordinate Array function-read producers: 2026-12-15
+
+Baseline **22905a570**, evidence `build/arena-producer-array-binary-function`.
+Eighteen certified Array declines become PASS on existing row **565**:
+all nine Bool/Int/opaque index pairs with Bool/opaque result sorts.
+Public normalization already passed all eighteen. Preserve **915 / 226 / 4**,
+all 1,145 measured case dictionaries, sixteen scoped receipts and 216 exact
+historical frames; append producer-only frame **217**.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Old-binary eighteen-decline/three-positive baseline, 57 extractions | 18.502 |
+| Complete three-source Array proof closure, four workers | 54.870 |
+| Genuine Array C/header generation including that closure | 88.346 |
+| Initial partial native build, test-only overload failure | 27.829 |
+| Corrected incremental native build, four workers | 14.446 |
+| Two affected native suites, two workers | 0.458 |
+| Twenty-eight generator regressions including runner setup | 2.010 |
+| Final 57 extractions and exact old/new artifact comparisons | 20.347 |
+| Unchanged 414-source/checked/tool production authentication | 32.949 |
+| Evidence-bound 217-frame progress render | 46.316 |
+
+```mermaid
+pie title Two-coordinate Array function-read generation phase only
+    "Complete three-source proof closure" : 54.870
+    "Discovery, extraction and generation remainder" : 33.476
+```
+
+These are phase walls, not an end-to-end sum or a cold-build claim. Native tests,
+generator regressions, final extractions and production authentication overlap;
+their worker budgets stay below the aggregate eight-worker ceiling. The failed
+27.829s build still completed seven objects; retain it separately from the
+14.446s retry rather than calling the latter the total compilation cost.
+The retry fixes only `func_decl_ref.get()` overload resolution in the fixture,
+so no already successful F* verification/regeneration is repeated.
+
+The unchanged generic as-array theorem handles the expanded applicability.
+Authenticate the added second function-domain ABI field, exact arity, both
+domain/index links and result sort before building the binary application.
+Keep normalization lemmas/limits unchanged and test three-coordinate refusal.
+Both native suites pass 298 direct/public checks and 140 fallbacks, including
+proof checking and rollback in both proof modes; all 28 generator tests pass.
+
+All 108 legacy, 108 public and eighteen retained unary raw artifact files
+remain byte-identical. No public normalization gain, matrix mark or ACCEPT
+is claimed. Genuine regeneration changes only four of 142 Array producer
+identities (interface, tests, C and header), retaining the exact original
+parent. All 414 production proof/source/checked/tool identities authenticate
+without reverification. Its retained 50.786s prior proof stamp is not new work.
+No native arithmetic/BV/sequence/regex rewrite engine or unrelated suite changes.
+
 ## Arena1 sequence equality and prefix cancellation acceptance: 2026-12-15
 
 Baseline **96d41c1bd**, evidence `build/arena-accept-sequence-equality`.

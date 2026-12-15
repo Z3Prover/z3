@@ -11,7 +11,7 @@ type node = {
   domain2: U.t; domain2_kind: U.t;
   arity: U.t; parameters: U.t; arg0: U.t; arg1: U.t; arg2: U.t; last: U.t;
   number: I.t; number_valid: bool;
-  function_id: U.t; function_arity: U.t; function_domain: U.t; function_range: U.t;
+  function_id: U.t; function_arity: U.t; function_domain: U.t; function_domain2: U.t; function_range: U.t;
   function_op: U.t;
 }
 type request = {
@@ -124,9 +124,11 @@ let applicable (p:request) (rule:U.t) =
     p.a.arg0 = p.base.id && same_domain p.a p.base &&
     p.a.function_arity = 1ul && p.a.function_domain = p.base.range &&
     p.a.function_range = p.a.range
-  else if rule = 14ul then scalar_select p && single_indexed p.a && p.a.op = 12ul && p.a.arity = 0ul &&
-    p.a.parameters = 1ul && p.a.function_arity = 1ul &&
-    p.a.function_domain = p.a.domain && p.a.function_range = p.a.range
+  else if rule = 14ul then scalar_select p && p.a.op = 12ul && p.a.arity = 0ul &&
+    p.a.parameters = 1ul && p.a.function_arity = p.a.dims &&
+    p.a.function_domain = p.a.domain &&
+    (p.a.dims = 1ul || p.a.function_domain2 = p.a.domain2) &&
+    p.a.function_range = p.a.range
   else if rule = 15ul then scalar_store p && stored p && distinct_point p.source p.i p.j p.si p.sj &&
     p.sort_store && p.index_before
   else if rule = 16ul then scalar_store p && stored p && deep_store p && same_point p.source p.i p.j p.deep1 p.dj

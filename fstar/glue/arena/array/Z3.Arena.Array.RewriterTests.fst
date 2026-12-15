@@ -12,7 +12,7 @@ let leaf : node = {
   domain2 = 0ul; domain2_kind = 3ul;
   arity = 0ul; parameters = 0ul; arg0 = 0ul; arg1 = 0ul; arg2 = 0ul; last = 0ul;
   number = I.zero; number_valid = false;
-  function_id = 0ul; function_arity = 0ul; function_domain = 0ul; function_range = 0ul;
+  function_id = 0ul; function_arity = 0ul; function_domain = 0ul; function_domain2 = 0ul; function_range = 0ul;
   function_op = 0ul;
 }
 let index_node = { leaf with id = 10ul; sort = 100ul; kind = 1ul; dims = 0ul }
@@ -477,3 +477,50 @@ let lemma_paired_bad_operator () : Lemma True =
   assert_norm (classify paired_bad_operator = 0ul)
 let lemma_paired_three_indices () : Lemma True =
   assert_norm (classify paired_three_indices = 0ul)
+
+let index_sort (kind:U.t) =
+  if kind = 0ul then 100ul else if kind = 1ul then 101ul else 400ul
+let binary_function (first_kind second_kind result_kind:U.t) : request =
+  let first = index_sort first_kind in
+  let second = index_sort second_kind in
+  let result = if result_kind = 0ul then 500ul else 300ul in
+  { read2 with
+    source = { read2.source with sort = result; kind = result_kind };
+    a = { read2.a with op = 12ul; arity = 0ul; parameters = 1ul;
+      domain = first; domain_kind = first_kind;
+      domain2 = second; domain2_kind = second_kind;
+      range = result; range_kind = result_kind;
+      function_arity = 2ul; function_domain = first; function_domain2 = second;
+      function_range = result };
+    i = { read2.i with sort = first; kind = first_kind };
+    j = { read2.j with sort = second; kind = second_kind };
+  }
+let binary_signatures (first:U.t) =
+  [binary_function first 0ul 0ul; binary_function first 0ul 3ul;
+   binary_function first 1ul 0ul; binary_function first 1ul 3ul;
+   binary_function first 3ul 0ul; binary_function first 3ul 3ul]
+let lemma_binary_boolean_domain () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 14ul) (binary_signatures 0ul))
+let lemma_binary_integer_domain () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 14ul) (binary_signatures 1ul))
+let lemma_binary_opaque_domain () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 14ul) (binary_signatures 3ul))
+let binary_read = binary_function 1ul 3ul 3ul
+let lemma_binary_function_domains () : Lemma True =
+  assert_norm (classify { binary_read with a = { binary_read.a with function_domain = 999ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with function_range = 999ul } } = 0ul)
+let lemma_binary_function_shape () : Lemma True =
+  assert_norm (classify { binary_read with a = { binary_read.a with function_arity = 1ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with function_arity = 3ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with parameters = 0ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with arity = 1ul } } = 0ul)
+let lemma_binary_select_links () : Lemma True =
+  assert_norm (classify { binary_read with i = { binary_read.i with sort = 999ul } } = 0ul);
+  assert_norm (classify { binary_read with j = { binary_read.j with sort = 999ul } } = 0ul);
+  assert_norm (classify { binary_read with source = { binary_read.source with arg2 = 99ul } } = 0ul);
+  assert_norm (classify { binary_read with source = { binary_read.source with arity = 2ul } } = 0ul)
+let lemma_binary_dimension_guards () : Lemma True =
+  assert_norm (classify { binary_read with a = { binary_read.a with dims = 3ul; function_arity = 3ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with domain2_kind = 2ul } } = 0ul);
+  assert_norm (classify { function_read with a = { function_read.a with function_domain2 = 999ul } } = 14ul)

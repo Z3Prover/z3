@@ -52,6 +52,34 @@ No independent OCaml bridge gate is claimed.
 
 See `ARENA_PROFILE.md` for current measured timings and analysis.
 
+## Arena1 two-coordinate Array function-read producers: 2026-12-15
+
+Eighteen actual old-binary certified declines become PASS on existing report
+row **565**: all nine ordered Bool/Int/opaque index pairs, with Bool and
+separately opaque result sorts. Three retained unary Bool/Int/opaque function
+reads pass before and after on the same authenticated Array route.
+
+Add the second function-domain ID to the attested node ABI. Rule 14 checks
+exact one/two-dimensional function arity, both domain/index identities and
+the result sort before producing `f(i)` or `f(i,j)`. The existing generic
+as-array semantic theorem remains unchanged. Malformed declarations/links,
+unsupported index kinds and three-coordinate signatures still decline;
+opaque arrays are not confused with function arrays.
+
+Complete three-source proof verification/genuine C/header regeneration,
+both affected native suites and all 28 generator regressions pass. Native
+tests cover 298 direct/public applications and 140 refusal controls, both
+proof modes and rollback. Exactly four of 142 producer identities change:
+the Array interface, tests, generated C and header; retain the original parent.
+
+All **108 legacy, 108 public and eighteen retained unary** raw artifacts
+remain byte-identical. This is **zero new public normalizations, matrix
+marks or ACCEPTs**: counts remain **915 / 226 / 4**. Preserve all 1,145
+case dictionaries, sixteen historical scoped receipts and 216 exact frames;
+append producer-only frame **217**. All 414 production source/checked/tool
+identities authenticate without reverification. Baseline `22905a570`;
+evidence `build/arena-producer-array-binary-function`.
+
 ## Arena1 indexed Array store-equality producers: 2026-12-15
 
 Ten genuine certified Array declines become PASS on existing row **575**:
@@ -3336,6 +3364,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | regex-interval-word-languages | 254 | 0 | 0 | 5 | 903 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-indexed-store-equality-producers | 254 | 0 | 0 | 5 | 903 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-equality-cancellation | 254 | 0 | 0 | 5 | 915 | 12 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-binary-function-read-producers | 254 | 0 | 0 | 5 | 915 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3559,8 +3588,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | regex-interval-word-languages | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-indexed-store-equality-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-equality-cancellation | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-binary-function-read-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Twelve unchanged actual native DAGs move compiled PARTIAL1 to ACCEPT0: common sequence prefix/suffix cancellation, unit equality obligations, literal-edge trimming, unequal-unit contradictions and common-prefix/mismatching-prefix predicates. The semantic normalizer is proved from primitive concat/unit/string/equality/prefix/conjunction meanings and literal distinctness, never assumed rewrite equations. All 97 scoped compiled controls (48 new semantic, three root/DAG guards, two retained plumbing and 44 retained algebra controls), five explicit fixture roots and the complete 414-source production closure pass. Small independent lemmas keep fuel3/ifuel1/rlimit50 unchanged. All 72 raw native artifacts, the native binary and genuine 142-identity producer receipt remain exact. Preserve 1133 unselected dictionaries, fifteen receipts and 215 frames. No native arithmetic/BV/sequence/regex rewrite engine changes.
+**Latest round:** Eighteen actual frozen-binary certified Array declines become PASS on report row 565: all nine Bool/Int/opaque index pairs with Bool/opaque result sorts. Three retained unary Bool/Int/opaque function-read controls pass on the same route before and after. Add function_domain2 to the genuinely regenerated node ABI and require exact function arity, both function-domain/index links and the result sort before producing f(i,j). Reuse the unchanged generic as-array semantic theorem; malformed links/kinds, opaque nonfunction arrays and three-coordinate signatures decline. Two native suites pass 298 direct/public checks and 140 refusal controls in both proof modes with proof checking and rollback. Complete three-source Array proof/genuine regeneration and 28 generator regressions pass. All108 legacy/108 public/18 retained unary raw artifacts remain byte-identical; zero public normalization gains, matrix marks or ACCEPTs. The genuine142-identity receipt changes four Array identities while its original parent remains exact. All414 production source/checked/tool identities authenticate without reverification. Preserve all1145 case dictionaries, sixteen historical scoped receipts and216 exact frames. Native SHA256 1b141c684199382666b0f421b5fd7adc5af5b95c32dc0289686b9bcec7a233e5.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
