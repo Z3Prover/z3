@@ -1,0 +1,6 @@
+(declare-const x Int)
+(assert (fp.isInfinite ((_ to_fp 3 3) RTP (to_real x))))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

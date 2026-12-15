@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (not (<= x 14))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (>= x 15)
+  :precision precise :depth 1)
+)

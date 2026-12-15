@@ -1,0 +1,7 @@
+(declare-const c Bool)
+(declare-const p Bool)
+(assert (= (fp.isNaN (ite c (_ NaN 8 24) (_ +zero 8 24))) p))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

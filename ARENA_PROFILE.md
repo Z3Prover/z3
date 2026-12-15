@@ -26,6 +26,62 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Native floating-point parity port: 2026-12-15
+
+Source base: `4af44d6d086f47b06516fbeefc8083d3fc36bfc0`, plus the native
+FP implementation/tests, 19 paired public fixtures and reports in the commit
+containing this receipt. Reused the Windows ARM64 MSVC 14.52.37025 CMake/Ninja
+Release tree, with four build workers and two native test workers.
+
+| Selected successful warm phase | Seconds | Scope |
+|---|---:|---|
+| Final incremental build | 17.43 | `shell test-z3` |
+| Native FP and integration suites | 11.09 | `arena_fpa_rewriter arena_theory_plugins arena_rewriter` |
+| New snapshot generation | 1.85 | Only the 19 new `fp_port_*` cases |
+| Public FP replay | 1.96 | All 26 `fp*` snapshots, zero failures |
+
+```mermaid
+pie showData
+    title Final warm FP validation phases - not total development time
+    "Build" : 17.430
+    "Native suites" : 11.095
+    "New snapshots" : 1.853
+    "FP replay" : 1.962
+```
+
+Receipts: `build\fpa-port-final-build.log.timing.json`,
+`build\fpa-port-final-native.log.timing.json`,
+`build\fpa-port-new-fixtures.log.timing.json`, and
+`build\fpa-port-public.log.timing.json`. These final phases were sequential.
+The earlier cleanup publisher/Pages checks ran independently during FP
+development and are not included or added to these local wall times.
+
+Earlier attempts are excluded: a 30.88 s build failed on test overload
+ambiguities, followed by a 15.00 s successful build and an 8.04 s failed run
+caused by an invalid oversized test format. A later fixture-correction build
+took 15.97 s; its 0.23 s failed run exposed a one-step NaN-encoding shape
+expectation (the native result was already a BV numeral). Two diagnostic
+builds/runs and the subsequent PB-ordering failure were untimed. The
+initial public probe also exposed two unsupported legacy local-option spellings;
+those fixtures now use the registered global option. Editing and publication
+are excluded; this is not total development time or a cold-build measurement.
+
+The implementation ports active legacy FP branches without whole-term
+import/export. The new isolated selector checks semantic/proof/rollback
+behavior and 2,160 concrete integer-classification boundary instances across
+four formats and all five rounding modes. Six of the 26 public pairs differ
+textually, including four new pairs with equivalent surrounding normal forms;
+zero snapshot failures does not mean identical legacy/arena text.
+
+The broad integration selector remains the longest observed runtime phase
+(10.8 s runner time); the FP/public checks are small. A private FP selector
+avoids unrelated allocation-order-sensitive PB fixtures and permits focused
+future rounds. No per-function solver speedup is claimed. No F* source,
+producer artifact, extraction input or proof contract changed, so no F*
+verification/extraction campaign was run or bypassed. Historical certification
+counts and timings remain unchanged; this native port is not a measured
+whole-matrix certification gain.
+
 ## Structured arena parameters and API cleanup: 2026-12-15
 
 Source base: `a8fb0afc638a835fda5fb855df081a146a4ee378`, plus the native

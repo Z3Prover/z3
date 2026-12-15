@@ -347,3 +347,39 @@ use a single flat dispatch with a shared map constructor. Arena cancellation
 checks use `ast_manager::inc()` without changing resource accounting.
 Focused regressions, shared/certified selections and all 98 public snapshots
 passed; exact selectors, timings and retry scope are in `ARENA_PROFILE.md`.
+
+### Floating-point reducer follow-up
+
+On base `4af44d6d0`, the missing active legacy FP branches were ported into
+`arena\fpa_rewriter.cpp`: literal bit-pattern/real/FP/signed-BV/unsigned-BV
+conversions, scaled real conversions in both argument orders, rounded signed/
+unsigned BV conversion including internal aliases, optional hardware NaN
+encoding, BV-to-rounding-mode decoding, wrapper reconstruction, symbolic
+comparison direction/infinity rules, classification of real/integer conversions
+and literal ITE branches, zero-multiplicand FMA lowering, and addition ordering.
+No whole-term AST import/export is used by these reductions.
+
+NaNs, distinct signed zeros, unknown rounding modes, out-of-range conversions,
+opposite-zero min/max fallback and large-exponent guards are retained.
+Unspecified conversions remain symbolic unless `hi_fp_unspecified` is enabled.
+Wrapper reconstruction requires correctly positioned, adjacent extracts of the
+same full-width source; matching widths alone are insufficient. Addition uses
+the arena's structural ordering rather than legacy expression-allocation IDs.
+
+The dedicated `arena_fpa_rewriter` selector covers direct native reductions,
+zero import/export/materialization counters, proof-on/off extraction and
+rollback. It also checks 2,160 concrete integer/classification boundary
+instances against `mpf_manager` across four formats and all five rounding modes.
+Keeping the new cases in their own manager avoids perturbing allocation-order-
+sensitive fixtures in unrelated theory tests. `arena_theory_plugins` and
+`arena_rewriter` also passed.
+
+Nineteen `fp_port_*` SMT2/output pairs were added; the pre-port probe demonstrated
+16 default-pair gaps. All 26 FP snapshots now replay successfully. Four new
+pairs retain equivalent differences: BV equality orientation, integer strict
+inequality normalization, and assertion ordering. These are not missing FP
+reductions; two older FP pairs already differed textually. Snapshot agreement
+and native proof checks are not new certified-producer or Pulse acceptance.
+The dated matrix cells remain historical; the native applicability follow-up
+is also recorded in `ArenaCertified.md`. Timings and retries are recorded in
+`ARENA_PROFILE.md`.

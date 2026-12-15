@@ -3941,10 +3941,30 @@ are not additional implemented schemas.
 
 ### Floating point and rounding modes
 
-Sources: `src\ast\rewriter\fpa_rewriter.cpp:110-1060` and
-`src\ast\arena\fpa_rewriter.cpp:7-125`. Literal evaluation includes IEEE
+Sources: `src\ast\rewriter\fpa_rewriter.cpp` and
+`src\ast\arena\fpa_rewriter.cpp`. Literal evaluation includes IEEE
 special values and concrete rounding modes where required, subject to the
 implementation's representable-format guards. SMT `=` is not IEEE `fp.eq`.
+
+**Native applicability follow-up (2026-12-15, base `4af44d6d0`).**
+Arena now implements the previously missing active legacy branches for literal
+FP/BV/real conversions (including scaled and unsigned forms), rounded FP-to-BV
+conversion and internal aliases, optional hardware NaN encoding, BV/RM decoding,
+wrapper reconstruction, addition ordering, symbolic comparison direction and
+infinity rules, conversion/ITE classification, and zero-multiplicand FMA.
+The native adapter retains unspecified-conversion fallback, signed-zero/NaN
+semantics, concrete-rounding guards, representable significands and the legacy
+large-exponent overflow guard. Wrapper reconstruction additionally checks exact
+extract positions; arbitrary equal-width slices are not reconstructed.
+
+Evidence: `arena_fpa_rewriter`, `arena_theory_plugins`, `arena_rewriter`,
+and 26 paired public FP fixtures, including 19 new `fp_port_*` cases. The native
+suite independently checks 2,160 integer/classification boundary instances
+against `mpf_manager` in proof-on/off runs. Four new public pairs differ only
+in surrounding Boolean/arithmetic normal forms or equality orientation.
+This is native applicability evidence, **not** regenerated producer, Pulse or
+external replay evidence. Matrix row identities and all dated cells below are
+retained unchanged; no full-matrix improvement count is claimed.
 
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
