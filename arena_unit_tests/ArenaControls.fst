@@ -69,7 +69,7 @@ fn run (index:I.t)
 {
   if (ArenaValueTests.selected (I.v index)) {
     ArenaValueTests.run index
-  } else if (I.v index >= 24000 && I.v index < 24213) {
+  } else if (I.v index >= 24000 && I.v index < 24383) {
     ArenaFloatingPointTests.run index
   } else if ((I.v index >= 19000 && I.v index < 19212) ||
              (I.v index >= 23000 && I.v index < 23019) ||

@@ -1129,6 +1129,11 @@ FLOATING_POINT_CONTROLS = {
     24096: ("floating_point_arithmetic_wrong_advertised_root", 4294967295),
     24097: ("floating_point_arithmetic_disconnected_transitivity", 4294967295),
     24098: ("floating_point_arithmetic_shared_pending_occurrences", 2),
+    **{24300 + i: (f"floating_point_conversion_accept_{i}", 0) for i in range(30)},
+    **{24350 + i: (f"floating_point_conversion_reject_{i}", 1) for i in range(16)},
+    24380: ("floating_point_conversion_wrong_advertised_root", 4294967295),
+    24381: ("floating_point_conversion_disconnected_transitivity", 4294967295),
+    24382: ("floating_point_conversion_shared_pending_occurrences", 2),
 }
 add_controls(FLOATING_POINT_CONTROLS)
 ARITHMETIC_POWER_CONTROLS = {
@@ -1485,6 +1490,7 @@ def prepare(args):
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.ConversionDispatch.fst",
             "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",

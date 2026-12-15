@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena1-retained-union-fp-producer-122d075fc: 794 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Producer 2026-12-15T10:59:14.908702+00:00; F* replay 2026-12-15T10:36:47.621154+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">floating-point-exact-conversions: 804 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped floating-point replay 2026-12-15T11:44:52.701997+00:00; other rows retained from 2026-12-15T10:36:47.621154+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 257 (+2/-0) full, 130 (+0/-0) partial | Checker ACCEPT: 794 (+20/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 257 (+0/-0) full, 130 (+0/-0) partial | Checker ACCEPT: 804 (+10/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -20,7 +20,7 @@
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
 <text x="22" y="426" font-size="12" fill="#94a3b8">F* 180/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
-<text x="387" y="426" font-size="12" fill="#94a3b8">F* 22/44 matching rules checked</text>
+<text x="387" y="426" font-size="12" fill="#94a3b8">F* 32/44 matching rules checked</text>
 <text x="752" y="407" font-size="15">Finite sets (not array-backed sets)</text>
 <text x="752" y="426" font-size="12" fill="#94a3b8">F* 34/34 matching rules checked</text>
 <text x="1117" y="407" font-size="15">Finite fields</text>
@@ -7807,13 +7807,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <rect x="555.8" y="537.31" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1020"><title>Row 1020: Literal `fp.min` / `fp.max` except opposite signed zeros
-F*: PARTIAL; producer: none; pending: 3
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M537.3 507.89l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="542.3" cy="512.89" r="1" fill="#fb923c"/>
 <path d="M537.3 503.39a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M537.3 503.39a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="537.3" cy="507.89" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="537.3" cy="507.89" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1021"><title>Row 1021: `fp.min/max(NaN,x) = x` and symmetric cases
 F*: ACCEPT; producer: partial; pending: 0
@@ -7900,67 +7898,53 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="518.21" cy="527.71" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1031"><title>Row 1031: isNaN/isInf/isNormal through an ITE of FP literals
-F*: PARTIAL; producer: none; pending: 2
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M583.75 502.84l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="588.75" cy="507.84" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: none; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M583.75 498.34a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M583.75 498.34a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="583.75" cy="502.84" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="583.75" cy="502.84" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1032"><title>Row 1032: BV bit-pattern reinterpretation as a float, literal argument
-F*: PARTIAL; producer: none; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M567.56 544.81l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="572.56" cy="549.81" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: none; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M567.56 540.31a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M567.56 540.31a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="567.56" cy="544.81" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="567.56" cy="544.81" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1033"><title>Row 1033: Concrete Real / FP format / signed BV / unsigned BV conversion to FP
-F*: PARTIAL; producer: none; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M524.19 507.61l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="529.19" cy="512.61" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: none; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M524.19 503.11a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M524.19 503.11a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="524.19" cy="507.61" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="524.19" cy="507.61" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1034"><title>Row 1034: Concrete scaled Real/Int conversion to FP
-F*: PARTIAL; producer: none; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M605.81 520.03l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="610.81" cy="525.03" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: none; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M605.81 515.53a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M605.81 515.53a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="605.81" cy="520.03" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="605.81" cy="520.03" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1035"><title>Row 1035: FP construction from literal sign/exponent/significand fields
-F*: PARTIAL; producer: none; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M528.34 539.76l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="533.34" cy="544.76" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: none; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M528.34 535.26a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M528.34 535.26a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="528.34" cy="539.76" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="528.34" cy="539.76" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1036"><title>Row 1036: Literal BV-to-rounding-mode conversion
-F*: PARTIAL; producer: none; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M560.23 497.47l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="565.23" cy="502.47" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: none; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M560.23 492.97a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M560.23 492.97a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="560.23" cy="497.47" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="560.23" cy="497.47" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1037"><title>Row 1037: Literal FP-to-signed/unsigned-BV conversion, in range
-F*: PARTIAL; producer: none; pending: 2
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M592.2 540.41l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="597.2" cy="545.41" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: none; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M592.2 535.91a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M592.2 535.91a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="592.2" cy="540.41" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="592.2" cy="540.41" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1038"><title>Row 1038: Unspecified FP-to-BV conversion replaced by zero (`hi_fp_unspecified`)
 F*: PARTIAL; producer: none; pending: 1
@@ -7972,13 +7956,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="511.65" cy="519.68" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1039"><title>Row 1039: Literal non-NaN FP-to-IEEE-BV encoding
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M599.18 506.57l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="604.18" cy="511.57" r="1" fill="#fb923c"/>
 <path d="M599.18 502.07a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M599.18 502.07a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="599.18" cy="506.57" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="599.18" cy="506.57" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1040"><title>Row 1040: NaN-to-IEEE-BV canonical payload (`hi_fp_unspecified`)
 F*: PARTIAL; producer: none; pending: 1
@@ -7990,13 +7972,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="551.09" cy="547.42" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1041"><title>Row 1041: Finite literal FP-to-Real conversion
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M533.15 499.87l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="538.15" cy="504.87" r="1" fill="#fb923c"/>
 <path d="M533.15 495.37a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M533.15 495.37a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="533.15" cy="499.87" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="533.15" cy="499.87" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1042"><title>Row 1042: Nonfinite FP-to-Real replaced by zero (`hi_fp_unspecified`)
 F*: PARTIAL; producer: none; pending: 1

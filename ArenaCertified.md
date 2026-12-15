@@ -1,3 +1,23 @@
+## Arena1 exact FP conversion acceptance: 2026-12-15
+
+On local integration `e9069f3ab`, ten authentic native proof DAGs at rows
+**1020, 1031-1037, 1039 and 1041** change from PARTIAL to **ACCEPT 0**.
+The mixed retained snapshot is **804 ACCEPT / 337 PARTIAL / 4 unsupported**;
+the other 1,135 measured case dictionaries remain historical and unchanged.
+All 173 FP controls pass against the complete 388-source production closure.
+No certified-producer cell or excluded rewrite engine gains coverage.
+
+The independent bounded IEEE model authenticates finite literals, field
+construction, exact BV/real/format conversions, in-range integral conversion,
+non-NaN IEEE encoding, finite real values and the actual predicate/ITE
+intermediate native leaf. Formats are bounded to exponent widths 2-8 and
+significand widths 2-64. Non-exact rounding, unspecified NaN payloads,
+invalid/nonfinite conversions and opposite-zero minimum ties remain pending.
+Native AST transport, extraction/compiler and the existing primitive semantic
+interpretations remain trust boundaries; rewrite-law axioms and fresh solver
+queries are not acceptance evidence. The 129-file producer receipt, eight
+older scoped receipts and 172 prior history frames are retained exactly.
+
 ## Arena1 retained post-FP-producer integration: 2026-12-15 (122d075fc)
 
 The required local pull preserves ten newly published FP producer cells and
@@ -2225,9 +2245,10 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 **`binder-accept-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (binder); replayed 2026-12-15T05:17:16.446471+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`floating-point-structural-12`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T08:05:03.345025+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-**`arithmetic-int-power-expansion`**: 3 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T08:17:16.343225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`floating-point-special-arithmetic-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T09:46:20.401496+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`floating-point-exact-conversions`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T11:44:52.701997+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
@@ -2245,7 +2266,6 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-**`floating-point-structural-12`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T08:05:03.345025+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 <!-- arena-scoped-acceptance:end -->
 
 <!-- arena-rule-matrix:start -->
@@ -5083,7 +5103,7 @@ retained unchanged; no full-matrix improvement count is claimed.
 | Equality of concrete rounding modes | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.058 | N/A | — | N/A | — | N/A | — |
 | Canonical operand ordering for `fp.add` | ✓ | — | — | — | PARTIAL 1; 0.162 | N/A | — | N/A | — | N/A | — |
 | Symbolic `fp.sub(rm,x,y) = fp.add(rm,x,fp.neg(y))` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.040 | N/A | — | N/A | — | N/A | — |
-| Literal `fp.min` / `fp.max` except opposite signed zeros | ✓ | ✓ | — | — | PARTIAL 3; 0.487 | N/A | — | N/A | — | N/A | — |
+| Literal `fp.min` / `fp.max` except opposite signed zeros | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.094 | N/A | — | N/A | — | N/A | — |
 | `fp.min/max(NaN,x) = x` and symmetric cases | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
 | Zero-multiplicand FMA with NaN addend / NaN or infinite other factor = NaN | ✓ | — | partial | ✓ | ACCEPT 0; 0.042 | N/A | — | N/A | — | N/A | — |
 | Zero-multiplicand FMA with concrete finite other factor lowered to add | ✓ | — | — | — | PARTIAL 3; 0.490 | N/A | — | N/A | — | N/A | — |
@@ -5094,17 +5114,17 @@ retained unchanged; no full-matrix improvement count is claimed.
 | `isNaN(to_fp(rm,real_or_int)) = false` | ✓ | — | — | — | PARTIAL 1; 0.239 | N/A | — | N/A | — | N/A | — |
 | `isInf(to_fp(rm,to_real(i)))` lowered to an integer overflow condition | ✓ | — | — | — | PARTIAL 1; 0.833 | N/A | — | N/A | — | N/A | — |
 | `isNormal(to_fp(rm,to_real(i)))` lowered to nonzero and no overflow | ✓ | — | — | — | PARTIAL 1; 1.165 | N/A | — | N/A | — | N/A | — |
-| isNaN/isInf/isNormal through an ITE of FP literals | ✓ | — | — | — | PARTIAL 2; 0.754 | N/A | — | N/A | — | N/A | — |
-| BV bit-pattern reinterpretation as a float, literal argument | ✓ | — | — | — | PARTIAL 1; 0.121 | N/A | — | N/A | — | N/A | — |
-| Concrete Real / FP format / signed BV / unsigned BV conversion to FP | ✓ | — | — | — | PARTIAL 1; 0.152 | N/A | — | N/A | — | N/A | — |
-| Concrete scaled Real/Int conversion to FP | ✓ | — | — | — | PARTIAL 1; 0.142 | N/A | — | N/A | — | N/A | — |
-| FP construction from literal sign/exponent/significand fields | ✓ | — | — | — | PARTIAL 1; 0.148 | N/A | — | N/A | — | N/A | — |
-| Literal BV-to-rounding-mode conversion | ✓ | — | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | FAILURE | — |
-| Literal FP-to-signed/unsigned-BV conversion, in range | ✓ | — | — | — | PARTIAL 2; 0.298 | N/A | — | N/A | — | N/A | — |
+| isNaN/isInf/isNormal through an ITE of FP literals | ✓ | — | — | ✓ | ACCEPT 0; 0.138 | N/A | — | N/A | — | N/A | — |
+| BV bit-pattern reinterpretation as a float, literal argument | ✓ | — | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
+| Concrete Real / FP format / signed BV / unsigned BV conversion to FP | ✓ | — | — | ✓ | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
+| Concrete scaled Real/Int conversion to FP | ✓ | — | — | ✓ | ACCEPT 0; 0.035 | N/A | — | N/A | — | N/A | — |
+| FP construction from literal sign/exponent/significand fields | ✓ | — | — | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
+| Literal BV-to-rounding-mode conversion | ✓ | — | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | FAILURE | — |
+| Literal FP-to-signed/unsigned-BV conversion, in range | ✓ | — | — | ✓ | ACCEPT 0; 0.090 | N/A | — | N/A | — | N/A | — |
 | Unspecified FP-to-BV conversion replaced by zero (`hi_fp_unspecified`) | ✓ | — | — | — | PARTIAL 1; 0.173 | N/A | — | N/A | — | N/A | — |
-| Literal non-NaN FP-to-IEEE-BV encoding | ✓ | ✓ | — | — | PARTIAL 2; 0.274 | N/A | — | N/A | — | N/A | — |
+| Literal non-NaN FP-to-IEEE-BV encoding | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.068 | N/A | — | N/A | — | N/A | — |
 | NaN-to-IEEE-BV canonical payload (`hi_fp_unspecified`) | ✓ | — | — | — | PARTIAL 1; 0.189 | N/A | — | N/A | — | N/A | — |
-| Finite literal FP-to-Real conversion | ✓ | ✓ | — | — | PARTIAL 2; 0.277 | N/A | — | N/A | — | N/A | — |
+| Finite literal FP-to-Real conversion | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.050 | N/A | — | N/A | — | N/A | — |
 | Nonfinite FP-to-Real replaced by zero (`hi_fp_unspecified`) | ✓ | ✓ | — | — | PARTIAL 1; 0.136 | N/A | — | N/A | — | N/A | — |
 | `bvwrap(fp(extracts(x))) = x` for matching source/total widths | ✓ | — | — | — | PARTIAL 1; 0.180 | N/A | — | N/A | — | FAILURE | — |
 

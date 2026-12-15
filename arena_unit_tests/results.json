@@ -25474,22 +25474,24 @@
       "engine": "arena",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 2.4683,
+      "native_ms": 8.4436,
       "detail": "3",
-      "proof_sha256": "c10e6b61f4c631a23022036bdb51415dfc6da87615954f3a3232c9d23e887b18",
-      "proof_bytes": 585,
+      "proof_sha256": "82cea6b4fce3b330fe3660c7b5effe9d4a409d50ced75632c8b77406f51328f5",
+      "proof_bytes": 596,
       "artifacts_sha256": {
-        ".proof": "c10e6b61f4c631a23022036bdb51415dfc6da87615954f3a3232c9d23e887b18",
-        ".fst.inc": "57566f0367bd1014c477944fd3249228f78b43f9936eef03d6394d11f5596acc",
-        ".source.smt2": "3f451b462e58d632a7ee78b6dfc7d4a20e7355ef64fd4aab3cf1c6609bc47633",
-        ".actual.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
-        ".expected.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
-        ".proof.json": "58e9edc4d0c37c6accb4dd6bc4f3ae40005295df67e683131b7328f5065ca996"
+        ".proof": "82cea6b4fce3b330fe3660c7b5effe9d4a409d50ced75632c8b77406f51328f5",
+        ".fst.inc": "78ab8812853456bd747d9bbd6a0446c3f1b50381ee6831ce1f4eb47b87de4e70",
+        ".source.smt2": "3fcb198196575b42f90f907055628c53576003e805e46729a61c481bb99eb2bb",
+        ".actual.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+        ".expected.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+        ".proof.json": "bec08edad9304b45a1a1e05691ee09e34545db5060ed5fe7cf80b7b2974eaaaf"
       },
       "native_pending": 3,
-      "pulse_ms": 0.4866,
-      "pending": 3,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.093699,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+      "replay_scope": "floating-point"
     },
     {
       "row": 1021,
@@ -25749,22 +25751,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 1.7514,
+      "native_ms": 9.2655,
       "detail": "4",
-      "proof_sha256": "4aa0dfa01c3d60d695781b43eb0252f3f0b6402af63795105939dd9f35a27b67",
-      "proof_bytes": 1435,
+      "proof_sha256": "114a95557f7ceb41059f6a31c6e5d48bd512c2658781b3763d8f09b5bd25268c",
+      "proof_bytes": 1458,
       "artifacts_sha256": {
-        ".proof": "4aa0dfa01c3d60d695781b43eb0252f3f0b6402af63795105939dd9f35a27b67",
-        ".fst.inc": "36375c63624471cbbd3a5cb19cbeeff483a3facca1e24cb8d60a9c3679a8d669",
-        ".source.smt2": "cee98abb86d7596a16323d04b8a33c7ec9b510110ed5ab1742b808ec99a64538",
-        ".actual.smt2": "fd6641673e7f3bf6e80e4bc5401fcb2821a1e117206c8e1c65cef23a58dc37ff",
-        ".expected.smt2": "fd6641673e7f3bf6e80e4bc5401fcb2821a1e117206c8e1c65cef23a58dc37ff",
-        ".proof.json": "1cf786f42e6708bf3113d535aee39cc68eaae86e110264b53169f1674b0ff5ab"
+        ".proof": "114a95557f7ceb41059f6a31c6e5d48bd512c2658781b3763d8f09b5bd25268c",
+        ".fst.inc": "c1d72010bb475592197471092a7abe72aa15553f058533b773b767784295810b",
+        ".source.smt2": "f24c3c8c2f6e8b14667810362ae739bec75628d2792cfd723f2213377e0f162c",
+        ".actual.smt2": "b803a659c9177478b211de043550d6a52f3217d552d8b0c9851e3f3b012f1ac0",
+        ".expected.smt2": "b803a659c9177478b211de043550d6a52f3217d552d8b0c9851e3f3b012f1ac0",
+        ".proof.json": "514620188802111177ec1a08457637ce48f14e4f05eb25ea6f9c17750af6aa1a"
       },
       "native_pending": 4,
-      "pulse_ms": 0.753899,
-      "pending": 2,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.1384,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+      "replay_scope": "floating-point"
     },
     {
       "row": 1032,
@@ -25774,22 +25778,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 1.2034,
+      "native_ms": 7.5931,
       "detail": "1",
-      "proof_sha256": "549f05beb20d5df4d1ccb9152dce57d2f6d44c123a182373b20e834ccc2537b2",
-      "proof_bytes": 61,
+      "proof_sha256": "c58ad5f4a4aaf1889c96af3476d248e739c1a651cfc96504a6c62c597d974c23",
+      "proof_bytes": 62,
       "artifacts_sha256": {
-        ".proof": "549f05beb20d5df4d1ccb9152dce57d2f6d44c123a182373b20e834ccc2537b2",
-        ".fst.inc": "ef715e547ef5bee4cdfeff95971d010f119519dcbecdfdd5fa5c3f1a9460c92c",
-        ".source.smt2": "66352e33b8fd6d9a6baaf63f551ca322ad308e47d12def7ea7133556624cbd90",
-        ".actual.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
-        ".expected.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
-        ".proof.json": "2c989feb22ad5ad68112ae3d70f9d8fdc2df45dc57a0357983ea9ddca76eae2c"
+        ".proof": "c58ad5f4a4aaf1889c96af3476d248e739c1a651cfc96504a6c62c597d974c23",
+        ".fst.inc": "9d54d096fa7e48b12770bc9eef644246f17b954d8299f49d5c6f0e80a6938dc1",
+        ".source.smt2": "ffddeee79767490ef47ffb86dd1704071ab53310e7fb76be1f7f540bd962dfaf",
+        ".actual.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+        ".expected.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+        ".proof.json": "c5d4c28eaac8d28f5103debbecf57457d0349a2cf9f46855ac5c2bf85bad7452"
       },
       "native_pending": 1,
-      "pulse_ms": 0.1214,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0205,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+      "replay_scope": "floating-point"
     },
     {
       "row": 1033,
@@ -25799,22 +25805,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 1.3782,
+      "native_ms": 7.932,
       "detail": "2",
-      "proof_sha256": "bbeed9a2a1bf40120196caa2e48c6c98b04d7c0db23b95e482d1b51a50be3abb",
-      "proof_bytes": 397,
+      "proof_sha256": "d1dd2a0adce9af74d7628ce1b121cb3299b171c78de7e164806e64fcb1406fd3",
+      "proof_bytes": 403,
       "artifacts_sha256": {
-        ".proof": "bbeed9a2a1bf40120196caa2e48c6c98b04d7c0db23b95e482d1b51a50be3abb",
-        ".fst.inc": "08b23b36287935c5880df38dcaffc539c824670c628ce06e66811c098845eba0",
-        ".source.smt2": "9e11040af8d95a77adf79b79ff6aec153b118846cc7afe00c387788623b2ae00",
-        ".actual.smt2": "c25e8a8d8d9fe97479b483d64593f46134c902e8c910a4ef2042787383ee381d",
-        ".expected.smt2": "c25e8a8d8d9fe97479b483d64593f46134c902e8c910a4ef2042787383ee381d",
-        ".proof.json": "c1008cfba036c01dec6a737d81e3ccceda3c2a00968aaba38e1c4d7f384fbdc0"
+        ".proof": "d1dd2a0adce9af74d7628ce1b121cb3299b171c78de7e164806e64fcb1406fd3",
+        ".fst.inc": "667a5d936de0fddc8a374f01fbb2f3d10bfb69b99c1ed31e2a84189163832b84",
+        ".source.smt2": "61a9708fa0ef475b88e37758c81f4ec79b28eee5905008a2a7680f7ad24f3ed6",
+        ".actual.smt2": "7520d941ea5747d8fead763cab44ebdbf6f06dff1403d248d2f147ea1dc170db",
+        ".expected.smt2": "7520d941ea5747d8fead763cab44ebdbf6f06dff1403d248d2f147ea1dc170db",
+        ".proof.json": "eff78780c9cc1bb50652a3920652c182d31cb3ede635fe2d2524cfbc6250c1c8"
       },
       "native_pending": 2,
-      "pulse_ms": 0.1521,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.034499,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+      "replay_scope": "floating-point"
     },
     {
       "row": 1034,
@@ -25824,22 +25832,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 1.4513,
+      "native_ms": 7.8632,
       "detail": "2",
-      "proof_sha256": "94a6fd8e7e0ccc5a143a4e0b4ab5520334889e0b9deebbc81fe45579ce333294",
-      "proof_bytes": 405,
+      "proof_sha256": "b0cc13936c0f28a99abdc656915184455e4c993be021ed78cb40c92e0b402531",
+      "proof_bytes": 411,
       "artifacts_sha256": {
-        ".proof": "94a6fd8e7e0ccc5a143a4e0b4ab5520334889e0b9deebbc81fe45579ce333294",
-        ".fst.inc": "c559776687a4f520feecbff37e9c867881a9bfd87f79d316cb376e58915d025f",
-        ".source.smt2": "d8ef7310b49e2031539d493dda5d4798e568bbc77c7bdc5355aa26d49e186017",
-        ".actual.smt2": "3d6a942255861c72d540ef7827a4155300d63011ddc44a9fad649fcb8aea3860",
-        ".expected.smt2": "3d6a942255861c72d540ef7827a4155300d63011ddc44a9fad649fcb8aea3860",
-        ".proof.json": "1623fc1ce2a080aa89144df336068fd0bfdacc95251a92ed9fe3d5625e4aafc3"
+        ".proof": "b0cc13936c0f28a99abdc656915184455e4c993be021ed78cb40c92e0b402531",
+        ".fst.inc": "65519dbea75a29ad7e4356833b849e43979ad40698031aa00856e164f5bbcdf0",
+        ".source.smt2": "e71b159b4e4680573ddaf3e7bf7ff2de5efd79579623c1edf64bca915ee80df0",
+        ".actual.smt2": "2b3021c9b694447e72a6326ccace41fa7441ea34b2dda24d98468f24aa206c6b",
+        ".expected.smt2": "2b3021c9b694447e72a6326ccace41fa7441ea34b2dda24d98468f24aa206c6b",
+        ".proof.json": "61a58c874ed2c3cf22f8bccc885ac81447a83934661353f43c8d10fc66891a7f"
       },
       "native_pending": 2,
-      "pulse_ms": 0.1419,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.035,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+      "replay_scope": "floating-point"
     },
     {
       "row": 1035,
@@ -25849,22 +25859,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 1.0627,
+      "native_ms": 7.7895,
       "detail": "1",
-      "proof_sha256": "ce9566f7060e20057545d429acb0f8cdf8a9b486ec9104efc585a5597c38c5de",
-      "proof_bytes": 56,
+      "proof_sha256": "6e47d29f8b69e9acd9f65e6858ce953ea04f4c8fc69fb344856e0afe75ff8476",
+      "proof_bytes": 57,
       "artifacts_sha256": {
-        ".proof": "ce9566f7060e20057545d429acb0f8cdf8a9b486ec9104efc585a5597c38c5de",
-        ".fst.inc": "7ce6c5de11799bba87fad60cb0dfb470dd5b070083bae6357901f9e7a191ccf7",
-        ".source.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
-        ".actual.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
-        ".expected.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
-        ".proof.json": "d0673f2a91130dd78971bbe1b9149b15fb6c3cffe8b3aa4636bfe0604a7a5bc2"
+        ".proof": "6e47d29f8b69e9acd9f65e6858ce953ea04f4c8fc69fb344856e0afe75ff8476",
+        ".fst.inc": "7b89b3a39557de928ba67dcb27b2b01aef08a0c5d115e61c084beab138c2369d",
+        ".source.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+        ".actual.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+        ".expected.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+        ".proof.json": "cffb5e35c13b2d228cb11055d0f061d0671f7ee3d9304ea42d5487ece15b881c"
       },
       "native_pending": 1,
-      "pulse_ms": 0.1476,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0292,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+      "replay_scope": "floating-point"
     },
     {
       "row": 1036,
@@ -25874,22 +25886,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 1.0664,
+      "native_ms": 7.1992,
       "detail": "1",
-      "proof_sha256": "7d63140eedacc11872f93af415b1fb84c52406542976824c43fee51542c5e612",
-      "proof_bytes": 48,
+      "proof_sha256": "f0386a9ff43f3902b37510022f1bbeed20f5b291d104cf2ade6701e44164afe8",
+      "proof_bytes": 49,
       "artifacts_sha256": {
-        ".proof": "7d63140eedacc11872f93af415b1fb84c52406542976824c43fee51542c5e612",
-        ".fst.inc": "b80ce00db3af44dbfcc9133ae0594b3565e8a53428b44be4d8a1c5be15d7af40",
-        ".source.smt2": "6d5032a316baa40089cfe6bdf01336cf3f162a8a6a2cd9029662f86eab712e9b",
-        ".actual.smt2": "33325cf6fc98c808ee43b398ecb2f5b26b136e95ab8dd92638fef2bfaa64cf0a",
-        ".expected.smt2": "33325cf6fc98c808ee43b398ecb2f5b26b136e95ab8dd92638fef2bfaa64cf0a",
-        ".proof.json": "897741d24b0422ba3841189a357b5e8d74959582cb18e0daba5d91b99e6fb1f1"
+        ".proof": "f0386a9ff43f3902b37510022f1bbeed20f5b291d104cf2ade6701e44164afe8",
+        ".fst.inc": "2505ffa9ee2aab40214e3b5cff3fb3b2d0c6fdc175aafe2d33dcba04b0273b41",
+        ".source.smt2": "8ae181c5ee975b4cdc500cee2c3436716ccd89c78055495c178fd7b18320f9d3",
+        ".actual.smt2": "789d20c9167ca44acd39d0e736d82ceedb34902fab9c2cd2b960bedccd9fee1f",
+        ".expected.smt2": "789d20c9167ca44acd39d0e736d82ceedb34902fab9c2cd2b960bedccd9fee1f",
+        ".proof.json": "27754f47438c829eaf2c785fa8324d07ffd751b637350ef6a17b9dac7bcf9dce"
       },
       "native_pending": 1,
-      "pulse_ms": 0.1217,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0213,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+      "replay_scope": "floating-point"
     },
     {
       "row": 1037,
@@ -25899,22 +25913,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 1.4849,
+      "native_ms": 8.2835,
       "detail": "3",
-      "proof_sha256": "92bf9f9e041e9c061fd93c7a6e645e4f3ff260bbfd43d0b6c01f6a020b7bb102",
-      "proof_bytes": 457,
+      "proof_sha256": "12a336103a741a5537c6d84064a2ed9e291564a9a1214d375185760d0d81d4fa",
+      "proof_bytes": 463,
       "artifacts_sha256": {
-        ".proof": "92bf9f9e041e9c061fd93c7a6e645e4f3ff260bbfd43d0b6c01f6a020b7bb102",
-        ".fst.inc": "defe207e5d09df7f0c9a40b046c83eeabfc8a050c2d683b77dc2a90aa9922007",
-        ".source.smt2": "fda762879fffdb64bb7e496bc00bc34f02eb89ab2f275167ea6d2e60e384f18a",
-        ".actual.smt2": "ec611a133dd85aa76913556576cc5e4a7436058200c95be98163354e3f00f013",
-        ".expected.smt2": "ec611a133dd85aa76913556576cc5e4a7436058200c95be98163354e3f00f013",
-        ".proof.json": "59c95c9c206ea07efe8a2b78df2bcdc318b0073f2eb6889fdfa4b17614caa48b"
+        ".proof": "12a336103a741a5537c6d84064a2ed9e291564a9a1214d375185760d0d81d4fa",
+        ".fst.inc": "823ea2e2593e62788cdcb3cf621856751db448ccf35f9f71e8481bd3d93de802",
+        ".source.smt2": "4b0cf0f055a44882c20fe31aec7e29e4838cf68e751fd6ea1c2e662cb1e9b3f6",
+        ".actual.smt2": "f37d2b57124be0e7ad2859c42c9d1db85a14e3f52deaf858bc31f4f4b05f6e5a",
+        ".expected.smt2": "f37d2b57124be0e7ad2859c42c9d1db85a14e3f52deaf858bc31f4f4b05f6e5a",
+        ".proof.json": "22771f2f5a7c704b05cf0236042a203f16c4820ddcae0cd8d57670b56ef993d8"
       },
       "native_pending": 3,
-      "pulse_ms": 0.297599,
-      "pending": 2,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.089799,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+      "replay_scope": "floating-point"
     },
     {
       "row": 1038,
@@ -25949,22 +25965,24 @@
       "engine": "arena",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 1.3885,
+      "native_ms": 8.0628,
       "detail": "2",
-      "proof_sha256": "bcf96685f1469f474b6ad64e29b0c304258dbe40150ec4b82f83972c50a1de65",
-      "proof_bytes": 385,
+      "proof_sha256": "983d183bc66fbe9fcfa134a07da5ef8f0bc65bf9f25484ac271db71fa2f5d12e",
+      "proof_bytes": 392,
       "artifacts_sha256": {
-        ".proof": "bcf96685f1469f474b6ad64e29b0c304258dbe40150ec4b82f83972c50a1de65",
-        ".fst.inc": "2dd9a7f0f54a0dcc5b81f0d30dd59022a28f8d0ccb79f7b330c694ecc4144f4a",
-        ".source.smt2": "47c509de73e9049d495dbf05b94415024ab74cf1f1b2fa56286251f6906d1725",
-        ".actual.smt2": "221a53f1e01f0693f6c7b4e3e52bda7d54aca20886b5b1a1480fc6a8fd8b683e",
-        ".expected.smt2": "221a53f1e01f0693f6c7b4e3e52bda7d54aca20886b5b1a1480fc6a8fd8b683e",
-        ".proof.json": "53b940a7483ca48876db3f7eb47e8cfd66fa92521bc7fcf8765a3a0c4ddde676"
+        ".proof": "983d183bc66fbe9fcfa134a07da5ef8f0bc65bf9f25484ac271db71fa2f5d12e",
+        ".fst.inc": "9fbeb14873d9b30d533f58b9e1c3dd1b7c3d6fb1d64f6b7df69927b99230ddf3",
+        ".source.smt2": "50762846d29dff0ef0d5bcd3261c8c20614d4a05212d2f0c02dd04a376854bd6",
+        ".actual.smt2": "bb54fc923685f7021b859d61931f8b525e225fc32adea9a7e5bc03ec7a582947",
+        ".expected.smt2": "bb54fc923685f7021b859d61931f8b525e225fc32adea9a7e5bc03ec7a582947",
+        ".proof.json": "5c5130d020e19f3f71e1490a2e95d9710e9545005f49406943194e8a7128463b"
       },
       "native_pending": 2,
-      "pulse_ms": 0.274099,
-      "pending": 2,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0677,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+      "replay_scope": "floating-point"
     },
     {
       "row": 1040,
@@ -25999,22 +26017,24 @@
       "engine": "arena",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 1.4003,
+      "native_ms": 8.2469,
       "detail": "2",
-      "proof_sha256": "b96c5d2f09494dec028281c820f8f7b592298589c85e9a261539ca2e483a5cb1",
-      "proof_bytes": 349,
+      "proof_sha256": "51bb0f6a7854286343a81297f565b8603166e736345cb99bdc849e762a090c28",
+      "proof_bytes": 355,
       "artifacts_sha256": {
-        ".proof": "b96c5d2f09494dec028281c820f8f7b592298589c85e9a261539ca2e483a5cb1",
-        ".fst.inc": "2ccbf9e06864be79914e74acbec986434f510e80dbcd136d4c9efa742cdf9f68",
-        ".source.smt2": "5cb8fcc369cc1216fcc1ebbedff9d3aef42bcb054b7c20f6c9c3db9a5c9c4ad8",
-        ".actual.smt2": "66e4c000f2000eb1cca164f97c441e14d438ca2599c8e79f4de6ecade0de8b32",
-        ".expected.smt2": "66e4c000f2000eb1cca164f97c441e14d438ca2599c8e79f4de6ecade0de8b32",
-        ".proof.json": "518c591a9ad8ca254a610377f3624300562a689b6a6c47cfb7ff3da789b793d3"
+        ".proof": "51bb0f6a7854286343a81297f565b8603166e736345cb99bdc849e762a090c28",
+        ".fst.inc": "023c018d0cbe137282d3f4f0346cf8dda83b74ab58c5db42db40618d085e4f25",
+        ".source.smt2": "1e3a421a248defa42e1e0978a4444f23c7c4cb6892f4bad83ca0915a48a2ee61",
+        ".actual.smt2": "be5dca29818999678a0a689fb00da8c789617aecc529563dea332d96c9d59ba0",
+        ".expected.smt2": "be5dca29818999678a0a689fb00da8c789617aecc529563dea332d96c9d59ba0",
+        ".proof.json": "83937ea04604b7b71d11db344af0a16b3c0e316592b885f088170ff65ac99fd4"
       },
       "native_pending": 2,
-      "pulse_ms": 0.2769,
-      "pending": 2,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0495,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+      "replay_scope": "floating-point"
     },
     {
       "row": 1042,
@@ -51671,6 +51691,1906 @@
           "native_pending": 4,
           "pulse_ms": 0.1761,
           "pending": 1,
+          "pulse": "PARTIAL"
+        }
+      ]
+    },
+    {
+      "round": "floating-point-exact-conversions",
+      "replay": {
+        "timestamp": "2026-12-15T11:41:25.758784+00:00",
+        "revision": "e9069f3abd5d2cd4ca30c992632ee4b26ec7ae75",
+        "test_z3": "build/arena-accept-fp-conversion/test-z3.exe",
+        "test_z3_sha256": "be9de0e944c6aa2fb27737f60c4b77cccd481e19c6a2ab7f779a84be62e5bfd9",
+        "sources_sha256": {
+          "arena_unit_tests/ArenaArithTests.fst": "687f81206ac394c22910768f280ee32f743ce64ba81439b3be61a177e4b961b6",
+          "arena_unit_tests/ArenaArrayBooleanTests.fst": "229eaafaa1360ad90be7221d76f0e3602d64bd8fe1abfbffe9d098b479651694",
+          "arena_unit_tests/ArenaArrayFunctionTests.fst": "1cc6d2d547ce53fa5b57c9d87065faeb093f3ee8f2cefa8f013151c4b8cb9bb0",
+          "arena_unit_tests/ArenaArrayPrimitiveTests.fst": "acf1e0379cf158809f42f755b86bc54a489ef39a74fb9f6663f454d4191c5749",
+          "arena_unit_tests/ArenaArrayTests.fst": "e34c5a6e45dd75cdadec4d6b5c3b4b9efd628b4d8266adf336306ce6d691ad55",
+          "arena_unit_tests/ArenaBasicTests.fst": "17df6d71f937b1af6430fee50102fe19d7094a047cace9138b798076a987ea7b",
+          "arena_unit_tests/ArenaBinderTests.fst": "5bc9eebb35d95cf2c3fe0e97f03ad494506bf97fe52f79d99df3532b0319044d",
+          "arena_unit_tests/ArenaBoundedBinderTests.fst": "65b6858ea3ea0dc78ca24d6e9cc0aedd11580d1893187ff464dd2c4b34cd7e10",
+          "arena_unit_tests/ArenaBvAcceptanceTests.fst": "6ceed08cda36d6c0f430b59621a1fe910d866d31281702105855f03b4908b069",
+          "arena_unit_tests/ArenaBvBitwiseTests.fst": "fac1cd0c5b70d8f7e9b3bd04c7de48f5543a455536424162a3b46709063ee4fd",
+          "arena_unit_tests/ArenaBvBlockArithmeticTests.fst": "eed8687f5e6d0f828c5cbe326f1cf97ea250a76734ed197586cf067c9464b080",
+          "arena_unit_tests/ArenaBvBuilders.fst": "c52eba03dc88e3b575117a8ca996971f3e381d63ced8efb537149e03a08f9f39",
+          "arena_unit_tests/ArenaBvConversionTests.fst": "5fed9e08c40356019a03935a73cc3752351b105dc26831773208885dc404ab7f",
+          "arena_unit_tests/ArenaBvDivisionTests.fst": "467cf97ed2939474b4754a439f7b0e9cdcf17558cf0dadc458ee161b71ec3670",
+          "arena_unit_tests/ArenaBvEqualityTests.fst": "100788165e47221c3a68a0192cf2b9a772746d4f001bfbe64543b94e0baa7ad5",
+          "arena_unit_tests/ArenaBvGapTests.fst": "135a65c10e5e47784e799ab0998736375706b4628f67596a33759a918a58c0d1",
+          "arena_unit_tests/ArenaBvLinearTests.fst": "0712a60e4b836fcafd0ac33667fdcd8df3504093da1a3864923722c29025f5d3",
+          "arena_unit_tests/ArenaBvOffsetOrderTests.fst": "32b95ee495128916b6732dbb934b1abcee710c174ca4de5ecab1da3dafb7d7dc",
+          "arena_unit_tests/ArenaBvOverflowTests.fst": "605d1d6872d97389d1b8a81fe26b908f7c5dd9163e807278611dd6f17b0facdb",
+          "arena_unit_tests/ArenaBvPowerContextTests.fst": "09066955885f7d5c621a6e737a4c4bf52d0ed6d51ad483222c0dbf10cf77d7cb",
+          "arena_unit_tests/ArenaBvPowerOfTwoTests.fst": "a4a940fa2f527dd4684df1fbcca15e87659b970c5984df4f004c870a10ea42d1",
+          "arena_unit_tests/ArenaBvSelfShiftTests.fst": "d91bb458391c9b787cf0d31d6cc51d4ca31d226854d07cc7def645075266a29c",
+          "arena_unit_tests/ArenaBvShiftComposeTests.fst": "f403f2da9ab6bec0f461ab97c79c7e3350cf023e1e3e5c4268d7590702406f1e",
+          "arena_unit_tests/ArenaBvShiftProductTests.fst": "64aaa1bb65ebc625477eb432b91d66ebd3b09e6e3410122abcb72b6349d910e6",
+          "arena_unit_tests/ArenaBvSliceTests.fst": "68cc8baa4c66f0f627c88ee400f962dcbe834656085b07ea5bcbca04f4b87b20",
+          "arena_unit_tests/ArenaBvUnsignedSplitTests.fst": "b84c574bf0023e9f8ee8982535281431b3ebf9deb841919c71f89f4ec35f2564",
+          "arena_unit_tests/ArenaContextReplay.fst": "6af5cd8257bb9cf1009b356c62a00295cfd15f669996764d252f5ab6e90a8410",
+          "arena_unit_tests/ArenaControls.fst": "b26a40e78a65bec555e1ee1b9a841127a7954a2d4292c8d924b50a8f83970ec2",
+          "arena_unit_tests/ArenaDatatypeTests.fst": "13cb7933cc697dc78d7028183565d6cb31d1a793e97f6bf056a3caa8c513056f",
+          "arena_unit_tests/ArenaFiniteFieldTermTests.fst": "8dde3f4d55330b4fba20c7784fb7b67afd300e58ac8fb4140ac2044d8aa5f289",
+          "arena_unit_tests/ArenaFiniteFieldTests.fst": "85f3dbcdbf7cbd83a4fc85795b7590cf3268de400850747aba668511f66e7bd1",
+          "arena_unit_tests/ArenaFiniteSetTests.fst": "ee0e57e00176942e0940591271d2d01fb23e044433219206f09f1ca72d4edd7f",
+          "arena_unit_tests/ArenaFloatingPointTests.fst": "f6508b6213c642ef050ef026002b381a2baea9661cc1f823089f84809d643156",
+          "arena_unit_tests/ArenaIntegerPowerProductTests.fst": "17f1fce12c9f90ff6b2dd3e164a2fdb132a618dacbf1652230a352984cdd50d2",
+          "arena_unit_tests/ArenaModelValueTests.fst": "bd80434ada7d606ed97964bc51f53ff35cc7936d50744e9a3cad5f039658f918",
+          "arena_unit_tests/ArenaPbTests.fst": "6f74ae976a0093c5c5b0f54fd505886e19e0a05af3017c9df0e7073a649c7e58",
+          "arena_unit_tests/ArenaPseudoBooleanTests.fst": "30a838c37fa457b01d9d02dc728862ebc265eba88770078c024fbe4e97bb223a",
+          "arena_unit_tests/ArenaQuotientTests.fst": "9742b293da96235db4a1e2681b18bd850ed990e6ab38a3a2bf4116a2b31e634e",
+          "arena_unit_tests/ArenaReplay.fst": "d7ddaae2ea4157931caaafe09c8e315dc04e1ad86499f2f3ae3b1ad81f88b8ea",
+          "arena_unit_tests/ArenaScopedArithmeticTests.fst": "194d9689ccd178e8bd81efc6a693ab8a2c31dd957c53312a769aa73a00e0f69b",
+          "arena_unit_tests/ArenaSeqTests.fst": "65d93de617647de069161877aa0f17bc5209931f8eff26cfd3bc92becf389471",
+          "arena_unit_tests/ArenaSequenceAlgebraTests.fst": "828f9cad8b643a527b922ef0206b36c29e02eb85e963141372e5e2d2c2097ff6",
+          "arena_unit_tests/ArenaSequenceBoundaryTests.fst": "ed0b8899ddac3bd7dd33f7cb674c3c9e28245790ae60e5cc6634942e15145fe0",
+          "arena_unit_tests/ArenaSequenceCharacterTests.fst": "7d200b81b3a4efc47d4a2b8f1be0d82d831eb4d6c0c595c055e119914f629553",
+          "arena_unit_tests/ArenaSequenceElementTests.fst": "ee8a9bec79771f18731025e571018a7a20e2010aef1774de1abec59fb1ef9803",
+          "arena_unit_tests/ArenaSequenceGroundPredicateTests.fst": "11b352a0d306d6a04b0fc1f34c5a8509f3806ef7087ae05451d608822f9e4f9b",
+          "arena_unit_tests/ArenaSequenceGroundTests.fst": "44a154afb5b0a3ae01fcf6283bc28d39f071eac5c73cc13e4005eb237dcc083e",
+          "arena_unit_tests/ArenaSequenceHigherOrderTests.fst": "3944f0c760cfe81be75e38000cf0282bfa6746e7a5a65824f90c2c533be8bab1",
+          "arena_unit_tests/ArenaSequencePredicateTests.fst": "3d8acf7225c3db349bbe2aee1703fc04896bf8b14171f3e25cd4fc09a00f1632",
+          "arena_unit_tests/ArenaSequenceScalarTests.fst": "4fffbc4a892fcbb5aece5d12945eeced081658220381fe2d7e71b6ea6e2419d2",
+          "arena_unit_tests/ArenaSequenceSearchTests.fst": "724f9b86100718208a10bd09e482d002391812a69614a5ec27da5e8c69b730ba",
+          "arena_unit_tests/ArenaSequenceTests.fst": "56ac97f86bfd02d1d6dfc1b65444cc8407be313475a84e0092392fc007d57a0b",
+          "arena_unit_tests/ArenaSequenceTraversalTests.fst": "73888cbc91a27245edbe2088cbf4f345b319670c390def619565d7e0ea33d8c9",
+          "arena_unit_tests/ArenaSequenceWindowTests.fst": "3f32fd990ec5d6d37fb0392dbc81e597b0247fd5a057d6fdfec632289b0ad320",
+          "arena_unit_tests/ArenaValueTests.fst": "6201709b4f3d56212240e9763b99138975ed144a22cf61389239bb08418c7de1",
+          "arena_unit_tests/cases_bv.py": "389aaf444e3273bc60da32d21768d45f182f2288888874e2b05170fabecc5482",
+          "arena_unit_tests/cases_seq.py": "853b955d9057185f5f7464e7d1e80fe04f14aec023a266df5dd150a7b22f710d",
+          "arena_unit_tests/cases_theories.py": "ee672ce85aaa874ca6956ae20d1d67f4e1fbf0b7a2cb004728cf3ce92cdce609",
+          "arena_unit_tests/external.py": "01075bd2c48a6b86931a289c820699f408a3ee4b670671c6bc693024a91b74b0",
+          "arena_unit_tests/fixtures.py": "1ab07692555a38030d8096563c8cd780b47a8b2177d9c7ffeca93ad9aac3cc6b",
+          "arena_unit_tests/native.cpp": "1419f51a230bab6924935edeed0466ba9fc97d84121ae1bad83ffc124867196d",
+          "arena_unit_tests/native_bv.h": "3d8f584bb738960943966aa43f0be1fef6043378cb436845eeec3c7ae064300c",
+          "arena_unit_tests/native_seq.h": "1caed0badfb82b8c4f4a876df50df8151ac78cb89855f2421467646414fbc3b5",
+          "arena_unit_tests/native_theories.h": "6eb1810bff288ca8f97c73026c90ee385998eb862bb354e3970c3a54245edfef",
+          "arena_unit_tests/run.py": "c8d5f032450d698f38816fcf890482b6a8b8e99fb393247429ff1db075249ab4",
+          "arena_unit_tests/test_external.py": "de8b920051c0ad1cf3ca85a20aa940c2b1a13589ff294ac4330beabb6eed0f2d",
+          "arena_unit_tests/test_rules.py": "987fb63c847e38450fcc89bff7ab33f47eabcd186ab9a3d04fa87392fb9aec8e"
+        },
+        "cases": [
+          {
+            "row": 1020,
+            "section": "Floating point and rounding modes",
+            "rule": "Literal `fp.min` / `fp.max` except opposite signed zeros",
+            "id": "r1020",
+            "engine": "arena",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 8.4436,
+            "detail": "3",
+            "proof_sha256": "82cea6b4fce3b330fe3660c7b5effe9d4a409d50ced75632c8b77406f51328f5",
+            "proof_bytes": 596,
+            "artifacts_sha256": {
+              ".proof": "82cea6b4fce3b330fe3660c7b5effe9d4a409d50ced75632c8b77406f51328f5",
+              ".fst.inc": "78ab8812853456bd747d9bbd6a0446c3f1b50381ee6831ce1f4eb47b87de4e70",
+              ".source.smt2": "3fcb198196575b42f90f907055628c53576003e805e46729a61c481bb99eb2bb",
+              ".actual.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+              ".expected.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+              ".proof.json": "bec08edad9304b45a1a1e05691ee09e34545db5060ed5fe7cf80b7b2974eaaaf"
+            },
+            "native_pending": 3,
+            "pulse_ms": 0.093699,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 1031,
+            "section": "Floating point and rounding modes",
+            "rule": "isNaN/isInf/isNormal through an ITE of FP literals",
+            "id": "r1031",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 9.2655,
+            "detail": "4",
+            "proof_sha256": "114a95557f7ceb41059f6a31c6e5d48bd512c2658781b3763d8f09b5bd25268c",
+            "proof_bytes": 1458,
+            "artifacts_sha256": {
+              ".proof": "114a95557f7ceb41059f6a31c6e5d48bd512c2658781b3763d8f09b5bd25268c",
+              ".fst.inc": "c1d72010bb475592197471092a7abe72aa15553f058533b773b767784295810b",
+              ".source.smt2": "f24c3c8c2f6e8b14667810362ae739bec75628d2792cfd723f2213377e0f162c",
+              ".actual.smt2": "b803a659c9177478b211de043550d6a52f3217d552d8b0c9851e3f3b012f1ac0",
+              ".expected.smt2": "b803a659c9177478b211de043550d6a52f3217d552d8b0c9851e3f3b012f1ac0",
+              ".proof.json": "514620188802111177ec1a08457637ce48f14e4f05eb25ea6f9c17750af6aa1a"
+            },
+            "native_pending": 4,
+            "pulse_ms": 0.1384,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 1032,
+            "section": "Floating point and rounding modes",
+            "rule": "BV bit-pattern reinterpretation as a float, literal argument",
+            "id": "r1032",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 7.5931,
+            "detail": "1",
+            "proof_sha256": "c58ad5f4a4aaf1889c96af3476d248e739c1a651cfc96504a6c62c597d974c23",
+            "proof_bytes": 62,
+            "artifacts_sha256": {
+              ".proof": "c58ad5f4a4aaf1889c96af3476d248e739c1a651cfc96504a6c62c597d974c23",
+              ".fst.inc": "9d54d096fa7e48b12770bc9eef644246f17b954d8299f49d5c6f0e80a6938dc1",
+              ".source.smt2": "ffddeee79767490ef47ffb86dd1704071ab53310e7fb76be1f7f540bd962dfaf",
+              ".actual.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+              ".expected.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+              ".proof.json": "c5d4c28eaac8d28f5103debbecf57457d0349a2cf9f46855ac5c2bf85bad7452"
+            },
+            "native_pending": 1,
+            "pulse_ms": 0.0205,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 1033,
+            "section": "Floating point and rounding modes",
+            "rule": "Concrete Real / FP format / signed BV / unsigned BV conversion to FP",
+            "id": "r1033",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 7.932,
+            "detail": "2",
+            "proof_sha256": "d1dd2a0adce9af74d7628ce1b121cb3299b171c78de7e164806e64fcb1406fd3",
+            "proof_bytes": 403,
+            "artifacts_sha256": {
+              ".proof": "d1dd2a0adce9af74d7628ce1b121cb3299b171c78de7e164806e64fcb1406fd3",
+              ".fst.inc": "667a5d936de0fddc8a374f01fbb2f3d10bfb69b99c1ed31e2a84189163832b84",
+              ".source.smt2": "61a9708fa0ef475b88e37758c81f4ec79b28eee5905008a2a7680f7ad24f3ed6",
+              ".actual.smt2": "7520d941ea5747d8fead763cab44ebdbf6f06dff1403d248d2f147ea1dc170db",
+              ".expected.smt2": "7520d941ea5747d8fead763cab44ebdbf6f06dff1403d248d2f147ea1dc170db",
+              ".proof.json": "eff78780c9cc1bb50652a3920652c182d31cb3ede635fe2d2524cfbc6250c1c8"
+            },
+            "native_pending": 2,
+            "pulse_ms": 0.034499,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 1034,
+            "section": "Floating point and rounding modes",
+            "rule": "Concrete scaled Real/Int conversion to FP",
+            "id": "r1034",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 7.8632,
+            "detail": "2",
+            "proof_sha256": "b0cc13936c0f28a99abdc656915184455e4c993be021ed78cb40c92e0b402531",
+            "proof_bytes": 411,
+            "artifacts_sha256": {
+              ".proof": "b0cc13936c0f28a99abdc656915184455e4c993be021ed78cb40c92e0b402531",
+              ".fst.inc": "65519dbea75a29ad7e4356833b849e43979ad40698031aa00856e164f5bbcdf0",
+              ".source.smt2": "e71b159b4e4680573ddaf3e7bf7ff2de5efd79579623c1edf64bca915ee80df0",
+              ".actual.smt2": "2b3021c9b694447e72a6326ccace41fa7441ea34b2dda24d98468f24aa206c6b",
+              ".expected.smt2": "2b3021c9b694447e72a6326ccace41fa7441ea34b2dda24d98468f24aa206c6b",
+              ".proof.json": "61a58c874ed2c3cf22f8bccc885ac81447a83934661353f43c8d10fc66891a7f"
+            },
+            "native_pending": 2,
+            "pulse_ms": 0.035,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 1035,
+            "section": "Floating point and rounding modes",
+            "rule": "FP construction from literal sign/exponent/significand fields",
+            "id": "r1035",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 7.7895,
+            "detail": "1",
+            "proof_sha256": "6e47d29f8b69e9acd9f65e6858ce953ea04f4c8fc69fb344856e0afe75ff8476",
+            "proof_bytes": 57,
+            "artifacts_sha256": {
+              ".proof": "6e47d29f8b69e9acd9f65e6858ce953ea04f4c8fc69fb344856e0afe75ff8476",
+              ".fst.inc": "7b89b3a39557de928ba67dcb27b2b01aef08a0c5d115e61c084beab138c2369d",
+              ".source.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+              ".actual.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+              ".expected.smt2": "3b751d096613e92f0b65b8ddba43475322d342820939d54041d14e944d69edd0",
+              ".proof.json": "cffb5e35c13b2d228cb11055d0f061d0671f7ee3d9304ea42d5487ece15b881c"
+            },
+            "native_pending": 1,
+            "pulse_ms": 0.0292,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 1036,
+            "section": "Floating point and rounding modes",
+            "rule": "Literal BV-to-rounding-mode conversion",
+            "id": "r1036",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 7.1992,
+            "detail": "1",
+            "proof_sha256": "f0386a9ff43f3902b37510022f1bbeed20f5b291d104cf2ade6701e44164afe8",
+            "proof_bytes": 49,
+            "artifacts_sha256": {
+              ".proof": "f0386a9ff43f3902b37510022f1bbeed20f5b291d104cf2ade6701e44164afe8",
+              ".fst.inc": "2505ffa9ee2aab40214e3b5cff3fb3b2d0c6fdc175aafe2d33dcba04b0273b41",
+              ".source.smt2": "8ae181c5ee975b4cdc500cee2c3436716ccd89c78055495c178fd7b18320f9d3",
+              ".actual.smt2": "789d20c9167ca44acd39d0e736d82ceedb34902fab9c2cd2b960bedccd9fee1f",
+              ".expected.smt2": "789d20c9167ca44acd39d0e736d82ceedb34902fab9c2cd2b960bedccd9fee1f",
+              ".proof.json": "27754f47438c829eaf2c785fa8324d07ffd751b637350ef6a17b9dac7bcf9dce"
+            },
+            "native_pending": 1,
+            "pulse_ms": 0.0213,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 1037,
+            "section": "Floating point and rounding modes",
+            "rule": "Literal FP-to-signed/unsigned-BV conversion, in range",
+            "id": "r1037",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 8.2835,
+            "detail": "3",
+            "proof_sha256": "12a336103a741a5537c6d84064a2ed9e291564a9a1214d375185760d0d81d4fa",
+            "proof_bytes": 463,
+            "artifacts_sha256": {
+              ".proof": "12a336103a741a5537c6d84064a2ed9e291564a9a1214d375185760d0d81d4fa",
+              ".fst.inc": "823ea2e2593e62788cdcb3cf621856751db448ccf35f9f71e8481bd3d93de802",
+              ".source.smt2": "4b0cf0f055a44882c20fe31aec7e29e4838cf68e751fd6ea1c2e662cb1e9b3f6",
+              ".actual.smt2": "f37d2b57124be0e7ad2859c42c9d1db85a14e3f52deaf858bc31f4f4b05f6e5a",
+              ".expected.smt2": "f37d2b57124be0e7ad2859c42c9d1db85a14e3f52deaf858bc31f4f4b05f6e5a",
+              ".proof.json": "22771f2f5a7c704b05cf0236042a203f16c4820ddcae0cd8d57670b56ef993d8"
+            },
+            "native_pending": 3,
+            "pulse_ms": 0.089799,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 1039,
+            "section": "Floating point and rounding modes",
+            "rule": "Literal non-NaN FP-to-IEEE-BV encoding",
+            "id": "r1039",
+            "engine": "arena",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 8.0628,
+            "detail": "2",
+            "proof_sha256": "983d183bc66fbe9fcfa134a07da5ef8f0bc65bf9f25484ac271db71fa2f5d12e",
+            "proof_bytes": 392,
+            "artifacts_sha256": {
+              ".proof": "983d183bc66fbe9fcfa134a07da5ef8f0bc65bf9f25484ac271db71fa2f5d12e",
+              ".fst.inc": "9fbeb14873d9b30d533f58b9e1c3dd1b7c3d6fb1d64f6b7df69927b99230ddf3",
+              ".source.smt2": "50762846d29dff0ef0d5bcd3261c8c20614d4a05212d2f0c02dd04a376854bd6",
+              ".actual.smt2": "bb54fc923685f7021b859d61931f8b525e225fc32adea9a7e5bc03ec7a582947",
+              ".expected.smt2": "bb54fc923685f7021b859d61931f8b525e225fc32adea9a7e5bc03ec7a582947",
+              ".proof.json": "5c5130d020e19f3f71e1490a2e95d9710e9545005f49406943194e8a7128463b"
+            },
+            "native_pending": 2,
+            "pulse_ms": 0.0677,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 1041,
+            "section": "Floating point and rounding modes",
+            "rule": "Finite literal FP-to-Real conversion",
+            "id": "r1041",
+            "engine": "arena",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 8.2469,
+            "detail": "2",
+            "proof_sha256": "51bb0f6a7854286343a81297f565b8603166e736345cb99bdc849e762a090c28",
+            "proof_bytes": 355,
+            "artifacts_sha256": {
+              ".proof": "51bb0f6a7854286343a81297f565b8603166e736345cb99bdc849e762a090c28",
+              ".fst.inc": "023c018d0cbe137282d3f4f0346cf8dda83b74ab58c5db42db40618d085e4f25",
+              ".source.smt2": "1e3a421a248defa42e1e0978a4444f23c7c4cb6892f4bad83ca0915a48a2ee61",
+              ".actual.smt2": "be5dca29818999678a0a689fb00da8c789617aecc529563dea332d96c9d59ba0",
+              ".expected.smt2": "be5dca29818999678a0a689fb00da8c789617aecc529563dea332d96c9d59ba0",
+              ".proof.json": "83937ea04604b7b71d11db344af0a16b3c0e316592b885f088170ff65ac99fd4"
+            },
+            "native_pending": 2,
+            "pulse_ms": 0.0495,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          }
+        ],
+        "subset_provenance": {
+          "source_extracted_sha256": "d4be0d680809987d8f18eb88ad709beb85322ae404dd8f7ae15dd5a7a6b7c2b6",
+          "source_rows": [
+            1000,
+            1001,
+            1002,
+            1003,
+            1004,
+            1005,
+            1006,
+            1007,
+            1008,
+            1009,
+            1010,
+            1011,
+            1012,
+            1013,
+            1014,
+            1015,
+            1016,
+            1017,
+            1019,
+            1020,
+            1021,
+            1022,
+            1027,
+            1031,
+            1032,
+            1033,
+            1034,
+            1035,
+            1036,
+            1037,
+            1039,
+            1041
+          ],
+          "reason": "Ten real PARTIAL baseline DAGs; all22 retained FP artifact sets unchanged under explicit CRLF-to-LF comparison."
+        },
+        "replay_sha256": "d6ee96d086852d9b156be9b6fea61d7f443fb563df3a357de198121709859237",
+        "dependencies_sha256": {
+          "fstar/ast/Z3.Ast.Binding.fst": "33756ffdac97c137dbc99f1fb491a499a48062d5510b86157005f12f04dd9282",
+          "fstar/ast/Z3.Ast.Binding.fsti": "90baedcfc2f638fc0c4fee41102a7c5d8c3dbec8e66b2eb7186edcd270058479",
+          "fstar/ast/Z3.Ast.Operators.fst": "95b1a9d9db100e2b5951c1f352283b784067243b941a803221af0e3798d46e2e",
+          "fstar/ast/Z3.Ast.Operators.fsti": "eaf83d93a6ae66a6b92b069c688281838249872ad95d979b34fa7c13501f9c76",
+          "fstar/ast/Z3.Ast.Scope.fst": "b1801a09ae82b99f2b0ae1bb1ddd69494c605f00521423c010d7c98c6b879614",
+          "fstar/ast/Z3.Ast.Scope.fsti": "f0f4e9d46b290fbfd375f440fd32aa2e88e0c1fc7ceba4e34dd72f317c296695",
+          "fstar/ast/Z3.Ast.Substitution.fst": "deb71f3eb5dc3628792204c4d7b1c96bb236476b76eaa580d456394c66e00e92",
+          "fstar/ast/Z3.Ast.Substitution.fsti": "2a305282f2d207b4368bc128f318b60494c19d51cfde8cc3b7d19926e137d7d7",
+          "fstar/ast/Z3.Ast.Syntax.fst": "222df9d9d17ef900c8cfa4319da32686712eea5146590e8a8143a74b8cabbc64",
+          "fstar/ast/Z3.Ast.Syntax.fsti": "d156f0ba06cc45da5ab69ce63ec46a3d16cd93b2c2827895f9964c891ba04642",
+          "fstar/ast/Z3.Ast.Tags.fst": "a2a4d2416d387b38106a2517b87b5eaab3202ea870f6ccb30db365e3860d31f5",
+          "fstar/ast/Z3.Ast.Tags.fsti": "d9653620a844c0089ce76b03e2b07ff1b754f4ba5d74db62ac5d665abba36e59",
+          "fstar/glue/arena/bv/Z3.Arena.Bv.Semantics.fst": "3440a7d5e6db5c78c282f2e7c3ebbb5e81686996ae192f71ca49d092c92dcd47",
+          "fstar/glue/arena/bv/Z3.Arena.Bv.Semantics.fsti": "d6dd57e953f309837e4bb87ccf04866af277a36299173b498496c951033e7ed3",
+          "fstar/glue/checker/Z3.Checker.BvRewrite.fst": "d17cf4b0fc295c10959749e6e0237ddc5e9d42a0ac09e69f88636581538e032a",
+          "fstar/glue/checker/Z3.Checker.BvRewrite.fsti": "05a42f9396cf840049df0a3b0a1d255a74bfef7ca22c88f976601deee91ef299",
+          "fstar/glue/checker/Z3.Checker.InMemory.fst": "e6155fcddfd3557c0c29f736d4619a271b0375313230fa6f8dc64243d297c23c",
+          "fstar/glue/checker/Z3.Checker.InMemory.fsti": "30b1ce6afc95f7b5ca65e936ba269005a9a24e04478e05493b221dbb3af0c184",
+          "fstar/glue/definition/Z3.Definition.Conditional.fst": "6f3c1b07007ad7a0a7802796379614db64ec7acbaa36925d9c9d56ee29fd9492",
+          "fstar/glue/definition/Z3.Definition.Conditional.fsti": "148122394284389b6afee187fda5c78034f7c73ec33bb977fe39c65ce7e20a63",
+          "fstar/glue/definition/Z3.Definition.Recognition.fst": "2b43280c22d0c8e302dc3ef58fae99a117b3905f41000f751696963c421d9174",
+          "fstar/glue/definition/Z3.Definition.Recognition.fsti": "62c594e4c6b5cc6ad26ce47a351d5b9ab781152a7c97e4fd2c9c410989873921",
+          "fstar/glue/definition/Z3.Definition.Syntax.fst": "461ac65010c795aec7360ae3d5437e9cb8b5e9bcacc0921c00ec24469bfa512e",
+          "fstar/glue/definition/Z3.Definition.Syntax.fsti": "fe93703eeb93886d18979c96d45f4aaa8a32896ccd28c6b9fea3bc446f5d19bd",
+          "fstar/glue/document/Z3.Document.Preparation.fst": "b97c8382ddb13aeb6ea7ff1478350858abe52ae2cd89fb1ca766fe49b76238ca",
+          "fstar/glue/document/Z3.Document.Preparation.fsti": "fb3f0def5baee724dbabc9a43ab08116aa498332d20192a4157a6b5851550239",
+          "fstar/glue/document/Z3.Document.Syntax.fst": "c5b24151af1e3665e7c2799095edb0a1c81d126da24f12b77484e4998b4a1c1d",
+          "fstar/glue/document/Z3.Document.Syntax.fsti": "484aea18fd323bc40ac37705875665cfd36250683d734c8fca71971ac470dd28",
+          "fstar/glue/proof/Z3.Proof.BasicRewrite.fst": "4b461709ab289bbfd520f47c5d8b6f8f9c5c65c21884f06617263cd8e6df790d",
+          "fstar/glue/proof/Z3.Proof.BasicRewrite.fsti": "d067ce5099fd0741ea09137ea7222435591263204845c4e8e6c9c8b59a41863e",
+          "fstar/glue/proof/Z3.Proof.BinderGuard.fst": "76f23ce3d31fb12df5d3aea8063dddae7f5b7046a1ebd7d78281a0911515a68f",
+          "fstar/glue/proof/Z3.Proof.BinderGuard.fsti": "d1757542fd7b5921526a6d58b9829027f3b49b430bb08663a5e693d09d8699ac",
+          "fstar/glue/proof/Z3.Proof.BinderScope.fst": "ceef847ac052f8a6b948762749427018b7938b64aa1fae7f58929013a0f5ef6a",
+          "fstar/glue/proof/Z3.Proof.BinderScope.fsti": "7df73533f70e4ac5c66d4508bfe0797fde4f9e6794e0affd90f54ca7a8652aee",
+          "fstar/glue/proof/Z3.Proof.BinderScopeSoundness.fst": "7fb35d51fc8e2bfbf54ac5e5755619ac094623f0883fbbd01a243928a24d0170",
+          "fstar/glue/proof/Z3.Proof.BinderScopeSoundness.fsti": "1c202a2681fa7755aec2c0dba127c2b97d2ea530b7fd56112ce7b9715464b91e",
+          "fstar/glue/proof/Z3.Proof.Checker.fst": "5ff66a4e914262e8bdc5d826e94b6bb50b8e828a93d3a002c1165a9b3df761cf",
+          "fstar/glue/proof/Z3.Proof.Checker.fsti": "17e351c0cc55a755f174ee937ce67ae5cdccfcfa6d181a19fd95cbaf13f03d64",
+          "fstar/glue/proof/Z3.Proof.ClausalSemantics.fst": "96b7308476b45b5b626fa51232503fb29c5d79e6365207ab0fd02f59c323dd7b",
+          "fstar/glue/proof/Z3.Proof.ClausalSemantics.fsti": "3feb453909d591d029219758b94b87934206be061747dcca975add2e4c162786",
+          "fstar/glue/proof/Z3.Proof.Clause.fst": "ca4344cbd647ab3e942bdd2ddba6b005a61a5bc399c7aa19f6397f12332b04b3",
+          "fstar/glue/proof/Z3.Proof.Clause.fsti": "6f17e13ba1da1514a2dfe5389911aac09020fbed3bbc7ca7a90ab2836cd29df0",
+          "fstar/glue/proof/Z3.Proof.ConditionalRewrite.fst": "442cd111baa34b879053b9c71c1be59299bf8794b0603dd36f71879b80d61d62",
+          "fstar/glue/proof/Z3.Proof.ConditionalRewrite.fsti": "ed6ea6fa5750f511bfdd1b08ad26d294ab3498caa9525dbc76d4335e629815c3",
+          "fstar/glue/proof/Z3.Proof.Distinct.fst": "6a848b75d0dabfcf7460269372fa5dd72abf64861907813896cf9dee39665de3",
+          "fstar/glue/proof/Z3.Proof.Distinct.fsti": "41b439e16cee961efbbe4d79e2653b5ac69295d8eaea3d12f86de70c0592f38c",
+          "fstar/glue/proof/Z3.Proof.DistinctRewrite.fst": "7cd84eaeee7abb486c52f90685e6b728ebf10ba2ebf2595e90fad611dcc3e9c1",
+          "fstar/glue/proof/Z3.Proof.DistinctRewrite.fsti": "7bd184206bb873c4534855da896993509413ffdc95d1d4d3f95ae62e3a5d3f67",
+          "fstar/glue/proof/Z3.Proof.DistinctRewriteTests.fst": "ffc2dbdcd28b394a606ee2dfc25f9a9123e61063ce46f42f8103921843b6d3d7",
+          "fstar/glue/proof/Z3.Proof.DistinctSoundness.fst": "886c2c9a39ba2883949eb33ae9c762547d7a433c2e4a607646a32ab2fbfd880b",
+          "fstar/glue/proof/Z3.Proof.DistinctSoundness.fsti": "eb8679695673b5ea9b0d15d2348371a4be225f4b4e6cc30c6b693e6235e5d173",
+          "fstar/glue/proof/Z3.Proof.FiniteDomainRewrite.fst": "c78aed989311c6e4e8c695c3542b5a4f55b27984e2cf1980a3ce42dd8d4ecc52",
+          "fstar/glue/proof/Z3.Proof.FiniteDomainRewrite.fsti": "eb337dd578806b196fccd660503932a80b963bffb70e2b78509bf295b8ff8cdb",
+          "fstar/glue/proof/Z3.Proof.FiniteDomainRewriteTests.fst": "9a16742f26362c9f693cee814c0b9faf2ed87d60a8b8399b695ad4fa2e4b4b41",
+          "fstar/glue/proof/Z3.Proof.Hypotheses.fst": "327c3645e696ba3a038900ddbbf344da3706adfb7e1ee57c9f21ed7593b3c15b",
+          "fstar/glue/proof/Z3.Proof.Hypotheses.fsti": "bc6556f091d95a1465b6d8c8c06e41a05e137818ff945bc548f7da7b363207d9",
+          "fstar/glue/proof/Z3.Proof.Index.fst": "e0971be062c28c8d2cdc135f113e6a99b495b92e55d248e78fe92221ec7736cd",
+          "fstar/glue/proof/Z3.Proof.Index.fsti": "1bb11f6d39176139af288460797a6a10de2bde0f5b766bfe6ae86721ad6bc133",
+          "fstar/glue/proof/Z3.Proof.Normalize.fst": "009963cf25238038963c82f5019f3340f0c0463396ba90dd8cf1f1ab92ff1ab4",
+          "fstar/glue/proof/Z3.Proof.Normalize.fsti": "a593b560d7edfe1b2c8a7fc1d27712d2bca1cb8d3927de9b5f88a773fa1eda65",
+          "fstar/glue/proof/Z3.Proof.Observation.Semantics.fst": "41184d4c80a3c5a5521f74720afaccaca8af383c4585c75760bcf293a75ef6a0",
+          "fstar/glue/proof/Z3.Proof.Observation.Semantics.fsti": "97afdfd079f9dda89c2b7c7f1002d88de02866a10e5a9e43835f37fb91b67b7b",
+          "fstar/glue/proof/Z3.Proof.Observation.Syntax.fst": "87ec316fd21e1a9a0f69a3cfe7d5a761d145902ce57e89da02fdab749230eacb",
+          "fstar/glue/proof/Z3.Proof.Observation.Syntax.fsti": "70c9314a16dcdf00e237e2e069668c305633c0d2a8831cbbc4d57d1346942c03",
+          "fstar/glue/proof/Z3.Proof.Semantics.fst": "d537c06acaebb7cb222f0ec76067ff03a00dd5f8361054c0e9b2cbe8cc75b57e",
+          "fstar/glue/proof/Z3.Proof.Semantics.fsti": "c59d16ac3b80a292af44853fc7d1c6417df89d8e6de3acb2b5dbd5e9ad2d84eb",
+          "fstar/glue/proof/Z3.Proof.Syntax.fst": "13c31a2aa56623b6bf5cad7dba442424345d32dccce4f16b14bafa7803ca1ac1",
+          "fstar/glue/proof/Z3.Proof.Syntax.fsti": "435b6b87ffdf239ef38d662c731b6efffb38469ea50f945bdced7a0063396452",
+          "fstar/glue/proof/Z3.Proof.ValueIte.fst": "3694f8788e6004a77ed8f848eb42f465bdc8cb5bdd73e47e5f59971e1e7d7f34",
+          "fstar/glue/proof/Z3.Proof.ValueIte.fsti": "b1a0362f475ef3f5d167c2adcc7a1d16df7f368b45430d772700176f23d77507",
+          "fstar/glue/proof/Z3.Proof.ValueIteTests.fst": "4ccc41cca57ae701e04042168a74c825ada2b1cc87b2fd24f09bd96d15db7ca9",
+          "fstar/semantics/Z3.Semantics.Binding.fst": "311a4533fde9bde318ad369dda50db4fc0d3ea075099930437b1822e069cc905",
+          "fstar/semantics/Z3.Semantics.Binding.fsti": "631b8711d3b831007003541f1f08ed676fee56512627932fc9efb26730d1b28b",
+          "fstar/semantics/Z3.Semantics.Core.fst": "ac35fca920121e53c42847659ff340f91593139c1c8ce4eb8b629313ffa6ca28",
+          "fstar/semantics/Z3.Semantics.Core.fsti": "4a91574e96e0aed5b8c92e32bbc685d5b9c8a213a58be06a99884ec2e9161179",
+          "fstar/semantics/Z3.Semantics.FiniteContext.fst": "3e1e3f74cd888f37e6d7b4f4fd38d647687d098ed0cf6db2f6a926236e7cb2c7",
+          "fstar/semantics/Z3.Semantics.FiniteContext.fsti": "faf73c81273c20da3f08e14bc9cf6d89d364cefeb7047dcf8f19b07d73f6925c",
+          "fstar/semantics/Z3.Semantics.FiniteContextTests.fst": "c56b91f2a77befef69259e24592abf7bf32125a15426a9b55c1e76a014789f04",
+          "fstar/semantics/Z3.Semantics.Lambda.fst": "448b067b22ce37328579152c2471c5902f64bb3ca2a281fd3e2af243f9c94f90",
+          "fstar/semantics/Z3.Semantics.Lambda.fsti": "e07aa29328329c1dd96ad66c8f7507d088d0e8a9bfdf0919443c687ccfb6dc51",
+          "fstar/theories/arith/Z3.Arith.IteAdd.fst": "40d2c9f3b2165dfdeedc407feab629e0ddda78ffac35ac6e3328ed290ac57f73",
+          "fstar/theories/arith/Z3.Arith.IteAdd.fsti": "4615f674f5e368fc92fd6f3d54917b7e9ce5b6bac97aad6ca36a650da5a3ac4f",
+          "fstar/theories/arith/Z3.Arith.Polynomial.fst": "0060febb3fa43991c070d4ef0d022f74743c63c2cb33b3d1eacfc8c63725c018",
+          "fstar/theories/arith/Z3.Arith.Polynomial.fsti": "1ecbf1064abcb531efe9dfe9f03622fd7d1ddfc4c1a17a1a4a980cc1be9d2287",
+          "fstar/theories/arith/Z3.Arith.RewriteDispatch.fst": "d1390864196c4a86fb53d61e89f16f97012173e9192855841557c4b40b4c71a6",
+          "fstar/theories/arith/Z3.Arith.RewriteDispatch.fsti": "9524de3f32c7d9715d42950d397e97253350ad0aad17c5166f811dfca6ae8751",
+          "fstar/theories/arith/Z3.Arith.RewriteIntegral.fst": "80aa26eb74cefe0a014be284bbf330b40499eac49ef081e1a83af4b6d3bc59e4",
+          "fstar/theories/arith/Z3.Arith.RewriteIntegral.fsti": "9a3c503044397d78e57b395d8745f4ad7df0cb8c950ab3fc7fde0e4dc04ed055",
+          "fstar/theories/arith/Z3.Arith.RewritePolynomial.fst": "19810ddf8bee56316e44eb9f68578049563f46dcb450d7de89eaaf4ed567ee41",
+          "fstar/theories/arith/Z3.Arith.RewritePolynomial.fsti": "002f47205913228cb5647e7ff0d52e52ce22f7e269ec06c55c38c506e308ae43",
+          "fstar/theories/arith/Z3.Arith.RewriteSign.fst": "86bc2b1c183b3842d036231020d300bd97cf9f41f9dc9b4be34638a7775a44e2",
+          "fstar/theories/arith/Z3.Arith.RewriteSign.fsti": "1b7f2ddf59101b4b838e4010d3c1871485f95ea7403bf09a68f9de4851afebfd",
+          "fstar/theories/arith/Z3.Arith.Soundness.fst": "81725fdd01d1f4a4c6586b01bae4bc903920b3ed4dd786d7a3791528e30dbf7e",
+          "fstar/theories/arith/Z3.Arith.Soundness.fsti": "42c765df0507444e925e07fbbbafd91eb4433616d7e779b0b0e1ca02017bafb6",
+          "fstar/theories/arith/Z3.Arith.Syntax.fst": "bfb7e71bde593cd3a9d2e97b7e7bfc5873a5ea3463404796132501f055ec03c0",
+          "fstar/theories/arith/Z3.Arith.Syntax.fsti": "7887b8548a168c84a187aee6dcac3c16417feb65328f5f34bffe5d8e0f288c60",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Bounds.fst": "3bcbeb397e5b14a8b0341306dbcf55f478b6c9fb2193eff5255debc85e7a33cc",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Bounds.fsti": "8b50164535b6fd923eac3b7fd936ea3743e3a8436b1d144b2af8f1c3f0062930",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.DivisionExtension.fst": "cc85ea65f0bea2cb8a22a5a09659aca87885a90898c46898a7b3293df7cd7478",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.DivisionExtension.fsti": "24999356e50d956afc8e6262de7a71fd7dbebb12558a5f726b1b7d48a88eab28",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.DivisionSoundness.fst": "7dd6151fc093af25bb778b1c1d3690659295b5dec82400dfff099e5a360f4bd5",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.DivisionSoundness.fsti": "571ee05c93cd62108dab333f7c183264f448f7d3e3fa39b7a18cfb07696468b7",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Power.fst": "79c6e9df5acab4765170b8110bfae4100086d9ca0f46e7874d679e1044ac451e",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Power.fsti": "ad0197319f2d2ceadabfd47643213ccc96c32740964123bba5c201a65071bf85",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.ProductZero.fst": "ac18fbbd15e1125ac8d1266e3590bbe1c6391d93149c9a82aa7eafe6ffd0ac3a",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.ProductZero.fsti": "aa077dde4b922b5e5659bb43e5ca78737e68725f93252052b941d704141f6f28",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.QuotientClause.fst": "5564e3508d3284bc6489890c3ce61413a2c11efd755062d333229c5ea2e174df",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.QuotientClause.fsti": "0292be2b36fe9682e35e9d408f4b5c105f94626b33ba65dddf8857e80d9c9075",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Rewrite.fst": "0b3cca987100cb00b25824bb63ddc14dd137e58b2ac483417ad11884dfd653cd",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Rewrite.fsti": "c0105e3d7dd9a29677bccfeb93f04c74ab3960ada46804713c4602f3ffe3f9f3",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteDivision.fst": "1363c1b1ae91fef17a1b03a057281005692c405b4f6fcbfaa0858805f5d5e15e",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteDivision.fsti": "d7a8cffe08fe31dbd6d3ec85be390c302728ec032578982eddc3c8c79780ec12",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteModular.fst": "171da9a81ca60e9efacafbc62916c99a264c94eadfe03efbf2e572f3584b6a36",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteModular.fsti": "9bdfb73f14b58282c57a31b2cf7be70fb443ee8fd98190eb7f430005d34434fa",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewritePowerChoice.fst": "5c15f5b67d5e2f6839d1103bd4cbd7f29bf063f85aab362835115bd9d7ae47ab",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewritePowerChoice.fsti": "be5772341aafbe1419b4fd4424e95fa33d5195bcf042ce70464e405c1f1fa652",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewritePowerProduct.fst": "ceace90ba1e21ec88b9ca49a368b592a703aff2fafd3409647b07fb53034ffa0",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewritePowerProduct.fsti": "aac72b58a26672b0ecc6a267409b1aee7e3b7ddf9b380f8e5a51fd998d4ac33c",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteQuotient.fst": "87e30ece73b962ebc52188ddf356a994e7570a6b9767324fddeaea3e0b81fb31",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteQuotient.fsti": "0d3f33d51aa3e47dd19ff7ae5e4aea710886fa1eb9d4f1c7270a980683ecb286",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst": "301441c8cb9d486408f6500aa78204fdf4397903371aa65d50113985bb29ea8a",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fsti": "3be95d2ae2308692f9b419ae75f88ec3f24bd1d813a454d886d86461f0eeb352",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Semantics.fst": "b20f73fe8cd1dd5e47a915a7387b62d5b060edf0ce5f558548906d404a258438",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Semantics.fsti": "6dc876e96349be936297e7d417a54205ab6a9e849c396849e3f1cb74aab1a03d",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.SmallQuotient.fst": "a01472e321c7768e13c2eb82146b438d0655de74ddfedea3fc351a42a62376b5",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.SmallQuotient.fsti": "e64b9451dfe3c93358c2eb0d147cc030d36f00ee0e61b7d530fe102ccea57d8e",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Split.fst": "ba2ee300157c7ee3993ce92092f59c1d4f38a2a26158c022d837a6561e2f457b",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Split.fsti": "7f56dc04d5fd1a04ed8793bf08c350e81e7c91f61535295d166f646df75fc746",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.SplitReplay.fst": "bf0e899d8ebdd9b9e65344eb9cbc50b72225fdbbf3eaeb737de995eb3cccdef1",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.SplitReplay.fsti": "a0d3f1465c351911384a5a6eb739ca20c18154adc591d16fe9d8d0208aa437a8",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Certificate.fst": "9265f4d2f321ed134d12614211265fb291af0e3907c9d7e2a23b2eebff58cc3b",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Certificate.fsti": "68d4f98c79e96c0e82f242af1d8c004aab0e650a576ebe3d27edc023004c4b5c",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.GomorySyntax.fst": "2051ce34ae172db5d19695a229cbaeca24791d0c0b8e604351df5c4156f23ca0",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.GomorySyntax.fsti": "1291bfebd4b6e71f98726bd36a7ea974ae605325331c81e519bc5a209b061927",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.IntegerCutSyntax.fst": "e91a514f287a56356adc6c6e180389fee8063aecc0858f1f39c2e19f40179b49",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.IntegerCutSyntax.fsti": "3f6223d2c521aa8750e162338c3b29702a6b5d2a5537ceb93c00ccaedec3fa2c",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Semantics.fst": "ce52ef2c25dcd9cd302b43e2ab703e291f2f5590350f78b03cce21f6b6fcba41",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Semantics.fsti": "832e5a8e3f65db47a5e98a155b5bffa27cac3af2db7ac6d35b3c3d754005001c",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Syntax.fst": "0dfdfc76d4b4e05280861616012f74ca1e3032756213ef572fc09099270caee5",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Syntax.fsti": "2e097a8c2745e39ad856e3081aa54564f47da7c20f40008bd175ec72bf8d71bd",
+          "fstar/theories/arith/real/Z3.Arith.Real.Bounds.fst": "7b4fa146aa2106490be34fc03d1e577b572ff72d4e9f508a8832d75c0ad6862a",
+          "fstar/theories/arith/real/Z3.Arith.Real.Bounds.fsti": "c4108284ecc5c1a0eec7000b247358066b82bbd3dd99183be9366a0a357b4233",
+          "fstar/theories/arith/real/Z3.Arith.Real.DivisionClause.fst": "8a78309c065dbe4da6e88d03043d104f13b29452b7742b3c67944597775de7d0",
+          "fstar/theories/arith/real/Z3.Arith.Real.DivisionClause.fsti": "5342c5691442db6764f9dbff2912c15131489d905cea546846fc0a520acd1694",
+          "fstar/theories/arith/real/Z3.Arith.Real.GreaterOne.fst": "850051365d9a7aee8bc418abc1eaefc2227f61cf6cce67e4a646b9c5883c7d2f",
+          "fstar/theories/arith/real/Z3.Arith.Real.GreaterOne.fsti": "058f4da8432d9400b79a5641a9a914e9ec4e51ebd011f313424daf6327ff0312",
+          "fstar/theories/arith/real/Z3.Arith.Real.Linear.fst": "2cd27aa4d58e28186446f1e8d5b4ac7f8fb86a0114a8d549ec56bfcae571daf4",
+          "fstar/theories/arith/real/Z3.Arith.Real.Linear.fsti": "5b6d2edf91082163201e42a71b6bbe6b178de95edb197f1390cee1f316e7de98",
+          "fstar/theories/arith/real/Z3.Arith.Real.ModelExtension.fst": "67d9ccfde9f024168c1c3f9518fd161a89b7ecefd2b423b177520ea80bb4b10e",
+          "fstar/theories/arith/real/Z3.Arith.Real.ModelExtension.fsti": "daca41c89c26b470b3264c6268287eb8a1c4cf6282b42678091f6aaff6869141",
+          "fstar/theories/arith/real/Z3.Arith.Real.Nonnegative.fst": "d5383135c021dd266bb37b9f65b3c5eef13f1b18e6c8f786122efe420748bb93",
+          "fstar/theories/arith/real/Z3.Arith.Real.Nonnegative.fsti": "3ed1e07f1dc63d6b5dbfe3be3394d4b6d5a8955003513a75738fd6b7ddf1ab7b",
+          "fstar/theories/arith/real/Z3.Arith.Real.Order.fst": "bc197948119d3e43137517d3a8922cb28b032a3b9e6bc3be3d467a8a04f9e6f7",
+          "fstar/theories/arith/real/Z3.Arith.Real.Order.fsti": "fbdcb65c11c7314c204680facd2cecf74bcc4d273fbc184e0e4af0e82a5bdaef",
+          "fstar/theories/arith/real/Z3.Arith.Real.Product.fst": "c1f7af5841cc95070c0eca018d649a23a61f936d67524d81c999dbcc2e0adabb",
+          "fstar/theories/arith/real/Z3.Arith.Real.Product.fsti": "ee3608f90e26b61d6d22a68b026657307f06da8e9e38b3c46bd34fd589f818e1",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteBound.fst": "22fcc13c9fc053cd63c8172222601d26c5c21bc47da3a2360bda19d8b18ace02",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteBound.fsti": "3f6ad71ea5d3bef6e91fbbceb7b6401ad793baf5f6598d86ceb5fcbb1dc69035",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteCast.fst": "c71689c0b2c03e2d2fdadb6923237b93a0427cf30c587b28aac8cc6ad491ae0d",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteCast.fsti": "601b7ccf521041586120ccb0e5e2c4b534333f2e1b249430f5f172eccc028fd8",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteCastComparison.fst": "3c4506e0c3e3da9bce4f6f2e7bec791d0af99d91b27f2451ead569e2bc54da3c",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteCastComparison.fsti": "59597a14ae560b7207c76298e0ef06b32d75f3f8d1c975b1361874550142f633",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteConsecutive.fst": "a9a7837e17b90fbab4bc46fff1e2457721b71975dbc238ba766dd2ec4690e582",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteConsecutive.fsti": "d92c8015bcd9bdeca337dbd65dc8dc7609c853d4f8cc2a412fac94f3246eb885",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteFloor.fst": "70a2bedead3a4010f53d31c87575d543a03688976092bac71c3d2d47a2d49d1c",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteFloor.fsti": "de78ba0c2ea91c680552882f85f6be44b3e04eed71c7050412398db1a6f713b6",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteFloorPredicate.fst": "00c71283376ba913b132b2e39439ae40445a93018dc18512b85bfcbfd8e0f37b",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteFloorPredicate.fsti": "5db271ba0ac5520c3c63146edf7f6257ac962d255f94e21149a23443c10d608c",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteProductSign.fst": "fa9ca9dcf505ceb5a35c85c7c4292cec7b846081db78978e45f4f0d40aebb4b1",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteProductSign.fsti": "d1235627e519ab3cd57f9f2d0d3f26b7b758584efb0e41b9dd4644b862bec21c",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteZero.fst": "283fe3ba02e1ef4845d2adf964f08e5ee746dd64ecc7b0d82ee5b41c44ef7549",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteZero.fsti": "dbc01be7f735d0a3208238af952113e90eca76301a52d8e81054a8a20a5c4753",
+          "fstar/theories/arith/real/Z3.Arith.Real.Semantics.fst": "0b70d94cc2810a9ad3f2da7d7e7ae14b40b4c1b2a225cb4388baa74b50865921",
+          "fstar/theories/arith/real/Z3.Arith.Real.Semantics.fsti": "497c1600a8947b758b1dbb98eb0e8090800169ebd9d9747e7f9fa4a9acc1c439",
+          "fstar/theories/arith/swine/Z3.Arith.Swine.Power.fst": "d064707204c7ee21924025011a3ace58e863de9dee976e4a7ec6ba16fee07695",
+          "fstar/theories/arith/swine/Z3.Arith.Swine.Power.fsti": "32563cc55caa4f2f2616b0e5065611277a800844543f38cec55ab9566c070ec2",
+          "fstar/theories/array/Z3.Array.BooleanDispatch.fst": "9328569da213205e191b310fb5060ccffd0733eaa3014d651bc6a779fd84efe6",
+          "fstar/theories/array/Z3.Array.BooleanDispatch.fsti": "721f390c3208513b985ed33b4d56872862771c57ad1e86a5dd1b16758d2b2cb6",
+          "fstar/theories/array/Z3.Array.FunctionDispatch.fst": "d0f69ba67b28464c18983821b3ed46853b85047984069d0c2e5a8fc3de3eb7ad",
+          "fstar/theories/array/Z3.Array.FunctionDispatch.fsti": "087181e64be8bfcdc2f3c302074b6bc19d89a628bb0af44d37e4c95623fe7971",
+          "fstar/theories/array/Z3.Array.PrimitiveDispatch.fst": "f84fee7f85cfa07b19beeeb330aaa7ea057ed1cdc945a63c3b77630ce77b96b1",
+          "fstar/theories/array/Z3.Array.PrimitiveDispatch.fsti": "5f2d5d4c0d310180431327d735e86926e8b43d5fb7ab8898c3f5983fdd48ecaf",
+          "fstar/theories/array/Z3.Array.RewriteDispatch.fst": "072bcb9f0ba62af53417399b9617c8554cb8c633fdc44dc27b61e7b852832ee5",
+          "fstar/theories/array/Z3.Array.RewriteDispatch.fsti": "f6acf331ae3de73dfc0f5bb2e1dfad12e31d7b25f019069e4cac988633e00407",
+          "fstar/theories/array/Z3.Array.Semantics.fst": "ac95f7c7972c956a771badeccfbde8704be84db550072e991acba0a83d90c77e",
+          "fstar/theories/array/Z3.Array.Semantics.fsti": "dcfb9db14a0694ce3f16bcf7e8f4c3e0cb368c2590c852d84c8ff868a31eb79d",
+          "fstar/theories/array/Z3.Array.Soundness.fst": "8780f88e3d7e9c139c7cf56963be4f12a3cbe38d5076e2571f6dce5cde18cc74",
+          "fstar/theories/array/Z3.Array.Soundness.fsti": "b2064ac0f63c5712a973590594c4f1f5136e988e372c16059b6ceef93cfa11ff",
+          "fstar/theories/array/Z3.Array.Syntax.fst": "de0300e52f2f2dfd2136d140a8cf23f409ac6c833af68ff20a2e6a833b8ab993",
+          "fstar/theories/array/Z3.Array.Syntax.fsti": "f6b677dac3327063d5ea9d10496e3938b32663fe01dd8e81eb4aed9bfb42de57",
+          "fstar/theories/boolean/Z3.Bool.Conjunction.fst": "52b280fa84801249dae684a2841094e07d900f2ac63e756b9c34a80df45dd6eb",
+          "fstar/theories/boolean/Z3.Bool.Conjunction.fsti": "7c43963f68b6837bcb047c8953b43a93e43b96a5949ed0a9e8cbe94e9e6e2c3f",
+          "fstar/theories/boolean/Z3.Bool.NormalForm.fst": "b030f700970b760ad369a3eab587e58dd125943262ab46a197d49486b8422b8f",
+          "fstar/theories/boolean/Z3.Bool.NormalForm.fsti": "1fdb979de0789fdce4cb51b60929df017377b8b4dca9d4483ff37977d1561c8a",
+          "fstar/theories/boolean/Z3.Bool.Rewrite.fst": "cb5ef9fd59800ede1f77e4f54a5db6b46f5efde6a59eca3864a995126ddc5f94",
+          "fstar/theories/boolean/Z3.Bool.Rewrite.fsti": "12d0597ad32691f85cf9dd6d031877b221d6b56984bbc5cd8f318f85b8d56383",
+          "fstar/theories/boolean/Z3.Bool.Rewriter.fst": "c99274c14d9c1ce7b8edd36db3b96d43d323ad02c76209ffed56a51b9b80ea74",
+          "fstar/theories/boolean/Z3.Bool.Rewriter.fsti": "0cee0fcf5fd140d151069b6469f2bd4f72691d49756745a7de2e5751ce7df72a",
+          "fstar/theories/boolean/Z3.Bool.Semantics.fst": "7f083b080937dbd00b0b1314086481969baf7bb1ce3b8c6a485157d7142d3176",
+          "fstar/theories/boolean/Z3.Bool.Semantics.fsti": "ae98c312f4da783b3ac229430744b75db99e3854bf73bcfa8089f611d92f00ae",
+          "fstar/theories/boolean/Z3.Bool.Soundness.fst": "629fb98eb95ae4eb80750444e133fc1a51e58058e1fccae2d147760bc808a3ec",
+          "fstar/theories/boolean/Z3.Bool.Soundness.fsti": "9a0439bae5b25aef0faadc920f6584c455a0ee26763ffc817055f40d3d18a6dd",
+          "fstar/theories/boolean/Z3.Bool.Syntax.fst": "65c323390697827f63453b022af54e199307ff00e5c176113cfdded1aed88a7c",
+          "fstar/theories/boolean/Z3.Bool.Syntax.fsti": "ed546d0e472a74fe402efcef3cb255d2cdab0c5ea93ee3f280d75560ef3cd019",
+          "fstar/theories/boolean/Z3.Bool.TruthTable.fst": "8419008483085b4488184852640f08d956e69680045d1e11c89eba8799363d2a",
+          "fstar/theories/boolean/Z3.Bool.TruthTable.fsti": "32838f622a0f5ff9fb9c85f9d6f5973c0847da5122a6f2799479d6d1839a30f9",
+          "fstar/theories/bv/Z3.Bv.Bitwise.fst": "96f33f833dc3004d3d624446709a8bb192f6191a2cf6e65ffcb4489638c4a8d5",
+          "fstar/theories/bv/Z3.Bv.Bitwise.fsti": "222268a63095a39ebd2026ac6de2a78b4a4df4a8d52c453721deff219ce2e61d",
+          "fstar/theories/bv/Z3.Bv.BlockArithmetic.fst": "472ec5a7a2d210bf037a35d295858309946fa74679edb7b98468d37a22813cc5",
+          "fstar/theories/bv/Z3.Bv.BlockArithmetic.fsti": "82680e7ad877935035780f8bf2091a5ac68b09363ba33e4f50e6d8f35b779051",
+          "fstar/theories/bv/Z3.Bv.Conversion.fst": "21abdeed90b294bbde0d38609b1c2581a373830367c4aee132e9c5590d9dfab6",
+          "fstar/theories/bv/Z3.Bv.Conversion.fsti": "6c39fb2f152af1e450d0188a4cedbdcc7aa1ccd5eb008a765cc8f78002bc1062",
+          "fstar/theories/bv/Z3.Bv.Distribution.fst": "8281590e1e59f248b7163aa36ea9ddd2b7831764c042682cc544c1669d520f91",
+          "fstar/theories/bv/Z3.Bv.Distribution.fsti": "219d2071705b2c38411c067906f4efa11e416f1711c8f4f239ad81d206174b16",
+          "fstar/theories/bv/Z3.Bv.Division.fst": "b3f6c1b2208543c12a59738006e35e74e755a85fbce5cef907cb9f0fd3460025",
+          "fstar/theories/bv/Z3.Bv.Division.fsti": "895d04717c117391e8b3beb88b118339388114c87c7d6a3c40f249e6b6d6e50b",
+          "fstar/theories/bv/Z3.Bv.Equality.fst": "e4a18fb5fe1ecf05b4edd81aad1abc5d3f9bd864e1b5f3e7569dff0cd152c766",
+          "fstar/theories/bv/Z3.Bv.Equality.fsti": "23ce5c75723a6e450ec6b15211f35d606e06e17a8b1bb68d8f43306a90cba098",
+          "fstar/theories/bv/Z3.Bv.FreshSyntax.fst": "55c80404938e291edb97fb85892cdc4252fe11459950fbd7fd2f15627ee7c02c",
+          "fstar/theories/bv/Z3.Bv.FreshSyntax.fsti": "5a5af31e3a320e2497ccabc32f2ce5f38aaec7e4a6386283f07bcf05c8dec155",
+          "fstar/theories/bv/Z3.Bv.Linear.fst": "97f2aa60d2540cd8494dcf967441a9701bb9b6c22135deb4057035d8375c5050",
+          "fstar/theories/bv/Z3.Bv.Linear.fsti": "d53138bc701c83960b8f78dcc18edd36f5e9c5340a90a72519382ddcee7b9043",
+          "fstar/theories/bv/Z3.Bv.ModularOrder.fst": "1da6f9f8d1cc1bdb94589f00639eac806da3a0ef93fbca42cdb29fd5ec0cbc9c",
+          "fstar/theories/bv/Z3.Bv.ModularOrder.fsti": "f5d7a1854377c113138b721c70d47540862394071081583da68b4628a944f45c",
+          "fstar/theories/bv/Z3.Bv.NumericBits.fst": "6a9e6c5fa6bcb5d7f82fe935ea98b3e021a493b73dd301df4a1e0cbd36b87b5f",
+          "fstar/theories/bv/Z3.Bv.NumericBits.fsti": "480e7508ad95e86b75c5eb74133acdcbe55178be150361cfdb4a3fbfa8433d84",
+          "fstar/theories/bv/Z3.Bv.OffsetOrder.fst": "1cb6fbde7a3f1adcb00c00d40435f9b6c7b528ebe560176da10792e62f79326e",
+          "fstar/theories/bv/Z3.Bv.OffsetOrder.fsti": "9bc83c28eae843d50994fe062ccef393a8cffb146b4e8a523f9c6441b7498fa5",
+          "fstar/theories/bv/Z3.Bv.Overflow.fst": "761097f1970f8bba8503028693a85fb09041974ad68590d86d8c86e9109a9546",
+          "fstar/theories/bv/Z3.Bv.Overflow.fsti": "04ea7326c95f5935b157c81424962be1287e9a7a65689abac6f9dd4aaa847d21",
+          "fstar/theories/bv/Z3.Bv.PowerContext.fst": "d41f0110f208bf385208eaadc6407db3e6debf1cf952940cc16e30ba6a3d8160",
+          "fstar/theories/bv/Z3.Bv.PowerContext.fsti": "99191aa61ecf7a1f46af61db68abc50d652ebfe3ec9fe28009723cfb9f49609f",
+          "fstar/theories/bv/Z3.Bv.PowerOfTwo.fst": "642aee06a05dd91968055d6494e7437b5a782732d9b874304fdd0b305befca6e",
+          "fstar/theories/bv/Z3.Bv.PowerOfTwo.fsti": "55df323062ef3e4d788e5d6a36e3d0ab852017509c3f4962e1db4f550be3b5f2",
+          "fstar/theories/bv/Z3.Bv.RemainderBound.fst": "7e41ce2e7e550c1050540d597af83217c70756b51476d7644c1edb65b3113e83",
+          "fstar/theories/bv/Z3.Bv.RemainderBound.fsti": "69577bf23f93dd0e4e3da74e4dd08b47b932bb19813dad9f4950777c600d220b",
+          "fstar/theories/bv/Z3.Bv.RewriteDispatch.fst": "44e72c9fe9f1cc89b0f359fda277cca2e6949bbcda43e41a22ee771d5901b80f",
+          "fstar/theories/bv/Z3.Bv.RewriteDispatch.fsti": "f6e5878c9d1c567ecb79975c2464697d28784ffdaa1a0250a290b568337b9e6f",
+          "fstar/theories/bv/Z3.Bv.ScopedConcat.fst": "7df04e124e7d0f6366bde59a5be74b39984f0251c1bf721e847565ae9d380ce9",
+          "fstar/theories/bv/Z3.Bv.ScopedConcat.fsti": "2c20c5f3d0dc3750c86d767aa63bb2610fc6cae63d9166cc369e9a8ba031486b",
+          "fstar/theories/bv/Z3.Bv.SelfShift.fst": "f5c7ece00b85f23964afa8c9bb9caf84b285259ad9bc58d461905b8ade529c36",
+          "fstar/theories/bv/Z3.Bv.SelfShift.fsti": "a8b655953a8dadc3ba3574c43d0314da7d63b2304dd20676f5bf95a3ba3f6594",
+          "fstar/theories/bv/Z3.Bv.Semantics.fst": "4000d13b7de9605df4ed206e0f13eced84976528509659c45d33c551ca03a68c",
+          "fstar/theories/bv/Z3.Bv.Semantics.fsti": "18a46a75113b1cc274aaac894ad69ed4126db640c6e31d26bae02cf0e8577c6a",
+          "fstar/theories/bv/Z3.Bv.ShiftArithmetic.fst": "f929c4f4852174c4732b52b191c63ed621d190936ec456979a0b10fa0e00a2bb",
+          "fstar/theories/bv/Z3.Bv.ShiftArithmetic.fsti": "b3ca3770928f82f58071f0cb9aa72d11cbab436cfece2a33242e14cafabc6806",
+          "fstar/theories/bv/Z3.Bv.ShiftCompose.fst": "546e4c7fb2267d97fc4ecbac8c43573bf3fdaf1c46e1f996e033a9d8f6b7c175",
+          "fstar/theories/bv/Z3.Bv.ShiftCompose.fsti": "410f9c07870b683636b0f188aae8f75364305a27898edd37c20e66df80a36c64",
+          "fstar/theories/bv/Z3.Bv.ShiftProduct.fst": "739db70f79b45cf4b7e6dae65c463b7dd332b4d73a7b79c3e7ad4e98b9a021f0",
+          "fstar/theories/bv/Z3.Bv.ShiftProduct.fsti": "a4bc94a03849f78a4c1e35502c63050c97ab95dbe3e9248d179d99bff5477d6c",
+          "fstar/theories/bv/Z3.Bv.Signed.fst": "6b63d67c911eafb662c5dbd50e8c32ec129826b35f510b820b84b539f135c8fa",
+          "fstar/theories/bv/Z3.Bv.Signed.fsti": "1824e5a563d266da57be64c783a7a6f6b77f9d05589076add609f7c91f8283f4",
+          "fstar/theories/bv/Z3.Bv.Slice.fst": "ceed1a1fbb937272382c8aab014b9e2346ae91d9c6368fc43706381e8714a55b",
+          "fstar/theories/bv/Z3.Bv.Slice.fsti": "bc58a9c7815ed52ad9c2e8276a7e6b5583a6994c8e8ce06c7568a34fe8415410",
+          "fstar/theories/bv/Z3.Bv.Soundness.fst": "2b3468026f91057c0a611f72f6905217cfe08d5251bd294929c6289cf03398ff",
+          "fstar/theories/bv/Z3.Bv.Soundness.fsti": "6afedc2473e7c5c649c2c79c491db0dde5dd10615ac75dd5caaac11194cab569",
+          "fstar/theories/bv/Z3.Bv.SymbolicRotate.fst": "445d5ed07c8a5207770f6e204c9c407e00ff390abde68ee152c40d7a17f84793",
+          "fstar/theories/bv/Z3.Bv.SymbolicRotate.fsti": "f9f0a42107709aeb571292102c4ca35abdaf27b73c863d3ce73564ed7f9f1cb1",
+          "fstar/theories/bv/Z3.Bv.Syntax.fst": "b52b46202f62a344a5fe87bce9a0f082532b259f2b4f9204280885642889110c",
+          "fstar/theories/bv/Z3.Bv.Syntax.fsti": "6f44eceb90329bdbfb282590f132102dac4b8e3bc7abc84a5fdf9cefe97df4f1",
+          "fstar/theories/bv/Z3.Bv.UnsignedSplit.fst": "46362f055f3d242aff908f67bdae9396dbd69f757d8ad0384c1c1db316baf9aa",
+          "fstar/theories/bv/Z3.Bv.UnsignedSplit.fsti": "bee709b13af08a69ee7384693910a1dbd93fd70c9ab68ffa35ad36ef6f9fb574",
+          "fstar/theories/bv/Z3.Bv.Xnor.fst": "03733a4860f9c77b58169ef184cbe923107fdfa73707c83ecf3c9f0d5e3cd6bd",
+          "fstar/theories/bv/Z3.Bv.Xnor.fsti": "3f636e2680ce61053c9e2524e26b64f64d85294980971388613a2cba1e0db27a",
+          "fstar/theories/datatype/Z3.Datatype.RewriteDispatch.fst": "50d9035574ceccf78ad8edb081d8823f69e915ef98eae2d990744de1454d0de7",
+          "fstar/theories/datatype/Z3.Datatype.RewriteDispatch.fsti": "70c7600a42972619a57d44ccf674ce9d87ffb1bf72f5c75482de4ecd96d04153",
+          "fstar/theories/datatype/Z3.Datatype.Signature.fst": "2218325aeca579a2cb8380d1d29a130e3dc547c97aafd0cece83bd9a7a4ce10b",
+          "fstar/theories/datatype/Z3.Datatype.Signature.fsti": "fa03414b388fdf597230fb6351a4c8ff7af6620cc7019d9f06ff746b5a578234",
+          "fstar/theories/datatype/Z3.Datatype.Soundness.fst": "38e4100e15ed6db5b83794421eb265de7e1076f9a1f8e9ff29044143bf13fce0",
+          "fstar/theories/datatype/Z3.Datatype.Soundness.fsti": "4139cd797fc0393ad632c0acdc834cfd3a5e325f5a141dd96009992e33db194d",
+          "fstar/theories/datatype/Z3.Datatype.Syntax.fst": "b6fa81295eba9eba00c2f3e3cdb093cef4130a22942997ad8596dd5a20cad238",
+          "fstar/theories/datatype/Z3.Datatype.Syntax.fsti": "b0e0fde370e4c16cbb403901044fb8664000c8576851aeeb2ff6b14e1f856da3",
+          "fstar/theories/datatype/Z3.Datatype.Value.fst": "b709b576e952f896987fcd65cbba6422aca5ee57302aa36841815245b6f67ce5",
+          "fstar/theories/datatype/Z3.Datatype.Value.fsti": "fdc24d63f4c7c73c807703cb4df1f9ce91cbdd4fcf80f8aae26501e3a2d35568",
+          "fstar/theories/finite_field/Z3.FiniteField.Certificate.fst": "ccf0612cbdc13746b2fb3050f369541e98295e8096fc908ffe00ac15c6db25b7",
+          "fstar/theories/finite_field/Z3.FiniteField.Certificate.fsti": "e6ef04c1d937e84bfdd049f75b37d7403273d26e872f000b846846ca22435a91",
+          "fstar/theories/finite_field/Z3.FiniteField.RewriteDispatch.fst": "36f46d39922bd41a080f54f89d5bc619cabf8484e8da4bcb11b96694c819dace",
+          "fstar/theories/finite_field/Z3.FiniteField.RewriteDispatch.fsti": "afb52fe2b9474467070ee5741f7570d9689763ed5f8dc821d83e9654483de755",
+          "fstar/theories/finite_field/Z3.FiniteField.Soundness.fst": "be3db862f73a84ccc79a481b5f1c97a1ad876a3737f7595f9e6ccfaa1a35d1fb",
+          "fstar/theories/finite_field/Z3.FiniteField.Soundness.fsti": "3924a617799bb6c0720f5e932bc4930cecf10eefb9cc50f0606c726d26e521f0",
+          "fstar/theories/finite_set/Z3.FiniteSet.EqualityDispatch.fst": "6318548b3342ed41e29b706e95274ec9c28531c8e3bd67528aed08f77d9022d0",
+          "fstar/theories/finite_set/Z3.FiniteSet.EqualityDispatch.fsti": "bd6bbdbb4480b2824e6bb5f3121dae3f9df527e66dde98f0f01071857155d01a",
+          "fstar/theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst": "5b2463ab8500f6dbbc01f5841932faa632a9425939f4363924dcd395738d3eee",
+          "fstar/theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fsti": "9b8a950fcbd08fc52db52bce1b30f5619ac81c9d3d10218b0f69b70e9e2a5ee9",
+          "fstar/theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst": "dc9a9978297dfa33df2381ef89cd32766894d04382dbd9565737c9c7e11292b4",
+          "fstar/theories/finite_set/Z3.FiniteSet.RewriteDispatch.fsti": "b70109028619e8a0511bb3fcbb363c6df781bbd671a559c96717676f7b47f3c1",
+          "fstar/theories/finite_set/Z3.FiniteSet.Semantics.fst": "562e7060488d04619b8696da381ad0f77d2e19296070f444d018ba416eb2c392",
+          "fstar/theories/finite_set/Z3.FiniteSet.Semantics.fsti": "e150f85c83b4a554b2791292e7630bb22deea6ccf77cf2291bcf79acc72a6fb2",
+          "fstar/theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst": "b7b615664d9bd00762adb93c2234295665b25a213594377bad047fa399febae7",
+          "fstar/theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fsti": "7ba0b6c684eef7f46386706f7d9db360c2d1578649991a5171f9b401199051ff",
+          "fstar/theories/fp/Z3.FloatingPoint.ConversionDispatch.fst": "ac1bc26f9ee29fe94b023f0bd4d5af6dada932e610ab5ba9ff33175c0ccc2d16",
+          "fstar/theories/fp/Z3.FloatingPoint.ConversionDispatch.fsti": "852dc8608f5462c0c332d1531acb258e4b790758919e6ca62642bcf34d50f7f4",
+          "fstar/theories/fp/Z3.FloatingPoint.Encoding.fst": "c63e21ccb8c9496218c01bd8f20c6c943064df8d2cc2f11def28d167a5b1e11f",
+          "fstar/theories/fp/Z3.FloatingPoint.Encoding.fsti": "59742964a4b6ced00c0b730515a087abbe9751d40bdccc4025bae254ce41c681",
+          "fstar/theories/fp/Z3.FloatingPoint.RewriteDispatch.fst": "bcf36b17c41423cd6272b21c97cbdf1f2cbaabf6bd289b82061bbb266045e376",
+          "fstar/theories/fp/Z3.FloatingPoint.RewriteDispatch.fsti": "0e0f3b768201c923d38ea98a74cbd23b728b7a9d7be933125281f6576b9350dd",
+          "fstar/theories/fp/Z3.FloatingPoint.Value.fst": "b01c6f4a648cb7173a3b3cd620ccea5d3f96e07beafd41d97e7054eae1e9a189",
+          "fstar/theories/fp/Z3.FloatingPoint.Value.fsti": "3e0deebc74d3861d5f0e464fc0ec74de8893d9f0d5ea182b9aba159bd1626e1f",
+          "fstar/theories/pb/Z3.PseudoBoolean.BoundedDispatch.fst": "533a2332935b077ee6976a52a11990f5e5023aba91e00db00e6ef92093f45fbc",
+          "fstar/theories/pb/Z3.PseudoBoolean.BoundedDispatch.fsti": "29f3ac9114c2b3d6f1c1e98ec96761ae58d85f22264447acef5ed48a6ebec079",
+          "fstar/theories/pb/Z3.PseudoBoolean.ExhaustiveDispatch.fst": "6cd1e19ce13be8098a66d9886f84bbd2380ab3850cf1e12c1b30bd90c701497b",
+          "fstar/theories/pb/Z3.PseudoBoolean.ExhaustiveDispatch.fsti": "4edc0271a90cd001d2e9888ddc6d1e2aa99c5065ad3a17929aabe387510bfcb2",
+          "fstar/theories/pb/Z3.PseudoBoolean.RationalTests.fst": "ab0a37b963bd1ce7c7ee1ea9cbfce03f4f3d75a0841ebbefe92de7235b20b7e8",
+          "fstar/theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst": "c42132bbc0aa372a5e4f7b4ea26e7124e8025a1d050ae42237ef2b8b5ba6bfc0",
+          "fstar/theories/pb/Z3.PseudoBoolean.RewriteDispatch.fsti": "722d19496c2e6ae4b8db90c464b9b362dacb484bb8d3bb820439a9f96402c028",
+          "fstar/theories/quantifier/Z3.Lambda.Syntax.fst": "f787c9951d666ba5636952e9e107262d3e0daf564dd4c1e2d43655ceddedffde",
+          "fstar/theories/quantifier/Z3.Lambda.Syntax.fsti": "eb381f3c2d67724222d2f5f986dc8fb655faa6bf42a914456e172ae088f14250",
+          "fstar/theories/quantifier/Z3.Quantifier.BooleanRewrite.fst": "c1dcac53cb92c93291a4a17b049be3e209ba730f48073e779e681d68df589dd0",
+          "fstar/theories/quantifier/Z3.Quantifier.BooleanRewrite.fsti": "1196e059fd986ca0c147d7fb1a77901d2a96e910e8741c94a5dc3feec145e544",
+          "fstar/theories/quantifier/Z3.Quantifier.BoundedDispatch.fst": "e67e8a602a5d49293cc630ee217b8497c02ccff9b9a1fe8ee7a7d59fcabbb2f1",
+          "fstar/theories/quantifier/Z3.Quantifier.BoundedDispatch.fsti": "766a8ccb2edeb53f1f24502243bc89bc89482d47718daae0afef4b753721cfc9",
+          "fstar/theories/quantifier/Z3.Quantifier.DependentSkolem.fst": "e1de4ed1efb4e9b68741cef37f2cd6299f2e29ba672413db715a0c0a73ff2ba8",
+          "fstar/theories/quantifier/Z3.Quantifier.DependentSkolem.fsti": "4b5ac500c1a19093f745dbd8835c584368aa27d3790064e30b684b9c3c86f4c7",
+          "fstar/theories/quantifier/Z3.Quantifier.DerRewrite.fst": "3bb932ddb770d2e7068e21cf7c7ef65927718006285eed8978279a55c07ca9d9",
+          "fstar/theories/quantifier/Z3.Quantifier.DerRewrite.fsti": "8149542da702275f9a7a37e91dd555495f7e004a5be0eb94c731d2692bb3fb9b",
+          "fstar/theories/quantifier/Z3.Quantifier.ExistentialDer.fst": "e85394b4deec8e6c0540de3dc55c9994f4f5468686b89ebd0f7cd5f1c030db93",
+          "fstar/theories/quantifier/Z3.Quantifier.ExistentialDer.fsti": "5383eeede324c96e57ad241fac29c8416c9dfaa23c14635136d6065435cd40b1",
+          "fstar/theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst": "b05e71f4902ad29ecf29f20f35b214de62eb1d2e59109359bfbb29afcf679295",
+          "fstar/theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fsti": "a8a857ca392f018dc558a6398afea32ebe826b1e4b0af0592b23a8aa1436fdca",
+          "fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst": "6e045e43eaeff893f75d1a055648df865fc2aad125426ce05bb424ed15601229",
+          "fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fsti": "1b77055a6a36a9485a9188f72a183a2f75f6c8c7f8aeffdc39a6cf8afad323dc",
+          "fstar/theories/quantifier/Z3.Quantifier.RewriteDispatch.fst": "07136595dab30e531eb7f7fd4c388ef8191660449aefd60d3682c330238f906d",
+          "fstar/theories/quantifier/Z3.Quantifier.RewriteDispatch.fsti": "1cc20ddd45b577b542cfcb40a7a64340504a810d16032657f37cc5aac25fc7f8",
+          "fstar/theories/quantifier/Z3.Quantifier.Semantics.fst": "e6e8866361f74014f48d04ad55855c69c6965e748bb6291134ffee737cf65598",
+          "fstar/theories/quantifier/Z3.Quantifier.Semantics.fsti": "c32c18ddd2bc0b1ae032e5c48a213dbebbfbb3b2fd78a11764257cf7484e4415",
+          "fstar/theories/quantifier/Z3.Quantifier.Skolem.fst": "43ec954e663e216f961e0f32b37641b5dc7969309f245eedd18fad743cbcec67",
+          "fstar/theories/quantifier/Z3.Quantifier.Skolem.fsti": "591d99d5c15511db09d566128bf4422e5b68ca116025d4270527b37210654efe",
+          "fstar/theories/quantifier/Z3.Quantifier.SkolemSoundness.fst": "061ae6612bd2b36fb4de5e0f4d85e240a177a4ef640dd30716ee05b3c6b29951",
+          "fstar/theories/quantifier/Z3.Quantifier.SkolemSoundness.fsti": "01b4eac6821441d14bf612d5dce7453419160d21e7d98a5c54049c7b5485554e",
+          "fstar/theories/regex/Z3.Regex.RewriteDispatch.fst": "d0a85de6850e668eff3a8b9bdf0729b9140bb7b704a7ec36b47b4c48c535e614",
+          "fstar/theories/regex/Z3.Regex.RewriteDispatch.fsti": "27d4563e210bb1fad62de6320141ca8f4b4c6827a7453107cdd53f96251dfa32",
+          "fstar/theories/regex/Z3.Regex.Rewrites.fst": "61f0d9f7406e7786c5af778d62a997a1265f8cff2fc007bf081fa1918bd1499b",
+          "fstar/theories/regex/Z3.Regex.Rewrites.fsti": "92b86ebef8ef7576626e71330402341dfe3d1d02d539d01d0a267d9eb89a99ee",
+          "fstar/theories/regex/Z3.Regex.Semantics.fst": "8b2d25d6d9eab485b34cf343f7c80814096f089510c7048775893125d4e712c9",
+          "fstar/theories/regex/Z3.Regex.Semantics.fsti": "853f8f3bf2db5d735806378b25473b95f0338943c16c3e8f1fb1c717e64768f8",
+          "fstar/theories/seq/Z3.Seq.BoundaryDispatch.fst": "c7ae76d8d139973385abd1b54f3ca7763d4d08f2febb8d506ab278b0f0c701c7",
+          "fstar/theories/seq/Z3.Seq.BoundaryDispatch.fsti": "3510ec2cd36b81ef9b47a6205e9eefcab99dc0a19213d7d703687c62e4486f61",
+          "fstar/theories/seq/Z3.Seq.BoundaryLaws.fst": "1f79b3d30a78f74ad5ac2cfdfd69fab59f2bfa3e5b0e00ad677135db0ba684e4",
+          "fstar/theories/seq/Z3.Seq.BoundaryLaws.fsti": "12b956358870f80901babb409f2b5eddf2f436cb7ccced3147b87e76bf4d7dea",
+          "fstar/theories/seq/Z3.Seq.Character.fst": "26bb025c25f06fa0a7d8f14243d55e10056ed0e78f9c4651ecb05519aaaa822a",
+          "fstar/theories/seq/Z3.Seq.Character.fsti": "f5e75fa9f9ffe4d8786ddbe6999816059bc4696e916cfac70fd426f46d7f1386",
+          "fstar/theories/seq/Z3.Seq.CharacterDispatch.fst": "e55239ce02cefa749396745ce79c13d7244d82d5a8610c21027d0b9b12b59dbe",
+          "fstar/theories/seq/Z3.Seq.CharacterDispatch.fsti": "da6bc27fc57c5bea0e69f2d36361d7c285d0d889dcfbf858badd11e23f92fb44",
+          "fstar/theories/seq/Z3.Seq.ConditionalDispatch.fst": "0f0770bfb6b9066b77cdab38a69ccebc20690a82b14c605599f9bdc78bc94e96",
+          "fstar/theories/seq/Z3.Seq.ConditionalDispatch.fsti": "848a0588bde2ddf1b5336e0e5d9e6f2c46027e3812c3535b58f55f8da06377e4",
+          "fstar/theories/seq/Z3.Seq.ElementDispatch.fst": "79a93d5b872fe650fcbdbe21ade1ec7c6fdde404ec3599df296e22bf86769701",
+          "fstar/theories/seq/Z3.Seq.ElementDispatch.fsti": "9e0670ede2465adc1a3c6d7749315d91477912b6e0565bddc3ee6a5193c9780c",
+          "fstar/theories/seq/Z3.Seq.ExtractLengthProduct.fst": "1cd2cbe21b2eb5a95cbd959f7b25155dcbe36c4c67bea7b0156b682f3ac8676c",
+          "fstar/theories/seq/Z3.Seq.ExtractLengthProduct.fsti": "2c88ae3b26bf18f59a72bf442ee0f4c2d18ad1d81fbf5e2e799d8a69ae6f9a24",
+          "fstar/theories/seq/Z3.Seq.GroundDispatch.fst": "c094b38416345fc391726abcb36a5029ba90e82b7f89784469dddd977efb5b45",
+          "fstar/theories/seq/Z3.Seq.GroundDispatch.fsti": "b9f5280d4a4f238bc62e06f6032f43e668357c2a41ac69a0e0e7ebd50d49749f",
+          "fstar/theories/seq/Z3.Seq.GroundPredicateDispatch.fst": "af3a1c056c0053d56947acf752b8473741bb7cc4b7783ab6170e82c12b4d0127",
+          "fstar/theories/seq/Z3.Seq.GroundPredicateDispatch.fsti": "33f3a8fea36629980a2be25e2af3c476fba52d6fe6f759cdea1d013ca08fbd52",
+          "fstar/theories/seq/Z3.Seq.HigherOrderDispatch.fst": "72abb7675aa6734955c6d24f2985293bb8a3fbe1ec2ae9904d63dd5077607f6a",
+          "fstar/theories/seq/Z3.Seq.HigherOrderDispatch.fsti": "c2ab17f4c0a294364f0626822822154ca93f0c00ac9d556c4bb20345c3757894",
+          "fstar/theories/seq/Z3.Seq.HigherOrderLaws.fst": "1d3d17022b28812cdc5fb27d6ec2bdfa5f284d3a0ecca5aad0e9cf92040155c9",
+          "fstar/theories/seq/Z3.Seq.HigherOrderLaws.fsti": "76ba8146a2b553feebf8d312aea955f42a9d855b12d9118e820c41a3bf75c503",
+          "fstar/theories/seq/Z3.Seq.PredicateDispatch.fst": "18a3cc8336bb2d27d8330499d5d6a783460596f7d8309e7314d4405fb22e7db6",
+          "fstar/theories/seq/Z3.Seq.PredicateDispatch.fsti": "036e52f2a94345350c08f6a83560139e07d6992e7af750daa7aa33cd14cbf204",
+          "fstar/theories/seq/Z3.Seq.PredicateLaws.fst": "4da0d114ed0c3a57982fbf442695b87b7869cd653646a655ca34655fc11eb4e3",
+          "fstar/theories/seq/Z3.Seq.PredicateLaws.fsti": "8b62186a520b1c3aa3adce5758b7bc63bf03b7e772d517d2212fda9261f23885",
+          "fstar/theories/seq/Z3.Seq.RewriteDispatch.fst": "fba3aac485c38e3ecbaecc9115a131e13033eacc66f1f6edc41ffe8b9776a329",
+          "fstar/theories/seq/Z3.Seq.RewriteDispatch.fsti": "f586168538948439ba0cc6f894eca646eef3e9fdce20db341c84c154c66ddf08",
+          "fstar/theories/seq/Z3.Seq.Rewrites.fst": "fe3ce8a538c3373ae31ee83b07175bc60415dfd37b5be3439efe11de49ce5d60",
+          "fstar/theories/seq/Z3.Seq.Rewrites.fsti": "7e21993bb239988a0c069594dcd5dd454af226df83d81d535e938f2fd763505e",
+          "fstar/theories/seq/Z3.Seq.ScalarDispatch.fst": "feee411145f0c8b60e4b709d9b7fbb15ac12f305837cfdf15905add24bfc8f13",
+          "fstar/theories/seq/Z3.Seq.ScalarDispatch.fsti": "3db7b54c654d8193bb557e4cba620c9d66fd5fd2ac21dd69eee39fe5bf352e4a",
+          "fstar/theories/seq/Z3.Seq.Search.fst": "38f9568fa916eea7c1231565c77717b72dbc0246527cb2a4474f11877e404e8c",
+          "fstar/theories/seq/Z3.Seq.Search.fsti": "2ffb77d555db8a9a1ba6e580d0059b7a8698986d70dcc352e4838446859b5839",
+          "fstar/theories/seq/Z3.Seq.SearchDispatch.fst": "9df4cc2788e9e5385345d9cb37fa80065d22f66508e8485706b37e8387539dc0",
+          "fstar/theories/seq/Z3.Seq.SearchDispatch.fsti": "87b1f38bbbb56d91b0eca2cb634a0e20e567f36de3c94e08243f66ffbcc3f5a0",
+          "fstar/theories/seq/Z3.Seq.Semantics.fst": "801c2ce84205758a3488ec8a6f94af380ffb80bd5d6f7b811b0990b12db45fd1",
+          "fstar/theories/seq/Z3.Seq.Semantics.fsti": "0a89c48473899978a9d98bf0b79ffa08c7dfdc31a910286d586c050779e9aead",
+          "fstar/theories/seq/Z3.Seq.TraversalDispatch.fst": "2db581afebe76c56d2ca1f2a9a7ded7f55910b6f52f416f94306a74dbf812881",
+          "fstar/theories/seq/Z3.Seq.TraversalDispatch.fsti": "a944dece105f9eeb822d8c7454d9bc3f332d018ccf89f9277808f8c416cbffff",
+          "fstar/theories/seq/Z3.Seq.TraversalLaws.fst": "d478a34cbe3fb16f5261975feae0ae370f82dec4259422313cb507a0e68bbf57",
+          "fstar/theories/seq/Z3.Seq.TraversalLaws.fsti": "7ece94f61a14086d2923fed56ce04e6adc40d4a41b8f87f8c1513d54d1229040",
+          "fstar/theories/seq/Z3.Seq.WindowDispatch.fst": "b530b0e3cb8a62bf54810ff17e40b0579ac12b58aa531aaeec658bb7f1338719",
+          "fstar/theories/seq/Z3.Seq.WindowDispatch.fsti": "f7da033b08004604177f8d6da4e44f7950cc6a78b5c91c0c4b998a347c155ada",
+          "fstar/util/Z3.Util.IdTable-c.cherry.fst": "b0dd7e46ee36cfa6bc8c4b22991194dc693ba55ab81fbebb2b845efbc3037115",
+          "fstar/util/Z3.Util.IdTable.fst": "ea8e480e41ce3f59885a3ea7767503046df9cbd6ce7fc8daf259e05dd93dd6a6",
+          "fstar/util/Z3.Util.IdTable.fsti": "b4c9d27e0206328f3c9afe5381e24cc19734318f041098f3ef235e283334e482",
+          "fstar/util/Z3.Util.List.fst": "2503894fadf12f16ecc1524408036df1c1ffcc564f4154ddb9f826640bd62bdb",
+          "fstar/util/Z3.Util.List.fsti": "30f906e2344e7069f9431a8de8498a387af0b31f5bfd4274df1ddba9c31db750",
+          "fstar/util/Z3.Util.ProofSet.fst": "a6e5cd7b182b1f92833bb7ece68869ecfd821902a3acb4786a782e088091f1fa",
+          "fstar/util/Z3.Util.ProofSet.fsti": "b7e81853b4f39ea974d062fd4b18d64446c0efd41db4ec361786eefe0d18e311",
+          "fstar/util/Z3.Util.RelationalReachability.fst": "1455acd24618db4db54556d761920eaa1d6db09464fe6da76defcef20751e317",
+          "fstar/util/Z3.Util.RelationalReachability.fsti": "a17882a045c0fb437466f405f75b4dd9519a3f926f00584ede392c6953860b7c"
+        },
+        "fstar": "F* 2026.12.06\nplatform=Linux_x86_64\nsystem=Unix\ncompiler=OCaml 5.3.0\ndate=2026-12-06 20:33:06 +0000\ncommit=0d8280a1334fbb451565ec9936b718e430631d51",
+        "smt": "Z3 version 5.4.2 - 64 bit - build hashcode abaf5196bdf51f5fbbc0480c0f7ff799a52a7b64",
+        "z3rlimit_factor": 16,
+        "dependency_verification_seconds": 43.60629418100007,
+        "compiler": "gcc-15 (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+        "compiler_flags": [
+          "-std=c11",
+          "-O1",
+          "-foptimize-sibling-calls",
+          "-fPIC",
+          "-shared",
+          "-DCHERRY_DEBUG"
+        ],
+        "verification_seconds": 23.377805803,
+        "platform": "Linux-6.18.64.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+        "repeat": 5,
+        "controls": [
+          {
+            "index": 24000,
+            "name": "floating_point_accept_0",
+            "result": 0
+          },
+          {
+            "index": 24001,
+            "name": "floating_point_accept_1",
+            "result": 0
+          },
+          {
+            "index": 24002,
+            "name": "floating_point_accept_2",
+            "result": 0
+          },
+          {
+            "index": 24003,
+            "name": "floating_point_accept_3",
+            "result": 0
+          },
+          {
+            "index": 24004,
+            "name": "floating_point_accept_4",
+            "result": 0
+          },
+          {
+            "index": 24005,
+            "name": "floating_point_accept_5",
+            "result": 0
+          },
+          {
+            "index": 24006,
+            "name": "floating_point_accept_6",
+            "result": 0
+          },
+          {
+            "index": 24007,
+            "name": "floating_point_accept_7",
+            "result": 0
+          },
+          {
+            "index": 24008,
+            "name": "floating_point_accept_8",
+            "result": 0
+          },
+          {
+            "index": 24009,
+            "name": "floating_point_accept_9",
+            "result": 0
+          },
+          {
+            "index": 24010,
+            "name": "floating_point_accept_10",
+            "result": 0
+          },
+          {
+            "index": 24011,
+            "name": "floating_point_accept_11",
+            "result": 0
+          },
+          {
+            "index": 24012,
+            "name": "floating_point_accept_12",
+            "result": 0
+          },
+          {
+            "index": 24013,
+            "name": "floating_point_accept_13",
+            "result": 0
+          },
+          {
+            "index": 24014,
+            "name": "floating_point_accept_14",
+            "result": 0
+          },
+          {
+            "index": 24015,
+            "name": "floating_point_accept_15",
+            "result": 0
+          },
+          {
+            "index": 24016,
+            "name": "floating_point_accept_16",
+            "result": 0
+          },
+          {
+            "index": 24017,
+            "name": "floating_point_accept_17",
+            "result": 0
+          },
+          {
+            "index": 24018,
+            "name": "floating_point_accept_18",
+            "result": 0
+          },
+          {
+            "index": 24019,
+            "name": "floating_point_accept_19",
+            "result": 0
+          },
+          {
+            "index": 24020,
+            "name": "floating_point_accept_20",
+            "result": 0
+          },
+          {
+            "index": 24021,
+            "name": "floating_point_accept_21",
+            "result": 0
+          },
+          {
+            "index": 24022,
+            "name": "floating_point_accept_22",
+            "result": 0
+          },
+          {
+            "index": 24023,
+            "name": "floating_point_accept_23",
+            "result": 0
+          },
+          {
+            "index": 24024,
+            "name": "floating_point_accept_24",
+            "result": 0
+          },
+          {
+            "index": 24025,
+            "name": "floating_point_accept_25",
+            "result": 0
+          },
+          {
+            "index": 24026,
+            "name": "floating_point_accept_26",
+            "result": 0
+          },
+          {
+            "index": 24027,
+            "name": "floating_point_accept_27",
+            "result": 0
+          },
+          {
+            "index": 24028,
+            "name": "floating_point_accept_28",
+            "result": 0
+          },
+          {
+            "index": 24029,
+            "name": "floating_point_accept_29",
+            "result": 0
+          },
+          {
+            "index": 24030,
+            "name": "floating_point_accept_30",
+            "result": 0
+          },
+          {
+            "index": 24031,
+            "name": "floating_point_accept_31",
+            "result": 0
+          },
+          {
+            "index": 24032,
+            "name": "floating_point_accept_32",
+            "result": 0
+          },
+          {
+            "index": 24033,
+            "name": "floating_point_accept_33",
+            "result": 0
+          },
+          {
+            "index": 24034,
+            "name": "floating_point_accept_34",
+            "result": 0
+          },
+          {
+            "index": 24035,
+            "name": "floating_point_accept_35",
+            "result": 0
+          },
+          {
+            "index": 24036,
+            "name": "floating_point_accept_36",
+            "result": 0
+          },
+          {
+            "index": 24037,
+            "name": "floating_point_accept_37",
+            "result": 0
+          },
+          {
+            "index": 24038,
+            "name": "floating_point_accept_38",
+            "result": 0
+          },
+          {
+            "index": 24039,
+            "name": "floating_point_accept_39",
+            "result": 0
+          },
+          {
+            "index": 24040,
+            "name": "floating_point_accept_40",
+            "result": 0
+          },
+          {
+            "index": 24041,
+            "name": "floating_point_accept_41",
+            "result": 0
+          },
+          {
+            "index": 24042,
+            "name": "floating_point_accept_42",
+            "result": 0
+          },
+          {
+            "index": 24043,
+            "name": "floating_point_accept_43",
+            "result": 0
+          },
+          {
+            "index": 24100,
+            "name": "floating_point_reject_0",
+            "result": 1
+          },
+          {
+            "index": 24101,
+            "name": "floating_point_reject_1",
+            "result": 1
+          },
+          {
+            "index": 24102,
+            "name": "floating_point_reject_2",
+            "result": 1
+          },
+          {
+            "index": 24103,
+            "name": "floating_point_reject_3",
+            "result": 1
+          },
+          {
+            "index": 24104,
+            "name": "floating_point_reject_4",
+            "result": 1
+          },
+          {
+            "index": 24105,
+            "name": "floating_point_reject_5",
+            "result": 1
+          },
+          {
+            "index": 24106,
+            "name": "floating_point_reject_6",
+            "result": 1
+          },
+          {
+            "index": 24107,
+            "name": "floating_point_reject_7",
+            "result": 1
+          },
+          {
+            "index": 24108,
+            "name": "floating_point_reject_8",
+            "result": 1
+          },
+          {
+            "index": 24109,
+            "name": "floating_point_reject_9",
+            "result": 1
+          },
+          {
+            "index": 24110,
+            "name": "floating_point_reject_10",
+            "result": 1
+          },
+          {
+            "index": 24111,
+            "name": "floating_point_reject_11",
+            "result": 1
+          },
+          {
+            "index": 24112,
+            "name": "floating_point_reject_12",
+            "result": 1
+          },
+          {
+            "index": 24113,
+            "name": "floating_point_reject_13",
+            "result": 1
+          },
+          {
+            "index": 24114,
+            "name": "floating_point_reject_14",
+            "result": 1
+          },
+          {
+            "index": 24115,
+            "name": "floating_point_reject_15",
+            "result": 1
+          },
+          {
+            "index": 24200,
+            "name": "floating_point_wrong_advertised_root",
+            "result": 4294967295
+          },
+          {
+            "index": 24201,
+            "name": "floating_point_disconnected_transitivity",
+            "result": 4294967295
+          },
+          {
+            "index": 24202,
+            "name": "floating_point_shared_pending_occurrences",
+            "result": 2
+          },
+          {
+            "index": 24210,
+            "name": "floating_point_endpoint_within_budget",
+            "result": 0
+          },
+          {
+            "index": 24211,
+            "name": "floating_point_endpoint_over_budget",
+            "result": 1
+          },
+          {
+            "index": 24212,
+            "name": "floating_point_open_endpoint",
+            "result": 1
+          },
+          {
+            "index": 24203,
+            "name": "floating_point_arithmetic_endpoint_within_budget",
+            "result": 0
+          },
+          {
+            "index": 24204,
+            "name": "floating_point_arithmetic_endpoint_over_budget",
+            "result": 1
+          },
+          {
+            "index": 24205,
+            "name": "floating_point_arithmetic_changed_rounding_mode",
+            "result": 1
+          },
+          {
+            "index": 24044,
+            "name": "floating_point_arithmetic_accept_0",
+            "result": 0
+          },
+          {
+            "index": 24045,
+            "name": "floating_point_arithmetic_accept_1",
+            "result": 0
+          },
+          {
+            "index": 24046,
+            "name": "floating_point_arithmetic_accept_2",
+            "result": 0
+          },
+          {
+            "index": 24047,
+            "name": "floating_point_arithmetic_accept_3",
+            "result": 0
+          },
+          {
+            "index": 24048,
+            "name": "floating_point_arithmetic_accept_4",
+            "result": 0
+          },
+          {
+            "index": 24049,
+            "name": "floating_point_arithmetic_accept_5",
+            "result": 0
+          },
+          {
+            "index": 24050,
+            "name": "floating_point_arithmetic_accept_6",
+            "result": 0
+          },
+          {
+            "index": 24051,
+            "name": "floating_point_arithmetic_accept_7",
+            "result": 0
+          },
+          {
+            "index": 24052,
+            "name": "floating_point_arithmetic_accept_8",
+            "result": 0
+          },
+          {
+            "index": 24053,
+            "name": "floating_point_arithmetic_accept_9",
+            "result": 0
+          },
+          {
+            "index": 24054,
+            "name": "floating_point_arithmetic_accept_10",
+            "result": 0
+          },
+          {
+            "index": 24055,
+            "name": "floating_point_arithmetic_accept_11",
+            "result": 0
+          },
+          {
+            "index": 24056,
+            "name": "floating_point_arithmetic_accept_12",
+            "result": 0
+          },
+          {
+            "index": 24057,
+            "name": "floating_point_arithmetic_accept_13",
+            "result": 0
+          },
+          {
+            "index": 24058,
+            "name": "floating_point_arithmetic_accept_14",
+            "result": 0
+          },
+          {
+            "index": 24059,
+            "name": "floating_point_arithmetic_accept_15",
+            "result": 0
+          },
+          {
+            "index": 24060,
+            "name": "floating_point_arithmetic_accept_16",
+            "result": 0
+          },
+          {
+            "index": 24061,
+            "name": "floating_point_arithmetic_accept_17",
+            "result": 0
+          },
+          {
+            "index": 24062,
+            "name": "floating_point_arithmetic_accept_18",
+            "result": 0
+          },
+          {
+            "index": 24063,
+            "name": "floating_point_arithmetic_accept_19",
+            "result": 0
+          },
+          {
+            "index": 24064,
+            "name": "floating_point_arithmetic_accept_20",
+            "result": 0
+          },
+          {
+            "index": 24065,
+            "name": "floating_point_arithmetic_accept_21",
+            "result": 0
+          },
+          {
+            "index": 24066,
+            "name": "floating_point_arithmetic_accept_22",
+            "result": 0
+          },
+          {
+            "index": 24067,
+            "name": "floating_point_arithmetic_accept_23",
+            "result": 0
+          },
+          {
+            "index": 24068,
+            "name": "floating_point_arithmetic_accept_24",
+            "result": 0
+          },
+          {
+            "index": 24069,
+            "name": "floating_point_arithmetic_accept_25",
+            "result": 0
+          },
+          {
+            "index": 24070,
+            "name": "floating_point_arithmetic_accept_26",
+            "result": 0
+          },
+          {
+            "index": 24071,
+            "name": "floating_point_arithmetic_accept_27",
+            "result": 0
+          },
+          {
+            "index": 24072,
+            "name": "floating_point_arithmetic_accept_28",
+            "result": 0
+          },
+          {
+            "index": 24073,
+            "name": "floating_point_arithmetic_accept_29",
+            "result": 0
+          },
+          {
+            "index": 24074,
+            "name": "floating_point_arithmetic_accept_30",
+            "result": 0
+          },
+          {
+            "index": 24075,
+            "name": "floating_point_arithmetic_accept_31",
+            "result": 0
+          },
+          {
+            "index": 24076,
+            "name": "floating_point_arithmetic_accept_32",
+            "result": 0
+          },
+          {
+            "index": 24077,
+            "name": "floating_point_arithmetic_accept_33",
+            "result": 0
+          },
+          {
+            "index": 24078,
+            "name": "floating_point_arithmetic_accept_34",
+            "result": 0
+          },
+          {
+            "index": 24079,
+            "name": "floating_point_arithmetic_accept_35",
+            "result": 0
+          },
+          {
+            "index": 24080,
+            "name": "floating_point_arithmetic_reject_0",
+            "result": 1
+          },
+          {
+            "index": 24081,
+            "name": "floating_point_arithmetic_reject_1",
+            "result": 1
+          },
+          {
+            "index": 24082,
+            "name": "floating_point_arithmetic_reject_2",
+            "result": 1
+          },
+          {
+            "index": 24083,
+            "name": "floating_point_arithmetic_reject_3",
+            "result": 1
+          },
+          {
+            "index": 24084,
+            "name": "floating_point_arithmetic_reject_4",
+            "result": 1
+          },
+          {
+            "index": 24085,
+            "name": "floating_point_arithmetic_reject_5",
+            "result": 1
+          },
+          {
+            "index": 24086,
+            "name": "floating_point_arithmetic_reject_6",
+            "result": 1
+          },
+          {
+            "index": 24087,
+            "name": "floating_point_arithmetic_reject_7",
+            "result": 1
+          },
+          {
+            "index": 24088,
+            "name": "floating_point_arithmetic_reject_8",
+            "result": 1
+          },
+          {
+            "index": 24089,
+            "name": "floating_point_arithmetic_reject_9",
+            "result": 1
+          },
+          {
+            "index": 24090,
+            "name": "floating_point_arithmetic_reject_10",
+            "result": 1
+          },
+          {
+            "index": 24091,
+            "name": "floating_point_arithmetic_reject_11",
+            "result": 1
+          },
+          {
+            "index": 24092,
+            "name": "floating_point_arithmetic_reject_12",
+            "result": 1
+          },
+          {
+            "index": 24093,
+            "name": "floating_point_arithmetic_reject_13",
+            "result": 1
+          },
+          {
+            "index": 24094,
+            "name": "floating_point_arithmetic_reject_14",
+            "result": 1
+          },
+          {
+            "index": 24095,
+            "name": "floating_point_arithmetic_reject_15",
+            "result": 1
+          },
+          {
+            "index": 24096,
+            "name": "floating_point_arithmetic_wrong_advertised_root",
+            "result": 4294967295
+          },
+          {
+            "index": 24097,
+            "name": "floating_point_arithmetic_disconnected_transitivity",
+            "result": 4294967295
+          },
+          {
+            "index": 24098,
+            "name": "floating_point_arithmetic_shared_pending_occurrences",
+            "result": 2
+          },
+          {
+            "index": 24300,
+            "name": "floating_point_conversion_accept_0",
+            "result": 0
+          },
+          {
+            "index": 24301,
+            "name": "floating_point_conversion_accept_1",
+            "result": 0
+          },
+          {
+            "index": 24302,
+            "name": "floating_point_conversion_accept_2",
+            "result": 0
+          },
+          {
+            "index": 24303,
+            "name": "floating_point_conversion_accept_3",
+            "result": 0
+          },
+          {
+            "index": 24304,
+            "name": "floating_point_conversion_accept_4",
+            "result": 0
+          },
+          {
+            "index": 24305,
+            "name": "floating_point_conversion_accept_5",
+            "result": 0
+          },
+          {
+            "index": 24306,
+            "name": "floating_point_conversion_accept_6",
+            "result": 0
+          },
+          {
+            "index": 24307,
+            "name": "floating_point_conversion_accept_7",
+            "result": 0
+          },
+          {
+            "index": 24308,
+            "name": "floating_point_conversion_accept_8",
+            "result": 0
+          },
+          {
+            "index": 24309,
+            "name": "floating_point_conversion_accept_9",
+            "result": 0
+          },
+          {
+            "index": 24310,
+            "name": "floating_point_conversion_accept_10",
+            "result": 0
+          },
+          {
+            "index": 24311,
+            "name": "floating_point_conversion_accept_11",
+            "result": 0
+          },
+          {
+            "index": 24312,
+            "name": "floating_point_conversion_accept_12",
+            "result": 0
+          },
+          {
+            "index": 24313,
+            "name": "floating_point_conversion_accept_13",
+            "result": 0
+          },
+          {
+            "index": 24314,
+            "name": "floating_point_conversion_accept_14",
+            "result": 0
+          },
+          {
+            "index": 24315,
+            "name": "floating_point_conversion_accept_15",
+            "result": 0
+          },
+          {
+            "index": 24316,
+            "name": "floating_point_conversion_accept_16",
+            "result": 0
+          },
+          {
+            "index": 24317,
+            "name": "floating_point_conversion_accept_17",
+            "result": 0
+          },
+          {
+            "index": 24318,
+            "name": "floating_point_conversion_accept_18",
+            "result": 0
+          },
+          {
+            "index": 24319,
+            "name": "floating_point_conversion_accept_19",
+            "result": 0
+          },
+          {
+            "index": 24320,
+            "name": "floating_point_conversion_accept_20",
+            "result": 0
+          },
+          {
+            "index": 24321,
+            "name": "floating_point_conversion_accept_21",
+            "result": 0
+          },
+          {
+            "index": 24322,
+            "name": "floating_point_conversion_accept_22",
+            "result": 0
+          },
+          {
+            "index": 24323,
+            "name": "floating_point_conversion_accept_23",
+            "result": 0
+          },
+          {
+            "index": 24324,
+            "name": "floating_point_conversion_accept_24",
+            "result": 0
+          },
+          {
+            "index": 24325,
+            "name": "floating_point_conversion_accept_25",
+            "result": 0
+          },
+          {
+            "index": 24326,
+            "name": "floating_point_conversion_accept_26",
+            "result": 0
+          },
+          {
+            "index": 24327,
+            "name": "floating_point_conversion_accept_27",
+            "result": 0
+          },
+          {
+            "index": 24328,
+            "name": "floating_point_conversion_accept_28",
+            "result": 0
+          },
+          {
+            "index": 24329,
+            "name": "floating_point_conversion_accept_29",
+            "result": 0
+          },
+          {
+            "index": 24350,
+            "name": "floating_point_conversion_reject_0",
+            "result": 1
+          },
+          {
+            "index": 24351,
+            "name": "floating_point_conversion_reject_1",
+            "result": 1
+          },
+          {
+            "index": 24352,
+            "name": "floating_point_conversion_reject_2",
+            "result": 1
+          },
+          {
+            "index": 24353,
+            "name": "floating_point_conversion_reject_3",
+            "result": 1
+          },
+          {
+            "index": 24354,
+            "name": "floating_point_conversion_reject_4",
+            "result": 1
+          },
+          {
+            "index": 24355,
+            "name": "floating_point_conversion_reject_5",
+            "result": 1
+          },
+          {
+            "index": 24356,
+            "name": "floating_point_conversion_reject_6",
+            "result": 1
+          },
+          {
+            "index": 24357,
+            "name": "floating_point_conversion_reject_7",
+            "result": 1
+          },
+          {
+            "index": 24358,
+            "name": "floating_point_conversion_reject_8",
+            "result": 1
+          },
+          {
+            "index": 24359,
+            "name": "floating_point_conversion_reject_9",
+            "result": 1
+          },
+          {
+            "index": 24360,
+            "name": "floating_point_conversion_reject_10",
+            "result": 1
+          },
+          {
+            "index": 24361,
+            "name": "floating_point_conversion_reject_11",
+            "result": 1
+          },
+          {
+            "index": 24362,
+            "name": "floating_point_conversion_reject_12",
+            "result": 1
+          },
+          {
+            "index": 24363,
+            "name": "floating_point_conversion_reject_13",
+            "result": 1
+          },
+          {
+            "index": 24364,
+            "name": "floating_point_conversion_reject_14",
+            "result": 1
+          },
+          {
+            "index": 24365,
+            "name": "floating_point_conversion_reject_15",
+            "result": 1
+          },
+          {
+            "index": 24380,
+            "name": "floating_point_conversion_wrong_advertised_root",
+            "result": 4294967295
+          },
+          {
+            "index": 24381,
+            "name": "floating_point_conversion_disconnected_transitivity",
+            "result": 4294967295
+          },
+          {
+            "index": 24382,
+            "name": "floating_point_conversion_shared_pending_occurrences",
+            "result": 2
+          }
+        ],
+        "pulse_timestamp": "2026-12-15T11:44:52.701997+00:00",
+        "replay_source_sha256": "69e7e4e8005c8d8d1f60be1a6f0ea5b5ac0242aaedd457d720bb695e26cc3c88",
+        "timing": "median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead",
+        "replay_scope": "floating-point"
+      },
+      "minimum_gains": 10,
+      "retained_results_sha256": "b8a7bef8e56a4245da1d7edbe83ebcf365e713442ad627cfeb3bfac8ec4bb61c",
+      "previous_cases": [
+        {
+          "row": 1020,
+          "section": "Floating point and rounding modes",
+          "rule": "Literal `fp.min` / `fp.max` except opposite signed zeros",
+          "id": "r1020",
+          "engine": "arena",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 2.4683,
+          "detail": "3",
+          "proof_sha256": "c10e6b61f4c631a23022036bdb51415dfc6da87615954f3a3232c9d23e887b18",
+          "proof_bytes": 585,
+          "artifacts_sha256": {
+            ".proof": "c10e6b61f4c631a23022036bdb51415dfc6da87615954f3a3232c9d23e887b18",
+            ".fst.inc": "57566f0367bd1014c477944fd3249228f78b43f9936eef03d6394d11f5596acc",
+            ".source.smt2": "3f451b462e58d632a7ee78b6dfc7d4a20e7355ef64fd4aab3cf1c6609bc47633",
+            ".actual.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
+            ".expected.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
+            ".proof.json": "58e9edc4d0c37c6accb4dd6bc4f3ae40005295df67e683131b7328f5065ca996"
+          },
+          "native_pending": 3,
+          "pulse_ms": 0.4866,
+          "pending": 3,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 1031,
+          "section": "Floating point and rounding modes",
+          "rule": "isNaN/isInf/isNormal through an ITE of FP literals",
+          "id": "r1031",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 1.7514,
+          "detail": "4",
+          "proof_sha256": "4aa0dfa01c3d60d695781b43eb0252f3f0b6402af63795105939dd9f35a27b67",
+          "proof_bytes": 1435,
+          "artifacts_sha256": {
+            ".proof": "4aa0dfa01c3d60d695781b43eb0252f3f0b6402af63795105939dd9f35a27b67",
+            ".fst.inc": "36375c63624471cbbd3a5cb19cbeeff483a3facca1e24cb8d60a9c3679a8d669",
+            ".source.smt2": "cee98abb86d7596a16323d04b8a33c7ec9b510110ed5ab1742b808ec99a64538",
+            ".actual.smt2": "fd6641673e7f3bf6e80e4bc5401fcb2821a1e117206c8e1c65cef23a58dc37ff",
+            ".expected.smt2": "fd6641673e7f3bf6e80e4bc5401fcb2821a1e117206c8e1c65cef23a58dc37ff",
+            ".proof.json": "1cf786f42e6708bf3113d535aee39cc68eaae86e110264b53169f1674b0ff5ab"
+          },
+          "native_pending": 4,
+          "pulse_ms": 0.753899,
+          "pending": 2,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 1032,
+          "section": "Floating point and rounding modes",
+          "rule": "BV bit-pattern reinterpretation as a float, literal argument",
+          "id": "r1032",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 1.2034,
+          "detail": "1",
+          "proof_sha256": "549f05beb20d5df4d1ccb9152dce57d2f6d44c123a182373b20e834ccc2537b2",
+          "proof_bytes": 61,
+          "artifacts_sha256": {
+            ".proof": "549f05beb20d5df4d1ccb9152dce57d2f6d44c123a182373b20e834ccc2537b2",
+            ".fst.inc": "ef715e547ef5bee4cdfeff95971d010f119519dcbecdfdd5fa5c3f1a9460c92c",
+            ".source.smt2": "66352e33b8fd6d9a6baaf63f551ca322ad308e47d12def7ea7133556624cbd90",
+            ".actual.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
+            ".expected.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
+            ".proof.json": "2c989feb22ad5ad68112ae3d70f9d8fdc2df45dc57a0357983ea9ddca76eae2c"
+          },
+          "native_pending": 1,
+          "pulse_ms": 0.1214,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 1033,
+          "section": "Floating point and rounding modes",
+          "rule": "Concrete Real / FP format / signed BV / unsigned BV conversion to FP",
+          "id": "r1033",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 1.3782,
+          "detail": "2",
+          "proof_sha256": "bbeed9a2a1bf40120196caa2e48c6c98b04d7c0db23b95e482d1b51a50be3abb",
+          "proof_bytes": 397,
+          "artifacts_sha256": {
+            ".proof": "bbeed9a2a1bf40120196caa2e48c6c98b04d7c0db23b95e482d1b51a50be3abb",
+            ".fst.inc": "08b23b36287935c5880df38dcaffc539c824670c628ce06e66811c098845eba0",
+            ".source.smt2": "9e11040af8d95a77adf79b79ff6aec153b118846cc7afe00c387788623b2ae00",
+            ".actual.smt2": "c25e8a8d8d9fe97479b483d64593f46134c902e8c910a4ef2042787383ee381d",
+            ".expected.smt2": "c25e8a8d8d9fe97479b483d64593f46134c902e8c910a4ef2042787383ee381d",
+            ".proof.json": "c1008cfba036c01dec6a737d81e3ccceda3c2a00968aaba38e1c4d7f384fbdc0"
+          },
+          "native_pending": 2,
+          "pulse_ms": 0.1521,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 1034,
+          "section": "Floating point and rounding modes",
+          "rule": "Concrete scaled Real/Int conversion to FP",
+          "id": "r1034",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 1.4513,
+          "detail": "2",
+          "proof_sha256": "94a6fd8e7e0ccc5a143a4e0b4ab5520334889e0b9deebbc81fe45579ce333294",
+          "proof_bytes": 405,
+          "artifacts_sha256": {
+            ".proof": "94a6fd8e7e0ccc5a143a4e0b4ab5520334889e0b9deebbc81fe45579ce333294",
+            ".fst.inc": "c559776687a4f520feecbff37e9c867881a9bfd87f79d316cb376e58915d025f",
+            ".source.smt2": "d8ef7310b49e2031539d493dda5d4798e568bbc77c7bdc5355aa26d49e186017",
+            ".actual.smt2": "3d6a942255861c72d540ef7827a4155300d63011ddc44a9fad649fcb8aea3860",
+            ".expected.smt2": "3d6a942255861c72d540ef7827a4155300d63011ddc44a9fad649fcb8aea3860",
+            ".proof.json": "1623fc1ce2a080aa89144df336068fd0bfdacc95251a92ed9fe3d5625e4aafc3"
+          },
+          "native_pending": 2,
+          "pulse_ms": 0.1419,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 1035,
+          "section": "Floating point and rounding modes",
+          "rule": "FP construction from literal sign/exponent/significand fields",
+          "id": "r1035",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 1.0627,
+          "detail": "1",
+          "proof_sha256": "ce9566f7060e20057545d429acb0f8cdf8a9b486ec9104efc585a5597c38c5de",
+          "proof_bytes": 56,
+          "artifacts_sha256": {
+            ".proof": "ce9566f7060e20057545d429acb0f8cdf8a9b486ec9104efc585a5597c38c5de",
+            ".fst.inc": "7ce6c5de11799bba87fad60cb0dfb470dd5b070083bae6357901f9e7a191ccf7",
+            ".source.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
+            ".actual.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
+            ".expected.smt2": "72048732abb4c1582cfdf530fb185e847d6d90dfbc2ee45653c9eda963f05aa5",
+            ".proof.json": "d0673f2a91130dd78971bbe1b9149b15fb6c3cffe8b3aa4636bfe0604a7a5bc2"
+          },
+          "native_pending": 1,
+          "pulse_ms": 0.1476,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 1036,
+          "section": "Floating point and rounding modes",
+          "rule": "Literal BV-to-rounding-mode conversion",
+          "id": "r1036",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 1.0664,
+          "detail": "1",
+          "proof_sha256": "7d63140eedacc11872f93af415b1fb84c52406542976824c43fee51542c5e612",
+          "proof_bytes": 48,
+          "artifacts_sha256": {
+            ".proof": "7d63140eedacc11872f93af415b1fb84c52406542976824c43fee51542c5e612",
+            ".fst.inc": "b80ce00db3af44dbfcc9133ae0594b3565e8a53428b44be4d8a1c5be15d7af40",
+            ".source.smt2": "6d5032a316baa40089cfe6bdf01336cf3f162a8a6a2cd9029662f86eab712e9b",
+            ".actual.smt2": "33325cf6fc98c808ee43b398ecb2f5b26b136e95ab8dd92638fef2bfaa64cf0a",
+            ".expected.smt2": "33325cf6fc98c808ee43b398ecb2f5b26b136e95ab8dd92638fef2bfaa64cf0a",
+            ".proof.json": "897741d24b0422ba3841189a357b5e8d74959582cb18e0daba5d91b99e6fb1f1"
+          },
+          "native_pending": 1,
+          "pulse_ms": 0.1217,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 1037,
+          "section": "Floating point and rounding modes",
+          "rule": "Literal FP-to-signed/unsigned-BV conversion, in range",
+          "id": "r1037",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 1.4849,
+          "detail": "3",
+          "proof_sha256": "92bf9f9e041e9c061fd93c7a6e645e4f3ff260bbfd43d0b6c01f6a020b7bb102",
+          "proof_bytes": 457,
+          "artifacts_sha256": {
+            ".proof": "92bf9f9e041e9c061fd93c7a6e645e4f3ff260bbfd43d0b6c01f6a020b7bb102",
+            ".fst.inc": "defe207e5d09df7f0c9a40b046c83eeabfc8a050c2d683b77dc2a90aa9922007",
+            ".source.smt2": "fda762879fffdb64bb7e496bc00bc34f02eb89ab2f275167ea6d2e60e384f18a",
+            ".actual.smt2": "ec611a133dd85aa76913556576cc5e4a7436058200c95be98163354e3f00f013",
+            ".expected.smt2": "ec611a133dd85aa76913556576cc5e4a7436058200c95be98163354e3f00f013",
+            ".proof.json": "59c95c9c206ea07efe8a2b78df2bcdc318b0073f2eb6889fdfa4b17614caa48b"
+          },
+          "native_pending": 3,
+          "pulse_ms": 0.297599,
+          "pending": 2,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 1039,
+          "section": "Floating point and rounding modes",
+          "rule": "Literal non-NaN FP-to-IEEE-BV encoding",
+          "id": "r1039",
+          "engine": "arena",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 1.3885,
+          "detail": "2",
+          "proof_sha256": "bcf96685f1469f474b6ad64e29b0c304258dbe40150ec4b82f83972c50a1de65",
+          "proof_bytes": 385,
+          "artifacts_sha256": {
+            ".proof": "bcf96685f1469f474b6ad64e29b0c304258dbe40150ec4b82f83972c50a1de65",
+            ".fst.inc": "2dd9a7f0f54a0dcc5b81f0d30dd59022a28f8d0ccb79f7b330c694ecc4144f4a",
+            ".source.smt2": "47c509de73e9049d495dbf05b94415024ab74cf1f1b2fa56286251f6906d1725",
+            ".actual.smt2": "221a53f1e01f0693f6c7b4e3e52bda7d54aca20886b5b1a1480fc6a8fd8b683e",
+            ".expected.smt2": "221a53f1e01f0693f6c7b4e3e52bda7d54aca20886b5b1a1480fc6a8fd8b683e",
+            ".proof.json": "53b940a7483ca48876db3f7eb47e8cfd66fa92521bc7fcf8765a3a0c4ddde676"
+          },
+          "native_pending": 2,
+          "pulse_ms": 0.274099,
+          "pending": 2,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 1041,
+          "section": "Floating point and rounding modes",
+          "rule": "Finite literal FP-to-Real conversion",
+          "id": "r1041",
+          "engine": "arena",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 1.4003,
+          "detail": "2",
+          "proof_sha256": "b96c5d2f09494dec028281c820f8f7b592298589c85e9a261539ca2e483a5cb1",
+          "proof_bytes": 349,
+          "artifacts_sha256": {
+            ".proof": "b96c5d2f09494dec028281c820f8f7b592298589c85e9a261539ca2e483a5cb1",
+            ".fst.inc": "2ccbf9e06864be79914e74acbec986434f510e80dbcd136d4c9efa742cdf9f68",
+            ".source.smt2": "5cb8fcc369cc1216fcc1ebbedff9d3aef42bcb054b7c20f6c9c3db9a5c9c4ad8",
+            ".actual.smt2": "66e4c000f2000eb1cca164f97c441e14d438ca2599c8e79f4de6ecade0de8b32",
+            ".expected.smt2": "66e4c000f2000eb1cca164f97c441e14d438ca2599c8e79f4de6ecade0de8b32",
+            ".proof.json": "518c591a9ad8ca254a610377f3624300562a689b6a6c47cfb7ff3da789b793d3"
+          },
+          "native_pending": 2,
+          "pulse_ms": 0.2769,
+          "pending": 2,
           "pulse": "PARTIAL"
         }
       ]

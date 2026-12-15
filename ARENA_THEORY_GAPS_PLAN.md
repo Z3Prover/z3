@@ -9,6 +9,17 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+The exact FP conversion acceptance batch on local integration `e9069f3ab`
+converts native rows **1020, 1031-1037, 1039 and 1041** from real PARTIAL
+checks to **ACCEPT0**. All 173 FP controls, the complete 388-source production
+gate, 32 native extractions and 24 focused harness tests pass. The combined
+snapshot is **804 ACCEPT / 337 PARTIAL / 4 unsupported**. No producer coverage
+is added; preserve all 1,135 other case dictionaries, eight old scoped
+receipts, 172 old frames and the unchanged 129-file producer receipt.
+Push only `arena1`, verify exact bench/CoZ3/Pages/assets publication, then pull
+`arena` locally before marking this acceptance milestone complete and
+switching the scheduled track back to **producer/rewrite**.
+
 The ten FP-2 producer gains are published at `621b8ba45`; exact CoZ3 committed
 and live visuals are independently verified. The mandatory local pull retains
 `122d075fc`, all 794 incoming ACCEPTs, eight scoped receipts and 171 exact

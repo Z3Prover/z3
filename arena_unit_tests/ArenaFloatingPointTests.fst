@@ -9,6 +9,10 @@ module I = FStar.UInt32
 module R = Z3.Proof.Clause
 module F = Z3.FloatingPoint.RewriteDispatch
 module A = Z3.FloatingPoint.ArithmeticDispatch
+module B = Z3.Bv.Syntax
+module C = Z3.Semantics.Core
+module N = Z3.Arith.Linear.Syntax
+module T = Z3.Ast.Tags
 
 let s = SortApp (FloatSymbol 8 24) []
 let wide = SortApp (FloatSymbol 11 53) []
@@ -125,12 +129,97 @@ let arithmetic_negatives : list (expr & expr) = [
   (sub (Var 0 s) y, add (Var 0 s) (neg y))
 ]
 
+let small = SortApp (FloatSymbol 3 4) []
+let conversion (op:nat) (t:sort) (parameters:list int) (xs:list expr) =
+  App {decl_name="fp-conversion"; domain=L.map get_sort xs; range=t;
+       interp=Some op; int_params=parameters} xs
+let finite (bits:int) = conversion 950 small [bits] []
+let one = finite 24
+let two = finite 32
+let rational (n:int) (d:pos) =
+  App {decl_name="numeral"; domain=[]; range=N.real_s; interp=Some T.op_num_rational;
+       int_params=[n; d]} []
+let integer (n:int) =
+  App {decl_name="numeral"; domain=[]; range=N.int_s; interp=Some T.op_num_rational;
+       int_params=[n; 1]} []
+let condition = atom "fp-condition" bool_sort
+let conditional (a b:expr) = App (C.ite_decl small) [condition; a; b]
+let small_inf = app 901 small []
+let small_nan = app 900 small []
+let small_zero = app 903 small []
+let small_nzero = app 904 small []
+let reinterpret (w:pos) (n:int) = conversion 952 small [3; 4] [B.literal w n]
+let to_bits (x:expr) = conversion 960 (B.bv_sort 7) [] [x]
+let to_real (x:expr) = conversion 961 N.real_s [] [x]
+let to_signed (w:pos) (x:expr) = conversion 958 (B.bv_sort w) [w] [rm 4; x]
+let from_signed (mode:expr) = conversion 954 small [3; 4] [mode; B.literal 4 14]
+let conversion_positives : list (expr & expr) = [
+  (minimum one two, one);
+  (pred 913 (conditional small_inf one), condition);
+  (reinterpret 7 24, one);
+  (from_signed (rm 0), finite 96);
+  (conversion 957 small [3; 4] [rm 0; rational 1 1; integer 1], two);
+  (conversion 951 small [] [B.literal 1 0; B.literal 3 3; B.literal 3 0], one);
+  (conversion 962 F.rounding_sort [] [B.literal 3 4], rm 4);
+  (to_signed 8 two, B.literal 8 2);
+  (to_bits one, B.literal 7 24);
+  (to_real (finite 36), rational 3 1);
+  (conversion 955 small [3; 4] [rm 4; B.literal 4 14], finite 54);
+  (conversion 956 (SortApp (FloatSymbol 4 5) []) [4; 5] [rm 0; one],
+   conversion 950 (SortApp (FloatSymbol 4 5) []) [112] []);
+  (to_real (finite 1), rational 1 32);
+  (to_bits (finite 96), B.literal 7 96);
+  (pred 913 (conditional small_inf one),
+   App (C.ite_decl bool_sort) [condition; R.true_expr; R.false_expr])
+]
+let conversion_negatives : list (expr & expr) = [
+  (reinterpret 7 24, two);
+  (conversion 951 small [3; 4] [B.literal 1 0; B.literal 3 3; B.literal 3 0], one);
+  (to_bits small_nzero, B.literal 7 0);
+  (minimum small_zero small_nzero, small_zero);
+  (to_bits small_nan, B.literal 7 0);
+  (to_real small_inf, rational 0 1);
+  (to_signed 8 small_nan, B.literal 8 0);
+  (to_signed 1 two, B.literal 1 0);
+  (to_signed 8 (finite 1), B.literal 8 0);
+  (conversion 953 small [3; 4] [rm 0; rational 1 3], one);
+  (from_signed (rm 5), finite 96);
+  (conversion 951 small [] [B.literal 1 1; B.literal 3 3; B.literal 3 0], one);
+  (reinterpret 8 24, one);
+  (finite 128, one);
+  (pred 913 (conditional one small_inf), condition);
+  (App {decl_name="fp.to_ieee_bv"; domain=[small]; range=B.bv_sort 7;
+        interp=None; int_params=[]} [one], B.literal 7 24)
+]
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 24044 && I.v index < 24080) {
+  if (I.v index >= 24300 && I.v index < 24330) {
+    let offset = I.v index - 24300;
+    match L.nth conversion_positives (offset / 2) {
+      Some pair -> {
+        let a, b = pair;
+        if (offset % 2 = 0) { ArenaReplay.check (Rewrite a b) a b }
+        else { ArenaReplay.check (Rewrite b a) b a }
+      }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index >= 24350 && I.v index < 24366) {
+    match L.nth conversion_negatives (I.v index - 24350) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index = 24380) {
+    ArenaReplay.check (Rewrite (reinterpret 7 24) one) (reinterpret 7 24) two
+  } else if (I.v index = 24381) {
+    ArenaReplay.check (Trans (Rewrite (reinterpret 7 24) one) (Refl two)) (reinterpret 7 24) two
+  } else if (I.v index = 24382) {
+    let bad = Rewrite (reinterpret 7 24) two;
+    ArenaReplay.check (Trans bad (Sym bad)) (reinterpret 7 24) (reinterpret 7 24)
+  } else if (I.v index >= 24044 && I.v index < 24080) {
     let offset = I.v index - 24044;
     match L.nth arithmetic_positives (offset / 2) {
       Some pair -> {
