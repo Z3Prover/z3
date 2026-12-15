@@ -36,6 +36,7 @@ let index_kind (kind:U.t) = kind = 0ul || kind = 1ul || kind = 3ul
 let indexed (n:node) =
   array n && (n.dims = 1ul || n.dims = 2ul) && index_kind n.domain_kind &&
   (n.dims = 1ul || index_kind n.domain2_kind)
+let single_indexed (n:node) = indexed n && n.dims = 1ul
 let same_domain (n m:node) =
   n.dims = m.dims && n.domain = m.domain && n.domain_kind = m.domain_kind &&
   (n.dims = 1ul || (n.domain2 = m.domain2 && n.domain2_kind = m.domain2_kind))
@@ -78,11 +79,11 @@ let equality (p:request) =
   p.source.arity = 2ul && p.source.parameters = 0ul &&
   same_array p.a p.i && p.source.arg0 = p.a.id && p.source.arg1 = p.i.id
 let boolean_map (n:node) (arity op:U.t) =
-  single n && n.range_kind = 0ul && n.op = 4ul && n.parameters = 1ul &&
+  single_indexed n && n.range_kind = 0ul && n.op = 4ul && n.parameters = 1ul &&
   n.arity = arity && n.function_arity = arity && n.function_op = op &&
   n.function_domain = n.range && n.function_range = n.range
 let boolean_inputs (p:request) =
-  single p.a && p.a.range_kind = 0ul && same_array p.a p.i &&
+  single_indexed p.a && p.a.range_kind = 0ul && same_array p.a p.i &&
   valid p.source && p.source.arity = 2ul &&
   p.source.arg0 = p.a.id && p.source.arg1 = p.i.id
 let deep_store (p:request) =
@@ -123,7 +124,7 @@ let applicable (p:request) (rule:U.t) =
     p.a.arg0 = p.base.id && same_domain p.a p.base &&
     p.a.function_arity = 1ul && p.a.function_domain = p.base.range &&
     p.a.function_range = p.a.range
-  else if rule = 14ul then scalar_select p && single p.a && p.a.op = 12ul && p.a.arity = 0ul &&
+  else if rule = 14ul then scalar_select p && single_indexed p.a && p.a.op = 12ul && p.a.arity = 0ul &&
     p.a.parameters = 1ul && p.a.function_arity = 1ul &&
     p.a.function_domain = p.a.domain && p.a.function_range = p.a.range
   else if rule = 15ul then scalar_store p && stored p && distinct_point p.source p.i p.j p.si p.sj &&

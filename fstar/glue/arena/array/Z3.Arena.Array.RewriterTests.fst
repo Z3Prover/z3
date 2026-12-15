@@ -340,3 +340,70 @@ let lemma_opaque_no_order () : Lemma True =
   assert_norm (classify opaque_no_order = 0ul)
 let lemma_opaque_no_sort () : Lemma True =
   assert_norm (classify opaque_no_sort = 0ul)
+
+let carrier_node (n:node) =
+  if n.kind = 2ul then { n with domain = 400ul; domain_kind = 3ul } else n
+let carrier_request (p:request) : request = {
+  p with source = carrier_node p.source; a = carrier_node p.a;
+    i = carrier_node p.i; v = carrier_node p.v;
+    base = carrier_node p.base; si = carrier_node p.si; sv = carrier_node p.sv;
+    other0 = carrier_node p.other0; other1 = carrier_node p.other1;
+    deep0 = carrier_node p.deep0; deep1 = carrier_node p.deep1; deep2 = carrier_node p.deep2;
+}
+let carrier_function = {
+  (carrier_request function_read) with i = opaque_index index_node;
+    a = { (carrier_node function_read.a) with function_domain = 400ul };
+}
+let carrier_double_not = carrier_request double_not
+let carrier_absorption = carrier_request absorption
+let carrier_absorption_right = {
+  carrier_absorption with i = { carrier_absorption.i with arg0 = 3ul; arg1 = 1ul };
+    other0 = carrier_node (bool_array 3ul); other1 = carrier_node (bool_array 1ul);
+}
+let carrier_contradiction = carrier_request contradiction
+let carrier_nested = carrier_request negated_nested
+let carrier_nested_right = {
+  carrier_nested with other0 = { carrier_nested.other0 with arg0 = 3ul; arg1 = 1ul };
+    deep0 = carrier_node (bool_array 3ul); deep1 = carrier_node (bool_array 1ul);
+}
+let carrier_union = carrier_request union
+let carrier_difference = carrier_request difference
+let carrier_subset = carrier_request subset
+let lemma_carrier_function () : Lemma True =
+  assert_norm (classify carrier_function = 14ul)
+let lemma_carrier_maps () : Lemma True =
+  assert_norm (classify carrier_double_not = 17ul);
+  assert_norm (classify carrier_absorption = 18ul);
+  assert_norm (classify carrier_absorption_right = 18ul);
+  assert_norm (classify carrier_contradiction = 19ul)
+let lemma_carrier_nested () : Lemma True =
+  assert_norm (classify carrier_nested = 20ul);
+  assert_norm (classify carrier_nested_right = 20ul)
+let lemma_carrier_sets () : Lemma True =
+  assert_norm (classify carrier_union = 21ul);
+  assert_norm (classify carrier_difference = 22ul);
+  assert_norm (classify carrier_subset = 23ul)
+let carrier_bad_domain = {
+  carrier_double_not with a = { carrier_double_not.a with domain = 999ul };
+}
+let carrier_bad_kind = {
+  carrier_double_not with a = { carrier_double_not.a with domain_kind = 2ul };
+}
+let carrier_bad_function = {
+  carrier_function with a = { carrier_function.a with function_domain = 999ul };
+}
+let carrier_two_indices = {
+  carrier_double_not with source = two carrier_double_not.source;
+    a = two carrier_double_not.a; base = two carrier_double_not.base;
+}
+let carrier_store_equality = carrier_request eq
+let lemma_carrier_bad_domain () : Lemma True =
+  assert_norm (classify carrier_bad_domain = 0ul)
+let lemma_carrier_bad_kind () : Lemma True =
+  assert_norm (classify carrier_bad_kind = 0ul)
+let lemma_carrier_bad_function () : Lemma True =
+  assert_norm (classify carrier_bad_function = 0ul)
+let lemma_carrier_two_indices () : Lemma True =
+  assert_norm (classify carrier_two_indices = 0ul)
+let lemma_carrier_store_equality () : Lemma True =
+  assert_norm (classify carrier_store_equality = 0ul)

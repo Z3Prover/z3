@@ -9,6 +9,37 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Opaque-carrier Boolean Array producer milestone
+
+Baseline **03ae4c7bb**. Ten genuine frozen-binary certified declines now PASS
+across eight report rows **556, 566-569, 571-573**; rows 567 and 569 each
+include both nested operand orders. Six previously unchanged public sources
+now reach their advertised normal forms. All sixty legacy artifact files
+and all four previously passing public artifact sets remain byte-identical.
+
+Reuse the existing generic equality-carrier semantics; broaden only unary
+as-array reads and one-coordinate Boolean map/set guards to native kind 3.
+Store equality remains Bool/Int-only, and multidimensional Boolean maps,
+fake named operators, wrong domains and unrelated maps still decline.
+All three Array sources verify in **56.330s**; genuine generation takes
+**83.300s** including that closure. Two native suites and 28 generator
+regressions pass. The unchanged 408-source production identity validates in
+**9.506s**, without unrelated proof verification or checker rebuilding.
+
+Preserve all 1,145 measured dictionaries, thirteen scoped replay receipts,
+and 210 exact historical frames; append producer-only frame **211**.
+Counts remain **883 ACCEPT / 258 PARTIAL / 4 unsupported**: zero new matrix
+marks and zero new ACCEPTs. The genuine 142-identity receipt changes only
+three Array inputs/outputs and retains its exact original 134-identity parent.
+Evidence: `build/arena-producer-array-carrier`.
+
+Publish only to `origin/arena1`, dispatch the pinned bench publisher, verify
+the exact source/CoZ3/Pages/assets, then actually integrate `origin arena`
+and validate only its intersecting cone. Only after that integration advance
+the existing two-minute idle schedule to **accept**.
+
+### Retained integration before opaque-carrier Boolean producers
+
 Ground-regex acceptance is published at **8e843ecb6**. Bench **49604772660**,
 CoZ3 **366ed05d6a50** and Pages **49606054413** pass independent exact
 committed/live GIF, SVG and HTML checks. The mandatory actual pull obtains

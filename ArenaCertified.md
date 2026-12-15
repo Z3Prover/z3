@@ -154,6 +154,29 @@ adds the public binder fixture. The three selected native suites and six
 paired factor snapshots passed. This does not claim new generated producer,
 Pulse or external-checker coverage for the factor plugin.
 
+## Arena1 opaque-carrier Boolean Array producers: 2026-12-15
+
+Ten genuine frozen-binary certified declines become PASS across eight rows
+**556, 566-569, 571-573**, including both nested operand orders for 567/569.
+Six public arena normalizations that previously stayed unchanged now reach
+their advertised targets. All sixty legacy artifact files and the four
+previously passing public artifact sets remain byte-identical.
+
+The existing generic equality-carrier proofs justify unary as-array reads
+and one-coordinate Boolean map/set laws over native opaque kind 3.
+No ABI, semantic contract, proof body or native adapter changes. Store equality
+remains Bool/Int-only; multidimensional Boolean maps, wrong domains,
+fake named operators and unrelated maps retain fallback.
+Complete three-source verification and genuine Array-only generation pass,
+as do `arena_certified_array`, `arena_certified_expansion` and 28 generator
+regressions. Keep the genuine 134-identity retention parent unchanged.
+
+This is **zero new matrix marks and zero new ACCEPTs**, not eight or ten
+new replay conversions. All 1,145 measured dictionaries, thirteen scoped
+receipts, 408 production proof inputs and 210 historical frames remain exact;
+append producer-only frame **211**. Counts stay **883 / 258 / 4**.
+Baseline `03ae4c7bb`; evidence `build/arena-producer-array-carrier`.
+
 ## Arena1 retained opaque-index integration: 2026-12-15 (40fb060c7)
 
 The ten opaque-index Array producer gains are published at `9891c264f`.
@@ -3187,6 +3210,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration c966f31fc | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | regex-ground-membership | 254 | 0 | 0 | 5 | 883 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | arena1-retained-ground-regex-c2af5dc29 | 254 | 0 | 0 | 5 | 883 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-opaque-boolean-producers | 254 | 0 | 0 | 5 | 883 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3404,8 +3428,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration c966f31fc | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | regex-ground-membership | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | arena1-retained-ground-regex-c2af5dc29 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-opaque-boolean-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Published ten ground-regex ACCEPT0 gains remain exact. Actual pull c2af5dc29 retains the independent opt-in native factor plugin and refreshed native Array tests, not new local gains. Preserve all 1145 measured case dictionaries, thirteen receipts and every exact distinct parent frame. Keep the genuine published producer receipt unchanged. Validate only the incoming native/test/public-fixture cone, reextract the ten native DAGs, and validate the unchanged 408-source proof cache identities.
+**Latest round:** Ten genuine frozen-binary certified decline-to-PASS signatures over eight real rows 556,566-569,571-573; rows 567/569 each include two operand orders. Six previously unchanged public sources now normalize; all sixty legacy raw files and four previously passing public artifact sets are exact. Reuse generic equality-carrier proofs for unary as-array and one-coordinate Boolean maps/sets; preserve Bool/Int store equality, multidimensional Boolean fallback and declaration/domain/link guards. Complete three-source Array closure and genuine generation pass at unchanged limits; retain exact 134-identity provenance parent. Two native suites and 28 generator regressions pass. Zero new matrix marks or ACCEPTs; all 1145 dictionaries, thirteen scoped receipts, 408 production proof inputs and 210 history frames remain exact. Preserve failed baseline/build/orchestration attempts separately. Native binary SHA256 7f94606076b097bba8db07584cc3474f04626bb385c38376e10f10ac667bf99d.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -4665,6 +4690,17 @@ The focused native suite passes 134 direct/canonical public checks and 52
 fallback controls, including proof-enabled execution and rollback. Replay and
 external-checker cells below remain historical, including older legacy-path
 measurements for the five newly supported arena subsets.
+
+**A-5 certified producer (current extension):** Unary as-array reads and
+one-coordinate Boolean double complement, both binary AND absorption orders,
+contradiction, both complemented-nested-AND orders, binary union, difference
+and subset also support opaque index carriers. This broadens eight existing
+partial rows through ten signatures, not full row coverage or new replay
+ACCEPTs. The existing generic semantic carrier is unchanged. Bool/Int-only
+store equality and multidimensional Boolean refusal remain.
+The native suite passes 166 direct/public checks and 60 refusal controls
+across both proof modes; proof checking, no-AST-allocation and rollback
+assertions remain active.
 
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 

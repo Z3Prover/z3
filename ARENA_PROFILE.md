@@ -5,6 +5,50 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 opaque-carrier Boolean Array producers: 2026-12-15
+
+Baseline **03ae4c7bb**, evidence `build/arena-producer-array-carrier`.
+Ten exact old certified declines now PASS across eight real rows
+**556, 566-569, 571-573**; 567 and 569 each have two operand orders.
+Six actual public mismatches become PASS. All sixty legacy artifact files
+and four previously passing public artifact sets remain byte-identical.
+No new matrix marks or ACCEPTs: **883 / 258 / 4** stays unchanged.
+Preserve all 1,145 dictionaries, thirteen scoped receipts and 210 frames;
+append producer-only frame **211**.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Frozen-binary baseline, ten signatures/three engines | 2.088 |
+| Genuine Array-only verification and generation, four workers | 83.300 |
+| Complete three-source proof closure, included above | 56.330 |
+| Successful incremental native build, four workers | 12.901 |
+| Two affected native suites, two workers | 0.497 |
+| 28 generator regressions after generation | 1.926 |
+| Exact three-engine before/after comparison | 3.986 |
+| Unchanged 408-source/checked/tool/resource identity validation | 9.506 |
+| Single 211-frame GIF/SVG/HTML render | 40.327 |
+| Retained failed native build: explicit `symbol` required in new test | 24.507 |
+| Retained premature generator tests: stale pending provenance | 1.240 |
+
+```mermaid
+pie title A5 genuine generator wall seconds
+    "Complete three-source proof closure" : 56.330
+    "Mirror, discovery, extraction and provenance remainder" : 26.970
+```
+
+These are phase walls, not an end-to-end sum or a cold whole-build benchmark.
+Native build/configuration and baseline retries are retained separately.
+The early regression invocation ran before generation installed new provenance;
+all 28 pass when correctly sequenced after it. Do not weaken the retained-source
+guard or rerun successful F* verification for that orchestration failure.
+
+Reuse existing generic proofs, with small closed positive/refusal lemmas and
+unchanged limits. Only three of the genuine 142 producer identities change;
+the exact 134-identity retention parent stays stable. No ABI, semantic-contract,
+proof-body or native adapter changes. Store-equality and multidimensional
+Boolean restrictions remain. The unchanged production cache is authenticated,
+not rebuilt; no full matrix, bindings, CLI smoke or unrelated proof tests run.
+
 ## Twenty-seventh full integration: 2026-12-15
 
 Current native/checker/replay source: `c966f31fcbe815280ce897876860a492093e8a1a`.

@@ -228,7 +228,8 @@ expansion and sorting guards. A-4 parameterizes the semantic index carrier:
 one/two-coordinate indexed scalar rules also accept opaque native kind 3.
 Distinct AST IDs never prove opaque values unequal; require a known-distinct
 literal coordinate or retain the equality ITE. Three-dimensional scalar rules
-still decline, and Boolean-map `single` guards remain Bool/Int-only.
+still decline. A-4 leaves Boolean-map `single` guards Bool/Int-only;
+A-5 separately broadens the one-coordinate Boolean/as-array signatures below.
 Store order is declaration-ID structural order, not numeric
 literal order: create fixture numerals in an explicit order and preserve the
 same input in frozen-binary before/after comparisons.
@@ -238,6 +239,21 @@ into its own lemma. A local record alias made one Array control fail after
 61.205s; four closed lemmas pass in 0.056-3.631s at unchanged limits.
 Capture `CalledProcessError.stdout` and `.stderr` in private build wrappers;
 a traceback alone hides the actual verifier failure. Preserve failed receipts.
+
+A-5 reuses the already generic equality-carrier proofs for unary as-array
+reads and one-coordinate Boolean maps/union/difference/subset over native
+opaque kind 3. Keep the Bool/Int-only store-equality guard and multidimensional
+Boolean refusal. Its ten signatures cover eight real rows: 567 and 569 each
+have two operand orders, not two extra rows. Count no new matrix marks/ACCEPTs.
+Array equality is not routed to the Array producer by the native fixture
+harness; do not count a basic-producer decline as an Array baseline.
+
+Freeze engine-specific normal forms: legacy subset lowers through an empty
+difference, while arena uses an intersection equality. A prior public mismatch
+is a real normalization gain, not an unchanged DAG. Compare all legacy raw
+artifacts, and separately retain already-passing public artifacts.
+Run generator regressions after generation, not concurrently: they consume
+the current provenance and correctly reject pending unselected source edits.
 
 For a metadata/history-only merge, first establish that every published proof,
 native, runtime and harness input is unchanged, including proof-root definitions.
