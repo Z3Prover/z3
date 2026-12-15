@@ -11,6 +11,12 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ### Opaque-carrier Boolean Array producer milestone
 
+Published **6a8cff5b2**. Bench **49612411978**, CoZ3
+**c91d0ee768f3** and Pages **49612518742** pass independent exact
+committed/live GIF, SVG and HTML checks. The subsequent actual
+`git pull --no-commit --no-ff origin arena` reports **Already up to date**
+at **c2af5dc29**; no integration frame or unchanged tests are repeated.
+
 Baseline **03ae4c7bb**. Ten genuine frozen-binary certified declines now PASS
 across eight report rows **556, 566-569, 571-573**; rows 567 and 569 each
 include both nested operand orders. Six previously unchanged public sources
@@ -33,10 +39,11 @@ marks and zero new ACCEPTs. The genuine 142-identity receipt changes only
 three Array inputs/outputs and retains its exact original 134-identity parent.
 Evidence: `build/arena-producer-array-carrier`.
 
-Publish only to `origin/arena1`, dispatch the pinned bench publisher, verify
-the exact source/CoZ3/Pages/assets, then actually integrate `origin arena`
-and validate only its intersecting cone. Only after that integration advance
-the existing two-minute idle schedule to **accept**.
+The next existing two-minute idle track is **accept**, requiring at least
+ten genuine actual native-DAG PARTIAL-to-ACCEPT0 conversions. Keep the
+aggregate eight-worker ceiling and exclude native arithmetic/BV/sequence/
+regex rewrite-engine development. Publication and the mandatory actual
+pull are complete; retain this handoff locally until the next milestone.
 
 ### Retained integration before opaque-carrier Boolean producers
 
