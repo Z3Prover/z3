@@ -353,6 +353,14 @@ jobs:
           Z3_EXE: ${{ github.workspace }}/build/z3
         run: python -m unittest discover -s z3test/scripts/proofs -p test_proof_matrix.py -v
 
+      # The fast tests need only z3 (no Lean); the Lean one is skipped without Z3_LEAN_SLOW_TESTS.
+      - name: Run the proof trimmer memory tests
+        if: matrix.name == 'releaseClang'
+        env:
+          Z3_EXE: ${{ github.workspace }}/build/z3
+          PYTHONPATH: ${{ github.workspace }}/build/python
+        run: python -m unittest discover -s lean/python -p test_proof_trim_memory.py -v
+
       - name: Run proof canaries
         if: matrix.name == 'releaseClang'
         run: |

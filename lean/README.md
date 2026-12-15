@@ -20,6 +20,14 @@ Lean's `ite` with their gate clauses proved as for Real, and `grind`'s
 congruence closure proves the `euf` lemmas. Other native proof rules are
 still unsupported.
 
+## Verified checker for clause-log certificates (Z3Checker)
+
+`Z3Checker` is a separate route. It checks a certificate written from Z3's `sat.smt` clause
+log, using a checker proved sound in Lean, without generating tactic proofs. It runs as the
+executable `z3check` or inside Lean by `native_decide`. See
+[Z3Checker/README.md](Z3Checker/README.md) for what it covers and for commands that run one
+example end to end, with the Python reference checker and with the compiled Lean checker.
+
 ## Check a native Z3 refutation
 
 The Boolean inputs live in
@@ -579,6 +587,39 @@ Python bindings in `build/`. The producer uses those bindings to solve once;
 the separate checking process consumes the saved native JSON and original input,
 without solving again. Records identify the producer and retain input,
 certificate, and checked Lean artifacts with their hashes.
+
+### One file
+
+To check a single input, for example the QF_LRA Farkas example, give its path alone. From the
+repository root:
+
+```sh
+python3 ../z3test/scripts/proofs/proof_matrix.py \
+  --z3 "$PWD/build/z3" --z3-source "$PWD" \
+  --lean --cells legacy-proof-object --timeout 120 \
+  --lean-artifacts /tmp/lean-art --out /tmp/lean-matrix.jsonl \
+  ../z3test/regressions/proofs/lean/lra_farkas.smt2
+```
+
+It solves the input, exports Z3's proof, generates a Lean proof and checks it, in about five
+seconds, and prints:
+
+```
+lra_farkas.smt2   QF_LRA   legacy-proof-object   lean-verified   0.10s
+```
+
+`lean-verified` means Lean accepted the generated proof. Each run leaves a directory
+`/tmp/lean-art/proof-XXXXXXXX/` with the problem (`input.smt2`), Z3's exported proof
+(`certificate.json`) and the generated proof (`checked.lean`; for this file, 135 lines whose
+arithmetic lemmas `grind` proves over `Rat`). To recheck the generated proof by hand:
+
+```sh
+(cd lean && lake env lean /tmp/lean-art/proof-*/checked.lean) && echo OK
+```
+
+The z3test checkout must be from 2026-12-07 or later: older ones look for the proof tools in
+`examples/python`, where they no longer are, and stop with `required Lean/CMake build file not
+found`.
 
 Every input must have status `lean-verified` for success. Unsupported inputs,
 sat/unknown, missing evidence, checking errors, and timeouts cause failure.

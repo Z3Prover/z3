@@ -22,6 +22,7 @@ Revision History:
 #include "ast/ast_pp.h"
 #include "smt/smt_model_generator.h"
 #include "model/func_interp.h"
+#include "model/model_evaluator.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/pattern/pattern_inference.h"
 
@@ -981,6 +982,10 @@ namespace smt {
         unsigned                        m_dim; //!< number of dimensions;
         app *                           m_else;
         bool                            m_unspecified_else;
+        // The entries cover m_domain_size index tuples, which is every index of a finite domain.
+        // The else value is then not used, and the dependency on it can be given up.
+        unsigned                        m_domain_size = 0;
+        bool                            m_else_from_entries = false;
         svector<model_value_dependency> m_dependencies;
 
     public:
@@ -1035,14 +1040,78 @@ namespace smt {
         void get_dependencies(buffer<model_value_dependency> & result) override {
             result.append(m_dependencies.size(), m_dependencies.data());
         }
+
+        /**
+           \brief The entries that are added cover the domain_size index tuples of a finite index domain.
+        */
+        void set_covered_domain(unsigned domain_size) {
+            m_domain_size = domain_size;
+        }
+
+        /**
+           \brief The else value is an enode, and it is not used when the entries cover every index.
+           It can be a value that is built from this array.
+        */
+        bool drop_optional_dependencies() override {
+            if (m_domain_size == 0 || m_else || m_unspecified_else || m_else_from_entries)
+                return false;
+            if (m_dependencies.empty() || m_dependencies[0].is_fresh_value())
+                return false;
+            m_dependencies.erase(m_dependencies.begin());
+            m_else_from_entries = true;
+            return true;
+        }
         
+        /**
+           \brief The entries of fi cover the m_domain_size index tuples of the domain.
+           Different entries have different index terms. Different unique values denote different
+           elements, other values can denote the same element (two as-array values can be the same
+           function), so for them the model has to show that they differ.
+        */
+        bool entries_cover_domain(model_generator & mg, func_interp * fi) const {
+            ast_manager & m = mg.get_manager();
+            if (fi->num_entries() != m_domain_size)
+                return false;
+            bool unique = true;
+            for (unsigned i = 0; unique && i < fi->num_entries(); ++i)
+                for (unsigned k = 0; unique && k < m_dim; ++k) {
+                    expr * a = fi->get_entry(i)->get_arg(k);
+                    unique = is_app(a) && m.is_unique_value(to_app(a));
+                }
+            if (unique)
+                return true;
+            model_evaluator ev(mg.get_model());
+            ev.set_model_completion(false);
+            ev.set_expand_array_equalities(true);
+            for (unsigned i = 0; i < fi->num_entries(); ++i) {
+                for (unsigned j = i + 1; j < fi->num_entries(); ++j) {
+                    bool differ = false;
+                    for (unsigned k = 0; !differ && k < m_dim; ++k) {
+                        expr * a = fi->get_entry(i)->get_arg(k);
+                        expr * b = fi->get_entry(j)->get_arg(k);
+                        if (a == b)
+                            continue;
+                        if (is_app(a) && is_app(b) && m.are_distinct(to_app(a), to_app(b)))
+                            differ = true;
+                        else {
+                            expr_ref eq(m.mk_eq(a, b), m), r(m);
+                            differ = ev.eval(eq, r, false) && m.is_false(r);
+                        }
+                    }
+                    if (!differ)
+                        return false;
+                }
+            }
+            return true;
+        }
+
         app * mk_value(model_generator & mg, expr_ref_vector const & values) override {
-            // values must have size = m_num_entries * (m_dim + 1) + ((m_else || m_unspecified_else) ? 0 : 1) 
+            // values must have size = m_num_entries * (m_dim + 1) + ((m_else || m_unspecified_else || m_else_from_entries) ? 0 : 1)
             // an array value is a lookup table + else_value
             // each entry has m_dim indexes that map to a value.
             ast_manager & m = mg.get_manager();
             SASSERT(values.size() == m_dependencies.size());
-            SASSERT(values.size() == m_num_entries * (m_dim + 1) + ((m_else || m_unspecified_else) ? 0 : 1));
+            SASSERT(values.size() == m_num_entries * (m_dim + 1) + ((m_else || m_unspecified_else || m_else_from_entries) ? 0 : 1));
 
             unsigned arity = get_array_arity(m_sort);
             func_decl * f    = mk_aux_decl_for_array_sort(m, m_sort);
@@ -1053,7 +1122,7 @@ namespace smt {
             if (m_else || m_unspecified_else) {
                 fi->set_else(m_else);
             }
-            else {
+            else if (!m_else_from_entries) {
                 fi->set_else(to_app(values[0]));
                 idx = 1;
             }
@@ -1067,6 +1136,14 @@ namespace smt {
                 expr * result = values[idx];
                 idx++;
                 fi->insert_entry(args.data(), result);
+            }
+
+            if (m_else_from_entries) {
+                // The else value is not used. It is set to a value of the array.
+                // If the entries do not cover the domain the else value is needed, and it was on a cycle.
+                if (!entries_cover_domain(mg, fi))
+                    throw default_exception("model construction failed: a value depends on itself");
+                fi->set_else(fi->get_max_occ_result());
             }
 
             parameter p(f);
@@ -1124,6 +1201,20 @@ namespace smt {
         SASSERT(result != 0);
         select_set * sel_set = nullptr;
         m_selects.find(n->get_root(), sel_set);
+        if (sel_set != nullptr) {
+            // The selects have different indices. When there are as many selects as
+            // index tuples, the array value does not use the else value.
+            rational domain_size(1);
+            for (unsigned i = 0; domain_size.is_pos() && i < get_array_arity(s); ++i) {
+                sort * d = get_array_domain(s, i);
+                if (m.is_uninterp(d) || d->is_infinite() || d->is_very_big())
+                    domain_size = rational::zero();
+                else
+                    domain_size *= rational(d->get_num_elements().size(), rational::ui64());
+            }
+            if (domain_size.is_pos() && domain_size == rational(sel_set->size()))
+                result->set_covered_domain(sel_set->size());
+        }
         if (sel_set != nullptr) {
             ptr_buffer<enode> args;
             for (enode * select : *sel_set) {

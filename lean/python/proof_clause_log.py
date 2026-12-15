@@ -124,6 +124,12 @@ _CHECKED_CONJUNCTS = 8192
 # _CHECKED_CONJUNCTS is never checked, and its leaves are tried as before,
 # once: a clause whose leaves were tried that way skips this step.
 _LEAF_FIRST_SOURCES = 64
+# At most this many disjuncts of a leaf or cut under unit leaves
+# (_cut_disjunction): their units and the or come first in the cnf lemma, and
+# its direct proof (proof_to_lean._cut_disjunction_proof) takes these sources
+# from the first chunk of the clause's definition. The cut disjuncts
+# themselves may sit anywhere in the or.
+_CUT_DISJUNCTS = 30
 # Limits of every z3 run below unless the caller passes its own: seconds (-T)
 # and megabytes (-memory). Z3 stops itself at either; a run that outlives its
 # time limit by _LIMIT_GRACE seconds anyway is killed.
@@ -1642,7 +1648,9 @@ class _Replay:
         self.and_elim_nodes = {}  # position of a source below an and -> the and-elim node deriving it
         # first (_all_leaves_core) -> (solver over every leaf conjunct, tracking literal id -> (literal, source))
         self.leaf_solvers = {}
+        self.leaves_by_key = None  # literal key -> the first leaf conjunct of that key (_cut_disjunction)
         self.assumptions_by_key = None
+        self.equivalence_directions = None  # literal keys of a clause -> the leaf x = y it is a direction of
         self.sources_by_symbol = None  # declaration id (None: no symbol) -> source positions
         self.symbol_signatures = None  # source position -> hash of its symbol set, with the index
         self.clauses = {}        # entry id -> (proof node, literal expressions)
@@ -1788,6 +1796,8 @@ class _Replay:
         or conjunct (by canonical key, then by a bounded solver check) bridged
         with a rewrite, or an implying formula or conjunct bridged with a cnf
         theory lemma, for assertions that preprocessing split into clauses.
+        A two-literal clause that is one direction of a leaf equivalence over
+        Bool is tied to it before any check (_equivalence_direction).
         Before the first and above _LEAF_FIRST_SOURCES is checked (unless
         the leaves were tried already), and once an and is not decided (its
         check is cut off, or it is above _CHECKED_CONJUNCTS), leaf
@@ -1810,6 +1820,11 @@ class _Replay:
         if source is not None:
             assertion, conjunct, position = source
             return self._derive_assumption(assertion, position, conjunct, formula)
+        source = self._equivalence_direction(literals)
+        if source is not None:
+            assertion, conjunct, position = source
+            node = self._derive_assumption(assertion, position, conjunct, conjunct)
+            return self._cnf_lemma([(node, conjunct)], literals)
         # A clause Z3 assumed on its nonlinear solver's word (nlsat) is no
         # assertion's: when its literals have a polynomial refutation it is a
         # theorem about the products, an nla th-lemma as in infer.
@@ -1853,7 +1868,7 @@ class _Replay:
                     # sharing it cut off the core of a clause of QF_IDL
                     # qlock-4-10-9 that the search finds without the step.
                     leaves_first = True
-                    sources = self._implying_leaves(formula, candidates, first=True)
+                    sources = self._implying_leaves(formula, literals, candidates, first=True)
                     if sources is not None:
                         return self._cnf_lemma(sources, literals)
                 result, _ = self._check(z3.Implies(conjunct, formula))
@@ -1870,7 +1885,7 @@ class _Replay:
                 # settles the clause in a few checks, and with a lemma
                 # over the leaves that imply it rather than over an and.
                 undecided = True
-                sources = self._implying_leaves(formula, candidates)
+                sources = self._implying_leaves(formula, literals, candidates)
                 if sources is not None:
                     return self._cnf_lemma(sources, literals)
         # Preprocessing may combine several assertions, for example into the
@@ -1880,6 +1895,34 @@ class _Replay:
         if sources is not None:
             return self._cnf_lemma(sources, literals)
         raise ProofExportError("assumed clause does not match any original assertion: %s" % formula)
+
+    def _equivalence_direction(self, literals):
+        """The first leaf conjunct x = y over Bool of which a two-literal clause is one direction, or None.
+
+        The clauses (or (not x) y) and (or x (not y)), in either order of
+        the literals, follow from the leaf alone. Z3 logs one of them as
+        assumed for an asserted q = (or a0 ...) or q = (and a0 ...): a
+        bounded check of the implication costs in proportion to the width,
+        and _RLIMIT cut it off from about 18,500 atoms (iter-165), so the
+        clause is found by its literal keys in an index built once over
+        the leaves, in time linear in them. Nothing is trusted: Lean proves
+        the cnf lemma over the leaf, the one the solver's check makes.
+        """
+        if len(literals) != 2:
+            return None
+        keys = frozenset(self.literal_key(literal) for literal in literals)
+        if len(keys) != 2:
+            return None
+        if self.equivalence_directions is None:
+            self.equivalence_directions = {}
+            for source in self.assumption_sources:
+                conjunct = source[1]
+                if (self.source_leaves[source[2]] and z3.is_eq(conjunct) and conjunct.num_args() == 2
+                        and z3.is_bool(conjunct.arg(0))):
+                    (x, px), (y, py) = _key(conjunct.arg(0)), _key(conjunct.arg(1))
+                    self.equivalence_directions.setdefault(frozenset({(x, not px), (y, py)}), source)
+                    self.equivalence_directions.setdefault(frozenset({(x, px), (y, not py)}), source)
+        return self.equivalence_directions.get(keys)
 
     def _candidate_sources(self, formula):
         """Return the assumption sources that can be equivalent to formula or imply it.
@@ -2001,10 +2044,12 @@ class _Replay:
                     and self.source_sizes[source[2]] <= _CHECKED_CONJUNCTS)
                 or (self.source_leaves[source[2]] and (covering is None or source[2] in covering))]
 
-    def _implying_leaves(self, formula, candidates, first=False):
+    def _implying_leaves(self, formula, literals, candidates, first=False):
         """Return (proof node, formula) sources from leaf conjuncts (not ands) that imply formula together, or None.
 
-        An unsat core of the candidates' leaves with the negated formula
+        A clause that is a leaf disjunction with disjuncts cut whose
+        negations are leaves is tied to those leaves without a solver
+        (_cut_disjunction). Otherwise an unsat core of the candidates' leaves with the negated formula
         or, when those do not imply it, of all leaves: a clause Z3
         simplified under a unit conjunct shares no symbol with that unit.
         None when no core is found (the leaves do not imply the formula,
@@ -2012,6 +2057,9 @@ class _Replay:
         proves the lemma over the sources returned (_leaf_sources), or the
         certificate fails. first: the leaves-first step of assume.
         """
+        core = self._cut_disjunction(literals, candidates)
+        if core is not None:
+            return self._core_sources(core)
         leaves = {}
         for source in candidates:
             if self.source_leaves[source[2]]:
@@ -2038,6 +2086,10 @@ class _Replay:
             if smaller is None or len(smaller) >= len(core):
                 break
             core = smaller
+        return self._core_sources(core)
+
+    def _core_sources(self, core):
+        """The (proof node, formula) sources of a core of leaves: each and-eliminated, or their assertions (_leaf_sources)."""
         roots = sorted({self.source_roots[position] for _, _, position in core})
         if 4 * len(core) > sum(self.source_sizes[root] for root in roots):
             assertions = dict.fromkeys(self.assumption_sources[root][1] for root in roots)
@@ -2045,6 +2097,42 @@ class _Replay:
                     for assertion in assertions]
         return [(self._derive_assumption(assertion, position, conjunct, conjunct), conjunct)
                 for assertion, conjunct, position in core]
+
+    def _cut_disjunction(self, literals, candidates):
+        """The leaves [an or, units] that imply a clause Z3 cut out of the or under the units, or None.
+
+        Z3 simplifies a disjunction under the unit conjuncts that refute some
+        of its disjuncts before it logs it: a leaf conjunct (or b L1 ... Ln)
+        next to the leaf (not b) is logged as the clause L1 ... Ln. The
+        clause is implied by the or and one leaf negating each disjunct it
+        lacks, and those are found by their literal keys, in time linear in
+        the or: the solver's unsat core over every leaf (_leaf_core) found the
+        same two leaves of wide_clause_under_a_unit up to about 6,400 bounds
+        and was cut off by _RLIMIT beyond. The candidates are the leaf ors
+        over the clause's symbols with at most _CUT_DISJUNCTS more disjuncts
+        than the clause has literals. Nothing is trusted: the cnf lemma over
+        the leaves is proved in Lean (proof_to_lean._cut_disjunction_proof).
+        """
+        keys = {self.literal_key(literal) for literal in literals}
+        if not keys:
+            return None
+        for source in candidates:
+            disjunction = source[1]
+            if (not self.source_leaves[source[2]] or not z3.is_or(disjunction)
+                    or not len(keys) < disjunction.num_args() <= len(keys) + _CUT_DISJUNCTS):
+                continue
+            disjuncts = {self.literal_key(disjunct) for disjunct in disjunction.children()}
+            if not keys <= disjuncts:
+                continue
+            if self.leaves_by_key is None:
+                self.leaves_by_key = {}
+                for leaf in self.assumption_sources:
+                    if self.source_leaves[leaf[2]]:
+                        self.leaves_by_key.setdefault(self.literal_key(leaf[1]), leaf)
+            units = [self.leaves_by_key.get((atom, not polarity)) for atom, polarity in disjuncts - keys]
+            if all(units):
+                return [source] + list({unit[2]: unit for unit in units}.values())
+        return None
 
     def _leaf_core(self, formula, leaves):
         """The sources among leaves in an unsat core of them and the negated formula, None without one."""

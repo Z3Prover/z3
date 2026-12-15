@@ -132,6 +132,7 @@ add_executable(test-z3
   ff_solver.cpp
   ff_euf.cpp
   ff_native_proof.cpp
+  ff_unsat_cores.cpp
   finite_field.cpp
   polynomial.cpp
   polynomial_factorization.cpp
@@ -190,6 +191,7 @@ add_executable(test-z3
   small_object_allocator.cpp
   smt2print_parse.cpp
   smt_context.cpp
+  smt_context_pop.cpp
   solver_pool.cpp
   sorting_network.cpp
   spacer.cpp

@@ -1750,6 +1750,32 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### The steps of one unit-propagation lemma's derivation are bound inside it (2026-12-09)
+
+Scale, not breadth: `_Replay.rup` derives a learned clause under the
+negations of its literals and discharges them by a `lemma` step, and a step
+used twice was an outlined lemma, which restated those hypotheses in its
+statement, in a `fun _hyp... =>`, and in every importer's re-application.
+Since upstream 1d1e75344 (#11737) that was 45% of QF_IDL plan-21's 86 MB
+(28% of DTP_k2_n35_c245_s9's 33.4 MB), and 82% of plan-21's outlined lemmas
+under hypotheses serve one `lemma` step's derivation alone. Such a step
+(reached by one derivation, every consumer in it: `_derivation_candidates`)
+is now bound once inside the block of the lemma step's premise, where the
+hypotheses are bound (`_absorbed_steps`, `_step_blocks`): no binders, no
+re-application. Chunking still bounds every lemma (`_outline_boundaries`
+counts such a shared step once, and a chunk end among them stays an
+outlined lemma), and the premise's block counts as one level of
+`_NESTED_STEP_DEPTH`. Every step is still a let Lean checks. plan-21:
+85,968,907 -> 49,070,895 bytes (hypothesis plumbing 38.8 -> 7.6 MB); DTP:
+33,414,610 -> 24,340,600 bytes; `disjunctive_temporal_instance(2)`:
+975,486 -> 830,647 bytes. Lean (chains of modules, one Lean at a time):
+plan-21 86 modules, 371.5 s, 3.21 GB -> 50 modules, 338.9 s, 3.21 GB
+(with its export of about 63 s, still too close to the 10-minute limit for
+a test); DTP 34 modules, 165.8 s, 1.87 GB -> 25 modules, 145.0 s, 1.89 GB.
+What remains of plan-21's growth (41.5 MB besides the hypotheses, against
+16.7 MB in iter-136's 20.4 MB text) is steps. Tests:
+`test_proof_to_lean_hypotheses.py`.
+
 ### A long unfold is written over lines of 256 names (2026-12-06)
 
 Scale, not breadth: Lean parses a line that is a list of names in time
@@ -3302,6 +3328,15 @@ of modules, one `lean` process each (`proof_to_lean.modules`,
   the output file into place; it returns the published files.
   `lean_test_support.check` checks a text the same way, so every test of a
   large certificate goes through the chain.
+- (2026-12-11) The modules of a chain are elaborated in parallel again:
+  `modules` drops `set_option Elab.async false`, which `reconstruct` sets
+  on every text above 5 MB for the memory of one process reading all of
+  it, from every module that is not itself above 5 MB. Until then every
+  chain ran on one core: QF_IDL DTP_k2_n35_c245_s9 144.6 s, plan-21
+  343.7 s; in parallel 88.3 s and 200.2 s, peaks within 15% (1.75 -> 1.89
+  GB, 2.99 -> 3.07 GB). The text `reconstruct` returns, and a single file
+  between 5 and 8 MB, keep the option. Test:
+  `test_proof_to_lean_chain_time` (slow tier).
 
 Trust boundary: every declaration is still checked by Lean's kernel under
 `--trust=0`, once, in the process of its module; a `sorry` or an error in
@@ -6777,6 +6812,141 @@ resource count; the cut's tree spends 6.5 million), and z3 over the integers
 looks for a point of the bounds first (`_integer_solution`): bounds with one
 have no tree, and on dense random bounds over twenty atoms the search spent
 48 to 70 s before giving up, where z3 finds such a point within 0.3 s.
+
+### A clause cut out of a leaf or under units is tied and proved directly (2026-12-11)
+
+Scale, not breadth. Z3 simplifies a disjunction under the unit conjuncts that
+refute some of its disjuncts before it logs it: `(and (not b) (or b L1 ...
+Ln) ...)` logs the clause `L1 ... Ln` (`wide_clause_under_a_unit(n)`). The
+replay tied it to the or and `not b` by an unsat core over every leaf
+conjunct, which its fixed rlimit cut off between 6,400 and 8,000 leaves; above
+8,192 conjuncts it then checked every conjunct alone, each check cut off too,
+and ran past its time limit (12,800 bounds: no export). The cnf lemma over
+the sources was proved by the propositional prover at about 156 characters a
+bound, over its budget near 6,400 bounds, and its unfold+grind fallback
+alone failed in Lean (8,000 bounds: 110.5 s, 7.62 GB). Now
+`_Replay._cut_disjunction` finds the or and a unit leaf negating each missing
+disjunct by literal keys (no solver), and `_cut_disjunction_proof` proves the
+lemma directly when the cut disjuncts lead the or: `Or.resolve_left` against
+each unit, and, for an or defined in chunks, one small theorem per chunk
+(`th_lemma_N_rK`) relaying the or's chunks to the clause's, which start one
+operand earlier (unifying the two chunkings at once reaches Lean's maximum
+recursion depth from about 800 disjuncts). The grind fallback stays after the
+direct proof. Anything else keeps the prover's proof.
+
+Measured 2026-12-11, one Lean at a time, as chains: 1,600 bounds 2.57 MB,
+9.4 s, 1.86 GB -> 2.38 MB, 8.2 s, 1.59 GB (the cnf lemma 259 kB -> 39 kB, its
+relay theorems 35 kB); 6,400 bounds 9.69 MB, 38.6 s, 1.50 GB (51.3 s,
+1.69 GB before); 8,000 bounds 12.14 MB, 48.2 s, 1.52 GB (failed before);
+12,800 bounds export 15.4 s, 19.48 MB, 79.2 s, 1.60 GB (no export before).
+No smtlib-sample input reaches either new path. Tests:
+`test_proof_to_lean_clause_under_a_unit.py`.
+
+(2026-12-11, later) The cut disjuncts may now be anywhere in the or: the
+lemma walks O once to the clause's tail (`Or.imp_right` past a kept
+disjunct, `Or.resolve_left` with its unit at a cut one), and each relay
+walks one chunk of O into the same chunk of the clause, which O's chunk
+leaves early (the clause runs up to c + 1 operands ahead, one less after
+each cut disjunct): the rest of O's chunk goes to the first operands of the
+clause's next chunk by `Or.elim`, the next chunk of O to all of it by the
+next relay, which takes the units of the cut disjuncts from its chunk on.
+With b at 4,000 of 8,000 bounds the lemma was the prover's grind fallback
+alone and Lean failed (146.9 s, 9.18 GB); now 12.15 MB, 12 modules, 48.6
+s, 1.53 GB (the lemma 200 kB with its fallback, 250 relays). 1,600 bounds,
+b at 800: 2.57 MB, 9.6 s, 1.86 GB -> 2.39 MB, 8.3 s, 1.60 GB. No
+smtlib-sample input reaches the direct proof. Tests:
+`TestDisjunctCutInsideTheOr`.
+
+### An euf value conflict is proved by the path between its two numerals (2026-12-12)
+
+Scale, not breadth. When the egraph merges two Int numerals of different
+values (`f x0 = 0`, `f xn = 1`, `x0 = ... = xn`), the euf lemma's clause
+is n + 2 refuted equalities and no positive one, so `_congruence_proof`
+wrote no path and the lemma was `unfold` of its statement and `grind`,
+quadratic: `value_conflict_chain_source(800)` failed after 75.9 s, grind
+out of the lemma's 1,000,000 heartbeats. Now, when no positive equality's
+sides are merged, two Int numerals (a uminus of one too) of the closure's
+universe with different values in one class are the conflict: their path
+over the same proof forest, ascribed `((v : Int) = (w : Int))`, refuted by
+`absurd ... (by decide)`; the grind fallback stays after the attempt. 800:
+2.0 s at 0.77 GB, 3,200: 8.6 s at 1.95 GB (3.17 MB). Every value conflict
+of the storecomm `_ni_` sample lemmas now has the path. Real and Boolean
+values keep grind. Tests: `test_proof_to_lean_congruence.py`
+(`test_value_conflicts_check_without_the_grind_fallback`,
+`test_a_value_conflict_of_*`).
+
+### Trimmer memory linear in a wide clause (2026-12-12)
+
+Scale, not breadth. `sat::proof_trim` reads every clause into one reused
+buffer and kept copies of it (the trail entry and the key of its clause
+map); a z3 vector copy allocates the source's capacity, so after a clause
+of n literals every later clause cost 2 n literals of accounted memory,
+and z3's `-memory` limit (8,192 MB in `trim_clause_log`) stopped the
+trimmer on wide and gates: `false_conjunction_of_true_atoms(28000)`
+needed 9.8 GB of accounting for a 1.1 GB process. The copies are now
+sized to the clause (`clause_copy`). Accounted max-memory of the trimmer:
+conjunction 4,000 / 16,000 / 28,000 atoms 235 / 2,665 / 9,807 -> 48 /
+165 / 182 MB; sokoban.3.prop1_ab_br_max 344 -> 123 MB; PO4-10-PO4 67 ->
+33 MB; trim times unchanged. The 28,000-atom conjunction now exports and
+verifies, and `true_disjunction_of_false_atoms(40000)` gets past the
+trimmer (340 MB). Tests: `test_proof_trim_memory.py`, `test-z3
+proof_replay` (`tst_trim_memory_after_a_wide_clause`).
+
+### The clause of a leaf equivalence is tied without a solver (2026-12-12)
+
+Scale, not breadth. For `(assert (= q (or a0 ... a(n-1))))` Z3 logs the
+clause `(or (not q) (or a0 ...))`, one direction of the equivalence, as
+assumed (`true_disjunction_of_false_atoms(n)`). The replay tied it by a
+bounded check of `Implies(conjunct, clause)` under the fixed `_RLIMIT`,
+whose cost grows with the width: cut off from about 18,500 atoms, then
+every leaf checked alone (cut off too) and the last resort's core cut off,
+"resource limit reached while tying an assumed clause". Now
+`_Replay._equivalence_direction` looks a two-literal clause up by its
+literal keys in an index built once over the leaf equivalences `x = y` over
+Bool (`(or (not x) y)` and `(or x (not y))`, either order), before any
+check, and makes the cnf lemma over the leaf the decided check made: the
+texts are the same, and Lean proves the lemma as before. 20,000 atoms:
+export failed after 125.5 s (the 120 s limit) -> 12.4 s, reconstruct
+4.1 s, 10.65 MB, 10 modules, 89.8 s, 3.03 GB.
+Of the 130 smtlib-sample inputs four reach the new tie (Rodin QF_AUFLIA,
+three Goel QF_UF; 4 to 134 clauses each), all with texts byte-identical
+to before. Tests: `test_proof_to_lean_wide_equivalence.py`.
+
+### A farkas lemma over a negative difference cycle is summed along it (2026-12-11)
+
+Scale, not breadth. Over QF_IDL Z3 refutes difference bounds whose weights
+sum to a negative number around a cycle by one `farkas` (or `bound`)
+th-lemma whose clause negates every bound. `unfold` of the statement and
+`first | omega | grind` cost Lean the square of the cycle or more: on
+`negative_difference_cycle_source(n)` 50,000 to 62,500 thousand heartbeats
+at 256 bounds and 250,000 to 300,000 at 512 (36.9 s, 6.01 GB for the whole
+certificate), 2,048 far past the lemma's own 1,000,000; the `unfold` alone is
+quadratic, and the Farkas combination is no cheaper. `_difference_cycle` now
+proves such a lemma without unfolding anything: the literals' refutations
+are bound by name through the clause (`_classical_chain`, or
+`_classical_pieces` above 32 literals), each bound becomes `u - v <= w` by
+one helper theorem (`dl_neg_upper`, `dl_sub_strict_lower`, `dl_cmp`, ...: a
+comparison of `a + -1 * b` or `a - b` with a numeral either way round, an
+equality `c = a - b` used in whichever direction the cycle takes, or a
+comparison of two terms) that Lean applies by unification against the folded
+`formula_N`/`term_N` definitions, and the bounds are summed along the cycle
+by `dl_trans`, the partial sums numerals Python computes and Lean evaluates
+by `rfl` (a `(by decide)` per bound is postponed to the end of the term and
+was quadratic), closing with `dl_close` on `u0 - u0 <= total < 0`. Python
+only chooses the order; Lean checks every application. A lemma with
+premises, a disequality, another linear form, bounds that are not exactly
+one cycle, or a nonnegative cycle keeps the unfolded proof. The chain is the
+lemma's only proof: an unfolded fallback after it doubled the text of the
+small lemmas (QF_IDL DTP grew 17%), and for a wide lemma it would exhaust the
+heartbeats, which `first` does not catch.
+
+Measured 2026-12-11, one Lean at a time, base and new texts: the cycle of
+512 bounds 38.5 s at 5.59 GB -> 4.6 s at 0.95 GB, 2,048 bounds 19.3 s at
+2.83 GB (its lemma 44,800 to 51,200 thousand heartbeats, about 23 a bound).
+Every farkas lemma of the QF_IDL sample texts takes it: DTP_k2_n35_c245_s9
+(5,064 lemmas) 88.5 s at 1.89 GB -> 46.7 s at 1.27 GB, plan-21 (2,639, 2 to
+29 literals) 201.0 s at 3.07 GB -> 112.5 s at 1.23 GB, their texts 0.7 and
+1.0% longer. Tests: `test_proof_to_lean_difference_cycle.py`.
 
 ### Int Farkas lemmas proved by their combination (2026-10-30)
 

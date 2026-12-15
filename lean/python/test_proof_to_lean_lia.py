@@ -541,10 +541,12 @@ PINNED_SEEDS = (9, 78, 97)
 # Farkas steps; 250 to 400 proof steps each when they were pinned.
 DIVISION_SEEDS = (19, 23, 27)
 # Seeds of random_remainder_instance with rem by both signs of sums and
-# scaled variables: seeds 23 and 39 refute through cuts, seed 48 through a
-# cut, bound propagations, and an implied equality (30 to 94 clause-log
-# proof steps when they were pinned).
-REMAINDER_SEEDS = (23, 39, 48)
+# scaled variables: seeds 23 and 39 refute through cuts, seed 88 through a
+# cut, bound propagations, and an implied equality (124 to 171 clause-log
+# proof steps when they were pinned). Seed 88 replaced seed 48 when upstream
+# #12039 changed LP equality propagation and seed 48 lost its implied
+# equality.
+REMAINDER_SEEDS = (23, 39, 88)
 # Seed of random_division_instance(variables=6, constraints=18) from the
 # iter-027 stress run: 547 theory lemmas over div, mod, and abs atoms by
 # negative numerals, among them a Farkas step and four cuts over a dozen
@@ -968,6 +970,11 @@ class TestIntegerValidation(unittest.TestCase):
                         self.assertEqual(tactic, "omega" if len(parameters) > 1 else "grind (splits := 64)")
                     else:
                         self.assertIsNone(tactic)
+                    if proof_to_lean._difference_cycle(graph, node) is not None:
+                        # Two-term bounds around a negative cycle: summed along it, no unfold.
+                        self.assertIn("dl_close", block)
+                        self.assertNotIn("unfold", block)
+                        continue
                     combination = proof_to_lean._farkas_combination(graph, node)
                     if combination is not None:
                         # A lemma of many bounds tries its combination first (_farkas_combination).
@@ -1839,8 +1846,12 @@ class TestIntegerValidation(unittest.TestCase):
         self.assertNotIn("(fun _not_clause => ", text)
         self.assertLess(max(len(line) for line in text.split("\n")), 30000)  # 161,130 before
         # Without the pieces' declarations: 1,561,718 before iter-144, and
-        # 1,362,070 with the three lemmas as single chains.
-        self.assertLess(len(text) - sum(len(block) + 2 for block in pieces), 1400000)
+        # 1,362,070 with the three lemmas as single chains. Since iter-166 the
+        # 780 euf value conflicts (two pinned numerals merged, three
+        # literals) each have a congruence path, about 210 bytes next to
+        # their grind fallback: 1,337,052 -> 1,502,313, and Lean checks the
+        # text in 3.0 s at 1.03 GB (3.2 s at 1.01 GB before).
+        self.assertLess(len(text) - sum(len(block) + 2 for block in pieces), 1550000)
         boundaries = proof_to_lean._outline_boundaries(graph)
         # A lemma wider than a chunk is a chunk of its own.
         wide = [node for node in range(len(graph.nodes)) if graph.kind(node) == z3.Z3_OP_PR_LEMMA
@@ -2774,7 +2785,10 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         text = self.checked_text(source, certificate)
         self.assertLess(len(text), 1200000)
         lemmas = text.split("\nprivate theorem proof_step_")[1:]
-        self.assertGreater(len(lemmas), 500)
+        # 706 outlined lemmas, 386 of them under hypotheses, until the steps
+        # of one lemma step's derivation were bound inside it (iter-160,
+        # test_proof_to_lean_hypotheses.py): 389 and 69.
+        self.assertGreater(len(lemmas), 300)
         hypotheses = {index for index, node in enumerate(certificate["nodes"])
                       if certificate["declarations"][node["declaration"]]["name"] == "hypothesis"}
         bound = {int(step) for step in re.findall(r"let _step_(\d+)", text)}
@@ -2795,7 +2809,7 @@ class TestIntegerLeanIntegration(unittest.TestCase):
             # Only a step two others use is still a function of its hypotheses.
             for step in re.findall(r"^    let _step_(\d+) := _step_\1 _hyp", lemma, re.MULTILINE):
                 self.assertGreater(uses[int(step)], 1)
-        self.assertGreater(under_hypotheses, 100)
+        self.assertGreater(under_hypotheses, 50)
         self.assertGreater(len(re.findall(r"^    let _step_\d+ (?!:= )", text, re.MULTILINE)), 1000)
 
     def test_single_imports_and_negated_eliminations_are_applied_in_place(self):
@@ -2834,7 +2848,9 @@ class TestIntegerLeanIntegration(unittest.TestCase):
                 self.assertGreater(len(re.findall(r"\b_step_%s\b" % step, lemma)), 2, (step, lemma[:300]))
             merged += len(re.findall(r"\(proof_step_\d+ _inputs _hyp", lemma))
             direct += len(re.findall(r"\(proof_step_\d+ _inputs\)", lemma))
-        self.assertGreater(merged, 50)
+        # 156 and 584 until the steps of one lemma step's derivation were
+        # bound inside it instead of outlined (iter-160): 16 and 260.
+        self.assertGreater(merged, 10)
         self.assertGreater(direct, 100)
 
     def test_resolution_types_are_inferred_and_reapplications_applied_in_place(self):
@@ -2871,7 +2887,9 @@ class TestIntegerLeanIntegration(unittest.TestCase):
                 self.assertGreater(len(re.findall(r"\b%s\b" % reapplication.group(1), term)), 1, term[:300])
         self.assertGreater(inferred, 10)
         self.assertGreater(len(re.findall(r"^ +let _step_\d+ :=$", text, re.MULTILINE)), 300)
-        self.assertGreater(len(re.findall(r"\(proof_step_\d+ _inputs _hyp", text)), 50)
+        # 191 until the steps of one lemma step's derivation were bound
+        # inside it instead of outlined (iter-160): 38.
+        self.assertGreater(len(re.findall(r"\(proof_step_\d+ _inputs _hyp", text)), 20)
         self.assertGreater(len(re.findall(r"\(_step_\d+ _hyp", text)), 10)
         # Steps of other kinds keep their stated type.
         self.assertGreater(len(re.findall(r"^ +let _step_\d+ : \(formula_\d+ _atoms _vars\) :=$", text, re.MULTILINE)),
@@ -2908,22 +2926,28 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         # top level as a function of them and re-applied by its one user,
         # like a shared step. The default depth is never reached on these
         # instances, so a depth of one makes every chain of single uses
-        # take that path.
+        # take that path. Since iter-160 the steps of one lemma step's
+        # derivation (_absorbed_steps) are bound inside its premise's block
+        # without binders, past the depth too, so only steps outside such
+        # derivations take it; with none absorbed, every chain does.
         source = disjunctive_temporal_instance(1)
         certificate = proof_certificate.export_clause_log_certificate(source)
         uses = collections.Counter(premise for node in certificate["nodes"] for premise in node["arguments"][:-1])
         with patch.object(proof_to_lean, "_NESTED_STEP_DEPTH", 1):
             text = self.checked_text(source, certificate)
+            with patch.object(proof_to_lean, "_derivation_candidates", lambda *arguments: ({}, {})):
+                unabsorbed = self.checked_text(source, certificate)
         # The one user applies it to its hypotheses in place
         # (_reapplications_in_place).
-        reapplied = [int(step) for step in re.findall(r"\(_step_(\d+) _hyp", text)]
+        reapplied = [int(step) for step in re.findall(r"\(_step_(\d+) _hyp", unabsorbed)]
         self.assertTrue(any(uses[step] == 1 for step in reapplied))
-        # Nesting is one level deep: no nested step has a step nested in it.
-        self.assertNotRegex(text, r"\n    let _step_\d+(?: : .*)? :=\n    let _step_\d+(?: : .*)? :=\n")
-        # Every step but the hypotheses (named by their binders) is bound once.
-        self.assertEqual(len(re.findall(r"^ +let _step_\d+ (?!:= )", text, re.MULTILINE))
-                         + len(text.split("\nprivate theorem proof_step_")[1:]),
-                         sum(certificate["rule_counts"].values()) - certificate["rule_counts"]["hypothesis"])
+        for text in (text, unabsorbed):
+            # Nesting is one level deep: no nested step has a step nested in it.
+            self.assertNotRegex(text, r"\n    let _step_\d+(?: : .*)? :=\n    let _step_\d+(?: : .*)? :=\n")
+            # Every step but the hypotheses (named by their binders) is bound once.
+            self.assertEqual(len(re.findall(r"^ +let _step_\d+ (?!:= )", text, re.MULTILINE))
+                             + len(text.split("\nprivate theorem proof_step_")[1:]),
+                             sum(certificate["rule_counts"].values()) - certificate["rule_counts"]["hypothesis"])
 
     @lean_test_support.slow("QF_IDL DTP_k2_n35_c245_s9, 23.2 MB of Lean, about 120 s at 7.5 GB as one file, "
                             "145 s at 1.8 GB as the chain of 24 modules it is checked as")
@@ -3345,13 +3369,15 @@ class TestLegacyIntegerLeanIntegration(unittest.TestCase):
                     self.assertTrue(any(p == ["arith"] and len(certificate["nodes"][node]["arguments"]) > 1
                                         for node, p in zip(_th_lemma_nodes(certificate), parameters)), parameters)
                 if name == "lia_equality_elimination":
-                    # Since Z3's rewriter leaves an equality between sums as
-                    # written (upstream #11698) the two equalities reach
-                    # theory_lra as their four triangle-eq bounds, and the
-                    # parity conflict is one coefficient-free farkas over
-                    # them (before: a cut, as in lia_gomory above).
-                    self.assertTrue(any(p == ["farkas"] and len(certificate["nodes"][node]["arguments"]) > 1
+                    # Since upstream #12039 restored the rewriter's equality
+                    # normalization (undoing #11698, under which the parity
+                    # conflict was one coefficient-free farkas) the parity
+                    # conflict is again a cut, as in lia_gomory above: a
+                    # bare arith step deriving its bound from its premises,
+                    # then a farkas with coefficients.
+                    self.assertTrue(any(p == ["arith"] and len(certificate["nodes"][node]["arguments"]) > 1
                                         for node, p in zip(_th_lemma_nodes(certificate), parameters)), parameters)
+                    self.assertTrue(any(p[0] == "farkas" and len(p) > 1 for p in parameters), parameters)
                 if name in ("lia_div", "lia_mod_sum", "lia_div_sum"):
                     # The div and mod axioms, stated (or false l) and resolved with the unit true.
                     self.assertIn("arith", _hints(certificate))

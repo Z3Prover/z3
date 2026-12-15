@@ -369,8 +369,14 @@ _THEORY_CLAUSE_BUDGET = 10
 # of three times the wall time (about 100 s against 34 s). QF_LIA
 # cut_lemma_02_002 (6.5 MB, 294 split and combination proofs of lattice and
 # Farkas lemmas over twenty variables) exhausts the cap in parallel and
-# peaks at 6.7 GB serially. No other test file exceeds 4 MB.
+# peaks at 6.7 GB serially. No other test file exceeds 4 MB. The modules of
+# a chain (`modules`, below) are elaborated in parallel again, unless one is
+# itself above this size: a 1 MB module peaks at 0.8 to 3 GB serially and
+# within 15% of that in parallel, at half the wall time or less (2026-12-11:
+# QF_IDL DTP_k2_n35_c245_s9 144.6 -> 88.3 s, 1.75 -> 1.89 GB; plan-21 343.7
+# -> 200.2 s, 2.99 -> 3.07 GB).
 _SERIAL_ELABORATION_CHARS = 5000000
+_SERIAL_ELABORATION = "set_option Elab.async false"
 # Characters of Lean text above which a certificate is checked as a chain of
 # modules (`modules`), one Lean process each, and the characters of
 # declarations per module. Lean's command line keeps what it elaborated of
@@ -3775,10 +3781,15 @@ def _congruence_proof(graph, node, variable_indices):
     proofs' text over the sample's swap files) and applies the positive
     literal's refutation to the path; no definition is unfolded but by
     unification.
+    When none is, two Int numerals of different values merged are the
+    conflict (a value conflict, the clause's equalities all refuted): their
+    path ascribed with the two values as Int literals, refuted by `absurd
+    ... (by decide)`.
     Lean checks the proof like any other and the grind proof stays the
-    fallback (_grind_lemma), taken when there is no such equality (a
-    conflict over Booleans, a distinct, or values; an ite is a leaf, as in
-    the egraph), or over the limits, or when Lean rejects the attempt.
+    fallback (_grind_lemma), taken when there is no such equality or values
+    (a conflict over Booleans, a distinct, or Real values; an ite is a
+    leaf, as in the egraph), or over the limits, or when Lean rejects the
+    attempt.
     Returns the declarations to write before the lemma (the pieces) and
     the attempt's tactic lines, or ([], None).
     """
@@ -3795,7 +3806,7 @@ def _congruence_proof(graph, node, variable_indices):
                 refuted[position] = sides
             else:
                 targets.append((position,) + sides)
-    if not targets:
+    if not targets and not refuted:
         return [], None
     universe, pending = set(), [side for sides in list(refuted.values()) + [target[1:] for target in targets]
                                 for side in sides]
@@ -3838,9 +3849,19 @@ def _congruence_proof(graph, node, variable_indices):
             if find(other) != find(term):
                 merge(other, term, None)
                 changed = True
-    target = next((target for target in targets if find(target[1]) == find(target[2])), None)
+    target, clash = next((target for target in targets if find(target[1]) == find(target[2])), None), None
     if target is None:
-        return [], None
+        # A value conflict: two Int numerals of different values merged.
+        values = {}
+        for term in sorted(universe):
+            value = _congruence_numeral(graph, term)
+            if value is not None:
+                other = values.setdefault(find(term), (term, value))
+                if other[1] != value:
+                    clash = (other[0], term)
+                    break
+        if clash is None:
+            return [], None
 
     def path(source, destination):
         """The forest's edges from source to destination, each (from, to, reason)."""
@@ -3901,18 +3922,37 @@ def _congruence_proof(graph, node, variable_indices):
         return proof
 
     try:
-        proof = equality(target[1], target[2], 0)
+        proof = equality(*(clash if target is None else target[1:]), 0)
     except _CongruenceLimit:
         return [], None
     # A refuted equality's binder is the equality itself (_CLASSICAL_NEGATION),
     # the positive literal's its refutation.
-    refutation = "(fun %s => (_n%d %s))" % (
-        " ".join("_h%d" % position if position in used else "_n%d" % position if position == target[0] else "_"
-                 for position in range(len(literals))), target[0], proof)
+    binders = " ".join("_h%d" % position if position in used else
+                       "_n%d" % position if target is not None and position == target[0] else "_"
+                       for position in range(len(literals)))
+    if target is None:
+        # The path ascribed with the two values, so that decide sees closed Int literals.
+        refutation = "(fun %s => (absurd (%s : ((%d : Int) = (%d : Int))) (by decide)))" % (
+            binders, proof, _congruence_numeral(graph, clash[0]), _congruence_numeral(graph, clash[1]))
+    else:
+        refutation = "(fun %s => (_n%d %s))" % (binders, target[0], proof)
     if len(literals) > _CHUNKED_OPERANDS:
         declarations, term = _classical_pieces(graph, "congruence_%d" % node, literals, refutation, used)
         return declarations, ["exact " + term]
     return [], ["exact " + _classical_chain(len(literals), refutation, used)]
+
+
+def _congruence_numeral(graph, term):
+    """The value of an Int numeral, -2 too (a uminus of a numeral), as an int, or None.
+
+    The egraph's values; a constant sum or product is not one, its value
+    would not be its term's by unfolding alone.
+    """
+    numeral = graph.arguments(term)[0] if graph.kind(term) == z3.Z3_OP_UMINUS else term
+    if not graph.is_int(term) or graph.kind(numeral) != z3.Z3_OP_ANUM:
+        return None
+    value = _numeral_value(graph, term)
+    return None if value is None else int(value)
 
 
 def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tactic=None, structural=None):
@@ -6196,6 +6236,218 @@ def _farkas_combination(graph, node):
             "".join("fun _p%d => " % position for position in range(premises)),
             _combination_absurd(nonnegative, combination, "_sum")),
     ]
+
+
+def _difference_cycle(graph, node):
+    """An Int farkas or bound th-lemma over one negative cycle of difference bounds proved along it, or None.
+
+    Over QF_IDL Z3 refutes bounds x0 - x1 <= c0, x1 - x2 <= c1, ..., whose
+    weights sum to a negative number around a cycle, by one farkas lemma:
+    its clause negates every bound. Proved by `unfold` of the statement and
+    omega, such a lemma cost Lean the square of the cycle or more (the
+    unfold alone four times the heartbeats per doubling; a cycle of 512
+    bounds 36.9 s at 6 GB, 2,048 far beyond the lemma's budget; the Farkas
+    combination no less). Here each literal's refutation is bound by name
+    through the clause (_classical_chain, or _classical_pieces when wide),
+    each bound is stated as u - v <= w by a helper theorem that Lean applies
+    by unification against the folded definitions (_DIFFERENCE_LEMMAS: one
+    per comparison and shape of the difference Z3 writes), and the bounds
+    are summed along the cycle, one helper application a bound, the partial
+    sums numerals Python computes whose identities Lean evaluates (`rfl`: a
+    `(by decide)` per bound is postponed to the end of the term and was
+    quadratic), until u0 - u0 <= the negative total. An equality c = a - b
+    (QF_IDL plan-21) serves as whichever of its two bounds the cycle takes.
+    Nothing in Python is trusted: Lean checks every application. There is
+    no unfolded fallback: it doubled the text of a small lemma, and a wide
+    lemma's would exhaust the heartbeats, which `first` does not catch.
+    A lemma with premises, a disequality, a bound over another linear form
+    than one difference of two terms (a numeral side) or than two terms,
+    bounds that are not exactly one cycle, or a nonnegative cycle gets None.
+    Returns the lemma's declarations and its term, as _grind_lemma.
+    """
+    decl = graph.decl(node)
+    literals = graph.clause(graph.conclusion(node))
+    if (decl.name != "th-lemma" or decl.parameters[0] not in ("farkas", "bound") or len(graph.arguments(node)) != 1
+            or len(literals) < 2 or _lemma_numeric(graph, node) != "Int"):
+        return None
+    bounds, incident, negations = [], {}, set()
+    for position, literal in enumerate(literals):
+        bound = _difference_bound(graph, literal, "_n%d" % position)
+        if bound is None:
+            return None
+        bounds.append(bound[:3])
+        for end in bound[:2]:
+            incident.setdefault(end, []).append(position)
+        if bound[3]:
+            negations.add(position)
+    # One cycle: every term ends two bounds, and the walk from the first
+    # bound meets every bound before it returns. It is taken in the direction
+    # of the inequalities; an equality goes either way.
+    if len(incident) != len(bounds) or any(len(positions) != 2 for positions in incident.values()):
+        return None
+    for start in bounds[0][:2]:
+        steps, position, current = [], 0, start
+        while not steps or position != 0:
+            a, b, directions = bounds[position]
+            following = b if current == a else a
+            if (current, following) not in directions:
+                break
+            steps.append(directions[current, following])
+            current = following
+            position = next(other for other in incident[current] if other != position)
+        if len(steps) == len(bounds) and sum(weight for weight, _ in steps) < 0:
+            break
+    else:
+        return None
+    chain, total = None, 0
+    for weight, proof in steps:
+        total += weight
+        chain = [proof] if chain is None else ["(dl_trans (%d)" % total] + chain + [proof + " rfl)"]
+    words = (["(fun"] + ["_n%d" % position for position in range(len(literals))] + ["=>", "dl_close"] + chain
+             + ["(by decide))"])
+    # Over lines of _DIFFERENCE_LINE_WORDS words (a line of thousands of
+    # names parses in time quadratic in its length), past the column of the
+    # tactic block (_unfold_tactic).
+    refuted = ("\n" + " " * 4).join(" ".join(words[start:start + _DIFFERENCE_LINE_WORDS])
+                                    for start in range(0, len(words), _DIFFERENCE_LINE_WORDS))
+    if len(literals) > _AND_ELIM_STRIDE:
+        lines, term = _classical_pieces(graph, "difference_%d" % node, literals, refuted, negations)
+    else:
+        lines, term = [], _classical_chain(len(literals), refuted, negations)
+    lines += [
+        "",
+        "set_option maxHeartbeats 1000000 in",
+        "private theorem th_lemma_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph)),
+        "    : %s := by" % _formula(graph, graph.conclusion(node)),
+        "  exact " + term,
+    ]
+    return lines, "(th_lemma_%d _atoms%s)" % (node, graph.valuation)
+
+
+def _difference_bound(graph, literal, binder):
+    """A clause literal of _difference_cycle as the bound its refutation states, or None.
+
+    Returns (a, b, directions, negated): the bound is over a - b, and
+    directions maps (u, v), (a, b) or (b, a), to (w, proof), proof showing
+    u - v <= w (w the folded constant of the comparison, rendered by the
+    helper) from binder, which is the literal's atom when the literal is a
+    negation (negated), else the literal's refutation. An inequality has one
+    direction, an equality both.
+    """
+    negated = graph.kind(literal) == z3.Z3_OP_NOT
+    atom = graph.arguments(literal)[0] if negated else literal
+    kind = graph.kind(atom)
+    if (kind not in (z3.Z3_OP_LE, z3.Z3_OP_GE, z3.Z3_OP_LT, z3.Z3_OP_GT, z3.Z3_OP_EQ)
+            or len(graph.arguments(atom)) != 2 or (kind == z3.Z3_OP_EQ and not negated)):
+        return None  # A disequality bounds nothing.
+    left, right = graph.arguments(atom)
+    if kind == z3.Z3_OP_EQ:
+        if _compared_terms(graph, left, right):
+            return left, right, {(left, right): (0, "(dl_cmp (Int.le_of_eq %s))" % binder),
+                                 (right, left): (0, "(dl_cmp (Int.le_of_eq (Eq.symm %s)))" % binder)}, negated
+        # The helpers take c = s, the order Z3 writes.
+        for difference, constant, proof in ((right, left, binder), (left, right, "(Eq.symm %s)" % binder)):
+            terms = _difference_terms(graph, difference)
+            value = _integer_value(graph, constant)
+            if terms is not None and value is not None:
+                a, b, shape = terms
+                return a, b, {(a, b): (value, "(dl_%s_equal_upper %s)" % (shape, proof)),
+                              (b, a): (-value, "(dl_%s_equal_lower %s)" % (shape, proof))}, negated
+        return None
+    if kind in (z3.Z3_OP_GE, z3.Z3_OP_GT):
+        # a >= b is b <= a by definition (GE.ge is reducible), and a > b is b < a.
+        left, right, kind = right, left, {z3.Z3_OP_GE: z3.Z3_OP_LE, z3.Z3_OP_GT: z3.Z3_OP_LT}[kind]
+    proof = binder
+    if not negated:
+        # The literal is refuted: Not (left <= right) is right < left, Not (left < right) is right <= left.
+        proof = "(%s.mp %s)" % ("Int.not_le" if kind == z3.Z3_OP_LE else "Int.not_lt", binder)
+        left, right, kind = right, left, {z3.Z3_OP_LE: z3.Z3_OP_LT, z3.Z3_OP_LT: z3.Z3_OP_LE}[kind]
+    strict = kind == z3.Z3_OP_LT
+    if _compared_terms(graph, left, right):
+        # a <= b (a < b) is a - b <= 0 (-1).
+        return left, right, {(left, right): (-1 if strict else 0,
+                                             "(dl_%scmp %s)" % ("strict_" if strict else "", proof))}, negated
+    for difference, constant, upper in ((left, right, True), (right, left, False)):
+        terms = _difference_terms(graph, difference)
+        value = _integer_value(graph, constant)
+        if terms is not None and value is not None:
+            break
+    else:
+        return None
+    a, b, shape = terms
+    # s <= c (s < c) is a - b <= c (c - 1); c <= s (c < s) is b - a <= -c (-c - 1).
+    weight = (value if upper else -value) - (1 if strict else 0)
+    return a, b, {(a, b) if upper else (b, a): (weight, "(dl_%s_%s%s %s)" % (
+        shape, "strict_" if strict else "", "upper" if upper else "lower", proof))}, negated
+
+
+def _difference_terms(graph, node):
+    """(a, b, shape) for an Int node a - b ("sub") or a + -1 * b ("neg") of two terms that are no numerals, or None."""
+    if not graph.is_term(node) or not graph.is_arith(node) or not graph.is_int(node):
+        return None
+    arguments = graph.arguments(node)
+    if graph.kind(node) == z3.Z3_OP_SUB and len(arguments) == 2:
+        a, b, shape = arguments[0], arguments[1], "sub"
+    elif (graph.kind(node) == z3.Z3_OP_ADD and len(arguments) == 2 and graph.kind(arguments[1]) == z3.Z3_OP_MUL
+          and len(graph.arguments(arguments[1])) == 2 and _integer_value(graph, graph.arguments(arguments[1])[0]) == -1):
+        a, b, shape = arguments[0], graph.arguments(arguments[1])[1], "neg"
+    else:
+        return None
+    if a == b or _integer_value(graph, a) is not None or _integer_value(graph, b) is not None:
+        return None
+    return a, b, shape
+
+
+def _compared_terms(graph, left, right):
+    """Whether a comparison of left and right is one of two Int terms, neither a numeral nor a difference."""
+    return left != right and all(
+        graph.is_term(side) and graph.is_arith(side) and graph.is_int(side) and _integer_value(graph, side) is None
+        and _difference_terms(graph, side) is None for side in (left, right))
+
+
+def _integer_value(graph, node):
+    """The value of an Int term without atoms (a numeral, its negation, ...), or None."""
+    if not graph.is_term(node) or not graph.is_arith(node) or not graph.is_int(node):
+        return None
+    terms = {}
+    try:
+        value = _linear_term(graph, node, Fraction(1), terms)
+    except ReconstructionError:
+        return None
+    if terms or value.denominator != 1:
+        return None
+    return int(value)
+
+
+# The words of a line of _difference_cycle's term.
+_DIFFERENCE_LINE_WORDS = 16
+# The helpers of _difference_cycle (dl: difference logic). For the difference
+# s of each shape, a + -1 * b (neg) or a - b (sub), a bound s <= c, c <= s,
+# s < c, c < s, or either half of c = s as a difference u - v <= w; the same
+# for a comparison of two terms a <= b, a < b; one step along the cycle; and
+# its end. No name is part of another (the helpers are written when a lemma
+# names them).
+_DIFFERENCE_KINDS = (("upper", "%s <= c", "a - b <= c"), ("lower", "c <= %s", "b - a <= -c"),
+                     ("strict_upper", "%s < c", "a - b <= c - 1"), ("strict_lower", "c < %s", "b - a <= -c - 1"),
+                     ("equal_upper", "c = %s", "a - b <= c"), ("equal_lower", "c = %s", "b - a <= -c"))
+_DIFFERENCE_LEMMAS = tuple(
+    ("dl_%s_%s" % (shape, kind), (
+        "",
+        "private theorem dl_%s_%s {a b c : Int} (h : %s) : %s := by omega" % (
+            shape, kind, hypothesis % difference, conclusion),
+    ))
+    for shape, difference in (("neg", "a + -1 * b"), ("sub", "a - b"))
+    for kind, hypothesis, conclusion in _DIFFERENCE_KINDS
+) + (
+    ("dl_cmp", ("", "private theorem dl_cmp {a b : Int} (h : a <= b) : a - b <= 0 := by omega")),
+    ("dl_strict_cmp", ("", "private theorem dl_strict_cmp {a b : Int} (h : a < b) : a - b <= -1 := by omega")),
+    ("dl_trans", (
+        "",
+        "private theorem dl_trans {a y z k l : Int} (m : Int) (h : a - y <= k) (g : y - z <= l) (e : k + l = m) :",
+        "    a - z <= m := by omega",
+    )),
+    ("dl_close", ("", "private theorem dl_close {a k : Int} (h : a - a <= k) (e : k < 0) : False := by omega")),
+)
 
 
 def _polynomial_certificate(graph, node):
@@ -9408,6 +9660,12 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
     oracle read uninterpreted terms).
     """
     conclusion = graph.conclusion(node)
+    direct = _cut_disjunction_proof(graph, node)
+    if direct is not None:
+        declarations, attempt = direct
+        lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
+                                   opaque_tactic=_opaque_tactic(graph, node), structural=attempt)
+        return declarations + lemma, term
     leaves, memo, synthetic = {}, {}, {}
     structure = _boolean_structure(graph, conclusion, atom_indices, memo, leaves, synthetic)
     bridges = _leaf_bridges(graph, leaves, synthetic)
@@ -9464,6 +9722,176 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
         attempt = None
     return _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                         opaque_tactic=_opaque_tactic(graph, node), structural=attempt)
+
+
+def _cut_disjunction_proof(graph, node):
+    """A direct proof of the cnf lemma of a clause cut out of a disjunction under units: (declarations, tactic lines).
+
+    The replay ties a clause L1 ... Ln that Z3 simplified under the units
+    (not b1) ... (not bc) out of a leaf disjunction O, the bi anywhere among
+    the Li, to O and the units (proof_clause_log._cut_disjunction), so the
+    lemma states S = the negated sources in some order, not O and not (not
+    bi), followed by L1 ... Ln in O's order. None for any other shape, which
+    the prover proves as before. From the negated lemma, O and each unit
+    hold, and O is walked once to the tail of S (_cut_disjunction_steps):
+    each Li kept (Or.imp_right), each bi resolved off with its unit. The
+    prover refuted each Li in the lemma, about 160 characters a bound in
+    all, and its proof outgrew its budget near 6,400 bounds.
+
+    Up to _CHUNKED_OPERANDS disjuncts the tails after the last bi are the
+    same term. A wider or is defined in chunks (_formula_definitions), and
+    the chunks of S begin up to c + 1 operands before those of O (S has c +
+    1 operands before L1, and one less after each bi), so the tails are
+    equal only through every chunk definition, and Lean's unifier, which
+    recurses once a disjunct, reaches its maximum recursion depth from about
+    800 disjuncts (a scratch model of Prop atoms; 400 passes). So chunk k of
+    O (k >= 1) implies chunk k of S by a theorem of its own, th_lemma_N_rK,
+    which takes the units of the bi from chunk k on: the operands of S's
+    chunk before the one O's chunk starts at skipped (Or.inr), O's walked to
+    the end of S's chunk, the rest of O's chunk taken to the first operands
+    of S's next chunk (Or.elim) and the next chunk of O to all of it by the
+    next theorem. Chunk 0 is taken the same way in the lemma. Each step is
+    over types of a chunk; the relays take about 22 characters a bound and
+    the lemma about 24 more (b at 4,000 of 8,000 bounds: 12 modules, about
+    50 s in Lean).
+    """
+    conclusion = graph.conclusion(node)
+    if graph.kind(conclusion) != z3.Z3_OP_OR:
+        return None
+    clause = tuple(graph.arguments(conclusion))
+
+    def negated(child):
+        return graph.arguments(child)[0] if graph.kind(child) == z3.Z3_OP_NOT else None
+
+    for position, operand in enumerate(clause[:_AND_ELIM_STRIDE - 1]):
+        disjunction = negated(operand)
+        if disjunction is None or graph.kind(disjunction) != z3.Z3_OP_OR:
+            continue
+        disjuncts = tuple(graph.arguments(disjunction))
+        if len(clause) != len(disjuncts) + 1:  # c + 1 sources and n - c literals, against n disjuncts
+            continue
+        members = set(disjuncts)
+        units = {}  # source operand -> the disjunct it negates twice, the sources being the operands before front
+        for index, source in enumerate(clause[:_AND_ELIM_STRIDE - 1]):
+            unit = negated(source) if index != position else None
+            unit = negated(unit) if unit is not None else None
+            if index != position and (unit not in members or unit in units.values()):
+                break
+            if index != position:
+                units[index] = unit
+        # The first operand of S that is not a source, after `not O` and as many units as the cut disjuncts:
+        # tried from the most sources down. At least two literals are left: a clause of one literal cut out of
+        # the or is left to the prover, which proves a lemma that narrow cheaply.
+        for front in range(len(units) + 1, position, -1):
+            sources = {index: unit for index, unit in units.items() if index < front}
+            if len(sources) != front - 1 or len(clause) - front < 2:
+                continue
+            cut = set(sources.values())
+            literals = [disjunct for disjunct in disjuncts if disjunct not in cut]
+            if len(literals) == len(clause) - front and tuple(clause[front:]) == tuple(literals):
+                return _cut_disjunction_steps(graph, node, conclusion, disjunction, position, sources, front)
+    return None
+
+
+def _cut_disjunction_steps(graph, node, conclusion, disjunction, position, units, front):
+    """The declarations and tactic lines of _cut_disjunction_proof, with the shape checked.
+
+    O is walked once, a disjunct at a time, against S from its operand
+    front: a kept disjunct by Or.imp_right, a cut one by Or.resolve_left
+    with its unit. Over an or in chunks the walk of chunk k of O starts in
+    chunk k of S, delta operands in (delta = front less the cut disjuncts
+    before the chunk, from 1 to front <= 31), and leaves it before O's
+    chunk ends: the disjuncts of O's chunk after that go to the first
+    operands of S's next chunk (Or.elim, each injected at its operand), and
+    the next chunk of O to all of it by the next relay theorem.
+    """
+    applied = " _atoms%s" % graph.valuation
+    binder = "(_atoms : Nat -> Prop)%s" % _valuation_binder(graph)
+    disjuncts = graph.arguments(disjunction)
+    clause = graph.arguments(conclusion)
+    count, width = len(disjuncts), len(clause)
+
+    def injected(index, proof):
+        return "%s(Or.inl %s)%s" % ("(Or.inr " * index, proof, ")" * index)
+
+    lines = ["refine (fun (_f1 : (Not %s)) => ?_)" % _formula(graph, conclusion),
+             "have _f2 : %s := Classical.byContradiction (fun _g => _f1 %s)" % (
+                 _formula(graph, disjunction), injected(position, "_g"))]
+    names, statements = {}, {}
+    for index, disjunct in units.items():
+        names[disjunct] = "_f%d" % (len(lines) + 1)
+        statements[disjunct] = _formula(graph, graph.arguments(clause[index])[0])
+        lines.append("have %s : %s := Classical.byContradiction (fun _g => _f1 %s)" % (
+            names[disjunct], statements[disjunct], injected(index, "_g")))
+    wide = disjunction in graph.wide_disjunctions
+    stride = _AND_ELIM_STRIDE if wide else count + 1  # O's chunks: one when written out
+    # S's chunks as the walk meets them: over an or written out (of 256 disjuncts, against a clause of 257 in
+    # chunks) S's chunks are unfolded one at a time as the walk passes them.
+    clause_stride = _AND_ELIM_STRIDE if wide else width + 1
+    cut = [index for index, disjunct in enumerate(disjuncts) if disjunct in names]
+    last_cut = cut[-1] if cut else -1
+    last_kept = max(index for index, disjunct in enumerate(disjuncts) if disjunct not in names)
+    relay = "th_lemma_%d_r%%d" % node
+
+    def hypotheses(chunk):
+        """The units of the cut disjuncts in chunk `chunk` of O or after it, in order."""
+        after = {disjuncts[index] for index in cut if index >= chunk * stride}
+        return [disjunct for disjunct in units.values() if disjunct in after]
+
+    def relayed(chunk):
+        return "(%s%s%s)" % (relay % chunk, applied, "".join(" " + names[disjunct] for disjunct in hypotheses(chunk)))
+
+    def refuted(index):
+        """O from disjunct index on, every one cut: refuted by the units, across O's chunks (at most 30 of them)."""
+        left = "(fun _x => absurd _x %s)" % names[disjuncts[index]]
+        return left if index == count - 1 else "(fun _t => Or.elim _t %s %s)" % (left, refuted(index + 1))
+
+    def split(index, operand, last):
+        """O from disjunct index to all of a chunk of S, the next kept disjunct its operand `operand`.
+
+        last: the last operand of that chunk when it is the last chunk of S, else None.
+        """
+        if index > last_kept:
+            return refuted(index)
+        if index % stride == 0:
+            return relayed(index // stride)
+        if disjuncts[index] in names:
+            left, operand_after = "(fun _x => absurd _x %s)" % names[disjuncts[index]], operand
+        else:
+            left = ("(fun _x => %s_x%s)" % ("Or.inr (" * operand, ")" * operand) if operand == last else
+                    "(fun _x => %s)" % injected(operand, "_x"))
+            operand_after = operand + 1
+        if index == count - 1:
+            return left
+        return "(fun _t => Or.elim _t %s %s)" % (left, split(index + 1, operand_after, last))
+
+    def walk(index, operand):
+        """O from disjunct index to S from operand `operand`, both in the same chunk."""
+        if conclusion not in graph.wide_disjunctions and index > last_cut:
+            return "id"  # the same disjuncts written out: the tails are one term
+        if disjuncts[index] in names:
+            return "(fun _t => %s (Or.resolve_left _t %s))" % (walk(index + 1, operand), names[disjuncts[index]])
+        if operand == width - 1:  # the last operand of S: every disjunct after this one is cut
+            return "id" if index == count - 1 else "(fun _t => Or.elim _t id %s)" % refuted(index + 1)
+        if (operand + 1) % clause_stride == 0:  # S's chunk ends: the rest of O's chunk goes to its next chunk
+            chunk = (operand + 1) // clause_stride
+            last = width - 1 - chunk * clause_stride if width <= (chunk + 1) * clause_stride else None
+            return "(Or.imp_right %s)" % split(index + 1, 0, last)
+        return "(Or.imp_right %s)" % walk(index + 1, operand + 1)
+
+    declarations = []
+    # A relay for each chunk of O with a kept disjunct (one with cut disjuncts alone is refuted where it is reached).
+    for chunk in reversed(range(1, last_kept // stride + 1)):
+        # Its first disjunct walks to S's operand front less the cut disjuncts before the chunk, in S's chunk too.
+        offset = front - sum(1 for index in cut if index < chunk * stride)
+        declarations.extend(["", "private theorem %s %s%s" % (relay % chunk, binder, "".join(
+            " (%s : %s)" % (names[disjunct], statements[disjunct]) for disjunct in hypotheses(chunk))),
+                             "    : (formula_%d_c%d%s) -> (formula_%d_c%d%s) :=" % (
+                                 disjunction, chunk, applied, conclusion, chunk, applied),
+                             "  fun _h => %s%s _h%s" % ("Or.inr (" * offset,
+                                                         walk(chunk * stride, chunk * stride + offset), ")" * offset)])
+    lines.append("exact _f1 %s(%s _f2)%s" % ("(Or.inr " * front, walk(0, front), ")" * front))
+    return declarations, ["refine Classical.byContradiction ?_"] + lines
 
 
 def _stated_facts(facts, goal):
@@ -11933,7 +12361,18 @@ def _reference_hypotheses(terms, direct):
     return {node: re.sub(r"\b_step_\d+\b", name, term) for node, term in terms.items() if node not in direct}
 
 
-def _outline_boundaries(graph, direct=frozenset()):
+def _reachable_uses(graph):
+    """The steps the root uses, and how often each is a premise of one of them."""
+    reachable, pending = set(), [graph.proof]
+    while pending:
+        node = pending.pop()
+        if node not in reachable:
+            reachable.add(node)
+            pending.extend(graph.arguments(node)[:-1])
+    return reachable, Counter(premise for node in reachable for premise in graph.arguments(node)[:-1])
+
+
+def _outline_boundaries(graph, direct=frozenset(), absorbable=frozenset()):
     """Return the steps checked as separate lemmas: shared subproofs and chunk ends.
 
     A subproof used by several steps is checked once. A long chain without
@@ -11946,32 +12385,102 @@ def _outline_boundaries(graph, direct=frozenset()):
     may record derivations the refutation never needs. Arguments precede
     their node, so one increasing pass sees every premise's final size before
     its consumer. The direct hypothesis steps (_direct_hypotheses) are not
-    bound as steps and are never outlined.
+    bound as steps and are never outlined. A shared step in absorbable (see
+    _derivation_candidates) is not outlined for its sharing, only as a chunk
+    end: the lemma holding its consumers binds it once, so the first of them
+    counts its size and the others do not.
     """
-    reachable, pending = set(), [graph.proof]
-    while pending:
-        node = pending.pop()
-        if node not in reachable:
-            reachable.add(node)
-            pending.extend(graph.arguments(node)[:-1])
-    uses = Counter(premise for node in reachable for premise in graph.arguments(node)[:-1])
-    boundaries = {node for node in reachable if uses[node] > 1 and node not in direct} | {graph.proof}
-    size = {}
+    reachable, uses = _reachable_uses(graph)
+    boundaries = {node for node in reachable
+                  if uses[node] > 1 and node not in direct and node not in absorbable} | {graph.proof}
+    size, counted = {}, set()
     for node in sorted(reachable):
         total = weight = _outline_weight(graph, node)
-        for premise in graph.arguments(node)[:-1]:
-            if premise in boundaries or premise in direct:
+        for premise in dict.fromkeys(graph.arguments(node)[:-1]):
+            if premise in boundaries or premise in direct or premise in counted:
                 continue
             if weight > 1 and graph.kind(premise) == z3.Z3_OP_PR_HYPOTHESIS:
                 # The hundreds of hypotheses of a wide step stay its binders:
                 # outlined, each would be a lemma with nothing to check.
                 total += 1
             elif total + size[premise] > _OUTLINE_CHUNK_STEPS:
-                boundaries.add(premise)  # used once: nothing else counted it
+                boundaries.add(premise)  # used once, or counted by no other consumer yet
             else:
                 total += size[premise]
+                if uses[premise] > 1:
+                    counted.add(premise)
         size[node] = total
     return boundaries
+
+
+def _closed_members(graph, members, premise, consumers):
+    """The steps of members whose consumers are all in the result or premise itself."""
+    members, pending = set(members), list(members)
+    while pending:
+        node = pending.pop()
+        if node in members and any(consumer != premise and consumer not in members for consumer in consumers[node]):
+            members.discard(node)
+            pending.extend(argument for argument in graph.arguments(node)[:-1] if argument in members)
+    return members
+
+
+def _derivation_candidates(graph, terms, dependencies, excluded):
+    """Return each `lemma` step premise's candidates to bind inside its block, and the steps' consumers.
+
+    _Replay.rup derives a learned clause under the negations of its literals,
+    hypotheses its `lemma` step discharges, and the lemma step applies the
+    proof of its premise (a function of them) to their proofs. A step under
+    hypotheses that one lemma step's derivation reaches and no other's, and
+    whose consumers are all such steps or that premise, is used only where
+    the premise's block binds the hypotheses (_step_blocks). Outlined for its
+    sharing, it restated them in its statement, in its binders, and in every
+    re-application: 45% of the 86 MB of Lean of SMT-LIB QF_IDL plan-21. Steps
+    in excluded (conjunction tails' premises) are never candidates. Returns
+    {premise: candidates} and {step: the steps using it}.
+    """
+    derivations, served = {}, Counter()
+    for lemma in terms:
+        if graph.kind(lemma) != z3.Z3_OP_PR_LEMMA:
+            continue
+        premise = graph.arguments(lemma)[0]
+        seen, pending = set(), [premise]
+        while pending:
+            node = pending.pop()
+            if (node in seen or node not in terms or not dependencies[node]
+                    or graph.kind(node) == z3.Z3_OP_PR_LEMMA):
+                continue
+            seen.add(node)
+            pending.extend(graph.arguments(node)[:-1])
+        derivations.setdefault(premise, set()).update(seen)
+        served.update(seen)
+    consumers = {}
+    for node in terms:
+        for premise in graph.arguments(node)[:-1]:
+            consumers.setdefault(premise, set()).add(node)
+    candidates = {}
+    for premise, seen in derivations.items():
+        if served[premise] == 1:
+            members = {node for node in seen if node != premise and served[node] == 1 and node not in excluded}
+            candidates[premise] = _closed_members(graph, members, premise, consumers)
+    return candidates, consumers
+
+
+def _absorbed_steps(graph, candidates, consumers, boundaries):
+    """Return {premise: the steps bound inside its block}, adding the candidates left shared to boundaries.
+
+    A candidate that is a chunk end (_outline_boundaries) stays an outlined
+    lemma, and so does a step whose consumers then include one: such a step,
+    if shared, is outlined again (boundaries is updated in place). The sets
+    of different premises are disjoint: each step is in one derivation.
+    """
+    reachable, uses = _reachable_uses(graph)
+    absorbed = {}
+    for premise, members in candidates.items():
+        kept = _closed_members(graph, members - boundaries, premise, consumers)
+        boundaries.update(node for node in members - kept if node in reachable and uses[node] > 1)
+        if kept:
+            absorbed[premise] = kept
+    return absorbed
 
 
 def _witness_key(name):
@@ -12045,7 +12554,7 @@ def _witness_introductions(graph, signature, chunks):
 _INFERRED_TYPE = re.compile(r"\(+_(?:step_|hyp)\d+\.(?:neg_)?resolve_(?:left|right) ")
 
 
-def _step_blocks(graph, terms, dependencies, excluded):
+def _step_blocks(graph, terms, dependencies, excluded, absorbed=None):
     """Return the let-binding lines of each proof step bound at the top level of its proof.
 
     A step under hypotheses is a function of them, so each step consuming
@@ -12059,32 +12568,42 @@ def _step_blocks(graph, terms, dependencies, excluded):
     nesting stops at _NESTED_STEP_DEPTH levels, so no let value nests more
     than that many others. A premise without a term (a direct hypothesis,
     see _direct_hypotheses) is not bound as a step: its consumers name its
-    binder.
+    binder. absorbed (_absorbed_steps) gives, by a `lemma` step's premise,
+    the steps of its derivation bound inside its block, after its hypothesis
+    parameters, without binders of their own (those another of them nests
+    are bound inside that one); their consumers, all in that block, name
+    them without re-applying them. That block is one level of their
+    nesting: a premise is nested in such a step one level less deep.
     """
+    absorbed = absorbed or {}
+    members = {member for steps in absorbed.values() for member in steps}
     uses = Counter(premise for node in terms for premise in graph.arguments(node)[:-1])
     inner, depth = {}, {}
     for node in sorted(terms):
         inner[node], depth[node] = [], 0
         if graph.kind(node) == z3.Z3_OP_PR_LEMMA:
             continue  # its premise depends on the hypotheses it discharges
+        limit = _NESTED_STEP_DEPTH - (node in members)
         for premise in dict.fromkeys(graph.arguments(node)[:-1]):
             if (premise in terms and uses[premise] == 1 and dependencies[premise] and premise not in excluded
                     and set(dependencies[premise]) <= set(dependencies[node])
-                    and depth[premise] < _NESTED_STEP_DEPTH):
+                    and depth[premise] < limit):
                 inner[node].append(premise)
                 depth[node] = max(depth[node], depth[premise] + 1)
     nested = {premise for premises in inner.values() for premise in premises}
+    bound = {premise: sorted(steps - nested) for premise, steps in absorbed.items()}
+    nested |= members
 
     def block(node, indent):
         parameters = "" if node in nested else "".join(
             " (_hyp%d : %s)" % (hypothesis, _formula(graph, hypothesis)) for hypothesis in dependencies[node])
         result = "" if _INFERRED_TYPE.match(terms[node]) else " : %s" % _formula(graph, graph.conclusion(node))
         lines = ["%slet _step_%d%s%s :=" % (indent, node, parameters, result)]
-        for premise in inner[node]:
+        for premise in bound.get(node, []) + inner[node]:
             lines.extend(block(premise, "    "))
         if graph.kind(node) != z3.Z3_OP_PR_LEMMA:
             for premise in dict.fromkeys(graph.arguments(node)[:-1]):
-                if premise in terms and dependencies[premise] and premise not in inner[node]:
+                if premise in terms and dependencies[premise] and premise not in inner[node] and premise not in members:
                     arguments = "".join(" _hyp%d" % hypothesis for hypothesis in dependencies[premise])
                     lines.append("    let _step_%d := _step_%d%s" % (premise, premise, arguments))
         lines.append("    " + terms[node])
@@ -12537,13 +13056,17 @@ def reconstruct(source, certificate):
                 lemma, term = _pseudo_boolean_lemma(graph, node, "th_lemma", atom_indices)
             else:
                 pieces, congruence = _congruence_proof(graph, node, variable_indices)
-                lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
-                                           opaque_tactic=_opaque_tactic(graph, node),
-                                           structural=(congruence
-                                                       or _farkas_combination(graph, node)
-                                                       or _product_combination(graph, node)
-                                                       or _split_combination(graph, node)))
-                lemma = pieces + lemma
+                cycle = None if congruence else _difference_cycle(graph, node)
+                if cycle is not None:
+                    lemma, term = cycle
+                else:
+                    lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
+                                               opaque_tactic=_opaque_tactic(graph, node),
+                                               structural=(congruence
+                                                           or _farkas_combination(graph, node)
+                                                           or _product_combination(graph, node)
+                                                           or _split_combination(graph, node)))
+                    lemma = pieces + lemma
             lines.extend(lemma)
             th_lemmas[node] = term
         elif graph.kind(node) == z3.Z3_OP_PR_REWRITE:
@@ -12635,8 +13158,13 @@ def reconstruct(source, certificate):
         lines.extend(_RESOLVE_LEMMAS)
     direct = _direct_hypotheses(graph, step_terms)
     step_terms = _reference_hypotheses(step_terms, direct)
-    boundaries = _outline_boundaries(graph, direct) if outline else set()
-    step_blocks = _step_blocks(graph, step_terms, dependencies, boundaries | {premise for premise, _ in tails.values()})
+    tail_premises = {premise for premise, _ in tails.values()}
+    boundaries, absorbed = set(), {}
+    if outline:
+        candidates, consumers = _derivation_candidates(graph, step_terms, dependencies, tail_premises)
+        boundaries = _outline_boundaries(graph, direct, {node for steps in candidates.values() for node in steps})
+        absorbed = _absorbed_steps(graph, candidates, consumers, boundaries)
+    step_blocks = _step_blocks(graph, step_terms, dependencies, boundaries | tail_premises, absorbed)
     chunks = []
     if outline:
         outlined, chunks = _outline_steps(graph, step_blocks, dependencies, signature, tails, boundaries,
@@ -12683,14 +13211,14 @@ def reconstruct(source, certificate):
         if any(name in line for line in lines[lemmas:]):
             lines[lemmas:lemmas] = lemma
     # And the alldiff gate lemmas' chains (_distinct_pairs_chain) and the and
-    # gate's (_and_gate_lemma).
-    for name, lemma in _DISTINCT_LEMMAS + _AND_GATE_LEMMAS:
+    # gate's (_and_gate_lemma), and the difference cycles' (_difference_cycle).
+    for name, lemma in _DISTINCT_LEMMAS + _AND_GATE_LEMMAS + _DIFFERENCE_LEMMAS:
         if any(name in line for line in lines[lemmas:]):
             lines[lemmas:lemmas] = lemma
     lines.extend(["", "end " + namespace, ""])
     text = "\n".join(lines)
     if len(text) > _SERIAL_ELABORATION_CHARS:
-        lines.insert(options, "set_option Elab.async false")
+        lines.insert(options, _SERIAL_ELABORATION)
         text = "\n".join(lines)
     return text
 
@@ -12702,9 +13230,11 @@ def modules(text, limit=None, size=None):
 
     Each module holds whole top-level declarations, at most `size` characters of them (_MODULE_SIZE
     unless given, and never more than `limit`) or one declaration that is longer, inside the
-    text's namespace and under its options; it imports the module before it, and so, transitively,
-    every earlier one. `private` is dropped from the declarations, which later modules name (the
-    namespace is the certificate's own). Nothing else is rewritten, and every module is checked by
+    text's namespace and under its options, but for serial elaboration, which only a module above
+    _SERIAL_ELABORATION_CHARS keeps (an elaboration schedule, not a trust setting); it imports the
+    module before it, and so, transitively, every earlier one. `private` is dropped from the
+    declarations, which later modules name (the namespace is the certificate's own). Nothing else
+    is rewritten, and every module is checked by
     the kernel like the one file would be (`check_command`): a text that is not laid out as
     `reconstruct` writes it is rejected here, and a wrong split could only be rejected by Lean.
     The modules are named `Z3Certificate_<16 hex digits of the text's SHA-256>_<index>`, the
@@ -12768,6 +13298,10 @@ def modules(text, limit=None, size=None):
     width = len(str(len(groups) - 2))
     names = ["Z3Certificate_%s_%0*d" % (digest, width, index) for index in range(len(groups) - 1)] + [None]
     imports = [line for line in lines[:start] if line.startswith("import ")]
+    # Serial elaboration is for the memory of one process that reads the whole text: a module
+    # (at most `size` characters, or one longer declaration) keeps it only if it is itself above
+    # _SERIAL_ELABORATION_CHARS, like a text `reconstruct` writes.
+    parallel = [line for line in options if line != _SERIAL_ELABORATION]
     result = []
     for index, group in enumerate(groups):
         chained = imports + (["import " + names[index - 1]] if index else [])
@@ -12783,7 +13317,10 @@ def modules(text, limit=None, size=None):
             head = chained + ["", "-- Module %d of the %d of a certificate checked as a chain; see the last one."
                               % (index + 1, len(groups))]
             tail = [lines[end], ""]
-        result.append((names[index], "\n".join(head + [lines[start]] + options + group + tail)))
+        module = "\n".join(head + [lines[start]] + parallel + group + tail)
+        if len(module) > _SERIAL_ELABORATION_CHARS:
+            module = "\n".join(head + [lines[start]] + options + group + tail)
+        result.append((names[index], module))
     return result
 
 

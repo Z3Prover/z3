@@ -3559,6 +3559,11 @@ void tst_seq_proof() {
     tst_branch_then_unsat(true);
 }
 
+void tst_seq_eq_facet_long() {
+    tst_nseq_narrow_ubv_conversion();
+    tst_nseq_ubv_cancellation();
+}
+
 void tst_seq_eq_facet() {
     tst_stoi_reentrant_axioms();
     tst_stoi_reentrant_axioms(true);
@@ -3636,8 +3641,6 @@ void tst_seq_eq_facet() {
     tst_nseq_conversion_completion_feedback();
     tst_nseq_short_stoi_bounds();
     tst_nseq_small_itos_bounds();
-    tst_nseq_narrow_ubv_conversion();
-    tst_nseq_ubv_cancellation();
     tst_nseq_single_char_stoi_digit();
     tst_nseq_stoi_sat_reconciliation();
     std::cout << "seq_eq_facet: all tests passed\n";

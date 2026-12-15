@@ -2665,6 +2665,27 @@ class TestCertificateModules(unittest.TestCase):
         modules = proof_to_lean.modules(text, 40)
         self.assertEqual(len(modules), text.count("\ndef ") + text.count(" theorem ") + text.count("\ntheorem ") + 1)
 
+    def test_only_a_module_above_the_serial_size_is_elaborated_serially(self):
+        # `reconstruct` turns on serial elaboration for a text above _SERIAL_ELABORATION_CHARS, for
+        # the memory of one process that reads all of it. The modules of a chain are elaborated in
+        # parallel (test_proof_to_lean_chain_time), unless one is itself above that size.
+        option = "set_option maxRecDepth 100000\n"
+        serial = chained_text(40).replace(option, option + "set_option Elab.async false\n", 1)
+        self.assertEqual(serial.count("Elab.async"), 1)
+        self.assertEqual(proof_to_lean.modules(serial), [(None, serial)])  # one file keeps it
+        modules = proof_to_lean.modules(serial, 2000)
+        self.assertGreater(len(modules), 5)
+        self.assertFalse([name for name, module in modules if "Elab.async" in module])
+        # A module above the serial size, here a lowered one, keeps the option, the others drop it.
+        lengths = sorted(len(module) for _, module in modules)
+        with patch.object(proof_to_lean, "_SERIAL_ELABORATION_CHARS", lengths[-2] - 1):
+            kept = proof_to_lean.modules(serial, 2000)
+        self.assertEqual([name for name, _ in kept], [name for name, _ in modules])
+        self.assertEqual(sum("\nset_option maxRecDepth 100000\nset_option Elab.async false\n" in module
+                             for _, module in kept), sum(length >= lengths[-2] for length in lengths))
+        for (_, module), (_, original) in zip(kept, modules):
+            self.assertEqual(module.replace("set_option Elab.async false\n", ""), original)
+
     def test_a_text_that_is_not_laid_out_as_a_certificate_is_not_split(self):
         text = chained_text(20)
         marker = "\ndef formula_7 "

@@ -1,0 +1,89 @@
+# Z3Checker: a verified, compiled checker for Z3 refutations
+
+`Z3Checker.check : Cert → Result` checks a certificate of unsatisfiability, and
+`Z3Checker.check_sound` (in `Proof/Sound.lean`) proves it sound: if `check c` derives the
+empty clause, no assignment of integers, rationals (for Real variables) and truth values
+satisfies the certificate's assertions together with the obligations it reports. `check_unsat` states the case without
+obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
+
+## Pieces
+
+| File | What it holds |
+|---|---|
+| `Basic.lean` | linear forms, key nodes, the graph and its semantics (`value`, `holds`) |
+| `Keys.lean` | the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
+| `Check.lean` | steps, Farkas and split lemmas, reverse unit propagation, `check` |
+| `Parse.lean` | the `z3cert 1` text format |
+| `Main.lean` | the `z3check` executable |
+| `Proof/*.lean` | the soundness proof |
+
+The certificate format is described at the top of `lean/checker/z3cert.py`, the untrusted
+normalizer that writes it from an SMT-LIB input and a Z3 `sat.smt` clause log.
+`lean/checker/refcheck.py` is a Python reference checker with the same semantics, for
+differential testing.
+
+## Use
+
+Run from the top of the z3 tree, with z3 built in `build/` and the Lean side built once:
+
+```sh
+(cd lean && lake build z3check Z3Checker Z3Checker.Proof)   # executable, precompiled libraries, proof
+export PYTHONPATH=$PWD/lean/python:$PWD/build/python
+P=PATH/TO/z3test/regressions/smtlib-sample/QF_IDL/non-incremental/QF_IDL/Averest/binary_search/BinarySearch_safe_bgmc002.smt2
+D=lean/checker/demo
+```
+
+`P` can be any unsatisfiable problem over Booleans, integer difference logic (QF_IDL) or
+linear real arithmetic (QF_LRA), for example the `boolean_*.smt2` and `lra_*.smt2` files in
+z3test `regressions/proofs/lean`. Other theories are not supported yet: `z3cert.py` stops with
+`unsupported operator`.
+Each run writes `ex.*` into `D`, overwriting the
+previous one.
+
+Make the certificate (Python, untrusted; both checks below read it):
+
+```sh
+python3 lean/checker/z3log.py build/z3 $P $D/ex                # Z3 clause log -> ex.log, ex.trim.log
+python3 lean/checker/z3cert.py $P $D/ex.trim.log $D/ex.cert     # normalize -> ex.cert
+```
+
+Check it with the Python reference checker:
+
+```sh
+python3 lean/checker/refcheck.py $D/ex.cert
+# checked in 0.0s: empty clause derived; steps {('a', True): 3, ('r', True): 16, ('t', True): 1529}
+```
+
+Check it with the compiled Lean checker, the executable `z3check`:
+
+```sh
+lean/.lake/build/bin/z3check $D/ex.cert
+# empty clause derived; steps checked 1548, failed 0, obligations 0
+```
+
+Or obtain a theorem inside Lean, without trusting the executable. `checker/demo/RouteB.lean`
+proves, by `native_decide` and `check_unsat`, that the assertions in `ex.cert` (next to it) are
+unsatisfiable:
+
+```sh
+cd lean; L=.lake/build/lib/lean; X=$([ "$(uname)" = Darwin ] && echo dylib || echo so)
+lake env lean $(for m in Basic Keys Check Parse; do echo --load-dynlib=$L/z3__proofs_Z3Checker_$m.$X; done) checker/demo/RouteB.lean
+# 'unsat' depends on axioms: [propext, Classical.choice, Quot.sound, accepted._native.native_decide.ax_1_1]
+```
+
+This adds the `native_decide` axiom (the Lean compiler is trusted). `Z3Checker` is built with
+`precompileModules`, and the `--load-dynlib` flags make `native_decide` run the checker as
+native code (shared libraries: `.dylib` on macOS, `.so` on Linux); a module built by `lake`
+that imports `Z3Checker` loads them itself. Without them
+Lean interprets the checker, about 40 times slower (PO4-10-PO4: 168 s instead of 4.7 s). Kernel
+`decide` does not work: the checker uses primitives the kernel does not reduce (string
+operations, hashing).
+
+## What the theorem does not cover
+
+The assertions are the certificate's graph. That this graph is the SMT-LIB input is not
+proved: the normalizer builds it from Z3's parse of the input.
+
+Real variables range over the rationals. For linear arithmetic this loses nothing: a set of
+linear constraints with rational coefficients that has a real solution has a rational one, so
+the assertions are unsatisfiable over the reals as well.
