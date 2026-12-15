@@ -847,6 +847,8 @@ add_controls({10400 + i: (f"regex_reverse_accept_{i}", 0) for i in range(20)})
 add_controls({10420 + i: (f"regex_reverse_reject_{i}", 1) for i in range(20)})
 add_controls({10500 + i: (f"regex_loop_accept_{i}", 0) for i in range(16)})
 add_controls({10516 + i: (f"regex_loop_reject_{i}", 1) for i in range(16)})
+add_controls({10600 + i: (f"regex_closure_accept_{i}", 0) for i in range(20)})
+add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -1133,6 +1135,11 @@ FLOATING_POINT_CONTROLS = {
     24096: ("floating_point_arithmetic_wrong_advertised_root", 4294967295),
     24097: ("floating_point_arithmetic_disconnected_transitivity", 4294967295),
     24098: ("floating_point_arithmetic_shared_pending_occurrences", 2),
+    **{24300 + i: (f"floating_point_conversion_accept_{i}", 0) for i in range(30)},
+    **{24350 + i: (f"floating_point_conversion_reject_{i}", 1) for i in range(16)},
+    24380: ("floating_point_conversion_wrong_advertised_root", 4294967295),
+    24381: ("floating_point_conversion_disconnected_transitivity", 4294967295),
+    24382: ("floating_point_conversion_shared_pending_occurrences", 2),
 }
 add_controls(FLOATING_POINT_CONTROLS)
 ARITHMETIC_POWER_CONTROLS = {
@@ -1489,6 +1496,7 @@ def prepare(args):
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.ConversionDispatch.fst",
             "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
@@ -1522,7 +1530,8 @@ def prepare(args):
             "theories/seq/Z3.Seq.BoundaryDispatch.fst",
             "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
             "theories/regex/Z3.Regex.ReverseDispatch.fst",
-            "theories/regex/Z3.Regex.LoopDispatch.fst"], verification_directory), verification_directory))
+            "theories/regex/Z3.Regex.LoopDispatch.fst",
+            "theories/regex/Z3.Regex.ClosureDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1719,6 +1728,7 @@ def pulse(args):
         (HERE / "ArenaSequenceHigherOrderTests.fst", "sequence-higher-order-verification.log", []),
         (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
         (HERE / "ArenaRegexLoopTests.fst", "regex-loop-verification.log", []),
+        (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
