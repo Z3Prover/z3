@@ -1846,6 +1846,18 @@ checker's command for the written files. Public API signatures and
 proof-disabled solving are unchanged by the preprocessing proof support
 described below.
 
+Lean Arena: proof rules one step at a time
+------------------------------------------
+
+lean_arena.py tests the reconstruction rule by rule. Small SMT inputs make the
+smt core write proofs; for every proof rule, up to three steps are cut out of
+those proofs (premises assumed, the negation of the conclusion asserted) and
+checked in Lean on their own, each with a mutant that must be rejected.
+`python3 lean_arena.py run` records the results in lean/arena/results.json and
+regenerates LeanArena.md at the repository root with its picture in
+doc/lean-arena/; test_proof_to_lean_arena.py fails when a rule checks fewer
+steps than recorded, or when a mutant is accepted.
+
 Audit preprocessing proof evidence
 ---------------------------------
 

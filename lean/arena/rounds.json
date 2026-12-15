@@ -1,0 +1,46 @@
+[
+ {
+  "round": "1",
+  "timestamp": "2026-12-14T21:28:46.424089+00:00",
+  "revision": "7d78063608293da95e9229be5f32539a3016e192",
+  "counts": {
+   "ACCEPT": 28,
+   "PARTIAL": 1,
+   "FAIL": 0,
+   "UNSUPPORTED": 10,
+   "NO FIXTURE": 14,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 4,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 2,
+   "NO FIXTURE": 2,
+   "UNSOUND": 0
+  },
+  "note": "first measurement: 53 rules on two routes, 29 fixtures"
+ },
+ {
+  "round": "2",
+  "timestamp": "2026-12-14T22:04:08.854573+00:00",
+  "revision": "5654d12e046e072d2a4dc4fd05f43c7709018364",
+  "counts": {
+   "ACCEPT": 24,
+   "PARTIAL": 7,
+   "FAIL": 0,
+   "UNSUPPORTED": 11,
+   "NO FIXTURE": 13,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 2,
+   "PARTIAL": 5,
+   "FAIL": 0,
+   "UNSUPPORTED": 2,
+   "NO FIXTURE": 2,
+   "UNSOUND": 0
+  },
+  "note": "rules split into classes of steps; 44 fixtures; array rows"
+ }
+]
