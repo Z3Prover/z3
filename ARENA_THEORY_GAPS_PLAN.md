@@ -38,6 +38,19 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
 ## Retained arena1 milestone context
 
+FP-1 is validated on local merge `80c162017`: twelve genuinely new partial
+certified producers at **1008-1017, 1021 and 1027**, not another count of their
+existing Pulse ACCEPTs. All twelve exact fixtures pass the real generated
+producer and public arena; the archived baseline lacks/declines every producer.
+The complete five-source proof/test closure, byte-identical Custard regeneration,
+120-file provenance gate, 23 generator tests and five affected native suites
+pass. Guards restrict formats and special-value/structural signatures; finite
+arithmetic/conversions and unsupported min/max retain fallback. The mixed replay
+snapshot remains **761 ACCEPT / 380 PARTIAL / 4 unsupported**, with seven scoped
+receipts; the producer-only frame preserves all 154 earlier frames. Publish only
+to `arena1`, verify bench/CoZ3/Pages, then integrate `arena` locally before
+switching back to the acceptance track.
+
 FP acceptance is published as `50ae597a7`: publisher **49494876937**, exact-head
 Pages **49494960107**, CoZ3 `bc72faedc27fa7f8cb186fc5bc4d9ddd24e71187`,
 and all three committed/live asset hashes are verified. The required pull at

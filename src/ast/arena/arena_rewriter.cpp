@@ -29,6 +29,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_datatype_rewriter.h"
 #include "ast/arena/certified_ff_rewriter.h"
 #include "ast/arena/certified_pb_rewriter.h"
+#include "ast/arena/certified_fpa_rewriter.h"
 #include "ast/arena/proof_trace.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/expr_substitution.h"
@@ -105,6 +106,8 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         if (manager.has_plugin(symbol("pb"))) register_plugin(alloc(pb_rewriter, b, params));
         if (manager.has_plugin(symbol("recfun"))) register_plugin(alloc(recfun_rewriter, b, params));
         register_certified_plugin(alloc(certified_basic_rewriter, b, params));
+        if (manager.has_plugin(symbol("fpa")))
+            register_certified_plugin(alloc(certified_fpa_rewriter, b, params));
         register_certified_plugin(alloc(certified_arith_rewriter, b, params));
         register_certified_plugin(alloc(certified_bv_rewriter, b, params));
         register_certified_plugin(alloc(certified_array_rewriter, b, params));

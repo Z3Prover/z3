@@ -222,6 +222,19 @@ calls, keeping higher-order Boolean-cube helpers ghost-only. Run
 `arena_certified_pb`, `arena_theory_plugins` and `arena_certified_expansion`,
 plus selected report fixtures, not a full Pulse campaign for producer-only work.
 
+FP-only producer work uses `build_arena_pilot.py --floating-point-only`.
+It verifies the complete five-source implementation/test closure, including
+`FloatingPoint.Value.fst`, in a byte-exact native Linux mirror with bounded
+`--jobs`. Keep its private fixed-word ABI, shared ABI and retained producer
+hashes distinct. FP-1 covers twelve partial structural/special-value signatures,
+not new replay ACCEPTs or finite arithmetic/conversions. Native candidates need
+checked plugin declarations and endpoint links; unsupported cases must roll
+back and retain fallback. Test `arena_certified_fp`, `arena_fpa_rewriter`,
+`arena_theory_plugins`, `arena_certified_expansion`, `arena_rewriter` and the
+selected direct/public report fixtures. Separate packet-shape facts from IEEE
+semantics, prune irrelevant definitions with `using_facts_from`, and compose
+the proof at zero fuel; do not combine every guard into one postcondition.
+
 The checked Boolean fallback reuses that kernel's Boolean fragment: at most
 three opaque Boolean atoms, 32 shared packet nodes and depth 12. Native Basic
 rules propose candidates; exhaustive source/target equivalence is the
@@ -271,7 +284,7 @@ resource limits instead of supplying the missing proof steps.
 
 `fstar\tools\build_arena_pilot.py` verifies and regenerates certified C/header
 files and `src\ast\arena\generated\Z3_Arena_Protocol.json`; `--check` requires
-byte-identical regeneration. Full and finite-set generation discover the complete
+byte-identical regeneration. Full, finite-set and FP generation discover the complete
 implementation closure, stage exact sources and use `--jobs` (default four).
 Other scoped producer loops remain serial; `--jobs` does not parallelize them.
 When useful, preverify their complete closure into `<build-dir>\cache` with

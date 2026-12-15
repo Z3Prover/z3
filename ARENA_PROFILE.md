@@ -28,6 +28,62 @@ one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
 
+## Arena1 FP-1 producer milestone: 2026-12-15
+
+Baseline is local merge `80c162017add5aa9f79f56b6d115d8c2130091b4`.
+Twelve new restricted producers cover rows **1008-1017, 1021 and 1027**.
+All twelve canonical fixtures pass direct certified and public arena extraction;
+the archived baseline has ten missing plugins and two declined equality fixtures.
+These are producer gains, not replay conversions: all 761 ACCEPTs, seven scoped
+receipts and existing external/Lean evidence remain historical and unchanged.
+
+| Phase | Wall seconds | Meaning |
+|---|---:|---|
+| Complete five-source generation gate | 38.463 | Real dependency closure, verification and Custard extraction |
+| Changed implementation verification | 23.060 | Four-worker verifier subprocess; not a cold toolchain/cache build |
+| Warm byte-identical regeneration gate | 22.899 | Complete closure lookup 1.220s; exact retained/generated hashes |
+| Initial native build | 32.088 | Failed only in new test declarations/API usage; preserved separately |
+| Corrected native build | 11.927 | Remaining test object/link, four-worker budget |
+| Five native cone suites | 17.926 | 17.6s runner; 26 direct/public applications and refusal/rollback controls |
+| Generator/progress Python cone | 1.784 | 35 passed, one optional test skipped; includes all 23 generator controls |
+| Producer-only visual render | 30.311 | One Windows Python/Pillow render; all 154 old frames retained, 155 total |
+
+```mermaid
+flowchart LR
+    P["Changed proof closure: 23.06s"] --> G["Generation gate total: 38.46s"]
+    G --> N["Native retry: 11.93s"]
+    N --> T["Five cone suites: 17.93s"]
+    G --> W["Warm exact regeneration: 22.90s; verification 1.22s"]
+```
+
+The original combined soundness proof timed out at the unchanged rlimit.
+A passing split still spent **28.709s** in its combined guard lemma and
+**4.705s** in the literal bridge (38.33s scheduler). Further factoring separates
+word-order/unary/predicate laws, per-rule shape facts and primitive meanings;
+branch-local, zero-fuel composition avoids the combined guard postcondition.
+Narrow fact filters prevent irrelevant literal and interpreter unfolding.
+The finalized implementation verifies in 23.06s, while valid warm reuse takes
+1.22s. These are separate effects, not a claim that proof refactoring alone
+achieves the warm-cache number. All fuel/ifuel/rlimit contracts are unchanged.
+
+Three failed full-generation attempts took **41.444/35.336/49.963s**, including
+one missing implementation alias and the initial proof failures. Focused proof
+diagnostics, including a rejected fact filter that hid a needed RM-kind fact,
+are retained under `build\arena-producer-fp12`; they are not successful gates.
+The first fixture-audit assertion expected every old failure to be a missing
+plugin; actual old Basic equality producers correctly declined two cases.
+The already passing native artifacts were re-audited, not rerun or relabeled.
+Exact fixture extraction wall time was not preserved; per-case native timings
+remain in its archived TSVs. Regeneration overlapped fixture extraction, so
+their durations must not be summed as an end-to-end wall time.
+
+The generated scope attests **120 files** and retains every prior producer
+source/artifact hash except the intentionally extended generator. No shared ABI
+changes, full Pulse campaign, bindings or unrelated native suites were needed.
+The remaining measured imported 108.573s boundary and 68.119/55.029s checker
+lemmas below are still future optimization targets, not improvements claimed
+by FP-1. Evidence is under `build\arena-producer-fp12`.
+
 ## Arena1 post-FP retained integration: 2026-12-15 (062a6a2f4)
 
 Published FP milestone `50ae597a76d4d81e453b6024213c02507a01e432` is verified
