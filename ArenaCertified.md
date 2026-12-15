@@ -1006,7 +1006,7 @@ The word-equality engine (`theories/bv/Z3.Bv.Equality.fst`) reflects canonical B
 
 The unsigned-split engine (`Z3.Bv.UnsignedSplit`) checks the native zero-prefix/numeral ULE intermediate, preserving implication and unreduced low extracts. Its proof uses quotient/remainder bounds and the canonical primitive implication meaning, not a split-rewrite axiom. `Z3.Bv.PowerOfTwo` proves multiplication/division/remainder by powers of two through concat/extract arithmetic; `Z3.Bv.BlockArithmetic` proves carry-free addition of complementary zero-padded blocks. Both compose with the existing slice checker for bitwise targets, without new bitwise axioms. `Z3.Bv.SelfShift` proves logical right shift of a word by itself is zero, using numeric bit reconstruction and `n < 2^n`, without assigning that meaning to left or arithmetic shifts. Inputs retain the 512-node and 4096-bit primitive bounds. `Z3.Bv.PowerContext` transports power-of-two reductions through bitwise contexts. `Z3.Bv.ShiftArithmetic` supplies modular symbolic-SHL arithmetic; `ShiftProduct` checks multiplication transport and `ShiftCompose` checks nested shifts with the native modular count-overflow guard. `Z3.Bv.OffsetOrder` checks numeral self-bounds, shared-tail n-ary offset comparisons and wraparound intervals using `Z3.Bv.ModularOrder`. The unsigned-split, power-of-two, block-arithmetic, self-shift, low-product, shift-product, shift-composition and offset-order fixtures run every replay; controls cover 65/66-bit words, constants above bit 64, incorrect connectives/guards, overlapping blocks, wrong masks/divisors, shift kinds, opaque shift declarations, count overflow, off-by-one interval endpoints, changed additive tails and oversized widths.
 
-The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. The existing verified Boolean truth-table checker establishes bit equality; a proved reconstruction lemma establishes word equality from all bits. An opaque-first fallback additionally projects unary XNOR and exactly binary NAND/NOR/XNOR; larger negated arities remain opaque. The previous unary-XNOR-only projection is retained when binary expansion exceeds the atom budget. Primitive assumptions specify operator bit meanings, not accepted rewrite equations. Checks are bounded to 512 AST nodes per side, depth 64, widths 1 through 4096, eight opaque atoms per bit, and `width * 2^atoms <= 65536`. These are fail-closed coverage limits, not a claim of an unbounded SAT fallback.
+The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. The existing verified Boolean truth-table checker establishes bit equality; a proved reconstruction lemma establishes word equality from all bits. An opaque-first fallback additionally projects unary/variadic XNOR with the bit-blaster's arity-dependent XOR polarity, and exactly binary NAND/NOR; larger NAND/NOR arities remain opaque. The previous unary-XNOR-only projection is retained when negated-operator expansion exceeds the atom budget. Primitive assumptions specify operator bit meanings, not accepted rewrite equations; XNOR's fold and parity theorem are detailed under Bitwise operations below. Checks are bounded to 512 AST nodes per side, depth 64, widths 1 through 4096, eight opaque atoms per bit, and `width * 2^atoms <= 65536`. These are fail-closed coverage limits, not a claim of an unbounded SAT fallback.
 
 `arena_unit_tests\ArenaBvBitwiseTests.fst` verifies algebraic identities and factoring at widths 1, 8, 65, and 256, mixed numeral masks, wrong atoms, high-bit-only counterexamples, malformed declarations, out-of-range bit indices, and resource limits, including binary negated operators and opaque-first budget regressions. It is also verified by the normal `pulse` command.
 
@@ -1687,16 +1687,92 @@ Certified unary AND/OR/XOR elimination requires exactly one BV operand of the
 same positive width and no declaration parameters. Under the same guards, unary
 XNOR emits the existing bitwise-complement plan rather than selecting its operand.
 
-Proof replay supports unary XNOR as pointwise complement and exactly binary
-NAND/NOR/XNOR as complemented AND/OR/XOR, with arity, width, sort and parameter
-checks. Wider arities remain opaque to this projection; in particular, the two
-n-ary XNOR expansions below are not conflated.
+Proof replay supports unary XNOR as pointwise complement, binary NAND/NOR as
+complemented AND/OR, and the bit-blaster's variadic XNOR convention described
+below, with arity, width, sort and parameter checks. Wider NAND/NOR arities
+remain opaque to this projection.
 The original opaque-atom pass runs first, preserving certificates that would
 exceed the eight-atom budget after expansion. The previous unary-XNOR-only
 projection remains a final fallback when expanding nested binary operations
 would exceed that budget. Extra projections are enabled only for terms
 containing NAND, NOR or XNOR. The public original-mode projection used by the
 slice engine is unchanged.
+
+**XNOR semantic convention (current implementation; historical matrix evidence
+retained).** The ground truth is the bit-blaster, not an unconditional
+`NOT(XOR(args))` interpretation:
+
+| Arity `m` | Meaning at each bit / corresponding word operation |
+|---|---|
+| Zero | Unsupported: no empty-arity XNOR meaning is assigned. |
+| One | Complement of the operand. This is Z3's explicit unary extension. |
+| Two or more | Fold binary bitwise equivalence: `r = x[0]`; then `r = NOT(r XOR x[i])` for each `i = 1..m-1`. |
+| Even `m >= 2` | `NOT(XOR(x[0], ..., x[m-1]))`. |
+| Odd `m >= 3` | `XOR(x[0], ..., x[m-1])`, without the outer complement. |
+
+`bit_blaster_tpl_def.h:1083` defines `mk_xnor` through Boolean `mk_iff`.
+`src/sat/smt/bv_internalize.cpp:196,601-613` uses complement for unary XNOR
+and left-folds the binary bit-blaster for larger arities.
+`src/smt/theory_bv.cpp:787-809,849` folds the same binary operator from the
+right; binary equivalence is associative, so these agree for arity at least
+two. Unary XNOR must not be interpreted as the identity fold. XNOR is also
+not the variadic "all operands equal" predicate: three zero operands produce
+zero, whereas two or four zero operands produce all ones.
+
+`fstar/theories/bv/Z3.Bv.Xnor.fsti` defines the primitive per-bit `binary`,
+`fold` and option-valued `evaluate` functions. Its implementation proves
+binary associativity and the general arity/parity formula by induction.
+`Z3.Bv.Bitwise.model` now interprets XNOR through that primitive fold;
+`lemma_classified` derives its XOR/complement projection from the proved
+formula rather than assuming a rewrite equation. Empty arities remain
+opaque, as do malformed signatures. The original opaque-first and
+unary-only fallbacks and all node/width/depth/atom budgets are preserved.
+
+The arena reducer previously complemented n-ary XOR for every arity. That
+was **incorrect for odd arity at least three**, not an alternative semantic
+profile. It now complements only unary/even-arity XNOR. The legacy reducer's
+binary fold already agrees with the bit-blaster and needs no change.
+Matrix rows 341/342 below retain their pre-fix rule labels and dated
+measurements; the second describes the superseded incorrect arena expansion,
+not the current semantic specification. The current row-342 executable
+fixture expects plain ternary XOR. No historical replay/certification count
+or producer tick is changed by this correction.
+
+The native regression compares arities 1-5 against actual bit-blaster gates,
+exhausting all bit assignments at widths 1, 8, 65 and 256.
+`Z3.Bv.XnorTests` exercises the semantic checker at those widths, including
+rejection of the old odd-arity complement, missing even-arity complements,
+empty arities and malformed declarations. F* fixtures check whole words at
+widths 1/8 and both endpoint bits at widths 65/256 to avoid a large repeated
+ghost computation; native tests cover every bit, and the soundness proof
+remains quantified over all bit positions. The generated certified producer
+still supports its existing unary/binary signatures only; this follow-up does not add an n-ary producer
+certificate or claim a fresh Pulse matrix campaign.
+
+Local receipt (2026-12-14, base `ae13e2009` plus the owned parity/XNOR dirty
+changes): F* 2026.12.06, commit `0d8280a1334fbb451565ec9936b718e430631d51`,
+Windows x64, with checkout-built ARM64 Z3 5.5.0. Strict verification of the
+complete local closure of `Z3.Bv.XnorTests.fst` and
+`Z3.Bv.RewriteDispatch.fst` passed: 105 sources, two workers, 98.51 seconds.
+The final computational fixture took 3.81 seconds; checking every wide bit
+inside one ghost fixture had taken 115.06 seconds before the fixture split.
+No fuel, SMT limits, admissions or warning policies were weakened.
+The closure was obtained with `checker_scope.dependency_command` and
+`verification_closure`, then checked by `verify_checker.verify`, using
+`build\xnor-windows-cache`, `build\z3.exe` and explicit `--z3version 5.5.0`.
+The session's `files\verify_xnor.py`, `xnor-proof-scope.json` and
+`xnor-proof-verification.log` retain the exact command, source selection and
+proof output.
+
+Native validation used `test-z3 /j:2 arena_rewriter arena_bv_sharing
+arena_theory_plugins` (three suites passed, 10.4 seconds),
+`python arena_unit_tests\run.py extract --rows 339,341,342,343 --output
+build\xnor-selected-rows` (four native matches), and
+`python arena_rewriter_unit_tests\run.py --z3 build\z3.exe` (96 snapshots
+matched). The 36 printed default-pair differences include equivalent normal
+forms; they are not semantic failure counts. Generated producer inputs and
+artifacts are unchanged. Historical full-campaign measurements are retained,
+not relabeled as evidence for the corrected rule.
 
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
@@ -1748,7 +1824,7 @@ slice engine is unchanged.
 
 **Evidence.** Legacy: `bv_rewriter.cpp:1817–1835,1890–2374`; arena: `bv_rewriter.cpp:168–225,481–589,599–618`. In particular, native arena bitwise normalization does **not** implement XOR-with-ALL-to-NOT or the legacy run-mask decompositions. Arena lookahead IDs 1/4/5 perform boundary distribution; ID 3 performs binary common-child factoring, subject to candidate availability and construction budgets.
 
-Certified: producer `bitwise`; plans 1/3/5/100/146/147. Independent proofs: Common `selected_sound`, `constant_sound`, `unary_plan_sound`, `flatten_sound`; Extended `extended_complement_sound`, `extended_nand_sound`, `extended_unary_xnor_sound`, `remaining_operator_sound`. Tests: `Z3.Arena.RewriterTests.lemma_bv_unary_bitwise_controls` and `lemma_bv_unary_xnor_controls` check singleton producer/checker bindings at widths 1, 8, 65 and 256, malformed requests and rejection of incorrect identity/complement plans; `Z3.Bv.SoundnessTests.word_rewrite_paths` positively invokes `not_concat_rewrite` on symbolic concat. `ArenaBvBitwiseTests.lemma_negated_cases` checks all three binary negated operators at widths 1, 8, 65 and 256, NAND's equivalent De Morgan target, reverse XNOR normalization, nested contradictions, malformed requests, wrong complements/operands/high bits, and opaque-first budget fallback. The two n-ary XNOR implementations have different expansions for odd arity and must not be presented as one matching schema.
+Certified: producer `bitwise`; plans 1/3/5/100/146/147. Independent proofs: Common `selected_sound`, `constant_sound`, `unary_plan_sound`, `flatten_sound`; Extended `extended_complement_sound`, `extended_nand_sound`, `extended_unary_xnor_sound`, `remaining_operator_sound`. Tests: `Z3.Arena.RewriterTests.lemma_bv_unary_bitwise_controls` and `lemma_bv_unary_xnor_controls` check singleton producer/checker bindings at widths 1, 8, 65 and 256, malformed requests and rejection of incorrect identity/complement plans; `Z3.Bv.SoundnessTests.word_rewrite_paths` positively invokes `not_concat_rewrite` on symbolic concat. `ArenaBvBitwiseTests.lemma_negated_cases` checks all three binary negated operators at widths 1, 8, 65 and 256, NAND's equivalent De Morgan target, reverse XNOR normalization, nested contradictions, malformed requests, wrong complements/operands/high bits, and opaque-first budget fallback. The formerly divergent odd-arity XNOR expansions are historical evidence; the current arena expansion follows the bit-blaster convention above.
 
 #### Extract, concat, extensions and repeat
 

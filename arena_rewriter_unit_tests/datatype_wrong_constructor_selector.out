@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= (left-value (right 1)) x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (+ (left-value (right 1)) (* (- 1) x)) 0)
+  :precision precise :depth 1)
+)

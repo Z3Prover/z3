@@ -1,0 +1,6 @@
+(declare-const p Bool)
+(assert (= (str.in_re "abc" (re.* (re.range "a" "z"))) p))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

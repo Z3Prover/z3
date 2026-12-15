@@ -1,0 +1,7 @@
+(declare-const x Int)
+(declare-const n Int)
+(assert (= (set.size (set.singleton x)) n))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

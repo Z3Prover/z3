@@ -1,0 +1,6 @@
+(declare-const x Int)
+(assert (= (mod (+ (* 6 x) 5) 3) 2))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

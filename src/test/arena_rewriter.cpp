@@ -24,6 +24,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/simplifiers/max_bv_sharing.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/ff_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/ast_pp.h"
 #include "ast/ast_smt2_pp.h"
@@ -34,6 +35,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/var_subst.h"
 #include "ast/scoped_proof.h"
 #include "ast/rewriter/bit_blaster/bit_blaster_rewriter.h"
+#include "ast/rewriter/bit_blaster/bit_blaster.h"
 #include "ast/expr_substitution.h"
 #include "ast/converters/generic_model_converter.h"
 #include "model/model.h"
@@ -4843,7 +4845,243 @@ static void theory_arena_backend(bool proofs) {
         ENSURE(std::string(st.get_key(i)) != "rewriter.arena-calls");
 }
 
+static void theory_equation_parity() {
+    using equations = arena::solve_eqs_arena;
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        arith_util arith(m);
+        params_ref params;
+        params.set_bool("arena_solve_eqs_drop_defs", true);
+        expr_ref x(m.mk_const("parity-real-x", arith.mk_real()), m);
+        expr_ref y(m.mk_const("parity-real-y", arith.mk_real()), m);
+        expr_ref one(arith.mk_real(1), m), two(arith.mk_real(2), m), zero(arith.mk_real(0), m);
+        expr_ref c(m.mk_const("parity-condition", m.mk_bool_sort()), m);
+        func_decl_ref p(m.mk_func_decl(symbol("parity-p"), arith.mk_real(), m.mk_bool_sort()), m);
+        expr_ref px(m.mk_app(p, x.get()), m), py(m.mk_app(p, y.get()), m);
+        auto add = [&](equations& s, expr* e) {
+            proof_ref proof(m.proofs_enabled() ? m.mk_asserted(e) : nullptr, m);
+            s.assert_expr(e, proof);
+        };
+        auto models = [&](equations& s, expr_ref_vector const& original) {
+            solver_ref reduced = mk_smt_solver(m, params_ref(), symbol::null);
+            for (unsigned i = 0; i < s.num_assertions(); ++i) reduced->assert_expr(s.read(i).fml());
+            vector<dependent_expr> definitions;
+            s.get_definitions(definitions);
+            generic_model_converter converter(m, "arena-parity");
+            for (auto const& d : definitions) {
+                expr *variable, *term;
+                ENSURE(m.is_eq(d.fml(), variable, term) && is_uninterp_const(variable));
+                converter.add(variable, term);
+                if (m.proofs_enabled()) {
+                    proof_checker checker(m);
+                    expr_ref_vector conditions(m);
+                    ENSURE(d.pr() && checker.check(d.pr(), conditions));
+                    for (auto* condition : conditions) valid(m, condition);
+                }
+            }
+            scoped_rlimit budget(m.limit(), 2000000);
+            ENSURE(reduced->check_sat(0, nullptr) == l_true);
+            model_ref result;
+            reduced->get_model(result);
+            converter(result);
+            result->reset_eval_cache();
+            th_rewriter reference(m);
+            for (auto* e : original) {
+                expr_ref value(m);
+                ENSURE(result->eval_expr(e, value, true));
+                reference(value);
+                ENSURE(m.is_true(value));
+            }
+            ENSURE(s.arena().check_invariant());
+        };
+        expr_ref left(m.mk_eq(x, one), m), right(m.mk_eq(x, two), m);
+        expr_ref conditional(m.mk_ite(c, left, right), m);
+        expr_ref_vector input(m);
+        input.push_back(conditional); input.push_back(px);
+        equations branches(m, params);
+        for (auto* e : input) add(branches, e);
+        branches.reduce();
+        ENSURE(branches.num_definitions() == 1);
+        models(branches, input);
+        params_ref disabled(params);
+        disabled.set_bool("ite_solver", false);
+        equations no_branches(m, disabled);
+        for (auto* e : input) add(no_branches, e);
+        no_branches.reduce();
+        ENSURE(no_branches.num_definitions() == 0);
+        models(no_branches, input);
+
+        expr_ref coefficient(arith.mk_mul(two, x), m);
+        expr_ref sum(arith.mk_add(coefficient, y), m), linear(m.mk_eq(sum, one), m);
+        input.reset(); input.push_back(linear); input.push_back(px); input.push_back(py);
+        equations arithmetic(m, params);
+        arithmetic.set_policy(x, equations::policy::must);
+        arithmetic.set_policy(y, equations::policy::keep);
+        for (auto* e : input) add(arithmetic, e);
+        arithmetic.reduce();
+        ENSURE(arithmetic.num_definitions() == 1);
+        models(arithmetic, input);
+
+        expr_ref lower(arith.mk_ge(x, two), m), upper(arith.mk_le(x, two), m);
+        expr_ref d0(m.mk_const("parity-lower", m.mk_bool_sort()), m);
+        expr_ref d1(m.mk_const("parity-upper", m.mk_bool_sort()), m);
+        equations bounds(m, params);
+        add(bounds, px);
+        for (unsigned attempt = 0; attempt < 2; ++attempt) {
+            bounds.push();
+            proof_ref lp(m.proofs_enabled() ? m.mk_asserted(lower) : nullptr, m);
+            proof_ref up(m.proofs_enabled() ? m.mk_asserted(upper) : nullptr, m);
+            bounds.assert_expr(lower, lp, m.mk_leaf(d0));
+            bounds.assert_expr(upper, up, m.mk_leaf(d1));
+            input.reset(); input.push_back(px); input.push_back(lower); input.push_back(upper);
+            bounds.reduce();
+            ENSURE(bounds.num_definitions() == (m.proofs_enabled() ? 0u : 1u));
+            if (!m.proofs_enabled()) {
+                ptr_vector<expr> dependencies;
+                m.linearize(bounds.read(0).dep(), dependencies);
+                ENSURE(dependencies.contains(d0) && dependencies.contains(d1));
+            }
+            models(bounds, input);
+            bounds.pop();
+            ENSURE(bounds.num_assertions() == 1 && bounds.num_definitions() == 0 && bounds.read(0).fml() == px);
+        }
+        ff_util ff(m);
+        sort_ref field(ff.mk_sort(rational(5)), m);
+        expr_ref u(m.mk_const("parity-field-u", field), m), v(m.mk_const("parity-field-v", field), m);
+        expr_ref factor(ff.mk_numeral(rational(2), field), m), field_zero(ff.mk_numeral(rational(0), field), m);
+        expr_ref scaled(ff.mk_mul(factor, u), m), total(ff.mk_add(scaled, v), m);
+        expr_ref field_equation(m.mk_eq(total, field_zero), m);
+        func_decl_ref fp(m.mk_func_decl(symbol("parity-field-p"), field, m.mk_bool_sort()), m);
+        expr_ref pu(m.mk_app(fp, u.get()), m), pv(m.mk_app(fp, v.get()), m);
+        input.reset(); input.push_back(field_equation); input.push_back(pu); input.push_back(pv);
+        equations fields(m, params);
+        fields.set_policy(u, equations::policy::must);
+        fields.set_policy(v, equations::policy::keep);
+        for (auto* e : input) add(fields, e);
+        fields.reduce();
+        ENSURE(fields.num_definitions() == 1);
+        models(fields, input);
+
+        if (m.proofs_enabled()) continue;
+        expr_ref nonzero(m.mk_not(arith.mk_le(y, zero)), m);
+        expr_ref product(arith.mk_mul(x, y), m), nonlinear(m.mk_eq(product, one), m);
+        input.reset(); input.push_back(nonzero); input.push_back(nonlinear); input.push_back(px); input.push_back(py);
+        equations contextual(m, params);
+        contextual.set_policy(x, equations::policy::must);
+        contextual.set_policy(y, equations::policy::keep);
+        for (auto* e : input) add(contextual, e);
+        contextual.reduce();
+        ENSURE(contextual.num_definitions() == 1);
+        models(contextual, input);
+
+        array_util arrays(m);
+        sort_ref array_sort(arrays.mk_array_sort(arith.mk_real(), arith.mk_real()), m);
+        expr_ref a(m.mk_const("parity-array", array_sort), m), index(m.mk_var(0, arith.mk_real()), m);
+        expr_ref read(arrays.mk_select(a, index), m), value(arith.mk_add(index, one), m);
+        expr_ref definition(m.mk_eq(read, value), m);
+        sort* domain = arith.mk_real();
+        symbol name("i");
+        quantifier_ref all(m.mk_forall(1, &domain, &name, definition), m);
+        expr_ref sample(arrays.mk_select(a, two), m);
+        expr_ref observation(m.mk_app(p, sample.get()), m);
+        input.reset(); input.push_back(all); input.push_back(observation);
+        equations pointwise(m, params);
+        pointwise.set_policy(a, equations::policy::must);
+        for (auto* e : input) add(pointwise, e);
+        pointwise.reduce();
+        ENSURE(pointwise.num_definitions() == 1);
+        models(pointwise, input);
+    }
+}
+
+static void xnor_bit_blaster_semantics() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    bit_blaster_params params;
+    bit_blaster blaster(m, params);
+    for (unsigned width : {1u, 8u, 65u, 256u})
+        for (unsigned arity = 1; arity <= 5; ++arity)
+            for (unsigned valuation = 0; valuation < (1u << arity); ++valuation) {
+                expr_ref_vector words(m), bits(m), argument(m), next(m);
+                for (unsigned j = 0; j < arity; ++j) {
+                    rational value(0);
+                    argument.reset();
+                    for (unsigned k = 0; k < width; ++k) {
+                        bool bit = (valuation >> ((j + k) % arity)) & 1;
+                        if (bit) value += rational::power_of_two(k);
+                        argument.push_back(m.mk_bool_val(bit));
+                    }
+                    words.push_back(bv.mk_numeral(value, width));
+                    if (j == 0) bits.append(argument);
+                    else {
+                        next.reset();
+                        blaster.mk_xnor(width, bits.data(), argument.data(), next);
+                        bits.swap(next);
+                    }
+                }
+                if (arity == 1) {
+                    next.reset();
+                    blaster.mk_not(width, bits.data(), next);
+                    bits.swap(next);
+                }
+                rational value(0);
+                for (unsigned k = 0; k < width; ++k) {
+                    ENSURE(m.is_true(bits.get(k)) || m.is_false(bits.get(k)));
+                    if (m.is_true(bits.get(k))) value += rational::power_of_two(k);
+                }
+                expr_ref source(m.mk_app(bv.get_family_id(), OP_BXNOR, words.size(), words.data()), m);
+                expr_ref expected(bv.mk_numeral(value, width), m);
+                check(m, source, expected);
+            }
+}
+
+static void public_parity_rules() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        arith_util arith(m);
+        expr_ref c(m.mk_const("parity-c", m.mk_bool_sort()), m);
+        expr_ref bit(m.mk_const("parity-bit", bv.mk_sort(1)), m);
+        expr_ref one(bv.mk_numeral(rational(1), 1), m), zero(bv.mk_numeral(rational(0), 1), m);
+        expr_ref test(m.mk_eq(bit, one), m), choice(m.mk_ite(c, one, zero), m);
+        expr_ref source(m.mk_eq(test, c), m), expected(m.mk_eq(bit, choice), m);
+        check(m, source, expected);
+        params_ref no_projection;
+        no_projection.set_bool("bit2bool", false);
+        check(m, source, expected, no_projection);
+        check(m, m.mk_ite(test, one, zero), bit);
+        expr_ref x(m.mk_const("parity-x", bv.mk_sort(8)), m);
+        expr_ref y(m.mk_const("parity-y", bv.mk_sort(4)), m);
+        expr_ref converted(bv.mk_ubv2int(x), m), five(arith.mk_int(5), m);
+        expr_ref bv_five(bv.mk_numeral(rational(5), 8), m);
+        check(m, m.mk_eq(converted, five), m.mk_eq(x, bv_five));
+        check(m, m.mk_eq(converted, arith.mk_int(-1)), m.mk_false());
+        expr_ref padding(bv.mk_numeral(rational(0), 4), m);
+        expr_ref extended(bv.mk_concat(padding, y), m);
+        check(m, m.mk_eq(converted, bv.mk_ubv2int(y)), m.mk_eq(x, extended));
+
+        sort* domain = arith.mk_int();
+        symbol i("i"), j("j"), k("k");
+        expr_ref bound(m.mk_var(1, domain), m);
+        quantifier_ref inner(m.mk_lambda(1, &domain, &j, bound), m);
+        quantifier_ref outer(m.mk_lambda(1, &domain, &i, inner), m);
+        array_util arrays(m);
+        expr_ref argument(m.mk_var(0, domain), m);
+        expr_ref partial(arrays.mk_select(outer, argument), m);
+        expr_ref applied(arrays.mk_select(partial, arith.mk_int(7)), m);
+        expr_ref body(m.mk_eq(applied, argument), m);
+        quantifier_ref closed(m.mk_forall(1, &domain, &k, body), m);
+        check(m, closed, m.mk_true());
+    }
+}
+
 void tst_arena_rewriter() {
+    xnor_bit_blaster_semantics();
+    public_parity_rules();
+    theory_equation_parity();
     theory_arena_backend(false);
     theory_arena_backend(true);
     arena_linear_forms();

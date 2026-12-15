@@ -127,6 +127,22 @@ void fpa_rules(ast_manager& m) {
     check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_EQ, x, x), nullptr);
     check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MIN, pz, nz), nullptr);
     check<arena::fpa_rewriter>(m, m.mk_eq(modes.get(0), modes.get(1)), m.mk_false());
+    bv_util bv(m);
+    arith_util arith(m);
+    expr_ref sign(bv.mk_numeral(rational(0), 1), m);
+    expr_ref exponent(bv.mk_numeral(rational(127), 8), m);
+    expr_ref significand(bv.mk_numeral(rational(0), 23), m);
+    expr_ref bits(bv.mk_numeral(rational(1065353216), 32), m);
+    check<arena::fpa_rewriter>(m, u.mk_fp(sign, exponent, significand), v1);
+    check<arena::fpa_rewriter>(m, u.mk_to_ieee_bv(v1), bits);
+    check<arena::fpa_rewriter>(m, u.mk_to_ieee_bv(nan), nullptr);
+    check<arena::fpa_rewriter>(m, u.mk_to_real(v1), arith.mk_real(1));
+    check<arena::fpa_rewriter>(m, u.mk_to_real(pos_inf), nullptr);
+    check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MIN, v2, v1), v1);
+    check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MAX, v2, v1), v2);
+    check<arena::fpa_rewriter>(m, m.mk_app(u.get_family_id(), OP_FPA_MIN, nan, x), x);
+    expr_ref negative(u.mk_neg(v1), m);
+    check<arena::fpa_rewriter>(m, u.mk_sub(modes.get(0), x, v1), u.mk_add(modes.get(0), x, negative));
 }
 
 void dl_rules(ast_manager& m) {

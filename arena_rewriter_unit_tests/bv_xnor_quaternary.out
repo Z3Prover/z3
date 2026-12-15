@@ -1,0 +1,13 @@
+simplify
+(goals
+(goal
+  (let ((a!1 (bvnot (bvxor z (bvnot (bvxor x y))))))
+    (= (bvnot (bvxor t a!1)) r))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (bvnot (bvxor x y z t)) r)
+  :precision precise :depth 1)
+)

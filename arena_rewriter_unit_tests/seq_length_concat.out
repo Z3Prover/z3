@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= (str.len s) (+ (- 2) n))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (+ (str.len s) (* (- 1) n)) (- 2))
+  :precision precise :depth 1)
+)

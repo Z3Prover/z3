@@ -17,6 +17,7 @@ z3_add_component(arena
     certified_ff_rewriter.cpp
     certified_pb_rewriter.cpp
     certified_rewrite_builder.cpp
+    cross_theory_rewriter.cpp
     datatype_rewriter.cpp
     dl_rewriter.cpp
     ff_rewriter.cpp
@@ -57,6 +58,7 @@ z3_add_component(arena_pipeline
     linear_bv.cpp
     solve_eqs_arena.cpp
     solve_eqs_plugin.cpp
+    solve_eqs_theory_plugins.cpp
   COMPONENT_DEPENDENCIES
     arena
     bit_blaster

@@ -1,0 +1,7 @@
+(declare-const p Bool)
+(declare-const x (_ BitVec 8))
+(assert (= (ite p #x0f #x07) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

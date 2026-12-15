@@ -1,0 +1,24 @@
+simplify
+(goals
+(goal
+  (= (ite p (bvadd x y) (bvadd x z)) r)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (ite p (bvadd x y) (bvadd x z)) r)
+  :precision precise :depth 1)
+)
+extra: push_ite_bv enabled, simplify
+(goals
+(goal
+  (= (bvadd x (ite p y z)) r)
+  :precision precise :depth 1)
+)
+extra: push_ite_bv enabled, arena-simplify
+(goals
+(goal
+  (= (bvadd x (ite p y z)) r)
+  :precision precise :depth 1)
+)

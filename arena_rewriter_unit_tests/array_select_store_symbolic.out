@@ -1,0 +1,25 @@
+simplify
+(goals
+(goal
+  (= (select (store a i x) j) y)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (+ (select (store a i x) j) (* (- 1) y)) 0)
+  :precision precise :depth 1)
+)
+extra: blast_select_store enabled, simplify
+(goals
+(goal
+  (= (ite (= i j) x (select a j)) y)
+  :precision precise :depth 1)
+)
+extra: blast_select_store enabled, arena-simplify
+(goals
+(goal
+  (let ((a!1 (ite (= (+ i (* (- 1) j)) 0) x (select a j))))
+    (= (+ a!1 (* (- 1) y)) 0))
+  :precision precise :depth 1)
+)

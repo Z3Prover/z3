@@ -1,0 +1,24 @@
+simplify
+(goals
+(goal
+  (= (* (+ 1.0 x) (+ 2.0 y)) z)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (+ (* (+ x 1.0) (+ y 2.0)) (* (- 1.0) z)) 0.0)
+  :precision precise :depth 1)
+)
+extra: som enabled, simplify
+(goals
+(goal
+  (= (+ (* 2.0 x) y (* x y)) (+ (- 2.0) z))
+  :precision precise :depth 1)
+)
+extra: som enabled, arena-simplify
+(goals
+(goal
+  (= (+ (* x y) y (* 2.0 x) (* (- 1.0) z)) (- 2.0))
+  :precision precise :depth 1)
+)

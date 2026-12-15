@@ -1,0 +1,7 @@
+(declare-const a (Array Int Bool))
+(declare-const i Int)
+(assert (select ((_ map not) a) i))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

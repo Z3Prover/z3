@@ -1,0 +1,32 @@
+simplify
+(goals
+(goal
+  (or (and c (= x 1)) (and (not c) (= x 2)))
+  (p x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (or (and (not c) (= x 2)) (and c (= x 1)))
+  (p x)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (p (ite c 1 2))
+  :precision precise :depth 1)
+)
+extra: arena-pipeline
+(goals
+(goal
+  (p (ite c 1 2))
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (p (ite c 1 2))
+  :precision precise :depth 1)
+)

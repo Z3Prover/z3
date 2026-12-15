@@ -1,0 +1,7 @@
+(declare-const x (_ FiniteField 5))
+(declare-const y (_ FiniteField 5))
+(assert (= (ff.add x (ff.neg x)) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

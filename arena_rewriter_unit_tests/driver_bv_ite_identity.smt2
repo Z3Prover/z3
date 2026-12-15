@@ -1,0 +1,7 @@
+(declare-const x (_ BitVec 1))
+(declare-const y (_ BitVec 1))
+(assert (= (ite (= x #b0) #b0 #b1) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)
