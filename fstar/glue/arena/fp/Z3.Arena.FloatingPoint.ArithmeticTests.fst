@@ -40,6 +40,8 @@ let symbolic =
   {p with target={(fp 101ul 922ul) with arity=3ul; arg0=rne.id; arg1=x.id; arg2=neg_y.id};
           negative=neg_y}
 let nan_fused = packet 926ul x nan y nan
+let directed_addition =
+  {(packet 922ul pzero nzero missing nzero) with rm={rne with mode=3ul}}
 
 let positives () : Lemma True =
   assert_norm (classify addition = 922ul);
@@ -52,9 +54,7 @@ let positives () : Lemma True =
   assert_norm (classify remainder = 929ul);
   assert_norm (classify symbolic = 930ul);
   assert_norm (classify nan_fused = 931ul);
-  let p = packet 922ul pzero nzero missing nzero in
-  let rtn = {rne with mode=3ul} in
-  assert_norm (classify {p with rm=rtn} = 922ul);
+  assert_norm (classify directed_addition = 922ul);
   assert_norm (classify (packet 925ul pzero pzero missing nan) = 925ul);
   assert_norm (classify (packet 926ul nan x y nan) = 931ul);
   assert_norm (classify (packet 926ul x y nan nan) = 931ul)
