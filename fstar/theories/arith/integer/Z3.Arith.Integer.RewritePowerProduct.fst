@@ -13,6 +13,9 @@ module V = Z3.Datatype.Value
 module L = FStar.List.Tot
 module IP = Z3.Arith.Integer.Power
 module K = Z3.Arith.Swine.Power
+module C = Z3.Proof.Clause
+module BS = Z3.Bool.Soundness
+module BX = Z3.Bool.Rewrite
 
 let rec lemma_arguments (#base:sort -> Type0) (s:S.checked_schema)
     (bc:S.boolean_carrier base) (model:T.scalar_model base)
@@ -331,6 +334,181 @@ let lemma_common_exponent_leaf (#base:sort -> Type0) (s:S.checked_schema)
     (T.empty_environment (S.signature s)) a b
 #pop-options
 
+#push-options "--fuel 0 --ifuel 0"
+let lemma_minus_one_native (n:int)
+  : Lemma (IP.exp (-1) n == (if n % 2 = 0 then 1 else -1)) =
+  if n < 0 then IP.negative (-1) n
+  else (
+    IP.nonnegative (-1) n;
+    K.power_one_base n;
+    K.power_sign 1 n)
+
+let lemma_parity_product (e d:int)
+  : Lemma ((if e % 2 = 0 then 1 else -1) *
+           (if d % 2 = 0 then 1 else -1) ==
+           (if (e + d) % 2 = 0 then 1 else -1)) =
+  if e % 2 = 0 then (if d % 2 = 0 then () else ())
+  else (if d % 2 = 0 then () else ())
+
+let lemma_common_base (x e d:int)
+  : Lemma (IP.exp x e * IP.exp x d ==
+           (if x <> 1 && x <> -1 && (e < 0 || d < 0)
+            then 0 else IP.exp x (e + d))) =
+  if x = 1 then (
+    IP.one_base e;
+    IP.one_base d;
+    IP.one_base (e + d))
+  else if x = -1 then (
+    lemma_minus_one_native e;
+    lemma_minus_one_native d;
+    lemma_minus_one_native (e + d);
+    lemma_parity_product e d)
+  else if e < 0 then IP.negative x e
+  else if d < 0 then IP.negative x d
+  else (
+    IP.nonnegative x e;
+    IP.nonnegative x d;
+    IP.nonnegative x (e + d);
+    K.power_add x e d)
+#pop-options
+
+let lemma_comparison_numeral (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s))
+    (rel:A.relation) (x:expr) (n:int) (c:expr)
+  : Lemma (requires D.scoped [] c /\ comparison_numeral rel x n c)
+          (ensures D.scoped [] x /\ get_sort c == bool_sort /\
+            (T.truth s bc model other c <==>
+             I.compare rel (AR.integer s bc model other []
+               (T.empty_environment (S.signature s)) x) n)) =
+  let rho = T.empty_environment (S.signature s) in
+  match A.comparison c with
+  | Some (_, _, value) ->
+    AR.lemma_int_comparison s bc model other [] rho c rel x value;
+    AR.lemma_int_numeral s bc model other [] rho n value
+  | _ -> ()
+
+let lemma_nonunit_guard (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (x c:expr)
+  : Lemma (requires D.scoped [] c /\ nonunit_guard x c)
+          (ensures get_sort c == bool_sort /\
+            (T.truth s bc model other c <==>
+             (let number = AR.integer s bc model other []
+                (T.empty_environment (S.signature s)) in number x <> 1 /\ number x <> -1))) =
+  let rho = T.empty_environment (S.signature s) in
+  match c with
+  | App _ [App f [one; minus_one]] ->
+    assert (D.scoped_args [] [App f [one; minus_one]]);
+    assert (D.scoped [] (App f [one; minus_one]));
+    assert (D.scoped_args [] [one; minus_one]);
+    assert (D.scoped [] one /\ D.scoped_args [] [minus_one]);
+    assert (D.scoped [] minus_one);
+    lemma_comparison_numeral s bc model other A.Eq x 1 one;
+    lemma_comparison_numeral s bc model other A.Eq x (-1) minus_one;
+    BS.lemma_or_at s bc model other [] rho one minus_one;
+    BS.lemma_not_at s bc model other [] rho (App f [one; minus_one])
+  | _ -> ()
+
+let lemma_negative_guard (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (e d c:expr)
+  : Lemma (requires D.scoped [] c /\ negative_guard e d c)
+          (ensures get_sort c == bool_sort /\
+            (T.truth s bc model other c <==>
+             (let number = AR.integer s bc model other []
+                (T.empty_environment (S.signature s)) in number e < 0 \/ number d < 0))) =
+  let rho = T.empty_environment (S.signature s) in
+  match c with
+  | App _ [a; b] ->
+    assert (D.scoped_args [] [a; b]);
+    assert (D.scoped [] a /\ D.scoped_args [] [b]);
+    assert (D.scoped [] b);
+    lemma_comparison_numeral s bc model other A.Lt e 0 a;
+    lemma_comparison_numeral s bc model other A.Lt d 0 b;
+    BS.lemma_or_at s bc model other [] rho a b
+  | _ -> ()
+
+let lemma_collection_guard (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (x e d c:expr)
+  : Lemma (requires D.scoped [] c /\ collection_guard x e d c)
+          (ensures get_sort c == bool_sort /\
+            (T.truth s bc model other c <==>
+             (let number = AR.integer s bc model other []
+                (T.empty_environment (S.signature s)) in
+              number x <> 1 /\ number x <> -1 /\ (number e < 0 \/ number d < 0)))) =
+  let rho = T.empty_environment (S.signature s) in
+  let truth = T.truth_at s bc model other [] rho in
+  match c with
+  | App _ [unit; negative] ->
+    assert (D.scoped_args [] [unit; negative]);
+    assert (D.scoped [] unit /\ D.scoped_args [] [negative]);
+    assert (D.scoped [] negative);
+    lemma_nonunit_guard s bc model other x unit;
+    lemma_negative_guard s bc model other e d negative;
+    assert_norm (BX.boolean_args [unit; negative] ==
+                 (get_sort unit = bool_sort && get_sort negative = bool_sort));
+    BS.lemma_connective_at s bc model other [] rho BX.Conjunction [unit; negative];
+    assert_norm (BS.connective_holds BX.Conjunction truth [unit; negative] ==
+                 (truth unit && truth negative))
+  | _ -> ()
+
+let lemma_common_base_result (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (x e d b:expr)
+  : Lemma (requires D.scoped [] b /\ common_base_result x e d b)
+          (ensures get_sort b == A.int_s /\
+            (let number = AR.integer s bc model other []
+               (T.empty_environment (S.signature s)) in
+             number b == (if number x <> 1 && number x <> -1 &&
+                              (number e < 0 || number d < 0)
+                          then 0 else IP.exp (number x) (number e + number d)))) =
+  let rho = T.empty_environment (S.signature s) in
+  match b with
+  | App f [c; zero; App p [y; App g [u; v]]] ->
+    assert (D.scoped_args [] [c; zero; App p [y; App g [u; v]]]);
+    assert (D.scoped [] c /\ D.scoped_args [] [zero; App p [y; App g [u; v]]]);
+    assert (D.scoped [] zero /\ D.scoped_args [] [App p [y; App g [u; v]]]);
+    assert (D.scoped [] (App p [y; App g [u; v]]));
+    lemma_collection_guard s bc model other x e d c;
+    AR.lemma_int_numeral s bc model other [] rho 0 zero;
+    lemma_power s bc model other p y (App g [u; v]);
+    AR.lemma_int_binary s bc model other [] rho g u v A.Add;
+    T.lemma_choice_at s bc model other [] rho f c zero (App p [y; App g [u; v]]);
+    if T.truth_at s bc model other [] rho c then () else ()
+  | _ -> ()
+
+#push-options "--fuel 0 --ifuel 0"
+let lemma_common_base_values (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ common_base_leaf a b)
+          (ensures get_sort a == A.int_s /\ get_sort b == A.int_s /\
+            (let number = AR.integer s bc model other []
+               (T.empty_environment (S.signature s)) in number a == number b)) =
+  reveal_opaque (`%common_base_leaf) (common_base_leaf a b);
+  let rho = T.empty_environment (S.signature s) in
+  let number = AR.integer s bc model other [] rho in
+  match a with
+  | App f [App p [x; e]; App q [y; d]] ->
+    AR.lemma_int_binary s bc model other [] rho f (App p [x; e]) (App q [y; d]) A.Mul;
+    lemma_power s bc model other p x e;
+    lemma_power s bc model other q y d;
+    lemma_common_base_result s bc model other x e d b;
+    lemma_common_base (number x) (number e) (number d)
+  | _ -> ()
+
+let lemma_common_base_leaf (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ common_base_leaf a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  lemma_common_base_values s bc model other a b;
+  AR.lemma_integer_equality s bc model other []
+    (T.empty_environment (S.signature s)) a b
+#pop-options
+
 let lemma_check (#base:sort -> Type0) (s:S.checked_schema)
     (bc:S.boolean_carrier base) (model:T.scalar_model base)
     (other:V.interpretation base (S.signature s)) (a b:expr)
@@ -345,4 +523,6 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema)
   else if odd_product_leaf a b then lemma_odd_product_leaf s bc model other a b
   else if odd_product_leaf b a then lemma_odd_product_leaf s bc model other b a
   else if common_exponent_leaf a b then lemma_common_exponent_leaf s bc model other a b
-  else lemma_common_exponent_leaf s bc model other b a
+  else if common_exponent_leaf b a then lemma_common_exponent_leaf s bc model other b a
+  else if common_base_leaf a b then lemma_common_base_leaf s bc model other a b
+  else lemma_common_base_leaf s bc model other b a

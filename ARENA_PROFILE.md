@@ -5,6 +5,56 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Native conditional Int common-base milestone: 2026-12-15
+
+Base: published `bbe2b9640`; immediately pulled `arena`, already current.
+Snapshot: `/home/nbjorner/z3-arith-a462/source-common-base-v2`. Receipt:
+`build\arena_common_base_publish\results.json`, completed
+`2026-12-15T21:32:13.774772+00:00`. Retained explicit F*2026.12.06 /
+checkout SMT5.5.0 (`5b7ff75a`) / GCC15; four bounded proof workers.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Initial scalar-only64-source normal gate | 10.32 | `arena_common_base_scalar_v1.log` |
+| Final unit parity / parity product / common-base scalars | 0.028 / 0.054 / 0.085 | Zero fuel/ifuel, resource10 |
+| Numeral comparison / unit guard / negative guard | 0.096 / 0.230 / 0.195 | Small typed readback contracts |
+| Combined guard / conditional readback | 0.208 / 0.449 | Explicit Boolean argument normalization |
+| Value proof / final AST wrapper | 0.521 / 0.085 | Zero fuel/ifuel, resource10 |
+| Complete normal dispatcher closure,66 sources | 12.35 | `arena_common_base_math_v2.log` |
+| Genuine complete production phase,406 sources | 187.612 | Fresh scoped receipt |
+| Four fixture roots /137 runtime controls | 28.423 | Every expected result matches |
+| Extraction / GCC15 compilation | 11.216 / 36.601 | Command timing sidecars |
+| Actual replay wrapper elapsed | 321.863 | `arena_common_base_pulse.timing.json` |
+| Seven scoped-publication tests | 3.540 | `arena_common_base_harness.log` |
+
+```mermaid
+flowchart LR
+    A["Signed scalar proof:28/54/85ms"] --> B["Reflect unit/negative guard:208ms"]
+    B --> C["Conditional:449ms;value:521ms;AST:85ms"]
+    C --> D["66-source normal gate:12.35s"]
+    D --> E["406-source production:187.612s"]
+    E --> F["Fixtures:28.423s;extract:11.216s;C:36.601s"]
+    F --> G["Row115 ACCEPT;137 controls;frame212"]
+```
+
+The first guard attempt required an explicit Boolean argument-shape fact;
+`arena_common_base_math_v1.log` is retained. It was repaired by normalizing the
+two-element argument list, not by raising unfolding or SMT limits. Every new
+proof layer is below0.6s. The theorem preserves the actual native zero branch,
+including unit parity, instead of assuming unconditional exponent addition.
+
+The321.863s wrapper contains the replay phases; do not sum nested durations.
+Python tests overlapped the pipeline. No continuous end-to-end clock was
+recorded. Checked dependencies were reused normally in the warm small proof
+rounds; the complete production phase is a fresh measured gate. The staged-byte
+check ran before replay, with no provenance/newline retry.
+
+No producer input/artifact or measured native executable changed: all142
+attestations are retained and no native rebuild, regeneration or producer
+gain is claimed. Frame212 preserves211 prior dictionaries and every unselected
+case, reporting714 mixed /151 arithmetic ACCEPTs. Next are the nine indexed
+integer rows271-279, with checked widths and faithful normalization semantics.
+
 ## Native Int common-exponent milestone: 2026-12-15
 
 Base: published `7a3e1d367`; immediately pulled `arena`, already current.

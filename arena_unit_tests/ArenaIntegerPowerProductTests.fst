@@ -9,6 +9,7 @@ module O = Z3.Ast.Operators
 module P = Z3.Arith.Integer.RewritePowerProduct
 module PS = Z3.Arith.Real.RewriteProductSign
 module C = Z3.Proof.Clause
+module T = Z3.Semantics.Core
 module I = FStar.UInt32
 module L = FStar.List.Tot
 
@@ -229,6 +230,67 @@ let common_exponent_bad_cases : list (expr & expr) = [
   (common_power_product x y real_three, common_power_merged x y real_three)
 ]
 
+let binary_add (a b:expr) =
+  App { decl_name = "+"; domain = [A.int_s; A.int_s]; range = A.int_s;
+        interp = Some Z3.Ast.Tags.op_plus; int_params = [] } [a; b]
+let less_than (a b:expr) =
+  App { decl_name = "<"; domain = [A.int_s; A.int_s]; range = bool_sort;
+        interp = Some Z3.Ast.Tags.op_arith_lt; int_params = [] } [a; b]
+let and_pair (a b:expr) = App (C.and_decl [a; b]) [a; b]
+let choose (c a b:expr) = App (T.ite_decl A.int_s) [c; a; b]
+let nonunit (base:expr) =
+  C.mk_not_expr (or_pair (C.mk_eq_expr base (num 1)) (C.mk_eq_expr base (num (-1))))
+let negative_exponents (a b:expr) = or_pair (less_than a (num 0)) (less_than b (num 0))
+let common_base_guard (base a b:expr) = and_pair (nonunit base) (negative_exponents a b)
+let common_base_product (base a b:expr) = binary_mul (pow base a) (pow base b)
+let common_base_target (base a b:expr) =
+  choose (common_base_guard base a b) (num 0) (pow base (binary_add a b))
+let common_base_cases : list (expr & expr) = [
+  (common_base_product (num 2) x y, common_base_target (num 2) x y);
+  (common_base_product x e y, common_base_target x e y);
+  (common_base_target (num 2) x y, common_base_product (num 2) x y);
+  (common_base_product (num 1) x y, common_base_target (num 1) x y);
+  (common_base_product (num (-1)) x y, common_base_target (num (-1)) x y);
+  (common_base_product (num 0) x y, common_base_target (num 0) x y);
+  (common_base_product (num 2) (num (-1)) (num 1), common_base_target (num 2) (num (-1)) (num 1));
+  (common_base_product (num 2) (num (-1)) (num 2), common_base_target (num 2) (num (-1)) (num 2));
+  (common_base_product (num (-1)) (num (-1)) (num 1),
+   common_base_target (num (-1)) (num (-1)) (num 1));
+  (common_base_product (num (-2)) (num 3) (num 4), common_base_target (num (-2)) (num 3) (num 4));
+  (common_base_product (num (-2)) (num (-1)) (num (-2)),
+   common_base_target (num (-2)) (num (-1)) (num (-2)));
+  (common_base_product function_base sum e, common_base_target function_base sum e)
+]
+let common_base_bad_cases : list (expr & expr) = [
+  (common_base_product x e y, pow x (binary_add e y));
+  (common_base_product x e y,
+   choose (negative_exponents e y) (num 0) (pow x (binary_add e y)));
+  (common_base_product x e y,
+   choose (and_pair (nonunit x) (and_pair (less_than e (num 0)) (less_than y (num 0))))
+     (num 0) (pow x (binary_add e y)));
+  (common_base_product x e y,
+   choose (and_pair (C.mk_not_expr (C.mk_eq_expr x (num 1))) (negative_exponents e y))
+     (num 0) (pow x (binary_add e y)));
+  (common_base_product x e y,
+   choose (and_pair
+     (C.mk_not_expr (or_pair (C.mk_eq_expr x (num 2)) (C.mk_eq_expr x (num (-1)))))
+     (negative_exponents e y)) (num 0) (pow x (binary_add e y)));
+  (common_base_product x e y,
+   choose (and_pair (nonunit x) (or_pair (less_than e (num 1)) (less_than y (num 0))))
+     (num 0) (pow x (binary_add e y)));
+  (common_base_product x e y,
+   choose (common_base_guard x e y) (num 0) (pow x (binary_add e e)));
+  (common_base_product x e y,
+   choose (common_base_guard x e y) (num 0) (pow y (binary_add e y)));
+  (common_base_product x e y,
+   choose (common_base_guard x e y) (num 1) (pow x (binary_add e y)));
+  (common_base_product x e y,
+   App { (T.ite_decl A.int_s) with int_params = [1] }
+     [common_base_guard x e y; num 0; pow x (binary_add e y)]);
+  (common_base_product real_x e y, common_base_target real_x e y);
+  (common_base_product x real_three y, common_base_target x real_three y)
+]
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
@@ -301,6 +363,16 @@ fn run (index:I.t)
     }
   } else if (I.v index >= 41200 && I.v index < 41212) {
     match L.nth common_exponent_bad_cases (I.v index - 41200) {
+      Some pair -> { let a, b = pair; if (P.check a b) { 1ul } else { 0ul } }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 41300 && I.v index < 41312) {
+    match L.nth common_base_cases (I.v index - 41300) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 41400 && I.v index < 41412) {
+    match L.nth common_base_bad_cases (I.v index - 41400) {
       Some pair -> { let a, b = pair; if (P.check a b) { 1ul } else { 0ul } }
       None -> { 4294967294ul }
     }
