@@ -30,20 +30,33 @@ let lemma_nonnegative_shape (x c:expr)
     assert (A.application f args bool_sort ">=" Z3.Ast.Tags.op_arith_ge)
   | _ -> ()
 
+#push-options "--fuel 0 --ifuel 0 --smtencoding.nl_arith_repr native"
+let lemma_product_nonnegative (x y:real)
+  : Lemma (0.0R <=. x *. y <==>
+           (x == 0.0R \/ y == 0.0R \/
+            ((0.0R <=. x) == (0.0R <=. y)))) =
+  if 0.0R <=. x then (if 0.0R <=. y then () else ())
+  else (if 0.0R <=. y then () else ())
+#pop-options
+
 let lemma_endpoints (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                     (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
                     (reals:RL.carrier base) (scope:list sort)
-                    (rho:V.environment base (S.signature s) scope) (c e x y:expr)
+                    (rho:V.environment base (S.signature s) scope) (negative:bool) (c e x y:expr)
   : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped scope e /\
-                    endpoints c e == Some (x, y) /\ A.numeral c == Some (0, 1) /\
+                    sign_endpoints negative c e == Some (x, y) /\ A.numeral c == Some (0, 1) /\
                     get_sort x == get_sort c /\ get_sort y == get_sort c)
           (ensures D.scoped scope x /\ D.scoped scope y /\ get_sort e == bool_sort /\
                    A.numeric_sort (get_sort x) /\
                    (T.truth_at s bc model other scope rho e <==>
                     (RL.numeric_at s bc model other reals scope rho x == 0.0R \/
                      RL.numeric_at s bc model other reals scope rho y == 0.0R \/
-                     ~((0.0R <=. RL.numeric_at s bc model other reals scope rho x) ==
-                       (0.0R <=. RL.numeric_at s bc model other reals scope rho y))))) =
+                     (if negative then
+                        ~((0.0R <=. RL.numeric_at s bc model other reals scope rho x) ==
+                          (0.0R <=. RL.numeric_at s bc model other reals scope rho y))
+                      else
+                        ((0.0R <=. RL.numeric_at s bc model other reals scope rho x) ==
+                         (0.0R <=. RL.numeric_at s bc model other reals scope rho y)))))) =
   match e with
   | App f [n; zeros] ->
     assert (D.scoped_args scope [n; zeros]);
@@ -54,9 +67,10 @@ let lemma_endpoints (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_car
     let gy = nonnegative y c in
     let eq = R.mk_eq_expr gx gy in
     assert (D.scoped scope n);
-    assert (n == R.mk_not_expr eq);
-    assert (D.scoped_args scope [eq]);
-    assert (D.scoped scope eq);
+    assert (n == (if negative then R.mk_not_expr eq else eq));
+    if negative then (
+      assert (D.scoped_args scope [eq]);
+      assert (D.scoped scope eq));
     assert (D.scoped_args scope [gx; gy]);
     assert (D.scoped_args scope [gy]);
     assert (D.scoped scope gx /\ D.scoped scope gy);
@@ -67,7 +81,7 @@ let lemma_endpoints (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_car
     LIN.lemma_polynomial_primitive s bc model other reals scope rho c;
     assert (PW.primitive c (RL.numeric_valuation s bc model other reals scope rho));
     T.lemma_boolean_equality_at s bc model other scope rho gx gy;
-    BS.lemma_not_at s bc model other scope rho eq;
+    if negative then BS.lemma_not_at s bc model other scope rho eq;
     BS.lemma_or_at s bc model other scope rho n zeros
   | _ -> ()
 
@@ -85,16 +99,17 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
       LIN.lemma_polynomial_primitive s bc model other reals scope rho term in
   FStar.Classical.forall_intro primitive;
   match A.comparison a with
-  | Some (A.Le, e, c) ->
-    LIN.lemma_comparison s bc model other reals scope rho a e c A.Le;
-    (match endpoints c b with
+  | Some (rel, e, c) ->
+    LIN.lemma_comparison s bc model other reals scope rho a e c rel;
+    (match sign_endpoints (rel = A.Le) c b with
      | Some (x, y) ->
-       lemma_endpoints s bc model other reals scope rho c b x y;
+       lemma_endpoints s bc model other reals scope rho (rel = A.Le) c b x y;
        RZ.lemma_binary scope v "*" Z3.Ast.Tags.op_arith_mul x y;
        PW.lemma_check scope v e (RZ.product x y);
        LIN.lemma_polynomial_primitive s bc model other reals scope rho c;
        assert (PW.primitive c v);
-       SG.lemma_product_sign (v x) (v y);
+       if rel = A.Le then SG.lemma_product_sign (v x) (v y)
+       else lemma_product_nonnegative (v x) (v y);
        T.lemma_boolean_equality_at s bc model other scope rho a b;
        T.lemma_equality_at s bc model other scope rho a b
      | _ -> ())

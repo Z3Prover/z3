@@ -5,6 +5,72 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Typed product-sign degree-reduction milestone: 2026-12-15
+
+Base: published `b2ae7c1f0`; the immediately required `arena` pull was already
+up to date. Final normal snapshot:
+`/home/nbjorner/z3-arith-a462/source-product-sign-v5`. Final replay:
+`build\arena_product_sign_publish_v3\results.json`, completed
+`2026-12-15T20:55:10.835239+00:00`. Toolchain: the retained F*2026.12.06,
+explicit checkout SMT5.5.0 (`5b7ff75a`), GCC15; four bounded proof workers.
+
+| Phase / attempt | Seconds | Outcome |
+|---|---:|---|
+| Initial combined typed product bridge | 2.612 declaration time | Resource10 failure; retained math-v1 log |
+| Split typed power facts / integer scaling | 0.238 / 0.039 | Separate resource10 lemmas |
+| First successful64-source normal gate | 9.09 | `arena_product_sign_math_v2.log` |
+| First real replay: production / fixtures / extraction / C | 185.644 / 26.496 / 11.190 / 36.018 | Row148 still PARTIAL1;81 controls passed |
+| First real wrapper elapsed | 296.903 | Retained `arena_product_sign_publish` |
+| Shared nonnegative branch,85-source normal gate | 8.78 | v4; v3 retained a Real equality-type error |
+| Pre-LF complete replay: production / fixtures / extraction / C | 181.102 / 27.480 / 10.868 / 36.298 | Actual row148 ACCEPT;91 controls |
+| Pre-LF wrapper elapsed | 293.000 | Retained `arena_product_sign_publish_v2` |
+| Canonical-LF85-source normal gate | 9.01 | Final `arena_product_sign_math_v5.log` |
+| Final shared scalar / typed endpoints / wrapper declarations | 0.024 / 1.184 / 0.492 | Resource10; scalar fuel0/ifuel0 |
+| Final complete production phase,406 sources | 178.821 | Final genuine canonical-byte replay |
+| Final four fixture roots /91 runtime controls | 27.213 | All expected results match |
+| Final extraction / GCC15 compilation | 10.861 / 36.301 | Command timing sidecars |
+| Final wrapper elapsed | 287.535 | `arena_product_sign_pulse_v3.timing.json` |
+| Scoped-publication Python tests, seven | 2.635 | `arena_product_sign_harness_v2.log` |
+
+```mermaid
+flowchart LR
+    A["Combined bridge fails"] --> B["Split power/scaling;64-source pass"]
+    B --> C["Real native DAG:PARTIAL1"]
+    C --> D["Add shared >=0 product-sign proof;85-source pass"]
+    D --> E["Pre-LF native ACCEPT;91 controls"]
+    E --> F["Normalize only2 edited proofs;stage-byte check"]
+    F --> G["Canonical406-source replay:287.535s total"]
+    G --> H["Row148 ACCEPT;frame210"]
+```
+
+Each wrapper contains its listed nested phases; do not sum them again.
+The three real wrapper attempts do not overlap. The Python selection ran
+alongside the proof pipeline; no continuous end-to-end clock was recorded.
+Warm caches validate their dependencies normally; the final changed-byte
+production phase is measured work, not the pre-LF receipt's time reused.
+
+The initial full replay isolated a genuinely separate pending leaf: the
+shared checker previously handled product<=0, not product>=0. Extending that
+existing checker avoids hiding a general product-sign law in the power
+matcher. Its scalar proof takes24ms; the existing nonpositive regression
+root remains in the85-source cone. The odd-product proof separately preserves
+zero and sign information instead of cancelling an arbitrary multiplier.
+No proof limits, contracts, dependency closures or malformed-proof checks
+were weakened.
+
+Publication checks exposed two edited CRLF legacy proofs. Only those two were
+formatted to canonical LF, then the full affected cone was rerun on exact
+staged bytes. Both earlier receipts remain byte-identical in their separate
+outputs. Staging and checking source bytes before the final replay prevents
+another late provenance retry. All142 attested producer sources/artifacts
+and the measured native executable are unchanged: no native rebuild,
+producer regeneration or new producer tick is claimed.
+
+The final scoped update adds only148, retains209 historical dictionaries and
+every unselected case, and reports712 mixed ACCEPTs /149 arithmetic ACCEPTs.
+The next cohort is truncation-aware symbolic Int power collection114-115,
+using the actual native conditional rather than generic Real-power laws.
+
 ## Bounded direct odd-power sign milestone: 2026-12-15
 
 Base: verified merge `d0556b41f`. Normal-proof snapshot:

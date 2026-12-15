@@ -7,6 +7,7 @@ open Z3.Proof.Semantics
 module A = Z3.Arith.Linear.Syntax
 module O = Z3.Ast.Operators
 module P = Z3.Arith.Integer.RewritePowerProduct
+module PS = Z3.Arith.Real.RewriteProductSign
 module C = Z3.Proof.Clause
 module I = FStar.UInt32
 module L = FStar.List.Tot
@@ -127,6 +128,66 @@ let sign_bad_cases : list (expr & expr) = [
          interp = Some Z3.Ast.Tags.op_arith_ge; int_params = [] } [real_x; real_zero])
 ]
 
+let binary_mul (a b:expr) =
+  App { (mul_decl [a; b]) with interp = Some Z3.Ast.Tags.op_mul } [a; b]
+let product_sign_cases : list (expr & expr) = [
+  (nonnegative (binary_mul y (pow x (num 3))), nonnegative (binary_mul y x));
+  (nonnegative (binary_mul y (pow x (num 11))), nonnegative (binary_mul y x));
+  (nonnegative (binary_mul y x), nonnegative (binary_mul y (pow x (num 3))));
+  (nonnegative (binary_mul y (pow x (num 63))), nonnegative (binary_mul y x));
+  (nonnegative (binary_mul (num 0) (pow x (num 3))), nonnegative (binary_mul (num 0) x));
+  (nonnegative (binary_mul (num (-1)) (pow x (num 3))), nonnegative (binary_mul (num (-1)) x));
+  (nonnegative (binary_mul y (pow sum (num 3))), nonnegative (binary_mul y sum));
+  (nonnegative (binary_mul y (pow function_base (num 3))), nonnegative (binary_mul y function_base));
+  (nonnegative (binary_mul (num (-1)) (pow (num (-2)) (num 3))),
+   nonnegative (binary_mul (num (-1)) (num (-2))));
+  (nonnegative (binary_mul y (pow (num 0) (num 3))), nonnegative (binary_mul y (num 0)))
+]
+let product_sign_bad_cases : list (expr & expr) = [
+  (nonnegative (binary_mul y (pow x (num 4))), nonnegative (binary_mul y x));
+  (nonnegative (binary_mul y (pow x (num 65))), nonnegative (binary_mul y x));
+  (nonnegative (binary_mul y (pow x (num (-3)))), nonnegative (binary_mul y x));
+  (nonnegative (binary_mul y (pow x y)), nonnegative (binary_mul y x));
+  (nonnegative (binary_mul y (pow x (num 3))), nonnegative (binary_mul y y));
+  (nonnegative (binary_mul y (pow x (num 3))), nonnegative (binary_mul x x));
+  (nonnegative (binary_mul y (pow x (num 3))), nonnegative x);
+  (nonnegative (App { (mul_decl [y; pow x (num 3)]) with interp = None } [y; pow x (num 3)]),
+   nonnegative (binary_mul y x));
+  (nonnegative (App { (mul_decl [y; pow x (num 3)]) with int_params = [1] } [y; pow x (num 3)]),
+   nonnegative (binary_mul y x));
+  (nonnegative (App (mul_decl [y; x; x]) [y; pow x (num 3)]),
+   nonnegative (binary_mul y x));
+  (App { decl_name = ">="; domain = [A.int_s; A.int_s]; range = bool_sort;
+         interp = Some Z3.Ast.Tags.op_arith_ge; int_params = [] }
+     [binary_mul y (pow x (num 3)); num 1], nonnegative (binary_mul y x));
+  (nonnegative (binary_mul y (pow real_x (num 3))), nonnegative (binary_mul y real_x))
+]
+
+let or_pair (a b:expr) = App (C.or_decl [a; b]) [a; b]
+let product_ge_result (a b zero:expr) =
+  or_pair (PS.same_signs a b zero)
+    (or_pair (C.mk_eq_expr a zero) (C.mk_eq_expr b zero))
+let real_y = atom A.real_s "power-product.real-y"
+let product_ge_cases : list (expr & expr) = [
+  (nonnegative (binary_mul y x), product_ge_result y x (num 0));
+  (nonnegative (binary_mul x y), product_ge_result x y (num 0));
+  (nonnegative (binary_mul (num 0) x), product_ge_result (num 0) x (num 0));
+  (PS.nonnegative
+     (App { (mul_decl [real_x; real_y]) with range = A.real_s } [real_x; real_y]) real_zero,
+   product_ge_result real_x real_y real_zero)
+]
+let product_ge_bad_cases : list (expr & expr) = [
+  (nonnegative (binary_mul y x), PS.same_signs y x (num 0));
+  (nonnegative (binary_mul y x),
+   or_pair (PS.different_signs y x (num 0)) (or_pair (equal_zero y) (equal_zero x)));
+  (PS.nonnegative (binary_mul y x) (num 1), product_ge_result y x (num 0));
+  (nonnegative (binary_mul y x), product_ge_result y x (num 1));
+  (nonnegative (binary_mul y x), product_ge_result y y (num 0));
+  (App { decl_name = ">="; domain = [A.int_s; A.int_s]; range = bool_sort;
+         interp = Some Z3.Ast.Tags.op_arith_ge; int_params = [1] }
+     [binary_mul y x; num 0], product_ge_result y x (num 0))
+]
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
@@ -170,6 +231,26 @@ fn run (index:I.t)
   } else if (I.v index >= 40600 && I.v index < 40608) {
     match L.nth sign_bad_cases (I.v index - 40600) {
       Some pair -> { let a, b = pair; if (P.check a b) { 1ul } else { 0ul } }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 40700 && I.v index < 40710) {
+    match L.nth product_sign_cases (I.v index - 40700) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 40800 && I.v index < 40812) {
+    match L.nth product_sign_bad_cases (I.v index - 40800) {
+      Some pair -> { let a, b = pair; if (P.check a b) { 1ul } else { 0ul } }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 40900 && I.v index < 40904) {
+    match L.nth product_ge_cases (I.v index - 40900) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 41000 && I.v index < 41006) {
+    match L.nth product_ge_bad_cases (I.v index - 41000) {
+      Some pair -> { let a, b = pair; if (PS.check a b) { 1ul } else { 0ul } }
       None -> { 4294967294ul }
     }
   } else {

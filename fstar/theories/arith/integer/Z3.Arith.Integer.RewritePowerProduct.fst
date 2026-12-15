@@ -210,6 +210,62 @@ let lemma_odd_sign_leaf (#base:sort -> Type0) (s:S.checked_schema)
     | None -> ()
   | _ -> ()
 
+let lemma_odd_power_sign (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (p:func_decl)
+    (x y:expr) (n:pos)
+  : Lemma (requires D.scoped [] (App p [x; y]) /\ I.classify p == I.Power /\
+                    exponent y == Some n /\ n % 2 == 1)
+          (ensures
+            (let number = AR.integer s bc model other []
+               (T.empty_environment (S.signature s)) in
+             ((number (App p [x; y]) >= 0) <==> (number x >= 0)) /\
+             ((number (App p [x; y]) == 0) <==> (number x == 0)))) =
+  let rho = T.empty_environment (S.signature s) in
+  let number = AR.integer s bc model other [] rho in
+  lemma_power s bc model other p x y;
+  assert (D.scoped_args [] [x; y]);
+  assert (D.scoped [] x /\ D.scoped_args [] [y]);
+  assert (D.scoped [] y);
+  assert (AR.int_numeral n y);
+  AR.lemma_int_numeral s bc model other [] rho n y;
+  IP.nonnegative (number x) n;
+  lemma_odd_nonnegative (number x) n;
+  lemma_power_zero (number x) n
+
+let lemma_scale_same_sign (k a b:int)
+  : Lemma (requires ((a >= 0) <==> (b >= 0)) /\ ((a == 0) <==> (b == 0)))
+          (ensures ((k * a >= 0) <==> (k * b >= 0))) =
+  if k = 0 then ()
+  else if k > 0 then (if a >= 0 then () else ())
+  else if a = 0 then ()
+  else if a > 0 then ()
+  else ()
+
+let lemma_odd_product_leaf (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ odd_product_leaf a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  reveal_opaque (`%odd_product_leaf) (odd_product_leaf a b);
+  let rho = T.empty_environment (S.signature s) in
+  let number = AR.integer s bc model other [] rho in
+  match nonnegative_side a, nonnegative_side b with
+  | Some (App f [k; App p [x; y]]), Some (App g [l; z]) ->
+    lemma_nonnegative_side s bc model other a (App f [k; App p [x; y]]);
+    lemma_nonnegative_side s bc model other b (App g [l; z]);
+    AR.lemma_int_binary s bc model other [] rho f k (App p [x; y]) A.Mul;
+    AR.lemma_int_binary s bc model other [] rho g l z A.Mul;
+    match exponent y with
+    | Some n ->
+      lemma_odd_power_sign s bc model other p x y n;
+      lemma_scale_same_sign (number k) (number (App p [x; y])) (number x);
+      assert (T.truth s bc model other a <==> T.truth s bc model other b);
+      T.lemma_boolean s bc (T.evaluate s bc model other a);
+      T.lemma_boolean s bc (T.evaluate s bc model other b)
+    | None -> ()
+  | _ -> ()
+
 let lemma_check (#base:sort -> Type0) (s:S.checked_schema)
     (bc:S.boolean_carrier base) (model:T.scalar_model base)
     (other:V.interpretation base (S.signature s)) (a b:expr)
@@ -220,4 +276,6 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema)
   else if zero_leaf a b then lemma_zero_leaf s bc model other a b
   else if zero_leaf b a then lemma_zero_leaf s bc model other b a
   else if odd_sign_leaf a b then lemma_odd_sign_leaf s bc model other a b
-  else lemma_odd_sign_leaf s bc model other b a
+  else if odd_sign_leaf b a then lemma_odd_sign_leaf s bc model other b a
+  else if odd_product_leaf a b then lemma_odd_product_leaf s bc model other a b
+  else lemma_odd_product_leaf s bc model other b a

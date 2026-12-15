@@ -1,3 +1,35 @@
+## Typed product-sign degree-reduction milestone: 2026-12-15
+
+Row **148 now ACCEPTs its complete native DAG**, not just the intermediate
+power leaf. The Int checker proves
+`y * x^n >= 0 <=> y * x >= 0` for canonical binary products and odd numeral
+degrees **3-63**, in either rewrite direction, with the existing **256-node
+endpoint budgets**. A separate scaling lemma uses both equal nonnegative
+signs and equal zero tests: no potentially zero factor is cancelled.
+
+The real native DAG exposed one more pending step,
+`y*x >= 0 -> (same-signs(y,x) or y=0 or x=0)`. The existing shared typed
+Int/Real product-sign checker now handles this **nonnegative** branch as
+well as its retained nonpositive branch. Its small scalar proof uses explicit
+order cases; no analytic, power or rewrite conclusion is assumed.
+
+The canonical-LF **85-source normal-limit closure**, including the existing
+shared product-sign regression root, passes in **9.01s**. Genuine replay has
+**91 private controls**: forty full-DAG acceptances, forty-eight classifier
+refusals and three malformed/shared-graph controls. New cases cover native
+binary Int multiplication, Real products, zero/negative factors, degree63,
+changed factors, even/out-of-bound exponents, wrong signs/thresholds and
+malformed declarations. Receipt: `build\arena_product_sign_publish_v3`.
+Earlier partial and pre-LF replay receipts are retained separately; their
+source hashes are not rewritten.
+
+Frame **210** preserves all **209 prior history dictionaries** and every
+unselected case, adding only row148. The mixed snapshot is
+**712 ACCEPT / 429 PARTIAL / 4 unavailable**, including
+**149 arithmetic ACCEPT / 72 PARTIAL / 1 unavailable**. Producer ticks are
+unchanged. Even-power degree reduction and other unsupported signatures
+remain separate gaps; this is not a new complete campaign.
+
 ## Bounded direct odd-power sign milestone: 2026-12-15
 
 Row **147 now ACCEPTs** its actual direct native leaf
@@ -88,17 +120,16 @@ and truncation-aware symbolic collection, not additional expansion work.
 
 ## Arithmetic proof-checking execution plan: 2026-12-15
 
-The measured arithmetic snapshot has **148 ACCEPT, 73 PARTIAL and one
+The measured arithmetic snapshot has **149 ACCEPT, 72 PARTIAL and one
 native-unavailable row**. The following disjoint cohorts account for all
-**74 remaining rows**. Rows146-147 have measured ACCEPTs above, not future
-row gains. Unsupported variants of accepted rows, including row147's even
+**73 remaining rows**. Rows146-148 have measured ACCEPTs above, not future
+row gains. Unsupported variants of accepted rows, including the even-power
 branch, remain separate coverage work rather than silently broadened claims.
 Reconcile incoming `arena` evidence before starting each subsequent cohort.
 
 | Milestone | Remaining rows | Implementation and acceptance gate |
 |---|---|---|
-| Integer power signs | 148 | Reuse typed power readback and parity kernels for sign-preserving substitution inside the actual native product; retain zero cases and negative-factor controls. Direct bounded odd-power row147 is complete; its even branch remains a separate signature gap. |
-| Symbolic Int power collection | 114-115 | Connect the existing scalar common-exponent/common-base theorems to typed ASTs; preserve nonunit negative-exponent truncation and the native conditional branches. |
+| Symbolic Int power collection | 114-115 | Prove native truncation-aware corollaries of scalar power-product/addition laws and connect them to typed ASTs; preserve nonunit negative-exponent truncation and the actual conditional branches. |
 | Indexed integer operations | 271-279 | Reflect checked widths/declarations, interpret normalized operands modulo `2^width`, and reuse proved BV/integer conversion laws. Cover zero width, overshifts and normalized shift amounts. |
 | Native n-ary division transport | 196 | Integrate the incoming left-fold mathematical checker with a genuinely supported native/public transport. Preserve left association and zero-divisor semantics; keep unavailable status until a real fixture can be extracted and replayed. |
 | Rational/symbolic Real powers | 112-113, 135, 225-237 | Supply faithful typed Real-power/root meanings before dispatch. Row135 is the Real fixture `2.0^r >= 0.0`, not an Int-power fact. Start with units and bounded integral powers, then reciprocal/domain cases, collection, expansion and rational roots; do not identify Real power with Int truncation. |
@@ -2305,6 +2336,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arithmetic-int-odd-power-sign`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T20:23:33.009541+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arithmetic-int-odd-product-sign`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T20:55:10.835239+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -2606,7 +2639,7 @@ For sign rows, “recognized nonnegative” means the implementation’s paired-
 | Product-zero equality becomes zero-factor alternatives | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.139 | N/A | — | N/A | — | SUCCESS | 6576.672 |
 | In zero equalities, positive integral powers with exponent greater than one reduce to their bases | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.099 | N/A | — | N/A | — | N/A | — |
 | Bare power against zero in an inequality: positive integral exponent greater than two reduces to base when odd, square when even | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.054 | N/A | — | N/A | — | N/A | — |
-| Apply that inequality degree reduction to powered factors inside a product | ✓ | — | — | — | PARTIAL 2; 2.071 | N/A | — | N/A | — | N/A | — |
+| Apply that inequality degree reduction to powered factors inside a product | ✓ | — | — | ✓ | ACCEPT 0; 0.622 | N/A | — | N/A | — | N/A | — |
 | Factor a common nonlinear factor out of a zero equality into zero alternatives | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.252 | N/A | — | N/A | — | SUCCESS | 6916.697 |
 | Factor nonlinear zero inequalities using factor signs and zero alternatives | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.358 | N/A | — | N/A | — | SUCCESS | 7475.997 |
 | Eliminate eligible Real-to-Int predicate coercions under `elim_to_real`; arena recursively recognizes integral factors | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.197 | N/A | — | N/A | — | SUCCESS | 5349.032 |
@@ -5805,7 +5838,7 @@ publish a measured coverage gain.
 | C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Full-corpus ACCEPT. Original merged focused receipt: 215 production dependencies, 18 fixture modules and 329 runtime controls pass at `ba5c85850`. |
 | C2: Casts, floor, integrality and Int absolute values | Rows 151, 156-157, 201-215: transport casts, `is_int` and `abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Complete for all 18 native schemas: ACCEPT. Exact native identity/abs transport and arbitrary-value root/standard-model witnesses verify. Row 158 is already ACCEPT polynomial-predicate orientation; 159-161 are separately checked modular coefficient inversion under C5, not integrality. |
 | C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Euclidean modulo range, typed bounds, zero-product/sum-of-squares, factored zero/sign equations, consecutive-integer products and sequence-length inequalities are integrated and measured: rows 133/134/136-145/149-150 ACCEPT. Row 137 uses proved primitive list-length semantics, not an assumed rewrite law. Powers remain in C4. |
-| C4: Powers and roots | Rows112-115,135,146-148,216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Rows146-147 and216-224 ACCEPT: zero equality, bounded direct odd signs, units/numerals, conditional choices and flat expansion. Row216 additionally has a generated Int-unit producer. Nested221 closes through conditional leaves, not a general nested shortcut. Product signs148, the even147 signature, collection, bounds and Real powers/roots remain. Rows112/113/135 use Real operands, not the Int checker. |
+| C4: Powers and roots | Rows112-115,135,146-148,216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Rows146-148 and216-224 ACCEPT: zero equality, bounded direct/product odd signs, units/numerals, conditional choices and flat expansion. Row216 additionally has a generated Int-unit producer. Nested221 closes through conditional leaves, not a general nested shortcut. Even-power signatures147/148, collection, bounds and Real powers/roots remain. Rows112/113/135 use Real operands, not the Int checker. |
 | C5: Advanced modular arithmetic and division | Modular coefficient inversion 159-161 is checked; remaining rows 196-199 need native construction and algebraic Real division. Retain zero-divisor underspecification. | Rows 159-161 now ACCEPT using independently checked inverse and polynomial-multiple identities, signed nonzero moduli and in-range targets. Signed-remainder lowering/coherence 190/192/193, indexed divisibility 194 and raw unary Int division 195 remain ACCEPT, alongside the preceding guarded, quotient and modular rows. Row 196 still needs an available native construction fixture; algebraic division 197-199 remains. |
 | C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
 | C7: Transcendentals | Rows 240-270: typed trig/hyperbolic/exponential/logarithm meanings and proved domain-sensitive identities. | Pending. |
@@ -7190,8 +7223,9 @@ Both endpoints retain a **256-node** budget.
 | Bounded flat Int expansion | 222-224 | Typed repeated-argument product readback, degree 2-64 and endpoint budgets; both orientations | ACCEPT 0 in the scoped native replay; no new producer tick |
 | Repeated-product zero equality | 146 | Canonical typed Int zero comparisons, 2-64 identical flat factors, both equality/rewrite orientations; zero-base/nonzero kernels | ACCEPT 0 for the actual expansion/transitivity DAG; no new producer tick |
 | Direct odd Int-power sign | 147 | Canonical Int power/nonnegative-zero comparisons, odd degree3-63, both rewrite orientations; primitive parity/positivity kernels | ACCEPT 0 for the actual direct native leaf; even-to-square signature remains open |
+| Odd Int-power sign inside a product | 148 | Canonical binary Int multiplication, odd degree3-63, both rewrite orientations, zero-preserving scaling; shared Int/Real nonnegative product-sign decomposition | ACCEPT 0 for the complete actual native DAG; no new producer tick |
 | Int symbolic power collection | 114-115 | No integrated symbolic product/exponent bridge | PARTIAL; prove truncation-aware collection separately |
-| Product power signs/bounds and Real powers/roots | 112-113,135,148,225-239 | No new coverage from this checkpoint | PARTIAL; establish typed meanings and domain/parity/root evidence before dispatch |
+| Power bounds and Real powers/roots | 112-113,135,225-239 | No new coverage from this checkpoint | PARTIAL; establish typed meanings and domain/parity/root evidence before dispatch |
 
 The conditional-choice checkpoint below connects the negative-power, zero-base
 and modulo-two choices using small equality/ITE lemmas and the existing

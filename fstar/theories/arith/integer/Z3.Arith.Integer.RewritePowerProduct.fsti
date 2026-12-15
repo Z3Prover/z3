@@ -70,10 +70,24 @@ let odd_sign_leaf (a b:expr) : bool =
     (match exponent y with Some n -> n % 2 = 1 | None -> false)
   | _ -> false
 
+[@@"opaque_to_smt"]
+let odd_product_leaf (a b:expr) : bool =
+  match nonnegative_side a, nonnegative_side b with
+  | Some (App f [k; App p [x; y]]), Some (App g [l; z]) ->
+    I.classify f = I.Calculate A.Mul &&
+    I.classify g = I.Calculate A.Mul &&
+    sorts_match [k; App p [x; y]] f.domain &&
+    sorts_match [l; z] g.domain &&
+    k = l && x = z && get_sort x = A.int_s &&
+    I.classify p = I.Power &&
+    (match exponent y with Some n -> n % 2 = 1 | None -> false)
+  | _ -> false
+
 let check (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
   (leaf a b || leaf b a || zero_leaf a b || zero_leaf b a ||
-   odd_sign_leaf a b || odd_sign_leaf b a)
+   odd_sign_leaf a b || odd_sign_leaf b a ||
+   odd_product_leaf a b || odd_product_leaf b a)
 
 val lemma_check (#base:sort -> Type0) (s:S.checked_schema)
     (bc:S.boolean_carrier base) (model:T.scalar_model base)

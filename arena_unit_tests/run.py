@@ -1187,6 +1187,10 @@ ARITHMETIC_POWER_CONTROLS = {
     **{40400 + i: (f"power_product_zero_classifier_reject_{i}", 0) for i in range(8)},
     **{40500 + i: (f"power_odd_sign_accept_{i}", 0) for i in range(6)},
     **{40600 + i: (f"power_odd_sign_classifier_reject_{i}", 0) for i in range(8)},
+    **{40700 + i: (f"power_odd_product_sign_accept_{i}", 0) for i in range(10)},
+    **{40800 + i: (f"power_odd_product_sign_classifier_reject_{i}", 0) for i in range(12)},
+    **{40900 + i: (f"product_nonnegative_accept_{i}", 0) for i in range(4)},
+    **{41000 + i: (f"product_nonnegative_classifier_reject_{i}", 0) for i in range(6)},
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
