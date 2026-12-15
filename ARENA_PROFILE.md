@@ -66,6 +66,15 @@ Retain every failed proof/zero-test-selector receipt. Only the corrected
 explicit Python class selection counts as nineteen passing tests. No native
 rewrite/export change, producer regeneration, unrelated suite or API smoke.
 
+Published source **7f58b0b32**. Bench **49673693848**, CoZ3 **d8ef508d0caf**
+and Pages **49673754833** pass independent exact source/committed/live
+GIF/SVG/HTML verification at **23:29:20Z**. The actual post-push arena pull
+is already up to date at **017708dfa**, **0.572s**. The strict audit passes
+**596 attested identities / 605 staged-worktree byte checks**. Normalize only
+owned report/rendered text to LF; the HTML asset is `replay.html`, not
+`index.html`. Retain this documentation-only handoff locally until the next
+genuine producer milestone; do not repeat unchanged validation or push it alone.
+
 ## Arena1 binary Array map-read producers: 2026-12-15
 
 Baseline **e4f4a565b**, evidence `build/arena-producer-array-binary-map`.

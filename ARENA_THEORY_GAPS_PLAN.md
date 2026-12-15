@@ -47,6 +47,16 @@ producer improvements, not checker plumbing or another history-only tick.
 Keep the eight-worker ceiling and native arithmetic/BV/sequence/regex
 rewrite-engine exclusions; reuse the authenticated 418-source production cache.
 
+Published **7f58b0b32** to `origin/arena1`. Bench **49673693848**, CoZ3
+**d8ef508d0caf** and Pages **49673754833** pass independent exact
+source/committed/live GIF, SVG and HTML verification at **23:29:20Z**.
+The actual post-push `git pull --no-commit --no-ff origin arena` is already
+up to date at **017708dfa**, **0.572s**. The strict audit binds **596 source
+identities / 605 staged-worktree byte checks**. Retain the publication/pull
+receipts and this documentation-only handoff locally until the next genuine
+producer milestone. The existing two-minute idle schedule advances to
+**rewrite**; do not repeat unchanged proofs, native tests, rendering or publication.
+
 ### Binary Array map-read producers
 
 Baseline **e4f4a565b**, evidence `build/arena-producer-array-binary-map`.
