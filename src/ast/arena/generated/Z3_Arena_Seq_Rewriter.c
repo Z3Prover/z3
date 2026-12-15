@@ -82,6 +82,9 @@ static bool Z3_Arena_Seq_ClippedLength_checked(Z3_Arena_Protocol_request p, Z3_A
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_ClippedLength_reduce(Z3_Arena_Protocol_request p);
 static bool Z3_Arena_Seq_MapLength_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r);
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_MapLength_reduce(Z3_Arena_Protocol_request p);
+static bool Z3_Arena_Seq_Reverse_same_sort(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node s);
+static bool Z3_Arena_Seq_Reverse_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r);
+static Z3_Arena_Protocol_plan Z3_Arena_Seq_Reverse_reduce(Z3_Arena_Protocol_request p);
 
 static Z3_Arena_Protocol_plan Z3_Arena_Protocol_failed(void) {
   return (Z3_Arena_Protocol_plan){ .rule = 0, .kind = 0, .result = 0, .operand = 0, .number = 0, .opcode = 0, .second = 0, .third = 0, .width = 0, .high = 0, .low = 0 };
@@ -996,6 +999,42 @@ static Z3_Arena_Protocol_plan Z3_Arena_Seq_MapLength_reduce(Z3_Arena_Protocol_re
   }
 }
 
+static bool Z3_Arena_Seq_Reverse_same_sort(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node s) {
+  return ((Z3_Arena_Protocol_valid_id(n) && (n.sort_tag == 6)) && (n.width == s.width));
+}
+
+static bool Z3_Arena_Seq_Reverse_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r) {
+  bool _csc2 = (((((((r.rule == 400) && (r.kind == 1)) && Z3_Arena_Protocol_valid_id(p.source)) && (p.source.sort_tag == 6)) && Z3_Arena_Protocol_unary(p.source, 119)) && Z3_Arena_Seq_Reverse_same_sort(p.left, p.source)) && (p.source.arg0 == p.left.id));
+  if (_csc2) {
+    bool _ct1;
+    if (Z3_Arena_Protocol_unary(p.left, 119)) {
+      _ct1 = ((Z3_Arena_Seq_Reverse_same_sort(p.factor, p.source) && (p.left.arg0 == p.factor.id)) && (r.result == p.factor.id));
+    }
+    else {
+      _ct1 = ((((p.left.arity == 0) && (p.left.parameters == 0)) && ((p.left.op == 92) || (p.left.op == 93))) && (r.result == p.left.id));
+    }
+    _csc2 = _ct1;
+  }
+  return _csc2;
+}
+
+static Z3_Arena_Protocol_plan Z3_Arena_Seq_Reverse_reduce(Z3_Arena_Protocol_request p) {
+  uint32_t _ct1;
+  if (Z3_Arena_Protocol_unary(p.left, 119)) {
+    _ct1 = p.factor.id;
+  }
+  else {
+    _ct1 = p.left.id;
+  }
+  Z3_Arena_Protocol_plan r = Z3_Arena_Protocol_existing(400, _ct1);
+  if (Z3_Arena_Seq_Reverse_checked(p, r)) {
+    return r;
+  }
+  else {
+    return Z3_Arena_Protocol_failed();
+  }
+}
+
 Z3_Arena_Protocol_plan Z3_Arena_Seq_Rewriter_reduce(Z3_Arena_Protocol_request p) {
   Z3_Arena_Protocol_plan r = Z3_Arena_Seq_Rewriter_candidate(p);
   if (Z3_Arena_Seq_Rewriter_checked(p, r)) {
@@ -1047,7 +1086,13 @@ Z3_Arena_Protocol_plan Z3_Arena_Seq_Rewriter_reduce(Z3_Arena_Protocol_request p)
                       return r9;
                     }
                     else {
-                      return Z3_Arena_Seq_MapLength_reduce(p);
+                      Z3_Arena_Protocol_plan r10 = Z3_Arena_Seq_MapLength_reduce(p);
+                      if (r10.kind != 0) {
+                        return r10;
+                      }
+                      else {
+                        return Z3_Arena_Seq_Reverse_reduce(p);
+                      }
                     }
                   }
                 }

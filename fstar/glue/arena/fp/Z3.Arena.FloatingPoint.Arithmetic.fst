@@ -95,6 +95,15 @@ let lemma_source (m:interpretation) (p:request)
 let lemma_mode (m:interpretation) (n:node)
   : Lemma (requires faithful m n /\ mode_literal n)
           (ensures m.mode n.id == U.v n.mode) = ()
+let lemma_operation (m:interpretation) (n:node)
+  : Lemma (requires faithful m n /\ 922 <= U.v n.op /\ U.v n.op <= 929)
+          (ensures m.number n.id == operation m n) = ()
+let lemma_negated (m:interpretation) (n:node)
+  : Lemma (requires faithful m n /\ n.op=905ul)
+          (ensures m.number n.id == V.neg (m.number n.arg0)) = ()
+let lemma_binary_subtraction (m:interpretation) (sort:U.t) (rm:int) (x y:V.value)
+  : Lemma (binary_value m 923ul sort rm x y ==
+           binary_value m 922ul sort rm x (V.neg y)) = ()
 #pop-options
 
 #push-options "--using_facts_from '* -Z3.Arena.FloatingPoint.Arithmetic.classify -Z3.Arena.FloatingPoint.Arithmetic.faithful -Z3.Arena.FloatingPoint.Arithmetic.faithful_packet -Z3.Arena.FloatingPoint.Arithmetic.add_value -Z3.Arena.FloatingPoint.Arithmetic.mul_value -Z3.Arena.FloatingPoint.Arithmetic.div_value -Z3.Arena.FloatingPoint.Arithmetic.rem_value -Z3.Arena.FloatingPoint.Arithmetic.unary_value -Z3.Arena.FloatingPoint.Arithmetic.fma_value'"
@@ -122,10 +131,16 @@ let lemma_constants (m:interpretation) (p:request)
       else lemma_binary_code m p.source.op p.source.sort p.rm.mode (special p.a) (special p.b)))
 #pop-options
 
-#push-options "--using_facts_from '* -Z3.Arena.FloatingPoint.Arithmetic.classify -Z3.Arena.FloatingPoint.Arithmetic.constants -Z3.Arena.FloatingPoint.Arithmetic.result_code -Z3.Arena.FloatingPoint.Arithmetic.add_value -Z3.Arena.FloatingPoint.Arithmetic.mul_value -Z3.Arena.FloatingPoint.Arithmetic.div_value -Z3.Arena.FloatingPoint.Arithmetic.rem_value'"
+#push-options "--using_facts_from '* -Z3.Arena.FloatingPoint.Arithmetic.classify -Z3.Arena.FloatingPoint.Arithmetic.constants -Z3.Arena.FloatingPoint.Arithmetic.result_code -Z3.Arena.FloatingPoint.Arithmetic.add_value -Z3.Arena.FloatingPoint.Arithmetic.mul_value -Z3.Arena.FloatingPoint.Arithmetic.div_value -Z3.Arena.FloatingPoint.Arithmetic.rem_value -Z3.Arena.FloatingPoint.Arithmetic.faithful -Z3.Arena.FloatingPoint.Arithmetic.faithful_packet'"
 let lemma_subtraction (m:interpretation) (p:request)
   : Lemma (requires shape p /\ subtraction p /\ faithful_packet m p)
-          (ensures m.number p.source.id == m.number p.target.id) = ()
+          (ensures m.number p.source.id == m.number p.target.id) =
+  lemma_packet m p;
+  lemma_source m p;
+  lemma_operation m p.target;
+  lemma_negated m p.negative;
+  lemma_binary_subtraction m p.source.sort (m.mode p.rm.id)
+    (m.number p.a.id) (m.number p.b.id)
 let lemma_nan_fma (m:interpretation) (p:request)
   : Lemma (requires shape p /\ nan_fma p /\ faithful_packet m p)
           (ensures m.number p.source.id == m.number p.target.id) =

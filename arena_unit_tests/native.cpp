@@ -746,6 +746,9 @@ struct exporter {
             case OP_SEQ_MAP: return 434;
             case OP_SEQ_MAPI: return 435;
             case OP_SEQ_FOLDL: return 436;
+            case OP_RE_REVERSE: return 437;
+            case OP_RE_RANGE: return 438;
+            case OP_RE_FULL_CHAR_SET: return 439;
             case OP_SEQ_TO_RE: return 401;
             case OP_RE_EMPTY_SET: return 402;
             case OP_RE_FULL_SEQ_SET: return 403;
