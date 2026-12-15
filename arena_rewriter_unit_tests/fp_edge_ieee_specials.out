@@ -1,0 +1,20 @@
+simplify
+(goals
+(goal
+  (= (_ -zero 8 24) a)
+  (= (_ +oo 8 24) b)
+  (= (_ -oo 8 24) c)
+  (= (_ NaN 8 24) d)
+  (= (fp #b0 #x00 #b00000000000000000000001) e)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (_ -zero 8 24) a)
+  (= (_ +oo 8 24) b)
+  (= (_ -oo 8 24) c)
+  (= (_ NaN 8 24) d)
+  (= (fp #b0 #x00 #b00000000000000000000001) e)
+  :precision precise :depth 1)
+)

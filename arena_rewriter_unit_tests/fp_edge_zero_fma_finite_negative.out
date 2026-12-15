@@ -1,0 +1,14 @@
+simplify
+(goals
+(goal
+  (= (fp.add roundNearestTiesToEven x (_ -zero 8 24)) y)
+  (= (fp.add roundTowardNegative (_ +zero 8 24) x) z)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (fp.add roundNearestTiesToEven x (_ -zero 8 24)) y)
+  (= (fp.add roundTowardNegative x (_ +zero 8 24)) z)
+  :precision precise :depth 1)
+)

@@ -1,0 +1,14 @@
+simplify
+(goals
+(goal
+  (= (_ NaN 8 24) y)
+  (= (_ NaN 8 24) z)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (_ NaN 8 24) y)
+  (= (_ NaN 8 24) z)
+  :precision precise :depth 1)
+)

@@ -1,0 +1,16 @@
+simplify
+(goals
+(goal
+  (= (fp.isInfinite ((_ to_fp 8 24) roundNearestTiesToEven value)) infinite)
+  (= (fp.isNormal ((_ to_fp 8 24) roundNearestTiesToEven value)) normal)
+  (not nan)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (fp.isInfinite ((_ to_fp 8 24) roundNearestTiesToEven value)) infinite)
+  (= (fp.isNormal ((_ to_fp 8 24) roundNearestTiesToEven value)) normal)
+  (not nan)
+  :precision precise :depth 1)
+)
