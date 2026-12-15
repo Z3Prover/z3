@@ -108,6 +108,130 @@ let classifier_controls () : Lemma True =
                             interp = Some 402; int_params = [1] } [a; a] in
   assert_norm (not (F.check parameterized a))
 
+let lambda (s:sort) (body:expr) =
+  Quantifier Lambda_k [s] (ArraySort [s] bool_sort) body
+let guarded_filter (body source:expr) =
+  let t = match get_sort source with SortApp FiniteSetSymbol [t] -> t | _ -> int_sort in
+  let pred_expr = lambda t body in
+  App (E.decl 603 "set.filter" [get_sort pred_expr; get_sort source] (get_sort source)) [pred_expr; source]
+let disjoin (p q:expr) = App (R.or_decl [p; q]) [p; q]
+let conjoin (p q:expr) = App (R.and_decl [p; q]) [p; q]
+let proposition = atom "p" bool_sort
+let v = Var 0 int_sort
+let v1 = Var 1 int_sort
+let greater = App (E.decl 30 ">" [int_sort; int_sort] bool_sort) [v; x]
+let normalized_greater = R.mk_not_expr (E.le v x)
+let point_body = conjoin (E.le x v) (E.le v x)
+let box = SortApp (DatatypeSymbol 901) [SortApp (ExtensionSymbol 600 0) [int_sort]]
+let box_set = SortApp FiniteSetSymbol [box]
+let stamps = atom "stamps" box_set
+let constructor (s:sort) : func_decl =
+  { decl_name = "dt.constructor"; domain = [int_sort]; range = s;
+    interp = Some 800; int_params = [0; 0] }
+let accessor (s:sort) : func_decl =
+  { decl_name = "dt.accessor"; domain = [s]; range = int_sort;
+    interp = Some 803; int_params = [0; 0] }
+let boxed_point (s:sort) (projection construction:func_decl) =
+  let domain = atom "stamps" (SortApp FiniteSetSymbol [s]) in
+  let body = R.mk_eq_expr (App projection [Var 0 s]) x in
+  let source = R.mk_eq_expr (guarded_filter body domain) (F.empty_expr (get_sort domain)) in
+  let target = R.mk_not_expr (F.member_expr (App construction [x]) domain) in
+  source, target
+let maximum_body (bound:expr) (domain compared:expr) =
+  R.mk_eq_expr (guarded_filter (E.le v bound) domain) compared
+let maxima = guarded_filter (maximum_body v1 a a) a
+
+let equality_fixture (index:nat) : expr & expr =
+  match index with
+  | 7020 -> R.mk_eq_expr empty (single x), R.false_expr
+  | 7021 ->
+    let one, two = single (E.number 1), single (E.number 2) in
+    R.mk_eq_expr (un one (un two one)) (un two one), R.true_expr
+  | 7022 ->
+    let one, two, three = single (E.number 1), single (E.number 2), single (E.number 3) in
+    R.mk_eq_expr (inter (un one two) (un two three)) two, R.true_expr
+  | 7023 -> R.mk_eq_expr (guarded_filter greater empty) empty, R.true_expr
+  | 7024 -> R.mk_eq_expr (guarded_filter proposition a) a,
+            disjoin proposition (R.mk_eq_expr a empty)
+  | 7025 -> R.mk_eq_expr (guarded_filter point_body a) empty, R.mk_not_expr (inc a)
+  | 7026 -> boxed_point box (accessor box) (constructor box)
+  | 7027 -> R.mk_eq_expr maxima empty, R.mk_eq_expr a empty
+  | 7028 ->
+    let body = App (E.decl 15 "=>" [bool_sort; bool_sort] bool_sort) [proposition; greater] in
+    R.mk_eq_expr (guarded_filter body a) a,
+    disjoin (R.mk_not_expr proposition) (R.mk_eq_expr (guarded_filter normalized_greater a) a)
+  | 7029 ->
+    R.mk_eq_expr (guarded_filter (disjoin proposition greater) a) a,
+    disjoin proposition (R.mk_eq_expr (guarded_filter normalized_greater a) a)
+  | 7030 ->
+    let one = single (E.number 1) in R.mk_eq_expr (un one one) one, R.false_expr
+  | 7031 -> R.mk_eq_expr (guarded_filter point_body a) empty,
+            R.mk_not_expr (F.member_expr y a)
+  | 7032 -> R.mk_eq_expr (guarded_filter (conjoin (E.le x v) (E.le v y)) a) empty,
+            R.mk_not_expr (inc a)
+  | 7033 ->
+    let pred_expr = lambda int_sort point_body in
+    let declaration = { (E.decl 603 "set.filter" [get_sort pred_expr; set] set) with int_params = [1] } in
+    R.mk_eq_expr (App declaration [pred_expr; a]) empty, R.mk_not_expr (inc a)
+  | 7034 -> boxed_point box { (accessor box) with interp = None } (constructor box)
+  | 7035 ->
+    let wide = SortApp (DatatypeSymbol 902) [SortApp (ExtensionSymbol 600 0) [int_sort; int_sort]] in
+    boxed_point wide (accessor wide) (constructor wide)
+  | 7036 ->
+    let pred_expr = lambda int_sort point_body in
+    let declaration = E.decl 603 "dt.accessor" [get_sort pred_expr; set] set in
+    R.mk_eq_expr (App declaration [pred_expr; a]) empty, R.mk_not_expr (inc a)
+  | 7037 -> R.mk_eq_expr (guarded_filter (maximum_body v a a) a) empty, R.mk_eq_expr a empty
+  | 7038 -> R.mk_eq_expr (guarded_filter (maximum_body v1 b a) a) empty, R.mk_eq_expr a empty
+  | 7039 -> R.mk_eq_expr maxima empty, R.false_expr
+  | 7043 -> R.mk_eq_expr (guarded_filter (conjoin (E.le x v1) (E.le v1 x)) a) empty,
+            R.mk_not_expr (inc a)
+  | 7044 -> boxed_point box (accessor box) { (constructor box) with interp = None }
+  | 7045 ->
+    let sum = SortApp (DatatypeSymbol 903)
+                [SortApp (ExtensionSymbol 600 0) [int_sort]; SortApp (ExtensionSymbol 600 1) [int_sort]] in
+    boxed_point sum (accessor sum) (constructor sum)
+  | 7047 ->
+    let declaration = { (E.decl 400 "set.empty" [] set) with interp = None } in
+    let opaque_empty = App declaration [] in
+    R.mk_eq_expr opaque_empty (single x), R.false_expr
+  | 7048 -> boxed_point box (accessor box) { (constructor box) with interp = Some 600 }
+  | 7049 -> boxed_point box { (accessor box) with interp = Some 603 } (constructor box)
+  | _ -> R.false_expr, R.true_expr
+
+fn equality_run (index:I.t)
+  requires emp
+  returns result:I.t
+  ensures emp
+{
+  match I.v index {
+    7040 -> {
+      let left, right = equality_fixture 7025;
+      ArenaReplay.check (Rewrite left right) left R.true_expr
+    }
+    7041 -> {
+      let left, right = equality_fixture 7025;
+      ArenaReplay.check (Trans (Rewrite left right) (Refl R.true_expr)) left R.true_expr
+    }
+    7042 -> {
+      let left, right = equality_fixture 7031;
+      let q = Rewrite left right;
+      ArenaReplay.check (Trans q (Sym q)) left left
+    }
+    7046 -> {
+      let left, right = equality_fixture 7025;
+      let outer = { decl_name = "outer"; domain = [bool_sort]; range = bool_sort;
+                    interp = None; int_params = [] };
+      ArenaReplay.check (Congr outer [left] [right] [Rewrite left right])
+                        (App outer [left]) (App outer [right])
+    }
+    _ -> {
+      let left, right = equality_fixture (I.v index);
+      ArenaReplay.check (Rewrite left right) left right
+    }
+  }
+}
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
@@ -150,6 +274,9 @@ fn run (index:I.t)
       let q = Rewrite (size range) (E.number 0);
       ArenaReplay.check (Trans q (Sym q)) (size range) (size range)
     }
-    _ -> { 4294967295ul }
+    _ -> {
+      if (I.v index >= 7020 && I.v index <= 7049) { equality_run index }
+      else { 4294967295ul }
+    }
   }
 }

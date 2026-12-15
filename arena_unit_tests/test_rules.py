@@ -299,7 +299,6 @@ class PseudoBooleanScopedAcceptance(ScopedAcceptance):
     family = "pseudo-Boolean"
     row_numbers = {*range(1092, 1101), 1102}
 
-
 class DatatypeScopedAcceptance(ScopedAcceptance):
     family = "datatype"
     row_numbers = set(range(1113, 1124))
@@ -328,6 +327,11 @@ class ArrayBooleanScopedAcceptance(ScopedAcceptance):
 class ArrayFunctionScopedAcceptance(ScopedAcceptance):
     family = "array-function"
     row_numbers = {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}
+
+
+class BinderScopedAcceptance(ScopedAcceptance):
+    family = "binder"
+    row_numbers = {1133, 1134, *range(1137, 1146)}
 
 
 class CertificationProgress(unittest.TestCase):

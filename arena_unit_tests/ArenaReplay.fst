@@ -18,10 +18,12 @@ module Datatypes = Z3.Datatype.RewriteDispatch
 module PrimitiveArrays = Z3.Array.PrimitiveDispatch
 module BooleanArrays = Z3.Array.BooleanDispatch
 module FunctionArrays = Z3.Array.FunctionDispatch
+module Binders = Z3.Quantifier.RewriteDispatch
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
 module ExtendedSets = Z3.FiniteSet.ExtendedDispatch
+module EqualitySets = Z3.FiniteSet.EqualityDispatch
 module Fields = Z3.FiniteField.RewriteDispatch
 module PseudoBoolean = Z3.PseudoBoolean.ExhaustiveDispatch
 module Field = Z3.FiniteField.Soundness
@@ -33,6 +35,8 @@ module WindowSequence = Z3.Seq.WindowDispatch
 module GroundSequence = Z3.Seq.GroundDispatch
 module SearchSequence = Z3.Seq.SearchDispatch
 module GroundPredicateSequence = Z3.Seq.GroundPredicateDispatch
+module ConditionalSequence = Z3.Seq.ConditionalDispatch
+module ElementSequence = Z3.Seq.ElementDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -45,8 +49,10 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
-     Sets.check a b || ExtendedSets.check a b || Fields.check a b || Field.term_equivalent a b ||
-     PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||
+     ConditionalSequence.check a b || ElementSequence.check a b ||
+     Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
+     Fields.check a b || Field.term_equivalent a b ||
+     PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b || Binders.check a b ||
      PseudoBoolean.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in

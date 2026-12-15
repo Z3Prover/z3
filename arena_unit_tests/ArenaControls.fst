@@ -38,6 +38,7 @@ module WindowSequence = ArenaSequenceWindowTests
 module GroundSequence = ArenaSequenceGroundTests
 module SearchSequence = ArenaSequenceSearchTests
 module GroundPredicateSequence = ArenaSequenceGroundPredicateTests
+module ElementSequence = ArenaSequenceElementTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 module PB = ArenaPbTests
@@ -63,7 +64,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 17000 && I.v index < 17212) {
+  if (I.v index >= 18000 && I.v index < 18212) {
+    ArenaBinderTests.run index
+  } else if (I.v index >= 17000 && I.v index < 17212) {
     ArenaArrayFunctionTests.run index
   } else if (I.v index >= 16000 && I.v index < 16203) {
     ArenaArrayBooleanTests.run index
@@ -73,6 +76,10 @@ fn run (index:I.t)
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
+  } else if (I.v index >= 10000 && I.v index < 10060) {
+    ElementSequence.cases_length ();
+    let a, b = FStar.List.Tot.index ElementSequence.cases (I.v index - 10000);
+    ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 9900 && I.v index < 9948) {
     GroundPredicateSequence.cases_length ();
     let a, b = FStar.List.Tot.index GroundPredicateSequence.cases (I.v index - 9900);
