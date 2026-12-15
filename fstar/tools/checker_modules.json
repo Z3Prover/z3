@@ -350,6 +350,8 @@
     "theories/regex/Z3.Regex.Rewrites.fst",
     "theories/regex/Z3.Regex.RewriteDispatch.fsti",
     "theories/regex/Z3.Regex.RewriteDispatch.fst",
+    "theories/regex/Z3.Regex.AlgebraDispatch.fsti",
+    "theories/regex/Z3.Regex.AlgebraDispatch.fst",
     "theories/regex/Z3.Regex.ReverseDispatch.fsti",
     "theories/regex/Z3.Regex.ReverseDispatch.fst",
     "theories/regex/Z3.Regex.LoopLaws.fsti",

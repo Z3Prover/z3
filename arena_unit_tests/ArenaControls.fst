@@ -70,7 +70,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 30000 && I.v index < 30300) {
+  if (I.v index >= 31000 && I.v index < 31300) {
+    ArenaRegexAlgebraTests.run index
+  } else if (I.v index >= 30000 && I.v index < 30300) {
     ArenaCharacterTests.run index
   } else if (ArenaValueTests.selected (I.v index)) {
     ArenaValueTests.run index
