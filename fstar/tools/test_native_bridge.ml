@@ -1383,6 +1383,40 @@ let arithmetic_modular_normalization_transport () =
     "wrong modulo range verdict", "(< (mod x 5) 5)", "false"
   ]
 
+let arithmetic_modular_inverse_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check expected (source, target) =
+    let c = context () in
+    let native = parse c (Printf.sprintf
+      "(declare-const x Int)(declare-const y Int)(assert (= %s %s))" source target) in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [A.App (_, [a; b])] ->
+      require (accepted a b = expected && accepted b a = expected)
+        ("native modular inverse mismatch: " ^ source)
+    | _ -> failwith "expected native modular inverse equality" in
+  List.iter (check true) [
+    "(= (mod (* 3 x) 5) 1)", "(= (mod x 5) 2)";
+    "(= (mod (* 3 x) -5) 1)", "(= (mod x -5) 2)";
+    "(= (mod (+ (* -2 x) (* -2 y)) 5) 1)", "(= (mod (+ x y) 5) 2)";
+    "(= (mod (+ (* 3 x) (* 5 y) 10) 5) 1)", "(= (mod x 5) 2)";
+    "(= (mod (* 5 x) 6) 4)", "(= (mod x 6) 2)";
+    "(= (mod (* 2 x) 1) 0)", "(= (mod x 1) 0)"
+  ];
+  List.iter (check false) [
+    "(= (mod (* 2 x) 6) 2)", "(= (mod x 6) 1)";
+    "(= (mod (* 3 x) 5) 1)", "(= (mod x 5) 3)";
+    "(= (mod (* 3 x) 5) 1)", "(= (mod y 5) 2)";
+    "(= (mod (* 3 x) 5) 1)", "(= (mod x 7) 2)";
+    "(= (mod (* 3 x) 0) 1)", "(= (mod x 0) 2)";
+    "(= (mod (* 3 x) 5) 1)", "(= (mod x 5) 7)"
+  ]
+
 let arithmetic_signed_remainder_transport () =
   let schema = { S.sorts = []; cases = [] } in
   let accepted a b =
@@ -4716,6 +4750,7 @@ let () =
      "arithmetic-cast-comparison-transport", arithmetic_cast_comparison_transport;
      "arithmetic-guarded-division-transport", arithmetic_guarded_division_transport;
      "arithmetic-modular-normalization-transport", arithmetic_modular_normalization_transport;
+     "arithmetic-modular-inverse-transport", arithmetic_modular_inverse_transport;
      "arithmetic-signed-remainder-transport", arithmetic_signed_remainder_transport;
      "arithmetic-divisibility-transport", arithmetic_divisibility_transport;
      "arithmetic-unary-identity-transport", arithmetic_unary_identity_transport;

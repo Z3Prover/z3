@@ -714,6 +714,38 @@ add_controls({
     9397: ("native_unary_real_division_binary_refusal", 1),
     9398: ("native_same_sort_to_real_binary_refusal", 1),
     9399: ("native_same_sort_to_int_binary_refusal", 1),
+    9440: ("modular_inverse_positive", 0),
+    9441: ("modular_inverse_negative_modulus", 0),
+    9442: ("modular_inverse_negative_multivariable", 0),
+    9443: ("modular_inverse_reverse", 0),
+    9444: ("modular_inverse_polynomial_multiple", 0),
+    9445: ("modular_inverse_negative_multiplier", 0),
+    9446: ("modular_inverse_other_prime", 0),
+    9447: ("modular_inverse_modulus_one", 0),
+    9448: ("modular_inverse_composite_unit", 0),
+    9449: ("modular_inverse_zero_residue", 0),
+    9450: ("modular_inverse_translated_target", 0),
+    9451: ("modular_inverse_multivariable_multiple", 0),
+    9452: ("modular_inverse_nonunit_refusal", 1),
+    9453: ("modular_inverse_wrong_residue_refusal", 1),
+    9454: ("modular_inverse_wrong_operand_refusal", 1),
+    9455: ("modular_inverse_wrong_coefficient_refusal", 1),
+    9456: ("modular_inverse_changed_modulus_refusal", 1),
+    9457: ("modular_inverse_zero_modulus_refusal", 1),
+    9458: ("modular_inverse_source_range_refusal", 1),
+    9459: ("modular_inverse_target_range_refusal", 1),
+    9460: ("modular_inverse_negative_source_residue_refusal", 1),
+    9461: ("modular_inverse_negative_target_residue_refusal", 1),
+    9462: ("modular_inverse_untagged_modulus_refusal", 1),
+    9463: ("modular_inverse_parameterized_modulus_refusal", 1),
+    9464: ("modular_inverse_modulus_name_refusal", 1),
+    9465: ("modular_inverse_untagged_equality_refusal", 1),
+    9466: ("modular_inverse_parameterized_equality_refusal", 1),
+    9467: ("modular_inverse_equality_name_refusal", 1),
+    9468: ("modular_inverse_real_operand_refusal", 1),
+    9469: ("modular_inverse_modulus_arity_refusal", 1),
+    9470: ("modular_inverse_equality_arity_refusal", 1),
+    9471: ("modular_inverse_nonmultiple_refusal", 1),
     9400: ("absolute_symbolic", 0),
     9401: ("absolute_symbolic_reverse", 0),
     9402: ("absolute_product_negation", 0),
@@ -838,6 +870,42 @@ ARRAY_CONTROLS = {
     7214: ("array_wrong_store_equality", 1),
     7215: ("array_wrong_ite_condition", 1),
 }
+PSEUDO_BOOLEAN_CONTROLS = {
+    7900: ("pb_true_argument", 0),
+    7901: ("pb_wrong_literal", 1),
+    7902: ("pb_signed_coefficients", 0),
+    7903: ("pb_cardinality_direction", 0),
+    7904: ("pb_zero_equality", 0),
+    7905: ("pb_duplicate_atom", 0),
+    7906: ("pb_complementary_literal", 0),
+    7907: ("pb_missing_coefficient", 1),
+    7908: ("pb_wrong_advertised_root", 4294967295),
+    7909: ("pb_disconnected_transitivity", 4294967295),
+    7910: ("pb_shared_pending_occurrences", 2),
+    7911: ("pb_fourth_atom", 1),
+    7912: ("pb_coefficient_bound", 1),
+    7913: ("pb_threshold_bound", 1),
+    7914: ("pb_negative_coefficient_bound", 1),
+    7915: ("pb_excess_coefficient", 1),
+    7916: ("pb_missing_parameters", 1),
+    7917: ("pb_unknown_tag", 1),
+    7918: ("pb_spoofed_operator", 1),
+    7919: ("pb_wrong_domain", 1),
+    7920: ("pb_wrong_range", 1),
+    7921: ("pb_unbound_variable", 1),
+    7922: ("pb_term_bound", 1),
+    7923: ("pb_expression_budget", 1),
+    7924: ("pb_three_atom_equivalence", 0),
+    7925: ("pb_three_atom_counterexample", 1),
+    7926: ("pb_zero_false_arguments", 0),
+    7927: ("pb_coefficient_capping", 0),
+    7928: ("pb_wrong_threshold_reduction", 1),
+    7929: ("pb_native_weighted_transport", 0),
+    7930: ("pb_native_cardinality_unit_coefficients", 0),
+    7931: ("pb_native_malformed_cardinality", 1),
+    7932: ("pb_native_wrong_literal", 1),
+    7933: ("pb_exhaustive_deep_boolean_equivalence", 0),
+}
 ARRAY_PRIMITIVE_CONTROLS = {
     **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(36)},
     **{13100 + i: (f"array_primitive_reject_{i}", 1) for i in range(34)},
@@ -888,9 +956,21 @@ DATATYPE_CONTROLS = {
     15202: ("datatype_shared_pending_occurrences", 2),
 }
 add_controls(DATATYPE_CONTROLS)
+ARRAY_FUNCTION_CONTROLS = {
+    **{17000 + i: (f"array_function_accept_{i}", 0) for i in range(24)},
+    **{17100 + i: (f"array_function_reject_{i}", 1) for i in range(25)},
+    17200: ("array_function_wrong_advertised_root", 4294967295),
+    17201: ("array_function_disconnected_transitivity", 4294967295),
+    17202: ("array_function_shared_pending_occurrences", 2),
+    17210: ("array_function_normal_output_within_budget", 0),
+    17211: ("array_function_normal_output_over_budget", 1),
+}
+add_controls(ARRAY_FUNCTION_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
-                   "pseudo-boolean": range(1092, 1113), "datatype": range(1113, 1124)}
+                   "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
+                   "datatype": range(1113, 1124),
+                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1151,8 +1231,10 @@ def prepare(args):
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
             "theories/finite_field/Z3.FiniteField.Soundness.fst",
             "theories/array/Z3.Array.RewriteDispatch.fst",
+            "theories/pb/Z3.PseudoBoolean.ExhaustiveDispatch.fst",
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/array/Z3.Array.BooleanDispatch.fst",
+            "theories/array/Z3.Array.FunctionDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1284,7 +1366,9 @@ def pulse(args):
                        "pseudo-boolean": "ArenaPbTests",
                        "datatype": "ArenaDatatypeTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
-                       "array": "ArenaArrayTests"}.get(family, "ArenaControls")
+                       "array": "ArenaArrayTests",
+                       "array-function": "ArenaArrayFunctionTests",
+                       "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
@@ -1300,8 +1384,10 @@ def pulse(args):
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
+        (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
+        (HERE / "ArenaPseudoBooleanTests.fst", "pb-exhaustive-verification.log", []),
         (HERE / "ArenaDatatypeTests.fst", "datatype-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
         (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
@@ -1380,7 +1466,9 @@ def pulse(args):
                            "pseudo-boolean": PB_CONTROLS,
                            "datatype": DATATYPE_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
-                           "array": ARRAY_CONTROLS}.get(family, CONTROLS)
+                           "array": ARRAY_CONTROLS,
+                           "array-function": ARRAY_FUNCTION_CONTROLS,
+                           "pseudo-Boolean": PSEUDO_BOOLEAN_CONTROLS}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
@@ -1552,6 +1640,24 @@ def update_scoped(args):
                   "Boolean formulas with at most three atoms, four arguments per weighted "
                   "constraint, depth four and 64 combined AST nodes. Nonintegral native "
                   "parameters and larger signatures remain pending.", ""]
+    if any(entry["replay"]["replay_scope"] == "pseudo-Boolean" for entry in mixed["scoped_replays"]):
+        notes += ["Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact "
+                  "integer bounds and coefficients, including implicit unit cardinality weights. "
+                  "The checker proves equality of signed mathematical sum predicates for every "
+                  "valuation of at most three Boolean atoms, independently checks atom coverage, "
+                  "and preserves native proof-DAG structural/root checks. Each endpoint has at most "
+                  "128 nodes, each constraint at most eight terms, and coefficients/bounds have "
+                  "magnitude at most 128. Unsupported signatures, nonintegral transport and malformed "
+                  "parameters remain pending. This is exhaustive semantics, not sampled PB predicates, "
+                  "rewrite-law axioms or fresh SMT solving.", ""]
+    if any(entry["replay"]["replay_scope"] == "array-function" for entry in mixed["scoped_replays"]):
+        notes += ["Int-array/function replay authenticates unary/binary uninterpreted Int-function "
+                  "declaration identities and signatures in maps, as-array and scalar calls. "
+                  "A proved symbolic pointwise normalizer interprets reads, stores, constants, "
+                  "Int lambdas and universal scalar equalities over every Int index, not samples. "
+                  "Opaque terms must be closed; source occurrences, conditional distribution and "
+                  "normal-form output are bounded independently. Other index carriers and broader "
+                  "function signatures remain outside this scope.", ""]
     if any(entry["replay"]["replay_scope"] == "datatype" for entry in mixed["scoped_replays"]):
         notes += ["Datatype replay carries native sort/constructor identity, complete bounded "
                   "constructor shapes and checked recognizer/accessor/update associations. "
@@ -2123,7 +2229,8 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "pseudo-boolean", "datatype"),
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function",
+                                                       "pseudo-boolean", "pseudo-Boolean", "datatype"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

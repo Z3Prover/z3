@@ -138,17 +138,15 @@ public:
             auto const& d = m_fmls[i];
             solver.assert_context(d.fml(), d.pr(), d.dep());
         }
-        expr_mark seen;
+        expr_ref_vector fmls(m);
         for (unsigned i = first; i < end; ++i) {
             auto const& d = m_fmls[i];
-            for (expr* e : subterms::all(expr_ref(d.fml(), m)))
-                if (is_uninterp_const(e) && !to_app(e)->get_decl()->is_polymorphic() &&
-                    !seen.is_marked(e) && m_fmls.frozen(e)) {
-                    seen.mark(e, true);
-                    solver.set_policy(e, arena::solve_eqs_arena::policy::keep);
-                }
+            fmls.push_back(d.fml());
             solver.assert_expr(d.fml(), d.pr(), d.dep());
         }
+        for (expr* e : subterms::all(fmls))
+            if (is_uninterp_const(e) && !to_app(e)->get_decl()->is_polymorphic() && m_fmls.frozen(e))
+                solver.set_policy(e, arena::solve_eqs_arena::policy::keep);
         arena::solve_eqs_arena::pipeline_result pipeline;
         if (m_pipeline) pipeline = solver.reduce_pipeline(context);
         else solver.reduce();

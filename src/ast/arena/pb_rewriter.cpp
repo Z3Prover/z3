@@ -82,23 +82,132 @@ br_status pb_rewriter::reduce(node_id n, node_id& result) {
                 return BR_REWRITE1;
             }
         }
-    if (!equality)
-        for (auto& t : terms)
+    auto combine = [&](decl_kind op, vector<node_id> const& args) {
+        vector<node_id> kept;
+        bool conjunction = op == OP_AND;
+        for (auto arg : args) {
+            if (conjunction ? b.is_false(arg) : b.is_true(arg))
+                return b.boolean(!conjunction);
+            if (!(conjunction ? b.is_true(arg) : b.is_false(arg)))
+                kept.push_back(arg);
+        }
+        return kept.empty() ? b.boolean(conjunction) :
+            kept.size() == 1 ? kept[0] : b.mk_basic(op, kept);
+    };
+    if (equality && (target.is_zero() || target == high)) {
+        vector<node_id> args;
+        for (auto const& t : terms) args.push_back(t.arg);
+        result = target.is_zero() ? b.negate(combine(OP_OR, args)) : combine(OP_AND, args);
+        return BR_REWRITE3;
+    }
+    if (!equality) {
+        high = rational(0);
+        for (auto& t : terms) {
+            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (t.coefficient > target) t.coefficient = target;
+            high += t.coefficient;
+        }
+        if (high == target) {
+            for (auto& t : terms) t.coefficient = rational(1);
+            target = rational(terms.size());
+        }
+        rational divisor(0);
+        for (auto const& t : terms) {
+            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (t.coefficient != target)
+                divisor = divisor.is_zero() ? t.coefficient : gcd(divisor, t.coefficient);
+        }
+        if (divisor.is_zero()) {
+            for (auto& t : terms) t.coefficient = rational(1);
+            target = rational(1);
+        }
+        else if (divisor > rational(1)) {
+            auto rounded = ceil(target / divisor);
+            for (auto& t : terms)
+                t.coefficient = t.coefficient == target ? rounded : t.coefficient / divisor;
+            target = rounded;
+        }
+        rational low = terms[0].coefficient, high_coefficient = low;
+        for (auto const& t : terms) {
+            low = std::min(low, t.coefficient);
+            high_coefficient = std::max(high_coefficient, t.coefficient);
+        }
+        auto quotient = target / high_coefficient;
+        if (!quotient.is_int() && floor(quotient) == ceil(target / low) - rational(1)) {
+            target = floor(quotient) + rational(1);
+            for (auto& t : terms) t.coefficient = rational(1);
+        }
+        rational below(0);
+        vector<node_id> sufficient;
+        for (auto const& t : terms) {
+            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (t.coefficient < target) below += t.coefficient;
+            else sufficient.push_back(t.arg);
+        }
+        if (below.is_pos() && below < target && !sufficient.empty()) {
+            result = combine(OP_OR, sufficient);
+            return BR_REWRITE3;
+        }
+    }
     std::sort(terms.begin(), terms.end(), order);
+    auto constraint = [&](vector<term> const& residual, rational const& bound) {
+        vector<node_id> args;
+        vector<parameter> ps;
+        bool unit = true;
+        ps.push_back(parameter(bound));
+        for (auto const& t : residual) {
+            args.push_back(t.arg);
+            ps.push_back(parameter(t.coefficient));
+            unit &= t.coefficient.is_one();
+        }
+        if (!equality) {
+            if (bound <= rational(0)) return b.boolean(true);
+            if (residual.empty()) return b.boolean(false);
+            if (residual.size() == 1)
+                return residual[0].coefficient >= bound ? residual[0].arg : b.boolean(false);
+            if (unit && bound.is_one() && args.size() < 10) return combine(OP_OR, args);
+            if (unit && bound == rational(args.size())) return combine(OP_AND, args);
+        }
+        return b.mk(get_family_id(), equality ? OP_PB_EQ : OP_PB_GE, args, ps.size(), ps.data());
+    };
+    if (!equality) {
+        bool unit = true;
+        high = rational(0);
+        for (auto const& t : terms) {
+            unit &= t.coefficient.is_one();
+            high += t.coefficient;
+        }
+        if (unit && ((target.is_one() && terms.size() < 10) || target == rational(terms.size()))) {
+            result = constraint(terms, target);
+            return BR_REWRITE3;
+        }
+        vector<node_id> conjunction, disjunction;
+        vector<term> residual;
+        for (auto const& t : terms) {
+            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (high - t.coefficient < target) {
+                conjunction.push_back(t.arg);
+                high -= t.coefficient;
+                target -= t.coefficient;
+            }
+            else if (t.coefficient >= target && target.is_pos())
+                disjunction.push_back(t.arg);
+            else
+                residual.push_back(t);
+        }
+        if (!conjunction.empty() || !disjunction.empty()) {
+            disjunction.push_back(constraint(residual, target));
+            conjunction.push_back(combine(OP_OR, disjunction));
+            result = combine(OP_AND, conjunction);
+            return BR_REWRITE3;
+        }
+    }
     auto output_kind = equality ? OP_PB_EQ : OP_PB_GE;
     bool changed = kind != output_kind || target != u.get_k(f) || terms.size() != b.a.num_args(n);
     for (unsigned i = 0; !changed && i < terms.size(); ++i)
         changed = !b.equal(terms[i].arg, b.a.arg(n, i)) || terms[i].coefficient != u.get_coeff(f, i);
     if (!changed) return BR_FAILED;
-    vector<node_id> args;
-    vector<parameter> ps;
-    ps.push_back(parameter(target));
-    for (auto const& t : terms) {
-        args.push_back(t.arg);
-        ps.push_back(parameter(t.coefficient));
-    }
-    result = b.mk(get_family_id(), output_kind, args, ps.size(), ps.data());
+    result = constraint(terms, target);
     return BR_REWRITE1;
 }
 }

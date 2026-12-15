@@ -201,6 +201,43 @@ struct exporter {
             arith.is_int(get_array_domain(s, 0)) && m.is_bool(get_array_range(s));
     }
 
+    bool integer_array(sort* s) {
+        return arrays.is_array(s) && get_array_arity(s) == 1 &&
+            arith.is_int(get_array_domain(s, 0)) && arith.is_int(get_array_range(s));
+    }
+
+    bool integer_function(func_decl* f) {
+        if (f->get_family_id() != null_family_id || f->get_num_parameters() != 0 ||
+            !arith.is_int(f->get_range()) || f->get_arity() == 0 || f->get_arity() > 2)
+            return false;
+        for (unsigned i = 0; i < f->get_arity(); ++i)
+            if (!arith.is_int(f->get_domain(i))) return false;
+        return true;
+    }
+
+    unsigned integer_array_tag(app* a, std::vector<std::string>& params) {
+        auto* f = a->get_decl();
+        unsigned count = a->get_num_args();
+        auto kind = f->get_decl_kind();
+        if ((kind != OP_ARRAY_MAP && kind != OP_AS_ARRAY) || !integer_array(f->get_range()) ||
+            f->get_arity() != count || f->get_num_parameters() != 1 ||
+            !f->get_parameter(0).is_ast() || !is_func_decl(f->get_parameter(0).get_ast()))
+            return 0;
+        auto* mapped = to_func_decl(f->get_parameter(0).get_ast());
+        if (!integer_function(mapped)) return 0;
+        if (kind == OP_AS_ARRAY) {
+            if (count != 0 || mapped->get_arity() != 1) return 0;
+        }
+        else {
+            if (count != mapped->get_arity()) return 0;
+            for (unsigned i = 0; i < count; ++i)
+                if (!integer_array(f->get_domain(i)) ||
+                    a->get_arg(i)->get_sort() != f->get_domain(i)) return 0;
+        }
+        params = {std::to_string(mapped->get_id())};
+        return kind == OP_ARRAY_MAP ? 706 : 707;
+    }
+
     unsigned boolean_array_tag(app* a) {
         auto* f = a->get_decl();
         unsigned count = a->get_num_args();
@@ -242,6 +279,12 @@ struct exporter {
     unsigned tag(app* a, std::vector<std::string>& params) {
         auto* d = a->get_decl();
         auto k = d->get_decl_kind();
+        if (integer_function(d) && a->get_num_args() == d->get_arity()) {
+            for (unsigned i = 0; i < a->get_num_args(); ++i)
+                if (a->get_arg(i)->get_sort() != d->get_domain(i)) return 0;
+            params = {std::to_string(d->get_id())};
+            return 708;
+        }
         unsigned character;
         if (seq.is_const_char(a, character)) {
             params.push_back(std::to_string(character));
@@ -419,7 +462,10 @@ struct exporter {
         if (d->get_family_id() == arrays.get_family_id()) {
             switch (k) {
             case OP_SELECT: return 3; case OP_STORE: return 4;
-            case OP_CONST_ARRAY: return 32; default: return boolean_array_tag(a);
+            case OP_CONST_ARRAY: return 32;
+            default:
+                if (unsigned result = integer_array_tag(a, params)) return result;
+                return boolean_array_tag(a);
             }
         }
         if (d->get_family_id() == sets.get_family_id()) {
@@ -515,7 +561,7 @@ struct exporter {
             if (op == 417) declaration_name = "seq.power";
             if (op == 422) declaration_name = "String";
             if (op == 423) declaration_name = "Char";
-            if (op >= 800 && op <= 804) {
+            if (a->get_decl()->get_family_id() == datatypes.get_family_id() && op >= 800 && op <= 804) {
                 char const* names[] = {"dt.constructor", "dt.symbolic-is", "dt.is", "dt.accessor", "dt.update"};
                 declaration_name = names[op - 800];
             }
@@ -524,6 +570,9 @@ struct exporter {
                     "array.set.union", "array.set.difference", "array.set.subset"};
                 declaration_name = names[op - 700];
             }
+            if (op == 706) declaration_name = "array.map.function";
+            if (op == 707) declaration_name = "array.as-function";
+            if (op == 708) declaration_name = "int.function";
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
             value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
             for (unsigned i = 0; i < a->get_num_args(); ++i) {
@@ -894,6 +943,54 @@ void test_boolean_array_transport() {
         throw std::runtime_error("unlinked set-union carrier acquired an interpreted tag");
 }
 
+void test_integer_array_function_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    array_util arrays(m);
+    sort_ref carrier(arrays.mk_array_sort(arith.mk_int(), arith.mk_int()), m);
+    sort* domain[] = {arith.mk_int(), arith.mk_int()};
+    func_decl_ref unary(m.mk_func_decl(symbol("array-function"), 1, domain, arith.mk_int()), m);
+    func_decl_ref binary(m.mk_func_decl(symbol("array-function-binary"), 2, domain, arith.mk_int()), m);
+    expr_ref a(m.mk_const("array-function-a", carrier), m);
+    expr_ref b(m.mk_const("array-function-b", carrier), m);
+    expr_ref x(m.mk_const("array-function-x", arith.mk_int()), m);
+    expr_ref y(m.mk_const("array-function-y", arith.mk_int()), m);
+    expr* array_args[] = {a, b};
+    expr* scalar_args[] = {x, y};
+    std::ostringstream output;
+    exporter e(m, output);
+    for (func_decl* f : {unary.get(), binary.get()}) {
+        std::vector<std::string> expected{std::to_string(f->get_id())};
+        std::vector<std::string> parameters;
+        expr_ref mapped(arrays.mk_map(f, f->get_arity(), array_args), m);
+        if (e.tag(to_app(mapped), parameters) != 706 || parameters != expected)
+            throw std::runtime_error("integer array map lost its checked function identity");
+        expr_ref applied(m.mk_app(f, f->get_arity(), scalar_args), m);
+        parameters.clear();
+        if (e.tag(to_app(applied), parameters) != 708 || parameters != expected)
+            throw std::runtime_error("integer function application lost its checked identity");
+    }
+    expr_ref as_array(arrays.mk_as_array(unary), m);
+    std::vector<std::string> parameters;
+    if (e.tag(to_app(as_array), parameters) != 707 ||
+        parameters != std::vector<std::string>{std::to_string(unary->get_id())})
+        throw std::runtime_error("as-array lost its checked unary function identity");
+    expr_ref sum(arith.mk_add(x, y), m);
+    expr_ref interpreted_map(arrays.mk_map(to_app(sum)->get_decl(), 2, array_args), m);
+    parameters.clear();
+    if (e.tag(to_app(interpreted_map), parameters) != 0)
+        throw std::runtime_error("interpreted addition acquired an uninterpreted function identity");
+    parameter wrong_parameter(arith.mk_int());
+    func_decl_info info(arrays.get_family_id(), OP_ARRAY_MAP, 1, &wrong_parameter);
+    sort* array_domain[] = {carrier};
+    func_decl_ref forged(m.mk_func_decl(symbol("map"), 1, array_domain, carrier, info), m);
+    expr_ref malformed(m.mk_app(forged.get(), 1u, array_args), m);
+    parameters.clear();
+    if (e.tag(to_app(malformed), parameters) != 0 || !parameters.empty())
+        throw std::runtime_error("non-function map parameter acquired a function identity");
+}
+
 void test_bit_predicate_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -920,6 +1017,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     test_pseudo_boolean_transport();
     test_extended_finite_set_names();
     test_boolean_array_transport();
+    test_integer_array_function_transport();
     std::ifstream input(argv[++i]);
     std::filesystem::path directory(argv[++i]);
     if (!input) throw std::runtime_error("cannot open arena cases");
