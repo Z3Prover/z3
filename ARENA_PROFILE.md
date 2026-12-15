@@ -4802,3 +4802,102 @@ scoped receipts, producer/external/Lean cells and the correct producer-retention
 parent. One local audit-helper attempt incorrectly required `scoped_replays`
 in the incoming full snapshot; accepting its absent optional key fixes only
 the helper, without changing tested inputs or repeating successful proof gates.
+
+## Arena1 exact FP conversion acceptance: 2026-12-15
+
+Baseline is local integration `e9069f3ab`: **794 ACCEPT / 347 PARTIAL /
+4 unsupported**. Actual native DAGs at **1020, 1031-1037, 1039 and 1041**
+now all return **ACCEPT0**, yielding **804 / 337 / 4**. Preserve all 1,135
+unselected case dictionaries, eight prior scoped receipts and 172 exact prior
+history frames; append one measured receipt/frame, not a full-campaign rerun.
+Producer cells and the verified 129-file producer attestation are unchanged.
+
+| Phase | Wall seconds | Validated cone |
+|---|---:|---|
+| Initial native compilation | 25.592 | Fails on an incorrect BV sort API; retained diagnostic |
+| Corrected incremental native build | 16.679 | Native proof exporter object and link only, four workers |
+| First successful focused proof closure | 6.05 | Complete 58-source implementation closure, four workers |
+| Boolean-ITE bridge focused closure | 7.21 | Same complete closure; native intermediate form included |
+| Final production source gate | 43.606 | 388 exact implementation-closure sources; verifier reports 38.94s |
+| First actual ten-DAG replay | 98.732 | Nine ACCEPT0; one authentic intermediate ITE leaf remains PARTIAL |
+| Final actual ten-DAG pipeline | 143.264 | Ten ACCEPT0, all 173 controls, includes refreshed full production gate |
+| Final scoped fixture verification | 23.378 | Included above; four actual dependency-ordered modules |
+| Focused Python harness tests | 3.956 | 24 cache, FP scoped-update, control and history tests pass |
+
+The new IEEE encoding and exact-conversion model supports exponent widths
+2-8 and significand widths 2-64. Bit fields, rational values and exact
+representability are independently checked in F*, rather than accepting a
+native rewrite result as an oracle. Non-exact rounding, arbitrary NaN payloads,
+nonfinite real conversions, fractional/out-of-range integer conversions and
+opposite-signed-zero minimum ties remain pending. Signed zero, subnormal
+values, declaration signatures, advertised roots, disconnected transitivity
+and repeated pending occurrences have explicit controls. This is native-DAG
+acceptance, not new certified-producer coverage or new arithmetic/BV/sequence
+rewrite development.
+
+Failed syntax/refinement/alias checks and a diagnostic-helper API mistake are
+retained separately. A small structural-descent lemma establishes termination;
+independent literal, conversion, Boolean-choice and composition lemmas keep
+the largest final new soundness obligation below one second (0.977s).
+The Boolean-ITE bridge is 0.037s. No fuel/SMT budget increase, admission,
+weakened refusal guard or fabricated cache stamp is used.
+
+All 32 native FP fixtures pass; the 22 retained artifact sets match the
+baseline using an explicit CRLF-to-LF transport comparison. Keep raw artifacts
+and hashes unchanged. Only the ten intended DAGs change substantively.
+The first real replay exposed an intermediate
+`isInfinite(ite p ...)=ite p true false`, not the final simplified target `p`;
+both forms now have independently proved checking and bidirectional controls.
+The final replay genuinely refreshes the production gate after this fix.
+No native rebuild, producer generation, unrelated solver suite or historical
+1,145-row test campaign is repeated for that proof/control-only change.
+Evidence is under `build/arena-accept-fp-conversion`.
+## Arena1 retained FP-2 producer integration: 2026-12-15 (122d075fc)
+
+Published producer source `621b8ba45` is independently verified through bench
+run `49522646093`, CoZ3 commit `b0b6dd396` and successful Pages run
+`49522895868`. All three committed/live assets match exact source Git blobs.
+The required subsequent local pull retains incoming `122d075fc`, its full
+**794 ACCEPT / 347 PARTIAL / 4 unsupported** campaign, all 1,145 incoming case
+dictionaries, eight historical scoped receipts, 171 exact inherited frames and
+ten newly published FP producer cells. The resulting 172-frame union is local
+integration evidence, not another improvement milestone or matrix-wide rerun.
+
+| Integration phase | Wall seconds | Validated cone |
+|---|---:|---|
+| Genuine producer regeneration | 16.841 | Complete eight-source closure; incoming 124-file receipt retained, combined 129-file provenance |
+| Exact regeneration check | 15.325 | Both FP generated kernels unchanged; overlaps native build |
+| Four-worker native build | 37.091 | Imported sequence producer/builder plus retained FP changes |
+| Six native suites | 18.376 | FP, theory plugins, expansion, sequence and arena orchestration |
+| Producer/replay harness tests | 34.178 | 157 pass; excludes the 1,145 historical per-rule replay tests |
+| Exact producer extraction | 0.799 | Ten real certified producers pass |
+| Forced arena FP extraction | 0.517 | All 22 public fixtures pass |
+| Incoming gain extraction | 0.498 | All 20 imported gains pass |
+| Initial two-DAG pipeline | 158.654 | Actual replay passes; subsequent staged-byte audit finds two CRLF proof inputs |
+| Final LF-exact two-DAG pipeline | 146.030 | Both ACCEPT0, all 124 controls; no unrelated fixture suite |
+| Final production source gate | 45.537 | 384 exact implementation-closure identities; unchanged dependencies remain warm |
+| Final fixture verification | 21.911 | Included above; four actual dependency-ordered modules |
+| Final Cherry extraction | 9.542 | Included in final replay pipeline |
+| Final GCC compilation | 33.859 | Included in final replay pipeline |
+| Retained union render | 26.410 | 172 exact historical/integration frames |
+
+The incoming campaign was generated on Linux and these native artifacts on
+Windows. All raw artifacts and hashes are retained. An explicit CRLF-to-LF
+comparison view matches all six original artifact hashes for the twenty
+incoming gains and twenty unchanged FP cases. This transport comparison is
+not a claim of raw-byte identity or a replacement for recorded provenance.
+Only public rows 1022/1027 have substantive DAG changes; both are freshly
+checked against the genuinely refreshed production closure. Source identities,
+tool versions and checked-file digests are never normalized to bypass a gate.
+The integration refreshes only necessary proof dependencies, not all historical
+fixtures. First-pass producer verification logs are archived before `--check`.
+
+The first successful replay used pre-existing CRLF copies of
+`Z3.Proof.DistinctSoundness.fst/.fsti`; incoming Git and its changed tracked
+line-ending policy require LF. The final strict byte audit caught that mismatch.
+Apply the exact tracked formatting, then genuinely repeat the affected proof
+gate/replay, preserving both attempts. Do not normalize proof identities or
+edit receipts to make them match. No native build, producer generation or
+native suite is repeated for that proof-source-only correction. The final
+audit covers **536 exact staged/worktree source identities**, all 96 retained
+binder entries, 124 real FP controls and both exact historical parents.

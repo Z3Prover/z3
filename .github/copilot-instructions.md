@@ -328,6 +328,9 @@ the same F*/SMT identity, then run the real generator once against that cache.
 Do not hand-edit generated C or provenance, skip required verification, or
 bypass CMake's source-byte hash gate. Honor `.gitattributes`, especially LF-pinned
 F* interfaces: CRLF conversion can invalidate otherwise unchanged source hashes.
+After a pull changes line-ending policy, preflight attested worktree bytes
+against indexed blobs before expensive verification, including previously
+unused dependencies. A clean `git diff` alone does not establish byte identity.
 Run regeneration only when producer/provenance inputs are in the change cone.
 
 After merging producer metadata, valid individual file hashes are not enough:

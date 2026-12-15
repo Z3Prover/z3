@@ -49,6 +49,7 @@ module ElementSequence = Z3.Seq.ElementDispatch
 module CharacterSequence = Z3.Seq.CharacterDispatch
 module FloatingPoint = Z3.FloatingPoint.RewriteDispatch
 module FloatingPointArithmetic = Z3.FloatingPoint.ArithmeticDispatch
+module FloatingPointConversion = Z3.FloatingPoint.ConversionDispatch
 module BoundarySequence = Z3.Seq.BoundaryDispatch
 module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
 
@@ -74,7 +75,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||
      BoundedPB.check a b || PseudoBoolean.check a b || FloatingPoint.check a b ||
-     FloatingPointArithmetic.check a b then 0
+     FloatingPointArithmetic.check a b || FloatingPointConversion.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with

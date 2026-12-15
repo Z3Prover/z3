@@ -52,6 +52,36 @@ Frame **174** preserves all **173 merged historical records** unchanged.
 disjoint Pulse time chart, remaining hotspots and actual preceding
 publication timings. Cached proofs retain original duration/provenance;
 copied checked files are never counted as fresh kernel proofs.
+## Arena1 exact FP conversion acceptance: 2026-12-15
+
+On local integration `e9069f3ab`, ten authentic native proof DAGs at rows
+**1020, 1031-1037, 1039 and 1041** change from PARTIAL to **ACCEPT 0**.
+The mixed retained snapshot is **804 ACCEPT / 337 PARTIAL / 4 unsupported**;
+the other 1,135 measured case dictionaries remain historical and unchanged.
+All 173 FP controls pass against the complete 388-source production closure.
+No certified-producer cell or excluded rewrite engine gains coverage.
+
+The independent bounded IEEE model authenticates finite literals, field
+construction, exact BV/real/format conversions, in-range integral conversion,
+non-NaN IEEE encoding, finite real values and the actual predicate/ITE
+intermediate native leaf. Formats are bounded to exponent widths 2-8 and
+significand widths 2-64. Non-exact rounding, unspecified NaN payloads,
+invalid/nonfinite conversions and opposite-zero minimum ties remain pending.
+Native AST transport, extraction/compiler and the existing primitive semantic
+interpretations remain trust boundaries; rewrite-law axioms and fresh solver
+queries are not acceptance evidence. The 129-file producer receipt, eight
+older scoped receipts and 172 prior history frames are retained exactly.
+
+## Arena1 retained post-FP-producer integration: 2026-12-15 (122d075fc)
+
+The required local pull preserves ten newly published FP producer cells and
+the complete incoming campaign: **794 ACCEPT / 347 PARTIAL / 4 unsupported**.
+All 1,145 incoming case dictionaries, eight independently retained scoped
+receipts and 171 distinct exact inherited history frames survive. Twenty
+incoming typed-value/sequence ACCEPT gains are preserved, not developed or
+counted again by this stream. Both exact Git parents remain authoritative.
+This historical union is not a new whole-matrix replay or a new milestone.
+Keep the validated integration local until the next acceptance milestone.
 
 ## Fifteenth full four-branch integration: 2026-12-15
 
@@ -1606,6 +1636,13 @@ and external/Lean evidence remain unchanged at 761 ACCEPTs. This producer-only
 frame retains all 154 earlier frames and does not claim another Pulse campaign.
 <!-- arena-fp-producer-fp1:end -->
 
+
+
+
+
+
+
+
 <!-- arena-fp-producer-fp2:start -->
 ## FP-2: ten special-arithmetic producer schemas
 
@@ -1837,6 +1874,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 - `r0340`: N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.
 
 **Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2537 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2497 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -2034,6 +2072,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration 36dc20a6f | 254 | 0 | 0 | 5 | 794 | 23 | 11 | 135 (+0/-0) | 257 (+0/-1) | 1 (+0/-0) | 120 (+12/-1) |
 | floating-point-fp2-special-arithmetic | 254 | 0 | 0 | 5 | 774 | 0 | 20 | 135 (+0/-0) | 255 (+0/-2) | 1 (+0/-0) | 130 (+10/-0) |
 | Four-branch integration 1f52c4625 | 254 | 0 | 0 | 5 | 805 | 31 | 0 | 135 (+0/-0) | 258 (+3/-0) | 1 (+0/-0) | 131 (+1/-0) |
+| arena1-retained-union-fp-producer-122d075fc | 254 | 0 | 0 | 5 | 794 | 20 | 0 | 135 (+0/-0) | 257 (+2/-0) | 1 (+0/-0) | 130 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -2217,6 +2256,7 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration 1f52c4625 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** Sixteenth fixed-tip integration adds eleven regex-reversal replay rules, forty independently compiled regex controls10400-10439, three sequence/regex producer schemas and ten special-value FP arithmetic producer signatures. Producer signatures are separate evidence, not additional replay ACCEPTs; finite IEEE rounding remains deliberately unconstrained. The incoming FP producer proof initially timed out at unchanged fuel2/ifuel1/SMT10: a closed top-level test record and explicit faithfulness/negation/subtraction helper composition repair the proof without changing interfaces, hypotheses, limits or any of the fourteen positive/sixteen refusal assertions. Failed attempts remain recorded; passing-versus-failing times are not a speedup claim. Genuine complete producer verification/regeneration covers104 sources and131 exact source/generated hashes. All24 generated C/header bytes match the merged artifacts. Current production and arithmetic gates cover the complete388-source implementation closure behind all56 private fixtures, without omissions; all247 sources behind eleven supplementary roots pass with genuine warm inputs. All67 roots, original immutable private/supplementary and separate repaired producer revisions, source/Git/checked/tool/resource/binary identities and the narrowly audited proof-body/generated-metadata bridge are explicit. All3088 independent freshly compiled controls pass and are reexecuted by the attester; all2537 main IDs are registered exactly once. Native build, thirteen arena suites, producer-builder and checker-scope regressions including six real-F* dependency tests, public tactic fixtures and CLI/SMT/Python smokes pass. Additional FP public-path replay explicitly forces engine=arena rather than accepting retained legacy-engine fixture evidence. Complete current 1145-row native-DAG/Pulse replay preserves every preceding ACCEPT. All173 merged historical records and prior scoped certification evidence, three binder implementations, typed/contextual checks, four array engines, three PB engines and measured search/scoped-NBE/64-row-dispatch/40-assertion/cache-relocation optimizations remain. Copying executable verification wrappers now preserves execute permissions in each private campaign cache; the failed permission attempt and genuine original parent proof duration are retained. No admissions, weakened contracts/provenance, raised limits, invented caches or producer-only replay gains. Validation-only C compilation uses O1 with explicit tail-call optimization; see ARENA_PROFILE.md for measured build/runtime tradeoffs.
+| arena1-retained-union-fp-producer-122d075fc | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -2286,7 +2326,10 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 **`binder-accept-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (binder); replayed 2026-12-15T05:17:16.446471+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`floating-point-structural-12`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T08:05:03.345025+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-**`arithmetic-int-power-expansion`**: 3 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T08:17:16.343225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`floating-point-special-arithmetic-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T09:46:20.401496+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`floating-point-exact-conversions`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T11:44:52.701997+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
@@ -2304,9 +2347,6 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-**`floating-point-structural-12`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T08:05:03.345025+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`floating-point-special-arithmetic-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T09:46:20.401496+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 <!-- arena-scoped-acceptance:end -->
 
 <!-- arena-rule-matrix:start -->
@@ -7834,7 +7874,6 @@ Build current Carcara with Rust/Cargo (`cargo build --release --locked`); the ol
 - **cadical:** `2.1.2`; SHA-256 `5b6adcce8d4f8e4ca75706a12c6195821dac2309c7d9bc98483e768bdfbd5a4d`.
 
 Reference source builds: [Carcara `7043482ea0335e4146a13449e264299fbb904e8b`](https://github.com/ufmg-smite/carcara/tree/7043482ea0335e4146a13449e264299fbb904e8b), [sea-arena-lean `0bc50a1a592bd8cb5664a3a104bbfdaf0fef8d35`](https://github.com/seahorn/sea-arena-lean/tree/0bc50a1a592bd8cb5664a3a104bbfdaf0fef8d35), cvc5 1.5.0, Lean 4.35.0. Binary hashes identify the actual executables; archive builds can inherit an enclosing checkout's git label in `--version`. N-ary XNOR is not translated: the legacy left-fold and arena complement-of-XOR implementations disagree at odd arities. Internal partial division and overflow operators without a shared transport also remain N/A.
-
 <!-- arena-external:end -->
 
 <!-- arena-lean:start -->

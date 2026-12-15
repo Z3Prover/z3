@@ -320,6 +320,69 @@ struct exporter {
         return size && *size > 0 ? 941 : 0;
     }
 
+    unsigned floating_conversion_tag(app* a, std::vector<std::string>& params) {
+        auto* f = a->get_decl();
+        unsigned count = a->get_num_args(), ebits = 0, sbits = 0;
+        auto format = [&](sort* s) {
+            if (!floats.is_float(s)) return false;
+            ebits = floats.get_ebits(s);
+            sbits = floats.get_sbits(s);
+            return 2 <= ebits && ebits <= 8 && 2 <= sbits && sbits <= 64;
+        };
+        auto parameters = [&]() {
+            return f->get_num_parameters() == 2 &&
+                f->get_parameter(0).is_int() && f->get_parameter(1).is_int() &&
+                f->get_parameter(0).get_int() == static_cast<int>(ebits) &&
+                f->get_parameter(1).get_int() == static_cast<int>(sbits);
+        };
+        if (format(f->get_range())) {
+            auto kind = f->get_decl_kind();
+            if ((kind == OP_FPA_FP && f->get_num_parameters() == 0) ||
+                (kind == OP_FPA_TO_FP && parameters())) {
+                if (count == 3 && bv.is_bv(a->get_arg(0)) && bv.is_bv(a->get_arg(1)) &&
+                    bv.is_bv(a->get_arg(2)) && bv.get_bv_size(a->get_arg(0)) == 1 &&
+                    bv.get_bv_size(a->get_arg(1)) == ebits && bv.get_bv_size(a->get_arg(2)) + 1 == sbits)
+                    return 951;
+            }
+            if ((kind != OP_FPA_TO_FP && kind != OP_FPA_TO_FP_UNSIGNED) || !parameters())
+                return 0;
+            unsigned tag = 0;
+            if (kind == OP_FPA_TO_FP && count == 1 && bv.is_bv(a->get_arg(0)) &&
+                bv.get_bv_size(a->get_arg(0)) == ebits + sbits)
+                tag = 952;
+            else if (count == 2 && floats.is_rm(a->get_arg(0))) {
+                auto* x = a->get_arg(1);
+                if (bv.is_bv(x)) tag = kind == OP_FPA_TO_FP ? 954 : 955;
+                else if (kind == OP_FPA_TO_FP && arith.is_real(x)) tag = 953;
+                else if (kind == OP_FPA_TO_FP && floats.is_float(x)) tag = 956;
+            }
+            else if (kind == OP_FPA_TO_FP && count == 3 && floats.is_rm(a->get_arg(0)) &&
+                     arith.is_real(a->get_arg(1)) && arith.is_int(a->get_arg(2)))
+                tag = 957;
+            if (tag) params = {std::to_string(ebits), std::to_string(sbits)};
+            return tag;
+        }
+        if (count == 2 && floats.is_rm(a->get_arg(0)) && format(a->get_arg(1)->get_sort()) &&
+            bv.is_bv_sort(f->get_range()) && f->get_num_parameters() == 1 &&
+            f->get_parameter(0).is_int() &&
+            f->get_parameter(0).get_int() == static_cast<int>(bv.get_bv_size(f->get_range())) &&
+            (f->get_decl_kind() == OP_FPA_TO_SBV || f->get_decl_kind() == OP_FPA_TO_UBV)) {
+            params = {std::to_string(bv.get_bv_size(f->get_range()))};
+            return f->get_decl_kind() == OP_FPA_TO_SBV ? 958 : 959;
+        }
+        if (count != 1 || f->get_num_parameters() != 0) return 0;
+        if (f->get_decl_kind() == OP_FPA_BV2RM && floats.is_rm(f->get_range()) &&
+            bv.is_bv(a->get_arg(0)) && bv.get_bv_size(a->get_arg(0)) == 3)
+            return 962;
+        if (!format(a->get_arg(0)->get_sort())) return 0;
+        if (f->get_decl_kind() == OP_FPA_TO_IEEE_BV && bv.is_bv_sort(f->get_range()) &&
+            bv.get_bv_size(f->get_range()) == ebits + sbits)
+            return 960;
+        if (f->get_decl_kind() == OP_FPA_TO_REAL && arith.is_real(f->get_range()))
+            return 961;
+        return 0;
+    }
+
     unsigned floating_tag(app* a, std::vector<std::string>& params) {
         auto* f = a->get_decl();
         unsigned count = a->get_num_args();
@@ -347,8 +410,17 @@ struct exporter {
             if (floats.is_ninf(a)) return 902;
             if (floats.is_pzero(a)) return 903;
             if (floats.is_nzero(a)) return 904;
+            if (floats.get_ebits(a->get_sort()) <= 8 && floats.get_sbits(a->get_sort()) <= 64) {
+                scoped_mpf value(floats.fm());
+                scoped_mpz bits(floats.fm().mpq_manager());
+                if (!floats.is_numeral(a, value)) return 0;
+                floats.fm().to_ieee_bv_mpz(value, bits);
+                params = {rational(bits).to_string()};
+                return 950;
+            }
             return 0;
         }
+        if (unsigned tag = floating_conversion_tag(a, params)) return tag;
         if (f->get_num_parameters() == 0) {
             unsigned op = 0, arity = 3;
             bool rounded = true;
@@ -953,6 +1025,27 @@ void test_floating_point_transport() {
     params.clear();
     if (e.tag(to_app(opaque.get()), params) != 0)
         throw std::runtime_error("opaque floating-point name acquired a primitive tag");
+    auto* small = fp.mk_float_sort(3, 4);
+    scoped_mpf one(fp.fm());
+    fp.fm().set(one, 3, 4, 1);
+    expr_ref finite(fp.mk_value(one), m);
+    params.clear();
+    if (e.tag(to_app(finite.get()), params) != 950 || params != std::vector<std::string>{"24"})
+        throw std::runtime_error("incorrect finite floating-point bit encoding");
+    bv_util bv(m);
+    expr_ref bits(bv.mk_numeral(rational(24), 7), m);
+    expr_ref reinterpreted(fp.mk_to_fp(small, bits), m);
+    params.clear();
+    if (e.tag(to_app(reinterpreted.get()), params) != 952 || params != std::vector<std::string>{"3", "4"})
+        throw std::runtime_error("incorrect floating-point bit reinterpretation");
+    expr_ref encoded(fp.mk_to_ieee_bv(finite), m);
+    params.clear();
+    if (e.tag(to_app(encoded.get()), params) != 960 || !params.empty())
+        throw std::runtime_error("incorrect floating-point encoding operation");
+    expr_ref real(fp.mk_to_real(finite), m);
+    params.clear();
+    if (e.tag(to_app(real.get()), params) != 961 || !params.empty())
+        throw std::runtime_error("incorrect floating-point real conversion");
 }
 
 void test_rotation_parameters() {
