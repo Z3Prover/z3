@@ -65,7 +65,8 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 18000 && I.v index < 18212) {
+  if ((I.v index >= 18000 && I.v index < 18212) ||
+      (I.v index >= 23000 && I.v index < 23019)) {
     ArenaBinderTests.run index
   } else if (I.v index >= 17000 && I.v index < 17212) {
     ArenaArrayFunctionTests.run index
@@ -1662,6 +1663,9 @@ fn run (index:I.t)
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 10700 && I.v index < 10722) {
         let a, b = A.power_pair (I.v index - 10700);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 10800 && I.v index < 10840) {
+        let a, b = A.power_choice_pair (I.v index - 10800);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
