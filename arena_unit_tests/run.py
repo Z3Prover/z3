@@ -1057,7 +1057,15 @@ BINDER_CONTROLS = {
 }
 BINDER_CONTROLS.update(NATIVE_BINDER_CONTROLS)
 add_controls(BINDER_CONTROLS)
+ARITHMETIC_POWER_CONTROLS = {
+    **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
+    **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
+    25200: ("power_product_wrong_advertised_root", 4294967295),
+    25201: ("power_product_disconnected_transitivity", 4294967295),
+    25202: ("power_product_shared_pending_occurrences", 2),
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
                    "datatype": range(1113, 1124),
@@ -1539,6 +1547,7 @@ def pulse(args):
         text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
                  "      ArenaReplay.check p a b", "    }"]
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "arithmetic-power": "ArenaIntegerPowerProductTests",
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
                        "datatype": "ArenaDatatypeTests",
@@ -1645,6 +1654,7 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "arithmetic-power": ARITHMETIC_POWER_CONTROLS,
                            "finite-field": FINITE_FIELD_CONTROLS,
                            "pseudo-boolean": PB_CONTROLS,
                            "datatype": DATATYPE_CONTROLS,
@@ -2420,8 +2430,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "array-function", "binder",
-                                                       "pseudo-boolean", "pseudo-Boolean", "datatype"),
+    parser.add_argument("--acceptance-family", choices=tuple(ACCEPTANCE_ROWS),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

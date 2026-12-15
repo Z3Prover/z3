@@ -11,6 +11,7 @@ module IR = Z3.Arith.Integer.Rewrite
 module AR = Z3.Arith.Soundness
 module I = Z3.Arith.Integer.Semantics
 module IP = Z3.Arith.Integer.Power
+module PP = Z3.Arith.Integer.RewritePowerProduct
 module T = Z3.Semantics.Core
 module V = Z3.Datatype.Value
 module S = Z3.Datatype.Signature
@@ -115,7 +116,7 @@ let leaf (a b:expr) : bool =
   AR.equivalent a b || rounded a b ||
   (b = C.false_expr && indivisible a) || (a = C.false_expr && indivisible b) ||
   distributed a b || distributed b a || absolute a b || absolute b a ||
-  length_bound a b || length_bound b a || power a b || power b a
+  length_bound a b || length_bound b a || power a b || power b a || PP.check a b
 
 [@@"opaque_to_smt"]
 let rec check (fuel:nat) (a b:expr) : Tot bool (decreases %[fuel; 0]) =

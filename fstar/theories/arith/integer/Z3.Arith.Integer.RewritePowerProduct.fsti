@@ -1,0 +1,47 @@
+module Z3.Arith.Integer.RewritePowerProduct
+
+#set-options "--fuel 1 --ifuel 0 --z3rlimit 10"
+
+open Z3.Ast.Syntax
+module A = Z3.Arith.Linear.Syntax
+module I = Z3.Arith.Integer.Semantics
+module AR = Z3.Arith.Soundness
+module D = Z3.Ast.Scope
+module T = Z3.Semantics.Core
+module S = Z3.Datatype.Signature
+module V = Z3.Datatype.Value
+module L = FStar.List.Tot
+
+let rec repeated (x:expr) (xs:list expr) : Tot bool (decreases (L.length xs)) =
+  match xs with [] -> true | y :: rest -> y = x && repeated x rest
+
+let exponent (y:expr) : option nat =
+  if get_sort y <> A.int_s then None
+  else match A.numeral y with
+  | Some (n, 1) -> if n >= 2 && n <= 64 then Some n else None
+  | _ -> None
+
+let expanded (x:expr) (n:nat) (b:expr) : bool =
+  match b with
+  | App f xs -> I.classify f = I.Calculate A.Mul &&
+                sorts_match xs f.domain && L.length xs = n && repeated x xs
+  | _ -> false
+
+[@@"opaque_to_smt"]
+let leaf (a b:expr) : bool =
+  get_sort a = A.int_s && get_sort b = A.int_s &&
+  (match a with
+   | App f [x; y] ->
+     I.classify f = I.Power && get_sort x = A.int_s &&
+     (match exponent y with Some n -> expanded x n b | None -> false)
+   | _ -> false)
+
+let check (a b:expr) : bool =
+  Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
+  (leaf a b || leaf b a)
+
+val lemma_check (#base:sort -> Type0) (s:S.checked_schema)
+    (bc:S.boolean_carrier base) (model:T.scalar_model base)
+    (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ check a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b)

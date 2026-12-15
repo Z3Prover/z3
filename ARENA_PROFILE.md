@@ -5,6 +5,75 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Bounded Int-power expansion milestone: 2026-12-15
+
+Base: verified merge `dcc4d491a`, plus the exact source/artifact hashes in
+`build\arena_power_product_publish\results.json`. Proof snapshot:
+`/home/nbjorner/z3-arith-a462/source-power-product-v4`.
+
+| Successful phase | Seconds | Evidence |
+|---|---:|---|
+| Initial new mathematical closure, 56 sources, four workers | 5.57 | `build\arena_power_product_math_v3.log` |
+| Final dispatcher closure, 64 sources, four workers, normal limits | 23.42 | `build\arena_power_product_dispatch_math.log` |
+| New argument-product / expanded-value proofs | 0.410 / 0.093 | Same final log |
+| New typed-power / leaf / wrapper proofs | 0.222 / 0.225 / 0.053 | Same final log |
+| Retained successful production gate, 353 sources, four workers | 178.382 | Publication receipt; initially verified during the first replay attempt |
+| Four-row diagnostic fixture gate, three modules | 17.912 | `build\arena_power_product_v2\results.json` |
+| Exact three-gain publication fixture gate, three modules | 16.649 | `build\arena_power_product_publish\results.json` |
+| Publication fixture dependency discovery | 3.427 | `fixture-dependencies.log.timing.json` |
+| Publication extraction / C compilation | 10.611 / 31.224 | Publication output's command timing sidecars |
+| Scheduler/scope tests, 67, including 19 unavailable-tool skips | 4.095 | `build\arena_power_product_scheduler_tests.log` |
+| Targeted reporting/retention/family tests, 28 | 5.758 | `build\arena_power_product_harness_tests_v2.log` |
+| Progress/visualization tests, 13, including one browser skip | 2.783 | `build\arena_power_product_progress_tests.log` |
+
+```mermaid
+flowchart LR
+    M["64-source normal proof gate: 23.42s"] --> P["353-source producer-independent replay gate: 178.382s"]
+    P --> F["Exact 3-gain fixture gate: 16.649s"]
+    F --> E["Extraction: 10.611s"]
+    E --> C["C compilation: 31.224s"]
+    C --> R["3 ACCEPT; 29 controls; frame 149"]
+```
+
+The mathematical gate and initial production replay preparation overlapped,
+using separate caches with a combined eight-worker ceiling. The 353-source
+time is retained provenance from that successful dependency gate, not elapsed
+time newly spent by each warm retry. The four-row diagnostic and exact
+three-row publication runs are separate genuine replays. The diagnostic
+leaves row 146 PARTIAL 1; only rows 222-224 enter the acceptance update.
+No new native build or producer regeneration is required: C++ and all 111
+attested producer hashes remain those of the measured integration binary.
+Native extraction is fresh against that same archived executable.
+
+Rather than normalizing large power expressions in the proof, the new checker
+proves a recursive argument-product invariant, then separately transports
+typed multiplication, typed power, leaf equality and dispatcher equality.
+Every new helper uses resource limit 10; the slowest takes 0.410s. Existing
+dispatcher distribution and leaf-glue proofs take 3.062s and 4.773s, respectively;
+these inherited broad obligations remain profiling targets, not new limits.
+
+Initial development failures are retained: structural list termination with
+zero induction fuel needed an explicit list-length measure, and the new
+implementation needed its own namespace imports. Neither fix raises limits.
+The first full replay passed production and fixture verification but its
+runtime controls caught a test constructor using binary multiplication tag 17
+for an n-ary term. Correcting it to arithmetic tag 24 matches the real native
+proofs, without weakening the classifier. Its log/output remain in
+`build\arena_power_product_pulse.log` / `build\arena_power_product`.
+The 29 successful controls distinguish twelve full-DAG acceptances, fourteen
+classifier refusals and three graph-integrity/pending-occurrence checks.
+
+The generated mixed snapshot records 709 ACCEPTs, including 146 arithmetic
+ACCEPTs, and retains all 148 preceding history dictionaries. Its unselected
+cases keep their original receipts. Neither the incoming 739-row parent union
+nor the new scoped gains are advertised as a fresh complete campaign.
+The publication guard checks exact staged bytes for changed checker inputs
+and all 111 producer inputs/outputs. It separately records 298 unchanged
+inherited checker/harness inputs with CRLF worktree versus LF Git bytes,
+verifying that their only difference is newline encoding. It does not claim
+whole-checker Git-byte identity, alter those unrelated inputs or replace the
+real replay's exact worktree/source-stability checks.
+
 ## arena2 post-unit-producer integration: 2026-12-15
 
 Inputs: published `arena2` `5191f4232` and incoming `arena`
