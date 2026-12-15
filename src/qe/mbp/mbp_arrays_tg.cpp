@@ -409,12 +409,16 @@ struct mbp_array_tg::impl {
         }
         if (!m_use_mdl) 
             return progress;        
+        // model based ackermannization: two reads of the same array are
+        // related by their indices, which are either equal or different
+        // in the model.
         for (unsigned i = 0; i < rdTerms.size(); ++i) {
             app* e1 = rdTerms.get(i);
             expr* a1 = e1->get_arg(0);
             for (unsigned j = i + 1; j < rdTerms.size(); ++j) {
                 app* e2 = rdTerms.get(j);
-                if (!is_seen(e1, e2) && a1 == e2) {
+                expr* a2 = e2->get_arg(0);
+                if (!is_seen(e1, e2) && a1 == a2) {
                     mark_seen(e1, e2);
                     progress = true;
                     for (unsigned k = 1; k < e1->get_num_args(); ++k) {
