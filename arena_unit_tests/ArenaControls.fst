@@ -41,6 +41,7 @@ module GroundPredicateSequence = ArenaSequenceGroundPredicateTests
 module ElementSequence = ArenaSequenceElementTests
 module CharacterSequence = ArenaSequenceCharacterTests
 module BoundarySequence = ArenaSequenceBoundaryTests
+module HigherOrderSequence = ArenaSequenceHigherOrderTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 module PB = ArenaPbTests
@@ -66,7 +67,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 24000 && I.v index < 24213) {
+  if (ArenaValueTests.selected (I.v index)) {
+    ArenaValueTests.run index
+  } else if (I.v index >= 24000 && I.v index < 24213) {
     ArenaFloatingPointTests.run index
   } else if ((I.v index >= 19000 && I.v index < 19212) ||
              (I.v index >= 23000 && I.v index < 23019) ||
@@ -82,6 +85,10 @@ fn run (index:I.t)
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
+  } else if (I.v index >= 10300 && I.v index < 10332) {
+    HigherOrderSequence.cases_length ();
+    let a, b = FStar.List.Tot.index HigherOrderSequence.cases (I.v index - 10300);
+    ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 10200 && I.v index < 10240) {
     BoundarySequence.cases_length ();
     let a, b = FStar.List.Tot.index BoundarySequence.cases (I.v index - 10200);

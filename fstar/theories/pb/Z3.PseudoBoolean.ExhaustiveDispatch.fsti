@@ -10,6 +10,13 @@ module R = Z3.Proof.Clause
 type assignment = expr -> bool
 
 let bounded (n:int) = -128 <= n && n <= 128
+let rec rational_parameters (params:list int) (count:nat) : Tot bool (decreases params) =
+  match params with
+  | [] -> count = 0
+  | n :: d :: rest ->
+    count > 0 && bounded n && d > 0 && d <= 128 &&
+    rational_parameters rest (count - 1)
+  | _ -> false
 let pb_parameters (f:func_decl) (args:list expr) : list int =
   if f.interp = Some 503 || f.interp = Some 504 then
     match f.int_params with
@@ -18,7 +25,10 @@ let pb_parameters (f:func_decl) (args:list expr) : list int =
   else f.int_params
 
 let pb_opcode (f:func_decl) : nat =
-  if f.interp = Some 550 || (f.interp = Some 501 && f.decl_name = "pble") then 550
+  if f.interp = Some 520 && f.decl_name = "pbge.rational" then 561
+  else if f.interp = Some 521 && f.decl_name = "pble.rational" then 560
+  else if f.interp = Some 522 && f.decl_name = "pbeq.rational" then 562
+  else if f.interp = Some 550 || (f.interp = Some 501 && f.decl_name = "pble") then 550
   else if f.interp = Some 551 || (f.interp = Some 500 && f.decl_name = "pbge") then 551
   else if f.interp = Some 552 || (f.interp = Some 502 && f.decl_name = "pbeq") then 552
   else if (f.interp = Some 503 && f.decl_name = "at-least") ||
@@ -31,6 +41,9 @@ let pb_opcode (f:func_decl) : nat =
 let opcode (f:func_decl) (args:list expr) : nat =
   if f.domain <> L.map get_sort args || f.range <> bool_sort ||
      not (L.for_all (fun a -> get_sort a = bool_sort) args) then 0
+  else if pb_opcode f = 560 || pb_opcode f = 561 || pb_opcode f = 562 then
+    if L.length args <= 8 && rational_parameters f.int_params (L.length args + 1)
+    then pb_opcode f else 0
   else if pb_opcode f <> 0 then
     (match pb_parameters f args with
      | k :: coefficients ->
@@ -56,7 +69,8 @@ let rec covered (atoms:list expr) (e:expr) : Tot bool (decreases e) =
     if op = 1000 then L.mem e atoms
     else if op = 8 || op = 9 then true
     else if op = 1 || op = 7 || op = 13 || op = 14 ||
-            op = 550 || op = 551 || op = 552 then covered_args atoms args
+            op = 550 || op = 551 || op = 552 ||
+            op = 560 || op = 561 || op = 562 then covered_args atoms args
     else false
   | _ -> false
 and covered_args (atoms:list expr) (args:list expr) : Tot bool (decreases args) =
@@ -89,6 +103,14 @@ let rec evaluate (env:assignment) (e:expr) : Tot bool (decreases e) =
          let value = weighted env coefficients args in
          if op = 550 then value <= k else if op = 551 then value >= k else value = k
        | _ -> false)
+    else if op = 560 || op = 561 || op = 562 then
+      (match f.int_params with
+       | n :: d :: coefficients ->
+         let value, denominator = rational_weighted env coefficients args in
+         let lhs = value * d in
+         let rhs = n * denominator in
+         if op = 560 then lhs <= rhs else if op = 561 then lhs >= rhs else lhs = rhs
+       | _ -> false)
     else false
   | _ -> false
 and evaluate_args (env:assignment) (op:nat) (args:list expr)
@@ -105,6 +127,13 @@ and weighted (env:assignment) (coefficients:list int) (args:list expr)
   | a :: rest, c :: coefficients' ->
     (if evaluate env a then c else 0) + weighted env coefficients' rest
   | _ -> 0
+and rational_weighted (env:assignment) (coefficients:list int) (args:list expr)
+  : Tot (int & int) (decreases args) =
+  match args, coefficients with
+  | a :: rest, n :: d :: coefficients' ->
+    let tail, denominator = rational_weighted env coefficients' rest in
+    ((if evaluate env a then n * denominator else 0) + tail * d, d * denominator)
+  | _, _ -> (0, 1)
 
 let lookup (atoms:list expr) (x y z:bool) (e:expr) : bool =
   match atoms with
@@ -143,3 +172,9 @@ val lemma_environment (atoms:list expr) (e:expr) (left right:assignment)
 
 val lemma_check (a b:expr) (env:assignment)
   : Lemma (requires check a b) (ensures evaluate env a == evaluate env b)
+
+#push-options "--z3rlimit 10"
+val lemma_rational_denominator (env:assignment) (coefficients:list int) (args:list expr)
+  : Lemma (requires rational_parameters coefficients (L.length args))
+    (ensures snd (rational_weighted env coefficients args) > 0)
+#pop-options

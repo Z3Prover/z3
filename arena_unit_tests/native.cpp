@@ -18,6 +18,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/seq_decl_plugin.h"
 #include "ast/pb_decl_plugin.h"
 #include "ast/datatype_decl_plugin.h"
+#include "ast/dl_decl_plugin.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/th_rewriter.h"
@@ -98,9 +99,10 @@ struct exporter {
     seq_util seq;
     pb_util pb;
     datatype_util datatypes;
+    datalog::dl_decl_util domains;
     fpa_util floats;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m), floats(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m), domains(m), floats(m) {}
 
     bool datatype_shape(sort* s, unsigned& first, int& second) {
         if (!datatypes.is_datatype(s)) return false;
@@ -123,6 +125,12 @@ struct exporter {
         if (bv.is_bv_sort(s)) return "(SortApp (BvSymbol " + std::to_string(bv.get_bv_size(s)) + ") [])";
         if (fields.is_ff(s))
             return "(SortApp (FiniteFieldSymbol " + fields.modulus(s).to_string() + ") [])";
+        if (domains.is_finite_sort(s)) {
+            auto size = domains.try_get_size(s);
+            if (size && *size > 0)
+                return "(SortApp (ExtensionSymbol 940 " + std::to_string(*size) +
+                    ") [(BaseSort " + quote("finite-domain!" + std::to_string(s->get_id())) + ")])";
+        }
         if (floats.is_float(s))
             return "(SortApp (FloatSymbol " + std::to_string(floats.get_ebits(s)) +
                 " " + std::to_string(floats.get_sbits(s)) + ") [])";
@@ -284,6 +292,34 @@ struct exporter {
         }
     }
 
+    unsigned finite_domain_tag(app* a, std::vector<std::string>& params) {
+        auto* d = a->get_decl();
+        if (d->get_family_id() != domains.get_family_id() || d->get_arity() != a->get_num_args())
+            return 0;
+        if (d->get_decl_kind() == datalog::OP_DL_CONSTANT) {
+            auto* s = a->get_sort();
+            if (!domains.is_finite_sort(s) || d->get_arity() != 0 ||
+                d->get_num_parameters() != 2 || !d->get_parameter(0).is_rational() ||
+                !d->get_parameter(1).is_ast() || d->get_parameter(1).get_ast() != s)
+                return 0;
+            auto size = domains.try_get_size(s);
+            auto const& n = d->get_parameter(0).get_rational();
+            if (!size || *size == 0 || !n.is_uint64() || n.get_uint64() >= *size)
+                return 0;
+            params = {n.to_string()};
+            return 940;
+        }
+        if (d->get_decl_kind() != datalog::OP_DL_LT || d->get_arity() != 2 ||
+            d->get_num_parameters() != 0 || !m.is_bool(a))
+            return 0;
+        auto* s = a->get_arg(0)->get_sort();
+        if (!domains.is_finite_sort(s) || a->get_arg(1)->get_sort() != s ||
+            d->get_domain(0) != s || d->get_domain(1) != s)
+            return 0;
+        auto size = domains.try_get_size(s);
+        return size && *size > 0 ? 941 : 0;
+    }
+
     unsigned floating_tag(app* a, std::vector<std::string>& params) {
         auto* f = a->get_decl();
         unsigned count = a->get_num_args();
@@ -369,6 +405,17 @@ struct exporter {
     unsigned tag(app* a, std::vector<std::string>& params) {
         auto* d = a->get_decl();
         auto k = d->get_decl_kind();
+        if (m.is_model_value(a)) {
+            if (a->get_num_args() != 0 || d->get_arity() != 0 ||
+                !m.is_uninterp(a->get_sort()) || d->get_num_parameters() != 2 ||
+                !d->get_parameter(0).is_int() || !d->get_parameter(1).is_ast() ||
+                d->get_parameter(1).get_ast() != a->get_sort())
+                return 0;
+            params = {std::to_string(static_cast<unsigned>(d->get_parameter(0).get_int()))};
+            return 930;
+        }
+        if (d->get_family_id() == domains.get_family_id())
+            return finite_domain_tag(a, params);
         if (d->get_family_id() == floats.get_family_id()) return floating_tag(a, params);
         if (integer_function(d) && a->get_num_args() == d->get_arity()) {
             for (unsigned i = 0; i < a->get_num_args(); ++i)
@@ -404,20 +451,33 @@ struct exporter {
             case OP_AT_MOST_K: result = 504; cardinality = true; break;
             default: return 0;
             }
-            if (!m.is_bool(a) || d->get_num_parameters() != (cardinality ? 1 : a->get_num_args() + 1))
+            if (!m.is_bool(a) || d->get_arity() != a->get_num_args() ||
+                d->get_num_parameters() != (cardinality ? 1 : a->get_num_args() + 1))
                 return 0;
             for (auto const& p : d->parameters())
                 if (!p.is_int() && !p.is_rational()) return 0;
             n = pb.get_k(d);
-            if (!n.is_int() || (cardinality && n.is_neg())) return 0;
+            if (cardinality && (!n.is_int() || n.is_neg())) return 0;
+            bool integral = n.is_int();
+            std::vector<rational> exact{n};
             std::vector<std::string> values{n.to_string()};
             for (unsigned i = 0; i < a->get_num_args(); ++i) {
-                if (!m.is_bool(a->get_arg(i))) return 0;
+                if (!m.is_bool(a->get_arg(i)) || d->get_domain(i) != a->get_arg(i)->get_sort())
+                    return 0;
                 if (!cardinality) {
                     n = pb.get_coeff(d, i);
-                    if (!n.is_int()) return 0;
+                    integral = integral && n.is_int();
+                    exact.push_back(n);
                     values.push_back(n.to_string());
                 }
+            }
+            if (!integral) {
+                values.clear();
+                for (auto const& value : exact) {
+                    values.push_back(numerator(value).to_string());
+                    values.push_back(denominator(value).to_string());
+                }
+                result += 20;
             }
             params = std::move(values);
             return result;
@@ -611,6 +671,9 @@ struct exporter {
             case OP_STRING_IS_DIGIT: return 431;
             case OP_STRING_TO_CODE: return 432;
             case OP_STRING_FROM_CODE: return 433;
+            case OP_SEQ_MAP: return 434;
+            case OP_SEQ_MAPI: return 435;
+            case OP_SEQ_FOLDL: return 436;
             case OP_SEQ_TO_RE: return 401;
             case OP_RE_EMPTY_SET: return 402;
             case OP_RE_FULL_SEQ_SET: return 403;
@@ -675,6 +738,12 @@ struct exporter {
             if (op == 706) declaration_name = "array.map.function";
             if (op == 707) declaration_name = "array.as-function";
             if (op == 708) declaration_name = "int.function";
+            if (op == 930) declaration_name = "model.value";
+            if (op == 940) declaration_name = "fd.numeral";
+            if (op == 941) declaration_name = "fd.lt";
+            if (op == 520) declaration_name = "pbge.rational";
+            if (op == 521) declaration_name = "pble.rational";
+            if (op == 522) declaration_name = "pbeq.rational";
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
             value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
             for (unsigned i = 0; i < a->get_num_args(); ++i) {
@@ -999,12 +1068,14 @@ void test_pseudo_boolean_transport() {
     parameter fractions[] = {parameter(rational(3, 2)), parameter(rational(1, 2)), parameter(1)};
     expr_ref fractional(m.mk_app(pb.get_family_id(), OP_PB_GE, 3, fractions, 2, args), m);
     std::vector<std::string> values;
-    if (e.tag(to_app(fractional), values) != 0 || !values.empty())
-        throw std::runtime_error("fractional pseudo-Boolean parameters were truncated");
+    if (e.tag(to_app(fractional), values) != 520 ||
+        values != std::vector<std::string>{"3", "2", "1", "2", "1", "1"})
+        throw std::runtime_error("fractional pseudo-Boolean parameters were not retained exactly");
     parameter malformed[] = {parameter(m.mk_bool_sort()), parameter(2), parameter(3)};
     func_decl_info info(pb.get_family_id(), OP_PB_GE, 3, malformed);
     func_decl_ref bad(m.mk_func_decl(symbol("pbge"), 2, domain, m.mk_bool_sort(), info), m);
     expr_ref invalid(m.mk_app(bad.get(), 2u, args), m);
+    values.clear();
     if (e.tag(to_app(invalid), values) != 0 || !values.empty())
         throw std::runtime_error("non-numeric pseudo-Boolean parameters acquired a builtin tag");
 }
@@ -1126,6 +1197,80 @@ void test_integer_array_function_transport() {
         throw std::runtime_error("non-function map parameter acquired a function identity");
 }
 
+void test_model_value_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    sort_ref carrier(m.mk_uninterpreted_sort(symbol("model-value-carrier")), m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (unsigned index : {0u, 1u, 4294967295u}) {
+        expr_ref value(m.mk_model_value(index, carrier), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(value), parameters) != 930 ||
+            parameters != std::vector<std::string>{std::to_string(index)})
+            throw std::runtime_error("native model-value identity was not preserved");
+    }
+    expr_ref named(m.mk_const("model.value", carrier), m);
+    expr_ref interpreted(m.mk_model_value(0, arith.mk_int()), m);
+    for (expr* value : {named.get(), interpreted.get()}) {
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(value), parameters) == 930)
+            throw std::runtime_error("non-carrier model value acquired a finite-context identity");
+    }
+    parameter wrong_link[] = {parameter(0), parameter(arith.mk_int())};
+    func_decl_info info(model_value_family_id, OP_MODEL_VALUE, 2, wrong_link);
+    func_decl_ref forged(m.mk_func_decl(symbol("model.value"), 0u, nullptr, carrier, info), m);
+    expr_ref malformed(m.mk_const(forged), m);
+    std::vector<std::string> parameters;
+    if (e.tag(to_app(malformed), parameters) != 0 || !parameters.empty())
+        throw std::runtime_error("model-value sort parameter mismatch was accepted");
+}
+
+void test_finite_domain_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    datalog::dl_decl_util dl(m);
+    sort_ref domain(dl.mk_sort(symbol("transport-domain"), 4), m);
+    sort_ref other(dl.mk_sort(symbol("transport-other-domain"), 4), m);
+    std::ostringstream output;
+    exporter e(m, output);
+    if (e.sort_text(domain) == e.sort_text(other) ||
+        e.sort_text(domain).find("(ExtensionSymbol 940 4)") == std::string::npos)
+        throw std::runtime_error("finite-domain sort identity or cardinality was lost");
+    expr_ref one(dl.mk_numeral(1, domain), m);
+    expr_ref two(dl.mk_numeral(2, domain), m);
+    expr_ref less(dl.mk_lt(one, two), m);
+    std::vector<std::string> parameters;
+    if (e.tag(to_app(one), parameters) != 940 || parameters != std::vector<std::string>{"1"})
+        throw std::runtime_error("finite-domain numeral was not transported");
+    parameters.clear();
+    if (e.tag(to_app(less), parameters) != 941 || !parameters.empty())
+        throw std::runtime_error("finite-domain comparison was not transported");
+    for (auto const& n : {rational(-1), rational(1, 2), rational(4)}) {
+        parameter ps[] = {parameter(n), parameter(domain.get())};
+        func_decl_info info(dl.get_family_id(), datalog::OP_DL_CONSTANT, 2, ps);
+        func_decl_ref f(m.mk_func_decl(symbol("N"), 0u, nullptr, domain, info), m);
+        expr_ref bad(m.mk_const(f), m);
+        parameters.clear();
+        if (e.tag(to_app(bad), parameters) != 0 || !parameters.empty())
+            throw std::runtime_error("out-of-domain finite-domain numeral was accepted");
+    }
+    parameter ps[] = {parameter(rational(1)), parameter(other.get())};
+    func_decl_info info(dl.get_family_id(), datalog::OP_DL_CONSTANT, 2, ps);
+    func_decl_ref f(m.mk_func_decl(symbol("N"), 0u, nullptr, domain, info), m);
+    expr_ref bad(m.mk_const(f), m);
+    parameters.clear();
+    if (e.tag(to_app(bad), parameters) != 0 || !parameters.empty())
+        throw std::runtime_error("finite-domain numeral's sort link was ignored");
+    sort* signature[] = {domain, domain};
+    func_decl_ref named(m.mk_func_decl(symbol("fd.lt"), 2, signature, m.mk_bool_sort()), m);
+    expr_ref lookalike(m.mk_app(named, one.get(), two.get()), m);
+    parameters.clear();
+    if (e.tag(to_app(lookalike), parameters) != 0)
+        throw std::runtime_error("uninterpreted finite-domain lookalike acquired a builtin tag");
+}
+
 void test_bit_predicate_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -1154,6 +1299,8 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     test_extended_finite_set_names();
     test_boolean_array_transport();
     test_integer_array_function_transport();
+    test_model_value_transport();
+    test_finite_domain_transport();
     std::ifstream input(argv[++i]);
     std::filesystem::path directory(argv[++i]);
     if (!input) throw std::runtime_error("cannot open arena cases");

@@ -216,6 +216,8 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         case OP_SEQ_LAST_INDEX: result.op = 114; break;
         case OP_STRING_LT: result.op = 115; break;
         case OP_STRING_LE: result.op = 116; break;
+        case OP_SEQ_MAP: result.op = 117; break;
+        case OP_SEQ_MAPI: result.op = 118; break;
         case OP_STRING_CONST:
             if (decl->get_parameter(0).get_zstring().empty()) result.op = 88;
             break;
@@ -280,7 +282,7 @@ Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source) const
     auto p = describe(source, source);
     if (p.source.op == 100)
         p.bound = view({p.third.arg0});
-    else if (p.source.op == 91 && p.left.op == 100)
+    else if (p.source.op == 91 && (p.left.op == 100 || p.left.op == 118))
         p.bound = view({p.left.arg2});
     else if ((p.source.op == 102 || p.source.op == 103) && p.left.op == 90) {
         if (p.atom.op == 90 && p.atom.arity == 2) {
@@ -352,6 +354,8 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
         auto condition = b.mk_arith(OP_LE, {length, count});
         result = b.mk_basic(OP_ITE, {condition, length, count});
     }
+    else if (plan.kind == 313)
+        result = b.mk(m_seq_family, OP_SEQ_LENGTH, {{plan.operand}});
     else if (plan.kind == 400) {
         parameter s(b.a.get_sort(source));
         result = b.mk(m_finite_set_family, OP_FINITE_SET_EMPTY, {}, 1, &s);

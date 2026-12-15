@@ -841,6 +841,8 @@ add_controls({10100 + i: (f"sequence_character_accept_{i}", 0) for i in range(30
 add_controls({10130 + i: (f"sequence_character_reject_{i}", 1) for i in range(35)})
 add_controls({10200 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(28)})
 add_controls({10228 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
+add_controls({10300 + i: (f"sequence_higher_order_accept_{i}", 0) for i in range(16)})
+add_controls({10316 + i: (f"sequence_higher_order_reject_{i}", 1) for i in range(16)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -1068,6 +1070,48 @@ BINDER_CONTROLS = {
 }
 BINDER_CONTROLS.update(NATIVE_BINDER_CONTROLS)
 add_controls(BINDER_CONTROLS)
+MODEL_VALUE_CONTROLS = {
+    22000: ("model_value_equality", 0),
+    22001: ("model_value_reverse_equality", 0),
+    22002: ("model_value_distinctness", 0),
+    22003: ("model_value_congruence", 0),
+    22004: ("model_value_wrong_truth", 1),
+    22005: ("model_value_identical_points", 1),
+    22006: ("model_value_negative_ordinal", 4294967295),
+    22007: ("model_value_uninterpreted_lookalike", 1),
+    22008: ("model_value_shared_pending_occurrences", 2),
+    22009: ("model_value_wrong_advertised_root", 4294967295),
+    22010: ("model_value_missing_congruence", 4294967295),
+    22011: ("model_value_nonnullary_application", 4294967295),
+    22012: ("model_value_unsigned_ordinal_boundary", 0),
+    22013: ("model_value_interpreted_sort", 4294967295),
+    22014: ("model_value_context_free_preserved", 1),
+    22015: ("model_value_context_over_budget", 4294967295),
+    22016: ("model_value_context_within_budget", 0),
+}
+add_controls(MODEL_VALUE_CONTROLS)
+add_controls({
+    28000 + i: (f"distinct_rewrite_{i}", 0 if i in {0, 1, 3, 4, 6, 7, 12, 14, 16} else 1)
+    for i in range(18)
+})
+add_controls({
+    29000 + i: (f"value_ite_{i}", 0 if i in {0, 1, 2, 4, 5, 6, 7, 12, 14} else 1)
+    for i in range(15)
+})
+add_controls({
+    26000 + i: (f"finite_domain_{i}", 0 if i < 8 else 1)
+    for i in range(16)
+})
+add_controls({
+    27000 + i: (f"rational_pb_{i}", 0 if i < 6 or i >= 14 else 1)
+    for i in range(16)
+})
+TYPED_VALUE_CONTROLS = {
+    index: CONTROLS[index]
+    for group in (range(22000, 22017), range(28000, 28018), range(29000, 29015),
+                  range(26000, 26016), range(27000, 27016))
+    for index in group
+}
 FLOATING_POINT_CONTROLS = {
     **{24000 + i: (f"floating_point_accept_{i}", 0) for i in range(44)},
     **{24100 + i: (f"floating_point_reject_{i}", 1) for i in range(16)},
@@ -1098,9 +1142,11 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
-                   "datatype": range(1113, 1124), "binder": range(1133, 1146),
+                   "datatype": range(1113, 1124),
+                   "binder": {1133, 1134, *range(1137, 1146)},
                    "floating-point": range(1000, 1044),
-                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136}}
+                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
+                   "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1451,8 +1497,13 @@ def prepare(args):
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/array/Z3.Array.BooleanDispatch.fst",
             "theories/array/Z3.Array.FunctionDispatch.fst",
-            "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
+            "semantics/Z3.Semantics.FiniteContextTests.fst",
+            "glue/proof/Z3.Proof.DistinctRewriteTests.fst",
+            "glue/proof/Z3.Proof.ValueIteTests.fst",
+            "glue/proof/Z3.Proof.FiniteDomainRewriteTests.fst",
+            "theories/pb/Z3.PseudoBoolean.RationalTests.fst",
             "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
+            "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1464,7 +1515,8 @@ def prepare(args):
             "theories/seq/Z3.Seq.ConditionalDispatch.fst",
             "theories/seq/Z3.Seq.ElementDispatch.fst",
             "theories/seq/Z3.Seq.CharacterDispatch.fst",
-            "theories/seq/Z3.Seq.BoundaryDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.BoundaryDispatch.fst",
+            "theories/seq/Z3.Seq.HigherOrderDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1478,7 +1530,11 @@ def prepare(args):
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
     checked = {name: sha256(cache / (Path(name).name + ".checked")) for name in sources
                if (cache / (Path(name).name + ".checked")).is_file()}
-    if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
+    previous_identity = dict(previous.get("identity") or {})
+    previous_directory = previous_identity.pop("verification_directory", None)
+    current_identity = {key: value for key, value in identity.items()
+                        if key != "verification_directory"}
+    if previous_identity != current_identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
         wrapper = cache / "arena-verify-fstar"
@@ -1493,6 +1549,10 @@ def prepare(args):
             raise ValueError("Production proof sources changed during verification; no stamp written")
         previous = dict(identity=identity, seconds=time.perf_counter() - start,
                         checked={name: sha256(cache / (Path(name).name + ".checked")) for name in sources})
+        stamp.write_text(json.dumps(previous, indent=2) + "\n")
+    elif previous_directory != str(verification_directory):
+        previous = dict(previous, identity=identity,
+                        retained_verification_directory=previous_directory)
         stamp.write_text(json.dumps(previous, indent=2) + "\n")
     return dict(dependencies_sha256=hashes, fstar=identity["fstar"], smt=version,
                 z3rlimit_factor=16, dependency_verification_seconds=previous["seconds"]), match.group(1)
@@ -1583,6 +1643,7 @@ def pulse(args):
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
+                       "typed-value": "ArenaValueTests",
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
@@ -1592,8 +1653,16 @@ def pulse(args):
     for number, group in enumerate(groups):
         text += [f"fn run_group_{number} (index:I.t)", *header, "  match I.v index {"]
         for item in group:
+            contextual = "fixture_model_values:true" in item.get("options", "").split()
+            entry = "ArenaContextReplay.check" if contextual else "ArenaReplay.check"
+            if contextual:
+                item["semantic_context"] = {
+                    "kind": "checked-finite-native-model-values",
+                    "max_points": 16,
+                    "contract": "Z3.Semantics.FiniteContext.admissible",
+                }
             text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
-                     "      ArenaReplay.check p a b", "    }"]
+                     f"      {entry} p a b", "    }"]
         text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     text += ["fn run (index:I.t)", *header]
     for number, group in enumerate(groups):
@@ -1614,6 +1683,9 @@ def pulse(args):
     start = time.perf_counter()
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+        (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
+        (HERE / "ArenaModelValueTests.fst", "model-value-verification.log", []),
+        (HERE / "ArenaValueTests.fst", "typed-value-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
         (HERE / "ArenaArrayBooleanTests.fst", "array-boolean-verification.log", []),
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
@@ -1638,6 +1710,7 @@ def pulse(args):
         (HERE / "ArenaSequenceElementTests.fst", "sequence-element-verification.log", []),
         (HERE / "ArenaSequenceCharacterTests.fst", "sequence-character-verification.log", []),
         (HERE / "ArenaSequenceBoundaryTests.fst", "sequence-boundary-verification.log", []),
+        (HERE / "ArenaSequenceHigherOrderTests.fst", "sequence-higher-order-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1668,9 +1741,10 @@ def pulse(args):
         (HERE / "ArenaControls.fst", "control-verification.log", []),
         (source, "fixture-verification.log", []),
     ]
-    if scoped:
+    if scoped and family != "typed-value":
         checks = [
             (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+            (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
             (HERE / (controls_module + ".fst"), family + "-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
@@ -1714,6 +1788,7 @@ def pulse(args):
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
+                           "typed-value": TYPED_VALUE_CONTROLS,
                            "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
