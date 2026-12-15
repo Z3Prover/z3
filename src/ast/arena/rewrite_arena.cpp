@@ -218,7 +218,7 @@ struct rewrite_arena::imp {
         sbuffer<entry, 16> todo;
         todo.push_back({id, amount});
         while (!todo.empty()) {
-            if (!pins.get_manager().limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!pins.get_manager().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             auto [current, delta] = todo.back();
             todo.pop_back();
             count(&statistics::query_visits);
@@ -692,7 +692,7 @@ struct rewrite_arena::imp {
     }
 
     expr* version_term(unsigned version, bool exporting = false) {
-        if (!pins.get_manager().limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!pins.get_manager().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         if (exporting) count(&statistics::export_visits);
         if (proof_terms.get(version)) return proof_terms.get(version);
         struct frame { unsigned version; unsigned child = 0; };
@@ -701,7 +701,7 @@ struct rewrite_arena::imp {
         ptr_buffer<expr, 3> args;
         ast_manager& m = pins.get_manager();
         while (!todo.empty()) {
-            if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             unsigned index = todo.back().version;
             if (proof_terms.get(index)) {
                 todo.pop_back();
@@ -782,7 +782,7 @@ struct rewrite_arena::imp {
         while (!todo.empty()) {
             auto current = todo.back();
             todo.pop_back();
-            if (!pins.get_manager().limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!pins.get_manager().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             if (state(current.index).dirty) continue;
             count(&statistics::ancestor_visits);
             save_node(current.index);
@@ -798,7 +798,7 @@ struct rewrite_arena::imp {
         vector<frame> todo;
         todo.push_back({root});
         while (!todo.empty()) {
-            if (!pins.get_manager().limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!pins.get_manager().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             auto& f = todo.back();
             if (f.next < arity(f.id.index)) {
                 auto child = find(slot({f.id.index, f.next++}).target);

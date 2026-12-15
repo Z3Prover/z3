@@ -1,0 +1,33 @@
+simplify
+(goals
+(goal
+  (= x (/ 5.0 2.0))
+  (p x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= x (/ 5.0 2.0))
+  (p x)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (= (* (to_real 2) x) (to_real 5))
+  (p x)
+  :precision precise :depth 1)
+)
+extra: arena-pipeline
+(goals
+(goal
+  (p (/ 5.0 2.0))
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (p (/ 5.0 2.0))
+  :precision precise :depth 1)
+)

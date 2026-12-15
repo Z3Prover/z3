@@ -21,7 +21,7 @@ bool recfun_rewriter::refresh_definitions() {
     auto functions = u.get_rec_funs();
     bool changed = !m_templates_valid || functions.size() != m_definition_rhs.size();
     for (auto* f : functions) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         expr* previous = nullptr;
         if (!m_definition_rhs.find(f, previous) || previous != u.get_def(f).get_rhs()) changed = true;
     }
@@ -40,7 +40,7 @@ bool recfun_rewriter::refresh_definitions() {
         bool supported = true;
         todo.push_back({rhs, false});
         while (!todo.empty() && supported) {
-            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             auto [term, expanded] = todo.back(); todo.pop_back();
             if (indices.contains(term)) continue;
             if (is_quantifier(term)) { supported = false; break; }
@@ -87,7 +87,7 @@ bool recfun_rewriter::ground_value(node_id n) const {
     vector<node_id> todo;
     todo.push_back(n);
     while (!todo.empty()) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto next = b.a.find(todo.back()); todo.pop_back();
         if (seen.contains(next.index)) continue;
         seen.insert(next.index, true);
@@ -105,7 +105,7 @@ bool recfun_rewriter::ground_value(node_id n) const {
 
 br_status recfun_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     if (!m_templates_valid) return BR_FAILED;
     unsigned index;
     if (!m_index.find(b.a.get_decl(n), index)) return BR_FAILED;
@@ -121,7 +121,7 @@ br_status recfun_rewriter::reduce(node_id n, node_id& result) {
     ++m_unfolds;
     vector<node_id> values;
     for (auto const& op : p.code) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         if (!op.decl) values.push_back(args[args.size() - op.variable - 1]);
         else {
             vector<node_id> children;

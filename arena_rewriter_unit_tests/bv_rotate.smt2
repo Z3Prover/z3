@@ -1,0 +1,7 @@
+(declare-const x (_ BitVec 8))
+(declare-const y (_ BitVec 8))
+(assert (= ((_ rotate_left 3) x) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

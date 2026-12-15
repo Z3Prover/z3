@@ -3,6 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/array_rewriter.h"
+#include "ast/arena/arena_der_rewriter.h"
 #include "params/array_rewriter_params.hpp"
 
 namespace arena {
@@ -11,10 +12,7 @@ lbool array_rewriter::compare_indices(argument_view x, argument_view y, unsigned
     bool unknown = false;
     for (unsigned i = 1; i <= count; ++i) {
         if (b.equal(x[i], y[i])) continue;
-        rational a, c;
-        if ((b.numeral(x[i], a) && b.numeral(y[i], c) && a != c) ||
-            (b.bv_numeral(x[i], a) && b.bv_numeral(y[i], c) && a != c) ||
-            (b.is_true(x[i]) && b.is_false(y[i])) || (b.is_false(x[i]) && b.is_true(y[i])))
+        if (b.distinct(x[i], y[i]))
             return l_false;
         unknown = true;
     }
@@ -31,13 +29,21 @@ node_id array_rewriter::mk_with_array(decl_kind k, argument_view args, node_id a
 br_status array_rewriter::select(argument_view args, node_id& result) {
     array_rewriter_params p(*m_params);
     auto current = args[0];
+    if (b.a.get_kind(current) == AST_QUANTIFIER &&
+        is_lambda(b.a.get_quantifier_template(current)) &&
+        b.a.num_decls(current) == args.size() - 1) {
+        vector<node_id> bindings;
+        for (unsigned i = args.size(); --i > 0;) bindings.push_back(args[i]);
+        result = arena_der_rewriter(b).instantiate(b.a.arg(current, 0), bindings);
+        return BR_REWRITE_FULL;
+    }
     while (is(current, OP_STORE)) {
-        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto stored = b.args_view(current);
         auto cmp = compare_indices(args, stored, args.size() - 1);
         if (cmp == l_true) { result = stored.back(); return BR_DONE; }
         if (cmp == l_false) { current = stored[0]; continue; }
-        if (!m_params->get_bool("arena_private_store", false) &&
+        if (!arena_params(*m_params).private_store() &&
             (p.blast_select_store() ||
              (p.expand_select_store() && !is(stored[0], OP_STORE)) || is(stored[0], OP_CONST_ARRAY))) {
             vector<node_id> equalities;
@@ -115,7 +121,20 @@ br_status array_rewriter::store(argument_view args, node_id& result) {
 br_status array_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
     auto args = b.args_view(n);
-    switch (b.a.get_decl(n)->get_decl_kind()) {
+    auto kind = b.a.get_decl(n)->get_decl_kind();
+    if ((kind == OP_SET_UNION || kind == OP_SET_INTERSECT) && args.size() == 1) {
+        result = args[0];
+        return BR_DONE;
+    }
+    auto map = [&](decl_kind op, argument_view operands) {
+        ptr_buffer<sort, 3> domain;
+        domain.resize(operands.size(), b.m.mk_bool_sort());
+        func_decl_ref f(b.m.mk_func_decl(b.m.get_basic_family_id(), op, 0, nullptr,
+                                       domain.size(), domain.data()), b.m);
+        parameter param(f.get());
+        return b.mk(get_family_id(), OP_ARRAY_MAP, operands, 1, &param);
+    };
+    switch (kind) {
     case OP_SELECT: return select(args, result);
     case OP_STORE: return store(args, result);
     case OP_ARRAY_MAP: {
@@ -130,32 +149,22 @@ br_status array_rewriter::reduce(node_id n, node_id& result) {
         return BR_REWRITE_FULL;
     }
     case OP_SET_UNION:
+        result = map(OP_OR, args);
+        return BR_REWRITE_FULL;
     case OP_SET_INTERSECT:
+        result = map(OP_AND, args);
+        return BR_REWRITE_FULL;
     case OP_SET_COMPLEMENT:
-    case OP_SET_DIFFERENCE:
+        result = map(OP_NOT, args);
+        return BR_REWRITE_FULL;
+    case OP_SET_DIFFERENCE: {
+        auto complement = map(OP_NOT, {args[1]});
+        result = map(OP_AND, {args[0], complement});
+        return BR_REWRITE_FULL;
+    }
     case OP_SET_SUBSET: {
-        auto kind = b.a.get_decl(n)->get_decl_kind();
-        if ((kind == OP_SET_UNION || kind == OP_SET_INTERSECT) && args.size() == 1) {
-            result = args[0];
-            return BR_DONE;
-        }
-        auto map = [&](decl_kind op, argument_view operands) {
-            ptr_buffer<sort, 3> domain;
-            domain.resize(operands.size(), b.m.mk_bool_sort());
-            func_decl_ref f(b.m.mk_func_decl(b.m.get_basic_family_id(), op, 0, nullptr,
-                                           domain.size(), domain.data()), b.m);
-            parameter param(f.get());
-            return b.mk(get_family_id(), OP_ARRAY_MAP, operands, 1, &param);
-        };
-        if (kind == OP_SET_DIFFERENCE) {
-            auto complement = map(OP_NOT, {args[1]});
-            result = map(OP_AND, {args[0], complement});
-        }
-        else if (kind == OP_SET_SUBSET) {
-            auto intersection = map(OP_AND, args);
-            result = b.mk_basic(OP_EQ, {intersection, args[0]});
-        }
-        else result = map(kind == OP_SET_UNION ? OP_OR : kind == OP_SET_INTERSECT ? OP_AND : OP_NOT, args);
+        auto intersection = map(OP_AND, args);
+        result = b.mk_basic(OP_EQ, {intersection, args[0]});
         return BR_REWRITE_FULL;
     }
     default: return BR_FAILED;

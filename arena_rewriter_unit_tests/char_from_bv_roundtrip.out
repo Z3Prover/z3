@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= (char.from_bv (char.to_bv c)) d)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= c d)
+  :precision precise :depth 1)
+)

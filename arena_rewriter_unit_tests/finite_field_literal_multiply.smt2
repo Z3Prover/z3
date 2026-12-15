@@ -1,0 +1,6 @@
+(declare-const x (_ FiniteField 5))
+(assert (= (ff.mul #f3m5 #f4m5) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

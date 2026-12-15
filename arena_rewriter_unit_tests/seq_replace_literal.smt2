@@ -1,0 +1,6 @@
+(declare-const s String)
+(assert (= (str.replace "ababa" "ab" "x") s))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

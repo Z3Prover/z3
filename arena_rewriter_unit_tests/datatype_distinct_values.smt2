@@ -1,0 +1,8 @@
+(declare-datatypes ((ValueList 0)) (((vnil) (vcons (vhead Int) (vtail ValueList)))))
+(declare-const x Int)
+(declare-const y Int)
+(assert (distinct vnil (vcons x vnil) (vcons y (vcons x vnil))))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

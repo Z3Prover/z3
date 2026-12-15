@@ -27,6 +27,7 @@ class arith_rewriter : public rewriter_plugin {
     br_status division(decl_kind kind, node_id lhs, node_id rhs, node_id& result);
     br_status power(node_id base, node_id exponent, node_id& result);
     br_status transcendental(decl_kind kind, node_id arg, node_id& result);
+    bool algebraic(node_id n, node_id& result);
 public:
     explicit arith_rewriter(rewrite_builder& builder, params_ref const& params = params_ref()): rewriter_plugin(params), b(builder) {}
     family_id get_family_id() const override { return b.arith.get_family_id(); }

@@ -1,0 +1,6 @@
+(declare-const p Bool)
+(assert (not (not p)))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

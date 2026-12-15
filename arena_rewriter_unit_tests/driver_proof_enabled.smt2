@@ -1,0 +1,8 @@
+(set-option :produce-proofs true)
+(declare-const x Int)
+(declare-const y Int)
+(assert (= (select (store ((as const (Array Int Int)) 0) 3 (+ x 0)) (+ 1 2)) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

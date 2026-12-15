@@ -1,0 +1,6 @@
+(declare-const x (_ BitVec 32))
+(assert (= (fp.to_ieee_bv (fp #b0 #x7f #b00000000000000000000000)) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

@@ -1,0 +1,45 @@
+simplify
+(goals
+(goal
+  (not (<= y 0.0))
+  (= (* x y) 1.0)
+  (p x)
+  (p y)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (not (<= y 0.0))
+  (= (* x y) 1.0)
+  (p x)
+  (p y)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (not (<= y 0.0))
+  (= (* y (/ 1.0 y)) 1.0)
+  (p (/ 1.0 y))
+  (p y)
+  :precision precise :depth 1)
+)
+extra: arena-pipeline
+(goals
+(goal
+  (not (<= y 0.0))
+  (= (* (/ 1.0 y) y) 1.0)
+  (p (/ 1.0 y))
+  (p y)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (not (<= y 0.0))
+  (= (* (/ 1.0 y) y) 1.0)
+  (p (/ 1.0 y))
+  (p y)
+  :precision precise :depth 1)
+)

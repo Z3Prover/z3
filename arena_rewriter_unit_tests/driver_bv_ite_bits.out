@@ -1,0 +1,12 @@
+simplify
+(goals
+(goal
+  (= (ite p #x0f #x07) x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (ite p #x0f #x07) x)
+  :precision precise :depth 1)
+)

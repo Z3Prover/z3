@@ -10,6 +10,111 @@ its evidence and intentionally partial matrix coverage are tracked in the
 Certification of a group does not imply complete parity with every native
 rule or parameter.
 
+## Native rewriter parity follow-up
+
+Implementation: `60aa9139d`, integrated with the concurrent seventh-integration
+work below. This is native applicability/semantic evidence, not a new complete
+producer or Pulse campaign. The corresponding **Arena** cells are updated for
+the supported guarded rules; certification ticks, pending counts, checker
+timings and historical campaign totals retain their measured provenance.
+The 1145 matrix row identities are unchanged.
+
+Nine complete matrix cases are newly marked supported: **437, 502, 1019-1021,
+1039, 1041-1042, 1137**. The broader algebraic rows retain their Arena gaps:
+their public fixtures first require rational-power/root construction, not just
+evaluation of existing algebraic literals. The FP-constructor matrix fixture
+also requires a Real-to-FP target conversion not added by this change.
+Variadic XNOR has the correct semantics below, but does not produce the
+legacy nested-XNOR normal form in row 341. Those incomplete whole-path/target
+cases are not promoted on the strength of the narrower native reductions.
+
+| Newly supported native behavior | Applicability and preserved fallback | Focused public fixtures |
+|---|---|---|
+| Tamagotchi Boolean/BV bridge: `(x = #b1) = p` becomes `x = ite(p,#b1,#b0)` | BV width exactly one; zero and swapped tests also work, with or without `bit2bool` projection | `tamagotchi_bit_one`, `tamagotchi_bit_zero`, `tamagotchi_swapped`, width guard |
+| `ubv2int(x)=c` becomes BV equality or false; equality of two unsigned conversions compares zero-extended words | Numerals must fit the unsigned source width; differing widths retain their full value | `driver_bv2int_equality`; native differing-width/range regressions |
+| BV ITE identity/complement and common concat-prefix factoring | Exact one-bit tests/branches or structurally equal concat prefixes | `driver_bv_ite_identity`, `driver_bv_ite_extension` |
+| ITE movement across matching applications and aligned binary predicates | `push_ite_arith`, `push_ite_bv`, `pull_cheap_ite` remain opt-in; pushing requires one differing argument | `driver_push_ite_arith`, `driver_push_ite_bv`, `driver_pull_ite_aligned` |
+| Capture-avoiding lambda selection | Index count matches lambda declarations; substitutions shift under nested binders | `binder_lambda_select`, `binder_lambda_capture` |
+| Literal algebraic addition, multiplication, subtraction, negation and Real division | `algebraic_number_evaluator`, input-degree guards and nonzero-divisor checks remain; symbolic operands retain fallback | `arith_algebraic_value`, including evaluator-disabled control |
+| Odd BV coefficient inversion in `c*x=d` | Opposite endpoint is a numeral and the coefficient is invertible modulo `2^w`; even/nonliteral cases are not generalized | `solve_eqs_bv_odd_coefficient`, even-coefficient guard |
+| FP construction and IEEE-BV/Real literal conversions | Exact checked formats; IEEE encoding requires non-NaN; nonfinite-to-Real chooses zero only with `hi_fp_unspecified` | `fp_constructor_to_ieee`, `fp_to_real_literal`; native NaN/infinity controls |
+| Literal FP min/max, NaN operand selection and symbolic subtraction-to-add/negation | Oppositely signed zero min/max remains unsupported; no unspecified selector is invented | `fp_min_literal`, `fp_symbolic_subtract`; native signed-zero/NaN controls |
+| Variadic XNOR follows folded bitwise equivalence | Unary/even arity complements XOR; odd arity at least three does not; empty arity is unsupported | `bv_xnor_unary`, `bv_xnor_binary`, `bv_xnor_ternary`, `bv_xnor_quaternary`, `bv_xnor_quinary` |
+
+These are native reductions, not blanket claims of legacy branch/option parity.
+The new `cross_theory_rewriter` driver hooks complement the family plugins;
+they are not extra producer-certified schemas. Query normalization also removes
+constant quantifier bodies exposed by rewriting. Existing equivalent arena
+arithmetic normal forms are preserved rather than made textually identical.
+
+Equation extraction is tracked separately from the rule matrix:
+`solve-eqs-arena` now exposes a standalone tactic, conditional definitions in
+the basic plugin, arithmetic invertible paths/equal bounds/context-proved
+nonzero factors, guarded/pointwise array definitions, and finite-field
+invertible paths alongside the existing BV plugin. Context-derived arithmetic
+and array inferences retain premise dependencies and remain disabled in proof
+mode. Array UF/alias blocking and occurs/index checks remain. `arena-pipeline`
+still requires quantifier-free input; the standalone extractor handles closed
+quantified array definitions without changing that policy.
+
+`arena_rewriter_unit_tests` contains 96 paired `.smt2`/`.out` fixtures; native
+regressions additionally check proofs, idempotence, capture avoidance, model
+reconstruction, dependencies and rollback/retry. The five shared arena suites
+passed before integration, and the complete 105-source XNOR/BV dispatch proof
+closure passed without weaker contracts or resource limits. See
+[ArenaRewriterParity.md](ArenaRewriterParity.md) for the investigation and
+validation receipt, and the bitwise section below for the exact XNOR semantics.
+
+Integration receipt: native source `503c4be80`, with report-only refinements;
+MSVC 14.52.37025 Hostx64/ARM64, CMake/Ninja Release, checkout Z3 5.5.0.
+Rebuilt `shell test-z3` with four workers; the five shared arena suites plus
+`arena_certified_expansion` passed with two test workers in 10.8 s.
+All 96 public snapshots matched (36 equivalent/different-normal-form default
+pairs, not failures). The nine selected matrix cases passed the native proof
+checker. The first upstream integration changed no source in the previously
+verified closure. The later shared-semantics merge at `45617f22f` required a
+fresh complete 105-source XNOR/BV dispatch verification: it passed in 162.38 s
+with two workers and the same strict F*/SMT identities. No unrelated proof
+campaign or producer regeneration is claimed.
+
+## Eighth full four-branch integration: 2026-12-15
+
+Validated source: `adeb0e12bef4e3f443fa9ebf9ba4bca007e1c61a`.
+Integrated fixed `arena2` `a2b4801c4`; `arena1` `2bf5fe0d1`, `arena3`
+`8bc9c9787` and `arena4` `646f1d298` were already merged.
+The complete 1145-row native/Pulse campaign measured **698 ACCEPT,
+443 PARTIAL, 4 unsupported, zero REJECT**: **one gain, row 137, no losses**
+against the seventh full integration. All **3179 runtime/harness tests**
+passed with four skips.
+
+All **2458 independently compiled controls** passed: **1942 main, 25 field,
+50 set, 191 BV, 147 array, 69 original PB and 34 exhaustive PB**.
+The 32 arithmetic sequence-length controls occupy **17000-17031**, preserving
+all 60 existing sequence controls at 10000-10059. Canonical string/sequence
+length uses tag **414**, actual nonnegative list-length root semantics and
+proved Integer-layer agreement. Guarded bounds retain malformed declaration,
+false-claim and budget negatives. All prior engines and isolated producer
+proofs remain; the OCaml adapter retains exactly one Divisible branch.
+
+Complete **319-source production**, **320-source fixture-theory**, all **43
+private fixture roots**, and genuine **232-source/ten-root supplementary**
+verification passed. Shared semantic changes invalidate the old legacy reuse
+attestation; this round freshly reverified the complete supplementary closure
+in **2467.07 s**, including changed Model/Agreement/native proof clients.
+Exact **53-root coverage** and all **374 replay/checker source hashes** match
+canonical Git bytes and identical independently prepared proof identities.
+
+The complete **64-source producer closure**, genuine **86-hash receipt**,
+native C/C++ exporter and generated C/headers are unchanged and exactly
+attested. Current CMake guards, all 18 builder tests, real native extraction
+and affected full checker replay passed using the validated seventh-round
+binaries; no new producer regeneration or native build is claimed.
+Standalone OCaml bridge tests were not locally executed; F* native interfaces
+and real C++/Pulse transport are covered by the stated gates.
+History round **126** preserves all **125 preceding dictionaries exactly**.
+See [ARENA_PROFILE.md](ARENA_PROFILE.md) for phase timings, the pipeline pie
+chart, fresh proof hotspots, exact reuse and build/F*/system analysis.
+
 ## Seventh full four-branch integration: 2026-12-15
 
 Full-matrix validated source: `8b0f0e987e89498ae0efd6f1b14b9b4dcaf14ca3`.
@@ -808,9 +913,9 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Binary NAND/NOR/XNOR proof replay | 137 | 1 | 0 | 122 | 264 | 1 | 0 | 133 (+0/-0) | 174 (+0/-0) | — | — |
 | Generated binary BV MUL-by-ALL reducer | 137 | 0 | 0 | 122 | 264 | 0 | 0 | 133 (+0/-0) | 174 (+0/-0) | 1 (—/—) | 1 (—/—) |
 | F* theory layout and separate-compilation interfaces | 137 | 0 | 0 | 122 | 264 | 0 | 0 | 133 (+0/-0) | 174 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
-| Generated zero-dividend remainders | 156 | 19 | 0 | 103 | 283 | 19 | 0 | 135 (+2/-0) | 176 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
-| Lean parity: direct BV rewrites and modular equality | 156 | 0 | 0 | 103 | 283 | 0 | 0 | 133 (+0/-2) | 174 (+0/-2) | 1 (+0/-0) | 1 (+0/-0) |
-| Signed BV semantics and concat order | 174 | 18 | 0 | 85 | 301 | 18 | 0 | 135 (+2/-0) | 176 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Lean parity: direct BV rewrites and modular equality | 156 | 19 | 0 | 103 | 283 | 19 | 0 | 133 (+0/-0) | 174 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Generated zero-dividend remainders | 156 | 0 | 0 | 103 | 283 | 0 | 0 | 135 (+2/-0) | 176 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Signed BV semantics and concat order | 174 | 18 | 0 | 85 | 301 | 18 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
 | BV semantic bridges | 178 | 4 | 0 | 81 | 305 | 4 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
 | BV primitive definitions | 186 | 8 | 0 | 73 | 313 | 8 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
 | Generic finite-domain basic rewrites | 187 | 1 | 0 | 72 | 315 | 2 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
@@ -942,8 +1047,8 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Binary NAND/NOR/XNOR proof replay | 65 | 0 | 0 | — | — | 23 (+0/-0) | — |
 | Generated binary BV MUL-by-ALL reducer | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (—/—) |
 | F* theory layout and separate-compilation interfaces | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
-| Generated zero-dividend remainders | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
 | Lean parity: direct BV rewrites and modular equality | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| Generated zero-dividend remainders | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
 | Signed BV semantics and concat order | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
 | BV semantic bridges | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
 | BV primitive definitions | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
@@ -1066,7 +1171,7 @@ The word-equality engine (`theories/bv/Z3.Bv.Equality.fst`) reflects canonical B
 
 The unsigned-split engine (`Z3.Bv.UnsignedSplit`) checks the native zero-prefix/numeral ULE intermediate, preserving implication and unreduced low extracts. Its proof uses quotient/remainder bounds and the canonical primitive implication meaning, not a split-rewrite axiom. `Z3.Bv.PowerOfTwo` proves multiplication/division/remainder by powers of two through concat/extract arithmetic; `Z3.Bv.BlockArithmetic` proves carry-free addition of complementary zero-padded blocks. Both compose with the existing slice checker for bitwise targets, without new bitwise axioms. `Z3.Bv.SelfShift` proves logical right shift of a word by itself is zero, using numeric bit reconstruction and `n < 2^n`, without assigning that meaning to left or arithmetic shifts. Inputs retain the 512-node and 4096-bit primitive bounds. `Z3.Bv.PowerContext` transports power-of-two reductions through bitwise contexts. `Z3.Bv.ShiftArithmetic` supplies modular symbolic-SHL arithmetic; `ShiftProduct` checks multiplication transport and `ShiftCompose` checks nested shifts with the native modular count-overflow guard. `Z3.Bv.OffsetOrder` checks numeral self-bounds, shared-tail n-ary offset comparisons and wraparound intervals using `Z3.Bv.ModularOrder`. The unsigned-split, power-of-two, block-arithmetic, self-shift, low-product, shift-product, shift-composition and offset-order fixtures run every replay; controls cover 65/66-bit words, constants above bit 64, incorrect connectives/guards, overlapping blocks, wrong masks/divisors, shift kinds, opaque shift declarations, count overflow, off-by-one interval endpoints, changed additive tails and oversized widths.
 
-The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. The existing verified Boolean truth-table checker establishes bit equality; a proved reconstruction lemma establishes word equality from all bits. An opaque-first fallback additionally projects unary XNOR and exactly binary NAND/NOR/XNOR; larger negated arities remain opaque. The previous unary-XNOR-only projection is retained when binary expansion exceeds the atom budget. Primitive assumptions specify operator bit meanings, not accepted rewrite equations. Checks are bounded to 512 AST nodes per side, depth 64, widths 1 through 4096, eight opaque atoms per bit, and `width * 2^atoms <= 65536`. These are fail-closed coverage limits, not a claim of an unbounded SAT fallback.
+The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. The existing verified Boolean truth-table checker establishes bit equality; a proved reconstruction lemma establishes word equality from all bits. An opaque-first fallback additionally projects unary/variadic XNOR with the bit-blaster's arity-dependent XOR polarity, and exactly binary NAND/NOR; larger NAND/NOR arities remain opaque. The previous unary-XNOR-only projection is retained when negated-operator expansion exceeds the atom budget. Primitive assumptions specify operator bit meanings, not accepted rewrite equations; XNOR's fold and parity theorem are detailed under Bitwise operations below. Checks are bounded to 512 AST nodes per side, depth 64, widths 1 through 4096, eight opaque atoms per bit, and `width * 2^atoms <= 65536`. These are fail-closed coverage limits, not a claim of an unbounded SAT fallback.
 
 `arena_unit_tests\ArenaBvBitwiseTests.fst` verifies algebraic identities and factoring at widths 1, 8, 65, and 256, mixed numeral masks, wrong atoms, high-bit-only counterexamples, malformed declarations, out-of-range bit indices, and resource limits, including binary negated operators and opaque-first budget regressions. It is also verified by the normal `pulse` command.
 
@@ -1719,7 +1824,7 @@ For Certified ticks, retain these additional producer/checker restrictions:
 | Negation distributes over ADD with at least two operands | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | SUCCESS | 89.431 | SUCCESS | 93.785 | N/A | — |
 | General numeral ADD, MUL, SUB and NEG evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.014 | SUCCESS | 94.196 | SUCCESS | 106.128 | N/A | — |
 | Negation lowers to multiplication by `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.009 | SUCCESS | 96.136 | SUCCESS | 115.461 | N/A | — |
-| A normalized coefficient `ALL`, with `w>1`, renders as unary NEG | — | ✓ | partial | ✓ | ACCEPT 0; 0.009 | SUCCESS | 87.731 | SUCCESS | 98.880 | N/A | — |
+| A normalized coefficient `ALL`, with `w>1`, renders as unary NEG | — | ✓ | partial | ✓ | ACCEPT 0; 0.010 | SUCCESS | 87.731 | SUCCESS | 98.880 | N/A | — |
 | ADD/MUL flattening at the first child, both arities at least two; legacy requires `flat` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | SUCCESS | 84.959 | SUCCESS | 93.137 | N/A | — |
 | ADD/MUL flattening at other operand positions; legacy requires `flat` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.010 | SUCCESS | 87.158 | SUCCESS | 97.726 | N/A | — |
 | Additive numeral accumulation and modular wraparound, including separated/nested constants | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.010 | SUCCESS | 86.008 | SUCCESS | 94.351 | N/A | — |
@@ -1747,16 +1852,93 @@ Certified unary AND/OR/XOR elimination requires exactly one BV operand of the
 same positive width and no declaration parameters. Under the same guards, unary
 XNOR emits the existing bitwise-complement plan rather than selecting its operand.
 
-Proof replay supports unary XNOR as pointwise complement and exactly binary
-NAND/NOR/XNOR as complemented AND/OR/XOR, with arity, width, sort and parameter
-checks. Wider arities remain opaque to this projection; in particular, the two
-n-ary XNOR expansions below are not conflated.
+Proof replay supports unary XNOR as pointwise complement, binary NAND/NOR as
+complemented AND/OR, and the bit-blaster's variadic XNOR convention described
+below, with arity, width, sort and parameter checks. Wider NAND/NOR arities
+remain opaque to this projection.
 The original opaque-atom pass runs first, preserving certificates that would
 exceed the eight-atom budget after expansion. The previous unary-XNOR-only
 projection remains a final fallback when expanding nested binary operations
 would exceed that budget. Extra projections are enabled only for terms
 containing NAND, NOR or XNOR. The public original-mode projection used by the
 slice engine is unchanged.
+
+**XNOR semantic convention (current implementation; historical matrix evidence
+retained).** The ground truth is the bit-blaster, not an unconditional
+`NOT(XOR(args))` interpretation:
+
+| Arity `m` | Meaning at each bit / corresponding word operation |
+|---|---|
+| Zero | Unsupported: no empty-arity XNOR meaning is assigned. |
+| One | Complement of the operand. This is Z3's explicit unary extension. |
+| Two or more | Fold binary bitwise equivalence: `r = x[0]`; then `r = NOT(r XOR x[i])` for each `i = 1..m-1`. |
+| Even `m >= 2` | `NOT(XOR(x[0], ..., x[m-1]))`. |
+| Odd `m >= 3` | `XOR(x[0], ..., x[m-1])`, without the outer complement. |
+
+`bit_blaster_tpl_def.h:1083` defines `mk_xnor` through Boolean `mk_iff`.
+`src/sat/smt/bv_internalize.cpp:196,601-613` uses complement for unary XNOR
+and left-folds the binary bit-blaster for larger arities.
+`src/smt/theory_bv.cpp:787-809,849` folds the same binary operator from the
+right; binary equivalence is associative, so these agree for arity at least
+two. Unary XNOR must not be interpreted as the identity fold. XNOR is also
+not the variadic "all operands equal" predicate: three zero operands produce
+zero, whereas two or four zero operands produce all ones.
+
+`fstar/theories/bv/Z3.Bv.Xnor.fsti` defines the primitive per-bit `binary`,
+`fold` and option-valued `evaluate` functions. Its implementation proves
+binary associativity and the general arity/parity formula by induction.
+`Z3.Bv.Bitwise.model` now interprets XNOR through that primitive fold;
+`lemma_classified` derives its XOR/complement projection from the proved
+formula rather than assuming a rewrite equation. Empty arities remain
+opaque, as do malformed signatures. The original opaque-first and
+unary-only fallbacks and all node/width/depth/atom budgets are preserved.
+
+The arena reducer previously complemented n-ary XOR for every arity. That
+was **incorrect for odd arity at least three**, not an alternative semantic
+profile. It now complements only unary/even-arity XNOR. The legacy reducer's
+binary fold already agrees with the bit-blaster and needs no change.
+Matrix rows 341/342 below retain their pre-fix rule labels and dated
+proof measurements. Their current Arena gaps distinguish the unsupported
+legacy nested target normal form from the superseded incorrect expansion;
+neither is the current semantic specification. The current row-342 executable
+fixture expects plain ternary XOR. No historical replay/certification count
+or producer tick is changed by this correction.
+
+The native regression compares arities 1-5 against actual bit-blaster gates,
+exhausting all bit assignments at widths 1, 8, 65 and 256.
+`Z3.Bv.XnorTests` exercises the semantic checker at those widths, including
+rejection of the old odd-arity complement, missing even-arity complements,
+empty arities and malformed declarations. F* fixtures check whole words at
+widths 1/8 and both endpoint bits at widths 65/256 to avoid a large repeated
+ghost computation; native tests cover every bit, and the soundness proof
+remains quantified over all bit positions. The generated certified producer
+still supports its existing unary/binary signatures only; this follow-up does not add an n-ary producer
+certificate or claim a fresh Pulse matrix campaign.
+
+Local receipt (2026-12-14, base `ae13e2009` plus the owned parity/XNOR dirty
+changes): F* 2026.12.06, commit `0d8280a1334fbb451565ec9936b718e430631d51`,
+Windows x64, with checkout-built ARM64 Z3 5.5.0. Strict verification of the
+complete local closure of `Z3.Bv.XnorTests.fst` and
+`Z3.Bv.RewriteDispatch.fst` passed: 105 sources, two workers, 98.51 seconds.
+The final computational fixture took 3.81 seconds; checking every wide bit
+inside one ghost fixture had taken 115.06 seconds before the fixture split.
+No fuel, SMT limits, admissions or warning policies were weakened.
+The closure was obtained with `checker_scope.dependency_command` and
+`verification_closure`, then checked by `verify_checker.verify`, using
+`build\xnor-windows-cache`, `build\z3.exe` and explicit `--z3version 5.5.0`.
+The session's `files\verify_xnor.py`, `xnor-proof-scope.json` and
+`xnor-proof-verification.log` retain the exact command, source selection and
+proof output.
+
+Native validation used `test-z3 /j:2 arena_rewriter arena_bv_sharing
+arena_theory_plugins` (three suites passed, 10.4 seconds),
+`python arena_unit_tests\run.py extract --rows 339,341,342,343 --output
+build\xnor-selected-rows` (four native matches), and
+`python arena_rewriter_unit_tests\run.py --z3 build\z3.exe` (96 snapshots
+matched). The 36 printed default-pair differences include equivalent normal
+forms; they are not semantic failure counts. Generated producer inputs and
+artifacts are unchanged. Historical full-campaign measurements are retained,
+not relabeled as evidence for the corrected rule.
 
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
@@ -1808,7 +1990,7 @@ slice engine is unchanged.
 
 **Evidence.** Legacy: `bv_rewriter.cpp:1817–1835,1890–2374`; arena: `bv_rewriter.cpp:168–225,481–589,599–618`. In particular, native arena bitwise normalization does **not** implement XOR-with-ALL-to-NOT or the legacy run-mask decompositions. Arena lookahead IDs 1/4/5 perform boundary distribution; ID 3 performs binary common-child factoring, subject to candidate availability and construction budgets.
 
-Certified: producer `bitwise`; plans 1/3/5/100/146/147. Independent proofs: Common `selected_sound`, `constant_sound`, `unary_plan_sound`, `flatten_sound`; Extended `extended_complement_sound`, `extended_nand_sound`, `extended_unary_xnor_sound`, `remaining_operator_sound`. Tests: `Z3.Arena.RewriterTests.lemma_bv_unary_bitwise_controls` and `lemma_bv_unary_xnor_controls` check singleton producer/checker bindings at widths 1, 8, 65 and 256, malformed requests and rejection of incorrect identity/complement plans; `Z3.Bv.SoundnessTests.word_rewrite_paths` positively invokes `not_concat_rewrite` on symbolic concat. `ArenaBvBitwiseTests.lemma_negated_cases` checks all three binary negated operators at widths 1, 8, 65 and 256, NAND's equivalent De Morgan target, reverse XNOR normalization, nested contradictions, malformed requests, wrong complements/operands/high bits, and opaque-first budget fallback. The two n-ary XNOR implementations have different expansions for odd arity and must not be presented as one matching schema.
+Certified: producer `bitwise`; plans 1/3/5/100/146/147. Independent proofs: Common `selected_sound`, `constant_sound`, `unary_plan_sound`, `flatten_sound`; Extended `extended_complement_sound`, `extended_nand_sound`, `extended_unary_xnor_sound`, `remaining_operator_sound`. Tests: `Z3.Arena.RewriterTests.lemma_bv_unary_bitwise_controls` and `lemma_bv_unary_xnor_controls` check singleton producer/checker bindings at widths 1, 8, 65 and 256, malformed requests and rejection of incorrect identity/complement plans; `Z3.Bv.SoundnessTests.word_rewrite_paths` positively invokes `not_concat_rewrite` on symbolic concat. `ArenaBvBitwiseTests.lemma_negated_cases` checks all three binary negated operators at widths 1, 8, 65 and 256, NAND's equivalent De Morgan target, reverse XNOR normalization, nested contradictions, malformed requests, wrong complements/operands/high bits, and opaque-first budget fallback. The formerly divergent odd-arity XNOR expansions are historical evidence; the current arena expansion follows the bit-blaster convention above.
 
 #### Extract, concat, extensions and repeat
 
@@ -1939,7 +2121,7 @@ Certified: `comparisons`, plans 4/6/112/113; independent Extra `extra_comparison
 | Concat equality splits against a bare de Bruijn variable; `split_concat_eq=true` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
 | Concat equality automatically splits against concat, numeral or BOR with `split_concat_eq=false` | ✓ | — | — | ✓ | ACCEPT 0; 0.047 | FAILURE | 93.210 | SUCCESS | 169.237 | N/A | — |
 | Numeral equality with concat removes matching numeral children, rejects mismatches, and repacks remaining symbolic children | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.053 | FAILURE | 85.817 | SUCCESS | 178.845 | N/A | — |
-| Invertible numeral coefficient cancellation: `c×x=d` | ✓ | — | — | ✓ | ACCEPT 0; 0.019 | FAILURE | 86.555 | SUCCESS | 187.201 | N/A | — |
+| Invertible numeral coefficient cancellation: `c×x=d` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.019 | FAILURE | 86.555 | SUCCESS | 187.201 | N/A | — |
 | Invertible numeral coefficient cancellation: `c×x=d×y` | ✓ | — | — | ✓ | ACCEPT 0; 0.022 | FAILURE | 98.935 | SUCCESS | 181.138 | N/A | — |
 | Invertible `c` is removed from `c×x=sum` when every summand is a numeral or recognized numeral-coefficient product | ✓ | — | — | ✓ | ACCEPT 0; 0.090 | FAILURE | 121.793 | SUCCESS | 219.300 | N/A | — |
 | Numeral-versus-sum equality is scaled by an invertible summand coefficient when every summand has the recognized numeral/coefficient form | ✓ | — | — | ✓ | ACCEPT 0; 0.153 | FAILURE | 139.436 | SUCCESS | 1041.847 | N/A | — |
@@ -2054,7 +2236,7 @@ bitwise-constructor fixture evidence, not the generated-producer trust boundary.
 | UBV2INT of concat with at least two children becomes a positional weighted sum | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.031 | N/A | — | N/A | — | N/A | — |
 | UBV2INT distributes over MUL when the sum of significant operand widths is at most `w`, or is `w+1` with a power-of-two numeral factor | ✓ | — | — | ✓ | ACCEPT 0; 0.091 | N/A | — | N/A | — | N/A | — |
 | UBV2INT distributes over ADD when arity is at most one, or every operand has more than `arity−2` recognized leading zero bits | ✓ | — | — | ✓ | ACCEPT 0; 0.137 | N/A | — | N/A | — | N/A | — |
-| `ubv2int(x)=c` becomes BV equality when `0<=c<2^w`; otherwise false | ✓ | — | — | ✓ | ACCEPT 0; 0.057 | N/A | — | N/A | — | N/A | — |
+| `ubv2int(x)=c` becomes BV equality when `0<=c<2^w`; otherwise false | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.057 | N/A | — | N/A | — | N/A | — |
 | Equality of two UBV2INT applications becomes BV equality after zero-extending the narrower operand | ✓ | — | — | ✓ | ACCEPT 0; 0.067 | N/A | — | N/A | — | N/A | — |
 
 </div>
@@ -3790,9 +3972,9 @@ implementation's representable-format guards. SMT `=` is not IEEE `fp.eq`.
 | Literal SMT equality, distinguishing signed zeros and identifying NaNs | ✓ | ✓ | — | — | PARTIAL 1; 0.231 | N/A | — | N/A | — | N/A | — |
 | Equality of concrete rounding modes | ✓ | ✓ | — | — | PARTIAL 1; 0.221 | N/A | — | N/A | — | N/A | — |
 | Canonical operand ordering for `fp.add` | ✓ | — | — | — | PARTIAL 1; 0.161 | N/A | — | N/A | — | N/A | — |
-| Symbolic `fp.sub(rm,x,y) = fp.add(rm,x,fp.neg(y))` | ✓ | — | — | — | PARTIAL 1; 0.152 | N/A | — | N/A | — | N/A | — |
-| Literal `fp.min` / `fp.max` except opposite signed zeros | ✓ | — | — | — | PARTIAL 3; 0.357 | N/A | — | N/A | — | N/A | — |
-| `fp.min/max(NaN,x) = x` and symmetric cases | ✓ | — | — | — | PARTIAL 1; 0.139 | N/A | — | N/A | — | N/A | — |
+| Symbolic `fp.sub(rm,x,y) = fp.add(rm,x,fp.neg(y))` | ✓ | ✓ | — | — | PARTIAL 1; 0.152 | N/A | — | N/A | — | N/A | — |
+| Literal `fp.min` / `fp.max` except opposite signed zeros | ✓ | ✓ | — | — | PARTIAL 3; 0.357 | N/A | — | N/A | — | N/A | — |
+| `fp.min/max(NaN,x) = x` and symmetric cases | ✓ | ✓ | — | — | PARTIAL 1; 0.139 | N/A | — | N/A | — | N/A | — |
 | Zero-multiplicand FMA with NaN addend / NaN or infinite other factor = NaN | ✓ | — | — | — | PARTIAL 1; 0.163 | N/A | — | N/A | — | N/A | — |
 | Zero-multiplicand FMA with concrete finite other factor lowered to add | ✓ | — | — | — | PARTIAL 3; 0.432 | N/A | — | N/A | — | N/A | — |
 | Zero-multiplicand FMA with nonzero non-NaN literal addend lowered to a finiteness ITE | ✓ | — | — | — | PARTIAL 2; 0.444 | N/A | — | N/A | — | N/A | — |
@@ -3810,10 +3992,10 @@ implementation's representable-format guards. SMT `=` is not IEEE `fp.eq`.
 | Literal BV-to-rounding-mode conversion | ✓ | — | — | — | PARTIAL 1; 0.112 | N/A | — | N/A | — | FAILURE | — |
 | Literal FP-to-signed/unsigned-BV conversion, in range | ✓ | — | — | — | PARTIAL 2; 0.271 | N/A | — | N/A | — | N/A | — |
 | Unspecified FP-to-BV conversion replaced by zero (`hi_fp_unspecified`) | ✓ | — | — | — | PARTIAL 1; 0.154 | N/A | — | N/A | — | N/A | — |
-| Literal non-NaN FP-to-IEEE-BV encoding | ✓ | — | — | — | PARTIAL 2; 0.255 | N/A | — | N/A | — | N/A | — |
+| Literal non-NaN FP-to-IEEE-BV encoding | ✓ | ✓ | — | — | PARTIAL 2; 0.255 | N/A | — | N/A | — | N/A | — |
 | NaN-to-IEEE-BV canonical payload (`hi_fp_unspecified`) | ✓ | — | — | — | PARTIAL 1; 0.183 | N/A | — | N/A | — | N/A | — |
-| Finite literal FP-to-Real conversion | ✓ | — | — | — | PARTIAL 2; 0.252 | N/A | — | N/A | — | N/A | — |
-| Nonfinite FP-to-Real replaced by zero (`hi_fp_unspecified`) | ✓ | — | — | — | PARTIAL 1; 0.137 | N/A | — | N/A | — | N/A | — |
+| Finite literal FP-to-Real conversion | ✓ | ✓ | — | — | PARTIAL 2; 0.252 | N/A | — | N/A | — | N/A | — |
+| Nonfinite FP-to-Real replaced by zero (`hi_fp_unspecified`) | ✓ | ✓ | — | — | PARTIAL 1; 0.137 | N/A | — | N/A | — | N/A | — |
 | `bvwrap(fp(extracts(x))) = x` for matching source/total widths | ✓ | — | — | — | PARTIAL 1; 0.167 | N/A | — | N/A | — | FAILURE | — |
 
 </div>
@@ -4131,7 +4313,7 @@ cover ground-lambda or eta reduction.
 | Quantifier with no used declarations reduces to its body | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.207 | N/A | — | N/A | — | N/A | — |
 | Ground lambda becomes a constant array | ✓ | ✓ | — | — | PARTIAL 1; 0.138 | N/A | — | N/A | — | N/A | — |
 | `lambda xs. select(a,xs) = a` when `a` is independent of `xs` | ✓ | ✓ | — | — | PARTIAL 1; 0.132 | N/A | — | N/A | — | N/A | — |
-| `select(lambda xs. body,values) = body[values/xs]`, capture-avoiding | ✓ | — | — | ✓ | PARTIAL 1; 0.291 | N/A | — | N/A | — | N/A | — |
+| `select(lambda xs. body,values) = body[values/xs]`, capture-avoiding | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.291 | N/A | — | N/A | — | N/A | — |
 | Flatten same-kind nested quantifiers without patterns | ✓ | — | — | ✓ | PARTIAL 1; 0.297 | N/A | — | N/A | — | N/A | — |
 | Universal conjunction containing a bound Boolean literal = false; existential dual = true | ✓ | — | — | — | PARTIAL 1; 0.219 | N/A | — | N/A | — | N/A | — |
 | Distribute forall over AND / exists over OR (`push_quantifiers`) | ✓ | — | — | — | PARTIAL 1; 0.686 | N/A | — | N/A | — | N/A | — |
@@ -5861,6 +6043,41 @@ Publication gates pass **14 report/registry tests** and **30 Linux
 replay/provenance tests**, including the three selected native power rows and
 all 22 new controls. The Linux replay library is tested under WSL, not loaded
 into Windows Python. Both staged and unstaged whitespace checks pass.
+
+**Post-power integration note:** After publishing this checkpoint as
+`cbb3d67d1` to `arena2`, the required pull imported
+`4af44d6d086f47b06516fbeefc8083d3fc36bfc0`: structured arena parameters and
+streamlined builder APIs, shared value-distinctness/assertion-use infrastructure,
+native rewriter-parity fixtures and the corrected n-ary XNOR/bit-blaster
+alignment. Both parents' four matrix fact columns and the exact union of
+**128 immutable rounds** are retained, including the incoming separately dated
+698-ACCEPT campaign. The retained complete **700-ACCEPT / 127-round** receipt
+and its visualizations above are still their dated pre-pull measurement,
+not a fresh whole-matrix campaign of this merged tree.
+
+The live length controls adopt upstream IDs **17000-17031**, replacing
+**10600-10631** without changing names, expected results or fixture variants.
+The earlier **10000-10031** and **10600-10631** identities remain unchanged
+in historical receipts. Power controls **10700-10721** are retained. The
+OCaml merge retains exactly one `Divisible` parameter branch and preserves
+the new Int-power transport.
+
+Integration checks pass the **225-source** normal-limit arithmetic/XNOR/root/
+native-proof closure in **83.98 s**, all six selected native arena suites in
+**17.87 s**, **23** report/registry/scheduler/mirror tests and all **98** paired
+public-tactic fixture snapshots. The rebuilt shell takes **11.38 s**;
+the successful incremental `test-z3` build has no separately recorded elapsed
+time. The fixture runner's **36** textual default-tactic differences are
+recorded parity differences, not snapshot failures.
+
+The merged-tree receipt `build\arena_sixth_routing\results.json`
+(**2026-12-15T05:02:04.037071+00:00**) verifies **325 production sources**
+in **59.52 s**, then **45 fixture modules** in **707.63 s**, with four workers
+and unchanged limits. Rows **137, 216-217 and 341-343 ACCEPT**; row **218**
+retains one pending leaf. All **1,964 live controls**, exact source/binary/native
+artifact provenance, the 128-round union and both parents' four matrix fact
+columns pass. These scoped checks do not replace the retained dated complete
+campaign or claim a merged-tree coverage gain.
 
 Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,

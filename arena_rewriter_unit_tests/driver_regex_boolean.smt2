@@ -1,0 +1,6 @@
+(declare-const s String)
+(assert (and (str.in_re s (str.to_re "a")) (str.in_re s (str.to_re "b"))))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

@@ -1648,8 +1648,8 @@ fn run (index:I.t)
       } else if (I.v index >= 9440 && I.v index < 9472) {
         let a, b = A.modular_inverse_pair (I.v index - 9440);
         ArenaReplay.check (Rewrite a b) a b
-      } else if (I.v index >= 10600 && I.v index < 10632) {
-        let a, b = A.length_pair (I.v index - 10600);
+      } else if (I.v index >= 17000 && I.v index < 17032) {
+        let a, b = A.length_pair (I.v index - 17000);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 10700 && I.v index < 10722) {
         let a, b = A.power_pair (I.v index - 10700);

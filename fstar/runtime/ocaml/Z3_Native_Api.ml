@@ -380,7 +380,6 @@ let view_expression a =
                     else None in
       let range = Z3native.get_range c d in
       let parameters = match op with
-        | Divisible -> (match divisor with Some k -> [k] | None -> fail "Missing native divisibility index")
         | BvudivI | BvuremI | BvsdivI | BvsremI | BvsmodI ->
             let width = Z3native.get_bv_sort_size c range in
             if Z3native.get_domain_size c d <> 2 ||
@@ -389,6 +388,7 @@ let view_expression a =
                  Z3native.get_bv_sort_size c (Z3native.get_domain c d i) <> width) [0; 1]
             then fail "Malformed native internal bit-vector division";
             [Z.of_int width]
+        | Divisible -> (match divisor with Some k -> [k] | None -> fail "Missing native divisibility index")
         | Bvand | Bvor | Bvxor | Bvxnor | Bvnand | Bvnor | Bvnot | Bvadd | Bvmul | Bvsub | Bvneg |
           Bvudiv | Bvurem | Bvsdiv | Bvsrem | Bvsmod | Bvshl | Bvlshr | Bvashr | BvNumeral | Bvmkbv |
           Bvextrotateleft | Bvextrotateright | Bvbit0 | Bvbit1 | Int2bv ->

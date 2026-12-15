@@ -1,0 +1,7 @@
+(declare-const x (_ BitVec 8))
+(declare-const y (_ BitVec 8))
+(assert (= ((_ extract 7 0) (concat x y)) y))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)

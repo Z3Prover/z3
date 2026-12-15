@@ -2,6 +2,7 @@
 Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/arena/fpa_rewriter.h"
+#include "params/fpa_rewriter_params.hpp"
 
 namespace arena {
 bool fpa_rewriter::literal(node_id n, mpf& value) {
@@ -41,12 +42,61 @@ node_id fpa_rewriter::number(mpf const& value) {
 
 br_status fpa_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     auto args = b.args_view(n);
     auto k = b.a.get_decl(n)->get_decl_kind();
     if (args.empty()) return BR_FAILED;
     auto& fm = u.fm();
     scoped_mpf x(fm), y(fm), z(fm), out(fm);
+    if (k == OP_FPA_SUB) {
+        auto negative = b.mk(get_family_id(), OP_FPA_NEG, {args[2]});
+        result = b.mk(get_family_id(), OP_FPA_ADD, {args[0], args[1], negative});
+        return BR_REWRITE_FULL;
+    }
+    if (k == OP_FPA_FP) {
+        rational sign, exponent, significand;
+        if (!b.bv_numeral(args[0], sign) || !b.bv_numeral(args[1], exponent) ||
+            !b.bv_numeral(args[2], significand) || !exponent.is_int64())
+            return BR_FAILED;
+        unsigned ebits = b.bv.get_bv_size(b.a.get_sort(args[1]));
+        unsigned sbits = b.bv.get_bv_size(b.a.get_sort(args[2])) + 1;
+        if (sbits > 0xffffu) return BR_FAILED;
+        fm.set(out, ebits, sbits, sign.is_one(),
+               fm.unbias_exp(ebits, exponent.get_int64()), significand.to_mpq().numerator());
+        result = number(out);
+        return BR_DONE;
+    }
+    if (k == OP_FPA_MIN || k == OP_FPA_MAX || k == OP_FPA_MIN_I || k == OP_FPA_MAX_I) {
+        bool lx = literal(args[0], x), ly = literal(args[1], y);
+        if (lx && fm.is_nan(x)) { result = args[1]; return BR_DONE; }
+        if (ly && fm.is_nan(y)) { result = args[0]; return BR_DONE; }
+        if (!lx || !ly || (fm.is_zero(x) && fm.is_zero(y) && fm.sgn(x) != fm.sgn(y)))
+            return BR_FAILED;
+        if (k == OP_FPA_MIN || k == OP_FPA_MIN_I) fm.minimum(x, y, out);
+        else fm.maximum(x, y, out);
+        result = number(out);
+        return BR_DONE;
+    }
+    if (k == OP_FPA_TO_IEEE_BV || k == OP_FPA_TO_IEEE_BV_I) {
+        if (!literal(args[0], x) || fm.is_nan(x)) return BR_FAILED;
+        scoped_mpz value(fm.mpq_manager());
+        fm.to_ieee_bv_mpz(x, value);
+        result = b.bv_number(rational(value), x.get().get_ebits() + x.get().get_sbits());
+        return BR_DONE;
+    }
+    if (k == OP_FPA_TO_REAL || k == OP_FPA_TO_REAL_I) {
+        if (!literal(args[0], x)) return BR_FAILED;
+        if (fm.is_nan(x) || fm.is_inf(x)) {
+            if (!fpa_rewriter_params(*m_params).hi_fp_unspecified()) return BR_FAILED;
+            result = b.number(rational(0), b.arith.mk_real());
+        }
+        else {
+            scoped_mpq value(fm.mpq_manager());
+            fm.to_rational(x, value);
+            result = b.number(rational(value.get()), b.arith.mk_real());
+        }
+        return BR_DONE;
+    }
     if (k == OP_FPA_NEG || k == OP_FPA_ABS) {
         if (literal(args[0], x)) {
             if (k == OP_FPA_NEG) fm.neg(x, out); else fm.abs(x, out);
@@ -113,7 +163,7 @@ br_status fpa_rewriter::reduce(node_id n, node_id& result) {
 
 br_status fpa_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     if (b.a.get_sort(lhs) != b.a.get_sort(rhs)) return BR_FAILED;
-    if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     if (u.is_rm(b.a.get_sort(lhs))) {
         mpf_rounding_mode x, y;
         if (!rounding(lhs, x) || !rounding(rhs, y)) return BR_FAILED;

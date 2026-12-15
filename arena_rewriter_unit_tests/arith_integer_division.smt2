@@ -1,0 +1,6 @@
+(declare-const x Int)
+(assert (= (div (- 7) 3) x))
+(echo "simplify")
+(apply simplify)
+(echo "arena-simplify")
+(apply arena-simplify)
