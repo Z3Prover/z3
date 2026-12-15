@@ -21,6 +21,7 @@ public:
         return reduce_eq(lhs, rhs, result, rule);
     }
     virtual br_status reduce(node_id n, node_id& result, symbol& rule) = 0;
+    virtual br_status reduce_eq_pre(node_id lhs, node_id rhs, node_id& result, symbol& rule) { return BR_FAILED; }
     virtual br_status reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) { return BR_FAILED; }
 };
 

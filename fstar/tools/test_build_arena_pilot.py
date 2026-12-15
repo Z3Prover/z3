@@ -11,6 +11,27 @@ class ReachedVerifier(Exception):
     pass
 
 
+class StagedSourceTests(unittest.TestCase):
+    def test_exact_bytes_refresh_and_removed_sources(self):
+        with tempfile.TemporaryDirectory() as output:
+            directory = Path(output) / "fstar"
+            source = directory / "theories" / "finite_set" / "Example.fst"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"module Example\r\n")
+            source.with_suffix(".txt").write_text("not a proof source")
+            destination = Path(output) / "staged"
+            pilot.stage_sources(directory, destination)
+            target = destination / source.relative_to(directory)
+            self.assertEqual(source.read_bytes(), target.read_bytes())
+            self.assertFalse(target.with_suffix(".txt").exists())
+            source.write_bytes(b"module Example\nlet changed = true\n")
+            pilot.stage_sources(directory, destination)
+            self.assertEqual(source.read_bytes(), target.read_bytes())
+            source.unlink()
+            pilot.stage_sources(directory, destination)
+            self.assertFalse(target.exists())
+
+
 class IncrementalArenaTests(unittest.TestCase):
     def run_with_changed_digest(self, relative, array=False, datatype=False, finite_field=False, pb=False):
         target = pilot.ROOT / relative

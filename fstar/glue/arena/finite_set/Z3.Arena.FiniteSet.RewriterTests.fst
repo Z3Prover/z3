@@ -5,7 +5,103 @@ module Z3.Arena.FiniteSet.RewriterTests
 open Z3.Arena.Protocol
 module S = Z3.Arena.FiniteSet.Rewriter
 module I = FStar.Int32
+module U = FStar.UInt32
 open Z3.Arena.FiniteSet.Rewriter
+
+let eq_node (operation carrier left right identity:U.t) : equality_node =
+  { operation=operation; carrier=carrier; left=left; right=right; identity=identity; literal=0l }
+let eq_unused = eq_node 0ul 0ul 0ul 0ul 0ul
+let eq_empty_packet (source target:U.t) : equality_packet = {
+  n0=eq_unused; n1=eq_unused; n2=eq_unused; n3=eq_unused;
+  n4=eq_unused; n5=eq_unused; n6=eq_unused; n7=eq_unused;
+  n8=eq_unused; n9=eq_unused; n10=eq_unused; n11=eq_unused;
+  n12=eq_unused; n13=eq_unused; n14=eq_unused; n15=eq_unused;
+  n16=eq_unused; n17=eq_unused; n18=eq_unused; n19=eq_unused;
+  n20=eq_unused; n21=eq_unused; n22=eq_unused; n23=eq_unused;
+  n24=eq_unused; n25=eq_unused; n26=eq_unused; n27=eq_unused;
+  n28=eq_unused; n29=eq_unused; n30=eq_unused; n31=eq_unused;
+  source=source; target=target; value0=0l; value1=1l; value2=2l
+}
+let eq_fixture : equality_packet = {
+  (eq_empty_packet 2ul 0ul) with
+  n0=eq_node 10ul 3ul 0ul 0ul 0ul;
+  n1=eq_node 2ul 1ul 0ul 0ul 1ul;
+  n2=eq_node 11ul 3ul 1ul 0ul 2ul;
+  n3=eq_node 1ul 3ul 0ul 0ul 3ul;
+  n4=eq_node 3ul 2ul 0ul 0ul 4ul;
+  n5=eq_node 4ul 1ul 0ul 0ul 0ul;
+  n6=eq_node 35ul 2ul 5ul 1ul 6ul;
+  n7=eq_node 20ul 6ul 6ul 0ul 7ul;
+  n8=eq_node 15ul 3ul 7ul 0ul 8ul;
+  n9=eq_node 20ul 6ul 4ul 0ul 9ul;
+  n10=eq_node 15ul 3ul 9ul 3ul 10ul;
+  n11=eq_node 33ul 2ul 5ul 1ul 11ul;
+  n12=eq_node 32ul 2ul 5ul 1ul 12ul;
+  n13=eq_node 36ul 2ul 11ul 12ul 13ul;
+  n14=eq_node 20ul 6ul 13ul 0ul 14ul;
+  n15=eq_node 15ul 3ul 14ul 3ul 15ul;
+  n16=eq_node 4ul 1ul 0ul 0ul 1ul;
+  n17=eq_node 32ul 2ul 5ul 16ul 17ul;
+  n18=eq_node 20ul 6ul 17ul 0ul 18ul;
+  n19=eq_node 15ul 3ul 18ul 3ul 19ul;
+  n20=eq_node 30ul 2ul 19ul 3ul 20ul;
+  n21=eq_node 20ul 6ul 20ul 0ul 21ul;
+  n22=eq_node 15ul 3ul 21ul 3ul 22ul;
+  n23=eq_node 38ul 2ul 4ul 6ul 23ul;
+  n24=eq_node 20ul 6ul 23ul 0ul 24ul;
+  n25=eq_node 15ul 3ul 24ul 3ul 25ul;
+  n26=eq_node 37ul 2ul 4ul 6ul 26ul;
+  n27=eq_node 20ul 6ul 26ul 0ul 27ul;
+  n28=eq_node 15ul 3ul 27ul 3ul 28ul;
+  n29=eq_node 5ul 1ul 0ul 0ul 29ul;
+  n30=eq_node 11ul 3ul 29ul 0ul 30ul;
+  n31=eq_node 12ul 3ul 30ul 0ul 31ul
+}
+let eq_select (source target:U.t) =
+  { eq_fixture with source=source; target=target }
+
+let eq_intersection =
+  { (eq_select 31ul 30ul) with n31=eq_node 13ul 3ul 30ul 30ul 31ul }
+
+let lemma_equality_families () : Lemma True =
+  assert_norm ((classify_equality eq_fixture).kind = 1ul);
+  assert_norm ((classify_equality (eq_select 31ul 30ul)).kind = 2ul);
+  assert_norm ((classify_equality (eq_select 31ul 0ul)).kind = 3ul);
+  assert_norm ((classify_equality eq_intersection).kind = 2ul);
+  assert_norm ((classify_equality (eq_select 8ul 0ul)).kind = 4ul);
+  assert_norm ((classify_equality (eq_select 10ul 3ul)).kind = 5ul);
+  assert_norm ((classify_equality (eq_select 15ul 0ul)).kind = 6ul);
+  assert_norm ((classify_equality (eq_select 22ul 0ul)).kind = 8ul);
+  assert_norm ((classify_equality (eq_select 25ul 3ul)).kind = 9ul);
+  assert_norm ((classify_equality (eq_select 28ul 3ul)).kind = 10ul)
+
+let eq_boxed : equality_packet = {
+  (eq_empty_packet 9ul 0ul) with
+  n0=eq_node 10ul 5ul 0ul 0ul 0ul;
+  n1=eq_node 2ul 1ul 0ul 0ul 1ul;
+  n2=eq_node 4ul 4ul 0ul 0ul 0ul;
+  n3=eq_node 40ul 1ul 2ul 0ul 3ul;
+  n4=eq_node 33ul 2ul 3ul 1ul 4ul;
+  n5=eq_node 32ul 2ul 3ul 1ul 5ul;
+  n6=eq_node 36ul 2ul 4ul 5ul 6ul;
+  n7=eq_node 20ul 7ul 6ul 0ul 7ul;
+  n8=eq_node 1ul 5ul 0ul 0ul 8ul;
+  n9=eq_node 15ul 5ul 7ul 8ul 9ul
+}
+let lemma_equality_refusals () : Lemma True =
+  assert_norm ((classify_equality eq_boxed).kind = 7ul);
+  assert_norm ((classify_equality { eq_boxed with n7={eq_boxed.n7 with carrier=6ul} }).kind = 0ul);
+  assert_norm ((classify_equality { eq_boxed with n3={eq_boxed.n3 with operation=41ul} }).kind = 0ul);
+  assert_norm ((classify_equality { eq_fixture with source=32ul }).kind = 0ul);
+  assert_norm ((classify_equality { eq_fixture with target=1ul }).kind = 0ul);
+  assert_norm ((classify_equality { eq_fixture with n7={eq_fixture.n7 with left=7ul} }).kind = 0ul);
+  assert_norm ((classify_equality {
+    (eq_select 31ul 30ul) with n31=eq_node 12ul 3ul 31ul 0ul 31ul }).kind = 0ul);
+  assert_norm ((classify_equality { (eq_select 31ul 30ul) with value1=0l }).kind = 0ul);
+  assert_norm ((classify_equality {
+    (eq_select 22ul 0ul) with n17=eq_node 32ul 2ul 5ul 5ul 17ul }).kind = 0ul);
+  assert_norm ((classify_equality {
+    (eq_select 15ul 0ul) with n12=eq_node 32ul 2ul 5ul 29ul 12ul }).kind = 0ul)
 
 let leaf : node = {
   id = 1ul; op = 0ul; sort_tag = 7ul; sort_id = 30ul; width = 10ul;

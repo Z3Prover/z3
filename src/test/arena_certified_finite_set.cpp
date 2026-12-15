@@ -8,6 +8,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arith_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/datatype_decl_plugin.h"
+#include "ast/expr_substitution.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/ast_pp.h"
 #include "ast/reg_decl_plugins.h"
@@ -219,6 +221,162 @@ void tst_arena_certified_finite_set() {
             source = fs.mk_map(unsupported_function, singleton);
             check(source, nullptr);
             source = m.mk_eq(singleton_x, empty);
+            check(source, falsity);
+            source = m.mk_eq(empty, singleton_x);
+            check(source, falsity);
+            expr_ref two(arith.mk_int(2), m), three(arith.mk_int(3), m);
+            expr_ref single_one(fs.mk_singleton(one), m), single_two(fs.mk_singleton(two), m);
+            expr_ref single_three(fs.mk_singleton(three), m);
+            expr_ref ground_union(fs.mk_union(single_one, single_two), m);
+            expr_ref reversed_ground(fs.mk_union(single_two, single_one), m);
+            source = m.mk_eq(ground_union, reversed_ground);
+            check(source, truth);
+            source = m.mk_eq(ground_union, single_one);
+            check(source, falsity);
+            expr_ref other_ground(fs.mk_union(single_two, single_three), m);
+            expr_ref ground_intersection(fs.mk_intersect(ground_union, other_ground), m);
+            source = m.mk_eq(ground_intersection, single_two);
+            check(source, truth);
+            expr_ref ground_difference(fs.mk_difference(ground_union, single_two), m);
+            source = m.mk_eq(ground_difference, single_one);
+            check(source, truth);
+            auto lambda = [&](sort* domain, expr* body) {
+                sort* sorts[] = {domain};
+                symbol names[] = {symbol("i")};
+                return m.mk_lambda(1, sorts, names, body);
+            };
+            expr_ref bound(m.mk_var(0, carrier), m), outer_bound(m.mk_var(1, carrier), m);
+            expr_ref guard(m.mk_const(symbol("finite_set_guard"), m.mk_bool_sort()), m);
+            expr_ref greater(arith.mk_gt(bound, x), m);
+            expr_ref greater_function(lambda(carrier, greater), m);
+            expr_ref filtered_empty(fs.mk_filter(greater_function, empty), m);
+            source = m.mk_eq(filtered_empty, empty);
+            check(source, truth);
+            source = m.mk_eq(empty, filtered_empty);
+            check(source, truth);
+            expr_ref constant_function(lambda(carrier, guard), m);
+            expr_ref constant_filter(fs.mk_filter(constant_function, s), m);
+            expr_ref absent(m.mk_eq(s, empty), m);
+            source = m.mk_eq(constant_filter, s);
+            expected = m.mk_or(guard, absent);
+            check(source, expected);
+            expr_ref constant_array(arrays.mk_const_array(predicate_sort, guard), m);
+            expr_ref constant_array_filter(fs.mk_filter(constant_array, s), m);
+            source = m.mk_eq(constant_array_filter, s);
+            check(source, expected);
+            expr_ref lower_bound(arith.mk_ge(bound, x), m), upper_bound(arith.mk_le(bound, x), m);
+            expr_ref point_body(m.mk_and(lower_bound, upper_bound), m);
+            expr_ref point_function(lambda(carrier, point_body), m);
+            expr_ref point_filter(fs.mk_filter(point_function, s), m);
+            expr_ref point_member(fs.mk_in(x, s), m);
+            source = m.mk_eq(point_filter, empty);
+            expected = m.mk_not(point_member);
+            check(source, expected);
+            expr_ref reversed_point(m.mk_and(upper_bound, lower_bound), m);
+            expr_ref reversed_point_function(lambda(carrier, reversed_point), m);
+            expr_ref reversed_point_filter(fs.mk_filter(reversed_point_function, s), m);
+            source = m.mk_eq(empty, reversed_point_filter);
+            check(source, expected);
+            expr_ref different_upper(arith.mk_le(bound, y), m);
+            expr_ref interval_body(m.mk_and(lower_bound, different_upper), m);
+            expr_ref interval_function(lambda(carrier, interval_body), m);
+            expr_ref interval_filter(fs.mk_filter(interval_function, s), m);
+            source = m.mk_eq(interval_filter, empty);
+            check(source, nullptr);
+            expr_ref below(arith.mk_le(bound, outer_bound), m);
+            expr_ref below_function(lambda(carrier, below), m);
+            expr_ref below_set(fs.mk_filter(below_function, s), m);
+            expr_ref bounds_all(m.mk_eq(below_set, s), m);
+            expr_ref maximum_function(lambda(carrier, bounds_all), m);
+            expr_ref maxima(fs.mk_filter(maximum_function, s), m);
+            source = m.mk_eq(maxima, empty);
+            check(source, absent);
+            expr_ref tail_filter(fs.mk_filter(greater_function, s), m);
+            expr_ref tail_equal(m.mk_eq(tail_filter, s), m);
+            for (bool implication : {false, true}) {
+                expr_ref body(implication ? m.mk_implies(guard, greater) : m.mk_or(guard, greater), m);
+                expr_ref guarded_function(lambda(carrier, body), m);
+                expr_ref guarded_filter(fs.mk_filter(guarded_function, s), m);
+                source = m.mk_eq(guarded_filter, s);
+                expr_ref gate(implication ? m.mk_not(guard) : guard.get(), m);
+                expected = m.mk_or(gate, tail_equal);
+                check(source, expected);
+            }
+            {
+                expr_ref guard_equality(m.mk_eq(guard, falsity), m);
+                proof_ref assumed(proofs ? m.mk_hypothesis(guard_equality) : nullptr, m);
+                expr_dependency_ref dependency(m.mk_leaf(guard), m);
+                expr_substitution substitution(m, true, proofs);
+                substitution.insert(guard, falsity, assumed, dependency);
+                public_rewriter.set_substitution(&substitution);
+                source = m.mk_eq(constant_filter, s);
+                expr_ref normalized(m);
+                proof_ref proof(m);
+                public_rewriter(source, normalized, proof);
+                ENSURE(normalized == absent);
+                ENSURE(public_rewriter.get_used_dependencies() == dependency);
+                if (proofs) {
+                    ENSURE(m.get_fact(proof) == m.mk_eq(source, normalized));
+                    proof_checker checker(m);
+                    expr_ref_vector conditions(m);
+                    ENSURE(checker.check(proof, conditions));
+                }
+                public_rewriter.set_substitution(nullptr);
+            }
+            datatype_util datatypes(m);
+            svector<std::pair<symbol, sort*>> fields;
+            fields.push_back({symbol("finite_set_unbox"), carrier});
+            func_decl_ref box(m);
+            func_decl_ref_vector accessors(m);
+            sort_ref boxed(datatypes.mk_tuple_datatype(
+                fields, symbol("FiniteSetStamp"), symbol("is_FiniteSetStamp"), box, accessors), m);
+            sort_ref boxed_set_sort(fs.mk_finite_set_sort(boxed), m);
+            expr_ref boxed_set(m.mk_const(symbol("finite_set_stamps"), boxed_set_sort), m);
+            expr_ref boxed_empty(fs.mk_empty(boxed_set_sort), m);
+            expr_ref boxed_bound(m.mk_var(0, boxed), m);
+            expr_ref unboxed(m.mk_app(accessors.get(0), boxed_bound.get()), m);
+            expr_ref boxed_lower(arith.mk_ge(unboxed, x), m), boxed_upper(arith.mk_le(unboxed, x), m);
+            expr_ref boxed_point(m.mk_and(boxed_lower, boxed_upper), m);
+            expr_ref boxed_function(lambda(boxed, boxed_point), m);
+            expr_ref boxed_filter(fs.mk_filter(boxed_function, boxed_set), m);
+            expr_ref boxed_x(m.mk_app(box.get(), x.get()), m);
+            expr_ref boxed_member(fs.mk_in(boxed_x, boxed_set), m);
+            source = m.mk_eq(boxed_filter, boxed_empty);
+            expected = m.mk_not(boxed_member);
+            check(source, expected);
+            expr_ref free_lower(arith.mk_ge(bound, outer_bound), m);
+            expr_ref free_upper(arith.mk_le(bound, outer_bound), m);
+            expr_ref free_point(m.mk_and(free_lower, free_upper), m);
+            expr_ref free_function(lambda(carrier, free_point), m);
+            expr_ref free_filter(fs.mk_filter(free_function, s), m);
+            source = m.mk_eq(free_filter, empty);
+            check(source, nullptr);
+            expr_ref four(arith.mk_int(4), m), single_four(fs.mk_singleton(four), m);
+            expr_ref three_values(fs.mk_union(ground_union, single_three), m);
+            expr_ref four_values(fs.mk_union(three_values, single_four), m);
+            source = m.mk_eq(four_values, empty);
+            check(source, nullptr);
+            expr_ref large(arith.mk_numeral(rational("2147483648"), true), m);
+            expr_ref large_singleton(fs.mk_singleton(large), m);
+            source = m.mk_eq(large_singleton, empty);
+            check(source, nullptr);
+            expr_ref node_limit(empty, m);
+            for (unsigned i = 0; i < 31; ++i) node_limit = fs.mk_union(node_limit, empty);
+            source = m.mk_eq(node_limit, empty);
+            check(source, truth);
+            node_limit = fs.mk_union(node_limit, empty);
+            source = m.mk_eq(node_limit, empty);
+            check(source, nullptr);
+            expr_ref occurrence_limit(empty, m);
+            for (unsigned i = 0; i < 6; ++i) occurrence_limit = fs.mk_union(occurrence_limit, occurrence_limit);
+            source = m.mk_eq(occurrence_limit, empty);
+            check(source, truth);
+            occurrence_limit = fs.mk_union(occurrence_limit, occurrence_limit);
+            source = m.mk_eq(occurrence_limit, empty);
+            check(source, nullptr);
+            expr_ref deep(empty, m);
+            for (unsigned i = 0; i < 34; ++i) deep = fs.mk_union(deep, empty);
+            source = m.mk_eq(deep, empty);
             check(source, nullptr);
         }
     }

@@ -6,6 +6,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_arith_rewriter.h"
 #include "ast/arena/certified_bv_rewriter.h"
 #include "ast/arena/certified_seq_rewriter.h"
+#include "ast/arena/certified_finite_set_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/array_decl_plugin.h"
@@ -1037,6 +1038,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 arena::certified_arith_rewriter arithmetic(builder, params);
                 arena::certified_bv_rewriter bitvectors(builder, params);
                 arena::certified_seq_rewriter sequences(builder, params);
+                arena::certified_finite_set_rewriter finite_sets(builder, params);
                 auto id = bridge.import_expr(source);
                 auto family = to_app(source)->get_family_id();
                 arena::certified_rewriter_plugin* plugin = nullptr;
@@ -1044,10 +1046,16 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 if (family == arith_util(m).get_family_id()) plugin = &arithmetic;
                 if (family == bv_util(m).get_family_id()) plugin = &bitvectors;
                 if (family == seq_util(m).get_family_id()) plugin = &sequences;
+                bool finite_set_equality = m.is_eq(source) &&
+                    finite_set_util(m).is_finite_set(to_app(source)->get_arg(0)->get_sort());
+                if (family == finite_sets.get_family_id() || finite_set_equality) plugin = &finite_sets;
                 if (!plugin) throw std::runtime_error("no certified producer for fixture family");
                 arena::node_id target;
                 symbol label;
-                if (plugin->reduce(id, target, label) == BR_FAILED) throw std::runtime_error("certified producer declined fixture");
+                auto status = finite_set_equality ?
+                    plugin->reduce_eq(a.arg(id, 0), a.arg(id, 1), target, label) :
+                    plugin->reduce(id, target, label);
+                if (status == BR_FAILED) throw std::runtime_error("certified producer declined fixture");
                 actual = bridge.export_expr(target);
                 a.replace(id, target, label);
                 proof = a.extract_proof(id);
