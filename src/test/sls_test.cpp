@@ -1,6 +1,7 @@
 
 #include "ast/sls/sls_bv_eval.h"
 #include "ast/sls/sls_bv_terms.h"
+#include "ast/sls/sls_bv_evaluator.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/ast_pp.h"
@@ -395,6 +396,40 @@ static void test_restart_base_zero() {
     }
 }
 
+static void test_nary_nand_nor() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    bv::sls_test validator(m);
+    for (unsigned width : {1u, 8u, 65u}) {
+        for (auto op : {OP_BNAND, OP_BNOR}) {
+            for (unsigned arity = 1; arity <= 4; ++arity) {
+                for (unsigned assignment = 0; assignment < (1u << arity); ++assignment) {
+                    expr_ref_vector args(m);
+                    for (unsigned i = 0; i < arity; ++i)
+                        args.push_back(bv.mk_numeral((assignment & (1u << i)) ?
+                            rational::power_of_two(width) - rational(1) : rational(0), width));
+                    expr_ref source(m.mk_app(bv.get_family_id(), op, arity, args.data()), m);
+                    validator.check_eval(source);
+                    unsynch_mpz_manager numbers;
+                    powers p(numbers);
+                    sls_tracker tracker(m, bv, numbers, p);
+                    for (expr* arg : args)
+                        tracker.initialize(to_app(arg));
+                    sls_evaluator evaluator(m, bv, tracker, numbers, p);
+                    scoped_mpz result(numbers);
+                    evaluator(to_app(source), result);
+                    expr_ref expected(m);
+                    th_rewriter rewrite(m);
+                    rewrite(source, expected);
+                    rational value;
+                    ENSURE(bv.is_numeral(expected, value) && rational(result) == value);
+                }
+            }
+        }
+    }
+}
+
 static void test_nary_subtraction() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -421,6 +456,7 @@ static void test_nary_subtraction() {
 }
 
 void tst_sls_test() {
+    test_nary_nand_nor();
     test_nary_subtraction();
 #ifndef SINGLE_THREAD
     test_best_phase();

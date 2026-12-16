@@ -11,6 +11,7 @@ module M = Z3.Arena.Seq.MapLength
 module E = Z3.Arena.Seq.Reverse
 module T = Z3.Arena.Seq.Singletons
 module Y = Z3.Arena.Seq.Cancellation
+module Z = Z3.Arena.Seq.Replacements
 module O = Z3.Arena.Seq.Loops
 module K = Z3.Arena.Seq.StarClosures
 module I = FStar.Int32
@@ -72,6 +73,38 @@ let controls_cancellation () : GTot bool =
     right={ p.right with arg0=9ul } }).kind = 0ul
 let lemma_cancellation () : Lemma True =
   assert_norm (controls_cancellation ())
+let global_packet () : request =
+  let p = binary 129ul in
+  { p with source={ p.source with sort_tag=5ul; arity=3ul; arg2=6ul };
+    left={ p.left with sort_tag=5ul };
+    right={ p.right with sort_tag=5ul; op=88ul };
+    third={ p.third with id=6ul; sort_tag=5ul } }
+let controls_global_replacement () : GTot bool =
+  let p = global_packet () in
+  let q = { p with source={ p.source with arg1=p.third.id }; right=p.third } in
+  let r = { p with left={ p.left with op=88ul }; right={ p.right with op=0ul };
+    third={ p.third with op=88ul } } in
+  (S.reduce p).kind = 1ul && (S.reduce p).result = p.left.id &&
+  (S.reduce q).kind = 1ul && (S.reduce q).result = q.left.id &&
+  (S.reduce r).kind = 1ul && (S.reduce r).result = r.left.id &&
+  (S.reduce { p with right={ p.right with parameters=1ul } }).kind = 1ul &&
+  not (Z.checked p { (S.reduce p) with result=p.right.id }) &&
+  (S.reduce { p with source={ p.source with op=0ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arity=2ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arg0=9ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arg1=9ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arg2=9ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with width=21ul } }).kind = 0ul &&
+  (S.reduce { p with third={ p.third with width=21ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with sort_tag=6ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with parameters=2ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with arity=1ul } }).kind = 0ul &&
+  (S.reduce { p with third={ p.third with id=4294967295ul } }).kind = 0ul &&
+  (S.reduce { r with third={ r.third with op=0ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with op=0ul } }).kind = 0ul
+let lemma_global_replacement () : Lemma True =
+  assert_norm (controls_global_replacement ())
 let complementary (p:request) =
   { p with left = { p.left with op = 96ul; arity = 1ul; arg0 = p.right.id };
            factor = p.right }

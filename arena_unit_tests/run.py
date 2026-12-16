@@ -135,11 +135,11 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2104: ("binary_nand_bad_parameters", 1),
             2105: ("binary_nor_bad_range", 1),
             2106: ("binary_xnor_bad_domain", 1),
-            2107: ("ternary_nand_opaque", 1),
-            2108: ("ternary_nor_opaque", 1),
+            2107: ("ternary_nand_wrong_tail", 1),
+            2108: ("ternary_nor_wrong_tail", 1),
             2109: ("ternary_xnor_opaque", 1),
-            2110: ("unary_nand_opaque", 1),
-            2111: ("unary_nor_opaque", 1),
+            2110: ("unary_nand_complement", 0),
+            2111: ("unary_nor_complement", 0),
             2112: ("empty_nand_opaque", 1),
             2113: ("binary_nand_bad_width", 1),
             2114: ("binary_xnor_wrong_high_bit", 1),
@@ -859,6 +859,8 @@ add_controls({37000 + i: (f"regex_singleton_class_accept_{i}", 0) for i in range
 add_controls({37020 + i: (f"regex_singleton_class_refuse_{i}", 1) for i in range(20)})
 add_controls({38000 + i: (f"sequence_word_accept_{i}", 0) for i in range(20)})
 add_controls({38020 + i: (f"sequence_word_refuse_{i}", 1) for i in range(20)})
+add_controls({39000 + i: (f"sequence_replacement_accept_{i}", 0) for i in range(20)})
+add_controls({39020 + i: (f"sequence_replacement_refuse_{i}", 1) for i in range(20)})
 add_controls({36020 + i: (f"regex_repetition_refuse_{i}", 1) for i in range(20)})
 add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
@@ -1284,30 +1286,6 @@ SEQUENCE_NUMERIC_CONTROLS = {
     41071: ("sequence_numeric_disconnected_transitivity", 4294967295),
     41072: ("sequence_numeric_shared_pending_occurrences", 2),
 }
-SEQUENCE_REPLACE_ALL_CONTROLS = {
-    **SEQUENCE_NUMERIC_CONTROLS,
-    **{42000 + i: (f"sequence_replace_all_accept_{i}", 0) for i in range(40)},
-    **{42040 + i: (f"sequence_replace_all_refuse_{i}", 1) for i in range(28)},
-    42070: ("sequence_replace_all_wrong_advertised_root", 4294967295),
-    42071: ("sequence_replace_all_disconnected_transitivity", 4294967295),
-    42072: ("sequence_replace_all_shared_pending_occurrences", 2),
-}
-SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
-    **SEQUENCE_REPLACE_ALL_CONTROLS,
-    **{43000 + i: (f"sequence_higher_algebra_accept_{i}", 0) for i in range(40)},
-    **{43040 + i: (f"sequence_higher_algebra_refuse_{i}", 1) for i in range(32)},
-    43080: ("sequence_higher_algebra_wrong_advertised_root", 4294967295),
-    43081: ("sequence_higher_algebra_disconnected_transitivity", 4294967295),
-    43082: ("sequence_higher_algebra_shared_pending_occurrences", 2),
-}
-REGEX_REPLACE_PREIMAGE_CONTROLS = {
-    **SEQUENCE_HIGHER_ALGEBRA_CONTROLS,
-    **{44000 + i: (f"regex_replace_preimage_accept_{i}", 0) for i in range(36)},
-    **{44036 + i: (f"regex_replace_preimage_refuse_{i}", 1) for i in range(20)},
-    44060: ("regex_replace_preimage_wrong_advertised_root", 4294967295),
-    44061: ("regex_replace_preimage_disconnected_transitivity", 4294967295),
-    44062: ("regex_replace_preimage_shared_pending_occurrences", 2),
-}
 INDEXED_LEGACY_CONTROLS = {
     **{40000 + i: (f"indexed_integer_{i}", 0 if i < 9 else 1) for i in range(14)},
     **{40100 + i: (f"legacy_bv_div0_{i}", 0 if i < 7 else 1) for i in range(16)},
@@ -1328,9 +1306,58 @@ LEGACY_SMOD_CONTROLS = {
     **{40300 + i: (f"legacy_smod_refuse_{i}", 1) for i in range(8, 20)},
 }
 add_controls(LEGACY_SMOD_CONTROLS)
+SEQUENCE_REPLACE_ALL_CONTROLS = {
+    **SEQUENCE_NUMERIC_CONTROLS,
+    **{42000 + i: (f"sequence_replace_all_accept_{i}", 0) for i in range(40)},
+    **{42040 + i: (f"sequence_replace_all_refuse_{i}", 1) for i in range(28)},
+    42069: ("sequence_replace_all_union_accepts_beyond_family_literal_bound", 0),
+    42070: ("sequence_replace_all_wrong_advertised_root", 4294967295),
+    42071: ("sequence_replace_all_disconnected_transitivity", 4294967295),
+    42072: ("sequence_replace_all_shared_pending_occurrences", 2),
+}
+SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
+    **SEQUENCE_REPLACE_ALL_CONTROLS,
+    **{43000 + i: (f"sequence_higher_algebra_accept_{i}", 0) for i in range(40)},
+    **{43040 + i: (f"sequence_higher_algebra_refuse_{i}", 1) for i in range(32)},
+    43080: ("sequence_higher_algebra_wrong_advertised_root", 4294967295),
+    43081: ("sequence_higher_algebra_disconnected_transitivity", 4294967295),
+    43082: ("sequence_higher_algebra_shared_pending_occurrences", 2),
+}
+REGEX_REPLACE_PREIMAGE_CONTROLS = {
+    **SEQUENCE_HIGHER_ALGEBRA_CONTROLS,
+    **{44000 + i: (f"regex_replace_preimage_accept_{i}", 0) for i in range(36)},
+    **{44036 + i: (f"regex_replace_preimage_refuse_{i}", 1) for i in range(20)},
+    44060: ("regex_replace_preimage_wrong_advertised_root", 4294967295),
+    44061: ("regex_replace_preimage_disconnected_transitivity", 4294967295),
+    44062: ("regex_replace_preimage_shared_pending_occurrences", 2),
+}
+ARITHMETIC_COMPLEX_CONTROLS = {
+    **{44000 + i: (f"complex_accept_{i}", 0) for i in range(14)},
+    **{44100 + i: (f"complex_false_or_unsupported_{i}", 1) for i in range(20)},
+    44200: ("complex_wrong_advertised_root", 4294967295),
+    44201: ("complex_disconnected_transitivity", 4294967295),
+    44202: ("complex_shared_pending_occurrences", 2),
+}
+ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
+    **{45000 + i: (f"transcendental_accept_{i}", 0) for i in range(10)},
+    **{45100 + i: (f"transcendental_false_or_unsupported_{i}", 1) for i in range(20)},
+    45200: ("transcendental_wrong_advertised_root", 4294967295),
+    45201: ("transcendental_disconnected_transitivity", 4294967295),
+    45202: ("transcendental_shared_pending_occurrences", 2),
+    **{45300 + i: (f"transcendental_pi_accept_{i}", 0) for i in range(14)},
+    **{45400 + i: (f"transcendental_pi_false_or_unsupported_{i}", 1) for i in range(16)},
+}
+BV_NAND_NOR_CONTROLS = {
+    **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
+    **{40400 + i: (f"bv_nand_nor_refuse_{i}", 1) for i in range(8, 20)},
+}
+add_controls(BV_NAND_NOR_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "arithmetic-transcendental": range(240, 271),
+                   "arithmetic-complex": range(280, 286),
                    "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
                    "arithmetic-indexed": range(271, 280),
+                   "bv-nand-nor": {340},
                    "legacy-smod": {527},
                    "bv-subtraction": {288, 296},
                    "indexed-legacy": {271, 272, 274, 276, 277, 279, 517, 520, 524, 526},
@@ -1691,6 +1718,8 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "glue/proof/Z3.Proof.BinderGuard.fst",
+            "theories/complex/Z3.Complex.RewriteDispatch.fst",
+            "theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
@@ -1752,7 +1781,8 @@ def prepare(args):
             "theories/regex/Z3.Regex.RepetitionDispatch.fst",
             "theories/regex/Z3.Regex.SingletonDispatch.fst",
             "theories/regex/Z3.Regex.CharacterClassDispatch.fst",
-            "theories/seq/Z3.Seq.WordDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.WordDispatch.fst",
+            "theories/seq/Z3.Seq.NativeReplacementDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1872,6 +1902,8 @@ def pulse(args):
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "arithmetic-transcendental": "ArenaTranscendentalTests",
+                       "arithmetic-complex": "ArenaComplexTests",
                        "arithmetic-real-power": "ArenaRealPowerTests",
                        "arithmetic-indexed": "ArenaIndexedIntegerTests",
                        "arithmetic-power": "ArenaIntegerPowerProductTests",
@@ -1885,6 +1917,7 @@ def pulse(args):
                        "indexed-legacy": "ArenaIndexedLegacyTests",
                        "legacy-smod": "ArenaIndexedLegacyTests",
                        "bv-subtraction": "ArenaBvLinearTests",
+                       "bv-nand-nor": "ArenaControls",
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
                        "character": "ArenaCharacterTests",
@@ -2001,6 +2034,7 @@ def pulse(args):
         (HERE / "ArenaRegexRepetitionTests.fst", "regex-repetition-verification.log", []),
         (HERE / "ArenaRegexSingletonClassTests.fst", "regex-singleton-class-verification.log", []),
         (HERE / "ArenaSeqWordTests.fst", "sequence-word-verification.log", []),
+        (HERE / "ArenaSeqReplacementTests.fst", "sequence-replacement-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -2124,6 +2158,8 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "arithmetic-transcendental": ARITHMETIC_TRANSCENDENTAL_CONTROLS,
+                           "arithmetic-complex": ARITHMETIC_COMPLEX_CONTROLS,
                            "arithmetic-real-power": ARITHMETIC_REAL_POWER_CONTROLS,
                            "arithmetic-indexed": ARITHMETIC_INDEXED_CONTROLS,
                            "arithmetic-power": ARITHMETIC_POWER_CONTROLS,
@@ -2153,6 +2189,7 @@ def pulse(args):
                            "indexed-legacy": INDEXED_LEGACY_CONTROLS,
                            "legacy-smod": LEGACY_SMOD_CONTROLS,
                            "bv-subtraction": BV_SUBTRACTION_CONTROLS,
+                           "bv-nand-nor": BV_NAND_NOR_CONTROLS,
                            "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)

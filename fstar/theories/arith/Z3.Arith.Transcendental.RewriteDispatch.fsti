@@ -1,0 +1,131 @@
+module Z3.Arith.Transcendental.RewriteDispatch
+
+open Z3.Ast.Syntax
+open Z3.Ast.Tags
+open FStar.Real
+module A = Z3.Arith.Linear.Syntax
+module C = Z3.Complex
+module D = Z3.Ast.Scope
+module T = Z3ArithTranscendentals
+
+#set-options "--fuel 2 --ifuel 0 --z3rlimit 10"
+
+type operation = | Exp | Log | Sin | Cos | Tan
+let name (o:operation) : string =
+  match o with Exp -> "exp" | Log -> "log" | Sin -> "sin" | Cos -> "cos" | Tan -> "tan"
+let tag (o:operation) : decl_kind =
+  match o with Exp -> 1201 | Log -> 1202 | Sin -> 1203 | Cos -> 1204 | Tan -> 1205
+let declaration (o:operation) : func_decl = {
+  decl_name = name o; domain = [A.real_s]; range = A.real_s;
+  interp = Some (tag o); int_params = [];
+}
+let operation_of (f:func_decl) : option operation =
+  if f = declaration Exp then Some Exp
+  else if f = declaration Log then Some Log
+  else if f = declaration Sin then Some Sin
+  else if f = declaration Cos then Some Cos
+  else if f = declaration Tan then Some Tan
+  else None
+let unary (o:operation) (x:expr) : expr = App (declaration o) [x]
+let number (n:int) : expr =
+  App { decl_name = "Real"; domain = []; range = A.real_s;
+        interp = Some op_num_rational; int_params = [n; 1] } []
+let division_decl : func_decl = {
+  decl_name = "/"; domain = [A.real_s; A.real_s]; range = A.real_s;
+  interp = Some op_arith_div; int_params = [];
+}
+let division (x y:expr) : expr = App division_decl [x; y]
+type arithmetic = | Add | Subtract | Multiply
+let arithmetic_decl (o:arithmetic) : func_decl = {
+  decl_name = (match o with Add -> "+" | Subtract -> "-" | Multiply -> "*");
+  domain = [A.real_s; A.real_s]; range = A.real_s;
+  interp = Some (match o with Add -> op_arith_add | Subtract -> op_arith_sub | Multiply -> op_arith_mul);
+  int_params = [];
+}
+let binary (o:arithmetic) (x y:expr) : expr = App (arithmetic_decl o) [x; y]
+let arithmetic_meaning (o:arithmetic) (x y:real) : real =
+  match o with Add -> x +. y | Subtract -> x -. y | Multiply -> x *. y
+let pi_decl : func_decl = {
+  decl_name = "pi"; domain = []; range = A.real_s; interp = Some 1200; int_params = [];
+}
+let pi_term : expr = App pi_decl []
+let half : expr =
+  App { decl_name = "Real"; domain = []; range = A.real_s;
+        interp = Some op_num_rational; int_params = [1; 2] } []
+let half_pi : expr = binary Multiply half pi_term
+let two_pi : expr = binary Multiply (number 2) pi_term
+let contract (e:expr) : option expr =
+  match e with
+  | App f [x] ->
+    if get_sort x <> A.real_s then None
+    else (match operation_of f with
+      | Some Exp -> if x = number 0 then Some (number 1) else None
+      | Some Log ->
+        if x = number 1 then Some (number 0)
+        else (match x with
+          | App g [y] -> if g = declaration Exp && get_sort y = A.real_s then Some y else None
+          | _ -> None)
+      | Some Sin -> if x = number 0 then Some (number 0) else None
+      | Some Cos -> if x = number 0 then Some (number 1) else None
+      | Some Tan ->
+        if x = number 0 then Some (number 0)
+        else Some (division (unary Sin x) (unary Cos x))
+      | None -> None)
+  | _ -> None
+let angle_contract (e:expr) : option expr =
+  match e with
+  | App f [x] ->
+    (match operation_of f with
+     | Some Sin ->
+       if x = half_pi then Some (number 1)
+       else if x = pi_term || x = two_pi then Some (number 0) else None
+     | Some Cos ->
+       if x = half_pi then Some (number 0)
+       else if x = pi_term then Some (number (-1))
+       else if x = two_pi then Some (number 1) else None
+     | Some Tan -> if x = pi_term || x = two_pi then Some (number 0) else None
+     | _ -> None)
+  | _ -> None
+// Native leaves retain the unreduced subtraction operand.
+let period_contract (e:expr) : option expr =
+  match e with
+  | App f [x] ->
+    if get_sort x <> A.real_s then None
+    else (match operation_of f with
+     | Some Sin -> Some (unary Sin (binary Subtract x two_pi))
+     | Some Cos -> Some (unary Cos (binary Subtract x two_pi))
+     | Some Tan -> Some (unary Tan (binary Subtract x two_pi))
+     | _ -> None)
+  | _ -> None
+let phase_contract (e:expr) : option expr =
+  match e with
+  | App f [x] ->
+    if get_sort x <> A.real_s then None
+    else (match operation_of f with
+     | Some Sin -> Some (unary Cos (binary Subtract x half_pi))
+     | Some Cos -> Some (binary Multiply (number (-1)) (unary Sin (binary Subtract x half_pi)))
+     | _ -> None)
+  | _ -> None
+let forward (a b:expr) : bool =
+  contract a = Some b || angle_contract a = Some b ||
+  period_contract a = Some b || phase_contract a = Some b
+let check (a b:expr) : bool =
+  Some? (arguments_budget 128 [a; b]) &&
+  D.scoped [] a && D.scoped [] b && get_sort a = A.real_s && get_sort b = A.real_s &&
+  (forward a b || forward b a)
+
+noeq type interpretation = {
+  basis:T.analytic_basis;
+  quotient:C.quotient;
+  outside_log:real -> GTot real;
+  atom:expr -> GTot real;
+}
+let meaning (m:interpretation) (o:operation) (x:real) : GTot real =
+  match o with
+  | Exp -> T.exp m.basis x | Log -> T.ln m.basis m.outside_log x
+  | Sin -> T.sin m.basis x | Cos -> T.cos m.basis x | Tan -> T.tan m.basis m.quotient x
+val value (m:interpretation) (e:expr) : GTot real
+val lemma_contract (m:interpretation) (a b:expr)
+  : Lemma (requires contract a == Some b) (ensures value m a == value m b)
+val lemma_check (m:interpretation) (a b:expr)
+  : Lemma (requires check a b) (ensures value m a == value m b)

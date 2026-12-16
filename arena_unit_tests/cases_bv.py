@@ -63,7 +63,7 @@ def register():
     (bvor b a) => (bvor a b)
     (bvand a b) => (bvnot (bvor (bvnot a) (bvnot b)))
     (bvnor a b) => (bvnot (bvor a b))
-    (bvnor a b d) => (bvnot (bvor a b d))
+    (concat (bvnand a b d) (bvnor a b d)) => (concat (bvnot (bvand a b d)) (bvnot (bvor a b d)))
     (bvxnor a b d) => (bvxnor (bvxnor a b) d)
     (bvxnor a b d) => (bvxor a b d)
     (bvxnor a) => (bvnot a)
@@ -359,9 +359,3 @@ def register():
     CASES[445]["expected"] = "(and " + " ".join(
         f"(not (or (= ((_ extract {i} {i}) a) #b1) "
         f"(= ((_ extract {i} {i}) b) #b1)))" for i in range(8)) + ")"
-
-    for row, reason in {
-        340: "N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.",
-    }.items():
-        del CASES[row]
-        UNSUPPORTED[row] = reason

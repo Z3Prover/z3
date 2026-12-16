@@ -38,6 +38,13 @@ void strings() {
     expr_ref e(q.str.mk_string(zstring()), m), abc(q.str.mk_string(zstring("abc")), m);
     expr_ref t(m.mk_const(symbol("t"), q.mk_string_sort()), m);
     expr_ref u(m.mk_const(symbol("u"), q.mk_string_sort()), m);
+    auto replace_all = [&](expr* source, expr* needle, expr* replacement) {
+        expr* args[] = {source, needle, replacement};
+        return expr_ref(m.mk_app(q.get_family_id(), OP_SEQ_REPLACE_ALL, 3, args), m);
+    };
+    check(m, replace_all(s, e, t), s);
+    check(m, replace_all(s, t, t), s);
+    check(m, replace_all(e, s, e), e);
     check(m, m.mk_eq(q.str.mk_concat(s, t), q.str.mk_concat(s, u)), m.mk_eq(t, u));
     check(m, m.mk_eq(q.str.mk_concat(t, s), q.str.mk_concat(u, s)), m.mk_eq(t, u));
     expr_ref a(q.str.mk_string(zstring("a")), m), bc(q.str.mk_string(zstring("bc")), m);
@@ -119,6 +126,13 @@ void sequences_and_characters() {
     check(m, m.mk_eq(q.str.mk_concat(p, r), q.str.mk_concat(p, t)), m.mk_eq(r, t));
     check(m, m.mk_eq(q.str.mk_concat(r, p), q.str.mk_concat(t, p)), m.mk_eq(r, t));
     expr_ref unit(q.str.mk_unit(x), m), other(q.str.mk_unit(y), m), e(q.str.mk_empty(ints), m);
+    auto replace_all = [&](expr* source, expr* needle, expr* replacement) {
+        expr* args[] = {source, needle, replacement};
+        return expr_ref(m.mk_app(q.get_family_id(), OP_SEQ_REPLACE_ALL, 3, args), m);
+    };
+    check(m, replace_all(p, e, r), p);
+    check(m, replace_all(p, r, r), p);
+    check(m, replace_all(e, p, e), e);
     expr_ref zero(ar.mk_int(0), m), one(ar.mk_int(1), m);
     check(m, q.str.mk_concat(e, unit), unit);
     check(m, q.str.mk_length(unit), one);

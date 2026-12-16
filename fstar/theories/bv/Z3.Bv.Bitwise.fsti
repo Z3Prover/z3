@@ -44,7 +44,7 @@ let negated_tag (f:func_decl) : bool =
 let negate_result (expand:expansion) (f:func_decl) (args:list expr) : bool =
   if expand <> NegatedBitwise then false
   else if f.interp = Some B.op_xnor then L.length args >= 2 && X.complemented (L.length args)
-  else negated_tag f && L.length args = 2
+  else (f.interp = Some B.op_nand || f.interp = Some B.op_nor) && Cons? args
 
 let classify_expanded (expand:expansion) (f:func_decl) (args:list expr) : option (pos & operation) =
   if expand = OpaqueAtoms then classify f args

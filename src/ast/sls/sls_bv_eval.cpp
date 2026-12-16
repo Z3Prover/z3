@@ -412,12 +412,20 @@ namespace sls {
             }
             break;
         }
-        case OP_BNAND: {
-            VERIFY(e->get_num_args() == 2);
+        case OP_BNAND:
+        case OP_BNOR: {
+            SASSERT(e->get_num_args() > 0);
             auto const& a = wval(e->get_arg(0));
-            auto const& b = wval(e->get_arg(1));
             for (unsigned i = 0; i < a.nw; ++i)
-                val.eval[i] = ~(a.bits()[i] & b.bits()[i]);
+                val.eval[i] = a.bits()[i];
+            for (unsigned j = 1; j < e->get_num_args(); ++j) {
+                auto const& b = wval(e->get_arg(j));
+                for (unsigned i = 0; i < a.nw; ++i)
+                    val.eval[i] = e->get_decl_kind() == OP_BNAND ?
+                        val.eval[i] & b.bits()[i] : val.eval[i] | b.bits()[i];
+            }
+            for (unsigned i = 0; i < a.nw; ++i)
+                val.eval[i] = ~val.eval[i];
             break;
         }
         case OP_BADD: {
@@ -943,6 +951,7 @@ namespace sls {
         case OP_BUADD_OVFL:
          
         case OP_BNAND:
+        case OP_BNOR:
         case OP_BREDAND:
         case OP_BREDOR:
         case OP_BXNOR:

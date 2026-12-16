@@ -459,11 +459,11 @@ class ScopedAcceptance(unittest.TestCase):
 
     def test_explicit_smaller_batch_records_its_threshold(self):
         self.select_seven()
-        self.args.minimum_gains = 7
+        self.args.minimum_gains = len(self.numbers)
         self.update()
         result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
-        self.assertEqual(result["scoped_replays"][-1]["minimum_gains"], 7)
-        self.assertEqual(len(result["scoped_replays"][-1]["previous_cases"]), 7)
+        self.assertEqual(result["scoped_replays"][-1]["minimum_gains"], len(self.numbers))
+        self.assertEqual(len(result["scoped_replays"][-1]["previous_cases"]), len(self.numbers))
 
     def test_nonpositive_threshold_is_rejected(self):
         self.args.minimum_gains = 0
@@ -475,6 +475,24 @@ class ScopedAcceptance(unittest.TestCase):
 class ArithmeticIndexedScopedAcceptance(ScopedAcceptance):
     family = "arithmetic-indexed"
     row_numbers = set(range(271, 280))
+
+    def setUp(self):
+        super().setUp()
+        self.args.minimum_gains = len(self.numbers)
+
+
+class ArithmeticTranscendentalScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-transcendental"
+    row_numbers = {240, 254, 268, 269, 270}
+
+    def setUp(self):
+        super().setUp()
+        self.args.minimum_gains = len(self.numbers)
+
+
+class ArithmeticComplexScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-complex"
+    row_numbers = set(range(280, 286))
 
     def setUp(self):
         super().setUp()

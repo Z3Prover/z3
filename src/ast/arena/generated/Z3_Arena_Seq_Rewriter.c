@@ -93,6 +93,11 @@ static bool Z3_Arena_Seq_Cancellation_same_sort(Z3_Arena_Protocol_node n, Z3_Are
 static bool Z3_Arena_Seq_Cancellation_snapshot(Z3_Arena_Protocol_request p);
 static bool Z3_Arena_Seq_Cancellation_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r);
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_Cancellation_reduce(Z3_Arena_Protocol_request p);
+static bool Z3_Arena_Seq_Replacements_same_sort(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node s);
+static bool Z3_Arena_Seq_Replacements_snapshot(Z3_Arena_Protocol_request p);
+static bool Z3_Arena_Seq_Replacements_empty(Z3_Arena_Protocol_node n);
+static bool Z3_Arena_Seq_Replacements_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r);
+static Z3_Arena_Protocol_plan Z3_Arena_Seq_Replacements_reduce(Z3_Arena_Protocol_request p);
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_Loops_candidate(Z3_Arena_Protocol_request p);
 static bool Z3_Arena_Seq_Loops_empty_plan(Z3_Arena_Protocol_plan r);
 static bool Z3_Arena_Seq_Loops_epsilon_plan(Z3_Arena_Protocol_plan r);
@@ -1157,6 +1162,32 @@ static Z3_Arena_Protocol_plan Z3_Arena_Seq_Cancellation_reduce(Z3_Arena_Protocol
   }
 }
 
+static bool Z3_Arena_Seq_Replacements_same_sort(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node s) {
+  return ((Z3_Arena_Protocol_valid_id(n) && (n.sort_tag == 5)) && (n.width == s.width));
+}
+
+static bool Z3_Arena_Seq_Replacements_snapshot(Z3_Arena_Protocol_request p) {
+  return ((((((((((Z3_Arena_Protocol_valid_id(p.source) && (p.source.sort_tag == 5)) && (p.source.op == 129)) && (p.source.arity == 3)) && (p.source.parameters == 0)) && Z3_Arena_Seq_Replacements_same_sort(p.left, p.source)) && Z3_Arena_Seq_Replacements_same_sort(p.right, p.source)) && Z3_Arena_Seq_Replacements_same_sort(p.third, p.source)) && (p.source.arg0 == p.left.id)) && (p.source.arg1 == p.right.id)) && (p.source.arg2 == p.third.id));
+}
+
+static bool Z3_Arena_Seq_Replacements_empty(Z3_Arena_Protocol_node n) {
+  return (((n.op == 88) && (n.arity == 0)) && (n.parameters <= 1));
+}
+
+static bool Z3_Arena_Seq_Replacements_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r) {
+  return (((((r.rule == 400) && (r.kind == 1)) && (r.result == p.left.id)) && Z3_Arena_Seq_Replacements_snapshot(p)) && ((Z3_Arena_Seq_Replacements_empty(p.right) || (p.right.id == p.third.id)) || (Z3_Arena_Seq_Replacements_empty(p.left) && Z3_Arena_Seq_Replacements_empty(p.third))));
+}
+
+static Z3_Arena_Protocol_plan Z3_Arena_Seq_Replacements_reduce(Z3_Arena_Protocol_request p) {
+  Z3_Arena_Protocol_plan r = Z3_Arena_Protocol_existing(400, p.left.id);
+  if (Z3_Arena_Seq_Replacements_checked(p, r)) {
+    return r;
+  }
+  else {
+    return Z3_Arena_Protocol_failed();
+  }
+}
+
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_Loops_candidate(Z3_Arena_Protocol_request p) {
   if (p.source.high > p.source.low) {
     Z3_Arena_Protocol_plan tmp = Z3_Arena_Protocol_failed();
@@ -1429,32 +1460,38 @@ Z3_Arena_Protocol_plan Z3_Arena_Seq_Rewriter_reduce(Z3_Arena_Protocol_request p)
                               return r13;
                             }
                             else {
-                              Z3_Arena_Protocol_plan r14 = Z3_Arena_Seq_Loops_reduce(p);
+                              Z3_Arena_Protocol_plan r14 = Z3_Arena_Seq_Replacements_reduce(p);
                               if (r14.kind != 0) {
                                 return r14;
                               }
                               else {
-                                Z3_Arena_Protocol_plan r15 = Z3_Arena_Seq_StarClosures_reduce(p);
+                                Z3_Arena_Protocol_plan r15 = Z3_Arena_Seq_Loops_reduce(p);
                                 if (r15.kind != 0) {
                                   return r15;
                                 }
                                 else {
-                                  Z3_Arena_Protocol_plan r16 = Z3_Arena_Seq_StarClosures_membership_reduce(p);
+                                  Z3_Arena_Protocol_plan r16 = Z3_Arena_Seq_StarClosures_reduce(p);
                                   if (r16.kind != 0) {
                                     return r16;
                                   }
                                   else {
-                                    Z3_Arena_Protocol_plan r17 = Z3_Arena_Seq_StarClosures_union_membership_reduce(p);
+                                    Z3_Arena_Protocol_plan r17 = Z3_Arena_Seq_StarClosures_membership_reduce(p);
                                     if (r17.kind != 0) {
                                       return r17;
                                     }
                                     else {
-                                      Z3_Arena_Protocol_plan r18 = Z3_Arena_Seq_StarClosures_nonempty_reduce(p);
+                                      Z3_Arena_Protocol_plan r18 = Z3_Arena_Seq_StarClosures_union_membership_reduce(p);
                                       if (r18.kind != 0) {
                                         return r18;
                                       }
                                       else {
-                                        return Z3_Arena_Seq_Loops_nonempty_reduce(p);
+                                        Z3_Arena_Protocol_plan r19 = Z3_Arena_Seq_StarClosures_nonempty_reduce(p);
+                                        if (r19.kind != 0) {
+                                          return r19;
+                                        }
+                                        else {
+                                          return Z3_Arena_Seq_Loops_nonempty_reduce(p);
+                                        }
                                       }
                                     }
                                   }

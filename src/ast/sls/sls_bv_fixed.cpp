@@ -493,6 +493,7 @@ namespace sls {
         case OP_INT2BV:
         case OP_BCOMP:
         case OP_BNAND:
+        case OP_BNOR:
         case OP_BREDAND:
         case OP_BREDOR:
         case OP_BSDIV:

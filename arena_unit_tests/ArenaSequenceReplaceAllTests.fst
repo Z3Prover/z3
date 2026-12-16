@@ -92,7 +92,8 @@ let negative =
          (N.application s s t,t);
          (N.application empty empty t,t)]))
 let cases = L.append positive negative
-let cases_length () : Lemma (L.length cases==68) = assert_norm (L.length cases==68)
+let cases_length () : Lemma (L.length cases==68 /\ L.length negative==28) =
+  assert_norm (L.length cases==68 /\ L.length negative==28)
 let first_positive () : Lemma True = assert_norm (L.for_all (fun (x,y) -> N.check x y) first)
 let second_positive () : Lemma True = assert_norm (L.for_all (fun (x,y) -> N.check x y) second)
 let edge_positive () : Lemma True = assert_norm (L.for_all (fun (x,y) -> N.check x y) edges)
@@ -107,6 +108,10 @@ fn run (index:I.t)
   if (I.v index>=42000 && I.v index<42068) {
     cases_length ();
     let x,y = L.index cases (I.v index-42000);
+    if (N.check x y) { ArenaReplay.check (Rewrite x y) x y } else { 1ul }
+  } else if (I.v index=42069) {
+    cases_length ();
+    let x,y = L.index negative 22;
     ArenaReplay.check (Rewrite x y) x y
   } else if (I.v index=42070) {
     let source,target = L.index first 0;

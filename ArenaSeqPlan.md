@@ -32,6 +32,7 @@ discharge a checker leaf.
 | Seq-26: loop composition and emptiness | 10 | Target r0842-r0847, r0911-r0912 and r0982-r0983. Prove count-interval convolution from power addition, positive powers of unbounded repetition, bounded repetition of plus, positive-lower nested unbounded loops and zero/positive loop emptiness. Certify zero-minimum bounded/unbounded loop nonemptiness through equality dispatch. Authenticate parameter arities, carriers and shared bodies; retain invalid bounds, zero-outer nested cases and unsigned-overflow fallback. Defer signed expression bounds. | Complete: 279/418 Strings, 903 total ACCEPTs; ten owned gains, two producer schemas and one partial producer row; matching full replay, artifact/report and visual gates pass |
 | Seq-27: singleton constructors and concrete character classes | 12 | Target r0830-r0831, r0859, r0862-r0864, r0876 and r0931-r0933, with additional concrete-reversal gains r0825-r0826. Derive singleton concatenation, conditional singleton lowering and reversal from primitive list/language semantics. Check concrete range Boolean algebra by proved finite-boundary predicate comparison over valid String characters, including non-singleton membership under complement. Certify binary singleton concatenation and reversal of singleton units; retain unsupported literal transport, symbolic range endpoints and budget fallback. | Complete: 291/418 Strings, 915 total ACCEPTs; twelve owned gains, two producer schemas and two full producer rows; matching full replay, artifact/report and visual gates pass |
 | Seq-28: partial word normalization and comparison | 14 | Target r0587, r0688, r0690, r0692 and r0810-r0815; also closes r0701 and r0821-r0823 on their actual native leaves. Expand authenticated literals/units/concats into bounded partial words, prove shared-prefix/suffix cancellation and unit equality/prefix decomposition, and retain unknown word chunks. Normalize comparison obligations without assuming distinct symbolic elements. Certify binary shared-prefix/shared-suffix sequence equality producers with exact carriers/links and existing equality plans. Retain unsupported carriers, unknown comparisons and budget fallback. | Complete: 305/418 Strings, 929 total ACCEPTs; fourteen owned gains, two producer schemas and one additional partial producer row; matching full replay and artifact/report gates pass |
+| Seq-29: first and global replacement | 15 | Target r0724, r0731-r0733, r0735-r0738 and r0741-r0742; also closes r0739/r0743-r0744 and replacement congruence under membership r0950/r0952. Prove primitive leftmost first replacement and nonoverlapping global replacement; relate singleton global replacement to Lean `StrFuns.replaceAllChar`. Reuse partial words without assuming symbolic elements distinct. Certify global-replacement empty-needle, same-needle/replacement and empty-source/empty-replacement selection producers, authenticating the native opcode and canonical checker declaration. Retain unresolved matches, unsupported carriers and exhausted budgets. | Complete: 320/418 Strings, 944 total ACCEPTs; fifteen owned gains, three producer schemas and three full producer rows; matching full replay and all 3,072 compiled controls pass |
 
 The mandatory post-Seq-21 merge of arena `24ced64a4` into published
 `36b47844d` retains **201/418 Strings ACCEPTs** and **815 total ACCEPTs**.
@@ -1120,6 +1121,58 @@ fourteen checker gains from two schemas covering one additional partial
 producer row, preserving 213 frozen histories.
 No new external replay or arena4 Pages deployment is claimed.
 
+## Seq-29: primitive first/global replacement and native declarations
+
+Complete source-matching compiled replay at **2026-12-16 02:05:39 UTC**
+records **944 ACCEPT / 197 PARTIAL / four unsupported**, **320/418 Strings**.
+Fifteen owned gains over `a0f54faa5` are **r0724, r0731-r0733, r0735-r0739,
+r0741-r0744, r0950 and r0952**. The two membership rows use checked replacement
+congruence, not a new general membership algorithm. No incoming arena gain is
+counted. All prior ACCEPTs and pending-count improvements are preserved.
+
+`ReplacementLaws` defines leftmost nonoverlapping global replacement from
+primitive list prefix/drop recursion, with an empty-needle no-op, and proves
+its termination, identities and singleton-character morphism. Lean
+`StrFuns.lean` supplies first replacement and `replaceAllChar`; its latter
+specification is singleton-only, not an arbitrary-needle replacement theorem.
+`ReplacementDispatch` normalizes bounded partial words, retaining symbolic
+first/global residuals when matches are unresolved. Only proven mismatches
+permit skipping a source element; symbolic elements are never assumed distinct.
+The existing depth/size/scan budgets and unsupported-carrier refusals remain.
+
+Three carrier-generic selection producers advance **113 -> 116 schemas**
+and **55 -> 58 full / 32 partial Strings producer rows**. They certify empty
+needle, identical needle/replacement and empty source with empty replacement.
+Rows **r0737/r0738/r0741** use **engine=certified**. Exact snapshot links,
+carriers, arities and parameter guards reuse the existing plan/ABI.
+The broader empty-source/symbolic-replacement producer is explicitly refused:
+the native equivalence oracle returns **UNKNOWN, incomplete theory nseq**,
+not a counterexample. The independent mathematical/checker law is retained.
+
+The first full replay passes fourteen gains; native r0744 then exposes that
+the transported declaration is **`str.replace_all` even for `Seq Int`**.
+Final authentication follows the actual native declaration, not the parser's
+generic-sequence spelling. The 40 controls now construct that declaration
+independently of the checker helper and refuse the forged generic alias.
+The corrected **30-source closure**, **430 production dependencies**,
+**68 fixture modules** and all **3,072 compiled controls** pass. Controls
+**39000-39039** cover 20 positives and 20 refusals, first versus global
+replacement, nonoverlap, symbolic residuals, unbounded integer elements and
+forged declarations.
+
+Genuine full **127-source producer regeneration**, the **503-file staged-byte
+preflight**, four affected native suites and 140 public fixtures pass.
+Exact **156/80/430** producer/replay/dependency hashes identify the final source.
+All 1,145 source/expected formulas and options are unchanged; final native
+artifacts exactly match the first Seq-29 extraction. The new canonical opcode
+intentionally changes affected DAG declarations relative to Seq-28.
+The first replay and both oracle/name-correction receipts are retained.
+All **4,377 artifact/runtime** and **87 reporting/provenance tests** pass,
+with four optional skips each.
+The **215-frame** visualization separates fifteen checker gains from three
+new full producer rows and preserves 214 frozen histories.
+No new external replay or arena4 Pages deployment is claimed.
+
 ## Remaining dependency-ordered backlog
 
 The required post-Seq-24 pull of arena `c2af5dc29` into `97f175c58`
@@ -1152,7 +1205,7 @@ parent-identical generated kernels, SVG/XML/GIF and actual inline HTML JS.
 | Remaining string/character comparisons and conversions | Seq-17 covers primitive lexicographic self/empty/duality rules, bounded ground order, code-point conversions and singleton ASCII digit tests. Add numeric parsing/printing, remaining character operations and contextual comparison evidence; retain invalid-input conventions and the distinction between characters and arbitrary sequence elements. |
 | Regex loops, ranges and reverse | Seq-27 adds singleton concat/conditional lowering, concrete and structural singleton reversal, and concrete range Boolean algebra; Seq-26 adds interval concatenation and nested repetition. Next prove signed expression bounds, remaining constructor normalization, general symbolic power reversal and symbolic endpoint comparisons; retain complete language semantics and explicit normalization budgets. |
 | Nullability, derivatives, inclusion and ground matching | Seq-26 adds zero/positive-lower loop emptiness to Seq-25's structural emptiness and witnesses. Nullable/derivative recursion, inclusion and ground matching still need certified algorithms and termination/budget evidence, not assumed analysis answers. |
-| General replacement and conversion | Seq-8 covers basic first-replacement identities only; retain remaining search, replacement-all, numeric conversion and boundary work. |
+| General replacement and conversion | Seq-29 adds primitive nonoverlapping global replacement, bounded first/global partial-word normalization and three selection producers. Next address terminal-window conditionals r0734, self-global replacement conditionals r0740, contextual matches, larger compact inputs and numeric conversion. Preserve unresolved-match and budget fallback. |
 | Remaining higher-order maps and folds | Seq-19 adds closed Int map/mapi and elementary nonindexed folds, plus polymorphic certified map lengths. Extend checker carriers, indexed folds, shifted-index extraction/concat, lambda identities/compositions and checked beta/scoping; do not assume out-of-range mapped `nth_i` commutation. |
 | Contextual rewriting and open terms | Explicit checked premises and context dependencies, capture-avoiding lifting under binders, then discrimination-tree indexing; never certify an ambient-context assumption as an unconditional rewrite. |
 

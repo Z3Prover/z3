@@ -43,6 +43,9 @@ Copyright (c) 2026 Microsoft Corporation
 #include "model/model.h"
 #include "solver/solver.h"
 #include "smt/smt_solver.h"
+#include "smt/smt_context.h"
+#include "sat/sat_solver.h"
+#include "sat/tactic/goal2sat.h"
 #include <iostream>
 #include <filesystem>
 #include <fstream>
@@ -1051,6 +1054,82 @@ static void bv_nary_subtraction() {
         }
         catch (default_exception const&) { rejected = true; }
         ENSURE(rejected);
+    }
+}
+
+static void bv_nary_nand_nor() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    scoped_rlimit limit(m.limit(), 10000000);
+    for (unsigned width : {1u, 8u, 65u}) {
+        expr_ref x(m.mk_const("nand_x", bv.mk_sort(width)), m);
+        expr_ref y(m.mk_const("nand_y", bv.mk_sort(width)), m);
+        expr_ref z(m.mk_const("nand_z", bv.mk_sort(width)), m);
+        for (auto op : {OP_BNAND, OP_BNOR}) {
+            expr_ref_vector args(m);
+            for (expr* operand : {x.get(), y.get(), z.get(), y.get()}) {
+                args.push_back(operand);
+                expr_ref source(m.mk_app(bv.get_family_id(), op, args.size(), args.data()), m);
+                expr_ref base(m.mk_app(bv.get_family_id(), op == OP_BNAND ? OP_BAND : OP_BOR,
+                                      args.size(), args.data()), m);
+                expr_ref expected(bv.mk_bv_not(base), m);
+                ENSURE(to_app(source)->get_decl()->get_arity() == args.size());
+                ENSURE(!to_app(source)->get_decl()->is_associative());
+                valid(m, m.mk_eq(source, expected));
+                check(m, source);
+            }
+            bool rejected = false;
+            try {
+                expr_ref invalid(m.mk_app(bv.get_family_id(), op, 0, static_cast<expr* const*>(nullptr)), m);
+            }
+            catch (default_exception const&) { rejected = true; }
+            ENSURE(rejected);
+            expr_ref wrong_width(bv.mk_numeral(rational(0), width + 1), m);
+            expr* mixed[] = {x, y, wrong_width};
+            rejected = false;
+            try {
+                expr_ref invalid(m.mk_app(bv.get_family_id(), op, 3, mixed), m);
+            }
+            catch (default_exception const&) { rejected = true; }
+            ENSURE(rejected);
+
+            for (unsigned arity = 1; arity <= 4; ++arity) {
+                for (unsigned assignment = 0; assignment < (1u << arity); ++assignment) {
+                    expr_ref_vector constants(m);
+                    bool bit = op == OP_BNAND;
+                    rational all = rational::power_of_two(width) - rational(1);
+                    for (unsigned i = 0; i < arity; ++i) {
+                        bool value = (assignment & (1u << i)) != 0;
+                        bit = op == OP_BNAND ? bit && value : bit || value;
+                        constants.push_back(bv.mk_numeral(value ? all : rational(0), width));
+                    }
+                    expr_ref source(m.mk_app(bv.get_family_id(), op, arity, constants.data()), m);
+                    expr_ref expected(bv.mk_numeral(bit ? rational(0) : all, width), m);
+                    expr_ref equality(m.mk_eq(source, expected), m);
+
+                    // Internalize the raw application before any rewriting can hide its fold.
+                    smt_params params;
+                    smt::context ctx(m, params);
+                    ctx.push();
+                    ctx.internalize(equality, true);
+                    ctx.mark_as_relevant(equality.get());
+                    ctx.assign(~ctx.get_literal(equality), smt::b_justification::mk_axiom());
+                    ENSURE(ctx.check() == l_false);
+
+                    params_ref p;
+                    p.set_bool("euf", true);
+                    sat::solver sat(p, m.limit());
+                    atom2bool_var atoms(m);
+                    goal2sat::dep2asm_map dependencies;
+                    goal2sat compiler;
+                    compiler.init(m, p, sat, atoms, dependencies, false);
+                    auto literal = compiler.internalize(equality);
+                    sat.add_clause(~literal, sat::status::asserted());
+                    ENSURE(sat.check() == l_false);
+                }
+            }
+        }
     }
 }
 
@@ -5460,6 +5539,7 @@ static void factor_backend_rules() {
 }
 
 void tst_arena_rewriter() {
+    bv_nary_nand_nor();
     bv_nary_subtraction();
     bv_smod_zero_dividend();
     prioritized_bv_gaps();
