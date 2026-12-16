@@ -1227,6 +1227,8 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     45200: ("transcendental_wrong_advertised_root", 4294967295),
     45201: ("transcendental_disconnected_transitivity", 4294967295),
     45202: ("transcendental_shared_pending_occurrences", 2),
+    **{45300 + i: (f"transcendental_pi_accept_{i}", 0) for i in range(14)},
+    **{45400 + i: (f"transcendental_pi_false_or_unsupported_{i}", 1) for i in range(16)},
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "arithmetic-transcendental": range(240, 271),

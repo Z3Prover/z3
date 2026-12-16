@@ -35,6 +35,25 @@ let division_decl : func_decl = {
   interp = Some op_arith_div; int_params = [];
 }
 let division (x y:expr) : expr = App division_decl [x; y]
+type arithmetic = | Add | Subtract | Multiply
+let arithmetic_decl (o:arithmetic) : func_decl = {
+  decl_name = (match o with Add -> "+" | Subtract -> "-" | Multiply -> "*");
+  domain = [A.real_s; A.real_s]; range = A.real_s;
+  interp = Some (match o with Add -> op_arith_add | Subtract -> op_arith_sub | Multiply -> op_arith_mul);
+  int_params = [];
+}
+let binary (o:arithmetic) (x y:expr) : expr = App (arithmetic_decl o) [x; y]
+let arithmetic_meaning (o:arithmetic) (x y:real) : real =
+  match o with Add -> x +. y | Subtract -> x -. y | Multiply -> x *. y
+let pi_decl : func_decl = {
+  decl_name = "pi"; domain = []; range = A.real_s; interp = Some 1200; int_params = [];
+}
+let pi_term : expr = App pi_decl []
+let half : expr =
+  App { decl_name = "Real"; domain = []; range = A.real_s;
+        interp = Some op_num_rational; int_params = [1; 2] } []
+let half_pi : expr = binary Multiply half pi_term
+let two_pi : expr = binary Multiply (number 2) pi_term
 let contract (e:expr) : option expr =
   match e with
   | App f [x] ->
@@ -53,10 +72,47 @@ let contract (e:expr) : option expr =
         else Some (division (unary Sin x) (unary Cos x))
       | None -> None)
   | _ -> None
+let angle_contract (e:expr) : option expr =
+  match e with
+  | App f [x] ->
+    (match operation_of f with
+     | Some Sin ->
+       if x = half_pi then Some (number 1)
+       else if x = pi_term || x = two_pi then Some (number 0) else None
+     | Some Cos ->
+       if x = half_pi then Some (number 0)
+       else if x = pi_term then Some (number (-1))
+       else if x = two_pi then Some (number 1) else None
+     | Some Tan -> if x = pi_term || x = two_pi then Some (number 0) else None
+     | _ -> None)
+  | _ -> None
+// Native leaves retain the unreduced subtraction operand.
+let period_contract (e:expr) : option expr =
+  match e with
+  | App f [x] ->
+    if get_sort x <> A.real_s then None
+    else (match operation_of f with
+     | Some Sin -> Some (unary Sin (binary Subtract x two_pi))
+     | Some Cos -> Some (unary Cos (binary Subtract x two_pi))
+     | Some Tan -> Some (unary Tan (binary Subtract x two_pi))
+     | _ -> None)
+  | _ -> None
+let phase_contract (e:expr) : option expr =
+  match e with
+  | App f [x] ->
+    if get_sort x <> A.real_s then None
+    else (match operation_of f with
+     | Some Sin -> Some (unary Cos (binary Subtract x half_pi))
+     | Some Cos -> Some (binary Multiply (number (-1)) (unary Sin (binary Subtract x half_pi)))
+     | _ -> None)
+  | _ -> None
+let forward (a b:expr) : bool =
+  contract a = Some b || angle_contract a = Some b ||
+  period_contract a = Some b || phase_contract a = Some b
 let check (a b:expr) : bool =
   Some? (arguments_budget 128 [a; b]) &&
   D.scoped [] a && D.scoped [] b && get_sort a = A.real_s && get_sort b = A.real_s &&
-  (contract a = Some b || contract b = Some a)
+  (forward a b || forward b a)
 
 noeq type interpretation = {
   basis:T.analytic_basis;

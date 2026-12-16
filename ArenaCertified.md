@@ -1,3 +1,51 @@
+## Pi/phase transcendental acceptance: 2026-12-16
+
+Rows **247-248,251-252 and255 now ACCEPT0**, bringing the extracted
+transcendental total to ten rows. Checked arithmetic-plugin pi transport
+uses tag1200, an exact nullary Real signature and no parameters. Half-pi,
+pi and2pi values, raw2pi subtraction periods and raw half-pi phase leaves
+are proved against the existing analytic basis without new assumptions.
+The AST interpretation now gives binary Real addition/subtraction/multiplication
+their ordinary meanings. Native proof leaves retain subtraction operands
+before separate arithmetic normalization; the checker matches those actual
+intermediates rather than assuming already simplified endpoints.
+
+The complete24-source changed-root closure and436-source canonical-byte
+production gate pass. Four fixture roots, Cherry extraction, GCC15 compilation,
+**ten actual native ACCEPTs and all63 controls** pass. Five ACCEPTs preserve
+the preceding core milestone; only five are new conversions. All33 original
+controls remain, augmented by14 positive and16 false/unsupported pi/phase
+controls. Fourteen scoped harness tests pass, and the native pi-tag regression
+fails before the metadata fix.
+
+The actual odd-pi tangent-offset DAG, row253, deliberately remains
+**PARTIAL1**: the analytic foundation's pole-sensitive quotient counterexample
+rules out certifying its unguarded period leaf under arbitrary Real division
+by zero. Half-pi tangent evaluation, spoofed pi declarations, wrong phase
+signs, malformed signatures and excess/free endpoints remain unsupported.
+No native simplifier behavior or division semantics was changed.
+
+Full receipt: `build\arena_transcendental_pi_v1\results.json`, completed
+`2026-12-16T02:59:04.176771+00:00`. The gain-only receipt under
+`build\arena_transcendental_pi_gain_v1` links that unchanged parent,
+library/source hashes, five preservation cases and the pole countercase.
+It independently reruns all eleven rows and63 controls against the same
+attested library, without reverification, extraction or compilation.
+The515-input staged-byte preflight and final recorded-hash audit pass.
+
+Frame **219** retains all218 preceding history dictionaries, every
+unselected case and142 producer attestations. Mixed results are
+**755 ACCEPT /386 PARTIAL /4 unavailable**, including
+**192 arithmetic ACCEPT /29 PARTIAL /1 unavailable**. The29 remaining
+arithmetic PARTIALs are eight algebraic cases and21 transcendental rows
+241-246,249-250,253,256-267. Unselected published cells retain their dated
+evidence, including row253; its new countercase is in the scoped parent.
+Producer marks remain unchanged; no full-matrix campaign is claimed.
+The requested sin/cos/tan/ln/exp foundation and extracted main-rule checker
+are now in place. Remaining inverse/exact-angle/hyperbolic signatures,
+certified native complex producers and compatible equality isolation inside
+existing clusters remain separately scoped work.
+
 ## Extracted transcendental core acceptance: 2026-12-16
 
 Rows **240,254,268-270 now ACCEPT0** through the extracted proof checker:
@@ -2823,6 +2871,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arithmetic-transcendental-core-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T02:47:19.105850+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arithmetic-transcendental-pi-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T03:00:17.029327+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3283,15 +3333,15 @@ exercise every degree-bound branch.
 | `cos(acos(c))=c`, numeral `-1<=c<=1` | ✓ | ✓ | — | — | PARTIAL 1; 0.131 | N/A | — | N/A | — | N/A | — |
 | `sin(acos(c))=sqrt(1-c*c)`, numeral `-1<=c<=1` | ✓ | — | — | — | PARTIAL 2; 0.528 | N/A | — | N/A | — | N/A | — |
 | `tan(atan(x))=x` | ✓ | ✓ | — | — | PARTIAL 1; 0.139 | N/A | — | N/A | — | N/A | — |
-| Sine/cosine values at integral and half-integral multiples of pi | ✓ | ✓ | — | — | PARTIAL 1; 0.217 | N/A | — | N/A | — | N/A | — |
-| Tangent zero at integral multiples of pi | ✓ | ✓ | — | — | PARTIAL 1; 0.265 | N/A | — | N/A | — | N/A | — |
+| Sine/cosine values at integral and half-integral multiples of pi | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
+| Tangent zero at integral multiples of pi | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
 | Additional sine/cosine values at sixths, quarters, thirds, and twelfths of pi | ✓ | — | — | — | PARTIAL 1; 0.251 | N/A | — | N/A | — | N/A | — |
 | Additional defined tangent values from exact supported sine/cosine angles, cosine nonzero | ✓ | — | — | — | PARTIAL 4; 0.764 | N/A | — | N/A | — | N/A | — |
-| Remove sine/cosine whole-period offsets, including recognized integral `to_real` multiples | ✓ | — | — | — | PARTIAL 1; 0.709 | N/A | — | N/A | — | N/A | — |
-| Sine/cosine quarter-turn and half-turn phase shifts | ✓ | — | — | — | PARTIAL 1; 0.695 | N/A | — | N/A | — | N/A | — |
+| Remove sine/cosine whole-period offsets, including recognized integral `to_real` multiples | ✓ | — | — | ✓ | ACCEPT 0; 0.281 | N/A | — | N/A | — | N/A | — |
+| Sine/cosine quarter-turn and half-turn phase shifts | ✓ | — | — | ✓ | ACCEPT 0; 0.273 | N/A | — | N/A | — | N/A | — |
 | Remove tangent integral-pi offsets, including recognized integral `to_real` multiples | ✓ | — | — | — | PARTIAL 1; 0.281 | N/A | — | N/A | — | N/A | — |
 | Expand tangent to sine divided by cosine under `expand_tan` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
-| Pi-multiple matching in either orientation, allowing legacy product normalization | ✓ | ✓ | — | — | PARTIAL 1; 0.275 | N/A | — | N/A | — | N/A | — |
+| Pi-multiple matching in either orientation, allowing legacy product normalization | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.078 | N/A | — | N/A | — | N/A | — |
 | `asin(±1)=±pi/2`; `asin(±1/2)=±pi/6` | ✓ | — | — | — | PARTIAL 1; 0.335 | N/A | — | N/A | — | N/A | — |
 | `acos(-1)=pi`; `acos(1/2)=pi/3`; `acos(-1/2)=2*pi/3` | ✓ | — | — | — | PARTIAL 1; 0.151 | N/A | — | N/A | — | N/A | — |
 | `atan(±1)=±pi/4` | ✓ | — | — | — | PARTIAL 1; 0.288 | N/A | — | N/A | — | N/A | — |

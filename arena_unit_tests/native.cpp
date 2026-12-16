@@ -598,6 +598,9 @@ struct exporter {
             case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
             case OP_ABS: return d->get_num_parameters() == 0 ? 39 : 0;
             case OP_POWER: return d->get_num_parameters() == 0 ? 40 : 0;
+            case OP_PI:
+                return !d->get_num_parameters() && !d->get_arity() && !a->get_num_args() &&
+                    arith.is_real(a) ? 1200 : 0;
             case OP_EXP: case OP_LOG: case OP_SIN: case OP_COS: case OP_TAN:
                 if (d->get_num_parameters() || d->get_arity() != 1 || a->get_num_args() != 1 ||
                     !arith.is_real(a) || !arith.is_real(a->get_arg(0)) ||
@@ -923,6 +926,7 @@ struct exporter {
                 char const* names[] = {"complex.make", "complex.real", "complex.imag"};
                 declaration_name = names[op - 1100];
             }
+            if (op == 1200) declaration_name = "pi";
             if (op >= 1201 && op <= 1205) {
                 char const* names[] = {"exp", "log", "sin", "cos", "tan"};
                 declaration_name = names[op - 1201];
@@ -1507,6 +1511,14 @@ void test_transcendental_transport() {
     std::ostringstream output;
     exporter e(m, output);
     expr_ref x(m.mk_const("transcendental-x", arith.mk_real()), m);
+    expr_ref pi(arith.mk_pi(), m);
+    std::vector<std::string> pi_parameters;
+    if (e.tag(to_app(pi), pi_parameters) != 1200 || !pi_parameters.empty())
+        throw std::runtime_error("pi lost its checked transport tag");
+    e.expr_name(pi);
+    expr_ref fake_pi(m.mk_const("pi", arith.mk_real()), m);
+    if (e.tag(to_app(fake_pi), pi_parameters))
+        throw std::runtime_error("an uninterpreted pi namesake acquired builtin semantics");
     expr_ref_vector terms(m);
     terms.push_back(arith.mk_exp(x));
     terms.push_back(arith.mk_log(x));

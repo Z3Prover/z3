@@ -56,6 +56,42 @@ let negative_cases : list (expr & expr) = [
   (X.unary X.Log (App { (X.declaration X.Exp) with decl_name = "fake-exp" } [x]), x);
   (X.division one zero, zero)
 ]
+let shifted = X.binary X.Subtract x X.two_pi
+let phased = X.binary X.Subtract x X.half_pi
+let pi_positive_cases : list (expr & expr) = [
+  (X.unary X.Sin X.half_pi, one);
+  (X.unary X.Cos X.half_pi, zero);
+  (X.unary X.Sin X.pi_term, zero);
+  (X.unary X.Cos X.pi_term, X.number (-1));
+  (X.unary X.Tan X.pi_term, zero);
+  (X.unary X.Sin X.two_pi, zero);
+  (X.unary X.Cos X.two_pi, one);
+  (X.unary X.Tan X.two_pi, zero);
+  (X.unary X.Sin x, X.unary X.Sin shifted);
+  (X.unary X.Cos x, X.unary X.Cos shifted);
+  (X.unary X.Tan x, X.unary X.Tan shifted);
+  (X.unary X.Sin x, X.unary X.Cos phased);
+  (X.unary X.Cos x, X.binary X.Multiply (X.number (-1)) (X.unary X.Sin phased));
+  (X.unary X.Cos phased, X.unary X.Sin x)
+]
+let pi_negative_cases : list (expr & expr) = [
+  (X.unary X.Sin X.half_pi, zero);
+  (X.unary X.Cos X.half_pi, one);
+  (X.unary X.Sin X.pi_term, one);
+  (X.unary X.Cos X.pi_term, one);
+  (X.unary X.Tan X.pi_term, one);
+  (X.unary X.Sin X.two_pi, one);
+  (X.unary X.Tan X.half_pi, zero);
+  (X.unary X.Sin (X.binary X.Multiply X.half (App { X.pi_decl with interp = None } [])), one);
+  (X.unary X.Cos (App { X.pi_decl with int_params = [1] } []), X.number (-1));
+  (X.unary X.Sin (X.binary X.Multiply X.half (App { X.pi_decl with range = A.int_s } [])), one);
+  (X.unary X.Sin x, X.unary X.Sin (X.binary X.Subtract x X.pi_term));
+  (X.unary X.Tan x, X.unary X.Tan (X.binary X.Subtract x X.pi_term));
+  (X.unary X.Sin x, X.unary X.Cos shifted);
+  (X.unary X.Cos x, X.unary X.Sin phased);
+  (X.unary X.Sin free, X.unary X.Cos (X.binary X.Subtract free X.half_pi));
+  (X.unary X.Sin large, X.unary X.Sin (X.binary X.Subtract large X.two_pi))
+]
 
 fn run (index:I.t)
   requires emp
@@ -69,6 +105,16 @@ fn run (index:I.t)
     }
   } else if (I.v index >= 45100 && I.v index < 45120) {
     match L.nth negative_cases (I.v index - 45100) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 45300 && I.v index < 45314) {
+    match L.nth pi_positive_cases (I.v index - 45300) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 45400 && I.v index < 45416) {
+    match L.nth pi_negative_cases (I.v index - 45400) {
       Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
       None -> { 4294967294ul }
     }

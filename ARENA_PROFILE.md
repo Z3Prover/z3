@@ -5,6 +5,65 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Pi/phase transcendental acceptance: 2026-12-16
+
+Source: `8d9581054f8867d8b353d9bbb9a24040a0787dbc` plus five owned pi
+transport, dispatcher interface/implementation, fixture and harness inputs.
+Reused the same MSVC/Ninja, native Linux F*2026.12.06/checkout SMT5.5.0
+(`0d8280a`/`5b7ff75a`) and GCC15.2.0 toolchains and warm caches.
+Two native/development workers and four production workers run sequentially.
+The cone includes exact pi metadata, binary Real readbacks, raw period/phase
+leaves, all five preceding native ACCEPTs and all33 preceding controls.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Regression baseline native build | 34.561 | Warm build with version/CMake updates; missing-pi-tag test then fails (run duration unmeasured) |
+| Fixed incremental native build | 16.626 | `arena_transcendental_pi_build_v1.log.timing.json` |
+| Complete24-source development closure | 5.270 | Snapshot/verifier wrapper17.179s; private predecessor dependency bytes |
+| Eleven actual native exports | 1.303 | Ten gain/preservation candidates plus pole countercase; all native PASS |
+| Fourteen scoped harness tests | 3.977 | Wrapper4.700s |
+| Complete436-source production preparation | 48.079 | Inclusive; verifier subprocess45.647s is nested |
+| Four fixture roots | 27.844 | Worker sidecars overlap, not additive |
+| F* extraction / GCC15 compilation | 11.469 /38.051 | `arena_transcendental_pi_v1` phase sidecars |
+| Complete production replay wrapper | 178.944 | Ten ACCEPT0, pole PARTIAL1 and63 controls |
+| Same-library eleven-row/63-control subset recheck | 0.047 | Wrapper13.134s includes import/copy/provenance overhead, not additional replay time |
+| Five-gain publication and219-frame rendering | 36.137 | `arena_transcendental_pi_update_v1.log.timing.json`; no recompilation |
+
+```mermaid
+flowchart LR
+    A["Native build16.626s;exports1.303s"] --> B["515-input staged-byte preflight"]
+    B --> C["Warm436-source preparation48.079s"]
+    C --> D["Fixtures27.844s;extraction11.469s;GCC38.051s"]
+    D --> E["Wrapper178.944s;10 ACCEPT;pole PARTIAL1;63 controls"]
+    E --> F["Same-library recheck0.047s;publish only5 gains"]
+```
+
+The checked AST candidates now retain the native subtraction intermediate;
+separate arithmetic proof leaves then normalize it. Explicit binary/angle
+readbacks keep the angle/period/phase proofs388/179/307ms. The analytic basis,
+resource limit10 and unfolding settings are unchanged; final dispatch remains
+zero-fuel. No F* admissions, division-by-zero convention, compiler gate or
+unsupported tangent identity is added to improve counts.
+
+The515-input preflight prevents a repeated newline invalidation campaign.
+The authoritative436-source production closure is byte-identical to staged
+inputs. A gain-only child receipt links the immutable full eleven-row
+receipt and independently invokes its attested library; unchanged proofs
+and generated C are not rebuilt merely to filter five publication rows.
+Preparation48.079s and GCC38.051s remain the dominant separated phases.
+Further optimization should target measured orchestration/query costs, not
+proof limits or provenance checks.
+
+Full receipt completed `2026-12-16T02:59:04.176771+00:00`; native SHA256
+`00b3e9447fa6664ead84c2e7690eb7114f8a946b01773e7a122737294f1358e2`,
+replay library
+`a420f414748697d347bb9a4c874b076ca7ac4e614a3015c6b5bb695d58d79831`.
+Durations are incremental/warm-cache; wrapper/subprocess clocks nest and must
+not be summed. No continuous end-to-end milestone clock was recorded.
+History219 has755 mixed/192 arithmetic ACCEPTs; all142 producer attestations
+are unchanged. Native certified complex production and equality isolation
+remain distinct from these proof-checker gains.
+
 ## Extracted transcendental core acceptance: 2026-12-16
 
 Source: `cd54b509f9e88bfba192b471d37a04d020cf2085` plus eight owned native,
