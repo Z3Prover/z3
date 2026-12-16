@@ -37,6 +37,7 @@
 | SYO005 Leibniz equality | 0 | 1 | 1 |
 | SYO311 Boolean truth table | 0 | 1 | 1 |
 | SYO364 mixed-binder Leibniz equality | 0 | 1 | 1 |
+| NUM419 iteration witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -527,3 +528,32 @@ ordinary variables, and retain formulas with two distinct predicates.
 **Full-corpus comparison.** The new 16-worker sweep solved **2,114** of 4,495 problems at 5 s, compared with **2,110** in the preceding published sweep under the same settings. Fast Vampire misses changed **409 -> 408**. The raw comparison had 5 gains and 1 losses. A six-worker paired recheck reproduced 1 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SYO364^5.p`.
+
+### NUM419^1: try bounded iteration witnesses
+
+Vampire proved `Problems/NUM/NUM419^1.p` in **0.061 s** in an isolated
+proof run. The preceding Z3 timed out at five seconds.
+
+**Informal proof.** A Church numeral represents repeated application of
+an endofunction. Choose Church one, `N(f)(x) = f(x)`. In `plus N three`,
+the inner numeral applies `f` three times, and `N` applies it once more.
+Thus `plus N three` agrees with `four` on every `f` and `x`.
+
+**What Vampire did.** It unfolded `plus`, `three`, and `four` (`f47`,
+`f48`), then used negative extensionality twice (`f49`, `f51`) to obtain
+a disagreement at a function and an input. Equality resolution (`f54`)
+chose the one-step lambda, up to beta/eta equivalence. Normalizing the
+remaining disequality made its sides identical (`f60`, `f61`).
+
+**Change.** For an equality witness of type `(T -> T) -> T -> T` with
+non-array `T`,
+Z3 tries one through four applications of the function argument to the
+value argument, after the existing projection candidates. These are
+closed lambda candidates, and the same bounded substitution and
+normalization check must prove the whole existential body.
+
+**Focused comparison.** Z3 now proves `NUM419^1.p` in **0.019 s**.
+Disabling `tptp.lambda_witnesses` restores the timeout. The projection
+case `NUM418^1.p` still proves in **0.023 s**. The regressions cover a
+two-step iteration and a false existential whose right-hand side
+varies while the application arguments are fixed.

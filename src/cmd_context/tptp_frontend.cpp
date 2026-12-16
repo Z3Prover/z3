@@ -3241,6 +3241,21 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             if (proves_body(witness))
                 return true;
         }
+        if (arrays.size() == 2 && get_array_domain(arrays[1], 0) == range) {
+            sort* endofunction = get_array_domain(arrays[0], 0);
+            if (a.is_array(endofunction) && get_array_arity(endofunction) == 1 &&
+                get_array_domain(endofunction, 0) == range && get_array_range(endofunction) == range) {
+                constexpr unsigned max_applications = 4;
+                expr_ref f(m.mk_var(1, endofunction), m), term(m.mk_var(0, range), m);
+                for (unsigned i = 0; i < max_applications; ++i) {
+                    term = a.mk_select(f, term);
+                    expr_ref witness(term);
+                    abstract(witness);
+                    if (proves_body(witness))
+                        return true;
+                }
+            }
+        }
         return false;
     }
 

@@ -245,7 +245,11 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
              "Theorem"),
             ("?[F:$i>$i>$i]: ![X:$i,Y:$i]: (F @ (h @ X) @ Y) = (h @ X)",
              "Theorem"),
+            ("?[F:($i>$i)>$i>$i]: ![H:$i>$i,X:$i]: "
+             "(F @ H @ (H @ X)) = (H @ (H @ (H @ X)))", "Theorem"),
             ("![X:$i]: ?[F:$i>$i]: (F @ (h @ X)) = (h @ X)", "Theorem"),
+            ("?[F:($o>$o)>$o>$o]: ![H:$o>$o,X:$o]: (F @ H @ $true) = X",
+             "CounterSatisfiable"),
             ("![X:$o]: ?[F:$o>$o]: ![Y:$o]: (F @ X) = Y", "CounterSatisfiable"),
             ("?[F:$o>$o>$o]: ![X:$o]: (F @ $true @ $false) = X",
              "CounterSatisfiable"),
