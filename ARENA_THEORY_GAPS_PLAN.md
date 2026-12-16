@@ -1,6 +1,42 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: R32 and indexed-map extraction
+## Current arena3 continuation: retained R33 and indexed-map union
+
+This checkout remains `C:\z3arenea` on `arena3`. Retain the five-minute monitor,
+one cache writer and32-worker aggregate ceiling. Push verified milestones only
+to `arena3`, immediately pull `arena` again, and continue without a gain threshold.
+Other branch/cadence policies in retained sections below are historical.
+
+The required post-push pull of `c7af2cf98` into published `ff9d65c2f` combines
+the eleven incoming inverse/hyperbolic gains with exact local row605:
+**1072 ACCEPT / 72 PARTIAL / 1 unsupported**, **279frames**. Preserve all278
+distinct parent frames, all1,145 selected parent case dictionaries, every local
+scoped receipt and both complete report streams. This integration adds one
+zero-gain frame; it is not another full-matrix campaign or eleven new local gains.
+All169 producer inputs and the genuine Protocol receipt remain byte-identical.
+
+Completed validation covers the bounded opaque-equality producer and sharing
+guard, all31 transcendental native DAGs/106controls, complete changed
+proof/client dependencies, all86 replay clients and605/547controls.
+Receipts live in `build\arena_integration_c7af2cf98`,
+`build\arena_r33_transcendental` and `build\arena_r33_mapi_preservation`.
+
+| Remaining area | Count | Next work / boundary |
+|---|---:|---|
+| Sequence/regex/character |36 PARTIAL| Inspect actual652 guarded access and remaining regex leaves. Keep655/656 pending at the defined-accessor boundary; do not add unconditional map/nth equations or change out-of-range meanings. |
+| Arithmetic |17 PARTIAL| Inspect118/119/162 and the ten remaining transcendental cases; preserve poles, principal domains and independent outside-domain values. |
+| Array |1 PARTIAL|580: do not assume infinite carriers or distinct inhabitants without an explicit decision. |
+| Floating point |12 PARTIAL| Inspect1018/1023/1024; preserve rounding mode, NaN and signed-zero distinctions. |
+| Recursive definitions |6 PARTIAL|1127-1132 require definition/interpretation correspondence, not unconstrained unfolding axioms. |
+| Raw n-ary division |1 unsupported|196: preserve raw arity and div0 boundaries. |
+
+Bit-vectors remain **262 ACCEPT / 0 PARTIAL / 0 unsupported**. Preserve legacy
+div0 and conflicting odd-arity XNOR boundaries. Ask before a significant
+semantic/profile choice. The scoped checks,327harness tests, deterministic assets
+and706exact staged/raw source identities pass. Publish this verified integration,
+then inspect the next sequence/regex obligation against its actual native leaves.
+
+## Historical arena3 continuation: R32 and indexed-map extraction
 
 This checkout remains `C:\z3arenea` on `arena3`. Keep the five-minute monitor,
 one cache writer and32-worker shared ceiling. Push milestones only to `arena3`,
