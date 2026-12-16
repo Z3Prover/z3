@@ -290,9 +290,7 @@ let boundary_cases = L.append boundary_positive boundary_negative
 let boundary_cases_length () : Lemma (L.length boundary_cases==89) =
   assert_norm (L.length boundary_cases==89)
 
-let p = atom "p" bool_sort
-let q = atom "q" bool_sort
-let append_fold (t init s:expr) =
+let summary_append_fold (t init s:expr) =
   Summary.folding H.sequence_sort (Summary.binary_lambda H.sequence_sort (Summary.append_body t)) init s
 let plus_one = C.sum [C.numeral 1; Summary.element]
 let boolean_fold (flipped:bool) (init s:expr) =
@@ -300,8 +298,8 @@ let boolean_fold (flipped:bool) (init s:expr) =
 let boolean_result (init s:expr) =
   Summary.choose (C.equal s empty) init (Summary.conjunction init p)
 let summary_positive =
-  [(append_fold Summary.element b a, join [b; a]);
-   (append_fold plus_one b a, join [b; H.mapping (N.lambda1 plus_one) a]);
+  [(summary_append_fold Summary.element b a, join [b; a]);
+   (summary_append_fold plus_one b a, join [b; H.mapping (N.lambda1 plus_one) a]);
    (Summary.folding S.int_sort (Summary.binary_lambda S.int_sort (Summary.add_body (C.numeral 3) true)) x a,
     C.sum [x; S.multiply_expr (C.length a) (C.numeral 3)]);
    (Summary.indexed (Summary.ternary_lambda (Summary.indexed_body false)) x y a, Summary.indexed_result x y a);
@@ -310,10 +308,10 @@ let summary_positive =
    (Summary.indexed (Summary.ternary_lambda (Summary.indexed_body true)) minus y a, Summary.indexed_result minus y a);
    (boolean_fold true q a, boolean_result q a)]
 let summary_negative =
-  L.append (bad (append_fold Summary.element b a) (join [b; a]))
-   [(append_fold Summary.element b a, join [a; b]);
-    (append_fold plus_one b a, join [b; a]);
-    (append_fold (Var 1 S.int_sort) b a, join [b; a]);
+  L.append (bad (summary_append_fold Summary.element b a) (join [b; a]))
+   [(summary_append_fold Summary.element b a, join [a; b]);
+    (summary_append_fold plus_one b a, join [b; a]);
+    (summary_append_fold (Var 1 S.int_sort) b a, join [b; a]);
     (Summary.folding S.int_sort (Summary.binary_lambda S.int_sort (C.sum [C.numeral 3; Summary.element])) x a,
       C.sum [x; S.multiply_expr (C.length a) (C.numeral 3)]);
     (Summary.indexed (Summary.ternary_lambda (Summary.add_body Summary.element false)) x y a, Summary.indexed_result x y a);
