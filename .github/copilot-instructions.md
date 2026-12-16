@@ -136,6 +136,24 @@ a hard bridge. Authenticate native encodings as emitted: regex epsilon may be
 `str.to_re ""`, not only `str.to_re (seq.empty)`. Prove both from primitive
 ground-word semantics rather than changing the fixture to conceal the mismatch.
 
+For fold or mixed sequence/regex bridges, isolate constructor/sort/scope facts,
+primitive projection values and the final semantic composition. Explicitly
+export needed model components into fuel0 wrappers instead of unfolding whole
+quantified models. Prove fold summaries by small list inductions; keep separate
+mixed-binder valuations rather than strengthening existing models with accepted
+equations. This reduces the guarded singleton-at composition from16.286s to1.470s
+at unchanged limits. Retain arbitrary out-of-range nth values and authenticate
+epsilon, unary OR wrappers and canonical operand orders exactly as emitted.
+
+Measure staging separately from proofs. A diagnostic body-only retry may reuse
+a previously discovered complete closure only when every non-target source and
+its native mirror still match that receipt byte-for-byte; refresh only selected
+edited bodies, retain strict F* cache checks and recheck all source hashes after
+verification. This reduced measured Windows/WSL staging from51.389s to0.552s.
+An interface/import/root change requires fresh dependency discovery. Diagnostic
+receipts never authorize replay or replace full production staging, complete
+implementation verification or source/tool/checked-file stamp validation.
+
 Replay preparation mirrors registered proof sources byte-exactly into its
 private native Linux cache before dependency discovery, then verifies the
 complete implementation closure there. Keep fixture includes on that mirror:

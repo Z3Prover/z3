@@ -11,6 +11,15 @@ module H = Z3.Seq.HigherOrderDispatch
 module S = Z3.Seq.RewriteDispatch
 module C = Z3.Seq.ScalarDispatch
 module T = Z3.Seq.TraversalDispatch
+module F = Z3.Seq.FoldDispatch
+module B = Z3.Seq.BoundaryDispatch
+module Ite = Z3.Seq.ConditionalDispatch
+module R = Z3.Regex.SequenceDispatch
+module M = Z3.Regex.MembershipDispatch
+module Element = Z3.Seq.ElementDispatch
+module Rep = ArenaSequenceReplacementTests
+module Replacement = Z3.Seq.ReplacementDispatch
+module Eq = ArenaSequenceEqualityTests
 
 let atom (name:string) (s:sort) =
   App { decl_name=name; domain=[]; range=s; interp=None; int_params=[] } []
@@ -123,12 +132,91 @@ let extract_cases = L.append extract_positive extract_negative
 let extract_cases_length () : Lemma (L.length extract_cases==27) =
   assert_norm (L.length extract_cases==27)
 
+let p = atom "p" bool_sort
+let q = atom "q" bool_sort
+let append_fold (g seed xs:expr) = F.folding H.sequence_sort (F.lambda H.sequence_sort (F.append_body g)) seed xs
+let meet_fold (seed xs:expr) = F.folding bool_sort (F.lambda bool_sort (F.and_body p)) seed xs
+let meet_result (seed xs:expr) =
+  Ite.choose (C.equal xs empty) seed (B.junction true [seed;p])
+let increment = C.sum [N.element;C.numeral 1]
+let reversed_increment = C.sum [C.numeral 1;N.element]
+let fold_examples =
+  [(append_fold N.element b a,join [b;a]);
+   (append_fold increment b a,join [b;H.mapping (N.lambda1 increment) a]);
+   (append_fold reversed_increment b a,join [b;H.mapping (N.lambda1 reversed_increment) a]);
+   (append_fold N.element empty a,join [empty;a]);
+   (H.folding (N.lambda2 (F.add_body (C.numeral 3))) x a,
+     C.sum [x;S.multiply_expr (C.length a) (C.numeral 3)]);
+   (H.folding (N.lambda2 (C.sum [C.numeral 3;N.first])) x a,
+     C.sum [x;S.multiply_expr (C.length a) (C.numeral 3)]);
+   (H.folding (N.lambda2 (F.add_body y)) x a,C.sum [x;S.multiply_expr (C.length a) y]);
+   (meet_fold (C.truth false) a,C.truth false);
+   (meet_fold q a,meet_result q a);
+   (meet_fold (C.truth true) a,meet_result (C.truth true) a)]
+let needle = Rep.text [97]
+let prefix_source = Eq.pref Rep.s (Rep.repl Rep.s needle Rep.s)
+let prefix_target = B.junction false [Replacement.logical_not (Rep.contains Rep.s needle);Eq.pref needle Rep.s]
+let contains_source = Rep.contains Rep.s (Rep.text [97;98])
+let contains_target = M.connective false [M.member Rep.s (R.surrounded (Rep.text [97;98]))]
+let at_source = M.to_re (Rep.at Rep.s x)
+let at_target = R.at_result Rep.s x
+let hoist_source = S.at_expr H.sequence_sort (Ite.choose p a b) x
+let hoist_target = Ite.choose p (S.at_expr H.sequence_sort a x) (S.at_expr H.sequence_sort b x)
+let bridge_examples =
+  [(contains_source,contains_target);
+   (Rep.contains Rep.s (Rep.text []),M.connective false [M.member Rep.s (R.surrounded (Rep.text []))]);
+   (at_source,at_target);
+   (M.to_re (Rep.at Rep.s minus),R.at_result Rep.s minus);
+   (hoist_source,hoist_target);
+   (prefix_source,prefix_target)]
+let gain_originals = L.append fold_examples bridge_examples
+let gain_positive = L.append gain_originals (L.map (fun (e,out) -> out,e) gain_originals)
+let gain_negative =
+  L.append
+    [(append_fold increment b a,join [b;H.mapping N.identity a]);
+     (F.folding H.sequence_sort
+        (F.lambda H.sequence_sort (join [H.unit N.element;Var 1 H.sequence_sort])) b a,join [b;a]);
+     (append_fold (Var 1 S.int_sort) b a,join [b;a]);
+     (append_fold (Var 2 S.int_sort) b a,join [b;a]);
+     (H.folding (N.lambda2 (C.sum [N.first;N.first])) x a,
+        C.sum [x;S.multiply_expr (C.length a) (C.numeral 3)]);
+     (F.folding bool_sort
+        (F.lambda bool_sort (B.junction false [Var 1 bool_sort;p])) q a,meet_result q a);
+     (contains_source,M.connective false [M.member Rep.s (R.surrounded (Rep.text [98;97]))]);
+     (at_source,M.to_re (R.unit (Element.nth Element.Interpreted Rep.s x)));
+     (hoist_source,Ite.choose p (S.at_expr H.sequence_sort b x) (S.at_expr H.sequence_sort a x));
+     (prefix_source,Replacement.logical_not (Rep.contains Rep.s needle));
+     (Eq.pref Rep.s (Rep.repl Rep.s (Rep.text [97;98]) Rep.s),
+        B.junction false [Replacement.logical_not (Rep.contains Rep.s (Rep.text [97;98]));
+          Eq.pref (Rep.text [97;98]) Rep.s]);
+     (append_fold N.element b (Var 0 H.sequence_sort),join [b;Var 0 H.sequence_sort]);
+     (append_fold N.element b (large_sequence 260),join [b;large_sequence 260])]
+    (L.append (bad (append_fold N.element b a) (join [b;a]))
+      (L.append (bad contains_source contains_target)
+        (L.append (bad at_source at_target) (bad prefix_source prefix_target))))
+let gain_cases = L.append gain_positive gain_negative
+let gain_cases_length () : Lemma (L.length gain_cases==61) =
+  assert_norm (L.length gain_cases==61)
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index>=43100 && I.v index<43127) {
+  if (I.v index>=43200 && I.v index<43261) {
+    gain_cases_length ();
+    let e,out=L.index gain_cases (I.v index-43200);
+    ArenaReplay.check (Rewrite e out) e out
+  } else if (I.v index=43280) {
+    ArenaReplay.check (Rewrite at_source at_target) at_source (M.to_re (Rep.text [97]))
+  } else if (I.v index=43281) {
+    ArenaReplay.check (Trans (Rewrite at_source at_target) (Refl (M.to_re (Rep.text [97]))))
+      at_source (M.to_re (Rep.text [97]))
+  } else if (I.v index=43282) {
+    let e=append_fold increment b a;
+    let pr=Rewrite e b;
+    ArenaReplay.check (Trans pr (Sym pr)) e e
+  } else if (I.v index>=43100 && I.v index<43127) {
     extract_cases_length ();
     let e,out=L.index extract_cases (I.v index-43100);
     ArenaReplay.check (Rewrite e out) e out

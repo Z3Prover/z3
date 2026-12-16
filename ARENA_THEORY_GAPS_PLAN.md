@@ -165,7 +165,36 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
-### Current handoff: eleven datatype producer improvements; acceptance follows publication
+### Current handoff: validated ten fold/sequence bridges; publishing acceptance
+
+Rows680,687,699,763,764,765,767,768,966,985 now return actual native-DAG ACCEPT0
+from frozen compiled PARTIAL1 baselines. All54 available artifacts match; six
+lambda fixtures have no optional proof JSON in either snapshot. Row934 remains
+PARTIAL because its derivative metadata is opaque, not authenticated by name.
+This is checker-only work, not sequence/regex engine development.
+
+Evidence: `build/arena-accept-folds`. Fresh502-source production verification,
+all611 compiled higher-algebra controls and13 focused harness tests pass.
+Preserve296 exact frames,30 scopes, every non-gain dictionary and incoming R37
+history; append one frame/scope for297/31 and mixed1102 ACCEPT /42 PARTIAL /
+one unsupported. Native binary and169 producer identities remain unchanged.
+
+Small shape/value/list lemmas reduce the final guarded singleton-at composition
+from16.286s to1.470s at unchanged limits. Diagnostic staging falls51.389s to0.552s
+with complete-closure/mirror authentication; final full production staging and
+verification still run. The final replay pipeline takes459.263s: production
+command204.856s, fixture phase128.435s, Cherry15.240s, GCC51.332s, other59.400s.
+The separate297-frame render takes61.744s. Do not sum overlapping worker times.
+
+Publish onlyorigin/arena1, immediately dispatch Bench witharena_ref=arena1 and
+refresh_nfv=false without publisher/CoZ3/Pages verification, then actually pull
+origin arena. Incoming arena currently includes changed sequence-accessor proofs:
+preserve both histories and validate the intersecting checker cone, not unrelated
+native suites. Keep the resolved merge local until the next genuine rewrite
+milestone. Flip to rewrite only after publication, dispatch and pull handling.
+Keep the two-minute idle schedule active and the eight-worker aggregate ceiling.
+
+### Previous handoff: published eleven datatype improvements; next track acceptance
 
 The rewrite milestone validates eleven previously declined native datatype
 signatures across Basic rows47,52,55,56,58,59,61,64. Frozen baseline/current TSV
@@ -182,13 +211,17 @@ stays unchanged. All169 producer identities and498 proof/checked digests remain
 exact: authenticate them instead of rebuilding F* or regenerating producers.
 The one native build uses4 workers and the two native suites use2.
 
-Publish this genuine11-gain milestone and the already validated local R37 merge
-only toorigin/arena1. Immediately dispatch Bench witharena_ref=arena1 and
-refresh_nfv=false, without publisher/CoZ3/Pages verification. Then actually pull
-origin arena using--no-commit --no-ff and validate only the incoming intersecting
-cone; keep any next merge local. Only then change to acceptance: at least ten
-actual PARTIAL-to-ACCEPT0 native-DAG conversions, without weakened semantics,
-root/refusal guards or provenance. Keep the two-minute idle schedule active.
+Published this genuine11-gain milestone and the validated local R37 merge only
+toorigin/arena1 as752070856. Bench dispatch49788766502 was accepted immediately
+witharena_ref=arena1 andrefresh_nfv=false, without publisher/CoZ3/Pages checks.
+The required actual pull--no-commit --no-ff origin arena succeeded: already up
+to date atd4bfb7acb, with no pending merge. Keep this publication handoff local
+until the next genuine milestone; no handoff-only commit, push or dispatch.
+
+Next track is acceptance: at least ten actual PARTIAL-to-ACCEPT0 native-DAG
+conversions, without weakened semantics, root/refusal guards or provenance.
+Preserve the exact296-frame/30-scope snapshot and old replay binaries. Keep the
+two-minute idle schedule active and the eight-worker aggregate ceiling.
 
 ### Previous handoff: published ten ACCEPT0 conversions and local R37 integration
 
