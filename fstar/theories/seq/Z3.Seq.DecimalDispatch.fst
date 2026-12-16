@@ -167,6 +167,12 @@ let lemma_string (word:expr -> GTot (list int)) (element integer:expr -> GTot in
           R.lemma_short_round_trip (word s)
         | _ -> ()))
 
+#push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims'"
+let lemma_append_sum (p t result value c:int)
+  : Lemma (requires p == 10 * value /\ t == c - 48 /\ result == p + t)
+          (ensures result == 10 * value + c - 48) = ()
+#pop-options
+
 let lemma_append_result (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
     (boolean:expr -> GTot bool) (s:expr) (c:int{R.digit c})
   : Lemma (requires model word element integer boolean /\ get_sort s == G.string_sort)
@@ -194,7 +200,7 @@ let lemma_append_result (word:expr -> GTot (list int)) (element integer:expr -> 
   lemma_product word element integer boolean (C.numeral 10) n;
   assert (integer product == 10 * R.to_int (word s));
   lemma_sum word element integer boolean product t;
-  assert (integer sum == 10 * R.to_int (word s) + c - 48);
+  lemma_append_sum (integer product) (integer t) (integer sum) (R.to_int (word s)) c;
   lemma_choose_integer word element integer boolean (nonnegative n) sum (C.numeral (-1));
   assert (integer inner == (if R.to_int (word s) >= 0
     then 10 * R.to_int (word s) + c - 48 else -1));
@@ -260,23 +266,60 @@ let lemma_literal_equality (word:expr -> GTot (list int)) (element integer:expr 
       assert (boolean (C.equal n (C.numeral k)) == (integer n = k)))
     else assert (boolean (C.truth false) == false)
 
+let lemma_from_view (e n:expr)
+  : Lemma (requires from_view e == Some n)
+    (ensures get_sort n == S.int_sort /\ e == from_expr n) =
+  match e with App _ [_] -> () | _ -> ()
+
+let lemma_from_value (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
+    (boolean:expr -> GTot bool) (converted n:expr)
+  : Lemma (requires model word element integer boolean /\ from_view converted == Some n)
+    (ensures get_sort n == S.int_sort /\ word converted == R.from_int (integer n)) =
+  lemma_from_view converted n
+
+let lemma_boolean_shape (e out:expr)
+  : Lemma (requires rewrite_boolean e == Some out)
+    (ensures (match e with
+      | App _ [a; b] ->
+        get_sort a == G.string_sort /\ get_sort b == G.string_sort /\ e == C.equal a b /\
+        (match from_view a, codes b with
+         | Some n, Some cs -> out == literal_equality n cs
+         | _, _ ->
+           (match from_view b, codes a with
+            | Some n, Some cs -> out == literal_equality n cs
+            | _, _ -> False))
+      | _ -> False)) =
+  match e with App _ [_; _] -> () | _ -> ()
+
+#push-options "--fuel 0 --ifuel 0"
+let lemma_literal_operand (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
+    (boolean:expr -> GTot bool) (converted n literal:expr) (cs:list int)
+  : Lemma (requires model word element integer boolean /\
+      from_view converted == Some n /\ codes literal == Some cs)
+    (ensures boolean (literal_equality n cs) == (word converted = word literal)) =
+  lemma_from_value word element integer boolean converted n;
+  lemma_codes word element integer boolean literal cs;
+  lemma_literal_equality word element integer boolean n cs
+
 let lemma_boolean (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
     (boolean:expr -> GTot bool) (e out:expr)
   : Lemma (requires model word element integer boolean /\ rewrite_boolean e == Some out)
     (ensures boolean e == boolean out) =
+  lemma_boolean_shape e out;
   match e with
   | App _ [a; b] ->
+    lemma_equal_string word element integer boolean a b;
     (match from_view a, codes b with
      | Some n, Some cs ->
-       lemma_codes word element integer boolean b cs;
-       lemma_literal_equality word element integer boolean n cs
+       lemma_literal_operand word element integer boolean a n b cs
      | _, _ ->
        (match from_view b, codes a with
         | Some n, Some cs ->
-          lemma_codes word element integer boolean a cs;
-          lemma_literal_equality word element integer boolean n cs
+         lemma_literal_operand word element integer boolean b n a cs
         | _, _ -> ()))
   | _ -> ()
+
+#pop-options
 
 let lemma_rewrite (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
     (boolean:expr -> GTot bool) (e out:expr) =

@@ -1998,6 +1998,8 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 auto status = sequence_equality || finite_set_equality || floating_point_equality || array_equality ?
                     plugin->reduce_eq(a.arg(id, 0), a.arg(id, 1), target, label) :
                     plugin->reduce(id, target, label);
+                if (status == BR_FAILED && array_equality)
+                    status = basic.reduce(id, target, label);
                 if (status == BR_FAILED) throw std::runtime_error("certified producer declined fixture");
                 actual = bridge.export_expr(target);
                 a.replace(id, target, label);

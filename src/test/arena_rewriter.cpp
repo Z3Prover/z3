@@ -3169,13 +3169,19 @@ static void check_session_proof(ast_manager& m, proof* p, expr* before, expr* af
 }
 
 static void session_ite_privacy() {
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool hash_consing : {false, true}) for (bool checking : {false, true}) {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool hash_consing : {false, true})
+    for (bool checking : {false, true}) for (bool array_values : {false, true}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         params_ref params;
         params.set_bool("arena_hash_consing", hash_consing);
         params.set_bool("arena_check", checking);
         sort_ref s(m.mk_uninterpreted_sort(symbol("session-ite-sort")), m);
+        if (array_values) {
+            array_util arrays(m);
+            arith_util arith(m);
+            s = arrays.mk_array_sort(s, arith.mk_int());
+        }
         expr_ref c(m.mk_const("session-ite-c", m.mk_bool_sort()), m);
         expr_ref d(m.mk_const("session-ite-d", m.mk_bool_sort()), m);
         expr_ref x(m.mk_const("session-ite-x", s), m), y(m.mk_const("session-ite-y", s), m);
