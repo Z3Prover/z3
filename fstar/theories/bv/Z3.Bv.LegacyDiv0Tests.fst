@@ -62,3 +62,70 @@ let nonvacuous () : Lemma
   assert (W.number independent (W.literal 0) == 0);
   assert_norm (W.unary (W.zero_application 109 (W.literal 0)) == Some (109, W.literal 0));
   assert_norm (W.unary (W.zero_application 110 (W.literal 0)) == Some (110, W.literal 0))
+
+let smod_guard (y:expr) =
+  W.choice (R.mk_eq_expr y (W.literal 0))
+    (W.zero_application 137 (W.literal 0)) (W.application 110 (W.literal 0) y)
+let urem_guard = W.choice (R.mk_eq_expr x (W.literal 0))
+  (W.zero_application 110 (W.literal 0)) (W.literal 0)
+let smod_result = W.choice (R.mk_eq_expr x (W.literal 0))
+  (W.zero_application 137 (W.literal 0)) (W.literal 0)
+let nested = W.choice (R.mk_eq_expr x (W.literal 0))
+  (W.zero_application 137 (W.literal 0)) urem_guard
+let wrong_condition = R.mk_eq_expr x (W.literal 1)
+
+let smod_cases : list (expr & expr) = [
+  (smod, smod_guard x);
+  (smod_guard x, smod);
+  (W.application 110 (W.literal 0) x, urem_guard);
+  (urem_guard, W.application 110 (W.literal 0) x);
+  (nested, smod_result);
+  (smod_result, nested);
+  (W.application 137 (W.literal 0) (W.literal 1), smod_guard (W.literal 1));
+  (W.application 137 (W.literal 0) (W.literal 255), smod_guard (W.literal 255));
+  (smod, W.application 110 (W.literal 0) x);
+  (smod, W.literal 0);
+  (smod, W.choice (R.mk_eq_expr x (W.literal 0))
+    (W.zero_application 110 (W.literal 0)) (W.application 110 (W.literal 0) x));
+  (smod, W.choice (R.mk_eq_expr x (W.literal 0))
+    (W.application 110 (W.literal 0) x) (W.zero_application 137 (W.literal 0)));
+  (smod, W.choice wrong_condition
+    (W.zero_application 137 (W.literal 0)) (W.application 110 (W.literal 0) x));
+  (W.application 137 (W.literal 1) x, smod_guard x);
+  (App { (W.binary_decl 137) with interp = Some 110 } [W.literal 0; x], smod_guard x);
+  (App { (W.binary_decl 137) with interp = None } [W.literal 0; x], smod_guard x);
+  (App { (W.binary_decl 137) with int_params = [8; 0] } [W.literal 0; x], smod_guard x);
+  (W.application 137 (B.literal 16 0) x, smod_guard x);
+  (W.application 137 (W.literal 0) (Var 0 W.sort8), smod_guard (Var 0 W.sort8));
+  (W.choice (R.mk_eq_expr x (W.literal 0)) (W.zero_application 137 (W.literal 0))
+    (W.choice wrong_condition (W.zero_application 110 (W.literal 0)) (W.literal 0)),
+   smod_result)
+]
+
+let smod_cases_length () : Lemma (L.length smod_cases == 20) =
+  assert_norm (L.length smod_cases == 20)
+let smod_cases_checked () : Lemma
+  (L.mapi (fun i (a, b) -> W.check a b) smod_cases ==
+   L.mapi (fun i _ -> i < 8) smod_cases) =
+  assert_norm (L.mapi (fun i (a, b) -> W.check a b) smod_cases ==
+    L.mapi (fun i _ -> i < 8) smod_cases)
+
+let smod_nonvacuous () : Lemma
+  (W.model (W.number independent) (W.truth independent) independent /\
+   W.number independent (W.zero_application 137 (W.literal 0)) == 0 /\
+   W.number independent (W.zero_application 110 (W.literal 0)) == 1 /\
+   W.number independent (W.application 137 (W.literal 0) (W.literal 0)) <>
+     W.number independent (W.application 110 (W.literal 0) (W.literal 0))) =
+  nonvacuous ();
+  assert_norm (B.numeral (W.literal 0) == Some (8, 0));
+  assert (W.number independent (W.literal 0) == 0);
+  assert_norm (W.unary (W.zero_application 137 (W.literal 0)) == Some (137, W.literal 0));
+  assert (W.number independent (W.zero_application 137 (W.literal 0)) == 0);
+  assert_norm (W.binary (W.application 137 (W.literal 0) (W.literal 0)) ==
+    Some (137, W.literal 0, W.literal 0));
+  assert_norm (W.binary (W.application 110 (W.literal 0) (W.literal 0)) ==
+    Some (110, W.literal 0, W.literal 0));
+  assert (W.number independent (W.application 137 (W.literal 0) (W.literal 0)) ==
+    W.primitive independent 137 0 0);
+  assert (W.number independent (W.application 110 (W.literal 0) (W.literal 0)) ==
+    W.primitive independent 110 0 0)

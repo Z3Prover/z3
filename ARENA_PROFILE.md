@@ -5,6 +5,46 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## arena3 guarded SMOD zero-dividend acceptance: 2026-12-15
+
+Source baseline `9c8c18cfa` plus the exact attested sources in
+`build\arena_smod_zero_final\results.json`. Native behavior is the already-pushed
+`64667a409` guard; this round supplies the actual proof/replay. Row 527 changes
+from PARTIAL to ACCEPT 0. Totals are **886/257/2**, BV **261/0/1**, with 212
+frames. All 1,144 other dictionaries, all 211 previous frames and previous
+scoped receipts remain exact. Seven selected native fixtures match; the six
+previously accepted native artifact sets (36 files) are byte-identical.
+
+The profile keeps arbitrary independent SMOD0 and UREM0 functions and uses
+the existing signed-modulo primitive away from zero. The three actual native
+leaves prove guarded SMOD expansion, guarded zero-UREM and repeated-guard ITE
+absorption. Eight positive and twelve refusal controls pass, including the old
+unguarded rewrite. A constructive model/counterexample proves zero-function
+independence. Standard division semantics and the original profile width are
+unchanged; no new axioms, admissions or resource-limit increases are used.
+
+| Measured phase | Seconds | Evidence |
+|---|---:|---|
+| Three-source feature proof | 2.718 | Factor one/fresh-solver commands; unchanged dependencies retain their existing verified profile |
+| Complete 414-source production gate | 18.338 | Exact source/checked stamp; reused unchanged for final harness-only recertification |
+| Final fixture/adapter verification | 17.453 | Five explicit fixture roots |
+| Cherry extraction | 11.490 | Actual native DAG and 20 controls |
+| GCC 15.2 replay compilation | 36.921 | Final shared library |
+| All 64 replay clients | 49.006 | Complete client-root revalidation |
+| Focused harness/history tests | 57.777 | All 191 pass; no default full-matrix replay |
+| Renderer tests | 0.409 | 18 tests, one optional skip |
+
+The initial feature implementation verified, but its nonvacuity test tried
+to normalize an opaque evaluator; the corrected witness uses the public
+primitive model contracts. Closing the last PARTIAL BV row exposed a history
+test that selected an existing partial row. It now constructs its own synthetic
+baseline. The unpublished provisional receipt is archived intact in
+`build\arena_smod_zero_provisional_before_history_test_fix`; fresh extraction,
+verification and replay attest the corrected test source. Both compiled replay
+libraries have the same SHA256; no provisional frame is counted as another gain.
+CLI/Python/help smokes and deterministic committed/live visuals are checked
+separately. There is no new full-matrix or corpus-speedup claim.
+
 ## arena3 integration of BV priorities: 2026-12-15
 
 The merge of `f6a17ee84` retains both native test groups, all dated profiles,

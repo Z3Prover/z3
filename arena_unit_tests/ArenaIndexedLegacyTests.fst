@@ -10,7 +10,8 @@ module Legacy = Z3.Bv.LegacyDiv0Tests
 module Indexed = Z3.Arith.Integer.IndexedBitwiseTests
 module W = Z3.Bv.LegacyDiv0
 
-let selected (i:nat) = (40000 <= i && i < 40014) || (40100 <= i && i < 40121)
+let selected (i:nat) = (40000 <= i && i < 40014) || (40100 <= i && i < 40121) ||
+  (40300 <= i && i < 40320)
 
 fn run (index:I.t)
   requires emp
@@ -24,6 +25,10 @@ fn run (index:I.t)
   } else if (I.v index >= 40100 && I.v index < 40116) {
     Legacy.cases_length ();
     let a, b = L.index Legacy.cases (I.v index - 40100);
+    ArenaLegacyBvReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 40300 && I.v index < 40320) {
+    Legacy.smod_cases_length ();
+    let a, b = L.index Legacy.smod_cases (I.v index - 40300);
     ArenaLegacyBvReplay.check (Rewrite a b) a b
   } else {
     let a, b = L.index Legacy.cases 0;

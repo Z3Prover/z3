@@ -279,7 +279,7 @@ def register():
     (bvurem #x00 a) => (ite (= a #x00) (bvurem0 #x00) #x00)
     (bvurem (bvadd #xff a) a) => (bvadd #xff a)
     (bvurem (bvadd #xff a) a) => (ite (= a #x00) (bvurem0 #xff) (bvadd #xff a))
-    (bvsmod #x00 a) => (bvurem #x00 a)
+    (bvsmod #x00 a) => (ite (= a #x00) (bvsmod0 #x00) #x00)
     (bvnego a) => (= a #x80)
     (bvsdivo a b) => (and (= a #x80) (= b #xff))
     (bvuaddo a b) => (bvult (bvadd a b) a)

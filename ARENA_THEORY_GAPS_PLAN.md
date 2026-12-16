@@ -18,8 +18,9 @@ value-ITE controls at 29000; historical receipt IDs remain unchanged.
 
 The user removed the minimum improvement threshold on 2026-12-15. Validate
 and publish coherent individual fixes or small batches; do not wait for ten.
-The native SMOD zero-dividend guard is pushed in `64667a409`. Row 527 still
-needs new guarded-DAG replay evidence; no SMOD0/UREM0 coherence is assumed.
+The native SMOD zero-dividend guard is pushed in `64667a409`. Row 527 now
+passes scoped guarded-DAG ACCEPT 0 with 20 controls, all 414 production
+dependencies and all 64 replay clients; no SMOD0/UREM0 coherence is assumed.
 N-ary NAND/NOR, left-folded XNOR, recursive definition correspondence and
 possibly finite array carriers remain explicit boundaries.
 
@@ -41,11 +42,14 @@ milestone extends that foundation with unary identity and genuine native
 arity support rather than recounting its original semantic badge as a gain.
 
 The next `arena3` update merges `f6a17ee84` (BV equality normalization and
-disjoint-field packing) without changing retained matrix/history evidence.
-Validate the merged native/proof/renderer cone, then close row 527 using the
-already-approved guarded zero-dividend rewrite. Keep independent SMOD0/UREM0
-functions, prove actual guarded DAGs and refusal controls, and publish that
-single coherent acceptance gain. Row 340 remains an explicit arity boundary.
+disjoint-field packing) as `9c8c18cfa`, retaining both source streams and all
+matrix/history evidence. Six native suites, both incoming public snapshots,
+the new priority proofs and renderer tests pass. The subsequent guarded SMOD
+milestone closes row 527 under the already-approved semantics. Current totals
+are **886 ACCEPT / 257 PARTIAL / 2 unsupported**, with 212 frames; BV has
+**261 ACCEPT / 0 PARTIAL / 1 unsupported**. The remaining BV row 340 needs an
+explicit n-ary NAND/NOR semantic/representation decision before implementation.
+Do not silently choose a fold or change the odd-arity XNOR boundary.
 
 ## Retained source-stream plan
 

@@ -1,7 +1,7 @@
 ## Current arena3 retained union
 
-The active retained snapshot is **885 ACCEPT / 258 PARTIAL / 2 unsupported**,
-with 211 historical frames. The ten-gain milestone is `a93b744af`, followed
+The active retained snapshot is **886 ACCEPT / 257 PARTIAL / 2 unsupported**,
+with 212 historical frames. The ten-gain milestone is `a93b744af`, followed
 by integration of `6d4133b29`. Ten merged native DAGs, all 35 controls,
 412 production proof inputs and 64 replay clients pass. All parent case
 dictionaries and history records are retained; this is not a new full-matrix run.
@@ -18,12 +18,27 @@ The 61-source feature closure passes at factor one with fresh solvers;
 All 1,143 unselected case dictionaries, 210 previous frames and previous scoped
 receipts are unchanged. The old unsupported dictionaries remain in this
 milestone's `previous_cases`, rather than being rewritten as historical gains.
-BV coverage is **260 ACCEPT / 1 PARTIAL / 1 unsupported**.
+At that milestone BV coverage was **260 ACCEPT / 1 PARTIAL / 1 unsupported**.
+
+The scoped `arena3-guarded-smod-zero-1` milestone closes row **527** from
+PARTIAL to **ACCEPT 0** using the guarded native rewrite from `64667a409`.
+Its actual proof separately checks SMOD expansion, zero-UREM reduction and
+repeated-guard ITE absorption. The final result is
+`ite(y = 0, bvsmod0(0), 0)`. Eight positive and twelve refusal controls pass,
+including rejection of the old unguarded SMOD-to-UREM rewrite. The eight-bit
+profile uses the existing signed-modulo primitive away from zero and independent
+value-indexed zero-functions; a proved nonvacuous model distinguishes SMOD0(0)
+from UREM0(0). All 414 production dependencies and 64 replay clients pass.
+All 1,144 other dictionaries, previous scoped receipts and 211 old frames remain
+exact, as do the six prior BV native artifact sets re-extracted after the merge.
+Current BV coverage is **261 ACCEPT / 0 PARTIAL / 1 unsupported**; row 340's
+n-ary NAND/NOR remains an explicit native arity boundary.
 
 Rows 517/520/524/526 use the explicitly separate eight-bit
 `Z3.Bv.LegacyDiv0.model` profile, with arbitrary value-indexed zero-functions.
-Standard SMT-LIB division semantics are unchanged. Row 527 remains PARTIAL;
-SMOD0/UREM0 coherence is not assumed. Indexed/legacy controls use 40000/40100,
+Standard SMT-LIB division semantics are unchanged. Row 527 now uses that
+separate profile too; SMOD0/UREM0 coherence is not assumed.
+Indexed/legacy controls use 40000/40100 and guarded-SMOD controls use 40300,
 without changing historical receipt IDs. The dated full-campaign measurements
 below remain evidence only for their named sources.
 
@@ -3583,6 +3598,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arena3-bv-subtraction-2`**: 2 native proof checks changed to ACCEPT 0 (bv-subtraction); replayed 2026-12-16T00:12:55.531570+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arena3-guarded-smod-zero-1`**: 1 native proof checks changed to ACCEPT 0 (legacy-smod); replayed 2026-12-16T00:56:41.445567+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -4616,7 +4633,7 @@ These rows cover regular and internal total forms where stated. Regular forms us
 | `urem(0,x)` with configured div0 semantics becomes `ite(x=0,urem0(0),0)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | N/A | — | N/A | — | N/A | — |
 | `urem(x−1,x)=x−1` under total semantics, with recognized binary ADD of `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.012 | TIMEOUT | — | SUCCESS | 1037.697 | N/A | — |
 | The preceding rule with configured div0 semantics becomes `ite(x=0,urem0(ALL),x−1)` | ✓ | — | — | ✓ | ACCEPT 0; 0.006 | N/A | — | N/A | — | N/A | — |
-| SMOD with numeral-zero dividend lowers to regular UREM before other divisor cases | ✓ | — | — | — | PARTIAL 1; 0.284 | N/A | — | N/A | — | N/A | — |
+| SMOD with numeral-zero dividend lowers to regular UREM before other divisor cases | ✓ | — | — | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 
 </div>
 

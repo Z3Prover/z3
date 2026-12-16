@@ -558,11 +558,14 @@ class CertificationProgress(unittest.TestCase):
             self.data, "Test: current replay baseline", history=self.history)
 
     def test_round_deltas_and_idempotence(self):
+        added = next(item for item in self.data["cases"]
+                     if 287 <= item["row"] <= 548 and item.get("pulse") == "ACCEPT")
+        added["pulse"] = "PARTIAL"
+        self.history = run.certification_history(
+            self.data, "Test: baseline with an available BV obligation", history=self.history)
         previous = copy.deepcopy(self.history)
         checked = set(previous["rounds"][-1]["bv_checked_rows"])
         removed = next(item for item in self.data["cases"] if item["row"] in checked)
-        added = next(item for item in self.data["cases"]
-                     if 287 <= item["row"] <= 548 and item["status"] == "PASS" and item.get("pulse") == "PARTIAL")
         removed["pulse"], added["pulse"] = "PARTIAL", "ACCEPT"
         result = run.certification_history(self.data, "Test: replacement", "test", previous)
         self.assertEqual(previous, self.history)

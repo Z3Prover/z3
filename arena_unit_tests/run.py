@@ -1199,7 +1199,13 @@ BV_SUBTRACTION_CONTROLS = {
     **{40200 + i: (f"bv_subtraction_refuse_{i}", 1) for i in range(8, 18)},
 }
 add_controls(BV_SUBTRACTION_CONTROLS)
+LEGACY_SMOD_CONTROLS = {
+    **{40300 + i: (f"legacy_smod_accept_{i}", 0) for i in range(8)},
+    **{40300 + i: (f"legacy_smod_refuse_{i}", 1) for i in range(8, 20)},
+}
+add_controls(LEGACY_SMOD_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                    "legacy-smod": {527},
                    "bv-subtraction": {288, 296},
                    "indexed-legacy": {271, 272, 274, 276, 277, 279, 517, 520, 524, 526},
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
@@ -1721,6 +1727,7 @@ def pulse(args):
                        "array-function": "ArenaArrayFunctionTests",
                        "typed-value": "ArenaValueTests",
                        "indexed-legacy": "ArenaIndexedLegacyTests",
+                       "legacy-smod": "ArenaIndexedLegacyTests",
                        "bv-subtraction": "ArenaBvLinearTests",
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
@@ -1911,6 +1918,7 @@ def pulse(args):
                            "array-function": ARRAY_FUNCTION_CONTROLS,
                            "typed-value": TYPED_VALUE_CONTROLS,
                            "indexed-legacy": INDEXED_LEGACY_CONTROLS,
+                           "legacy-smod": LEGACY_SMOD_CONTROLS,
                            "bv-subtraction": BV_SUBTRACTION_CONTROLS,
                            "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
