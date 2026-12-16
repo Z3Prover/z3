@@ -88,6 +88,129 @@ it does not eliminate arena ancestor/history costs. F* sources, proof contracts,
 dependency closures, cache/provenance checks and resource limits are unchanged
 by the implementation; no unmeasured proof-speed improvement is claimed.
 
+## R40 concurrent arena revalidation: 2026-12-16
+
+Final validated native/replay source **`6e55680c7618ede6bc46383e03d233c4cd1732d8`** also integrates
+concurrent `arena` tip `cbe5498189387f2ac03c57b6c83534b78e1caee5`:
+cached structured parameter views and opt-in arena unconstrained elimination.
+The earlier Fortieth section describes the completed **initial667** checker
+gate, before this concurrent native update; its timings and source revision are
+preserved verbatim, not relabeled as this build. Publication was stopped before
+any push or dispatch, the concurrent work merged without overwrite, and the
+actual merged native engine rebuilt. **19 selected suites / full165
+unit tests /53 scope tests (9 platform skips) / public and binding smokes** pass.
+All15 legacy/arena elimination fixtures pass exact snapshots and
+`model_validate=true`; both new harness tests pass.
+
+The final complete1145-row actual native-DAG/Pulse replay has **1103 ACCEPT /
+41 PARTIAL /1 unsupported /0 REJECT**, ten gains and no losses. All4721 replay
+tests pass with one skip. **7477** independently compiled controls are
+reexecuted; **3234** global IDs remain unique. Shared3332 includes all87 suffix
+and71 newly forwarded boundary controls. Forced-arena FP42 uses the newly built
+engine, preserves exact actual R39 DAG bytes, and retains31 ACCEPT/11 PARTIAL.
+The one pending unpublished R40 frame is finalized as303; all302 completed
+fixed-parent records remain exact. The superseded pending667 frame and its
+complete passing results remain archived separately, not counted as a second
+published round or discarded.
+
+Every F* source, harness input and169 producer identities is unchanged across
+the native merge. A fresh1053-file raw Windows/native/Git audit and complete
+current dependency/source/tool/resource/checked identities authenticate retained
+**667** production502/arithmetic71/private86-root504-source/supplementary161-root
+516-source receipts with their original478.425/10.403/264.810/121.034s walls.
+These are retained proof times, not new kernel work. The original138-source
+producer213f receipt retains201.410s. **No producer regeneration** occurred.
+
+The first final-attester attempt stopped on an over-escaped summary regex in a
+session-only helper, after native/replay/FP gates had passed. The actual native
+log says165 passed,0 failed. Its failed helper source/hash and exact failure log
+are archived. Correcting only that parser and reexecuting strict attestation
+does not rerun or relabel the successful gates; the failure is not hidden.
+
+Start **2026-12-16T12:58:19.814000+00:00**, final checkpoint **2026-12-16T13:58:52.676278+00:00**:
+**3632.862s elapsed before publication**. The initial
+native4/proofs4, supplementary4/private4 and controls4/replay4 intervals are
+described below. The concurrent rebuild uses8 workers alone, then current replay4
+alone, then FP2 alone. No pools exceed eight aggregate workers; no healthy
+build/proof was cancelled. Initial validation, merge handling and current
+revalidation are distinct work; neither nested nor overlapping walls sum to
+elapsed time.
+
+| Concurrent revalidation phase | Actual wall seconds |
+|---|---:|
+| native-configure_seconds | 1.738 |
+| native-build_seconds | 644.525 |
+| native-tests_seconds | 20.238 |
+| native-full-unit-tests_seconds | 69.819 |
+| producer-builder-tests_seconds | 0.479 |
+| checker-scope-tests_seconds | 130.062 |
+| native-public-tactic-fixtures_seconds | 7.168 |
+| elim-unconstrained-fixtures_seconds | 0.340 |
+| elim-unconstrained-harness-tests_seconds | 0.064 |
+| progress-renderer-tests_seconds | 0.562 |
+| native-smokes_seconds | 0.420 |
+| Current full native extraction | 3.293 |
+| Current complete Pulse | 245.278 |
+| Verification DAG (nested) | 46.309 |
+| Cherry (nested) | 33.355 |
+| C (nested) | 154.341 |
+| Disjoint Pulse remainder | 11.274 |
+| Current replay unit tests | 36.630 |
+| Current forced-arena FP extraction | 0.239 |
+| Current forced-arena FP Pulse | 73.827 |
+| Current strict attestation and7477 control reexecutions | 12.199 |
+
+```mermaid
+xychart-beta
+    title "R40 concurrent native revalidation"
+    x-axis ["Native build", "Native full", "Scope", "Pulse", "FP"]
+    y-axis "Seconds" 0 --> 645
+    bar [644.525, 69.819, 130.062, 245.278, 73.827]
+```
+
+```mermaid
+pie title R40 disjoint complete Pulse wall seconds
+    "Current verification DAG" : 46.309
+    "Current Cherry extraction" : 33.355
+    "Current C compilation" : 154.341
+    "Current cache/runtime/orchestration" : 11.274
+```
+
+**Build orchestration:** preserve genuine checked caches for unchanged F* inputs,
+but rebuild changed native code and rerun actual DAGs rather than retaining
+old binaries by assumption. The current C compiler accounts for154.341s
+(62.9%) of complete Pulse. Identity-guarded generated-C/object reuse
+and shared prebuilt runtime objects remain candidates, not implemented speedups.
+The concurrent parameter-view cache is integrated and tested; this integration
+has no controlled paired native performance trial, so it claims no speedup ratio.
+
+**F* source:** initial current-host production declaration hotspots are
+`SingletonDispatch.lemma_rewrite`229.951s,
+`ReplacePreimageDispatch.lemma_decode`93.967s, and
+`DecimalDispatch.lemma_append_result`93.951s. These are nested declaration timers,
+not additive phase walls. Small semantic projection lemmas and case-local
+composition are candidates only with identical contracts, models and limits.
+R33's passing regex split51.626s versus52.464s trial remains unadopted; the current
+different-context229.951s observation is not a fair before/after comparison.
+
+**F* system:** dependency-exact interface/body invalidation, finer checked
+artifacts, reduced solver startup, and sharing deterministic extraction work
+could reduce repeat warm validation. Require exact graph/tool/source/resource/
+checked identities and generated-runtime equivalence. No admissions, blanket
+NBE, raised bounds or weakened provenance are introduced.
+
+Preceding fully published R39 remains publisher **49799279675**:
+731.000s, queue
+7.000s; exact-head Pages **49799351033**:
+700.000s, queue
+6.000s. Actual publication completion was
+`2026-12-16T12:55:34.8302505+00:00`, elapsed2700.229s;
+authoritative archival closure was `2026-12-16T12:56:32.820Z`.
+These overlapping publication intervals are preserved actual measurements,
+not estimates for this push. Current publication timing will be archived after
+live verification and carried into the next profile, without a publication-only
+commit loop.
+
 ## Arena1 ten boundary ACCEPT0 conversions: 2026-12-16
 
 Parent5becc3bee plus locally validated R35 merge029e3c7de. Evidence
