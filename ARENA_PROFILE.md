@@ -5,6 +5,72 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 regex loop and language algebra acceptance: 2026-12-15
+
+Baseline **1a97df384**, evidence `build/arena-accept-regex-loop-algebra`.
+Ten unchanged actual native DAGs, rows **836-837, 842-847 and 860-861**, move
+independently compiled PARTIAL1 to ACCEPT0. Counts become **945 / 196 / 4**,
+nineteen scoped receipts and **222** frames. Preserve all 1,135 unselected
+dictionaries, eighteen prior receipts, 221 exact historical frames, sixty
+native raw artifacts, original LF hashes and 142 genuine producer identities.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Current frozen-binary native baseline, ten DAGs | 1.556 |
+| Compiled ten-PARTIAL baseline and 476 retained controls | 135.720 |
+| Focused attempt 2, implementation import correction needed | 35.503 |
+| Focused attempt 3, explicit existential callback needed | 34.389 |
+| First successful complete 36-source closure, four workers | 51.890 |
+| Same successful helper including staging/discovery | 83.792 |
+| Final split-shape complete 36-source closure, four workers | 10.000 |
+| Final focused helper including staging/discovery | 53.528 |
+| Final complete 420-source production verification command | 44.310 |
+| Fourteen-root scoped fixture gate including discovery | 46.281 |
+| Cherry extraction | 10.321 |
+| GCC 15 native checker compilation | 40.652 |
+| Native, preparation, authentication and runtime remainder | 39.746 |
+| Complete final native-DAG pipeline, ten ACCEPT0s/527 controls | 181.310 |
+| Twelve unique affected Python regressions including runner | 5.131 |
+| Evidence-bound 222-frame progress render | 47.444 |
+
+```mermaid
+pie title Final regex loop-algebra native-DAG pipeline only
+    "Production verification command" : 44.310
+    "Scoped fixture gate" : 46.281
+    "Cherry extraction" : 10.321
+    "GCC 15 compilation" : 40.652
+    "Native, preparation, authentication and runtime remainder" : 39.746
+```
+
+Only the final 181.310s command is partitioned. Other entries overlap or contain
+one another: never sum helper/verification times or concurrent fixture workers
+as elapsed round time. The 46.585s production preparation stamp includes the
+44.310s command; it is not another pipeline phase. Reuse the private Linux
+418-source cache but genuinely verify the new complete 420-source closure.
+Four proof/fixture workers stay within the aggregate eight-worker ceiling.
+The initial parser probe has no measured timing; do not invent one. Retain the
+failed Python selector independently from the final twelve-test success.
+
+Explicit count witnesses and a simple integer split derive all six loop forms
+from the existing power-addition law. Counting and pure language lemmas check
+in at most **91ms**. Separate model-free declaration-shape lemmas reduce the
+nonempty-word semantic bridge from **36.156s to 276ms**, suffix intersection
+from **8.294s to 637ms**, and the complete focused proof closure from
+**51.89s to 10.00s**. The added shape lemmas take **636ms / 781ms**; no final
+lemma exceeds **1.856s**. The thin dispatcher takes **108ms**. Fuel3/ifuel1/
+rlimit50 and all primitive semantic contracts stay unchanged. Use an explicit
+refined-witness lambda when wrapping `FStar.Classical.exists_elim`.
+
+All **527 compiled controls**, fourteen explicit fixture roots and the
+**420-source production gate** pass, retaining all 476 earlier controls.
+Controls stay family-local; the global catalog is exact. Unknown, malformed,
+open, unequal-base, invalid-bound and empty/oversized-word cases refuse.
+The model never assumes accepted rewrite equations. No native solver build,
+producer regeneration, rewrite-engine changes, full suites or unrelated
+language-binding/CLI smoke tests run. Remaining pipeline cost is mostly
+dependency/source authentication, retained fixture verification and C
+compilation, not hard semantic proof steps.
+
 ## Arena1 binary constant-array map producers: 2026-12-15
 
 Baseline **80b5d84c5**, evidence `build/arena-producer-array-binary-constant-map`.

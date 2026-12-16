@@ -1197,6 +1197,14 @@ REGEX_INTERVAL_WORD_CONTROLS = {
     **{36000 + i: (f"regex_interval_word_accept_{i}", 0) for i in range(20)},
     **{36020 + i: (f"regex_interval_word_refuse_{i}", 1) for i in range(28)},
 }
+REGEX_LOOP_ALGEBRA_CONTROLS = {
+    **REGEX_INTERVAL_WORD_CONTROLS,
+    **{40000 + i: (f"regex_loop_algebra_accept_{i}", 0) for i in range(20)},
+    **{40020 + i: (f"regex_loop_algebra_refuse_{i}", 1) for i in range(28)},
+    40050: ("regex_loop_algebra_wrong_advertised_root", 4294967295),
+    40051: ("regex_loop_algebra_disconnected_transitivity", 4294967295),
+    40052: ("regex_loop_algebra_shared_pending_occurrences", 2),
+}
 SEQUENCE_EQUALITY_CONTROLS = {
     **{6600 + i: (f"sequence_algebra_accept_{i}", 0) for i in range(28)},
     **{6700 + i: (f"sequence_algebra_reject_{i}", 1) for i in range(16)},
@@ -1245,6 +1253,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "regex-ground": {917, 918, 939, 940, 941, 954, 955, 956, 958, 959},
                    "regex-language": {931, 932, 933, 976, 977, 978, 980, 982, 983, 984},
                    "regex-interval-word": {830, 859, 862, 863, 876, 935, 943, 946, 947, 948},
+                   "regex-loop-algebra": {836, 837, 842, 843, 844, 845, 846, 847, 860, 861},
                    "sequence-equality": {688, 690, 692, *range(810, 816), 821, 822, 823},
                    "sequence-replacement": {676, 677, 678, 724, 729, 731, 732, 733, 735, 736},
                    "sequence-search-extended": {707, 708, 710, 712, 713, 715, 716, 717, 722, 723},
@@ -1633,7 +1642,8 @@ def prepare(args):
             "theories/regex/Z3.Regex.StructuralDispatch.fst",
             "theories/regex/Z3.Regex.GroundDispatch.fst",
             "theories/regex/Z3.Regex.LanguageDispatch.fst",
-            "theories/regex/Z3.Regex.IntervalWordDispatch.fst"], verification_directory), verification_directory))
+            "theories/regex/Z3.Regex.IntervalWordDispatch.fst",
+            "theories/regex/Z3.Regex.LoopAlgebraDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1769,6 +1779,7 @@ def pulse(args):
                        "regex-ground": "ArenaRegexGroundTests",
                        "regex-language": "ArenaRegexLanguageTests",
                        "regex-interval-word": "ArenaRegexIntervalWordTests",
+                       "regex-loop-algebra": "ArenaRegexLoopAlgebraTests",
                        "sequence-equality": "ArenaSequenceEqualityTests",
                        "sequence-replacement": "ArenaSequenceReplacementTests",
                        "sequence-search-extended": "ArenaSequenceSearchExtendedTests",
@@ -1846,6 +1857,7 @@ def pulse(args):
         (HERE / "ArenaRegexGroundTests.fst", "regex-ground-verification.log", []),
         (HERE / "ArenaRegexLanguageTests.fst", "regex-language-verification.log", []),
         (HERE / "ArenaRegexIntervalWordTests.fst", "regex-interval-word-verification.log", []),
+        (HERE / "ArenaRegexLoopAlgebraTests.fst", "regex-loop-algebra-verification.log", []),
         (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
@@ -1912,7 +1924,7 @@ def pulse(args):
             checks.insert(4, (HERE / "ArenaSequenceSearchTests.fst",
                               "sequence-search-verification.log", []))
         if family in {"regex-algebra", "regex-structural", "regex-ground", "regex-language",
-                      "regex-interval-word"}:
+                      "regex-interval-word", "regex-loop-algebra"}:
             checks[1:1] = [
                 (HERE / "ArenaSeqTests.fst", "regex-base-verification.log", []),
                 (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
@@ -1920,18 +1932,22 @@ def pulse(args):
                 (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
                 (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
             ]
-            if family in {"regex-structural", "regex-ground", "regex-language", "regex-interval-word"}:
+            if family in {"regex-structural", "regex-ground", "regex-language", "regex-interval-word",
+                          "regex-loop-algebra"}:
                 checks.insert(1, (HERE / "ArenaRegexAlgebraTests.fst",
                                   "regex-algebra-verification.log", []))
-            if family in {"regex-ground", "regex-language", "regex-interval-word"}:
+            if family in {"regex-ground", "regex-language", "regex-interval-word", "regex-loop-algebra"}:
                 checks.insert(1, (HERE / "ArenaRegexStructuralTests.fst",
                                   "regex-structural-verification.log", []))
-            if family in {"regex-language", "regex-interval-word"}:
+            if family in {"regex-language", "regex-interval-word", "regex-loop-algebra"}:
                 checks.insert(1, (HERE / "ArenaRegexGroundTests.fst",
                                   "regex-ground-verification.log", []))
-            if family == "regex-interval-word":
+            if family in {"regex-interval-word", "regex-loop-algebra"}:
                 checks.insert(1, (HERE / "ArenaRegexLanguageTests.fst",
                                   "regex-language-verification.log", []))
+            if family == "regex-loop-algebra":
+                checks.insert(1, (HERE / "ArenaRegexIntervalWordTests.fst",
+                                  "regex-interval-word-verification.log", []))
     verify_fixtures(common, checks, output, args.jobs)
     verification_seconds = time.perf_counter() - start
     command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
@@ -1959,6 +1975,7 @@ def pulse(args):
                            "regex-ground": REGEX_GROUND_CONTROLS,
                            "regex-language": REGEX_LANGUAGE_CONTROLS,
                            "regex-interval-word": REGEX_INTERVAL_WORD_CONTROLS,
+                           "regex-loop-algebra": REGEX_LOOP_ALGEBRA_CONTROLS,
                            "sequence-equality": SEQUENCE_EQUALITY_CONTROLS,
                            "sequence-replacement": SEQUENCE_REPLACEMENT_CONTROLS,
                            "sequence-search-extended": SEQUENCE_SEARCH_EXTENDED_CONTROLS,

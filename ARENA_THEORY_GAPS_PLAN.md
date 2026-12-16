@@ -9,6 +9,44 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Regex loop concatenation and language algebra acceptance
+
+Baseline **1a97df384**, evidence `build/arena-accept-regex-loop-algebra`.
+Ten unchanged actual native DAGs, rows **836-837, 842-847, 860-861**, move
+from independently compiled PARTIAL1 to ACCEPT0. Counts become
+**945 ACCEPT / 196 PARTIAL / 4 unsupported**. Preserve all 1,135 unselected
+dictionaries, eighteen scoped receipts and 221 exact historical frames;
+append receipt nineteen and frame **222**. All sixty native raw artifacts,
+original LF hashes, native binary and 142 genuine producer identities stay exact.
+
+Independent semantic lemmas cover bounded/unbounded loop concatenation,
+star tails, one extra repetition, universal-prefix union distribution,
+suffix-closed intersection, and nonempty-literal union/intersection.
+Explicit repetition-count witnesses reduce loop concatenation to the existing
+power-addition theorem. The model contains only primitive meanings, never
+accepted equations. Unequal bases, invalid bounds, unknown/malformed/open
+expressions, empty/oversized words and root/DAG guards stay conservative.
+
+All **527 compiled controls** pass, retaining all 476 earlier controls with
+family-local additions and an unchanged global catalog. Fourteen explicit
+fixture roots and the complete **420-source production closure** pass.
+Model-free shape lemmas reduce the nonempty-word bridge from **36.156s to
+276ms**, suffix intersection from **8.294s to 637ms**, and the complete
+**36-source** focused closure from **51.89s to 10.00s**; its helper including
+staging/discovery takes **53.528s**. No final lemma exceeds **1.856s**.
+Fuel3/ifuel1/rlimit50 stay unchanged. All twelve affected Python regressions
+pass. The complete native-DAG pipeline takes **181.310s**, including genuine
+420-source verification. Retain parser/import/callback probes and the failed
+Python selector separately; do not inflate unique test counts.
+No native rewrite engine, export, producer regeneration or native build changes.
+
+Publish only `origin/arena1`, immediately dispatch and independently verify
+CoZ3/Pages and exact committed/live GIF/SVG/HTML, then actually pull `origin arena`.
+Advance the existing two-minute idle schedule to **rewrite** only after
+publication and integration complete. Next work requires at least ten genuine
+report-linked producer/rewrite gains outside arithmetic/BV/sequence/regex,
+not another acceptance or history-only tick. Keep the eight-worker ceiling.
+
 ### Binary constant-array map producers
 
 Baseline **80b5d84c5**, evidence `build/arena-producer-array-binary-constant-map`.

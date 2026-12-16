@@ -275,6 +275,22 @@ do not add them to the global `CONTROLS` catalog without adding corresponding
 `ArenaControls.run` routes. No global dispatcher change is needed for a
 family-local gate. Verify the thirteen scoped fixture checked artifacts
 exist; a zero exit status alone is not a cache-completeness check.
+
+Regex loop/algebra acceptance uses `--acceptance-family regex-loop-algebra`,
+527 family-local compiled controls, fourteen explicit fixture roots and a
+420-source production gate. Retain all 476 interval/word-era controls and the
+unchanged global catalog. Derive loop concatenation from power addition using
+explicit repetition-count witnesses and arithmetic count splitting; keep
+bounded, lower-bounded, star and single-repetition meanings separate.
+Decode declaration shapes without the semantic model, then transfer language
+equivalence. This reduces the nonempty-word bridge from 36.156s to 276ms,
+the suffix-intersection bridge from 8.294s to 637ms and the complete 36-source
+focused closure from 51.89s to 10.00s at unchanged fuel3/ifuel1/rlimit50.
+The extra shape lemmas take 636ms/781ms; no final lemma exceeds 1.856s.
+When wrapping `FStar.Classical.exists_elim`, pass an explicit witness lambda:
+its callback receives a witness refined by the existential predicate.
+Only primitive meanings belong in the model, never accepted rewrite equations.
+
 An exploratory global import pulled in unrelated legacy fixture normalization;
 do not widen this scoped milestone to that graph. Blanket `--use_nbe true`
 failed on a sequence fixture: never apply it globally without per-root proof.

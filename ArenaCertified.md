@@ -2972,7 +2972,7 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [Symbolic-offset and singleton sequence search acceptance](#symbolic-offset-and-singleton-sequence-search-acceptance)
+  - [Regex loop concatenation and language algebra acceptance](#regex-loop-concatenation-and-language-algebra-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -3164,7 +3164,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Arithmetic / polynomial rewrites | 222 | 221 | 221 | 146 | 75 | 1 | 51.475 |
 | Bit-vector rewrites | 262 | 259 | 259 | 254 | 5 | 3 | 14.366 |
 | Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 3.767 |
-| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 311 | 107 | 0 | 83.962 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 321 | 97 | 0 | 82.627 |
 | Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 7.308 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 3.160 |
 | Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.019 |
@@ -3172,7 +3172,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.584 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 21.702 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.455 |
-| **Total** | 1145 | 1141 | 1141 | 935 | 206 | 4 | 199.249 |
+| **Total** | 1145 | 1141 | 1141 | 945 | 196 | 4 | 197.915 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -3427,6 +3427,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | array-binary-map-read-producers | 254 | 0 | 0 | 5 | 925 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-symbolic-and-singleton-search | 254 | 0 | 0 | 5 | 935 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-binary-constant-map-producers | 254 | 0 | 0 | 5 | 935 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| regex-loop-concatenation-and-language-algebra | 254 | 0 | 0 | 5 | 945 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3655,8 +3656,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | array-binary-map-read-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-symbolic-and-singleton-search | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-binary-constant-map-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-loop-concatenation-and-language-algebra | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Eighteen actual frozen-binary certified Array declines become PASS on report row563: binary constant-array maps for all nine Bool/Int/opaque index pairs with Bool/opaque results and heterogeneous Int/opaque mapped-function value domains. Three retained unary constant-map controls pass on the same route before and after. Rule9 authenticates both constant constructors/value identities/index domains, mapped-function arity, both function-domain/operand-range links and result sort. A separate generic binary constant pointwise lemma preserves the explicit unary contract; mixed nonconstant inputs, malformed links, ternary maps and three-index arrays refuse. Genuine three-source proof/regeneration passes at unchanged limits and the node/header ABI stays exact. Both affected native suites and all28 generator regressions pass. All108 legacy/108 public/18 retained unary raw files remain exact; zero public normalization gains, matrix marks or ACCEPTs. The genuine142-identity receipt changes four Array identities while its original parent remains exact. All418 production source/checked/tool identities authenticate without reverification. Preserve all1145 case dictionaries, eighteen scoped receipts and220 exact frames. Native SHA256 40d5808b98d017e69fca85f8cfc2b58d57c91d01100e77ef2ca8dad5a067b150.
+**Latest round:** Ten unchanged actual native DAGs move compiled PARTIAL1 to ACCEPT0: bounded/unbounded loop concatenation, star tails, a single extra repetition, universal-prefix union distribution, suffix-closed intersection, and nonempty literal union/intersection. Independent repetition-count witnesses and small language lemmas derive equivalence from primitive meanings, never accepted rewrite assumptions. All527 family-local compiled controls, fourteen explicit fixture roots and the complete420-source production closure pass. Preserve all60 native raw artifacts, the native binary,142 genuine producer identities, 1135 unselected dictionaries,eighteen prior receipts and221 exact frames. No native rewrite/export/producer changes or unrelated test campaigns.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3749,6 +3751,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`sequence-symbolic-and-singleton-search`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-search-extended); replayed 2026-12-15T23:23:10.835115+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`regex-loop-concatenation-and-language-algebra`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-loop-algebra); replayed 2026-12-16T00:18:39.495664+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3765,35 +3769,33 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-### Symbolic-offset and singleton sequence search acceptance
+### Regex loop concatenation and language algebra acceptance
 
-The `sequence-symbolic-and-singleton-search` scoped receipt converts ten
-unchanged actual native DAGs, rows 707-708, 710, 712-713, 715-717 and 722-723,
-from independently compiled PARTIAL1 baselines to ACCEPT0. Independent
-semantic lemmas handle empty source/needle and self search at symbolic
-offsets, unit-headed offset-zero/one recursion, distinct-head prefix exclusion,
-symbolic singleton first/last search and harmless singleton replacement under
-first search. Actual intermediate sequence-equality, ITE and length leaves
-are accepted, not just simplified final equations.
+The `regex-loop-concatenation-and-language-algebra` scoped receipt converts
+ten unchanged actual native DAGs, rows 836-837, 842-847 and 860-861, from
+independently compiled PARTIAL1 baselines to ACCEPT0. An independent checker
+proves bounded/unbounded loop concatenation, star tails, a single extra
+repetition, universal-prefix union distribution, suffix-closed intersection,
+and union/intersection of the nonempty-word language with a nonempty literal.
 
-Only existing primitive sequence, integer, Boolean and search meanings,
-plus canonical literal distinctness, enter the model. Accepted rewrite
-equations are never assumptions. Explicit list-case, declaration-shape and
-primitive Boolean-meaning lemmas keep proof queries separate at unchanged
-fuel3/ifuel1/rlimit50. Unknown, malformed, open, length-changing and
-over-budget cases remain conservative.
+Repetition-count witnesses reduce loop concatenation to the existing power
+addition theorem. Small separate counting, language and constructor-meaning
+lemmas keep semantic reasoning out of declaration decoding. Only primitive
+loop, character, singleton and sequence constructor meanings enter the model;
+no accepted rewrite equation is an assumption. Malformed declarations,
+unknown operands, unequal bases, invalid bounds, empty or oversized literal
+words and open variables remain conservative.
 
-All 248 compiled controls pass: twenty positives, twenty-eight refusals,
-three new advertised-root/transitivity/shared-DAG guards, and all 197
-retained replacement/equality/algebra/search/plumbing/root controls. Controls
-remain family-local; the global catalog is unchanged. Eight explicit fixture
-roots and the complete 418-source production closure pass. Preserve all
-sixty selected native raw artifacts, original LF hashes, the native binary,
-142 genuine producer identities, 1,135 unselected dictionaries, seventeen
-prior receipts and 219 exact historical frames. Counts become
-935 ACCEPT / 206 PARTIAL / 4 unsupported; append receipt eighteen and frame
-220. No native rewrite engine, export, producer regeneration, native build
-or unrelated validation campaign changes.
+All 527 compiled controls pass: twenty positives, twenty-eight refusals,
+three advertised-root/transitivity/shared-DAG guards, and all 476 retained
+regex/plumbing/root controls. Controls remain family-local; the global catalog
+is unchanged. Fourteen explicit fixture roots and the complete 420-source
+production closure pass. Preserve all sixty selected native raw artifacts,
+original LF hashes, native binary, 142 genuine producer identities,
+1,135 unselected dictionaries, eighteen prior scoped receipts and 221 exact
+historical frames. Counts become 945 ACCEPT / 196 PARTIAL / 4 unsupported;
+append receipt nineteen and frame 222. No native rewrite engine, export,
+producer regeneration, native build or unrelated validation changes.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -6324,18 +6326,18 @@ the explicitly implemented symmetric operand orders.
 | One factor universal; other interpreted, nullable, and minimum length zero: universal regex | ✓ | — | — | ✓ | ACCEPT 0; 0.041 | N/A | — | N/A | — | N/A | — |
 | Right factor universal and left concat ends universal: left factor | ✓ | — | — | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
 | Left factor universal and right factor starts universal: right factor | ✓ | — | — | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
-| Left universal, right union has arm starting universal: distribute and normalize union | ✓ | — | — | — | PARTIAL 1; 0.320 | N/A | — | N/A | — | N/A | — |
-| Left intersection has every arm ending universal, right universal: intersection unchanged | ✓ | — | — | — | PARTIAL 1; 0.319 | N/A | — | N/A | — | N/A | — |
+| Left universal, right union has arm starting universal: distribute and normalize union | ✓ | — | — | ✓ | ACCEPT 0; 0.166 | N/A | — | N/A | — | N/A | — |
+| Left intersection has every arm ending universal, right universal: intersection unchanged | ✓ | — | — | ✓ | ACCEPT 0; 0.148 | N/A | — | N/A | — | N/A | — |
 | `Σ·Σ*` or `Σ*·Σ` becomes `Σ+` | ✓ | — | — | ✓ | ACCEPT 0; 0.038 | N/A | — | N/A | — | N/A | — |
 | `R*·R* = R*` | ✓ | — | — | ✓ | ACCEPT 0; 0.048 | N/A | — | N/A | — | N/A | — |
 | `R*·(R*·S) = R*·S` | ✓ | — | — | ✓ | ACCEPT 0; 0.068 | N/A | — | N/A | — | N/A | — |
 | `R*·R = R·R*` | ✓ | — | — | ✓ | ACCEPT 0; 0.055 | N/A | — | N/A | — | N/A | — |
-| Same-body valid bounded loops: add lower/upper bounds without upper-bound overflow | ✓ | — | — | — | PARTIAL 1; 0.188 | N/A | — | N/A | — | N/A | — |
-| Same-body unbounded loops: add lower bounds without overflow | ✓ | — | — | — | PARTIAL 1; 0.188 | N/A | — | N/A | — | N/A | — |
-| Same-body valid bounded/unbounded loops: unbounded loop with summed lower bounds without overflow | ✓ | — | — | — | PARTIAL 1; 0.188 | N/A | — | N/A | — | N/A | — |
-| Valid bounded loop and same-body star: unbounded loop retaining lower bound | ✓ | — | — | — | PARTIAL 1; 0.198 | N/A | — | N/A | — | N/A | — |
-| Unbounded loop and same-body star: loop unchanged | ✓ | — | — | — | PARTIAL 1; 0.187 | N/A | — | N/A | — | N/A | — |
-| Valid bounded loop and one body occurrence: increment bounds when upper bound below `UINT_MAX` | ✓ | — | — | — | PARTIAL 1; 0.176 | N/A | — | N/A | — | N/A | — |
+| Same-body valid bounded loops: add lower/upper bounds without upper-bound overflow | ✓ | — | — | ✓ | ACCEPT 0; 0.061 | N/A | — | N/A | — | N/A | — |
+| Same-body unbounded loops: add lower bounds without overflow | ✓ | — | — | ✓ | ACCEPT 0; 0.060 | N/A | — | N/A | — | N/A | — |
+| Same-body valid bounded/unbounded loops: unbounded loop with summed lower bounds without overflow | ✓ | — | — | ✓ | ACCEPT 0; 0.061 | N/A | — | N/A | — | N/A | — |
+| Valid bounded loop and same-body star: unbounded loop retaining lower bound | ✓ | — | — | ✓ | ACCEPT 0; 0.061 | N/A | — | N/A | — | N/A | — |
+| Unbounded loop and same-body star: loop unchanged | ✓ | — | — | ✓ | ACCEPT 0; 0.069 | N/A | — | N/A | — | N/A | — |
+| Valid bounded loop and one body occurrence: increment bounds when upper bound below `UINT_MAX` | ✓ | — | — | ✓ | ACCEPT 0; 0.054 | N/A | — | N/A | — | N/A | — |
 | ITE in either concat factor: ITE of concatenations | ✓ | — | — | ✓ | ACCEPT 0; 0.084 | N/A | — | N/A | — | N/A | — |
 | Left concat factor is concat: normalize right association | ✓ | — | — | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | N/A | — |
 
@@ -6360,8 +6362,8 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | Normalize union/intersection through sorted binary-set merging | ✓ | — | — | — | PARTIAL 2; 0.467 | N/A | — | N/A | — | N/A | — |
 | Complementary operands encountered in union/intersection give universal/empty regex respectively | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
 | Bounded subset checker proves `R` subset of `S`: union keeps `S`, intersection keeps `R` | ✓ | — | — | ✓ | ACCEPT 0; 0.062 | N/A | — | N/A | — | N/A | — |
-| Union with `Σ+`, other operand positive minimum length: `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.185 | N/A | — | N/A | — | N/A | — |
-| Intersection with `Σ+`, other operand positive minimum length: other operand | ✓ | — | — | — | PARTIAL 1; 0.180 | N/A | — | N/A | — | N/A | — |
+| Union with `Σ+`, other operand positive minimum length: `Σ+` | ✓ | — | — | ✓ | ACCEPT 0; 0.057 | N/A | — | N/A | — | N/A | — |
+| Intersection with `Σ+`, other operand positive minimum length: other operand | ✓ | — | — | ✓ | ACCEPT 0; 0.056 | N/A | — | N/A | — | N/A | — |
 | Concrete ranges overlap/are adjacent: union merges endpoints | ✓ | — | — | ✓ | ACCEPT 0; 0.062 | N/A | — | N/A | — | N/A | — |
 | Concrete-range intersection: maximum lower bound and minimum upper bound | ✓ | — | — | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | N/A | — |
 | Both operands recognized by character-range predicate conversion: canonical union/intersection predicate regex | ✓ | — | — | — | PARTIAL 1; 0.359 | N/A | — | N/A | — | N/A | — |
