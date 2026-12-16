@@ -672,6 +672,14 @@ sort, option, node/depth and atom-budget guards. Exercise shared array definitio
 through `session_ite_privacy`, not just direct Basic fixtures. Stage and compare
 new native test bytes before the final build to avoid a CRLF-only relink/retest.
 
+Datatype-valued Basic equality uses that same opaque relation-atom certificate;
+do not infer constructor disequality or unequal values from different AST IDs.
+Extend the shared-choice privacy guard and `session_ite_privacy` carrier tests
+when admitting datatypes. Its direct native fixture route is Basic in both
+baseline and final runs; keep the adapter unchanged and preserve opaque/array
+controls. This caller-only change does not require regeneration or fresh F*
+verification when the complete proof/checked and producer identities are exact.
+
 Scalar ITE certificates use `--basic-only`: prove equality of selected leaf IDs,
 then apply the interpretation for an arbitrary scalar carrier. Do not introduce
 scalar equality computation or constrain opaque leaves to integer meanings.

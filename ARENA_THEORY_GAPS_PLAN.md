@@ -1,6 +1,40 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: R38 sequence boundary integration
+## Current arena3 continuation: datatype Basic integration
+
+Incoming `e661d3453` extends Basic opaque relation certificates and shared-choice
+privacy to datatype carriers. Native expansion/privacy/theory suites and fresh
+native extraction pass. All706proof/runtime/producer sources,498production
+checked identities,498complete-client proof checked identities and86client
+sources authenticate exactly against published R38. No unchanged F* gate or
+checker compile is repeated. The19fresh byte-identical native DAGs and4418
+namespaced control calls pass via the authenticated R38 library.
+
+Keep all1,145incoming case dictionaries, all301distinct parent frames, all
+historical metadata/prose and the new zero-gain integration frame:302frames.
+Counts remain1093ACCEPT/51PARTIAL/1unsupported. Do not infer constructor
+disequality, distinct values or infinite carriers. The three changed native C++
+raw/index pairs are captured before build and authenticated afterwards.
+
+After documentary/raw-index closeout, publish only to `arena3`, immediately pull
+`arena` and retain the existing five-minute monitor. No owned production writer
+is active; preserve the32-worker aggregate ceiling. Next inspect native680,687
+and699/700before changing a checker. Freeze the old checker/native leaves first.
+The23sequence/regex/character,12FP,9arithmetic,6recursive and1array PARTIAL rows,
+unsupported196, and all semantic boundaries in the retained R38 plan remain.
+Bit-vectors stay262ACCEPT/0PARTIAL/0unsupported.
+
+## Retained historical parent handoff (not current instructions)
+
+Publish this genuine ten-gain milestone and the already validated local R35
+merge only toorigin/arena1. Immediately dispatch Bench witharena_ref=arena1 and
+refresh_nfv=false, without publisher/CoZ3/Pages verification. Then actually pull
+origin arena using--no-commit --no-ff; validate the intersecting incoming cone
+and preserve that next merge locally. Only then change to the rewrite track,
+with at least ten genuine allowed native improvements and no arithmetic/BV/
+sequence/regex engine development. Keep the two-minute idle schedule active.
+
+## Historical arena3 continuation: R38 sequence boundary integration
 
 The required post-push pull of `79c8e7804` into `87f19e970` combines the ten
 incoming sequence/regex/character gains with exact published suffix row652.
@@ -263,7 +297,32 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
-### Current handoff: ten boundary ACCEPT0 conversions; rewrite follows publication
+### Current handoff: eleven datatype producer improvements; acceptance follows publication
+
+The rewrite milestone validates eleven previously declined native datatype
+signatures across Basic rows47,52,55,56,58,59,61,64. Frozen baseline/current TSV
+bytes are identical; native adapter routing is unchanged. All11 now PASS,
+all24 retained opaque/array controls remain PASS, and the affected
+arena_certified_expansion/arena_rewriter suites pass. Shared-root/solve-eqs
+privacy now covers datatype values in the existing proof/hash-consing/checking
+modes. These are11 bounded signatures, not full-schema ticks or replay ACCEPTs.
+
+Evidence: `build/arena-producer-datatype-equality`. Preserve295 exact old frames,
+30 scoped receipts, all1145 case dictionaries and the complete incoming R37
+archive. Append producer frame296; mixed1092 ACCEPT /52 PARTIAL /one unsupported
+stays unchanged. All169 producer identities and498 proof/checked digests remain
+exact: authenticate them instead of rebuilding F* or regenerating producers.
+The one native build uses4 workers and the two native suites use2.
+
+Publish this genuine11-gain milestone and the already validated local R37 merge
+only toorigin/arena1. Immediately dispatch Bench witharena_ref=arena1 and
+refresh_nfv=false, without publisher/CoZ3/Pages verification. Then actually pull
+origin arena using--no-commit --no-ff and validate only the incoming intersecting
+cone; keep any next merge local. Only then change to acceptance: at least ten
+actual PARTIAL-to-ACCEPT0 native-DAG conversions, without weakened semantics,
+root/refusal guards or provenance. Keep the two-minute idle schedule active.
+
+### Previous handoff: published ten ACCEPT0 conversions and local R37 integration
 
 The acceptance milestone validates rows679,681,682,697,698,734,892,975,988,989:
 ten actual native-DAG PARTIAL1-to-ACCEPT0 conversions, not producer ticks or
@@ -284,13 +343,23 @@ replacement then character to overlap regex without shared cache writers:
 falls21.322s to1.254s plus small shape/value lemmas at unchanged work limits.
 Retain failed attempts, including the native empty-String epsilon mismatch.
 
-Publish this genuine ten-gain milestone and the already validated local R35
-merge only toorigin/arena1. Immediately dispatch Bench witharena_ref=arena1 and
-refresh_nfv=false, without publisher/CoZ3/Pages verification. Then actually pull
-origin arena using--no-commit --no-ff; validate the intersecting incoming cone
-and preserve that next merge locally. Only then change to the rewrite track,
-with at least ten genuine allowed native improvements and no arithmetic/BV/
-sequence/regex engine development. Keep the two-minute idle schedule active.
+Published this genuine ten-gain milestone and the validated R35 merge only to
+origin/arena1 asd4233003c. Bench dispatch49784888717 was accepted immediately,
+witharena_ref=arena1 andrefresh_nfv=false; no publisher/CoZ3/Pages verification.
+The required actual pull obtainedd4bfb7acb (R37). Keep this resolved merge local
+until the next genuine rewrite milestone; no handoff-only commit or push.
+
+Evidence: `build/arena-merge-boundary-r37`. All708 attested source inputs and
+the native binary remain byte-identical to the published milestone. Reuse the
+valid498-source proof stamp and10-case/1026-control receipts; no test or proof
+rerun is in this documentation/data cone. Preserve294 exact parent frames and
+append integration-only frame295, all30 local scopes and all1145 local case
+dictionaries. Archive the complete incoming snapshot/report/profile; there are
+no acceptance imports or new gains. Mixed1092/52/1 is not a new full campaign.
+
+Next track is rewrite: at least ten genuine allowed native improvements,
+excluding arithmetic, BV and sequence/regex engine development. Keep the
+two-minute idle schedule active and the eight-worker aggregate ceiling.
 
 ### Previous handoff: published producer milestone and validated R35 integration
 
