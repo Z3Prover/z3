@@ -155,6 +155,27 @@ let lemma_boolean_or (#carrier:eqtype) p r av j =
   lemma_boolean_or_points p r av j
 #pop-options
 
+let lemma_idempotence_shape (p:request)
+  : Lemma (requires applicable p 26ul)
+    (ensures p.source.op = 4ul /\
+      (p.source.function_op = 2ul \/ p.source.function_op = 3ul) /\
+      p.source.arg0 = p.a.id /\ p.source.arg1 = p.a.id) =
+  assert_norm (applicable p 26ul ==
+    (boolean_inputs p && same_array p.source p.a &&
+      (boolean_map p.source 2ul 2ul || boolean_map p.source 2ul 3ul) &&
+      p.source.function_domain2 = p.source.range && p.a.id = p.i.id))
+let lemma_idempotence_point (#carrier:eqtype) (n:node)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
+  : Lemma (requires boolean_meaning n av /\ n.op = 4ul /\
+      (n.function_op = 2ul \/ n.function_op = 3ul) /\ n.arg0 = n.arg1)
+    (ensures av n.id j == av n.arg0 j) =
+  if n.function_op = 2ul then lemma_point_and n av j else lemma_point_or n av j
+#push-options "--fuel 0 --ifuel 0"
+let lemma_boolean_idempotence (#carrier:eqtype) p av j =
+  lemma_idempotence_shape p;
+  lemma_idempotence_point p.source av j
+#pop-options
+
 let rec away (#carrier:eqtype) (#b:Type0) (stores:list ((index carrier) & b)) (point:(index carrier)) : GTot prop =
   match stores with
   | [] -> True

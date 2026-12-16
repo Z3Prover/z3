@@ -171,6 +171,9 @@ let applicable (p:request) (rule:U.t) =
   else if rule = 25ul then boolean_inputs p && same_array p.source p.a &&
     boolean_map p.source 2ul 3ul && p.source.function_domain2 = p.source.range &&
     boolean_map p.i 1ul 1ul && p.i.arg0 = p.a.id
+  else if rule = 26ul then boolean_inputs p && same_array p.source p.a &&
+    (boolean_map p.source 2ul 2ul || boolean_map p.source 2ul 3ul) &&
+    p.source.function_domain2 = p.source.range && p.a.id = p.i.id
   else false
 let classify (p:request) : r:U.t{r = 0ul \/ applicable p r} =
   if applicable p 1ul then 1ul else if applicable p 2ul then 2ul
@@ -185,7 +188,7 @@ let classify (p:request) : r:U.t{r = 0ul \/ applicable p r} =
   else if applicable p 19ul then 19ul else if applicable p 20ul then 20ul
   else if applicable p 21ul then 21ul else if applicable p 22ul then 22ul
   else if applicable p 23ul then 23ul else if applicable p 24ul then 24ul
-  else if applicable p 25ul then 25ul else 0ul
+  else if applicable p 25ul then 25ul else if applicable p 26ul then 26ul else 0ul
 
 type index (carrier:eqtype) =
   | Integer: int -> index carrier
@@ -329,3 +332,7 @@ val lemma_boolean_or (#carrier:eqtype) (p:request) (r:U.t)
   : Lemma (requires applicable p r /\ (r = 24ul \/ r = 25ul) /\
                     boolean_meaning p.source av /\ boolean_meaning p.i av)
           (ensures av p.source.id j == boolean_or_target p r av j)
+val lemma_boolean_idempotence (#carrier:eqtype) (p:request)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
+  : Lemma (requires applicable p 26ul /\ boolean_meaning p.source av)
+          (ensures av p.source.id j == av p.a.id j)

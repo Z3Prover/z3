@@ -233,6 +233,7 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     case 17: result = base; break;
     case 18:
     case 24: result = i; break;
+    case 26: result = a; break;
     case 19:
     case 25: {
         auto value = b.boolean(code == 25);

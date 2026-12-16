@@ -471,6 +471,33 @@ let lemma_or_shape_guards () : Lemma True =
   assert_norm (classify { (lift or_complement) with
     i = { (two or_complement.i) with domain2 = 999ul } } = 0ul)
 let paired_absorption_right = lift carrier_absorption_right
+let idempotent (op:U.t) = {
+  or_absorption with source = { or_absorption.source with function_op = op; arg1 = or_absorption.a.id };
+    i = or_absorption.a;
+}
+let lemma_idempotent_positive () : Lemma True =
+  assert_norm (classify (idempotent 2ul) = 26ul);
+  assert_norm (classify (idempotent 3ul) = 26ul)
+let lemma_idempotent_carriers () : Lemma True =
+  assert_norm (classify (carrier_request (idempotent 2ul)) = 26ul);
+  assert_norm (classify (lift (carrier_request (idempotent 3ul))) = 26ul);
+  assert_norm (classify (opaque_request (lift (idempotent 2ul))) = 26ul)
+let idempotent_and = idempotent 2ul
+let idempotent_or = idempotent 3ul
+let lemma_idempotent_function_guards () : Lemma True =
+  assert_norm (classify (idempotent 0ul) = 0ul);
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with function_range = 999ul } } = 0ul);
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with parameters = 0ul } } = 0ul)
+let lemma_idempotent_link_guards () : Lemma True =
+  assert_norm (classify { idempotent_or with source = { idempotent_or.source with arg0 = 999ul } } = 0ul);
+  assert_norm (classify { idempotent_or with source = { idempotent_or.source with arg1 = 999ul } } = 0ul);
+  assert_norm (classify { idempotent_or with i = { idempotent_or.i with id = 999ul } } = 0ul);
+  assert_norm (classify { idempotent_or with i = { idempotent_or.i with sort = 999ul } } = 0ul)
+let lemma_idempotent_arity_guards () : Lemma True =
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with arity = 3ul } } = 0ul);
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with function_arity = 3ul } } = 0ul);
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with dims = 3ul } } = 0ul)
 let paired_contradiction = lift carrier_contradiction
 let paired_nested = lift carrier_nested
 let paired_nested_right = lift carrier_nested_right

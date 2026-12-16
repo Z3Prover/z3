@@ -209,7 +209,12 @@ static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p
                                                     return (((((Z3_Arena_Array_Rewriter_boolean_inputs(p) && Z3_Arena_Array_Rewriter_same_array(p.source, p.a)) && Z3_Arena_Array_Rewriter_boolean_map(p.source, 2, 3)) && (p.source.function_domain2 == p.source.range)) && Z3_Arena_Array_Rewriter_boolean_map(p.i, 1, 1)) && (p.i.arg0 == p.a.id));
                                                   }
                                                   else {
-                                                    return false;
+                                                    if (rule == 26) {
+                                                      return ((((Z3_Arena_Array_Rewriter_boolean_inputs(p) && Z3_Arena_Array_Rewriter_same_array(p.source, p.a)) && (Z3_Arena_Array_Rewriter_boolean_map(p.source, 2, 2) || Z3_Arena_Array_Rewriter_boolean_map(p.source, 2, 3))) && (p.source.function_domain2 == p.source.range)) && (p.a.id == p.i.id));
+                                                    }
+                                                    else {
+                                                      return false;
+                                                    }
                                                   }
                                                 }
                                               }
@@ -338,7 +343,12 @@ uint32_t Z3_Arena_Array_Rewriter_classify(Z3_Arena_Array_Rewriter_request p) {
                                                     return 25;
                                                   }
                                                   else {
-                                                    return 0;
+                                                    if (Z3_Arena_Array_Rewriter_applicable(p, 26)) {
+                                                      return 26;
+                                                    }
+                                                    else {
+                                                      return 0;
+                                                    }
                                                   }
                                                 }
                                               }

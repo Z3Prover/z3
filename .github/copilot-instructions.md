@@ -220,6 +220,17 @@ becomes PASS is an intentional public gain, not an unchanged-artifact control.
 Retain the failed expectation probe, original raw outputs and same-route AND
 calibration controls; do not relabel existing matrix marks or ACCEPT counts.
 
+Direct Boolean Array idempotence (row 567, rule 26) authenticates both mapped
+Boolean domains/range, canonical AND/OR, arity, array sorts and identical operand
+links. Keep it separate from nested-duplicate rules. Use concrete global fixture
+values in `assert_norm`: local record aliases left 20-44s SMT obligations where
+direct normalization discharges the same refusal checks in under 300ms.
+Proof-body-only changes still require genuine regeneration, but do not rebuild
+or rerun native tests when the generated C/header and all native inputs are
+byte-identical to the already validated build; audit that identity explicitly.
+Capture those input hashes alongside the validated binary before proof-only
+retries, rather than discovering after regeneration that the binding is missing.
+
 String/numeric acceptance uses `--acceptance-family sequence-numeric` and
 `ArenaSequenceNumericTests`, retaining all 248 earlier sequence controls and
 nine explicit fixture roots. Primitive export tags 443-446 authenticate the

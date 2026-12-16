@@ -223,6 +223,14 @@ void tst_arena_certified_array() {
                     expr* operands[] = {oa, ob};
                     expr_ref named_or(arrays.mk_map(fake_or, 2, operands), m);
                     check(map_bool(OP_OR, {oa, named_or}), nullptr);
+                    for (auto op : {OP_AND, OP_OR}) {
+                        check(map_bool(op, {oa, oa}), oa);
+                        func_decl_ref named(m.mk_func_decl(symbol(op == OP_AND ? "and" : "or"),
+                                                           2, domains, m.mk_bool_sort()), m);
+                        expr* duplicates[] = {oa, oa};
+                        expr_ref forged(arrays.mk_map(named, 2, duplicates), m);
+                        check(forged, nullptr);
+                    }
                 };
                 for (sort* left : {m.mk_bool_sort(), arith.mk_int(), opaque.get()}) {
                     sort_ref signature(arrays.mk_array_sort(left, m.mk_bool_sort()), m);

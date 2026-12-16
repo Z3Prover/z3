@@ -5,6 +5,63 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 direct Boolean Array idempotence producers: 2026-12-16
+
+Baseline **da1418bac**, evidence `build/arena-producer-array-idempotence`.
+Twenty-four actual certified declines and twenty-four public MISMATCHes become
+PASS on row **567** over all twelve one/two-index Bool/Int/opaque signatures.
+All **144 legacy / 36 retained-control** raw artifacts stay byte-exact. Preserve
+**955 / 186 / 4**, all 1,145 dictionaries, twenty scoped receipts, 224 exact
+prior frames and 39 separate supplemental badges; append producer-only frame
+**225**. No acceptance replay or new matrix mark is attributed to this work.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Old-binary baseline, 78 extractions | 23.616 |
+| Failed first proof/generation attempt, retained separately | 171.439 |
+| Second complete three-source proof closure, four workers | 71.500 |
+| Second genuine proof/generation command, including that closure | 83.305 |
+| Final complete three-source proof closure, four workers | 60.480 |
+| Final genuine proof/generation command, including that closure | 85.432 |
+| Initial affected native build, four workers | 33.863 |
+| Final regenerated-source native build, four workers | 21.142 |
+| Both affected native suites on the final binary, two workers | 0.477 |
+| All 28 generator regressions, including runner setup | 4.236 |
+| Final 78 extractions bound to the final binary | 29.294 |
+| Unchanged 424-source/checked/tool cache authentication, no SMT/replay | 34.548 |
+| Initial evidence-bound 225-frame render, retained separately | 49.019 |
+| Final evidence-bound 225-frame GIF/SVG/HTML render | 48.533 |
+
+```mermaid
+pie title Final idempotence proof and generation command only
+    "Complete three-source proof closure" : 60.480
+    "Dependency discovery, extraction, tool startup and publication remainder" : 24.952
+```
+
+Only the final 85.432s command is partitioned; retries, nested phases and worker
+durations must not be added together. The shape lemma drops **9.201s to 50ms**
+after normalizing the constant rule-26 guard before SMT. The pointwise lemma
+costs **28ms** and its fuel-zero wrapper **18ms**. Concrete global fixtures
+replace local record aliases that left **20.248-43.856s** refusal obligations;
+the same guards then cost **213-294ms**. Keep the existing proof limits.
+The proof closure improves, but final end-to-end generation is not faster than
+the second attempt: dependency/extraction/startup variance now dominates.
+
+The first attempt also exposed interface/implementation declaration ordering;
+retain it as failed evidence, not a successful build. Final regeneration
+rewrites generated C/header files, causing a narrow native rebuild. Bind that
+final binary and its source hashes explicitly, then repeat only the two
+affected suites and 78 extractions. Preserve the earlier successful evidence
+under `validated-generation-2`, replace only the unpublished frame's binary
+binding and regenerate its assets without adding another frame.
+
+The native suites report **490 Array direct/public checks / 256 refusals**,
+including both proof modes and rollback. Genuine generation attests 142
+identities; exactly four Array identities change, with the original 134-source
+parent and header ABI preserved. Authenticate the existing complete 424-source
+acceptance closure without replay or reverification. No full native suite,
+unrelated bindings, CLI smokes or native excluded-theory engine changes.
+
 ## Arena1 string/numeric primitive acceptance: 2026-12-16
 
 Baseline **f0958b315**, evidence `build/arena-accept-sequence-numeric`.
@@ -71,6 +128,14 @@ Preserve the failed 23.773s API-overload build, original width-annotation
 failure, intermediate proof/fixture failures, and both actual old-checker
 baselines. No native engine changes, producer regeneration, full native suite,
 unrelated language bindings or CLI smokes run.
+
+Published **da1418bac**; Bench **49692920526**, CoZ3 **cf724c1bb304** and
+Pages **49692970360** pass independent exact source/committed/live asset
+verification at **01:31:00Z on 2026-12-16**. Strict source audit:
+**604 identities / 613 staged-worktree byte checks**. The actual post-push arena
+pull succeeds, already up to date, in **0.603s**. No incoming changes means no
+additional native/proof test campaign. Keep this handoff local for the next
+genuine milestone; the existing two-minute idle schedule advances to **rewrite**.
 
 ## Arena1 Boolean Array OR dual producers: 2026-12-16
 

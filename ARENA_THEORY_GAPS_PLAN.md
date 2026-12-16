@@ -9,6 +9,46 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Direct Boolean Array idempotence producers
+
+Baseline **da1418bac**, evidence `build/arena-producer-array-idempotence`.
+On row **567**, `(map and A A)` and `(map or A A)` reduce to `A` over all
+twelve one/two-index Bool/Int/opaque signatures: **24 actual certified
+decline-to-PASS gains / 24 default-public MISMATCH-to-PASS gains**. Six retained
+OR nested-duplicate/complement controls pass before and after; all 144 legacy
+and 36 retained-control raw artifacts remain exact.
+
+Rule **26** authenticates canonical operators, arity, both Boolean mapped
+domains/range, array sorts, source links and identical operands. Separate
+model-free shape and primitive pointwise proofs require no accepted equations.
+Normalizing the constant rule dispatch reduces the shape proof **9.201s to
+50ms**; the pointwise lemma/wrapper cost **28ms / 18ms**. Concrete global fixture
+aliases reduce refusal obligations **20-44s to 213-294ms** without raising limits.
+Retain the first failed generation's declaration-order/fixture evidence.
+
+The final complete three-source proof closure takes **60.480s**, four workers,
+inside **85.432s** genuine generation. Initial native build **33.863s**; the
+final regenerated-source build **21.142s**, four workers. On the final binary,
+both affected suites take **0.477s**, two workers, with **490 direct/public
+Array checks / 256 refusals**. All 28 generator regressions pass in **4.236s**
+including setup; the final 78 extractions take **29.294s**. Keep the prior
+successful binary/extractions separately, replacing only this unpublished
+frame's binary binding. Authenticate all **424 unchanged** production
+source/checked/tool identities in **34.548s**, without replay or reverification.
+The final evidence-bound 225-frame GIF/SVG/HTML render takes **48.533s**.
+
+Preserve **955 ACCEPT / 186 PARTIAL / 4 unsupported**, all 1,145 dictionaries,
+twenty scoped receipts, 224 exact historical frames and 39 supplemental badges.
+Append producer-only frame **225**, not new matrix marks or ACCEPTs. Genuine
+142-identity producer attestation changes exactly four Array identities while
+retaining its original parent and node/header ABI. No full native suite,
+unrelated bindings or excluded native rewrite-engine changes.
+
+Publish only `origin/arena1`, immediately dispatch and independently verify
+CoZ3/Pages and committed/live GIF/SVG/HTML, then actually pull `origin arena`.
+Advance the existing two-minute idle schedule to **accept** only after that
+publication and integration gate completes.
+
 ### String/numeric primitive acceptance
 
 Baseline **f0958b315**, evidence `build/arena-accept-sequence-numeric`.
@@ -55,6 +95,15 @@ CoZ3/Pages and committed/live GIF/SVG/HTML, then actually pull `origin arena`.
 Advance the existing two-minute idle schedule to **rewrite** only after that
 publication and integration finish. Keep the eight-worker ceiling and preserve
 the original conflicted checkout.
+
+Published **da1418bac** to `origin/arena1`. Bench **49692920526**, CoZ3
+**cf724c1bb304** and Pages **49692970360** pass independent exact
+source/committed/live GIF/SVG/HTML verification at **01:31:00Z on 2026-12-16**.
+The strict audit passes **604 source identities / 613 staged-byte checks**.
+The actual post-push `git pull --no-commit --no-ff origin arena` succeeds in
+**0.603s**, already up to date; no incoming integration tests are warranted.
+Keep this publication handoff local until the next genuine milestone.
+The existing two-minute idle schedule advances to **rewrite**.
 
 ### Boolean Array OR duplicate/complement producers
 
