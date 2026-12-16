@@ -1456,7 +1456,20 @@ ALGEBRAIC_FP_PRIMITIVE_CONTROLS = {
 }
 add_controls({index: item for index, item in ALGEBRAIC_FP_PRIMITIVE_CONTROLS.items()
               if index not in FLOATING_POINT_CONTROLS})
+FP_INTEGER_CONTROLS = {**ALGEBRAIC_FP_PRIMITIVE_CONTROLS}
+FP_INTEGER_CONTROLS.update({
+    **{49040 + i: (f"fp_integer_predicate_accept_{i}", 0) for i in range(20)},
+    **{49060 + i: (f"fp_integer_predicate_refuse_{i}", 1) for i in range(16)},
+    **{49080 + i: (f"fp_integer_ieee_boundary_bits_{i}", 0) for i in range(35)},
+    **{49120 + i: (f"fp_integer_exact_small_integer_{i}", 0) for i in range(31)},
+    49160: ("fp_integer_wrong_root", 4294967295),
+    49161: ("fp_integer_disconnected_transitivity", 4294967295),
+    49162: ("fp_integer_shared_pending_occurrences", 2),
+    49163: ("fp_integer_unbound_scope_refusal", 1),
+    49164: ("fp_integer_budget_refusal", 1),
+})
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "floating-point-integer": {1029, 1030},
                    "algebraic-fp-primitives": {119, 162, 197, 198, 199, 239, 1018, 1023, 1026, 1028},
                    "sequence-suffix-access": {652, 655, 656},
                    "arithmetic-transcendental": range(240, 271),
@@ -1672,6 +1685,22 @@ def load_fixtures():
     return fixtures.CASES, fixtures.UNSUPPORTED
 
 
+def fp_integer_variants(cases):
+    variants = []
+    for mode, upper, lower in (("RNA", True, True), ("RTP", True, False),
+                               ("RTN", False, True), ("RTZ", False, False)):
+        overflow = ("(or (>= x 16) (<= x (- 16)))" if upper and lower else
+                    "(>= x 16)" if upper else "(<= x (- 16))" if lower else "false")
+        for row, predicate in ((1029, "fp.isInfinite"), (1030, "fp.isNormal")):
+            normal = (f"(and (not (= x 0)) (not {overflow}))" if upper or lower else
+                      "(not (= x 0))")
+            variants.append(dict(cases[row], id=f"r{row:04}_{mode.lower()}",
+                row=row, replay_index=49000 + len(variants), rounding_mode=mode,
+                source=f"({predicate} ((_ to_fp 3 4) {mode} (to_real x)))",
+                expected=overflow if row == 1029 else normal))
+    return variants
+
+
 def extract(args):
     cases, unsupported = load_fixtures()
     rows = matrix_rows(REPORT.read_text(encoding="utf-8"))
@@ -1712,6 +1741,18 @@ def extract(args):
             for suffix in (".proof", ".proof.json", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"):
                 (native / (item["id"] + suffix)).unlink(missing_ok=True)
         manifest.append(item)
+    variants = []
+    if getattr(args, "acceptance_family", None) == "floating-point-integer":
+        if {item["row"] for item in manifest} != {1029, 1030}:
+            raise ValueError("Integer FP mode variants require both selected matrix rows")
+        variants = fp_integer_variants(cases)
+        for item in variants:
+            item.update(engine="arena", proof_origin="rewriter proof")
+            fields = (item["id"], item["engine"], item["options"],
+                      " ".join(item["prelude"].split()), item["source"], item["expected"])
+            lines.append("\t".join(fields))
+            for suffix in (".proof", ".proof.json", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"):
+                (native / (item["id"] + suffix)).unlink(missing_ok=True)
     case_file = output / "cases.tsv"
     case_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
     binary = args.test_z3.resolve()
@@ -1725,9 +1766,9 @@ def extract(args):
     for line in (native / "native.tsv").read_text(encoding="utf-8").splitlines():
         identifier, status, detail, milliseconds = line.split("\t")
         measured[identifier] = dict(status=status, native_ms=float(milliseconds), detail=detail)
-    if set(measured) != {item["id"] for item in manifest if "engine" in item}:
+    if set(measured) != {item["id"] for item in [*manifest, *variants] if "engine" in item}:
         raise ValueError("Native runner did not return exactly the requested fixtures")
-    for item in manifest:
+    for item in [*manifest, *variants]:
         if item["id"] in measured:
             item.update(measured[item["id"]])
             proof = native / (item["id"] + ".proof")
@@ -1746,6 +1787,8 @@ def extract(args):
                     revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                     test_z3=binary.relative_to(ROOT).as_posix() if binary.is_relative_to(ROOT) else str(binary),
                     test_z3_sha256=sha256(binary), sources_sha256=source_hashes(), cases=manifest)
+    if variants:
+        metadata["native_variants"] = variants
     (output / "extracted.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     print(dict(Counter(item["status"] for item in manifest)), flush=True)
     for item in manifest:
@@ -1836,6 +1879,7 @@ def prepare(args):
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ConversionDispatch.fst",
             "theories/fp/Z3.FloatingPoint.PrimitiveDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.IntegerDispatch.fst",
             "theories/seq/Z3.Char.NativeDispatch.fst",
             "theories/seq/Z3.Char.IntervalDispatch.fst",
             "theories/regex/Z3.Regex.AlgebraDispatch.fst",
@@ -1999,12 +2043,20 @@ def pulse(args):
     validate_sources(data)
     family = getattr(args, "acceptance_family", None)
     scoped = family is not None
-    if scoped and any(item["row"] not in ACCEPTANCE_ROWS[family] for item in data["cases"]):
+    replay_cases = [*data["cases"], *data.get("native_variants", [])]
+    if data.get("native_variants") and family != "floating-point-integer":
+        raise ValueError("Native rounding variants require their explicit acceptance family")
+    indices = [item.get("replay_index", item["row"]) for item in replay_cases]
+    if len(set(indices)) != len(indices) or any(
+        item["replay_index"] in CONTROLS for item in data.get("native_variants", [])
+    ):
+        raise ValueError("Native replay indices must be unique and separate from controls")
+    if scoped and any(item["row"] not in ACCEPTANCE_ROWS[family] for item in replay_cases):
         raise ValueError(f"{family} scoped replay contains a different theory")
     (output / "results.json").unlink(missing_ok=True)
     provenance, z3version = prepare(args)
     import checker_scope
-    successful = [item for item in data["cases"] if item["status"] in REPLAYABLE]
+    successful = [item for item in replay_cases if item["status"] in REPLAYABLE]
     generated = output / "generated"
     generated.mkdir(exist_ok=True)
     source = generated / "ArenaCases.fst"
@@ -2018,6 +2070,7 @@ def pulse(args):
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "floating-point-integer": "ArenaFloatingIntegerTests",
                        "algebraic-fp-primitives": "ArenaPrimitiveTests",
                        "arithmetic-transcendental": "ArenaTranscendentalTests",
                        "arithmetic-complex": "ArenaComplexTests",
@@ -2055,7 +2108,7 @@ def pulse(args):
                        "regex-replace-preimage": "ArenaRegexReplacePreimageTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
-    ordered = sorted(successful, key=lambda item: item["row"])
+    ordered = sorted(successful, key=lambda item: item.get("replay_index", item["row"]))
     groups = [ordered[start:start + 64] for start in range(0, len(ordered), 64)]
     for number, group in enumerate(groups):
         text += [f"fn run_group_{number} (index:I.t)", *header, "  match I.v index {"]
@@ -2079,12 +2132,12 @@ def pulse(args):
                     "max_points": 16,
                     "contract": "Z3.Semantics.FiniteContext.admissible",
                 }
-            text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
+            text += [f"    {item.get('replay_index', item['row'])} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
                      f"      {entry} p a b", "    }"]
         text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     text += ["fn run (index:I.t)", *header]
     for number, group in enumerate(groups):
-        text += [f"  {'if' if number == 0 else '} else if'} (I.v index <= {group[-1]['row']}) {{",
+        text += [f"  {'if' if number == 0 else '} else if'} (I.v index <= {group[-1].get('replay_index', group[-1]['row'])}) {{",
                  f"    run_group_{number} index"]
     text += ([f"  }} else {{ {controls_module}.run index }}"] if groups
              else [f"  {controls_module}.run index"])
@@ -2112,6 +2165,7 @@ def pulse(args):
         (HERE / "ArenaBoundedBinderTests.fst", "bounded-binder-verification.log", []),
         (HERE / "ArenaFloatingPointTests.fst", "floating-point-verification.log", []),
         (HERE / "ArenaPrimitiveTests.fst", "algebraic-fp-primitives-verification.log", []),
+        (HERE / "ArenaFloatingIntegerTests.fst", "floating-point-integer-verification.log", []),
         (HERE / "ArenaCharacterTests.fst", "character-verification.log", []),
         (HERE / "ArenaBinderTests.fst", "binder-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
@@ -2193,8 +2247,10 @@ def pulse(args):
             (HERE / (controls_module + ".fst"), family + "-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
-        if family == "algebraic-fp-primitives":
+        if family in {"algebraic-fp-primitives", "floating-point-integer"}:
             checks.insert(2, (HERE / "ArenaFloatingPointTests.fst", "floating-point-verification.log", []))
+        if family == "floating-point-integer":
+            checks.insert(3, (HERE / "ArenaPrimitiveTests.fst", "algebraic-fp-primitives-verification.log", []))
         if family == "array":
             checks.insert(1, (HERE / "ArenaArrayPrimitiveTests.fst",
                               "array-primitive-verification.log", []))
@@ -2281,6 +2337,7 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "floating-point-integer": FP_INTEGER_CONTROLS,
                            "algebraic-fp-primitives": ALGEBRAIC_FP_PRIMITIVE_CONTROLS,
                            "arithmetic-transcendental": ARITHMETIC_TRANSCENDENTAL_CONTROLS,
                            "arithmetic-complex": ARITHMETIC_COMPLEX_CONTROLS,
@@ -2323,11 +2380,12 @@ def pulse(args):
         if result != expected:
             raise RuntimeError(f"Replay control {name}: expected {expected}, got {result}")
     for item in successful:
-        pending = run(item["row"])
+        replay_index = item.get("replay_index", item["row"])
+        pending = run(replay_index)
         samples = []
         for _ in range(args.repeat):
             start = time.perf_counter_ns()
-            repeated = run(item["row"])
+            repeated = run(replay_index)
             samples.append((time.perf_counter_ns() - start) / 1e6)
             if repeated != pending:
                 raise RuntimeError(f"Nondeterministic checker outcome for {item['id']}")
@@ -2372,6 +2430,23 @@ def update_scoped(args):
             raise ValueError("Scoped replay lacks its native proof artifacts")
         for suffix in item["artifacts_sha256"]:
             validate_artifact(args.output, item, suffix)
+    variants = data.get("native_variants", [])
+    if variants or args.acceptance_family == "floating-point-integer":
+        if args.acceptance_family != "floating-point-integer":
+            raise ValueError("Native rounding variants require their explicit acceptance family")
+        expected = fp_integer_variants(load_fixtures()[0])
+        keys = ("id", "row", "replay_index", "rounding_mode", "source", "expected", "prelude")
+        if len(variants) != len(expected) or any(
+            any(item.get(k) != original[k] for k in keys) or
+            item.get("status") != "PASS" or item.get("pulse") != "ACCEPT" or item.get("pending") != 0
+            for item, original in zip(variants, expected)
+        ):
+            raise ValueError("All eight distinct native mode variants must ACCEPT with zero pending")
+        for item in variants:
+            if not {".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"} <= item.get("artifacts_sha256", {}).keys():
+                raise ValueError("Native mode variant lacks its proof artifacts")
+            for suffix in item["artifacts_sha256"]:
+                validate_artifact(args.output, item, suffix)
     text = REPORT.read_text(encoding="utf-8")
     rows = matrix_rows(text)
     baseline = json.loads((HERE / "results.json").read_text(encoding="utf-8"))

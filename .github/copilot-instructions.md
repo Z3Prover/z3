@@ -163,6 +163,15 @@ infinity and signed-zero distinctions. If an old primitive model is too weak,
 use a separate faithful profile; never add the accepted rewrite as a premise
 or canonicalize operand order in the interpretation to manufacture a proof.
 
+The `floating-point-integer` replay family checks the bounded3/4-format integer
+conversion profile across all five rounding modes. Keep its eight additional
+native mode DAGs in `native_variants`, with distinct replay indices separate
+from controls; they are not eight new matrix rows. Report native-DAG gains and
+matrix-row gains separately and require a compiled PARTIAL baseline for each.
+Retain the complete FloatingPointTests/PrimitiveTests/FloatingIntegerTests
+fixture chain, directed overflow saturation, signed infinity and arbitrary
+unsupported/unspecified conversions.
+
 Measure staging separately from proofs. A diagnostic body-only retry may reuse
 a previously discovered complete closure only when every non-target source and
 its native mirror still match that receipt byte-for-byte; refresh only selected

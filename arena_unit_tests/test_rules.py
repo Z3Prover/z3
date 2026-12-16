@@ -574,6 +574,46 @@ class AlgebraicFpPrimitiveScopedAcceptance(ScopedAcceptance):
     family = "algebraic-fp-primitives"
     row_numbers = {119, 162, 197, 198, 199, 239, 1018, 1023, 1026, 1028}
 
+class FloatingIntegerScopedAcceptance(ScopedAcceptance):
+    family = "floating-point-integer"
+    row_numbers = {1029, 1030}
+
+    def setUp(self):
+        super().setUp()
+        self.data["native_variants"] = []
+        for variant in run.fp_integer_variants(FIXTURES):
+            item = dict(variant, status="PASS", pulse="ACCEPT", pending=0,
+                        artifacts_sha256={})
+            for suffix in (".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"):
+                path = self.output / "native" / (item["id"] + suffix)
+                path.write_bytes(b"isolated native mode artifact")
+                item["artifacts_sha256"][suffix] = run.sha256(path)
+            self.data["native_variants"].append(item)
+
+    def test_scoped_replay_retains_native_variants_without_adding_matrix_rows(self):
+        self.update()
+        result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(result["cases"]), len(self.baseline["cases"]))
+        self.assertEqual(result["scoped_replays"][-1]["replay"]["native_variants"],
+                         self.data["native_variants"])
+
+    def test_pending_native_variant_is_not_a_gain(self):
+        self.data["native_variants"][0]["pending"] = 1
+        self.data["native_variants"][0]["pulse"] = "PARTIAL"
+        with self.assertRaisesRegex(ValueError, "distinct native mode variants"):
+            self.update()
+
+    def test_duplicate_native_variant_index_is_rejected(self):
+        self.data["native_variants"][1]["replay_index"] = self.data["native_variants"][0]["replay_index"]
+        with self.assertRaisesRegex(ValueError, "distinct native mode variants"):
+            self.update()
+
+    def test_modified_native_variant_artifact_is_rejected(self):
+        item = self.data["native_variants"][0]
+        (self.output / "native" / (item["id"] + ".fst.inc")).write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Changed proof artifact"):
+            self.update()
+
 class CharacterScopedAcceptance(ScopedAcceptance):
     family = "character"
     row_numbers = {986, 990, 991, 992, 993, 995, 996, 997, 998, 999}

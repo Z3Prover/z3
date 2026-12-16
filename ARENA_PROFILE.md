@@ -1,3 +1,55 @@
+Separate316-frame visual render: 61.407s.
+
+## Ten integer-to-FP native DAG conversions: 2026-12-16
+
+**Ten DAG gains, two matrix rows, eight native mode variants.** The frozen
+compiled baseline takes102.562s;
+the successful production/replay wrapper takes160.023s.
+These are separate command walls, not an end-to-end task measurement.
+
+| Successful pipeline partition | Wall seconds |
+|---|---:|
+| Production verification command; four workers | 52.921 |
+| Six-fixture phase; four-worker ceiling | 36.970 |
+| Cherry extraction | 12.016 |
+| GCC15 -O0 compilation | 15.673 |
+| Staging/dependency/authentication/runtime residual | 42.443 |
+
+```text
+One # is approximately5 seconds; non-overlapping pipeline phase walls
+Production verification command; four worker ########### 52.921s
+Six-fixture phase; four-worker ceiling       ####### 36.970s
+Cherry extraction                            ## 12.016s
+GCC15 -O0 compilation                        ### 15.673s
+Staging/dependency/authentication/runtime re ######## 42.443s
+```
+
+The512-source successful stamp records55.870s
+inside preparation; its command sidecar above is authoritative for the
+partition. Do not add that nested stamp duration or individual concurrent
+fixture-command durations again. Post-run source/mirror/checked/tool/producer
+authentication takes16.146s and is separate from the pipeline.
+The retained169 producer inputs and frozen native binary are unchanged.
+
+A focused complete24-source diagnostic verifies in3.050s,7.379s including
+staging/dependency setup. Initial diagnostic8.463s failed at a missing Boolean
+composition fact. Three tiny getters fix that obligation: final normal
+composition21ms, rewrite bridge51ms, primitive classification27ms, unchanged
+rlimit10/factor16. These diagnostics are not production proof substitutes or
+a speedup ratio. The full512-source gate and six fixture roots pass afterward.
+
+Two fixture syntax diagnostics,3.722s and3.463s, fail before expensive work;
+the corrected four-root dependency pass takes3.590s. The initial focused
+Python run catches only a case-sensitive expected-error assertion; after
+correction all13 tests pass in runner-reported10.207s. No checker guard,
+cache stamp or artifact check is weakened. Keep107 new compiled controls
+plus237 retained outcomes; all344 pass.
+
+Production verification52.921s and preparation residual42.443s dominate;
+the final theorem bridge is not a long SMT query. Use small lemmas, a native
+Linux mirror/cache, four proof workers, GCC15 -O0 for validation and batched
+native mode DAGs. No native build or unrelated test suite is needed.
+
 Separate315-frame visual render: 63.883s.
 
 ## Eleven finite-field equality producer signatures: 2026-12-16

@@ -682,6 +682,8 @@
     "theories/fp/Z3.FloatingPoint.ConversionDispatch.fst",
     "theories/fp/Z3.FloatingPoint.PrimitiveDispatch.fsti",
     "theories/fp/Z3.FloatingPoint.PrimitiveDispatch.fst",
+    "theories/fp/Z3.FloatingPoint.IntegerDispatch.fsti",
+    "theories/fp/Z3.FloatingPoint.IntegerDispatch.fst",
     "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
     "theories/quantifier/Z3.Quantifier.RewriteDispatch.fsti",
     "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",

@@ -77,6 +77,7 @@ module FloatingPoint = Z3.FloatingPoint.RewriteDispatch
 module FloatingPointArithmetic = Z3.FloatingPoint.ArithmeticDispatch
 module FloatingPointConversion = Z3.FloatingPoint.ConversionDispatch
 module FloatingPointPrimitive = Z3.FloatingPoint.PrimitiveDispatch
+module FloatingPointInteger = Z3.FloatingPoint.IntegerDispatch
 module EqualitySequence = Z3.Seq.EqualityDispatch
 module ReplacementSequence = Z3.Seq.ReplacementDispatch
 module ExtendedSearchSequence = Z3.Seq.SearchExtendedDispatch
@@ -137,6 +138,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      BoundedPB.check a b || PseudoBoolean.check a b || FloatingPoint.check a b ||
      FloatingPointArithmetic.check a b || FloatingPointConversion.check a b ||
      FloatingPointPrimitive.check a b ||
+     FloatingPointInteger.check a b ||
      NativeCharacter.check a b || CharacterInterval.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in

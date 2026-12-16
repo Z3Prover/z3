@@ -1,3 +1,41 @@
+## Current arena1 handoff: ten integer-to-FP native-DAG accepts
+
+Ten distinct actual compiled PARTIAL DAGs become ACCEPT0 across all five
+rounding modes: canonical matrix rows1029/1030 plus eight native mode variants.
+Do not describe this as ten matrix-row gains. The variants are separately
+attested in the scoped receipt; matrix totals are1126 ACCEPT /18 PARTIAL /one
+unsupported. Preserve1143 nonselected case dictionaries,315 exact prior frames
+and33 scopes; append frame316/scope34.
+
+All512 complete production proof sources, six fixture modules,344 controls
+(237 retained plus107 new) and13 focused Python tests pass. Sixty native
+artifacts,169 producer identities and the native binary are unchanged.
+The3/4-format profile uses finite rank encodings and directed signed overflow,
+not assumed rewrite equations. Keep other formats and unspecified choices
+unconstrained. Small Boolean getters reduce final composition to21ms and the
+rewrite bridge to51ms at unchanged limits. Final evidence is
+build/arena-accept-final-candidates/integer-predicate-current-1.
+
+Publish only origin/arena1, immediately dispatch Bench without checking its
+publication, then actually pull --no-commit --no-ff origin arena. Validate
+intersecting incoming changes locally; only afterward flip to native rewrites
+outside arithmetic/BV/sequence-regex. Keep the two-minute idle schedule active.
+
+## Published finite-field Basic milestone: 2026-12-16
+
+Committed and pushed2f9279267 to origin/arena1. Immediately dispatched Bench
+run49851171352 with arena_ref=arena1 and refresh_nfv=false; no publisher,
+CoZ3 or Pages verification was performed. The required actual pull of origin
+arena returned Already up to date. Final canonical-byte audit passed722
+attested/732 staged inputs; eleven exact gains,62 retained signatures and both
+native suites pass. Final binary is
+f01c5c0be8b2a319fc166e187b74838b246bb99f88cbc856a8f47a1a77d26c65.
+The superseded CRLF-header draft remains separate under
+build/arena-producer-field-basic/pre-header-byte-audit. The final header
+preflight covers all five native inputs. Next track is actual native-DAG
+PARTIAL-to-ACCEPT0 conversions; keep the two-minute idle schedule active.
+Do not publish this handoff alone.
+
 ## Current arena1 handoff: eleven finite-field equality signatures
 
 Eleven frozen same-route certified declines now produce exact PASS across
