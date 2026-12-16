@@ -24,6 +24,7 @@
 | Iteration witnesses | 2119 | 2390 | 405 | 4495 |
 | Equality relation witnesses | 2127 | 2390 | 396 | 4495 |
 | Joint constant predicate witnesses | 2112 | 2390 | 399 | 4495 |
+| Pointwise lambda definitions | 2131 | 2390 | 392 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -674,3 +675,7 @@ the related `SYO264^5.p` in **0.018 s**. Disabling
 `tptp.lambda_witnesses` restores the target timeout. The regression
 tests cover a definition depending on an outer predicate and check
 that a recursive pointwise definition is not eliminated.
+
+**Full-corpus comparison.** The new 16-worker sweep solved **2,131** of 4,495 problems at 5 s, compared with **2,112** in the preceding published sweep under the same settings. Fast Vampire misses changed **399 -> 392**. The raw comparison had 21 gains and 2 losses. A six-worker paired recheck reproduced 3 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEV174^5.p`, `SYO263^5.p`, `SYO264^5.p`.
