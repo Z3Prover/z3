@@ -703,6 +703,23 @@ class ArrayCarrierScopedAcceptance(FloatingIntegerScopedAcceptance):
                 self.data["native_variants"][0][field] = original
 
 
+class TangentGuardedScopedAcceptance(FloatingIntegerScopedAcceptance):
+    family = "arithmetic-transcendental"
+    row_numbers = {253}
+    variant_factory = staticmethod(run.tangent_guarded_variants)
+
+    def test_native_offset_and_transport_recipe_is_authenticated(self):
+        for field, value in (("pi_offset", 0), ("engine", "arena"),
+                             ("options", "expand_tan:true"), ("prelude", ""),
+                             ("source", "r"), ("expected", "0.0"), ("exact", True)):
+            with self.subTest(field=field):
+                original = self.data["native_variants"][0][field]
+                self.data["native_variants"][0][field] = value
+                with self.assertRaisesRegex(ValueError, "distinct native mode variants"):
+                    self.update()
+                self.data["native_variants"][0][field] = original
+
+
 class FloatingZeroFmaScopedAcceptance(FloatingIntegerScopedAcceptance):
     family = "algebraic-fp-primitives"
     row_numbers = {1025}

@@ -1111,6 +1111,20 @@ proofs. Neither a top-level theorem nor a pending-count reduction closes a DAG.
 For a combined milestone, validate all ten gains before recording component
 scopes, preserve each honest scope threshold, and publish once.
 
+Integral-pi tangent removal is checked for an authenticated `atan(x)` base:
+its open principal range proves cosine positive without constraining arbitrary
+pole choices. Prove the actual native leaf `tan(angle) -> tan(angle-offset)`;
+do not replace its unreduced subtraction by the final result in the contract.
+Keep canonical unguarded row253 PARTIAL. Guarded native-only conversions belong
+in a separately labeled acceptance receipt in certification history, preserving
+all matrix case dictionaries/scopes and reporting zero matrix-row gains.
+Keep exact declaration/sort/integer-coefficient, scope, root and128-node guards.
+Split model-free angle shape from coefficient, angle-value and period proofs;
+export the offset-value equality needed by the subtraction bridge. Fuel-zero,
+restricted-fact bridges reduced a65.299s timeout to52-107ms lemmas at unchanged
+limits. Replay the complete implementation closure and native DAGs; keep the45
+new tangent controls family-local, leaving3347 global controls unchanged.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

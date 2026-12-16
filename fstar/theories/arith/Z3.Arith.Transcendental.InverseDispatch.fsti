@@ -165,9 +165,40 @@ let angle_contract (e:expr) : option expr =
      | _ -> None)
   | _ -> None
 
+let pi_coefficient (e:expr) : option int =
+  if e = X.pi_term then Some 1
+  else match e with
+  | App f [n; p] ->
+    if f = X.arithmetic_decl X.Multiply && p = X.pi_term && get_sort n = A.real_s then
+      (match A.numeral n with Some (k, 1) -> Some k | _ -> None)
+    else None
+  | _ -> None
+let atan_argument (e:expr) : option expr =
+  match e with
+  | App f [x] -> if f = declaration Atan && get_sort x = A.real_s then Some x else None
+  | _ -> None
+let guarded_angle (e:expr) : option (expr & expr & int) =
+  match e with
+  | App f [x; y] ->
+    if f <> X.arithmetic_decl X.Add then None
+    else (match atan_argument x, pi_coefficient y with
+      | Some a, Some k -> Some (a, y, k)
+      | _, _ -> (match atan_argument y, pi_coefficient x with
+        | Some a, Some k -> Some (a, x, k)
+        | _, _ -> None))
+  | _ -> None
+let guarded_period (e:expr) : option expr =
+  match e with
+  | App f [angle] ->
+    if f <> X.declaration X.Tan then None
+    else (match guarded_angle angle with
+      | Some (_, offset, _) -> Some (X.unary X.Tan (X.binary X.Subtract angle offset))
+      | _ -> None)
+  | _ -> None
+
 let forward (a b:expr) : bool =
   contract a = Some b || composition a = Some b || root_quotient a = Some b ||
-  angle_contract a = Some b
+  angle_contract a = Some b || guarded_period a = Some b
 let check (a b:expr) : bool =
   Some? (arguments_budget 128 [a; b]) &&
   D.scoped [] a && D.scoped [] b && get_sort a = A.real_s && get_sort b = A.real_s &&
@@ -197,5 +228,7 @@ val lemma_root_quotient (m:interpretation) (a b:expr)
   : Lemma (requires root_quotient a == Some b) (ensures value m a == value m b)
 val lemma_angle_contract (m:interpretation) (a b:expr)
   : Lemma (requires angle_contract a == Some b) (ensures value m a == value m b)
+val lemma_guarded_period (m:interpretation) (a b:expr)
+  : Lemma (requires guarded_period a == Some b) (ensures value m a == value m b)
 val lemma_check (m:interpretation) (a b:expr)
   : Lemma (requires check a b) (ensures value m a == value m b)

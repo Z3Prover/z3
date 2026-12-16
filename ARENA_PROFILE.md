@@ -1,3 +1,51 @@
+Separate333-frame visual render:65.554s.
+
+## Ten guarded tangent native-only acceptance gains: 2026-12-16
+
+Ten distinct compiled PARTIAL1-to-ACCEPT0 native DAGs; zero matrix-row gains.
+Canonical row253 remains PARTIAL1, and all1145 matrix dictionaries are exact.
+The unchanged-checker baseline takes121.821s;
+immediately archive its625 exact source files before semantic changes.
+The first focused proof wrapper takes83.947s,
+including65.299s in a mixed shape/semantics query that times out. Separate
+model-free AST facts from value semantics, constrain facts and use fuel zero.
+The next20.559s diagnostic
+exposes a missing exported offset-value equality, not a difficult theorem.
+Expose that existing fact; the final complete30-source closure passes in
+13.489s. Six new lemmas take52/66/78/70/58/107ms. Limits remain
+rlimit10/factor16: no increase, admitted proof or model restriction.
+
+Final current replay:161.692s, including fresh required
+524-source production verification. Four fixture roots and277 controls pass.
+
+| Non-overlapping pipeline phase | Wall seconds |
+|---|---:|
+| Production verification | 53.323 |
+| Four-fixture verification | 30.167 |
+| Cherry extraction | 12.139 |
+| GCC15 -O0 compilation | 15.758 |
+| Preparation/authentication/runtime residual | 50.305 |
+
+```text
+One # is approximately2 seconds; current replay command wall partition
+Production verification                      ########################### 53.323s
+Four-fixture verification                    ############### 30.167s
+Cherry extraction                            ###### 12.139s
+GCC15 -O0 compilation                        ######## 15.758s
+Preparation/authentication/runtime residual  ######################### 50.305s
+```
+
+Thirty retained native transcendental DAGs and exact artifacts replay ACCEPT0
+in86.818s using the authenticated
+production cache. Fourteen focused recipe/provenance harness checks pass in
+13.163s. Source/mirror/checked,522 retained proof identities,171 producers and
+3347 unchanged global controls authenticate in9.637s.
+The45 additions stay family-local; preserve all232 prior scoped controls.
+No native build, full matrix, unrelated tests or publisher verification.
+These command walls include sequential and overlapping work; end-to-end task
+wall was not instrumented. Do not sum them as elapsed task time or call warm
+production reuse fresh verification.
+
 Separate332-frame visual render:68.539s.
 
 ## Ten binary Boolean distinct native signatures: 2026-12-16

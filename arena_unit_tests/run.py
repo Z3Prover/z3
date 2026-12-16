@@ -1429,6 +1429,13 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     47300: ("transcendental_extension_wrong_advertised_root", 4294967295),
     47301: ("transcendental_extension_disconnected_transitivity", 4294967295),
     47302: ("transcendental_extension_shared_pending_occurrences", 2),
+    **{50700 + i: (f"tangent_guarded_period_accept_{i}", 0) for i in range(20)},
+    **{50720 + i: (f"tangent_guarded_period_refuse_{i}", 1) for i in range(20)},
+    50740: ("tangent_guarded_period_wrong_root", 4294967295),
+    50741: ("tangent_guarded_period_disconnected_transitivity", 4294967295),
+    50742: ("tangent_unguarded_shared_pending_occurrences", 2),
+    50743: ("tangent_guarded_period_unbound_scope", 1),
+    50744: ("tangent_guarded_period_budget_refusal", 1),
 }
 BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
@@ -1801,6 +1808,17 @@ def array_constant_variants(cases):
     return variants
 
 
+def tangent_guarded_variants(cases):
+    return [
+        dict(cases[253], id=f"r0253_atan_{index}", row=253,
+             replay_index=50600 + index, pi_offset=offset, engine="legacy",
+             source=f"(tan (+ (atan r) (* "
+                    f"{f'(- {-offset}.0)' if offset < 0 else f'{offset}.0'} pi)))",
+             expected="r")
+        for index, offset in enumerate((-9, -7, -5, -3, -1, 1, 3, 5, 7, 9))
+    ]
+
+
 def extract(args):
     cases, unsupported = load_fixtures()
     rows = matrix_rows(REPORT.read_text(encoding="utf-8"))
@@ -1857,6 +1875,10 @@ def extract(args):
         item["row"] == 580 for item in manifest
     ):
         variants = array_constant_variants(cases)
+    elif getattr(args, "acceptance_family", None) == "arithmetic-transcendental" and any(
+        item["row"] == 253 for item in manifest
+    ):
+        variants = tangent_guarded_variants(cases)
     if variants:
         for item in variants:
             item.update(engine=item.get("engine") or "arena", proof_origin="rewriter proof")
@@ -2166,7 +2188,8 @@ def pulse(args):
     scoped = family is not None
     replay_cases = [*data["cases"], *data.get("native_variants", [])]
     if data.get("native_variants") and family not in {
-        "floating-point-integer", "algebraic-fp-primitives", "array-function"
+        "floating-point-integer", "algebraic-fp-primitives", "array-function",
+        "arithmetic-transcendental"
     }:
         raise ValueError("Native variants require their explicit acceptance family")
     indices = [item.get("replay_index", item["row"]) for item in replay_cases]
@@ -2563,13 +2586,17 @@ def update_scoped(args):
                       for variant in fp_zero_fma_variants(load_fixtures()[0], row)]
                 if args.acceptance_family == "algebraic-fp-primitives" and {1024, 1025} & selected.keys()
                 else array_constant_variants(load_fixtures()[0])
-                if args.acceptance_family == "array-function" and 580 in selected else None)
+                if args.acceptance_family == "array-function" and 580 in selected
+                else tangent_guarded_variants(load_fixtures()[0])
+                if args.acceptance_family == "arithmetic-transcendental" and 253 in selected else None)
     if variants or expected is not None:
         if expected is None:
             raise ValueError("Native variants require their explicit acceptance family")
         keys = ("id", "row", "replay_index", "source", "expected", "prelude")
         keys += (("value_position", "engine", "options", "exact")
-                 if args.acceptance_family == "array-function" else ("rounding_mode",))
+                 if args.acceptance_family == "array-function"
+                 else ("pi_offset", "engine", "options", "exact")
+                 if args.acceptance_family == "arithmetic-transcendental" else ("rounding_mode",))
         if args.acceptance_family == "algebraic-fp-primitives":
             keys += ("zero_sign",)
         if len(variants) != len(expected) or any(

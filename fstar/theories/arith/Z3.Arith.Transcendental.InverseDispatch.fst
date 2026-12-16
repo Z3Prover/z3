@@ -373,13 +373,81 @@ let lemma_angle_contract (m:interpretation) (a b:expr) =
   | _ -> ()
 #pop-options
 
+#push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims FStar.Real FStar.Pervasives FStar.Pervasives.Native Z3.Ast.Syntax Z3.Arith.Linear.Syntax Z3.Arith.Transcendental.InverseDispatch Z3.Arith.Transcendental.RewriteDispatch'"
+let lemma_atan_argument (e x:expr)
+  : Lemma (requires atan_argument e == Some x)
+          (ensures get_sort x == A.real_s /\ e == unary Atan x) =
+  match e with App _ [_] -> () | _ -> ()
+
+let lemma_guarded_angle_shape (angle x offset:expr) (k:int)
+  : Lemma (requires guarded_angle angle == Some (x, offset, k))
+          (ensures get_sort x == A.real_s /\ pi_coefficient offset == Some k /\
+                   (angle == X.binary X.Add (unary Atan x) offset \/
+                    angle == X.binary X.Add offset (unary Atan x))) =
+  match angle with
+  | App _ [left; right] ->
+    (match atan_argument left, pi_coefficient right with
+     | Some _, Some _ -> lemma_atan_argument left x
+     | _, _ -> lemma_atan_argument right x)
+  | _ -> ()
+
+let lemma_pi_coefficient (m:interpretation) (e:expr) (k:int)
+  : Lemma (requires pi_coefficient e == Some k)
+          (ensures get_sort e == A.real_s /\
+                   value m e == of_int k *. m.base.X.basis.T.pi) =
+  lemma_pi m;
+  if e = X.pi_term then ()
+  else match e with
+  | App _ [n; p] ->
+    lemma_numeral_value m n k 1;
+    lemma_binary m X.Multiply n p
+  | _ -> ()
+
+let lemma_guarded_angle (m:interpretation) (angle x offset:expr) (k:int)
+  : Lemma (requires guarded_angle angle == Some (x, offset, k))
+          (ensures get_sort x == A.real_s /\ get_sort angle == A.real_s /\
+                   get_sort offset == A.real_s /\
+                   value m offset == of_int k *. m.base.X.basis.T.pi /\
+                   value m angle == T.atan m.base.X.basis m.base.X.principal (value m x) +.
+                                    of_int k *. m.base.X.basis.T.pi) =
+  lemma_guarded_angle_shape angle x offset k;
+  lemma_pi_coefficient m offset k;
+  lemma_unary m Atan x;
+  if angle = X.binary X.Add (unary Atan x) offset
+  then lemma_binary m X.Add (unary Atan x) offset
+  else lemma_binary m X.Add offset (unary Atan x)
+#pop-options
+
+let lemma_atan_period (b:T.analytic_basis) (p:T.principal_basis b)
+  (q:C.quotient) (x:real) (k:int)
+  : Lemma (T.tan b q (T.atan b p x +. of_int k *. b.T.pi) == T.tan b q (T.atan b p x)) =
+  let a = T.atan b p x in
+  T.lemma_trig_phase b a;
+  b.T.law_upper_semicircle (a +. b.T.pi /. 2.0R);
+  assert (T.cos b a >. 0.0R);
+  T.lemma_tan_integer_pi_period b q a k
+
 #push-options "--fuel 0 --ifuel 0"
+let lemma_guarded_period (m:interpretation) (a b:expr) =
+  match a with
+  | App _ [angle] ->
+    (match guarded_angle angle with
+     | Some (x, offset, k) ->
+       lemma_guarded_angle m angle x offset k;
+       lemma_binary m X.Subtract angle offset;
+       lemma_old_unary m X.Tan angle;
+       lemma_old_unary m X.Tan (X.binary X.Subtract angle offset);
+       lemma_atan_period m.base.X.basis m.base.X.principal m.base.X.quotient (value m x) k
+     | _ -> ())
+  | _ -> ()
+
 let lemma_forward (m:interpretation) (a b:expr)
   : Lemma (requires forward a b) (ensures value m a == value m b) =
   if contract a = Some b then lemma_contract m a b
   else if composition a = Some b then lemma_composition m a b
   else if root_quotient a = Some b then lemma_root_quotient m a b
-  else lemma_angle_contract m a b
+  else if angle_contract a = Some b then lemma_angle_contract m a b
+  else lemma_guarded_period m a b
 let lemma_check (m:interpretation) (a b:expr) =
   if forward a b then lemma_forward m a b else lemma_forward m b a
 #pop-options

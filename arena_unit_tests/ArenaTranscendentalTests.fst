@@ -409,12 +409,70 @@ let native_inverse_negative_cases : list (expr & expr) = [
   (U.unary U.Asin (App { (X.declaration X.Exp) with range = A.int_s } [zero]), zero)
 ]
 
+let guarded_offsets : list int = [-9; -7; -5; -3; -1; 1; 3; 5; 7; 9]
+let guarded_pair (base offset:expr) : (expr & expr) =
+  let angle = X.binary X.Add base offset in
+  X.unary X.Tan angle, X.unary X.Tan (X.binary X.Subtract angle offset)
+let atan_x = U.unary U.Atan x
+let guarded_a, guarded_b = guarded_pair atan_x X.pi_term
+let guarded_negative_cases : list (expr & expr) = [
+  guarded_pair x X.pi_term;
+  guarded_pair (U.unary U.Atanh x) X.pi_term;
+  guarded_pair (U.unary U.Asin x) X.pi_term;
+  guarded_pair (U.unary U.Acos zero) X.pi_term;
+  guarded_pair atan_x X.half_pi;
+  guarded_pair atan_x (App { X.pi_decl with interp = None } []);
+  guarded_pair atan_x (App { X.pi_decl with int_params = [1] } []);
+  guarded_pair atan_x (U.pi_multiple 3 2);
+  guarded_pair (App { (U.declaration U.Atan) with decl_name = "fake-atan" } [x]) X.pi_term;
+  guarded_pair (App { (U.declaration U.Atan) with interp = None } [x]) X.pi_term;
+  guarded_pair (App { (U.declaration U.Atan) with int_params = [1] } [x]) X.pi_term;
+  guarded_pair (App { (U.declaration U.Atan) with domain = [A.int_s] } [x]) X.pi_term;
+  guarded_pair (App { (U.declaration U.Atan) with range = A.int_s } [x]) X.pi_term;
+  guarded_pair (App (U.declaration U.Atan) [x; y]) X.pi_term;
+  (App { (X.declaration X.Tan) with interp = None }
+     [X.binary X.Add atan_x X.pi_term], guarded_b);
+  (guarded_a, y);
+  (guarded_a, X.unary X.Tan (X.binary X.Subtract (X.binary X.Add atan_x X.pi_term) X.half_pi));
+  guarded_pair (U.unary U.Atan free) X.pi_term;
+  guarded_pair (U.unary U.Atan large) X.pi_term;
+  (guarded_a, x)
+]
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 45500 && I.v index < 45526) {
+  if (I.v index >= 50700 && I.v index < 50720) {
+    let slot = I.v index - 50700;
+    match L.nth guarded_offsets (slot / 2) {
+      Some k -> {
+        let offset = if (k = 1) { X.pi_term } else { U.pi_multiple k 1 };
+        let a,b = guarded_pair atan_x offset;
+        if (slot % 2 = 0) { ArenaReplay.check (Rewrite a b) a b }
+        else { ArenaReplay.check (Rewrite b a) b a }
+      }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 50720 && I.v index < 50740) {
+    match L.nth guarded_negative_cases (I.v index - 50720) {
+      Some pair -> { let a,b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index = 50740) {
+    ArenaReplay.check (Rewrite guarded_a guarded_b) guarded_a zero
+  } else if (I.v index = 50741) {
+    ArenaReplay.check (Trans (Rewrite guarded_a guarded_b) (Refl zero)) guarded_a zero
+  } else if (I.v index = 50742) {
+    let a,b = guarded_pair x X.pi_term;
+    let bad = Rewrite a b;
+    ArenaReplay.check (Trans bad (Sym bad)) a a
+  } else if (I.v index = 50743 || I.v index = 50744) {
+    let arg = if (I.v index = 50743) { free } else { large };
+    let a,b = guarded_pair (U.unary U.Atan arg) X.pi_term;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 45500 && I.v index < 45526) {
     match L.nth native_inverse_positive_cases (I.v index - 45500) {
       Some pair -> {
         let a,b = pair;

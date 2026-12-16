@@ -1,3 +1,51 @@
+## Current arena1 handoff: ten guarded tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 native DAGs become ACCEPT0 for atan(r)+odd*pi.
+Prove the native tan(angle)->tan(angle-offset) intermediate using atan's open
+principal range; preserve arbitrary pole choices. No model or native rewrite
+change. Canonical row253 stays PARTIAL1. This is ten native-only gains, zero
+matrix-row gains, recorded transparently in frame333.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+277 scoped controls and14 harness tests pass. Thirty previous transcendental
+DAGs retain exact artifacts and ACCEPT0. All522 other proof identities,171
+producers and3347 global controls persist;45 new controls stay scoped-only.
+New lemmas52-107ms replace a65.299s timeout without raising limits.
+Evidence:build/arena-accept-tangent-guarded.
+
+Preserve332 exact frames,37 matrix scopes and all1145 case dictionaries;
+matrix results are byte-identical at1130 ACCEPT/15 PARTIAL/zero unsupported.
+Append only the native-only acceptance receipt/frame333. Publish origin/arena1,
+immediately dispatch Bench without verification, then actually pull arena
+before switching to at least ten native rewrite gains outside arithmetic,
+BV and sequence/regex. Keep the two-minute idle schedule active.
+
+## Published Boolean distinct milestone: 2026-12-16
+
+Committed and pushede5f65e788 to origin/arena1. Immediately dispatched Bench
+run49907637942 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3 or Pages verification was performed. The required actual pull
+--no-commit --no-ff origin arena returned Already up to date.
+
+Ten authentic certified declines become exact native PASS across ten Boolean
+operand signatures on row61. All106 retained signatures and636 artifacts
+remain exact. Both affected native suites pass; a public ITE canonical-form
+test was corrected to semantic comparison, keeping its direct assertion exact.
+Four focused atom/node/depth/arity refusals pass. All524 proof source/mirror/
+checked identities,171 kernels, harness bytes and3347 global controls remain
+unchanged. No unnecessary F* verification or fresh replay was performed.
+
+The736-attested/745-staged audit preserves331 exact frames,37 scopes and1145
+case dictionaries;332 frames now. Counts stay1130 ACCEPT/15 PARTIAL/zero
+unsupported: no new checker gain or full-schema producer tick. Native binary
+SHA:d9ca3382f5b5270ca11c3cce85772c5397b2c4653392643950e2ef91df39470f.
+Measured builds43.006s/19.300s, suite pair20.627s including retained diagnostic,
+corrected suite0.580s, cache authentication22.501s and one visual render68.539s.
+
+Next track is at least ten real native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active. This publication handoff stays
+local until the next genuine milestone.
+
 ## Current arena1 handoff: ten binary Boolean distinct native gains
 
 Ten genuine same-route declines become exact native PASS across ten Boolean
