@@ -316,6 +316,8 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
              "![X:$i]: (F @ X) = (G @ X))", "Theorem", False),
             ("![X:$i,Y:$i]: ((X = Y) <=> "
              "![P:$i>$o]: ((P @ Y) | ~(P @ X)))", "Theorem", False),
+            ("![X:$i,Y:$i]: ((X != Y) <=> "
+             "?[P:$i>$o]: ((P @ X) & ~(P @ Y)))", "Theorem", False),
             ("~(![P:$o>$o]: ((P @ (P @ $true)) => (P @ $true)))",
              "Theorem", True),
         ]

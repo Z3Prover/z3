@@ -439,3 +439,15 @@ Disabling `tptp.lambda_witnesses` restored the timeout. The tests cover
 function arguments, reversed disjunct order, and a predicate-dependent
 argument that must not be rewritten. `SYO035^1.p` also went from timeout
 to `Theorem` in **0.025 s** in isolation.
+
+**Regression and fix.** The first sweep exposed `SYO324^5.p`: the
+universal-only rewrite removed two predicate quantifiers but left a
+third that asks whether any predicate can distinguish two terms.
+Without SMT-LIB dumping, the old binary proved it in 0.024-0.031 s
+while the universal-only binary timed out in three alternating runs.
+The simplifier now also rewrites `exists P. P(s) & ~P(t)` to `s != t`
+under the same independence check. A singleton predicate supplies the
+witness for distinct terms; identical terms cannot be distinguished.
+With both rewrites, Z3 proved `SYO324^5.p` in **0.021 s** and retained
+the `SYO005^1.p` gain. The regression tests cover the existential
+form as well as the universal form.

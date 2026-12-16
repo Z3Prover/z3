@@ -3109,20 +3109,26 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             result = m.mk_true();
             return true;
         }
-        if (!is_forall(q) || q->get_num_decls() != 1)
+        if (q->get_num_decls() != 1)
             return false;
+        bool universal = is_forall(q);
         expr *refl, *x, *y;
-        if (!m.is_or(body) || to_app(body)->get_num_args() != 2)
+        if (!(universal ? m.is_or(body) : m.is_and(body)) || to_app(body)->get_num_args() != 2)
             return false;
         app* disj = to_app(body);
         for (unsigned i = 0; i < 2; ++i) {
             if (!m.is_not(disj->get_arg(i), refl))
                 continue;
             expr* positive = disj->get_arg(1 - i);
-            // If x != y, the predicate z |-> (z = x) falsifies P(x) => P(y).
-            if ((x = predicate_arg(refl)) && (y = predicate_arg(positive)))
-                return equality_without_predicate(x, y, result);
-            if (!is_forall(refl) ||
+            // The singleton predicate separates x and y exactly when they differ.
+            if ((x = predicate_arg(refl)) && (y = predicate_arg(positive))) {
+                if (!equality_without_predicate(x, y, result))
+                    return false;
+                if (!universal)
+                    result = m.mk_not(result);
+                return true;
+            }
+            if (!universal || !is_forall(refl) ||
                 to_quantifier(refl)->get_num_decls() != 1 ||
                 !relation_args(positive, 0, x, y))
                 continue;
