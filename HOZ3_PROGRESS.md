@@ -43,6 +43,7 @@
 | NUM419 iteration witness | 0 | 1 | 1 |
 | SEV084 equality relation witness | 0 | 1 | 1 |
 | SYO259 joint constant predicates | 0 | 1 | 1 |
+| SYO263 pointwise lambda definition | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -644,3 +645,32 @@ binary found the countermodel in **0.029 s** and retained both new proofs.
 **Full-corpus comparison.** The corrected 16-worker sweep solved **2,112** of 4,495 problems at 5 s, compared with **2,127** in the preceding published sweep under the same settings. Fast Vampire misses changed **396 -> 399**. The raw comparison had 3 gains and 18 losses. A six-worker paired recheck reproduced 2 gains and no losses. There were no contradictory verdicts or new `BUG` results, and `SYO340^5.p` remained `CounterSatisfiable`. Vampire measurements were reused.
 
 Reproduced gains: `SEV088^5.p`, `SYO259^5.p`.
+
+### SYO263^5: recognize pointwise lambda definitions
+
+Vampire proved `Problems/SYO/SYO263^5.p` in **0.020 s** in an isolated
+proof run. The preceding Z3 timed out at five seconds.
+
+**Informal proof.** Choose `N(x) = not P(x)` and let `M` be always true.
+The conjunct defining `N` then holds by construction; `P(b) or N(b)`
+is excluded middle, and `M` makes both remaining disjunctions true.
+
+**What Vampire did.** After negating and splitting the goal, it used
+imitation to choose the constant true predicate (`f160`-`f173`) and
+primitive instantiation to introduce the complement lambda (`f200`).
+Beta/eta normalization and superposition forced incompatible truth
+values for the same predicate application (`f269`, `f303`, `f308`),
+and the final propositional refutation combined the branches (`f313`).
+
+**Change.** An existential conjunct of the form `forall x. F(x) = t`
+can define `F` by lambda abstraction when `F` is existentially bound,
+the arguments are exactly the pointwise binders, and the definition
+does not depend on `F`. The Boolean disequality form defines `F` by the
+complement instead. The existing capture-avoiding substitution and
+normalization then expose the remaining constant witness.
+
+**Focused comparison.** Z3 now proves `SYO263^5.p` in **0.017 s** and
+the related `SYO264^5.p` in **0.018 s**. Disabling
+`tptp.lambda_witnesses` restores the target timeout. The regression
+tests cover a definition depending on an outer predicate and check
+that a recursive pointwise definition is not eliminated.

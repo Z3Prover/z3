@@ -3024,17 +3024,10 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         auto is_bound = [&](expr* e) {
             return is_var(e) && to_var(e)->get_idx() < q->get_num_decls() && a.is_array(e);
         };
-        auto try_definition = [&](expr* eq) {
-            expr *lhs, *rhs;
-            if (!m.is_eq(eq, lhs, rhs))
-                return false;
-            if (is_bound(rhs))
-                std::swap(lhs, rhs);
-            if (!is_bound(lhs) || !is_lambda(rhs))
-                return false;
+        auto substitute_definition = [&](expr* lhs, expr* rhs) {
             expr_free_vars vars;
             vars(rhs);
-            if (vars.contains(to_var(lhs)->get_idx()))
+            if (lhs->get_sort() != rhs->get_sort() || vars.contains(to_var(lhs)->get_idx()))
                 return false;
             expr_safe_replace subst(m);
             subst.insert(lhs, rhs);
@@ -3045,9 +3038,54 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             result = m.update_quantifier(q, 0, nullptr, 0, nullptr, instance);
             return true;
         };
+        auto try_definition = [&](expr* eq) {
+            expr *lhs, *rhs;
+            if (!m.is_eq(eq, lhs, rhs))
+                return false;
+            if (is_bound(rhs))
+                std::swap(lhs, rhs);
+            return is_bound(lhs) && is_lambda(rhs) && substitute_definition(lhs, rhs);
+        };
+        auto try_pointwise = [&](expr* e) {
+            if (!is_forall(e))
+                return false;
+            auto* all = to_quantifier(e);
+            unsigned arity = all->get_num_decls();
+            if (arity > 4)
+                return false;
+            expr* eq = all->get_expr();
+            expr *lhs, *rhs, *inner;
+            bool negated = m.is_not(eq, inner);
+            if (!m.is_eq(negated ? inner : eq, lhs, rhs) || (negated && !m.is_bool(lhs)))
+                return false;
+            auto match = [&](expr* application, expr* value) {
+                for (unsigned i = 0; i < arity; ++i) {
+                    if (!a.is_select(application) || to_app(application)->get_num_args() != 2)
+                        return false;
+                    expr* argument = to_app(application)->get_arg(1);
+                    if (!is_var(argument) || to_var(argument)->get_idx() != i)
+                        return false;
+                    application = to_app(application)->get_arg(0);
+                }
+                if (!is_var(application) || to_var(application)->get_idx() < arity)
+                    return false;
+                unsigned index = to_var(application)->get_idx() - arity;
+                if (index >= q->get_num_decls())
+                    return false;
+                expr_ref function(m.mk_var(index, application->get_sort()), m);
+                expr_ref definition(negated ? m.mk_not(value) : value, m);
+                for (unsigned i = arity; i-- > 0;) {
+                    sort* domain = all->get_decl_sort(i);
+                    symbol name = all->get_decl_name(i);
+                    definition = m.mk_lambda(1, &domain, &name, definition);
+                }
+                return substitute_definition(function, definition);
+            };
+            return match(lhs, rhs) || match(rhs, lhs);
+        };
         for (expr* literal : *to_app(body)) {
             if (!universal) {
-                if (try_definition(literal))
+                if (try_definition(literal) || try_pointwise(literal))
                     return true;
                 continue;
             }

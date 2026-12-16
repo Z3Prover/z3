@@ -412,6 +412,11 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
              "CounterSatisfiable", False),
             ("?[P:$o>$o]: ((P = (^ [X:$o]: ~(P @ X))) & (P @ $true))",
              "CounterSatisfiable", True),
+            ("![C:$i,R:$i>$o]: ?[P:$i>$o,Q:$i>$o]: "
+             "((![X:$i]: ((R @ X) <=> ~(P @ X))) & ((P @ C) | (R @ C)) & (Q @ C))",
+             "Theorem", False),
+            ("?[P:$o>$o]: ((![X:$o]: ((P @ X) <=> ~(P @ (~X)))) & "
+             "(P @ $true) & (P @ $false))", "CounterSatisfiable", True),
         ]
         for formula, status, retains_array in cases:
             with self.subTest(formula=formula):
