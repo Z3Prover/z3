@@ -1,3 +1,22 @@
+## Verified guarded suffix access652
+
+The actual native652proof DAG changes from PARTIAL1 to ACCEPT0, retaining its
+frozen baseline proof identity. The compiled652/655/656scope passes87controls;
+655/656stay PARTIAL1 at their unchanged defined-accessor boundary. Totals are
+**1083 ACCEPT / 61 PARTIAL / 1 unsupported**, with **286frames**.
+All1,144other case dictionaries,285prior frames and historical receipts survive.
+The gain receipt selects652 from the complete three-DAG replay; no second run
+or fresh full-matrix campaign is claimed.
+
+Fresh element interface/body verification passes279queries. All75new helper
+queries use rlimit10, peaking at5.542. The complete498-source production gate
+and86-client coverage pass; the client closure additionally verifies the
+division-test dependency outside the production stamp. Positive numeral suffix
+offsets and three canonical length forms are authenticated. Negative/high
+indices and exhausted suffixes preserve their distinct external unknowns.
+Boundary/decimal sources, native Z3, producer flags and169producer inputs remain
+unchanged. See `ARENA_PROFILE.md` and `build\arena_suffix_access_authoring`.
+
 ## Verified R35 documentary integration
 
 All706 validated source identities match published R34. Authenticate and reuse
@@ -15644,6 +15663,10 @@ measurements are retained, for 254 frames. No new conversion gains claimed.
 
 **`arena3-seq-containment-boundaries-1`**: 2 native proof checks changed to ACCEPT 0 (sequence-equality); replayed 2026-12-16T07:22:27.116973+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+
+
+**`arena3-sequence-suffix-access-652`**: row652 changes from PARTIAL1 to ACCEPT0 for the actual native guarded suffix-access DAG. The compiled three-DAG scope also preserves655/656 at their unchanged defined-accessor boundary; all87controls pass. The gain receipt selects652 from that exact scope and records its parent receipt/hash; it is not another replay. Negative/high indices retain the external unknown of the original suffix, and an exhausted nonnegative suffix retains the external unknown of empty. The valid branch uses defined original-sequence access. Positive numeral offsets and three canonical suffix-length spellings are authenticated; no unconditional map/nth equation, fallback identification, rewrite-law axiom or producer flag change is introduced.
+
 <!-- arena-scoped-acceptance:end -->
 
 <!-- arena-rule-matrix:start -->
@@ -17901,7 +17924,7 @@ before its general empty-source case.
 | Index traversal consumes all concat operands: return empty | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.030 | N/A | — | N/A | — | N/A | — |
 | `nth(unit(x),0) = nth_i(unit(x),0) = x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | N/A | — | N/A | — | N/A | — |
 | In-bounds unsigned numeral `nth`/`nth_i` of concrete string gives character constant | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
-| `nth` of recognized suffix with positive numeral start becomes guarded original-sequence access and `nth_u` cases | ✓ | — | — | — | PARTIAL 1; 3.508 | N/A | — | N/A | — | N/A | — |
+| `nth` of recognized suffix with positive numeral start becomes guarded original-sequence access and `nth_u` cases | ✓ | — | — | ✓ | ACCEPT 0; 1.145 | N/A | — | N/A | — | N/A | — |
 | Exact length recognized by `min_length`, numeral index: classify `nth` as `nth_i` or `nth_u` | ✓ | — | — | ✓ | ACCEPT 0; 0.087 | N/A | — | N/A | — | N/A | — |
 | General `nth(s,i) = ite(0<=i and i<len(s),nth_i(s,i),nth_u(s,i))` | ✓ | — | — | ✓ | ACCEPT 0; 0.048 | N/A | — | N/A | — | N/A | — |
 | `nth_i(map(f,s),i) = select(f,nth_i(s,i))` | ✓ | — | — | — | PARTIAL 1; 0.301 | N/A | — | N/A | — | N/A | — |

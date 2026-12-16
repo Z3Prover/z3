@@ -602,6 +602,10 @@ class SequenceEqualityScopedAcceptance(ScopedAcceptance):
     family = "sequence-equality"
     row_numbers = {670, 672, 673, 688, 690, 692, *range(810, 816), 821, 822, 823}
 
+class SequenceSuffixAccessScopedAcceptance(ScopedAcceptance):
+    family = "sequence-suffix-access"
+    row_numbers = {652}
+
 class SequenceReplacementScopedAcceptance(ScopedAcceptance):
     family = "sequence-replacement"
     row_numbers = {676, 677, 678, 724, 729, 731, 732, 733, 735, 736}
