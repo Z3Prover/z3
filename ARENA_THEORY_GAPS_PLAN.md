@@ -56,16 +56,44 @@ and reaches ACCEPT 0 with eight positive and twelve refusal controls.
 All 414 production dependencies, all 64 replay clients, six native suites
 and 191 focused harness tests pass. Preserve all 1,144 other dictionaries,
 212 old frames, prior receipts and the previous unsupported row dictionary.
-Totals are now **887 ACCEPT / 257 PARTIAL / 1 unsupported**, with 213 frames;
+Totals at that milestone were **887 ACCEPT / 257 PARTIAL / 1 unsupported**, with 213 frames;
 BV has **262 ACCEPT / 0 PARTIAL / 0 unsupported**.
 Nullary NAND/NOR, the conflicting odd-arity XNOR boundary and private binary
 producer certificates are unchanged.
 
+The merge of `a6b3653ea` retains **1007 ACCEPT / 137 PARTIAL / 1 unsupported**
+and **249 frames**, preserving both parents' exact evidence and the completed
+NAND/NOR implementation. Its validation cone is the intersecting native
+adapters/reducers, all 470 production proof sources, merged replay clients and
+canonical scoped preservation families; do not repeat the incoming full campaign.
+
 The remaining unsupported row is raw n-ary division (196). Remaining PARTIAL
-obligations are arithmetic (69), sequences/strings/regex/characters (169),
+obligations are arithmetic (44), sequences/strings/regex/characters (73),
 uninterpreted-domain store-chain equality (580), floating point (12) and
 recursive functions (1127-1132). These require separate source-grounded
 milestones, not a relabeling of historical results.
+
+The integration is published as `4498c3fb8`, with exact successful Pages/live
+asset checks. Its required pull retains the documentation-only `56a793be6`
+without repeating unchanged solver/proof checks.
+
+The subsequent `arena3-seq-replace-length-1` milestone closes row **593**,
+length preservation for first replacement of equal-length words. The compiled
+old checker returns PARTIAL 1; the successful global route returns ACCEPT 0
+on the same six native artifact hashes. A structural theorem over recursive
+first-replacement semantics reuses the unchanged primitive model. Factor-one
+fresh verification, the 470-source implementation closure, all 79 replay clients
+and 27 compiled global-route controls pass. Preserve all 1,144 other dictionaries,
+249 previous frames and the 152-input producer receipt. Counts become
+**1008 ACCEPT / 136 PARTIAL / 1 unsupported**, with **250 frames**.
+
+For the next update, inspect row 670's concrete Int-sequence containment leaf
+before choosing an extension; primitive literal distinctness must justify
+negative containment, not syntactic inequality of arbitrary elements.
+Keep arithmetic/algebraic and transcendental interpretation, Array 580's
+uninterpreted carriers, full FP rounding and recursive-definition correspondence
+as separate proof/model work. Raw division, legacy zero-functions and XNOR
+semantics remain explicit boundaries requiring a decision before any change.
 
 ## Retained source-stream plan
 

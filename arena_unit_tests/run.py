@@ -1352,9 +1352,18 @@ BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_refuse_{i}", 1) for i in range(8, 20)},
 }
 add_controls(BV_NAND_NOR_CONTROLS)
+SEQUENCE_REPLACEMENT_LENGTH_CONTROLS = {
+    **{45000 + i: (f"sequence_replacement_length_accept_{i}", 0) for i in range(8)},
+    **{45000 + i: (f"sequence_replacement_length_refuse_{i}", 1) for i in range(8, 24)},
+    45024: ("sequence_replacement_length_wrong_advertised_root", 4294967295),
+    45025: ("sequence_replacement_length_disconnected_transitivity", 4294967295),
+    45026: ("sequence_replacement_length_shared_pending_occurrences", 2),
+}
+add_controls(SEQUENCE_REPLACEMENT_LENGTH_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "arithmetic-transcendental": range(240, 271),
                    "arithmetic-complex": range(280, 286),
+                   "sequence-replacement-length": {593},
                    "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
                    "arithmetic-indexed": range(271, 280),
                    "bv-nand-nor": {340},
@@ -1929,6 +1938,7 @@ def pulse(args):
                        "regex-loop-algebra": "ArenaRegexLoopAlgebraTests",
                        "sequence-equality": "ArenaSequenceEqualityTests",
                        "sequence-replacement": "ArenaSequenceReplacementTests",
+                       "sequence-replacement-length": "ArenaControls",
                        "sequence-search-extended": "ArenaSequenceSearchExtendedTests",
                        "sequence-numeric": "ArenaSequenceNumericTests",
                        "sequence-replace-all": "ArenaSequenceReplaceAllTests",
@@ -2078,6 +2088,12 @@ def pulse(args):
             checks.insert(1, (HERE / "ArenaBvBuilders.fst", "bv-builders-verification.log", []))
             checks = [(path, log, ["--use_nbe", "true"] if path.name == "ArenaBvLinearTests.fst" else options)
                       for path, log, options in checks]
+        if family == "sequence-replacement-length":
+            checks[1:1] = [
+                (HERE / "ArenaSequenceAlgebraTests.fst", "sequence-algebra-verification.log", []),
+                (HERE / "ArenaSequenceEqualityTests.fst", "sequence-equality-verification.log", []),
+                (HERE / "ArenaSequenceReplacementTests.fst", "sequence-replacement-verification.log", []),
+            ]
         if family == "pseudo-Boolean":
             checks.insert(1, (HERE / "ArenaPbTests.fst", "pb-verification.log", []))
         if family == "binder":
@@ -2178,6 +2194,7 @@ def pulse(args):
                            "regex-replace-preimage": REGEX_REPLACE_PREIMAGE_CONTROLS,
                            "sequence-equality": SEQUENCE_EQUALITY_CONTROLS,
                            "sequence-replacement": SEQUENCE_REPLACEMENT_CONTROLS,
+                           "sequence-replacement-length": SEQUENCE_REPLACEMENT_LENGTH_CONTROLS,
                            "sequence-search-extended": SEQUENCE_SEARCH_EXTENDED_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
