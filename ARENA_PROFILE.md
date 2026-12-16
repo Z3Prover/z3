@@ -5,6 +5,68 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Extracted transcendental core acceptance: 2026-12-16
+
+Source: `cd54b509f9e88bfba192b471d37a04d020cf2085` plus eight owned native,
+dispatcher, manifest, replay/fixture and harness/test inputs. Reused the same
+native MSVC/Ninja, Linux F*2026.12.06/checkout SMT5.5.0
+(`0d8280a`/`5b7ff75a`) and GCC15.2.0 toolchains. Native/development proof
+steps use two workers, production four; these measured phases are sequential.
+The cone covers exact unary operator transport, the24-source standalone
+checker closure,436-source production closure, four fixture roots, five native
+DAGs,33 controls and fourteen scoped publication tests.
+
+| Phase / attempt | Seconds | Evidence |
+|---|---:|---|
+| Initial native regression compile failure | 28.513 | Corrected ref-vector proxy access; baseline-build sidecar retained |
+| Regression baseline native build | 16.753 | v2 sidecar; actual run then fails on missing checked transport tag (run duration unmeasured) |
+| Fixed incremental native build | 16.508 | `arena_transcendental_transport_build_v1.log.timing.json` |
+| Structural-recursion diagnostics | 15.522 /10.443 | Dispatcher v1/v2 snapshot/verifier wrappers retained |
+| Complete24-source development closure | 3.890 | v3 verifier; snapshot/verifier wrapper10.627s |
+| Five actual native DAG exports | 1.188 | Metadata regression and five native cases PASS |
+| Fourteen scoped harness tests | 3.973 | Wrapper4.720s; `arena_transcendental_harness_v1.log.timing.json` |
+| Complete436-source production preparation | 47.668 | Inclusive; verifier subprocess45.194s is nested |
+| Four fixture roots | 24.882 | Concurrent worker sidecars are not additive |
+| F* extraction / GCC15 compilation | 11.529 /37.443 | Separate `arena_transcendental_v1` sidecars |
+| Complete production replay wrapper | 167.726 | `arena_transcendental_pulse_v1.log.timing.json`; five ACCEPT0 and33 controls |
+| Five-gain publication and218-frame rendering | 34.978 | `arena_transcendental_update_v1.log.timing.json`; no recompilation |
+
+```mermaid
+flowchart LR
+    A["Native build16.508s;exports1.188s"] --> B["515-input staged-byte preflight"]
+    B --> C["Warm436-source preparation47.668s"]
+    C --> D["Four fixture roots24.882s"]
+    D --> E["Extraction11.529s;GCC37.443s"]
+    E --> F["Wrapper167.726s;five gains;33 controls"]
+```
+
+The previous milestone's proposed preflight is now performed before the
+expensive replay:515 source/dependency/manifest inputs equal staged blobs.
+No canonicalization retry was needed. Private development snapshots retain
+their predecessor dependency bytes; the authoritative production gate instead
+validates the final canonical staged closure. It reuses the already validated
+Linux mirror/cache without weakening byte/provenance checks.
+
+The evaluator uses an explicit decreasing expression-node count and the
+established inductive fuel1 for structural recursion, not a larger SMT limit.
+Small numeral/operator/unary/division readbacks keep the soundness proof205ms;
+the final checker wrapper uses zero unfolding fuel. All resource limits remain10.
+Runtime extraction erases the analytic model and ghost proofs; the executable
+checker performs bounded exact AST tests, not floating transcendental evaluation
+or fresh solver validity queries.
+
+GCC compilation37.443s remains comparable to production preparation47.668s;
+both exceed the changed-family proof cost. Continue reusing attested outputs
+for unchanged-row publication, and profile before changing compiler/F* flags.
+Timings are incremental/warm-cache, not a cold full build; wrapper/child phases
+nest and must not be added. No continuous end-to-end milestone clock exists.
+Receipt completed `2026-12-16T02:47:19.105850+00:00`; native SHA256
+`2076bfdccd3bbeb9334d444b7d12fbc7b0cda3579a272b397f6a886ba3f88b55`,
+replay library
+`4ab81a0c9e06fa1ebbcf3d67acc3aa286927d395d4cc3d9659350465a6b05db0`.
+History218 has750 mixed/187 arithmetic ACCEPTs; all142 producer attestations
+are unchanged. Next extend checked pi/phase and guarded inverse signatures.
+
 ## Transcendental analytic foundation: 2026-12-16
 
 Source: `46d5d6635` plus `Z3ArithTranscendentals.fsti`/`.fst`, its focused

@@ -1221,7 +1221,15 @@ ARITHMETIC_COMPLEX_CONTROLS = {
     44201: ("complex_disconnected_transitivity", 4294967295),
     44202: ("complex_shared_pending_occurrences", 2),
 }
+ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
+    **{45000 + i: (f"transcendental_accept_{i}", 0) for i in range(10)},
+    **{45100 + i: (f"transcendental_false_or_unsupported_{i}", 1) for i in range(20)},
+    45200: ("transcendental_wrong_advertised_root", 4294967295),
+    45201: ("transcendental_disconnected_transitivity", 4294967295),
+    45202: ("transcendental_shared_pending_occurrences", 2),
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "arithmetic-transcendental": range(240, 271),
                    "arithmetic-complex": range(280, 286),
                    "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
                    "arithmetic-indexed": range(271, 280),
@@ -1572,6 +1580,7 @@ def prepare(args):
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "glue/proof/Z3.Proof.BinderGuard.fst",
             "theories/complex/Z3.Complex.RewriteDispatch.fst",
+            "theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
@@ -1734,6 +1743,7 @@ def pulse(args):
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "arithmetic-transcendental": "ArenaTranscendentalTests",
                        "arithmetic-complex": "ArenaComplexTests",
                        "arithmetic-real-power": "ArenaRealPowerTests",
                        "arithmetic-indexed": "ArenaIndexedIntegerTests",
@@ -1901,6 +1911,7 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "arithmetic-transcendental": ARITHMETIC_TRANSCENDENTAL_CONTROLS,
                            "arithmetic-complex": ARITHMETIC_COMPLEX_CONTROLS,
                            "arithmetic-real-power": ARITHMETIC_REAL_POWER_CONTROLS,
                            "arithmetic-indexed": ARITHMETIC_INDEXED_CONTROLS,

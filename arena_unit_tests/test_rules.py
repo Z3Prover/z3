@@ -434,6 +434,15 @@ class ArithmeticIndexedScopedAcceptance(ScopedAcceptance):
         self.args.minimum_gains = len(self.numbers)
 
 
+class ArithmeticTranscendentalScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-transcendental"
+    row_numbers = {240, 254, 268, 269, 270}
+
+    def setUp(self):
+        super().setUp()
+        self.args.minimum_gains = len(self.numbers)
+
+
 class ArithmeticComplexScopedAcceptance(ScopedAcceptance):
     family = "arithmetic-complex"
     row_numbers = set(range(280, 286))

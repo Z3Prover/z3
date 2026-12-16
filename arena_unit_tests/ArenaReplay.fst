@@ -11,6 +11,7 @@ module U = Z3.Proof.Syntax
 module I = FStar.UInt32
 module A = Z3.Arith.RewriteDispatch
 module Complex = Z3.Complex.RewriteDispatch
+module Transcendental = Z3.Arith.Transcendental.RewriteDispatch
 module ScopedArithmetic = Z3.Arith.Integer.ScopedComparison
 module B = Z3.Bv.RewriteDispatch
 module ScopedConcat = Z3.Bv.ScopedConcat
@@ -71,7 +72,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      Binders.check a b || NativeBinders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
      Basic.check a b || Distinct.check a b || ValueIte.check a b ||
-     FiniteDomain.check a b || Complex.check a b ||
+     FiniteDomain.check a b || Complex.check a b || Transcendental.check a b ||
      A.check 64 a b || B.check a b || Regex.check a b || ReverseRegex.check a b || LoopRegex.check a b ||
      ClosureRegex.check a b ||
      AlgebraRegex.check a b ||

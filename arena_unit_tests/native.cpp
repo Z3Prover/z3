@@ -598,6 +598,13 @@ struct exporter {
             case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
             case OP_ABS: return d->get_num_parameters() == 0 ? 39 : 0;
             case OP_POWER: return d->get_num_parameters() == 0 ? 40 : 0;
+            case OP_EXP: case OP_LOG: case OP_SIN: case OP_COS: case OP_TAN:
+                if (d->get_num_parameters() || d->get_arity() != 1 || a->get_num_args() != 1 ||
+                    !arith.is_real(a) || !arith.is_real(a->get_arg(0)) ||
+                    d->get_domain(0) != a->get_arg(0)->get_sort())
+                    return 0;
+                return k == OP_EXP ? 1201 : k == OP_LOG ? 1202 :
+                    k == OP_SIN ? 1203 : k == OP_COS ? 1204 : 1205;
             case OP_COMPLEX: case OP_REAL_PART: case OP_IMAG_PART: {
                 bool constructor = k == OP_COMPLEX;
                 unsigned arity = constructor ? 2 : 1;
@@ -915,6 +922,10 @@ struct exporter {
             if (op >= 1100 && op <= 1102) {
                 char const* names[] = {"complex.make", "complex.real", "complex.imag"};
                 declaration_name = names[op - 1100];
+            }
+            if (op >= 1201 && op <= 1205) {
+                char const* names[] = {"exp", "log", "sin", "cos", "tan"};
+                declaration_name = names[op - 1201];
             }
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
             value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
@@ -1489,6 +1500,36 @@ void test_regex_membership_transport() {
     }
 }
 
+void test_transcendental_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    expr_ref x(m.mk_const("transcendental-x", arith.mk_real()), m);
+    expr_ref_vector terms(m);
+    terms.push_back(arith.mk_exp(x));
+    terms.push_back(arith.mk_log(x));
+    terms.push_back(arith.mk_sin(x));
+    terms.push_back(arith.mk_cos(x));
+    terms.push_back(arith.mk_tan(x));
+    char const* names[] = {"exp", "log", "sin", "cos", "tan"};
+    for (unsigned i = 0; i < terms.size(); ++i) {
+        expr* term = terms.get(i);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(term), parameters) != 1201 + i || !parameters.empty())
+            throw std::runtime_error("transcendental declaration lost its checked transport tag");
+        e.expr_name(term);
+        sort* domain[] = {arith.mk_real()};
+        func_decl_ref namesake(m.mk_func_decl(symbol(names[i]), 1, domain, arith.mk_real()), m);
+        expr_ref fake(m.mk_app(namesake, x.get()), m);
+        if (e.tag(to_app(fake), parameters))
+            throw std::runtime_error("an uninterpreted transcendental namesake acquired builtin semantics");
+        if (output.str().find(std::string("decl_name = \"") + names[i] + "\"") == std::string::npos)
+            throw std::runtime_error("transcendental transport lost its canonical declaration name");
+    }
+}
+
 void test_complex_transport() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -1649,6 +1690,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     test_rotation_parameters();
     try {
         test_complex_transport();
+        test_transcendental_transport();
         test_quadratic_algebraic_transport();
         test_indexed_integer_transport();
     }

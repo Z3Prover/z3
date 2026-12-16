@@ -1,3 +1,43 @@
+## Extracted transcendental core acceptance: 2026-12-16
+
+Rows **240,254,268-270 now ACCEPT0** through the extracted proof checker:
+sin zero, tangent expansion, exp zero, log one and log(exp(x)). Runtime
+signatures additionally cover cos/tan zero and reversed endpoints. Genuine
+arithmetic-plugin exp/log/sin/cos/tan declarations carry checked tags1201-1205,
+with exact unary Real domains/results, child links and no parameters.
+Uninterpreted namesakes, spoofed names/tags, malformed sorts/arities and
+parameterized operators retain fallback. Both endpoints must be closed Real
+terms with a combined128-node budget.
+
+The standalone AST interpretation supplies the explicit analytic basis below,
+one arbitrary Real quotient, caller-selected nonpositive log values and opaque
+Real atoms. Readback and dispatch proofs establish equality for every such
+interpretation. No shared typed-root model agreement or analytic existence
+proof is claimed. In particular, unrestricted exp(log(x)), log zero/negative
+evaluation, odd-pi tangent shifts at poles and division-by-zero-to-zero remain
+unsupported.
+
+The complete24-source changed-root closure and436-source canonical-byte
+production gate pass. Four fixture roots, Cherry extraction, GCC15 compilation,
+**all five actual native DAGs and33 controls** pass. Controls include10
+positive signatures,20 false/unsupported cases and3 advertised-root/shared-leaf
+guards. The new native metadata regression fails before the fix; fourteen
+scoped harness/publication tests pass. Receipt:
+`build\arena_transcendental_v1\results.json`, completed
+`2026-12-16T02:47:19.105850+00:00`. Every recorded proof/harness hash equals
+its staged Git blob; the preflight checked515 inputs before replay.
+
+Frame **218** preserves all217 prior history dictionaries, unselected cases
+and142 producer attestations. Mixed results are
+**750 ACCEPT /391 PARTIAL /4 unavailable**, including
+**187 arithmetic ACCEPT /34 PARTIAL /1 unavailable**. These five are genuine
+new scoped proof-checker gains, not producer marks or a whole-matrix campaign.
+Remaining arithmetic PARTIALs are eight algebraic cases and26 transcendental
+rows:241-253 and255-267. Next extend checked pi/phase transport and supported
+inverse/hyperbolic laws without hiding pole/domain assumptions. Certified
+native complex producers and equality isolation inside existing clusters
+remain queued.
+
 ## Transcendental analytic foundation: 2026-12-16
 
 `fstar\theories\arith\Z3ArithTranscendentals.fsti`/`.fst` now supplies the
@@ -2781,6 +2821,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arithmetic-complex-six-20261216`**: 6 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-complex); replayed 2026-12-16T02:25:48.507379+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arithmetic-transcendental-core-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T02:47:19.105850+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3234,7 +3276,7 @@ exercise every degree-bound branch.
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
-| `sin(0)=0`; `cos(0)=1`; `tan(0)=0` | ✓ | ✓ | — | — | PARTIAL 1; 0.126 | N/A | — | N/A | — | N/A | — |
+| `sin(0)=0`; `cos(0)=1`; `tan(0)=0` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | `asin(0)=0`; `atan(0)=0` | ✓ | ✓ | — | — | PARTIAL 1; 0.124 | N/A | — | N/A | — | N/A | — |
 | `acos(0)=pi/2`; `acos(1)=0` | ✓ | ✓ | — | — | PARTIAL 1; 0.330 | N/A | — | N/A | — | N/A | — |
 | `sin(asin(c))=c`, numeral `-1<=c<=1` | ✓ | ✓ | — | — | PARTIAL 1; 0.133 | N/A | — | N/A | — | N/A | — |
@@ -3248,7 +3290,7 @@ exercise every degree-bound branch.
 | Remove sine/cosine whole-period offsets, including recognized integral `to_real` multiples | ✓ | — | — | — | PARTIAL 1; 0.709 | N/A | — | N/A | — | N/A | — |
 | Sine/cosine quarter-turn and half-turn phase shifts | ✓ | — | — | — | PARTIAL 1; 0.695 | N/A | — | N/A | — | N/A | — |
 | Remove tangent integral-pi offsets, including recognized integral `to_real` multiples | ✓ | — | — | — | PARTIAL 1; 0.281 | N/A | — | N/A | — | N/A | — |
-| Expand tangent to sine divided by cosine under `expand_tan` | ✓ | ✓ | — | — | PARTIAL 1; 0.169 | N/A | — | N/A | — | N/A | — |
+| Expand tangent to sine divided by cosine under `expand_tan` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
 | Pi-multiple matching in either orientation, allowing legacy product normalization | ✓ | ✓ | — | — | PARTIAL 1; 0.275 | N/A | — | N/A | — | N/A | — |
 | `asin(±1)=±pi/2`; `asin(±1/2)=±pi/6` | ✓ | — | — | — | PARTIAL 1; 0.335 | N/A | — | N/A | — | N/A | — |
 | `acos(-1)=pi`; `acos(1/2)=pi/3`; `acos(-1/2)=2*pi/3` | ✓ | — | — | — | PARTIAL 1; 0.151 | N/A | — | N/A | — | N/A | — |
@@ -3262,9 +3304,9 @@ exercise every degree-bound branch.
 | Even `cosh` for recognized minus-one factors | ✓ | — | — | — | PARTIAL 1; 0.295 | N/A | — | N/A | — | N/A | — |
 | `sinh(0)=0`; `cosh(0)=1`; `tanh(0)=0` | — | ✓ | — | — | PARTIAL 1; 0.127 | N/A | — | N/A | — | N/A | — |
 | `asinh(0)=0`; `atanh(0)=0`; `acosh(1)=0` | — | ✓ | — | — | PARTIAL 1; 0.126 | N/A | — | N/A | — | N/A | — |
-| `exp(0)=1` | — | ✓ | — | — | PARTIAL 1; 0.133 | N/A | — | N/A | — | N/A | — |
-| `log(1)=0` | — | ✓ | — | — | PARTIAL 1; 0.128 | N/A | — | N/A | — | N/A | — |
-| `log(exp(x))=x` | — | ✓ | — | — | PARTIAL 1; 0.135 | N/A | — | N/A | — | N/A | — |
+| `exp(0)=1` | — | ✓ | — | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| `log(1)=0` | — | ✓ | — | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| `log(exp(x))=x` | — | ✓ | — | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
