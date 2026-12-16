@@ -35,21 +35,30 @@ class sat_allocator {
     size_t                    m_alloc_size;
     ptr_vector<chunk>         m_chunks;
     void *                    m_chunk_ptr;
-    ptr_vector<void>          m_free[NUM_FREE];
+    // Free blocks of each slot form a list threaded through the blocks themselves,
+    // so that deallocate never allocates. It runs in destructors, and under a
+    // memory limit an allocation there would throw out_of_memory_error.
+    void *                    m_free[NUM_FREE];
 
     unsigned align_size(size_t sz) const {
         return  free_slot_id(sz) << PTR_ALIGNMENT;
     }
     unsigned free_slot_id(size_t size) const {
+        // every block has room for the free-list link
+        if (size < sizeof(void*))
+            size = sizeof(void*);
         return (static_cast<unsigned>(size >> PTR_ALIGNMENT) + ((0 != (size & MASK)) ? 1u : 0u));
     }
+    static void*& next_free(void* p) { return *static_cast<void**>(p); }
 public:
-    sat_allocator(char const * id = "unknown"): m_id(id), m_alloc_size(0), m_chunk_ptr(nullptr) {}
+    sat_allocator(char const * id = "unknown"): m_id(id), m_alloc_size(0), m_chunk_ptr(nullptr) {
+        for (unsigned i = 0; i < NUM_FREE; ++i) m_free[i] = nullptr;
+    }
     ~sat_allocator() { reset(); }
     void reset() {
         for (chunk * ch : m_chunks) dealloc(ch);
         m_chunks.reset();
-        for (unsigned i = 0; i < NUM_FREE; ++i) m_free[i].reset();
+        for (unsigned i = 0; i < NUM_FREE; ++i) m_free[i] = nullptr;
         m_alloc_size = 0;
         m_chunk_ptr = nullptr;
     }
@@ -59,9 +68,9 @@ public:
             return memory::allocate(size);
         }
         unsigned slot_id = free_slot_id(size);
-        if (!m_free[slot_id].empty()) {
-            void* result = m_free[slot_id].back();
-            m_free[slot_id].pop_back();
+        if (m_free[slot_id]) {
+            void* result = m_free[slot_id];
+            m_free[slot_id] = next_free(result);
             return result;
         }
         if (m_chunks.empty()) {
@@ -85,7 +94,9 @@ public:
             memory::deallocate(p);
         }
         else {
-            m_free[free_slot_id(size)].push_back(p);
+            unsigned slot_id = free_slot_id(size);
+            next_free(p) = m_free[slot_id];
+            m_free[slot_id] = p;
         }
     }
     size_t get_allocation_size() const { return m_alloc_size; }

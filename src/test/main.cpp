@@ -85,6 +85,7 @@
     X(qfbv_default_params) \
     X(bv_canonical_sums) \
     X(tactic_scope) \
+    X(tactic_cleanup) \
     X(timeout) \
     X(proof_checker) \
     X(proof_replay) \
@@ -158,6 +159,7 @@
     X(sat_config) \
     X(sat_unsat_core) \
     X(sat_stale_lowest) \
+    X(sat_allocator) \
     X(sat_smt_proof_reinit) \
     X(theory_dl) \
     X(model_retrieval) \
