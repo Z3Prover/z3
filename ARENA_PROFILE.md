@@ -22591,3 +22591,264 @@ the integration lock. Failed R27 publication remains failed historically.
 ## Retained incoming profile variants: cbe549818
 
 Historical variants retained verbatim; these are not new local measurements.
+
+## Forty-second full integration: 2026-12-16
+
+Validated source **`3ebfc12b26ca1582af9aad8105cbc026f598162d`**, with fixed tips
+arena `54c7647f0805afe8d3168d590e1b7d875dc270cc`, arena1 `f8f1f5332bf8244c2d79fe5291b92fd4f3690fd4`, arena2 `5e568f8cc96c3306261d79cf87f7be26c98d1ab1`, arena3 `2c026460c830da6365badc54bf3e67e0762a26dc`, arena4 `1c32aad2cadc559a3b3a526604b392e38f80ebc5`.
+Actual complete replay: **1115 ACCEPT / 30 PARTIAL / 0 unsupported / 0 REJECT**;
+**4781 tests / 0 skips**, **7880 catalog checks in21 newly independently
+verified/extracted/compiled libraries**, and **3283 unique global controls**.
+All1115 incoming ACCEPTs and all7493 preceding catalog tuples survive.
+Gain rows versus published R41: **[196, 700, 766, 782, 799, 819, 820, 824, 942, 949, 987]**; no losses.
+Frame **319** preserves all **318** exact fixed-tip parent records.
+Raw n-ary division is transported and checked with explicit left-associative
+construction: row196 is now a genuine native/Pulse ACCEPT, removing the former
+unsupported test and its skip. No result or rule identity was relabeled.
+Seq-31 fold summaries/self-replacement retain the old Fold dispatcher,
+old89 boundary controls, new20 summary/seven boundary cases and all27
+family-local fold controls. Shared47000 suffix controls and both46000/60000
+decimal alias ranges remain intact.
+
+### Provenance, failures and repairs
+
+Native20/full165/scope53 (9 platform skips)/public/binding/smoke gates,
+complete516-source production,71-source arithmetic, the genuine140-source
+producer proof and180 supplementary roots/529-source implementation closure
+retain original **`4255466f6c484797518a1fe16b0ec669a9688370`** provenance.
+Final private/control/main/FP gates are fresh at the repaired3eb source.
+The exact three-path bridge is the two private fixtures
+`ArenaSequenceHigherAlgebraTests.fst`, `ArenaSequenceNumericTests.fst`, and the
+numeric catalog in `run.py`; no native, production theory, producer, model,
+tool, manifest, generated C/header or proof resource input changed.
+All1065 production F* source files match Windows/native/Git exactly.
+All87 private roots have a genuine518-source implementation closure; their
+union with supplementary roots is267. Warm physical checked copies are
+authenticated inputs, **not cold proofs or fabricated fresh gate times**.
+
+The producer is **genuinely reverified/regenerated this round**, not blanket
+retention of213f:140 sources,171 provenance identities,
+**214.339s total**, of which the generation log reports
+**199.92s** complete verification. All28 generated code/header files reproduce
+byte-for-byte. The published protocol JSON is the actual regenerated file:
+only `fstar_version` and `solver_version` differ from incoming Windows metadata.
+All171 hashes and verified/all scope are identical. CMake reads `verified` and
+the `files` hash map, not those platform/version labels; native binaries retain
+their actual original build/source hashes rather than claiming a new build.
+
+The first private attempt selected87 roots but actually attempted85:
+**84 passed / 1 failed / 2 not scheduled**. Duplicate `p`, `q` and `append_fold`
+helpers in the integrated higher-algebra fixture were repaired by retaining
+the identical first `p`/`q` and renaming only the new summary helper and its
+six uses. All cases/IDs/outcomes remained. All87 then passed at2fe, and all87
+were freshly re-invoked after the subsequent numeric scope repair.
+
+The independent-catalog guard then correctly blocked compilation before any
+library started: incoming41058 replaced an original numeric-family refusal
+with whole-checker acceptance and relocated the old control to41065.
+**41058 remains the original family refusal (1);41069 remains whole-checker
+acceptance (0)**, and the incoming whole-checker acceptance is additionally
+required inside41058. Other numeric cases require family/whole-checker
+agreement; disagreement returns an invalid sentinel rather than hiding a loss.
+The incoming41065 alias and wrong-result control remain. All20 old catalogs,
+including inherited numeric scopes, were compared before expensive revalidation.
+The21 current libraries pass7880 entries;43 retained inverse checks and the
+numeric conjunctions are explicit additional semantic checks, not invented IDs.
+
+The earlier complete2fe replay/tests passed and remain archived separately;
+the final3eb native extraction/Pulse/tests were run again after the repair,
+not relabeled from the earlier result. Administrative startup/path/source-bridge
+errors are retained separately from proof failures. The attester's archive
+read set was corrected to include generated code and its stale one-skip
+assumption replaced by the actual4781/0 result. The first renderer reached
+frame319 before system Python lacked Pillow; resuming with the existing
+Pillow interpreter rerendered that same frame without appending another.
+The known historical extra `finite_set` cardinality failure at line420,
+genuinely reproduced against published ce364 in R41, is carried separately:
+it was not rerun in R42 and is never counted as a current passing test.
+
+Start **2026-12-16T15:37:04.224000+00:00**, checkpoint **2026-12-16T17:00:46.033489+00:00**:
+**5021.809s elapsed before publication**.
+Native4/producer4 and later proof/control pools stay within eight aggregate
+workers. Final main4 overlaps controls4. FP2 starts only after the actual
+main four-worker verification pool joins, using the completed Cherry phase
+receipt as a barrier: controls4 + remaining compiler/test1 + FP2 <=7.
+No healthy required build/proof was cancelled. **Overlapping or nested walls
+must not be added as round elapsed time.** Merge/audit/report preparation,
+administrative retries, unmeasured guard overhead and scheduling gaps remain
+in elapsed time without fabricated phase allocations.
+
+### Actual phase walls
+
+| Phase | Wall seconds |
+|---|---:|
+| native-configure | 1.511 |
+| native-build | 54.890 |
+| native-tests | 22.493 |
+| native-full-unit-tests | 107.829 |
+| producer-builder-tests | 0.544 |
+| checker-scope-tests | 180.459 |
+| native-public-tactic-fixtures | 14.227 |
+| elim-unconstrained-fixtures | 0.565 |
+| elim-unconstrained-harness-tests | 0.149 |
+| progress-renderer-tests | 0.876 |
+| native-smokes | 0.845 |
+| Genuine complete140-source producer proof and regeneration | 214.339 |
+| Producer verification reported inside that interval (nested) | 199.920 |
+| Complete516-source production gate | 750.683 |
+| Complete71-source arithmetic gate | 9.783 |
+| First successful87-root namespace repair at2fe | 86.366 |
+| Final87 private roots at3eb | 63.324 |
+| Supplementary180 roots/529-source closure | 253.282 |
+| Final1145-row actual native extraction | 3.290 |
+| Complete final Pulse interval | 364.627 |
+| Fixture/adapter verification DAG (nested) | 228.265 |
+| Cherry extraction (nested) | 58.683 |
+| C compilation (nested) | 63.249 |
+| Disjoint Pulse remainder | 14.429 |
+| Final4781 replay unit tests,0 skips | 50.048 |
+| Forced-arena FP42 extraction | 0.322 |
+| Forced-arena FP42 Pulse | 55.064 |
+| Strict source/closure/binary audit and7880 control reexecutions | 26.707 |
+| Single-frame render/transfer, resumed with installed Pillow | 49.406 |
+| Earlier successful2fe native extraction | 4.280 |
+| Earlier successful2fe complete Pulse | 222.113 |
+| Earlier successful2fe4781 replay tests,0 skips | 46.878 |
+| Isolated FoldSummary baseline, passed | 142.405 |
+| Isolated unresolved candidate observed lower bound, NOT completion | 225.000 |
+| Initial failed private attempt: measured85-command interval span | 234.425 |
+
+```mermaid
+xychart-beta
+    title "R42 major overlapping walls"
+    x-axis ["Native build", "Producer", "Production", "Private", "Supplement", "Final Pulse"]
+    y-axis "Seconds" 0 --> 751
+    bar [54.890, 214.339, 750.683, 63.324, 253.282, 364.627]
+```
+
+```mermaid
+pie title R42 disjoint complete final Pulse wall seconds
+    "Fixture and adapter verification DAG" : 228.265
+    "Cherry extraction" : 58.683
+    "Validation C compilation" : 63.249
+    "Cache, source, runtime and orchestration" : 14.429
+```
+
+Independent library phase walls overlap across four workers:
+
+| Library (catalog checks) | Verification seconds | Cherry seconds | C seconds |
+|---|---:|---:|---:|
+| `ArenaControls` (3381) | 5.163 | 40.825 | 51.992 |
+| `ArenaFiniteFieldTests` (25) | 4.137 | 28.254 | 40.404 |
+| `ArenaFiniteSetTests` (56) | 4.304 | 28.283 | 39.797 |
+| `ArenaBvAcceptanceTests` (191) | 4.389 | 27.755 | 45.356 |
+| `ArenaArrayTests` (147) | 4.238 | 21.532 | 28.472 |
+| `ArenaPbTests` (69) | 4.286 | 21.282 | 27.508 |
+| `ArenaPseudoBooleanTests` (34) | 3.901 | 22.194 | 27.968 |
+| `ArenaIntegerPowerProductTests` (137) | 5.283 | 19.943 | 27.844 |
+| `ArenaRegexLoopAlgebraTests` (567) | 4.693 | 20.819 | 27.268 |
+| `ArenaSequenceNumericTests` (372) | 4.663 | 20.560 | 28.172 |
+| `ArenaIndexedIntegerTests` (58) | 4.353 | 20.381 | 26.911 |
+| `ArenaRealPowerTests` (115) | 3.892 | 18.839 | 28.132 |
+| `ArenaSequenceReplaceAllTests` (444) | 4.660 | 20.656 | 29.864 |
+| `ArenaSequenceHigherAlgebraTests` (732) | 4.320 | 21.364 | 31.893 |
+| `ArenaRegexReplacePreimageTests` (791) | 3.623 | 20.908 | 29.945 |
+| `ArenaComplexTests` (37) | 5.208 | 20.989 | 32.640 |
+| `ArenaTranscendentalTests` (232) | 4.766 | 23.794 | 30.802 |
+| `ArenaNaryDivisionTests` (33) | 5.424 | 23.350 | 29.271 |
+| `ArenaSequenceEqualityTests` (168) | 4.605 | 22.961 | 29.135 |
+| `ArenaSequenceReplacementTests` (225) | 5.848 | 21.513 | 28.938 |
+| `ArenaCharacterTests` (66) | 4.979 | 18.786 | 20.470 |
+
+### Hotspots, improvements and remaining opportunities
+
+Final Pulse spends **228.265s (62.6%)** in the verification DAG,
+**58.683s (16.1%)** in Cherry extraction and
+**63.249s (17.3%)** compiling C. Compared with the earlier2fe
+Pulse, inputs and simultaneous independent compilation changed; this is not
+a controlled proof/compiler regression or speedup claim.
+
+**Adopted build optimization:** Explicit GCC15 `-O0` correctness compilation
+now covers all21 independent libraries as well as main/FP. Default `--c-opt1`,
+must-tail checks and all other compiler flags remain unchanged. The retained
+R41 same-generated-C serial paired experiment measured O1/O0 compile
+150.738s/45.796s and all4378 outcomes passed, with runtime2.241s/3.635s:
+69.6% lower compilation, not a universal whole-Pulse speedup.
+This round independently validates all7880 catalog outcomes atO0; it does not
+rebrand uncontrolled cross-round library timings as a new paired benchmark.
+
+**Rejected same-contract F* experiment:** `FoldSummaryDispatch.lemma_indexed_result`
+is a new140.026s declaration hotspot. An isolated serial baseline with the
+exact completed production dependency cache passed in
+**142.405s**. The candidate kept public signatures,
+models and SMT rlimit50/factor16 unchanged, adding local fuel0/ifuel0 and
+explicit normalized sort/shape facts. It remained unresolved after at least
+**225s**, slower than baseline.
+Only that optional diagnostic was stopped; **not adopted**, no repository
+source change, no completed candidate proof, no claimed source failure or speedup.
+
+Production `process_one_decl` profile (inclusive/reported work, **not additive
+wall phases**):
+
+| Declaration | Reported seconds |
+|---|---:|
+| `Z3.Regex.SingletonDispatch.lemma_rewrite` | 211.278 |
+| `Z3.Seq.FoldSummaryDispatch.lemma_indexed_result` | 140.026 |
+| `Z3.Regex.ReplacePreimageDispatch.lemma_decode` | 86.884 |
+| `Z3.Regex.RangeEmptinessDispatch.lemma_rewrite_empty` | 85.872 |
+| `Z3.Seq.DecimalDispatch.lemma_append_result` | 81.950 |
+| `Z3.Seq.HigherOrderAlgebra.lemma_rewrite` | 71.420 |
+| `Z3.Regex.MembershipStructureDispatch.lemma_nullable_case` | 59.981 |
+| `Z3.Regex.MembershipStructureDispatch.lemma_known` | 59.469 |
+| `Z3.Regex.MembershipStructureDispatch.lemma_concat_case` | 51.058 |
+| `Z3.Seq.CharacterDispatch.lemma_normalize_boolean` | 47.637 |
+| `Z3.Seq.ScalarDispatch.lemma_rewrite_boolean` | 47.211 |
+| `Z3.Seq.DecimalDispatch.lemma_tests` | 41.093 |
+
+**Build orchestration:** Move the all-family catalog comparison before any
+expensive proof/replay launch (now exercised before the final repaired gates),
+rather than checking only globals and discovering inherited scope collisions
+at compile time. Keep immutable source snapshots and complete receipts so a
+private-only repair renews its actual cone while unchanged native/producer/
+production/supplementary gates retain honest source/time provenance. Continue
+native Linux cache storage, physical checked-file audits and phase-aware worker
+reallocation. The producer's199.92s verification dominates214.339s total:
+parallelizing extraction alone can save only a small remainder. A sequence-only
+producer mode with complete graph/metadata/provenance retention is a future
+build-system opportunity, **not implemented or claimed here**.
+
+**F* source:** Prioritize explicit composition lemmas and smaller quantified
+contexts around FoldSummary indexed-result proofs, then Regex.SingletonDispatch
+and Regex.ReplacePreimageDispatch decode. Benchmark target proofs serially
+against the same dependency cache before adopting changes, and rerun full
+implementation closures. The failed fuel trial demonstrates that lowering
+fuel is not automatically an improvement. Do not weaken dispatch contracts,
+drop algebra/control cases, inflate limits, or confuse numeric family refusal
+with whole-checker acceptance to make a proof/benchmark pass.
+
+**F* system:** Add per-SMT-query and checked-module load/deserialization timers
+to separate solver search, normalization, repeated context construction and
+cache I/O. Use reproducible query/context fingerprints and incremental solver
+diagnostics for the quantifier-heavy regex/fold hotspots. Investigate reuse
+across repeated independent verification/extraction invocations without merging
+their scopes or trusting unauthenticated checked files. The producer log lacks
+per-declaration records, so no fabricated producer hotspot table is presented.
+These are investigation opportunities, not measured system improvements.
+
+### Previous exact publication and archival clock
+
+R41 published `54c7647f0805afe8d3168d590e1b7d875dc270cc`. Publisher
+Z3Prover/bench run **49830205239**:
+**212.000s wall /
+9.000s queue**. Exact-head ordinary Pages
+run **49830312394**:
+**191.000s wall /
+6.000s queue**. All three live assets matched
+that own publication commit. Publication closure **2026-12-16T15:19:34.7940902+00:00**
+had **4326.533s** elapsed; authoritative archival
+closure is retained in the separate R41 archival receipt, after rehashing
+the102978560-byte evidence archive. ItsSHA256 is
+`fd14f7051bd549a5c8e51bcfad99b082f6542c655bee0981052ef46aacdb3c2f`.
+R42's future publisher/Pages times are not invented here: record them in the
+durable publication/archive receipts and carry the actual values into the
+next required profile update, avoiding a publication-only commit loop.
