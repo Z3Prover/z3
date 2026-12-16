@@ -2,6 +2,12 @@
   "modules": [
     "theories/complex/Z3.Complex.fsti",
     "theories/complex/Z3.Complex.fst",
+    "theories/complex/Z3.Complex.Syntax.fsti",
+    "theories/complex/Z3.Complex.Syntax.fst",
+    "theories/complex/Z3.Complex.Semantics.fsti",
+    "theories/complex/Z3.Complex.Semantics.fst",
+    "theories/complex/Z3.Complex.RewriteDispatch.fsti",
+    "theories/complex/Z3.Complex.RewriteDispatch.fst",
     "theories/arith/Z3.Arith.NaryDivision.fsti",
     "theories/arith/Z3.Arith.NaryDivision.fst",
     "util/Z3.Util.List.fsti",

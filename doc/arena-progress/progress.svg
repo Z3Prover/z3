@@ -4,15 +4,15 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arithmetic-real-power-20261216-algebraic-transport: 739 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped arithmetic-real-power replay 2026-12-16T01:11:34.774774+00:00; other rows retained from 2026-12-15T05:55:09.645771+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arithmetic-complex-six-20261216: 745 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped arithmetic-complex replay 2026-12-16T02:25:48.507379+00:00; other rows retained from 2026-12-15T05:55:09.645771+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 159 (+0/-0) partial | Checker ACCEPT: 739 (+1/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 159 (+0/-0) partial | Checker ACCEPT: 745 (+6/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
-<text x="387" y="206" font-size="12" fill="#94a3b8">F* 176/222 matching rules checked</text>
+<text x="387" y="206" font-size="12" fill="#94a3b8">F* 182/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
 <text x="752" y="206" font-size="12" fill="#94a3b8">F* 254/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
@@ -2077,58 +2077,46 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="553.33" cy="242.64" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="280"><title>Row 280: Complex addition: componentwise decomposition
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M642.4 343.52l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="647.4" cy="348.52" r="1" fill="#fb923c"/>
 <path d="M642.4 339.02a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M642.4 339.02a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="642.4" cy="343.52" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="642.4" cy="343.52" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="281"><title>Row 281: Complex subtraction/unary negation: componentwise decomposition
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M444.9 300.25l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="449.9" cy="305.25" r="1" fill="#fb923c"/>
 <path d="M444.9 295.75a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M444.9 295.75a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="444.9" cy="300.25" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="444.9" cy="300.25" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="282"><title>Row 282: Complex multiplication: real/imaginary product formulas
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M647.35 262.87l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="652.35" cy="267.87" r="1" fill="#fb923c"/>
 <path d="M647.35 258.37a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M647.35 258.37a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="647.35" cy="262.87" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="647.35" cy="262.87" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="283"><title>Row 283: Complex division: conjugate/norm-denominator decomposition
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M546.52 361.6l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="551.52" cy="366.6" r="1" fill="#fb923c"/>
 <path d="M546.52 357.1a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M546.52 357.1a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="546.52" cy="361.6" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="546.52" cy="361.6" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="284"><title>Row 284: Complex equality becomes conjunction of component equalities
-F*: PARTIAL; producer: none; pending: 5
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M492.18 253.22l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="497.18" cy="258.22" r="1" fill="#fb923c"/>
 <path d="M492.18 248.72a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M492.18 248.72a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="492.18" cy="253.22" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="492.18" cy="253.22" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="285"><title>Row 285: Real/imaginary projection of a complex constructor
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M673.79 314.23l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="678.79" cy="319.23" r="1" fill="#fb923c"/>
 <path d="M673.79 309.73a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M673.79 309.73a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="673.79" cy="314.23" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="673.79" cy="314.23" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="286"><title>Row 286: Distribute real/imaginary projection through an ITE
 F*: ACCEPT; producer: none; pending: 0

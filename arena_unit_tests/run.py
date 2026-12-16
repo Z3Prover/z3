@@ -1214,7 +1214,15 @@ ARITHMETIC_REAL_POWER_CONTROLS = {
     **{43500 + i: (f"real_power_algebraic_accept_{i}", 0) for i in range(4)},
     **{43600 + i: (f"real_power_algebraic_false_or_unsupported_{i}", 1) for i in range(9)},
 }
+ARITHMETIC_COMPLEX_CONTROLS = {
+    **{44000 + i: (f"complex_accept_{i}", 0) for i in range(14)},
+    **{44100 + i: (f"complex_false_or_unsupported_{i}", 1) for i in range(20)},
+    44200: ("complex_wrong_advertised_root", 4294967295),
+    44201: ("complex_disconnected_transitivity", 4294967295),
+    44202: ("complex_shared_pending_occurrences", 2),
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "arithmetic-complex": range(280, 286),
                    "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
                    "arithmetic-indexed": range(271, 280),
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
@@ -1563,6 +1571,7 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "glue/proof/Z3.Proof.BinderGuard.fst",
+            "theories/complex/Z3.Complex.RewriteDispatch.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
@@ -1725,6 +1734,7 @@ def pulse(args):
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "arithmetic-complex": "ArenaComplexTests",
                        "arithmetic-real-power": "ArenaRealPowerTests",
                        "arithmetic-indexed": "ArenaIndexedIntegerTests",
                        "arithmetic-power": "ArenaIntegerPowerProductTests",
@@ -1891,6 +1901,7 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "arithmetic-complex": ARITHMETIC_COMPLEX_CONTROLS,
                            "arithmetic-real-power": ARITHMETIC_REAL_POWER_CONTROLS,
                            "arithmetic-indexed": ARITHMETIC_INDEXED_CONTROLS,
                            "arithmetic-power": ARITHMETIC_POWER_CONTROLS,

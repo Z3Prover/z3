@@ -1,3 +1,47 @@
+## Complex AST rewrite acceptance: 2026-12-16
+
+All six requested complex rows **280-285 now ACCEPT0**. Checked native
+metadata identifies the genuine Complex sort, constructor and projections;
+uninterpreted namesakes, spoofed sorts and parameterized declarations do not
+acquire those meanings. The checker supports binary addition, subtraction,
+multiplication and division, unary negation, constructor projections and
+complex equality lowering, including the native intermediate projection
+expressions. It also checks mixed Real operands and either rewrite direction.
+Endpoints must be closed and well typed, with a combined128-node budget.
+Broader n-ary operations and unsupported projection shapes retain fallback.
+
+The standalone joint Real/Complex/Boolean interpretation is constructible.
+Component, projection and equality lemmas establish each accepted rewrite
+under every such interpretation. Division retains the same arbitrary Real
+`0/0` choice in both components at a zero complex divisor; neither a zero
+value nor unrestricted cancellation is assumed. This is standalone semantic
+soundness, not a new shared typed-root model-agreement claim.
+
+The complete28-source changed-root closure passes at resource limit10.
+The extracted Cherry checker passes **all six actual native DAGs and37
+controls**:14 positive,20 negative/unsupported and3 advertised-root/shared-leaf
+guards. The production gate covers432 sources and all four selected fixture
+roots. A distinguishing native regression failed before the metadata fix.
+Canonical-byte receipt: `build\arena_complex_v2\results.json`, completed
+`2026-12-16T02:25:48.507379+00:00`. Every recorded source/dependency hash
+matches its staged Git blob; all142 producer attestations are unchanged.
+
+Frame **217** preserves all216 prior history dictionaries and every
+unselected case. Mixed results are **745 ACCEPT /396 PARTIAL /4 unavailable**,
+including **182 arithmetic ACCEPT /39 PARTIAL /1 unavailable**. These six
+gains are proof-checker ACCEPTs, not new certified native producer marks.
+No whole-arithmetic or full-matrix campaign is claimed.
+
+The remaining39 arithmetic PARTIAL rows are eight algebraic cases
+118-119,162,197-199,238-239 and31 transcendental cases240-270.
+Next implement the requested self-contained
+`Z3ArithTranscendentals.fsti`/`.fst`, using an explicitly sourced analytic
+basis and derived rewrite laws for sin/cos/tan/ln/exp. Preserve unspecified
+nonpositive logarithms and arbitrary Real division by zero; tangent identities
+must respect poles. All31 native baseline DAGs already export successfully.
+Certified native complex producers remain queued, as does compatible equality
+isolation guided by `outs.txt`, with proof cases and nodes in existing clusters.
+
 ## Complex-number mathematical foundation: 2026-12-16
 
 The new`fstar\theories\complex\Z3.Complex.fsti`/`.fst` defines complex
@@ -22,10 +66,8 @@ The six actual native rows280-285 extract successfully at
 is still opaque. This foundation milestone does **not** change their
 PARTIAL status, producer marks, history216 or the published counts.
 
-Next connect checked native complex declarations to this theory, prove the
-AST rewrite checker and replay rows280-285, then generate certified complex
-rewrites. Afterwards inspect`outs.txt` for compatible equality isolation and
-add its proof cases/rule nodes inside the existing clusters.
+This historical foundation measurement is retained; the later AST acceptance
+milestone above supersedes its transport/status limitation.
 
 ## Exact quadratic algebraic transport and Real-power acceptance: 2026-12-16
 
@@ -2696,6 +2738,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arithmetic-real-power-20261216-algebraic-transport`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T01:11:34.774774+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arithmetic-complex-six-20261216`**: 6 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-complex); replayed 2026-12-16T02:25:48.507379+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3208,12 +3252,12 @@ These indexed operations are arithmetic-family operations, not BV-plugin rules.
 | Indexed integer `lshr`: numeral evaluation and normalized zero-left rule | ✓ | — | — | ✓ | ACCEPT 0; 0.098 | N/A | — | N/A | — | FAILURE | — |
 | Indexed integer `lshr`: normalized zero shift amount returns operand | ✓ | — | — | ✓ | ACCEPT 0; 0.109 | N/A | — | N/A | — | FAILURE | — |
 | Indexed integer `ashr`: numeral evaluation and normalized zero-left rule | ✓ | — | — | ✓ | ACCEPT 0; 0.091 | N/A | — | N/A | — | FAILURE | — |
-| Complex addition: componentwise decomposition | ✓ | — | — | — | PARTIAL 1; 0.219 | N/A | — | N/A | — | N/A | — |
-| Complex subtraction/unary negation: componentwise decomposition | ✓ | — | — | — | PARTIAL 1; 0.209 | N/A | — | N/A | — | N/A | — |
-| Complex multiplication: real/imaginary product formulas | ✓ | — | — | — | PARTIAL 1; 0.327 | N/A | — | N/A | — | N/A | — |
-| Complex division: conjugate/norm-denominator decomposition | ✓ | — | — | — | PARTIAL 1; 0.571 | N/A | — | N/A | — | N/A | — |
-| Complex equality becomes conjunction of component equalities | ✓ | — | — | — | PARTIAL 5; 1.375 | N/A | — | N/A | — | N/A | — |
-| Real/imaginary projection of a complex constructor | ✓ | — | — | — | PARTIAL 1; 0.141 | N/A | — | N/A | — | N/A | — |
+| Complex addition: componentwise decomposition | ✓ | — | — | ✓ | ACCEPT 0; 0.100 | N/A | — | N/A | — | N/A | — |
+| Complex subtraction/unary negation: componentwise decomposition | ✓ | — | — | ✓ | ACCEPT 0; 0.125 | N/A | — | N/A | — | N/A | — |
+| Complex multiplication: real/imaginary product formulas | ✓ | — | — | ✓ | ACCEPT 0; 0.217 | N/A | — | N/A | — | N/A | — |
+| Complex division: conjugate/norm-denominator decomposition | ✓ | — | — | ✓ | ACCEPT 0; 0.508 | N/A | — | N/A | — | N/A | — |
+| Complex equality becomes conjunction of component equalities | ✓ | — | — | ✓ | ACCEPT 0; 0.162 | N/A | — | N/A | — | N/A | — |
+| Real/imaginary projection of a complex constructor | ✓ | — | — | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | N/A | — |
 | Distribute real/imaginary projection through an ITE | ✓ | — | — | ✓ | ACCEPT 0; 0.083 | N/A | — | N/A | — | N/A | — |
 
 </div>

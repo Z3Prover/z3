@@ -5,6 +5,84 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Complex AST checker and canonical-byte replay: 2026-12-16
+
+Source: `b818ee9a66afe752e6f1fa457d28fabb61d6b0a0` plus twelve owned
+Complex syntax/semantics/dispatcher, manifest, native transport and scoped
+harness/fixture inputs. MSVC/Ninja native builds use two workers; F* uses
+at most four. Reused native Linux F*2026.12.06/SMT5.5.0
+(`0d8280a`/`5b7ff75a`), GCC15.2.0 and backend-specific caches.
+The cone includes checked metadata, the28-source standalone checker closure,
+the432-source production gate, four fixture roots, six actual DAGs and37
+controls. Fourteen scoped harness/publication tests pass. No producer inputs,
+generated C or producer attestations change.
+
+| Phase / attempt | Seconds | Evidence |
+|---|---:|---|
+| Regression baseline native build | 43.023 | Two workers; `arena_complex_transport_baseline_build.log.timing.json` |
+| Fixed native build | 20.092 | Incremental; `arena_complex_transport_build_v1.log.timing.json` |
+| Fixed native regression and six cases | 0.478 | Pre-fix regression failed; `arena_complex_transport_test_v1.log.timing.json` |
+| Complete28-source changed-root closure | 5.940 | `arena_complex_dispatch_v5.log`; snapshot/verifier wrapper18.583s |
+| Initial six DAG exports | 1.141 | `arena_complex_extract_v1.log.timing.json` |
+| Initial432-source production gate | 48.139 | Warm reuse; first successful receipt retained in `arena_complex_v1` |
+| Initial fixtures / extraction / GCC | 25.988 /11.539 /38.764 | Separate receipt fields/phase sidecars |
+| Initial complete replay wrapper | 182.865 | All six ACCEPT0 and37 controls; inherited EOL differences discovered afterwards |
+| Canonical-header native rebuild / six exports | 18.962 /1.152 | `arena_complex_canonical_build_v1` / `arena_complex_extract_v2` timing sidecars |
+| Canonical432-source production preparation | 539.532 | Inclusive; verifier subprocess537.078s, not an additional phase |
+| Canonical four fixture roots | 27.185 | Individual concurrent worker sidecars are not additive |
+| Canonical extraction / GCC | 11.775 /37.359 | `arena_complex_v2` phase sidecars |
+| Canonical complete replay wrapper | 662.313 | Six ACCEPT0 and37 controls; `arena_complex_pulse_v2.log.timing.json` |
+| Fourteen scoped harness tests | 4.440 | Wrapper6.060s; `arena_complex_harness_v1.log.timing.json` |
+| Six-gain publication and217-frame rendering | 34.836 | `arena_complex_update_v1.log.timing.json`; no proof/compiler rerun |
+
+```mermaid
+flowchart LR
+    A["Changed28-source closure5.940s"] --> B["First warm replay182.865s"]
+    B --> C["Staged-byte audit:299 inherited CRLF-only differences"]
+    C --> D["Canonical rebuild18.962s;exports1.152s"]
+    D --> E["Cold-invalidated432-source preparation539.532s"]
+    E --> F["Fixtures27.185s;extraction11.775s;GCC37.359s"]
+    F --> G["Canonical replay662.313s;six gains;37 controls"]
+```
+
+The first successful receipt is immutable. Its509 recorded inputs included
+299 inherited CRLF-only differences from staged blobs. A guarded bulk
+formatter changed only those worktree bytes, excluded all142 producer-attested
+inputs and left no tracked content diff. Its status-only postcheck failed on
+Git stat-cache false positives; independent diff/raw-byte audits passed.
+The retry rebuilt the three affected native headers and revalidated every
+selected source after cache invalidation. All509 recorded inputs now equal
+their staged blobs, with no EOL exceptions or rewritten historical hashes.
+
+The539.532s cold-invalidated dependency cost is not the5.940s changed-family
+proof cost. Unchanged `Z3.Seq.BoundaryDispatch` and `Z3.Proof.Checker` were
+observed consuming SMT CPU late in the gate; progressing workers were not
+cancelled. Failed semantics/dispatch attempts and both successful full
+receipts remain under `build\arena_complex_*`. The baseline native build
+overlapped the dispatch-v4 proof wrapper with a bounded two-plus-two worker
+budget. Nested/overlapping durations above must not be added; no continuous
+end-to-end milestone clock was recorded.
+
+Implemented proof improvements include explicit integer-ascribed recursive
+measures, small argument-size facts and separate arithmetic-list, projection
+and equality readbacks, avoiding higher fuel or resource limits. Private
+development snapshots reuse native Linux source trees; production retains
+its byte-checked mirror and complete dependency graph. Next orchestration
+improvement: perform the staged-byte audit before expensive verification.
+For F* sources/engine work, first profile cold queries in the two observed
+dependency hotspots, then split expensive normalization/proofs behind narrow
+contracts where justified; do not weaken source/dependency cache validation,
+proof contracts or limits.
+
+Canonical receipt completed `2026-12-16T02:25:48.507379+00:00`.
+Native SHA256:
+`d4e6c7659514749af77238f5ba4c9cd00722e778c2d7a578fc8cd87e5be5127e`;
+replay library:
+`cdb0092bf8c237cc3b25477b8be2a5212a0b7d13cd53d2ad5d8f02f51e20db87`.
+History217 records745 mixed/182 arithmetic ACCEPTs; producer coverage is
+unchanged. The next requested milestone is the sourced transcendental theory;
+certified native complex producers and equality isolation remain queued.
+
 ## Complex-number mathematical foundation: 2026-12-16
 
 Source: `4c98e6f68` plus the new`Z3.Complex.fsti`/`.fst` and their manifest
