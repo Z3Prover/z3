@@ -22,6 +22,7 @@
 | Boolean truth table witnesses | 2110 | 2390 | 409 | 4495 |
 | Mixed-binder Leibniz equality | 2114 | 2390 | 408 | 4495 |
 | Iteration witnesses | 2119 | 2390 | 405 | 4495 |
+| Equality relation witnesses | 2127 | 2390 | 396 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -597,3 +598,7 @@ the old and new SMT-LIB dumps being identical. Both problems quantify
 relations on individuals. Restricting the candidate to relations on
 functions or predicates restored both `CounterSatisfiable` verdicts in
 **0.028 s** and retained all eight gains in isolation.
+
+**Full-corpus comparison.** The corrected 16-worker sweep solved **2,127** of 4,495 problems at 5 s, compared with **2,119** in the preceding published sweep under the same settings. Fast Vampire misses changed **405 -> 396**. The raw comparison had 11 gains and 3 losses. A six-worker paired recheck reproduced 8 gains and no losses. There were no contradictory verdicts or new `BUG` results, and both countermodel cases remained `CounterSatisfiable`. Vampire measurements were reused.
+
+Reproduced gains: `SEV052^5.p`, `SEV058^5.p`, `SEV082^5.p`, `SEV083^5.p`, `SEV084^5.p`, `SEV086^5.p`, `SEV087^5.p`, `SEV158^5.p`.
