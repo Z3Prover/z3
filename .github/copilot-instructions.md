@@ -920,6 +920,26 @@ three-atom, four-weighted-argument, depth-four and combined 64-node limits,
 closed scopes, exact declarations, negative controls and scoped preservation
 gate. Rational source row 1101 remains outside this integer-only milestone.
 
+### Analytic and regex boundary acceptance
+
+For exact-angle/inverse/parity changes, replay the original native DAG, not only
+the displayed identity: asin/atan/sinh parity has a unary-minus intermediate
+before multiplication by minus one. Authenticate both declarations and give
+unary minus its primitive scalar meaning; compose the existing parity theorem
+with a small AST correspondence lemma. For generic rational ASTs, state the
+positive-denominator fact to SMT rather than asking symbolic `assert_norm` to
+discharge it. Keep proof limits unchanged.
+
+Use the family-local `arithmetic-transcendental` and `regex-algebra` catalogs.
+Keep new controls out of the default global routing unless forwarding and its
+complete fixture closure are intentionally updated. Regex expression-form
+negative loop bounds and negative declaration parameters are different shapes;
+only the former has the checked empty-language case. Unguarded tangent pi-shift
+needs a nonzero-cosine premise; quarter-tangent's root/power leaves need their own
+proofs. Neither a top-level theorem nor a pending-count reduction closes a DAG.
+For a combined milestone, validate all ten gains before recording component
+scopes, preserve each honest scope threshold, and publish once.
+
 ## Cross-machine handoff and safe publication
 
 ### Arena1 milestone stream

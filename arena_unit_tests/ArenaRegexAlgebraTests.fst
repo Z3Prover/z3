@@ -9,6 +9,7 @@ module I = FStar.UInt32
 module L = FStar.List.Tot
 module S = Z3.Regex.RewriteDispatch
 module A = Z3.Regex.AlgebraDispatch
+module P = Z3.Regex.LoopDispatch
 module Legacy = ArenaSeqTests
 module Reverse = ArenaRegexReverseTests
 module Loop = ArenaRegexLoopTests
@@ -70,6 +71,27 @@ let classifier_controls () : Lemma True =
   assert_norm (L.for_all (fun (a,b) -> A.check a b && A.check b a) positives);
   assert_norm (L.for_all (fun (a,b) -> not (A.check a b)) negatives)
 
+let boundary_positives : list (expr & expr) = [
+  (A.union r q, A.union q r);
+  (A.union (A.union v r) (A.union r q), A.union v (A.union r q));
+  (P.expression_lower r (P.numeral (-1)), empty);
+  (P.expression_lower r (P.numeral (-3)), empty)
+]
+let boundary_negatives : list (expr & expr) = [
+  (A.union r q, r);
+  (A.union (A.union v r) (A.union r q), A.union v r);
+  (mutate (A.union r q) "fake-union" (Some op_re_union) [], A.union q r);
+  (mutate (A.union r q) "re.union" None [], A.union q r);
+  (mutate (A.union r q) "re.union" (Some op_re_union) [1], A.union q r);
+  (wrong_domain (A.union r q), A.union q r);
+  (P.expression_lower r (P.numeral (-1)), full);
+  (mutate (P.expression_lower r (P.numeral (-1))) "fake-loop" (Some 440) [], empty);
+  (mutate (P.expression_lower r (P.numeral (-1))) "re.loop" None [], empty);
+  (mutate (P.expression_lower r (P.numeral (-1))) "re.loop" (Some 440) [0], empty);
+  (App { (S.decl 440 "re.loop" [s] s) with int_params=[-1] } [r], empty);
+  (P.expression_lower r (Var 0 P.int_sort), empty)
+]
+
 let rec chain (n:nat) : Tot expr (decreases n) =
   if n=0 then r else
   App { decl_name="opaque-regex"; domain=[s]; range=s; interp=None; int_params=[] }
@@ -95,6 +117,30 @@ fn run (index:I.t)
       Some pair -> { let a,b=pair; ArenaReplay.check (Rewrite a b) a b }
       None -> { 4294967295ul }
     }
+  } else if (I.v index >= 31300 && I.v index < 31308) {
+    let offset=I.v index-31300;
+    match L.nth boundary_positives (offset / 2) {
+      Some pair -> {
+        let a,b=pair;
+        if (offset % 2=0) { ArenaReplay.check (Rewrite a b) a b }
+        else { ArenaReplay.check (Rewrite b a) b a }
+      }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index >= 31400 && I.v index < 31412) {
+    match L.nth boundary_negatives (I.v index-31400) {
+      Some pair -> { let a,b=pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index=31500) {
+    ArenaReplay.check (Rewrite (P.expression_lower r (P.numeral (-1))) empty)
+      (P.expression_lower r (P.numeral (-1))) r
+  } else if (I.v index=31501) {
+    ArenaReplay.check (Trans (Rewrite (P.expression_lower r (P.numeral (-1))) empty) (Refl r))
+      (P.expression_lower r (P.numeral (-1))) r
+  } else if (I.v index=31502) {
+    let bad=Rewrite (A.union r q) r;
+    ArenaReplay.check (Trans bad (Sym bad)) (A.union r q) (A.union r q)
   } else if (I.v index=31200) {
     ArenaReplay.check (Rewrite (concat full full) full) (concat full full) r
   } else if (I.v index=31201) {
