@@ -22,6 +22,7 @@ add_executable(test-z3
   arith_rewriter.cpp
   rewrite_arena.cpp
   arena_rewriter.cpp
+  elim_unconstrained_arena.cpp
   arena_bv_sharing.cpp
   arena_seq_rewriter.cpp
   arena_theory_plugins.cpp

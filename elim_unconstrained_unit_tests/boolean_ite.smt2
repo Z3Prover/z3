@@ -1,0 +1,12 @@
+; expected: sat sat
+(set-option :produce-models true)
+(declare-const c Bool)
+(declare-const x Bool)
+(declare-const y Bool)
+(assert (ite c x y))
+(echo "legacy")
+(check-sat-using (then elim-uncnstr2 smt))
+(get-value ((ite c x y)))
+(echo "arena")
+(check-sat-using (then elim-unconstrained-arena smt))
+(get-value ((ite c x y)))

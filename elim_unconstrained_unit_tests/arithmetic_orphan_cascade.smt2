@@ -1,0 +1,13 @@
+; expected: sat sat
+(set-option :produce-models true)
+(declare-const x Int)
+(declare-const y Int)
+(declare-fun f (Int) Int)
+(assert (= (+ x (f y)) 7))
+(assert (= y 4))
+(echo "legacy")
+(check-sat-using (then elim-uncnstr2 smt))
+(get-value ((= (+ x (f y)) 7) (= y 4)))
+(echo "arena")
+(check-sat-using (then elim-unconstrained-arena smt))
+(get-value ((= (+ x (f y)) 7) (= y 4)))
