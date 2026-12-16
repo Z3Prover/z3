@@ -2,6 +2,9 @@
   "modules": [
     "theories/complex/Z3.Complex.fsti",
     "theories/complex/Z3.Complex.fst",
+    "theories/arith/Z3ArithTranscendentals.fsti",
+    "theories/arith/Z3ArithTranscendentals.fst",
+    "theories/arith/Z3ArithTranscendentalsTests.fst",
     "theories/complex/Z3.Complex.Syntax.fsti",
     "theories/complex/Z3.Complex.Syntax.fst",
     "theories/complex/Z3.Complex.Semantics.fsti",

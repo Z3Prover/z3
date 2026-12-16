@@ -5,6 +5,51 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Transcendental analytic foundation: 2026-12-16
+
+Source: `46d5d6635` plus `Z3ArithTranscendentals.fsti`/`.fst`, its focused
+test module and manifest registrations. Reused native Linux F*2026.12.06,
+checkout SMT5.5.0 (`0d8280a`/`5b7ff75a`), the warm development cache and two
+bounded workers. The cone is the complete five-source mathematical/test
+closure, including the existing Complex interface and implementation. No native changes,
+producer regeneration or full production replay belong to this foundation
+cone. All31 native scout rows240-270 export successfully in1.259s.
+
+| Phase / attempt | Seconds | Evidence |
+|---|---:|---|
+| Initial snapshot/path diagnostic | 11.275 | v1 wrapper; explicit absolute environment path fixes WSL expansion |
+| First verifier attempt | 2.311 | v1b; corrected named refinement binder in analytic record |
+| Interface/implementation proof diagnostic | 5.397 | v2 wrapper; inverse graph needs an exposed result contract |
+| Complete four-source mathematical closure | 1.590 | v3 verifier; snapshot/verifier wrapper6.129s |
+| Complete five-source regression closure | 0.870 | v4 verifier; snapshot/verifier wrapper5.147s, warm reuse |
+
+```mermaid
+flowchart LR
+    A["Explicit complex-exponential basis"] --> B["Derived exp/log/trig laws;135ms maximum"]
+    B --> C["Complete4-source closure1.590s"]
+    C --> D["Pole/log/composition regressions"]
+    D --> E["Warm5-source closure0.870s;wrapper5.147s"]
+```
+
+Sidecars and immutable snapshots are `arena_transcendental_math_v*` under
+`build` and the private native Linux development root, respectively.
+The initial `$PWD` environment setup was expanded outside the intended
+directory; the successful command uses an explicit absolute snapshot path.
+Logarithm construction now exposes its checked positive-inverse/nonpositive
+fallback graph, rather than making clients unfold classical-choice internals.
+This keeps downstream inverse proofs4-8ms. Trig addition is the largest new
+law at135ms, exp-zero61ms and half-pi22ms. The pole counterexample takes17ms.
+Proofs retain resource limit10 and unfolding fuel1; small field helpers use
+zero fuel. No limits or analytic assumptions were increased to obtain a pass.
+
+Times are incremental/warm-cache, not a cold analytic library build. Each
+wrapper includes snapshot/startup and nests its verifier duration; do not
+sum them or infer an unrecorded continuous end-to-end clock. Source staging
+must be checked against Git blobs before the next expensive native replay.
+The next integration cone will include new native operator metadata,
+AST semantics/dispatcher, extraction and actual native DAG/root controls.
+No new matrix gains, producer coverage or extraction are claimed here.
+
 ## Complex AST checker and canonical-byte replay: 2026-12-16
 
 Source: `b818ee9a66afe752e6f1fa457d28fabb61d6b0a0` plus twelve owned

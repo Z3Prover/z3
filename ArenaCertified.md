@@ -1,3 +1,44 @@
+## Transcendental analytic foundation: 2026-12-16
+
+`fstar\theories\arith\Z3ArithTranscendentals.fsti`/`.fst` now supplies the
+requested self-contained analytic basis and derived laws. The explicit
+`analytic_basis` record assumes complex-exponential addition/conjugation,
+positive real-axis values, strict real-axis order and positive-range
+surjectivity, plus a positive pi calibrated by its exponential and the
+positive upper semicircle. The latter excludes incorrectly selecting a later
+odd multiple of pi. Existence of this standard analytic structure is a
+**stated mathematical assumption**, not a formalized Taylor-series development
+or a constructible witness produced by this milestone. No global admissions
+or rewrite-conclusion axioms are added.
+
+The adaptation follows mathlib4 commit
+`c48396450d36e62dabf46953aa0e1345ad907b0d`:
+[complex/real exponential](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Analysis/Complex/Exponential.html),
+[trigonometric foundations](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Analysis/SpecialFunctions/Trigonometric/Basic.html)
+and [positive-domain logarithm](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Analysis/SpecialFunctions/Log/Basic.html).
+Sin/cos are the imaginary/real parts of exponential on the imaginary axis.
+The positive-range logarithm is constructed by classical choice and proved
+unique; its nonpositive values remain arbitrary, rather than importing
+mathlib's particular totalization.
+
+Proved consequences include exp zero/additivity/positivity/injectivity,
+log one and log(exp(x)), trig zero/parity/addition/circle, pi/half-pi values,
+phase shifts and periods. Tan uses the same arbitrary Real quotient as the
+complex theory, so its expansion and2pi period are unconditional. Its pi
+shift is proved only away from cosine zero. A focused regression proves that
+an allowed pole-sensitive quotient actually refutes the unguarded pi shift;
+the checker must not silently replace arbitrary division by zero with zero.
+Other regressions compose phase/inverse laws and preserve nonpositive logs.
+All five sources in the implementation/test dependency closure pass with
+resource limit10; the largest new law takes135ms.
+
+Next connect checked native metadata and a sound AST dispatcher to these laws,
+then extract/replay selected actual native DAGs with negative/root controls.
+All31 baseline rows240-270 export successfully, but **no new transcendental
+ACCEPT or producer mark is claimed yet**. History217 and the six complex
+ACCEPTs below are unchanged. Certified native complex producers and the queued
+equality-isolation/cluster work remain outstanding.
+
 ## Complex AST rewrite acceptance: 2026-12-16
 
 All six requested complex rows **280-285 now ACCEPT0**. Checked native
