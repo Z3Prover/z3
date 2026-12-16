@@ -19,14 +19,17 @@
 #include "ast/array_decl_plugin.h"
 #include "ast/decl_collector.h"
 #include "ast/expr_abstract.h"
+#include "ast/for_each_expr.h"
 #include "ast/ast_util.h"
 #include "ast/polymorphism_util.h"
 #include "ast/well_sorted.h"
 #include "ast/rewriter/expr_safe_replace.h"
+#include "ast/rewriter/var_subst.h"
 #include "ast/simplifiers/then_simplifier.h"
 #include "ast/simplifiers/rewriter_simplifier.h"
 #include "ast/simplifiers/lambda_simplifier.h"
 #include "ast/simplifiers/leibniz_simplifier.h"
+#include "ast/substitution/unifier.h"
 #include "solver/solver.h"
 #include "cmd_context/cmd_context.h"
 #include "cmd_context/tptp_frontend.h"
@@ -3003,6 +3006,148 @@ static void report_szs_status(char const* produced, std::string const& expected)
         std::cout << "% SZS status " << produced << "\n";
 }
 
+namespace {
+// A shrinking equality can overlap an instance of another equality without
+// waiting for the common redex to appear as a ground E-matching term.
+class tptp_equational_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_equations = 48;
+    static constexpr unsigned max_term_size = 24;
+    static constexpr unsigned max_decls = 6;
+
+    struct equation {
+        quantifier* q;
+        expr* lhs;
+        expr* rhs;
+    };
+
+    bool get_equation(expr* f, equation& e) {
+        if (!is_forall(f))
+            return false;
+        quantifier* q = to_quantifier(f);
+        expr *lhs, *rhs;
+        if (q->get_num_decls() > max_decls || has_quantifiers(q->get_expr()) ||
+            !m.is_eq(q->get_expr(), lhs, rhs) || m.is_bool(lhs))
+            return false;
+        unsigned lsize = get_num_exprs(lhs), rsize = get_num_exprs(rhs);
+        if (lsize > max_term_size || rsize > max_term_size)
+            return false;
+        if (lsize < rsize)
+            std::swap(lhs, rhs);
+        e = {q, lhs, rhs};
+        return true;
+    }
+
+    expr_ref overlap(equation const& from, equation const& into, expr* side, expr* other,
+                     app* subterm, unifier& unify, substitution& subst) {
+        expr_ref result(m);
+        subst.reset();
+        if (!unify(from.lhs, subterm, subst))
+            return result;
+
+        // The two premises have independent binders, even on a self-overlap.
+        unsigned deltas[] = {0, from.q->get_num_decls()};
+        expr_ref lhs(m), rhs(m), redex(m), reduct(m);
+        subst.apply(2, deltas, expr_offset(side, 1), lhs);
+        subst.apply(2, deltas, expr_offset(other, 1), rhs);
+        subst.apply(2, deltas, expr_offset(from.lhs, 0), redex);
+        subst.apply(2, deltas, expr_offset(from.rhs, 0), reduct);
+
+        expr_safe_replace replace(m);
+        replace.insert(redex, reduct);
+        replace(lhs);
+        if (lhs == rhs || get_num_exprs(lhs) > max_term_size || get_num_exprs(rhs) > max_term_size)
+            return result;
+
+        ptr_buffer<sort> sorts;
+        for (auto* q : {into.q, from.q})
+            for (unsigned i = 0; i < q->get_num_decls(); ++i)
+                sorts.push_back(q->get_decl_sort(i));
+        svector<symbol> names(sorts.size(), symbol("x"));
+        expr_ref body(m.mk_eq(lhs, rhs), m);
+        quantifier_ref q(m.mk_forall(sorts.size(), sorts.data(), names.data(), body), m);
+        return elim_unused_vars(m, q, params_ref());
+    }
+
+public:
+    tptp_equational_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s) {}
+
+    char const* name() const override { return "tptp-equational"; }
+
+    void reduce() override {
+        if (proofs_enabled() || qtail() - qhead() > 12)
+            return;
+        vector<equation> equations;
+        expr_mark seen;
+        array_util arrays(m);
+        bool has_higher_order_application = false;
+        for (unsigned i : indices()) {
+            equation e;
+            if (!get_equation(m_fmls[i].fml(), e))
+                continue;
+            if (m_fmls[i].dep())
+                return;
+            equations.push_back(e);
+            seen.mark(e.q, true);
+            has_higher_order_application |= arrays.is_select(e.lhs);
+        }
+        if (!has_higher_order_application || equations.size() < 2)
+            return;
+
+        unifier unify(m);
+        substitution subst(m);
+        subst.reserve(2, max_decls);
+        unsigned first_new = 0;
+        for (unsigned round = 0; round < 4; ++round) {
+            unsigned end = equations.size();
+            for (unsigned i = 0; i < end; ++i) {
+                equation from = equations[i];
+                if (!is_app(from.lhs) || get_num_exprs(from.lhs) <= get_num_exprs(from.rhs))
+                    continue;
+                func_decl* head = to_app(from.lhs)->get_decl();
+                for (unsigned j = i < first_new ? first_new : 0; j < end; ++j) {
+                    if (!m.inc() || equations.size() >= max_equations)
+                        return;
+                    equation into = equations[j];
+                    for (auto [side, other] : {std::pair{into.lhs, into.rhs}, std::pair{into.rhs, into.lhs}}) {
+                        ptr_vector<expr> todo;
+                        expr_mark visited;
+                        todo.push_back(side);
+                        while (!todo.empty()) {
+                            expr* t = todo.back();
+                            todo.pop_back();
+                            if (!is_app(t) || visited.is_marked(t))
+                                continue;
+                            visited.mark(t, true);
+                            app* a = to_app(t);
+                            for (expr* arg : *a)
+                                todo.push_back(arg);
+                            if (a->get_decl() != head)
+                                continue;
+                            expr_ref f = overlap(from, into, side, other, a, unify, subst);
+                            if (!f || seen.is_marked(f))
+                                continue;
+                            equation derived;
+                            if (!get_equation(f, derived))
+                                continue;
+                            SASSERT(is_well_sorted(m, f));
+                            m_fmls.add(dependent_expr(m, f, nullptr, nullptr));
+                            seen.mark(f, true);
+                            equations.push_back(derived);
+                            if (equations.size() >= max_equations)
+                                return;
+                        }
+                    }
+                }
+            }
+            if (end == equations.size())
+                return;
+            first_new = end;
+        }
+    }
+};
+}
+
 static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
     register_on_timeout_proc(on_timeout);
     try {
@@ -3015,13 +3160,14 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
         p.assert_distinct_objects();
 
 
-        // Pre-processing pipeline applied to the solver's assertions before search:
-        // simplify -> unfold lambda-defined constants (shallow HOL/modal embeddings) -> simplify.
+        // Simplify and unfold lambda definitions before adding optional
+        // higher-order instantiation and equational consequences.
         // Must be installed before set_solver_factory(), which eagerly builds the solver.
-        if (tptp().unfold_lambda_macros() || tptp().leibniz_instantiation()) {
+        if (tptp().unfold_lambda_macros() || tptp().leibniz_instantiation() || tptp().equational_overlaps()) {
             bool do_lambda = tptp().unfold_lambda_macros();
             bool do_leibniz = tptp().leibniz_instantiation();
-            simplifier_factory factory = [do_lambda, do_leibniz](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_equational = tptp().equational_overlaps();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 if (do_lambda) {
@@ -3032,6 +3178,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                     t->add_simplifier(alloc(leibniz_simplifier, m, p, st));
                     t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 }
+                if (do_equational)
+                    t->add_simplifier(alloc(tptp_equational_simplifier, m, st));
                 return t.detach();
             };
             ctx.set_simplifier_factory(factory);

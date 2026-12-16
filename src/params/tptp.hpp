@@ -19,7 +19,8 @@ Abstract:
   SYMBOL_(root,                   "root",                   "",     "root directory for resolving TPTP include() axiom paths (replaces the TPTP environment variable)") \
   SYMBOL_(dump_smt2,              "dump_smt2",              "",     "if non-empty, file path to dump the parsed TPTP goal as an SMT-LIB2 benchmark (replaces the Z3_TPTP_DUMP_SMT2 environment variable)") \
   BOOL_  (unfold_lambda_macros,   "unfold_lambda_macros",   true,   "pre-process the goal by unfolding constants that are defined as lambda terms (shallow embeddings of higher-order/modal operators), inlining and beta-reducing their occurrences") \
-  BOOL_  (leibniz_instantiation,  "leibniz_instantiation",  false,  "pre-process the goal by synthesizing and adding Leibniz-equality style instantiations of universally quantified predicate variables applied to distinct argument terms")
+  BOOL_  (leibniz_instantiation,  "leibniz_instantiation",  false,  "pre-process the goal by synthesizing and adding Leibniz-equality style instantiations of universally quantified predicate variables applied to distinct argument terms") \
+  BOOL_  (equational_overlaps,    "equational_overlaps",    true,   "add bounded consequences of overlapping universal equations in small higher-order goals")
 
 Z3_DEFINE_MODULE_PARAMS(tptp, "tptp", TPTP_LIST, "TPTP frontend parameters");
 

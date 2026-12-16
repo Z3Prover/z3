@@ -163,6 +163,36 @@ class TestShellArguments(unittest.TestCase):
         result = self.run_z3("-log", "input.log")
         self.assertNotIn(".log extension", result.stderr)
 
+    def test_tptp_equational_overlaps(self):
+        declarations = """\
+thf(unit_type,type,unit: $i).
+thf(inv_type,type,inv: $i > $i).
+thf(mul_type,type,mul: $i > $i > $i).
+"""
+        left_inverse = """\
+thf(left_inv,axiom,![X:$i]: (mul @ (inv @ X) @ X) = unit).
+thf(right_inv,conjecture,![X:$i]: (mul @ X @ (inv @ X)) = unit).
+"""
+        cases = [
+            ("""\
+thf(assoc,axiom,![X:$i,Y:$i,Z:$i]:
+  (mul @ (mul @ X @ Y) @ Z) = (mul @ X @ (mul @ Y @ Z))).
+thf(left_unit,axiom,![X:$i]: (mul @ unit @ X) = X).
+""", "Theorem"),
+            ("""\
+thf(other_type,type,other: $i).
+thf(two_elements,axiom,other != unit).
+thf(domain,axiom,![X:$i]: (X = unit | X = other)).
+thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
+""", "CounterSatisfiable"),
+        ]
+        for axioms, status in cases:
+            with self.subTest(status=status):
+                (self.root / "overlaps.p").write_text(declarations + axioms + left_inverse)
+                result = self.run_z3("-tptp", "-T:5", "overlaps.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"% SZS status {status}\n", result.stdout)
+
     def test_api_trace_compatibility(self):
         (self.root / "trace.log").write_text('M "trace replayed"\n')
         for arguments in (("trace.log",), ("-log", "trace.log"),

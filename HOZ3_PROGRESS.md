@@ -1,0 +1,90 @@
+# Higher-order Z3 benchmark progress
+
+![Z3 and Vampire coverage over time](HOZ3_PROGRESS.svg)
+
+| Run | Z3 solved | Vampire solved | Fast Vampire proofs missed by Z3 | Suite size |
+| --- | ---: | ---: | ---: | ---: |
+
+| Focused suite | Baseline Z3 | Patched Z3 | Suite size |
+| --- | ---: | ---: | ---: |
+| ALG270-289, version 5 | 5 | 7 | 20 |
+
+## Reproduce the comparison
+
+Install the official [TPTP v10.0.0 corpus](https://tptp.org/TPTP/Distribution/TPTP-v10.0.0.tgz)
+and [Vampire v5.1.2](https://github.com/vprover/vampire/releases/tag/v5.1.2).
+Run both solvers under the same Linux/WSL installation. On this host, from the
+repository root in Ubuntu 24.04 WSL:
+
+```sh
+mkdir -p /root/hoz3-data
+tar -xzf /mnt/c/TPTP/TPTP-v10.0.0.tgz -C /root/hoz3-data \
+    TPTP-v10.0.0/Problems TPTP-v10.0.0/Axioms
+cmake -G Ninja -S . -B /root/hoz3-build -DCMAKE_BUILD_TYPE=Release -DZ3_BUILD_PYTHON_BINDINGS=ON
+cmake --build /root/hoz3-build --parallel 10 --target shell test-z3 build_z3_python_bindings
+cp /root/hoz3-build/z3 /root/hoz3-data/z3-baseline
+python3 scripts/hoz3.py /root/hoz3-data/TPTP-v10.0.0 \
+    --vampire vampire --z3 /root/hoz3-data/z3-baseline --revision "$(git rev-parse HEAD)" \
+    --extract /mnt/c/TPTP/HigherOrder --workers 6 --progress baseline
+```
+
+The TPTP archive SHA-256 is `f23c2cb84c501f2c9441a4c056111d4db9a1e07dc74421760563ff0e2917499e`.
+The full corpus is installed in `C:\TPTP`. The WSL-native copy avoids timing
+cross-filesystem file access and serves as the include root. The subset under
+`C:\TPTP\HigherOrder` contains problem files and `modal-excluded.txt`.
+The filter checks TPTP modal syntax,
+legacy modal operator names and modal annotations in problem and include files.
+The benchmark runner caches measurements next to the corpus, keyed by solver
+binary, command, revision (Z3), and worker count. Use a new progress label after
+a validated change. Compare solved sets as well as totals and investigate any
+new `BUG` result or previously solved problem lost.
+
+Vampire can reject higher-order inputs that require built-in theory reasoning
+(for example, `ANA046^1.p`). A run that exits without an SZS status is recorded
+as an exit, not a timeout or a solve.
+
+## Investigations
+
+### ALG281^5: overlap universal equalities before ground E-matching
+
+Vampire proved `Problems/ALG/ALG281^5.p` in **0.034 s**; baseline Z3 timed out.
+This is a THF input, but the proof only needs equational reasoning. Z3 encodes
+the application as nested array selects. Changing the encoding to ordinary
+uninterpreted functions still timed out; the missing step was inferring new
+universal equations without waiting for matching ground terms.
+
+**Informal proof.** Write multiplication as `*`, the left identity as `e`,
+and the left inverse operation as `j`. Associativity, `j(x) * x = e`, and
+`e * y = y` give `j(x) * (x * y) = y`. Apply this identity again with `j(x)`
+as its first argument and `x * y` as its second. The inner product reduces to
+`y`, so `j(j(x)) * y = x * y`. Set `y = j(x)` and use the original left-inverse
+law at `j(x)` to conclude `x * j(x) = e`.
+
+**What Vampire did.** It negated the goal and introduced a counterexample
+constant. Constrained superposition and demodulation gave the first identity
+(`f13`, `f16`). A self-overlap produced the second identity (`f21`).
+Superposition into the original inverse axiom gave the right-inverse law
+(`f46`), contradicting the counterexample (`f71`, `f72`).
+
+**Change.** Z3 now adds a bounded set of overlap consequences for small TPTP
+goals with applicative equations. It unifies a shrinking side with a nonvariable
+subterm of another equation using separate variable banks, then adds the
+universally closed consequence. It keeps all premises, skips proof-tracking
+states, and can be disabled with `tptp.equational_overlaps=false`.
+
+**Focused comparison.** Five-second wall limit, paired cases `ALG270^5.p`
+through `ALG289^5.p`: baseline Z3 solved **5/20**, patched Z3 solved **7/20**,
+with no solved case lost. This is a focused result, not a full-corpus delta.
+
+| Benchmark | Baseline Z3 | Patched Z3 |
+| --- | --- | --- |
+| `ALG281^5.p` | 5.000 s / Timeout | 0.232 s / Theorem |
+| `ALG284^5.p` | 5.000 s / Timeout | 2.353 s / Theorem |
+
+The theorem regression times out on the original shell and passes on the
+patched shell. The same test also checks that a variant without a left identity
+remains counter-satisfiable. `test-z3 /a` passed all 153 tests. The separate
+`tptp` test still fails on its rational-literal error-code assertion; the
+original shell and the patched shell with overlaps disabled reproduce it.
+The shell suite's `.log` diagnostic test also fails identically on the
+original and patched binaries.
