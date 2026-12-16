@@ -5,6 +5,83 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## 2026-12-16 Seq-32 local derivative certification
+
+The full source-matching replay at **20:16:59 UTC** records **1,116
+ACCEPT / 29 PARTIAL / zero unsupported**, **416/418 Strings** and
+**3,337 passing global controls**. Relative to validated `b752f29d7`,
+r0934 is the only owned gain, with no inherited gains or regressions.
+One structural producer schema adds partial r0934 coverage separately;
+it does not certify the literal matrix fixture or count toward ACCEPT.
+The ordinary ten-owned-row threshold is unmet; after these checks, the user
+explicitly approved publishing this final one-row milestone to `arena4`,
+followed by merging `origin/arena`. Other milestones retain their existing
+counting policy. Further work targets certified producers when checker
+gaps run dry, with producer progress reported separately.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Corrected fixture dependency preflight | 189.796 | three roots; complete 518-source implementation graph |
+| Genuine producer verification/generation | 498.995 | complete producer/test closure, C extraction and 173-file provenance agreement |
+| Incremental native build | 46.337 | shell, test-z3, library and configured Python bindings; four workers |
+| Native integration tests | 22.903 | four affected arena suites, including String/SeqInt derivative producers and refusals |
+| Scoped native extraction | 0.904 | original r0934 fixture |
+| Scoped Pulse command wall | 1,212.693 | one ACCEPT row and 27 exact controls |
+| Production verifier subprocess | 902.106 | complete 518-source strict gate, inside the scoped command |
+| Recorded production gate | 909.800 | verifier plus source/checked-hash authentication; retained by the later full campaign |
+| Full native extraction | 27.483 | all 1,145 cases |
+| Full Pulse command wall | 815.046 | matching retained production gate, 82 fixture checks, extraction, C compilation and replay |
+| Full fixture verification | 467.899 | contained in full command wall |
+| Full Cherry extraction | 41.847 | contained in full command wall |
+| Full GCC 15 C compilation | 54.423 | contained in full command wall; existing `--c-opt 0` mode |
+
+Contained intervals are not added to enclosing command walls. In particular,
+the retained 909.800-second production gate is **not** fresh work inside the
+815.046-second full command. Its actual verifier ran from **19:45:50 UTC**
+for 902.106 seconds during the scoped campaign. Exact source/tool/checked
+hashes authenticate reuse; the full run freshly invokes its matching
+compiled cases and controls. Compilation optimization remains complete at
+`d5721e091`; no new optimization experiment or proof-limit change occurred.
+
+The initial fixture preflight failed after **120.762s** because the new
+test fixture used reserved F* keyword `opaque`; renaming the local binding
+fixed it. A native-build launcher quoting error failed before compilation
+in **0.048s**. Default Python library lookup failed in **0.392s** by selecting
+an incompatible DLL; explicit checkout-only lookup loads the freshly built
+`build\libz3.dll` and the SMT/model smoke passes in **0.262s**. An intermediate
+smoke assertion incorrectly inspected a private attribute deleted by the
+generated bindings (**0.249s**); the corrected harness records actual
+`ctypes.CDLL` loading instead. Failed receipts remain separate and do not
+count as successful proof/build work. Native SMT/help smokes also pass.
+
+The primitive checker and structural producer were first proved in a
+complete 44-source diagnostic closure. Its corrected launcher takes
+**198.711s** including staging/dependency discovery; verifier time is
+**35.04s**. The first diagnostic's **196.963s** failure was a launcher passing
+the whole solver banner to numeric `--z3version`, not a successful proof.
+The subsequent genuine producer and strict integrated checker gates above
+supersede that diagnostic as integration evidence.
+
+| Final source-rooted check | Tests | Command wall seconds |
+|---|---:|---:|
+| Compiled RewriteRules runtime | 4,488; no skips | 45.120 |
+| Reporting, routing, scoped history and external adapters | 138; two expected skips | 47.281 |
+| Progress renderer tests | 19; one expected skip | 3.199 |
+| Exact artifact/source/actual-asset audit | 729 worktree hashes; 173 producer files | 16.823 |
+
+The internal unittest intervals are 44.035s, 46.800s and 2.823s;
+the table records enclosing command walls. Official report/history update
+including its initial render takes **45.088s**, historical-prose preservation
+**1.410s**, and final actual SVG/GIF/HTML render **43.860s**. The resulting
+322-frame GIF retains all 321 exact historical records and 43 distinct
+supplemental badges. SVG/HTML renderer parity, embedded JavaScript syntax,
+actual GIF transition pixels, source/tool hashes and all external columns
+pass. Of 6,825 native artifacts, 6,824 remain byte-identical and only r0934's
+intended `.fst.inc` derivative tag changes. Six displaced report prose
+blocks were restored; final baseline-prose audit finds none missing.
+These audits precede the user-approved final publication. No arena4 Pages
+dispatch occurred.
+
 ## 2026-12-16 R42 arena4 integration replay
 
 The merged sources join local `e10039ba5` and arena `3aec4db16`.

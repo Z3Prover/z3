@@ -637,6 +637,10 @@ class RegexGroundScopedAcceptance(ScopedAcceptance):
     family = "regex-ground"
     row_numbers = {917, 918, 939, 940, 941, 954, 955, 956, 958, 959}
 
+class RegexDerivativeScopedAcceptance(ScopedAcceptance):
+    family = "regex-derivative"
+    row_numbers = {934}
+
 class RegexLanguageScopedAcceptance(ScopedAcceptance):
     family = "regex-language"
     row_numbers = {931, 932, 933, 976, 977, 978, 980, 982, 983, 984}

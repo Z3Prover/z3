@@ -73,7 +73,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 47000 && I.v index < 47027) {
+  if (I.v index >= 61000 && I.v index < 61203) {
+    ArenaRegexDerivativeTests.run index
+  } else if (I.v index >= 47000 && I.v index < 47027) {
     FoldSummarySequence.run index
   } else if (I.v index >= 60000 && I.v index < 60042) {
     ArenaSeqDecimalTests.cases_length ();

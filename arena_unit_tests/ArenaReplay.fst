@@ -41,6 +41,7 @@ module MembershipRegex = Z3.Regex.MembershipDispatch
 module StructuralMembershipRegex = Z3.Regex.MembershipStructureDispatch
 module StructuralRegex = Z3.Regex.StructuralDispatch
 module GroundRegex = Z3.Regex.GroundDispatch
+module DerivativeRegex = Z3.Regex.DerivativeDispatch
 module LanguageRegex = Z3.Regex.LanguageDispatch
 module IntervalWordRegex = Z3.Regex.IntervalWordDispatch
 module LoopAlgebraRegex = Z3.Regex.LoopAlgebraDispatch
@@ -108,6 +109,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      StructuralMembershipRegex.check a b ||
      StructuralRegex.check a b ||
      GroundRegex.check a b ||
+     DerivativeRegex.check a b ||
      LanguageRegex.check a b ||
      IntervalWordRegex.check a b || IntervalWordRegex.check_range a b ||
      LoopAlgebraRegex.check a b ||

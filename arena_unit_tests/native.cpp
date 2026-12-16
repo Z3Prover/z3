@@ -871,6 +871,7 @@ struct exporter {
                 return 448;
             }
             case OP_RE_REVERSE: return 437;
+            case OP_RE_DERIVATIVE: return 449;
             case OP_RE_RANGE: return 438;
             case OP_RE_FULL_CHAR_SET: return 439;
             case OP_RE_LOOP: return 440;

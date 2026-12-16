@@ -223,6 +223,7 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         case OP_STRING_ITOS: result.op = 130; break;
         case OP_STRING_STOI: result.op = 131; break;
         case OP_RE_REVERSE: result.op = 119; break;
+        case OP_RE_DERIVATIVE: result.op = 133; break;
         case OP_RE_FULL_CHAR_SET: result.op = 128; break;
         case OP_RE_LOOP:
             if (result.parameters == 2 &&
@@ -303,6 +304,10 @@ Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source) const
     auto p = describe(source, source);
     if (p.source.op == 100)
         p.bound = view({p.third.arg0});
+    else if (p.source.op == 133) {
+        p.factor = view({p.right0.arg0});
+        p.atom = view({p.right0.arg1});
+    }
     else if (p.source.op == 91 && (p.left.op == 100 || p.left.op == 118))
         p.bound = view({p.left.arg2});
     else if ((p.source.op == 102 || p.source.op == 103) && p.left.op == 90) {
@@ -381,6 +386,8 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
         auto word = b.mk(m_seq_family, OP_SEQ_CONCAT, {{plan.operand}, {plan.second}});
         result = b.mk(m_seq_family, OP_SEQ_TO_RE, {word}, 0, nullptr, b.a.get_sort(source));
     }
+    else if (plan.kind == 316)
+        result = b.mk(m_seq_family, OP_SEQ_TO_RE, {{plan.operand}}, 0, nullptr, b.a.get_sort(source));
     else if (plan.kind == 400) {
         parameter s(b.a.get_sort(source));
         result = b.mk(m_finite_set_family, OP_FINITE_SET_EMPTY, {}, 1, &s);

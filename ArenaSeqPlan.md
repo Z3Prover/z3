@@ -35,6 +35,7 @@ discharge a checker leaf.
 | Seq-29: first and global replacement | 15 | Target r0724, r0731-r0733, r0735-r0738 and r0741-r0742; also closes r0739/r0743-r0744 and replacement congruence under membership r0950/r0952. Prove primitive leftmost first replacement and nonoverlapping global replacement; relate singleton global replacement to Lean `StrFuns.replaceAllChar`. Reuse partial words without assuming symbolic elements distinct. Certify global-replacement empty-needle, same-needle/replacement and empty-source/empty-replacement selection producers, authenticating the native opcode and canonical checker declaration. Retain unresolved matches, unsupported carriers and exhausted budgets. | Complete: 320/418 Strings, 944 total ACCEPTs; fifteen owned gains, three producer schemas and three full producer rows; matching full replay and all 3,072 compiled controls pass |
 | Seq-30: integer decimal conversions | 10 | Target r0783-r0786, r0789-r0791, r0805 and r0816-r0817. Reuse the proved `StringToInt` digit core and connect it to the primitive ASCII meanings in Lean `SeqRegular/Decimal.lean`. Prove concrete parsing/printing, integer and short-word round trips, trailing digits, leading zero and canonical printed-word equality; authenticate the original nested native ITE leaves. Certify negative-integer printing and empty-string parsing with existing plans and strict packet guards. Keep signed/unsigned BV conversions separate. | Complete: 330/418 Strings, 954 total ACCEPTs; ten owned gains, two restricted producer schemas and two additional partial producer rows; matching full replay, all 3,112 compiled controls and 163 full native tests pass |
 | Seq-31: shifted maps, typed folds and replacement boundaries | 10 | Target r0605, r0687, r0697-r0698 and r0763-r0768. Prove signed extract/mapi composition, append/map and identity folds, constant increments, indexed sums and Boolean conjunction from primitive list/fold meanings. Certify sort-linked first-replacement prefix/suffix producers. Keep unguarded mapped access r0655-r0656 PARTIAL. | Complete: 393/418 Strings, 1,091 total ACCEPTs; ten owned gains, two producer schemas and two full producer rows; matching full/scoped replay, 4,769 runtime tests, 164 bounded native suites and actual-asset/provenance audits pass |
+| Seq-32: explicit derivatives, final checker completion phase | 1; user-approved final publication exception | Authenticate the exact native derivative declaration and prove bounded ground-word derivatives from primitive left-quotient membership and Lean `derivative_correct`. Certify the independent polymorphic unit-prefix arena producer, retaining wrong-head, namesake, shape, carrier and bound refusals. | Complete: r0934 ACCEPT, 416/418 Strings, 1,116 total ACCEPTs; one producer schema and one partial producer row; full/scoped replay and all 3,337 global controls pass. The user explicitly approved publishing this final one-row milestone. |
 
 The mandatory post-Seq-21 merge of arena `24ced64a4` into published
 `36b47844d` retains **201/418 Strings ACCEPTs** and **815 total ACCEPTs**.
@@ -1235,7 +1236,69 @@ ownership, history and actual-asset audit passes.
 
 ## Remaining dependency-ordered backlog
 
-### R42 integration replay: three remaining rows
+### Seq-32 local derivative replay: two bounds-blocked rows
+
+The complete source-matching replay in `build/arena4-seq32-full-attempt1`
+passes at **2026-12-16 20:16:59 UTC**: **1,116 ACCEPT / 29 PARTIAL /
+zero unsupported**, **416/418 Strings** and **3,337 passing global
+controls**. Relative to validated `b752f29d7`, the only newly accepted
+row is **r0934**. All prior ACCEPTs and pending bounds are preserved;
+inherited gains are zero. The user explicitly approved a final one-row
+publication exception to `arena4`; the ordinary ten-owned-row threshold
+remains unchanged for other milestones.
+
+The independent checker follows Lean `Derivatives.lean`'s
+`derivative_correct`: derivative membership is primitive left quotient.
+It authenticates native tag 449 and the entire canonical declaration,
+then checks singleton ground words within the existing 32-character
+bound. Its scoped native replay passes r0934 and 27 exact controls.
+The independent arena producer handles the structural polymorphic
+`to_re(unit(head) ++ tail)` case with the identical head node. String
+and integer-sequence public native positives/refusals pass. This adds
+one schema and one **partial**, not full, producer row:
+**121 schemas / 60 full / 35 partial Strings rows**.
+
+The complete producer/test closure and genuine generation pass with
+173 exact provenance files and unchanged shared ABI. Strict checking
+covers 518 production dependencies, four scoped fixture modules and
+82 full fixture modules. The full campaign authenticates and retains
+the preceding scoped production-gate receipt; it does not relabel
+unchanged cached proofs as fresh verification.
+
+Final validation passes **4,488 compiled runtime tests** without skips,
+**138 reporting/routing/history/external-adapter tests** with two expected
+skips, and **19 renderer tests** with one expected skip. Exact worktree,
+artifact and actual-asset audits pass: 729 hashes, 173 producer provenance
+files, 6,824 unchanged native artifacts and only r0934's intended transport
+change. All 321 frozen history records, external columns and 43 supplemental
+badges survive; actual SVG/GIF/HTML are regenerated for 322 rounds.
+
+| Remaining matrix rows | Required next semantic work |
+|---|---|
+| r0655-r0656 | Authenticate an in-bounds premise from proof context before applying map/mapi access commutation. Preserve arbitrary primitive out-of-range values and keep the original unguarded fixtures PARTIAL; do not assume the rewrite equation or change its meaning. |
+
+No ordinary unguarded sequence/regex matrix gap remains. Even accepting
+both bounded-access rows could not yield ten new owned rows from this
+baseline. Do not count inherited coverage, producer schemas, control
+instances or supplemental badges toward the publication threshold.
+The user explicitly authorized publishing this final one-row milestone,
+then merging `origin/arena`. That exception does not certify bounds or
+turn producer/control counts into ACCEPT gains.
+
+### Producer-first continuation after checker exhaustion
+
+The user directed further work on certified rules when checker gaps run
+dry. After the approved Seq-32 publication, mandatory arena integration,
+source-matching validation and cooldown, select coherent missing sequence
+or regex producer families from the matrix. Prefer independently proved
+polymorphic structural rules and reuse the stable arena packet ABI.
+Require primitive-semantic proofs, genuine generation, exact source/tool
+provenance, packet refusals, public native integration tests and matching
+checker replay. Make producer schemas and full/partial producer rows
+visible in all three reports and actual SVG/GIF/HTML; do not count them
+as new checker ACCEPTs or weaken the r0655-r0656 bounds requirement.
+
+### Historical R42 integration replay: three remaining rows
 
 The source-matching full replay in `build/arena4-r42-integration-full`
 passes at **2026-12-16 18:12:44 UTC**: **1,115 ACCEPT / 30 PARTIAL /

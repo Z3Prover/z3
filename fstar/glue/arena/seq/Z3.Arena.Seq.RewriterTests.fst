@@ -13,6 +13,7 @@ module T = Z3.Arena.Seq.Singletons
 module Y = Z3.Arena.Seq.Cancellation
 module Z = Z3.Arena.Seq.Replacements
 module F = Z3.Arena.Seq.Decimal
+module D = Z3.Arena.Seq.Derivatives
 module O = Z3.Arena.Seq.Loops
 module K = Z3.Arena.Seq.StarClosures
 module I = FStar.Int32
@@ -41,6 +42,36 @@ let all_left (p:request) = { p with left = { p.left with op = 93ul } }
 let all_right (p:request) = { p with right = { p.right with op = 93ul } }
 let self (p:request) =
   { p with source = { p.source with arg1 = p.left.id }; right = p.left }
+let derivative_packet () : request =
+  let p = binary 133ul in
+  { p with
+    source={ p.source with high=10ul };
+    left={ p.left with sort_tag=4ul; width=11ul };
+    right={ p.right with op=105ul; arity=1ul; arg0=4ul; high=10ul };
+    right0={ leaf with id=4ul; sort_tag=5ul; width=10ul;
+      op=90ul; arity=2ul; arg0=5ul; arg1=6ul };
+    factor={ leaf with id=5ul; sort_tag=5ul; width=10ul;
+      op=89ul; arity=1ul; arg0=1ul };
+    atom={ leaf with id=6ul; sort_tag=5ul; width=10ul } }
+let controls_derivative () : GTot bool =
+  let p = derivative_packet () in
+  (S.reduce p).kind = 316ul && (S.reduce p).operand = p.atom.id &&
+  not (D.checked p { (S.reduce p) with operand=p.factor.id }) &&
+  (S.reduce { p with source={ p.source with op=0ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arity=1ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arg1=9ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with op=0ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with width=21ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with high=11ul } }).kind = 0ul &&
+  (S.reduce { p with right0={ p.right0 with width=11ul } }).kind = 0ul &&
+  (S.reduce { p with right0={ p.right0 with arg1=9ul } }).kind = 0ul &&
+  (S.reduce { p with factor={ p.factor with op=0ul } }).kind = 0ul &&
+  (S.reduce { p with factor={ p.factor with arg0=9ul } }).kind = 0ul &&
+  (S.reduce { p with atom={ p.atom with width=11ul } }).kind = 0ul &&
+  (S.reduce { p with atom={ p.atom with id=4294967295ul } }).kind = 0ul
+let lemma_derivative () : Lemma True =
+  assert_norm (controls_derivative ())
 let cancellation_packet (prefix:bool) : request =
   let a = { leaf with id=4ul; sort_tag=5ul } in
   let b = { a with id=5ul } in

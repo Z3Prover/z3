@@ -769,6 +769,24 @@ void tst_arena_certified_expansion() {
                                         to_sort(s->get_parameter(0).get_ast())), m);
             expr_ref unit(seq.str.mk_unit(element), m);
             check(sequences, seq.str.mk_length(unit), one);
+            expr_ref derivative_word(seq.str.mk_concat(unit, x), m);
+            expr_ref derivative_regex(seq.re.mk_to_re(derivative_word), m);
+            expr_ref derivative_expected(seq.re.mk_to_re(x), m);
+            expr_ref other_element(m.mk_const(symbol("certified_derivative_other"),
+                                             element->get_sort()), m);
+            check(sequences, seq.re.mk_derivative(element, derivative_regex), derivative_expected);
+            check(sequences, seq.re.mk_derivative(other_element, derivative_regex), nullptr);
+            expr_ref derivative_unit(seq.re.mk_to_re(unit), m);
+            check(sequences, seq.re.mk_derivative(element, derivative_unit), nullptr);
+            expr_ref derivative_suffix(seq.str.mk_concat(x, unit), m);
+            expr_ref derivative_suffix_regex(seq.re.mk_to_re(derivative_suffix), m);
+            check(sequences, seq.re.mk_derivative(element, derivative_suffix_regex), nullptr);
+            sort* derivative_domain[] = {element->get_sort(), derivative_regex->get_sort()};
+            func_decl_ref derivative_namesake(m.mk_func_decl(symbol("re.derivative"), 2,
+                derivative_domain, derivative_regex->get_sort()), m);
+            expr_ref opaque_derivative(m.mk_app(derivative_namesake.get(), element.get(),
+                                                derivative_regex.get()), m);
+            check(sequences, opaque_derivative, nullptr);
             sort* element_sort = element->get_sort();
             expr_ref mapping(m.mk_const(symbol("certified_map"),
                                        arrays.mk_array_sort(element_sort, m.mk_bool_sort())), m);
