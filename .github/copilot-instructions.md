@@ -738,6 +738,13 @@ C++ changes need their native cone and real certified fixtures, not regeneration
 when all attested kernel/provenance bytes are unchanged. Restricted Boolean
 signatures earn partial producer marks, never new replay ACCEPTs.
 
+Binary Boolean `distinct` uses the existing Boolean encoder for its operands,
+not independent opaque equality atoms. Keep matching sorts and the shared
+three-atom,32-node,depth12 limits. Check native results exactly; when public
+options expand Boolean ITEs, compare that public path semantically while
+retaining the exact direct-producer assertion. Caller-only C++ changes with
+unchanged replay harness and complete proof identities need no fresh replay.
+
 Opaque equality in that fallback uses `ast_manager::is_uninterp`, which covers
 both null-family and parsed user-sort identities. Share symmetric relation
 atoms and Boolean guards within the same three-atom budget; different opaque

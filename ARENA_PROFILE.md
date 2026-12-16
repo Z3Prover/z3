@@ -1,3 +1,61 @@
+Separate332-frame visual render:68.539s.
+
+## Ten binary Boolean distinct native signatures: 2026-12-16
+
+Ten authentic native producer declines become exact PASS on row61.
+All106 retained signatures and636 native artifacts remain exact.
+No checker-acceptance gain, full-schema producer tick or F* change.
+
+| Phase | Wall seconds |
+|---|---:|
+| build | 43.006 |
+| build-2 | 19.300 |
+| native-tests | 20.627 |
+| native-tests-2 | 0.580 |
+| cache | 22.501 |
+| baseline | 0.540 |
+| current-2 | 0.269 |
+| baseline-controls | 1.474 |
+| current-2-controls | 1.366 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build                   ###################### 43.006s
+build-2                 ########## 19.300s
+native-tests            ########## 20.627s
+native-tests-2          # 0.580s
+cache                   ########### 22.501s
+baseline                # 0.540s
+current-2               # 0.269s
+baseline-controls       # 1.474s
+current-2-controls      # 1.366s
+```
+
+The first43.006s four-worker build includes Git-version
+CMake reconfiguration and unrelated version-header dependents, not a clean
+build. Only the producer and its existing regression source were edited.
+The test-only correction rebuild takes19.300s,
+two Ninja actions. The initial suite pair takes
+20.627s: arena_rewriter passes, but the new
+public ITE test compares different canonical forms. Its corrected public check
+uses semantic equivalence while the direct-producer assertion remains exact.
+The affected suite rerun takes0.580s.
+Do not repeat the20s arena integration suite for that test-only correction:
+the producer implementation hash is unchanged.
+
+Authentication takes22.501s for all524 production
+source/mirror/checked identities, tools,171 kernels and unchanged replay
+harness. This is validation of a prior successful cache, not fresh proof
+verification or replay. No production/fixture/tool/source identity changed;
+avoid an unrelated typed-value/array/FP replay and all83 default fixture roots.
+Existing3347 global controls and historical receipts remain unchanged.
+
+The old binary is frozen directly, avoiding a witness-only baseline build.
+Four native-build workers, two test workers and at most one independent
+native fixture process stay below the aggregate ceiling eight. Build and
+old-binary controls overlap: do not sum command walls as elapsed task time.
+End-to-end task wall was not separately instrumented.
+
 Separate331-frame visual render:68.145s.
 
 ## Ten arbitrary-index array DAG conversions: 2026-12-16

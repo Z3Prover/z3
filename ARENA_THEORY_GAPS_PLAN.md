@@ -1,3 +1,51 @@
+## Current arena1 handoff: ten binary Boolean distinct native gains
+
+Ten genuine same-route declines become exact native PASS across ten Boolean
+operand signatures on Basic row61. Use the existing Boolean encoder for Bool
+equality, not opaque independent equality atoms. Keep matching sorts, three
+shared atoms,32 packet nodes,depth12,64 equality steps and all refusal guards.
+No native arithmetic/BV/sequence-regex development or new F* model.
+
+All106 retained signatures and636 artifacts remain exact. Both affected native
+suites pass; only the corrected public ITE comparison is semantic, with exact
+direct producer assertions. Four limit-refusal regressions pass. Authenticate
+all524 proof source/mirror/checked identities,171 kernels and unchanged harness/
+3347 global controls. No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-boolean-distinct.
+
+Preserve1145 cases,37 scopes and331 exact frames; append producer frame332.
+Totals1130 ACCEPT/15 PARTIAL/zero unsupported and producer ticks are unchanged.
+Publish only origin/arena1, immediately dispatch Bench without verification,
+then actually pull --no-commit --no-ff origin arena before flipping to at least
+ten actual native-DAG PARTIAL-to-ACCEPT0 conversions. Keep the two-minute idle
+schedule active.
+
+## Published arbitrary-index array milestone: 2026-12-16
+
+Committed and pushedf8eb2fc52 to origin/arena1. Immediately dispatched Bench
+run49904463874 with arena_ref=arena1 and refresh_nfv=false; no publisher,
+CoZ3 or Pages verification was performed. The required actual pull
+--no-commit --no-ff origin arena returned Already up to date.
+
+Ten actual compiled PARTIAL5 DAGs become ACCEPT0 across row580 and nine
+literal/UF value-position variants. Totals1130 ACCEPT/15 PARTIAL/zero
+unsupported;331 frames,37 scopes and1145 case dictionaries. The final
+734-attested/744-staged audit preserves330 exact frames,36 prior scopes,
+1144 nonselected dictionaries,50 selected artifacts and171 producers.
+Ten previous array DAGs retain54 exact artifacts and remain ACCEPT0.
+
+All524 production sources, four fixture roots,107 controls and50 distinct
+harness checks pass, with14 changed-array checks rerun. Keep the53 additions
+scoped-only; all3347 old global controls are unchanged. Compose the existing
+integer-function interpreter for authenticated closed native UF values.
+Largest final proof400ms; bridge266ms; singleton theorem63ms; limits unchanged.
+Fresh production/replay176.480s, final provenance replay106.469s, preservation
+100.360s, authentication6.694s and separate visual render68.145s.
+
+Next track is at least ten genuine report-linked native rewrite improvements
+outside arithmetic/BV/sequence-regex. Keep the two-minute idle schedule active.
+This publication handoff stays local until a genuine next milestone.
+
 ## Current arena1 handoff: ten arbitrary-index array native-DAG accepts
 
 Ten actual compiled PARTIAL5 DAGs become ACCEPT0: row580 plus nine literal/UF

@@ -360,13 +360,18 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                 x = b.a.find(x); y = b.a.find(y);
                 auto* sort = b.a.get_sort(x);
                 if (!valid || depth > 12 || ++equality_steps > 64 ||
-                    (!b.arith.is_int(sort) && !b.m.is_uninterp(sort) &&
+                    (!b.is_bool(x) && !b.arith.is_int(sort) && !b.m.is_uninterp(sort) &&
                      !arrays.is_array(sort) && !datatypes.is_datatype(sort) &&
                      !sets.is_finite_set(sort) && !floats.is_float(sort) && !floats.is_rm(sort) &&
                      !fields.is_ff(sort) && !domains.is_finite_sort(sort) && !domains.is_rule_sort(sort) &&
                      !is_sort_of(sort, domains.get_family_id(), datalog::DL_RELATION_SORT)) ||
                     sort != b.a.get_sort(y)) {
                     valid = false; return 0;
+                }
+                if (b.is_bool(x)) {
+                    auto left = encode(x, depth + 1);
+                    auto right = encode(y, depth + 1);
+                    return equivalent(left, right, true);
                 }
                 if (x == y) return emit(1);
                 rational a, c;

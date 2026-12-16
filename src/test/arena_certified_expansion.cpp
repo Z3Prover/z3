@@ -232,6 +232,44 @@ void tst_arena_certified_expansion() {
         basic.updt_params(params);
 
         expr_ref fourth(m.mk_const(symbol("expansion_fourth"), m.mk_bool_sort()), m);
+        {
+            auto distinct_check = [&](expr* left, expr* right, expr* expected, bool semantic = false) {
+                expr* args[] = {left, right};
+                expr_ref source(m.mk_distinct(2, args), m);
+                if (expected) boolean_check(source, expected, semantic);
+                else check(basic, source, nullptr);
+            };
+            distinct_check(p, q, not_iff);
+            expr_ref p_not_q(m.mk_eq(p, not_q), m), negative(m.mk_not(p_not_q), m);
+            distinct_check(p, not_q, negative);
+            distinct_check(not_p, not_q, not_iff);
+            distinct_check(p, t, not_p);
+            distinct_check(p, f, p);
+            expr_ref and_r(m.mk_eq(pq, r), m), not_and_r(m.mk_not(and_r), m);
+            distinct_check(pq, r, not_and_r);
+            expr_ref or_r(m.mk_eq(p_or_q, r), m), not_or_r(m.mk_not(or_r), m);
+            distinct_check(p_or_q, r, not_or_r);
+            expr_ref implies(m.mk_implies(p, q), m);
+            expr_ref implies_r(m.mk_eq(implies, r), m), not_implies_r(m.mk_not(implies_r), m);
+            distinct_check(implies, r, not_implies_r);
+            expr_ref iff_r(m.mk_eq(iff, r), m), not_iff_r(m.mk_not(iff_r), m);
+            distinct_check(iff, r, not_iff_r);
+            expr_ref choice_q(m.mk_eq(qr_ite, q), m), not_choice_q(m.mk_not(choice_q), m);
+            distinct_check(qr_ite, q, not_choice_q, true);
+
+            expr_ref other_pair(m.mk_or(r, fourth), m);
+            distinct_check(pq, other_pair, nullptr);
+            expr_ref deep(p, m);
+            for (unsigned i = 0; i < 13; ++i) deep = m.mk_not(deep);
+            distinct_check(deep, q, nullptr);
+            expr_ref forward(m.mk_xor(p, q), m), backward(m.mk_xor(r, q), m);
+            forward = m.mk_xor(forward, r);
+            backward = m.mk_xor(backward, p);
+            distinct_check(forward, backward, nullptr);
+            expr* four[] = {p, q, r, fourth};
+            expr_ref over_arity(m.mk_distinct(4, four), m);
+            check(basic, over_arity, nullptr);
+        }
         expr* too_many[] = {p, t, q, r, fourth};
         check(basic, m.mk_and(too_many), nullptr);
         expr_ref deep(p, m);
