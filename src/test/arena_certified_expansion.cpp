@@ -336,6 +336,57 @@ void tst_arena_certified_expansion() {
             expr* opaque_guard[] = {p, q, r, opaque_distinct};
             guard = m.mk_and(opaque_guard);
             guarded_choice(guard, false);
+
+            expr_ref relation_x(m.mk_const(symbol("choice_relation_x"), carrier), m);
+            expr_ref relation_y(m.mk_const(symbol("choice_relation_y"), carrier), m);
+            expr_ref relation_z(m.mk_const(symbol("choice_relation_z"), carrier), m);
+            func_decl_ref relation_f(m.mk_func_decl(symbol("choice_relation_f"), carrier, carrier), m);
+            func_decl_ref relation_g(m.mk_func_decl(symbol("choice_relation_g"), carrier, carrier), m);
+            expr_ref fx(m.mk_app(relation_f, relation_x.get()), m);
+            expr_ref fy(m.mk_app(relation_f, relation_y.get()), m);
+            expr_ref gx(m.mk_app(relation_g, relation_x.get()), m);
+            expr_ref gy(m.mk_app(relation_g, relation_y.get()), m);
+            expr_ref ffx(m.mk_app(relation_f, fx.get()), m);
+            expr_ref fgx(m.mk_app(relation_f, gx.get()), m);
+            expr_ref gfy(m.mk_app(relation_g, fy.get()), m);
+            auto relation_guard = [&](expr* left, expr* right, bool accepted) {
+                expr_ref equal(m.mk_eq(left, right), m), reverse(m.mk_eq(right, left), m);
+                expr* conjuncts[] = {p, q, equal, reverse};
+                expr_ref condition(m.mk_and(conjuncts), m);
+                guarded_choice(condition, accepted);
+            };
+            expr* relation_left[] = {relation_x, relation_x, relation_y, fx, fy, fx, ffx, gx, fx, fgx};
+            expr* relation_right[] = {relation_y, relation_z, relation_z, relation_y, relation_x,
+                                      gy, relation_z, gy, fy, gfy};
+            for (unsigned i = 0; i < 10; ++i)
+                relation_guard(relation_left[i], relation_right[i], true);
+
+            expr_ref xy(m.mk_eq(relation_x, relation_y), m), yx(m.mk_eq(relation_y, relation_x), m);
+            expr* relation_over_atoms[] = {p, q, r, xy, yx};
+            guard = m.mk_and(relation_over_atoms);
+            guarded_choice(guard, false);
+            expr_ref xz(m.mk_eq(relation_x, relation_z), m), zx(m.mk_eq(relation_z, relation_x), m);
+            expr* independent_relations[] = {p, q, xy, yx, xz, zx};
+            guard = m.mk_and(independent_relations);
+            guarded_choice(guard, false);
+            expr_ref deep_relation(xy, m);
+            for (unsigned i = 0; i < 13; ++i) deep_relation = m.mk_not(deep_relation);
+            expr* relation_over_depth[] = {p, q, deep_relation, yx};
+            guard = m.mk_and(relation_over_depth);
+            guarded_choice(guard, false);
+            expr_ref relation_forward(m.mk_xor(p, q), m), relation_backward(m.mk_xor(yx, q), m);
+            relation_forward = m.mk_xor(relation_forward, xy);
+            relation_backward = m.mk_xor(relation_backward, p);
+            expr* relation_over_nodes[] = {p, q, relation_forward, relation_backward};
+            guard = m.mk_and(relation_over_nodes);
+            guarded_choice(guard, false);
+            arith_util refusal_arith(m);
+            expr_ref integer_guard(m.mk_const(symbol("choice_relation_int"), refusal_arith.mk_int()), m);
+            expr_ref integer_zero(refusal_arith.mk_int(0), m);
+            relation_guard(integer_guard, integer_zero, false);
+            expr_ref shared_inner(m.mk_ite(p, a_value, b_value), m);
+            expr_ref shared_term(m.mk_app(relation_f, shared_inner.get()), m);
+            relation_guard(shared_term, relation_z, false);
             boolean_params.reset();
             boolean_params.append(saved_params);
             basic.updt_params(params);

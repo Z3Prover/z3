@@ -150,6 +150,8 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
         if (source.kind != 0) {
             vector<node_id> leaves;
             std::unordered_map<unsigned, unsigned> visited, variables;
+            std::map<std::pair<unsigned, unsigned>, unsigned> relations;
+            unsigned atoms = 0;
             std::function<void(node_id, unsigned)> collect = [&](node_id id, unsigned depth) {
                 if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 id = b.a.find(id);
@@ -207,6 +209,12 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                     auto right = emit(4, nx, equal ? ny : y);
                     return emit(5, left, right);
                 };
+                auto variable = [&](auto& table, auto key) {
+                    auto [it, fresh] = table.emplace(key, atoms);
+                    if (fresh) ++atoms;
+                    if (it->second >= 3) { valid = false; return 0u; }
+                    return emit(2, 0, 0, it->second);
+                };
                 std::unordered_map<unsigned, unsigned> encoded_bool, encoded_value;
                 std::function<unsigned(node_id, unsigned)> boolean = [&](node_id id, unsigned depth) -> unsigned {
                     if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
@@ -249,6 +257,12 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         }
                         else out = equivalent(left, right, b.is_basic(id, OP_EQ));
                     }
+                    else if (b.is_basic(id, OP_EQ) && children.size() == 2 &&
+                             b.m.is_uninterp(b.a.get_sort(children[0])) &&
+                             b.a.get_sort(children[0]) == b.a.get_sort(children[1])) {
+                        auto x = b.a.find(children[0]), y = b.a.find(children[1]);
+                        out = variable(relations, std::minmax(x.index, y.index));
+                    }
                     else if (b.is_basic(id, OP_ITE) && children.size() == 3) {
                         auto condition = boolean(children[0], depth + 1);
                         auto yes = boolean(children[1], depth + 1);
@@ -257,11 +271,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         auto left = emit(4, condition, yes), right = emit(4, negative, no);
                         out = emit(5, left, right);
                     }
-                    else {
-                        auto [it, fresh] = variables.emplace(id.index, static_cast<unsigned>(variables.size()));
-                        if (it->second >= 3) valid = false;
-                        else out = emit(2, 0, 0, it->second);
-                    }
+                    else out = variable(variables, id.index);
                     if (valid) encoded_bool.emplace(id.index, out);
                     return out;
                 };

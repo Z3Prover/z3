@@ -1,3 +1,55 @@
+Separate338-frame visual render:66.933s.
+
+## Ten symmetric opaque-equality Choice signatures: 2026-12-16
+
+Ten genuine native producer gains on Basic row39. No checker acceptance gain
+or matrix producer tick. Retain all136 signatures and816 exact artifacts.
+No proof/kernel/harness change. One shared Boolean/relation atom counter
+preserves the combined three-atom allowance; no larger resource limits.
+
+| Phase | Wall seconds |
+|---|---:|
+| build | 39.289 |
+| native-tests | 21.037 |
+| cache | 18.833 |
+| baseline | 0.539 |
+| current | 0.457 |
+| baseline-controls | 1.568 |
+| current-controls | 1.537 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build                   #################### 39.289s
+native-tests            ########### 21.037s
+cache                   ######### 18.833s
+baseline                # 0.539s
+current                 # 0.457s
+baseline-controls       # 1.568s
+current-controls        # 1.537s
+```
+
+The39.289s four-worker incremental test-z3 build includes
+Git-version CMake reconfiguration and version-header dependents, not a clean
+build. No failed build/proof retry. Both affected native suites pass in
+21.037s with two workers, including shared-choice
+session privacy. Ten direct/public positives plus six atom/relation/depth/
+packet-node/other-sort/shared-ITE refusal cases pass. The Int fixture is only
+a refusal boundary; no native arithmetic development.
+
+The frozen binary establishes ten same-route declines. Old-binary control
+identities bind to frozen sources, not concurrently edited worktree bytes.
+All136 retained signatures and816 artifacts remain exact. Authenticate524
+proof source/mirror/checked identities,171 kernels and unchanged replay harness
+in18.833s. Reuse successful half-atan stamp56d4548e.
+All369 scoped and3347 global controls stay exact. No unnecessary F* verification,
+extraction or replay. Native rewriter runtime is the main test cost; avoid
+unrelated full suites, shell/bindings builds or model smoke tests.
+
+Four build workers plus one baseline-control process; later two native-suite
+workers, one fixture process and one cache-authentication process. Both waves
+remain below eight. Those phases overlap: do not sum command walls as elapsed
+task time. End-to-end task wall was not separately instrumented.
+
 Separate337-frame visual render:66.641s.
 
 ## Ten half-atan tangent native-only gains: 2026-12-16

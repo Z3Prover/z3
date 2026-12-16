@@ -1,3 +1,62 @@
+## Current arena1 handoff: ten symmetric opaque-equality Choice native gains
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Choice's Boolean guard encoder shares symmetric equality atoms over matching
+uninterpreted sorts with one combined Boolean/relation three-atom counter.
+Different AST IDs do not imply disequality; other carriers remain opaque.
+No equality distribution or shared-ITE dismantling. Preserve32 nodes,depth12,
+four leaves,64 visited choices, parameter/cancellation/privacy/rollback guards.
+No native arithmetic/BV/sequence-regex, model, kernel, adapter or harness change.
+
+Both affected suites, ten direct/public positives and six refusal controls pass.
+All136 retained signatures and816 artifacts remain exact. Authenticate524 proof
+source/mirror/checked identities,171 kernels, unchanged harness,369 scoped and
+3347 global controls. No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-relation.
+
+Preserve337 exact frames,37 matrix scopes and1145 case dictionaries; append
+only producer frame338. Totals1130 ACCEPT/15 PARTIAL/zero unsupported and
+matrix producer ticks remain unchanged. Push only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena
+before switching to ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active.
+
+## Published half-atan tangent milestone: 2026-12-16
+
+Committed and pushed909e57fc3 to origin/arena1. Immediately dispatched Bench
+run49924051017 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3, Pages or live-visual verification. The required actual pull --no-commit
+--no-ff origin arena returned Already up to date.
+
+Ten distinct compiled PARTIAL1 native proof DAGs become ACCEPT0 for
+tan(atan(r)/2+k*pi). Preserve the actual tan(atan(r)/2) endpoint, exact Real
+one-half multiplication and unreduced subtraction intermediate. Halving atan's
+principal-open range proves positive cosine without strengthening primitive
+interpretations or constraining pole choices. Canonical row253 stays PARTIAL1.
+Other rational coefficients, including negative one-half, remain unsupported.
+
+The30-source focused closure passes first try in14.831s; four new helpers
+take18-63ms, final bridge261ms, unchanged limits. Fresh524-source production
+gate, four fixture roots,369 scoped controls and14 harness tests pass.
+Retain322 old scoped controls and3347 global controls. Twenty old guarded
+DAGs/120 artifacts and thirty older transcendental DAGs/180 artifacts remain
+ACCEPT0 and exact. Authenticate522 retained proof identities and171 producers.
+Successful production stamp:
+56d4548ea6ec92678afd568a6fce70d7235be8cf25096d1f4efdd637eb05c054.
+
+Baseline123.408s; current replay160.323s, including production gate53.952s;
+preservation85.277s; harness18.093s; cache authentication8.896s;
+one visual render66.641s. The734-attested/744-staged audit passes for13
+owned files. Preserve336 exact frames,37 matrix scopes and1145 case
+dictionaries; append native-only acceptance frame337. Matrix results remain
+byte-identical at1130 ACCEPT/15 PARTIAL/zero unsupported.
+No native build, unrelated tests or raised proof limits.
+Evidence:build/arena-accept-half-tangent.
+
+Next track: at least ten native rewrite gains outside arithmetic/BV/sequence-
+regex. Keep the two-minute idle schedule active. This publication handoff
+stays local until the next genuine milestone.
+
 ## Current arena1 handoff: ten half-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 native DAGs become ACCEPT0 for half atan plus

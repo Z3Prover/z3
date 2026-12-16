@@ -759,8 +759,18 @@ pigeonhole cases; include their over-budget refusal controls. Keep the existing
 binary signatures and all six exact artifacts per retained native fixture.
 These caller-only gains do not change matrix producer ticks or replay ACCEPTs.
 
-Opaque equality in that fallback uses `ast_manager::is_uninterp`, which covers
-both null-family and parsed user-sort identities. Share symmetric relation
+Choice guard equality over matching uninterpreted sorts shares independent
+symmetric relation atoms keyed by canonical endpoint IDs, using one atom
+counter with opaque Boolean guards. Do not assign each table a separate
+three-atom allowance, infer disequality from distinct IDs, or expand equality
+over an ITE. Other carrier equalities remain opaque in this separate encoder.
+Retain atom/depth/packet-node bounds and inner-choice single-use/privacy checks;
+include different relation pairs, unsupported sorts and a shared ITE beneath
+a UF in refusal controls. The direct exact and public semantic paths both
+need coverage; authenticate unchanged proofs instead of replaying them.
+
+Opaque equality in the top-level Boolean fallback uses `ast_manager::is_uninterp`,
+which covers both null-family and parsed user-sort identities. Share symmetric relation
 atoms and Boolean guards within the same three-atom budget; different opaque
 AST IDs do not imply disequality. Preserve the existing Int literal checks and
 other-carrier refusals. Before distributing equality over an opaque ITE, require
