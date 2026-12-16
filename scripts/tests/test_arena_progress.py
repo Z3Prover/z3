@@ -83,6 +83,22 @@ class ArenaProgress(unittest.TestCase):
         self.assertEqual(progress.supplemental_state(data["supplemental"][0], False), "UNKNOWN")
         self.assertIn("BV-S01", progress.render_html(data))
 
+    def test_bv_native_rules_are_not_semantic_foundations_or_replay_accepts(self):
+        supplemental = progress.supplemental_rows(
+            "| Evidence ID | Guarded rewrite / proof case | Native evidence |\n"
+            "|---|---|---|\n"
+            "| BV-N01 | Modular equality collection | `prioritized_bv_gaps` |\n"
+            "| BV-N02 | Disjoint field packing | `prioritized_bv_gaps` |\n")
+        data = self.data(supplemental=supplemental)
+        self.assertEqual(len(data["nodes"]), 3)
+        self.assertEqual(data["rounds"][-1]["checked_rows"], [1, 2])
+        self.assertTrue(all(n["status"] == "NATIVE" for n in data["supplemental"]))
+        self.assertTrue(all(progress.supplemental_state(n, False) == "UNKNOWN"
+                            for n in data["supplemental"]))
+        self.assertIn("2 native proof cases", progress.supplemental_summary(data, True))
+        svg = ET.fromstring(progress.render_svg(data))
+        self.assertEqual(len(svg.findall(".//{http://www.w3.org/2000/svg}g[@data-evidence]")), 2)
+
     def test_inconsistent_measurements_are_rejected(self):
         rows, history, results, external = self.data(raw=True)
         results["cases"][1]["pending"] = 1
