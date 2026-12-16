@@ -21,6 +21,7 @@
 | Leibniz equality | 2110 | 2390 | 411 | 4495 |
 | Boolean truth table witnesses | 2110 | 2390 | 409 | 4495 |
 | Mixed-binder Leibniz equality | 2114 | 2390 | 408 | 4495 |
+| Iteration witnesses | 2119 | 2390 | 405 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -557,3 +558,7 @@ Disabling `tptp.lambda_witnesses` restores the timeout. The projection
 case `NUM418^1.p` still proves in **0.023 s**. The regressions cover a
 two-step iteration and a false existential whose right-hand side
 varies while the application arguments are fixed.
+
+**Full-corpus comparison.** The new 16-worker sweep solved **2,119** of 4,495 problems at 5 s, compared with **2,114** in the preceding published sweep under the same settings. Fast Vampire misses changed **408 -> 405**. The raw comparison had 7 gains and 2 losses. A six-worker paired recheck reproduced 3 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `NUM020^1.p`, `NUM419^1.p`, `NUM799^1.p`.
