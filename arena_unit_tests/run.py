@@ -1404,9 +1404,9 @@ SEQUENCE_SUFFIX_ACCESS_CONTROLS = {
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "sequence-suffix-access": {652, 655, 656},
-                   "sequence-replacement-length": {593},
                    "arithmetic-transcendental": range(240, 271),
                    "arithmetic-complex": range(280, 286),
+                   "sequence-replacement-length": {593},
                    "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
                    "arithmetic-indexed": range(271, 280),
                    "bv-nand-nor": {340},

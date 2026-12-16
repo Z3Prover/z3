@@ -1,6 +1,27 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: guarded suffix access652
+## Current arena3 continuation: R37 integration and retained suffix access
+
+The required pull of `d4bfb7acb` into published suffix milestone `0bc0631e7`
+retains **1083 ACCEPT /61 PARTIAL /1unsupported**, with291frames. Keep exact
+local652,1,144incoming case dictionaries, all290distinct parent frames and both
+historical evidence/prose streams. This integration adds no new acceptance gain.
+
+Incoming array-valued Basic certificates, Array-first/Basic-fallback routing,
+shared-choice privacy and factored decimal proofs are integrated. Three affected
+native suites pass. Fifteen actual decimal/suffix DAGs preserve13ACCEPT and
+two PARTIAL1 results;3234global and87suffix control calls pass in one library.
+The complete production implementation/client closure and all86clients pass.
+Fresh decimal verification retains the existing production profile; the element
+pair and169producer inputs remain exact.
+
+Publish this verified integration only to `arena3`, immediately pull `arena`,
+then inspect679-682and remaining actual sequence/regex leaves. Keep the existing
+five-minute monitor, one production-cache writer and32-worker aggregate ceiling.
+655/656stay at their defined-accessor boundary. Remaining counts and semantic
+boundaries in the retained suffix plan below remain unchanged.
+
+## Historical arena3 continuation: guarded suffix access652
 
 The actual native652DAG now changes from PARTIAL1 to ACCEPT0. Totals are
 **1083 ACCEPT / 61 PARTIAL / 1 unsupported**, with **286frames**. Preserve all
@@ -194,7 +215,75 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
-### Validated analytic/regex acceptance milestone
+### Validated array-valued equality milestone: publication gate
+
+Eleven frozen native certified declines now pass across report rows47,52,55,56,
+58,59,61,64. Variables have array sort; independent symmetric relation atoms
+reuse the proved Boolean-cube kernel. Preserve shared-ITE privacy, same sorts,
+three atoms,32 nodes,depth12,64-step bounds, options and rollback. No arithmetic,
+BV or sequence/regex engine, F* source, kernel, producer ABI or generated output
+is changed. These are eleven bounded signatures, not full-schema ticks or new
+native-DAG ACCEPTs. The current native fixture route is Array then Basic, like
+production; the unchanged classifier still declines all eleven on that corrected
+route, so the routing repair earns no gains.
+
+Evidence: `build/arena-producer-array-equality`. Thirteen retained controls and
+the final two-suite native cone pass. Two CRLF-equivalent native C++ tests are
+normalized before the final build and replay; retain all earlier attempts.
+Authenticate the unchanged complete498-source proof/checked closure and all169
+producer identities without another proof campaign or regeneration. Preserve
+all276 earlier frames,26 scoped receipts and1145 row dictionaries; append actual
+producer frame277. Mixed1079/65/1 remains historical; the changed native exporter
+and executable do not retroactively change old source/binary receipt hashes.
+
+Commit this genuine milestone together with the validated local R32 merge and
+push onlyorigin/arena1. Immediately dispatch Bench without verification, then
+actually pull arena. Only after that handling succeeds, switch to at least ten
+actual PARTIAL-to-ACCEPT0 conversions; keep any new merge local until that batch.
+
+### Previous handoff: local R32 integration before the producer milestone
+
+The ten-gain acceptance milestone is published as `294a1048f` on `origin/arena1`.
+Bench dispatch49755306935 was accepted immediately afterward; no publisher,
+CoZ3 commit, Pages or live-visual verification was performed. The required actual
+`git pull --no-commit --no-ff origin arena` brought in `49e47573a`.
+Keep this resolved merge local, with MERGE_HEAD active, until the next genuine
+milestone; do not make a handoff-only commit, push or publisher dispatch.
+
+The merged production closure contains498 sources. The affected native build,
+three native suites and eight harness regressions pass. Five fresh preservation
+routes pass15 native cases and981 compiled controls: analytic8/157, regex2/315,
+sequence equality1/124, numeric1/343 and global decimal3/42. The last route retains
+the complete global fixture dependency closure, but executes only42 decimal
+controls, never an all-controls/matrix campaign. Its IDs intentionally overlap
+family-local containment IDs; keep those dispatchers/catalogs separate.
+
+Evidence: `build/arena-merge-analytic-r32`. The incoming decimal Boolean proof
+takes359.413s in the first merged baseline. Separating model-free AST shape from
+semantic composition at locally lowered fuel zero reduces it to0.263s in the
+complete verified closure; a Prims-only scalar substitution lemma reduces the
+append proof from75.114s to54.352s. No model, interface, axiom, checker runtime,
+producer byte or proof-limit increase is involved. Keep the failed991.915s
+attempt, cancelled experiment and successful isolated120.416s check. The final
+fresh production verification interval is171.266s, nested in the309.012s analytic
+pipeline; warm scopes retain that stamp duration, not a new verification wall.
+The four remaining scopes overlap in two independently copied/authenticated
+native-Linux caches, at most six workers; their combined wall is396.676s.
+
+Preserve275 exact inherited frames and append integration-only frame276.
+Keep all26 old scoped receipts and all1145 exact incoming dictionaries.
+Mixed totals1079 ACCEPT /65 PARTIAL /1 unsupported include four incoming imports
+(670,784,790,791), not four new local gains or a fresh full campaign.
+The genuine incoming169-file producer receipt is unchanged;705 attested source
+inputs match staged bytes. Final evidence is in `audit.json` and
+`record-receipt.json`; visuals are refreshed once from those honest records.
+
+Next, freeze at least ten real declines and improve allowed native producers.
+Do not develop arithmetic, BV or sequence/regex rewrite engines. Preserve guards
+and exact provenance, validate only the cone, and publish only toarena1. Then
+dispatch Bench without verification and actually pull arena before changing tracks.
+
+### Published analytic/regex acceptance milestone 294a1048f
 
 Ten genuine frozen native-DAG PARTIAL rows now replay ACCEPT0:249,256,257,258,
 259,260,264,265,857,915. The eight-row transcendental scope executes157 compiled
