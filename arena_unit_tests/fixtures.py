@@ -1,7 +1,8 @@
 """Concrete (source, expected) fixtures, indexed by the report's rule rows.
 
 Expected terms are normalized separately, allowing the documented multi-step
-routes, but every positive fixture must change its source and return a proof.
+routes. Construction witnesses retain raw inputs that native ASTs already lower;
+ordinary positive rewrite fixtures must change their source and return a proof.
 """
 
 BOOL = """
@@ -332,11 +333,7 @@ CASES[224]["exact"] = True
 CASES[115].update(engine="legacy-arith-local", exact=True,
                   expected="(ite (and (not (or (= 2 1) (= 2 -1))) (or (< x 0) (< y 0))) 0 (^ 2 (+ x y)))")
 CASES[155].update(engine="legacy-local", exact=True)
-del CASES[196]
-UNSUPPORTED[196] = (
-    "The SMT-LIB parser left-folds n-ary division before rewriting. A raw "
-    "left-associative division node is rejected by rewrite_arena::mk_app, "
-    "which accepts variable arity only for fully associative declarations.")
+CASES[196].update(engine="arena-construction", exact=True)
 
 block(240, """
 (sin 0.0) => 0.0

@@ -1,3 +1,93 @@
+## N-ary division construction milestone: 2026-12-16
+
+Source: `c87c700b8` plus the owned11-file constructor, dispatcher, transport,
+control and test change, followed by these measured reports/visuals.
+The public arithmetic builder lowers Int/Real n-ary division transactionally;
+the arena core's fixed-arity invariants remain unchanged. The new checker proves
+the fold for an arbitrary binary algebra, preserving numerator-dependent zero
+choices without associativity, new axioms or raised proof limits.
+
+Only row196 gains acceptance, from unavailable to ACCEPT0. The mixed snapshot is
+1095 ACCEPT/50 PARTIAL/0 unavailable; arithmetic is214/8/0, not a new full-matrix
+measurement. All301 parent history records remain unchanged. The native AST
+cross-check remains explicitly NO_REWRITE; PASS describes the actual raw-list
+constructor's lowering, and the transported raw-source rewrite is independently
+checked. No producer regeneration is needed.
+
+| Phase | Measured seconds | Scope and cache interpretation |
+|---|---:|---|
+| Pre-fix regression build / failing test |35.505 /0.364|Eight incremental Ninja steps; distinguishing assertion exits114 before the fix |
+| Failed focused proof wrappers v01-v03 |20.343 /23.457 /20.082|Retained failures: non-equality model annotation, then explicit binary/list-length facts |
+| Successful focused wrapper v04 |29.213|Complete ten-source closure; actual two-worker verification1.99s, including warm imports |
+| Native regression/harness build |17.267|Three incremental steps; not a fresh full build |
+| Six native suites |19.355|Two test workers, all pass |
+| Staged-byte preflight |34.401|504 production sources and606 proof/runtime/tool inputs; native Linux measurement |
+| Initial scoped replay v3 |221.613|504-source gate and four fixture roots; row ACCEPT0 and33 controls pass |
+| Production verification phase /subprocess |96.061 /93.219|Nested in v3, warm cache plus four newly selected proof sources |
+| v3 fixture verification /Cherry /GCC15 |28.375 /12.636 /43.857|Nested in the first replay |
+| Reporting-only native rebuild /extraction |17.172 /1.106|Constructor PASS separated from native_ast_status=NO_REWRITE; all proof artifacts byte-identical to v3 |
+| Final scoped replay v4 |126.150|Reuses the successful production stamp; its metadata retains the historical96.061s, not another gate execution |
+| v4 fixture verification /Cherry /GCC15 |19.373 /13.488 /43.331|Four roots; all33 controls and the raw row196 witness pass |
+| Scoped publication and rendering |41.725|One measured gain; retained cells and all prior history records preserved |
+| Final recorded-input audit |9.257|606 attested inputs exactly match worktree/index; supplemental native source identities recorded separately |
+
+```mermaid
+flowchart LR
+  F["10-source proof:1.99s"] --> P["606-input preflight:34.40s"]
+  N["Native build:17.27s"] --> T["Six suites:19.35s"]
+  P --> R["First replay:221.61s; production gate nested"]
+  T --> R
+  R --> C["Reporting rebuild:17.17s; same proof bytes"]
+  C --> W["Warm replay:126.15s; stamp reused"]
+  W --> V["Publication/visuals:41.72s"]
+  V --> A["Final audit:9.26s"]
+```
+
+These are individual phase/wrapper timings, not summed end-to-end elapsed time.
+The diagram expresses dependencies, not overlapping worker durations. No
+whole-round timer was collected. An early post-fix core rebuild/test passed
+without a timing sidecar and is intentionally not assigned a duration.
+The first extraction refusal, three focused proof failures and publication's
+NO_REWRITE refusal remain in separate logs; neither proof gates nor the
+publication gain threshold were loosened. The corrected receipt explicitly
+distinguishes the native AST cross-check from the non-reflexive raw witness.
+
+The new proof's largest declaration is the binary bridge at0.165s; the complete
+focused scheduler takes1.99s. Production preparation, dependency discovery,
+snapshot/staged-byte work and GCC compilation dominate this small theorem.
+Implemented choices are small complete roots during proof development,
+explicit one-step/length lemmas with fuel2/ifuel1/rlimit10 and a zero-fuel final
+wrapper, native Linux staging/cache reuse, and reuse of the production stamp
+for the reporting-only retry. Further orchestration work could measure and
+reduce repeated dependency discovery/snapshot overhead or cache extracted
+libraries by their complete attested inputs; neither was bypassed here.
+F* startup/import costs need separate measurements before changing its scheduler.
+
+Native selectors are `rewrite_arena arena_rewriter arena_bv_sharing
+arena_seq_rewriter arena_theory_plugins arena_certified_expansion`, `/j:2`.
+Build command: `cmake --build build --target test-z3 --parallel 2`.
+The nine Python checks use `PYTHONPATH=C:\z3arena\arena_unit_tests` and
+`python -m unittest test_rules.ArithmeticNaryDivisionScopedAcceptance`.
+Real extraction/replay selects `--rows 196 --acceptance-family
+arithmetic-nary-division --cc gcc-15 --jobs 2 --repeat 5`.
+The four fixture roots are ArenaReplay, ArenaContextReplay,
+ArenaNaryDivisionTests and generated ArenaCases.
+
+Tools remain MSVC18/Ninja Release, F*2026.12.06
+(`0d8280a1334fbb451565ec9936b718e430631d51`), checkout Linux Z35.5.0
+(`5b7ff75a075667444aac8538cd84f7d77255f9c8`) and GCC15.2.
+Source and binary identities, commands and phase receipts are retained under
+`build\arena_nary_division_*`, including v3 and final v4, and the native Linux
+`nary-division-v01` through`v04` proof snapshots.
+Final library SHA256:
+`03fd920228e380f17fd7f2308e402a1753f1e7b4859ce815b0801be749abd7e3`.
+The audit records compiled CRLF bytes and LF index hashes separately for
+`rewrite_builder.cpp` (Git blob`ce67c5244b4a1f3372a0f614b0b34df2a2ef0a97`)
+and its native regression (blob`58de3f98d4aa58914b409cf0ffced7fcd8849b0f`);
+only their line endings differ. This is not a relaxation of the606 attested
+proof/runtime/tool byte checks. Remaining arithmetic work is the eight partial
+rows118-119,162,197-199,239,253; row253 remains pole-sensitive.
+
 ## Arena2 R39 merge validation: 2026-12-16
 
 Source: pushed arena2 `3287be757` merged with arena

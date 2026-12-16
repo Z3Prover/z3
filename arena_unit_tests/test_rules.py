@@ -526,6 +526,16 @@ class ArithmeticComplexScopedAcceptance(ScopedAcceptance):
         self.args.minimum_gains = len(self.numbers)
 
 
+class ArithmeticNaryDivisionScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-nary-division"
+    row_numbers = {196}
+
+    def setUp(self):
+        super().setUp()
+        for item in self.data["cases"]:
+            item.pop("reason", None)
+
+
 class ArithmeticRealPowerScopedAcceptance(ScopedAcceptance):
     family = "arithmetic-real-power"
     row_numbers = {112, 113, 135, *range(225, 230), 234, 235}

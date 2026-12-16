@@ -32,6 +32,66 @@ template<typename F> static void rejects(F&& f) {
     ENSURE(rejected);
 }
 
+static void test_nary_division_construction() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    for (bool shared : {false, true}) {
+        for (bool real : {false, true}) {
+            rewrite_arena a(m);
+            rewrite_arena_bridge bridge(a);
+            params_ref params;
+            params.set_bool("arena_hash_consing", shared);
+            arena::rewrite_builder b(a, params);
+            sort* s = real ? b.arith.mk_real() : b.arith.mk_int();
+            auto kind = real ? OP_DIV : OP_IDIV;
+            auto x = a.mk_var(0, s);
+            auto two = b.number(rational(2), s);
+            auto three = b.number(rational(3), s);
+            node_id args[] = {x, two, three};
+            node_id lowered;
+            try { lowered = b.mk_arith(kind, {3, args}); }
+            catch (std::invalid_argument const&) {}
+            ENSURE(lowered != node_id{});
+            ENSURE(b.is_arith(lowered, kind) && a.num_args(lowered) == 2);
+            auto prefix = a.arg(lowered, 0);
+            ENSURE(b.is_arith(prefix, kind) && a.num_args(prefix) == 2);
+            ENSURE(a.arg(prefix, 0) == x && a.arg(prefix, 1) == two && a.arg(lowered, 1) == three);
+            expr_ref_vector originals(m);
+            for (auto arg : args) originals.push_back(bridge.export_expr(arg));
+            expr_ref expected(m.mk_app(a.get_decl(lowered), originals.size(), originals.data()), m);
+            ENSURE(bridge.export_expr(lowered) == expected);
+            auto again = b.mk_arith(kind, {3, args});
+            ENSURE((again == lowered) == shared);
+
+            auto zero = b.number(rational(0), s);
+            auto zeros = b.mk_arith(kind, {x, zero, zero});
+            auto zero_prefix = a.arg(zeros, 0);
+            ENSURE(a.arg(zero_prefix, 0) == x && a.arg(zero_prefix, 1) == zero);
+            ENSURE(a.arg(zeros, 1) == zero);
+            auto holder = b.mk_arith(OP_ADD, {x, two, three, zero});
+            auto four = b.mk_arith(kind, b.args_view(holder));
+            ENSURE(a.arg(four, 1) == zero);
+            ENSURE(bridge.export_expr(a.arg(four, 0)) == expected);
+
+            auto bad = b.boolean(true);
+            auto nodes = a.num_nodes(), undo = a.num_undo_records();
+            bool rejected = false;
+            try { b.mk_arith(kind, {x, two, bad}); }
+            catch (std::invalid_argument const&) { rejected = true; }
+            catch (z3_exception const&) { rejected = true; }
+            ENSURE(rejected && a.num_nodes() == nodes && a.num_undo_records() == undo);
+            rejected = false;
+            {
+                scoped_rlimit limit(m.limit(), 2);
+                try { b.mk_arith(kind, {3, args}); }
+                catch (rewriter_exception const&) { rejected = true; }
+            }
+            ENSURE(rejected && a.num_nodes() == nodes && a.num_undo_records() == undo);
+            ENSURE(a.check_invariant());
+        }
+    }
+}
+
 static void test_tables_and_rollback() {
     ast_manager m;
     sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
@@ -1449,6 +1509,7 @@ static void test_admission_export() {
 }
 
 void tst_rewrite_arena() {
+    test_nary_division_construction();
     test_query_state();
     test_admission_export();
     test_dirty_chain(PGM_DISABLED);

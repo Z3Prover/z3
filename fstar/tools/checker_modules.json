@@ -20,6 +20,8 @@
     "theories/complex/Z3.Complex.RewriteDispatch.fst",
     "theories/arith/Z3.Arith.NaryDivision.fsti",
     "theories/arith/Z3.Arith.NaryDivision.fst",
+    "theories/arith/Z3.Arith.NaryDivisionDispatch.fsti",
+    "theories/arith/Z3.Arith.NaryDivisionDispatch.fst",
     "util/Z3.Util.List.fsti",
     "util/Z3.Util.List.fst",
     "ast/Z3.Ast.Syntax.fsti",

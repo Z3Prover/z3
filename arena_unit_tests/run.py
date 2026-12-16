@@ -1361,6 +1361,13 @@ ARITHMETIC_COMPLEX_CONTROLS = {
     44201: ("complex_disconnected_transitivity", 4294967295),
     44202: ("complex_shared_pending_occurrences", 2),
 }
+ARITHMETIC_NARY_DIVISION_CONTROLS = {
+    **{48000 + i: (f"nary_division_accept_{i}", 0) for i in range(10)},
+    **{48100 + i: (f"nary_division_refuse_{i}", 1) for i in range(20)},
+    48200: ("nary_division_wrong_advertised_root", 4294967295),
+    48201: ("nary_division_disconnected_transitivity", 4294967295),
+    48202: ("nary_division_shared_pending_occurrences", 2),
+}
 ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     **{45000 + i: (f"transcendental_accept_{i}", 0) for i in range(10)},
     **{45100 + i: (f"transcendental_false_or_unsupported_{i}", 1) for i in range(20)},
@@ -1439,6 +1446,7 @@ SEQUENCE_SUFFIX_ACCESS_CONTROLS = {
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "sequence-suffix-access": {652, 655, 656},
                    "arithmetic-transcendental": range(240, 271),
+                   "arithmetic-nary-division": {196},
                    "arithmetic-complex": range(280, 286),
                    "sequence-replacement-length": {593},
                    "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
@@ -1674,7 +1682,11 @@ def extract(args):
             item.update(fixture)
             engine = fixture["engine"] or ("arena" if row["arena"] == "\u2713" else "legacy")
             item["engine"] = engine
-            item["proof_origin"] = ("helper/local rewrite leaf wrapper" if
+            if engine == "arena-construction":
+                item["native_ast_status"] = "NO_REWRITE"
+            item["proof_origin"] = ("raw n-ary arena constructor witness; native AST proof is only a lowering cross-check"
+                                    if engine == "arena-construction" else
+                                    "helper/local rewrite leaf wrapper" if
                                     engine in ("native-helper", "legacy-local", "legacy-arith-local")
                                     else "certified producer" if engine == "certified"
                                     else "rewriter proof")
@@ -1807,6 +1819,7 @@ def prepare(args):
             "theories/complex/Z3.Complex.RewriteDispatch.fst",
             "theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fst",
             "theories/arith/Z3.Arith.Transcendental.InverseDispatch.fst",
+            "theories/arith/Z3.Arith.NaryDivisionDispatch.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
@@ -1990,6 +2003,7 @@ def pulse(args):
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "arithmetic-nary-division": "ArenaNaryDivisionTests",
                        "arithmetic-transcendental": "ArenaTranscendentalTests",
                        "arithmetic-complex": "ArenaComplexTests",
                        "arithmetic-real-power": "ArenaRealPowerTests",
@@ -2249,6 +2263,7 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "arithmetic-nary-division": ARITHMETIC_NARY_DIVISION_CONTROLS,
                            "arithmetic-transcendental": ARITHMETIC_TRANSCENDENTAL_CONTROLS,
                            "arithmetic-complex": ARITHMETIC_COMPLEX_CONTROLS,
                            "arithmetic-real-power": ARITHMETIC_REAL_POWER_CONTROLS,
@@ -2932,6 +2947,7 @@ def progress_report(history):
 
 def measurement_report(data, history):
     local_count = sum(item.get("engine") in ("legacy-local", "legacy-arith-local") for item in data["cases"])
+    constructor_count = sum(item.get("engine") == "arena-construction" for item in data["cases"])
     lines = ["<!-- arena-unit-tests:start -->", "## Measured rewrite unit tests", "",
              f"Measured {data['pulse_timestamp']} against base revision `{data['revision']}` "
              "and the source/binary hashes in `arena_unit_tests\\results.json`.", "",
@@ -2965,6 +2981,10 @@ def measurement_report(data, history):
              "separately from ordinary driver-extracted and certified-producer proofs. Such "
              "leaves still require semantic checking and are not accepted merely for having "
              "a rewrite label.", "",
+             f"{constructor_count} arithmetic-construction rows preserve raw n-ary operands in "
+             "the transported rewrite leaf and check the actual arena builder result. Their "
+             "native AST proofs are only left-folding cross-checks: parser-normalized "
+             "reflexivity is not the construction certificate.", "",
              f"**Timing:** milliseconds are medians of {data['repeat']} warmed calls, including "
              "fixture construction, Pulse traversal, semantic leaf checks, and Python ctypes "
              "overhead; F* verification and C compilation are excluded. This is checker "

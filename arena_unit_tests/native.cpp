@@ -1021,6 +1021,35 @@ struct exporter {
         return name;
     }
 
+    std::string nary_division_source(func_decl* decl, expr_ref_vector const& operands) {
+        if (operands.size() < 3 || operands.size() > 32)
+            throw std::runtime_error("n-ary construction witness requires three to 32 operands");
+        expr_ref binary(m.mk_app(decl, 2, operands.data()), m);
+        std::vector<std::string> params, names;
+        auto op = tag(to_app(binary), params);
+        if ((op != 26 && op != 33) || !params.empty())
+            throw std::runtime_error("unauthenticated n-ary division declaration");
+        for (auto* operand : operands) {
+            if (operand->get_sort() != decl->get_range())
+                throw std::runtime_error("ill-sorted n-ary division operand");
+            names.push_back(expr_name(operand));
+        }
+        out << "  let constructor_source : expr = App { decl_name = " << quote(decl->get_name().str())
+            << "; domain = [";
+        for (unsigned i = 0; i < operands.size(); ++i) {
+            if (i) out << "; ";
+            out << sort_text(operands[i]->get_sort());
+        }
+        out << "]; range = " << sort_text(decl->get_range()) << "; interp = Some " << op
+            << "; int_params = [] } [";
+        for (unsigned i = 0; i < names.size(); ++i) {
+            if (i) out << "; ";
+            out << names[i];
+        }
+        out << "] in\n";
+        return "constructor_source";
+    }
+
     std::string proof_name(proof* p) {
         std::string name = "p" + std::to_string(p->get_id());
         if (!proofs.insert(p->get_id()).second) return name;
@@ -1959,7 +1988,35 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
             }
             expr_ref actual(m), normalized_expected(m);
             proof_ref proof(m);
-            if (fields[1] == "native-helper") {
+            expr_ref_vector constructor_operands(m);
+            if (fields[1] == "arena-construction") {
+                if (!is_app(source) || to_app(source)->get_family_id() != arith.get_family_id() ||
+                    (to_app(source)->get_decl_kind() != OP_DIV && to_app(source)->get_decl_kind() != OP_IDIV))
+                    throw std::runtime_error("unsupported arithmetic constructor");
+                auto* decl = to_app(source)->get_decl();
+                std::vector<expr*> reverse;
+                expr* head = source;
+                while (is_app(head) && to_app(head)->get_decl() == decl && to_app(head)->get_num_args() == 2) {
+                    if (reverse.size() >= 31) throw std::runtime_error("n-ary construction arity exceeded");
+                    reverse.push_back(to_app(head)->get_arg(1));
+                    head = to_app(head)->get_arg(0);
+                }
+                constructor_operands.push_back(head);
+                for (auto it = reverse.rbegin(); it != reverse.rend(); ++it)
+                    constructor_operands.push_back(*it);
+                if (constructor_operands.size() < 3)
+                    throw std::runtime_error("n-ary construction needs at least three operands");
+                arena::rewrite_arena a(m);
+                arena::rewrite_arena_bridge bridge(a);
+                arena::rewrite_builder builder(a, params);
+                vector<arena::node_id> operands;
+                for (auto* operand : constructor_operands) operands.push_back(bridge.import_expr(operand));
+                actual = bridge.export_expr(builder.mk_arith(decl->get_decl_kind(), {operands.size(), operands.data()}));
+                if (actual != source) throw std::runtime_error("constructor disagrees with native AST left folding");
+                proof = m.mk_reflexivity(source);
+                normalized_expected = expected;
+            }
+            else if (fields[1] == "native-helper") {
                 if (!arena_seq_rewrite(native_fixture, m, source, actual, params))
                     throw std::runtime_error("native helper declined fixture");
                 proof = m.mk_rewrite(source, actual);
@@ -2064,12 +2121,20 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
             std::ostringstream fixture;
             fixture << "let fixture_" << id << " () : (proof & expr & expr) =\n";
             exporter replay(m, fixture);
-            std::string before = replay.expr_name(source), after = replay.expr_name(actual);
-            std::string root = replay.proof_name(proof);
+            std::string before = constructor_operands.empty() ? replay.expr_name(source) :
+                replay.nary_division_source(to_app(source)->get_decl(), constructor_operands);
+            std::string after = replay.expr_name(actual);
+            std::string root;
+            if (constructor_operands.empty()) root = replay.proof_name(proof);
+            else {
+                root = "constructor_proof";
+                fixture << "  let " << root << " : proof = Rewrite " << before << ' ' << after << " in\n";
+            }
             fixture << "  (" << root << ", " << before << ", " << after << ")\n";
             std::ofstream fst(directory / (id + ".fst.inc"));
             fst << fixture.str();
-            results << id << '\t' << (!matches ? "MISMATCH" : actual == source ? "NO_REWRITE" : "PASS") << '\t' << conditions.size();
+            results << id << '\t' << (!matches ? "MISMATCH" :
+                actual == source && constructor_operands.empty() ? "NO_REWRITE" : "PASS") << '\t' << conditions.size();
         }
         catch (z3_exception const& ex) { results << id << "\tERROR\t" << ex.what(); }
         catch (std::exception const& ex) { results << id << "\tERROR\t" << ex.what(); }
