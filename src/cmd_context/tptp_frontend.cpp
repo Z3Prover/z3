@@ -1415,12 +1415,8 @@ class tptp_parser {
         if (accept(token_kind::lambda_tok)) {
             return parse_lambda_expr();
         }
-        if (accept(token_kind::lparen)) {
-            expr_ref e = parse_formula(false);
-            expect(token_kind::rparen, "')'");
-            // Do NOT call apply_at here — outer apply_at owns the remaining @ tokens
-            return e;
-        }
+        if (is(token_kind::lparen))
+            return parse_atomic_formula(false);
         if (is(token_kind::forall_tok) || is(token_kind::exists_tok)) {
             bool is_forall = is(token_kind::forall_tok);
             next();

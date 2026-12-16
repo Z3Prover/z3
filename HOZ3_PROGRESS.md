@@ -51,6 +51,7 @@
 | SYO227 predicate separation | 0 | 1 | 1 |
 | SYO266 pointwise predicate | 0 | 1 | 1 |
 | SYO885 constant function | 0 | 1 | 1 |
+| SYO024 connective argument | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -779,3 +780,30 @@ restored the timeout.
 **Full-corpus comparison.** The 16-worker sweep solved **2,141** of 4,495 problems at 5 s, compared with **2,132** in the preceding published sweep under the same settings. Fast Vampire misses changed **391 -> 388**. The raw comparison had 9 gains and 0 losses. A six-worker paired recheck reproduced 3 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `ALG267^1.p`, `ALG267^2.p`, `SYO885^1.033.003.p`.
+
+### SYO024^1: parse parenthesized connectives as THF arguments
+
+Vampire proved `Problems/SYO/SYO024^1.p` in **0.056 s** in an isolated
+proof run. The preceding Z3 dropped the conjecture at `(&)` and
+returned `GaveUp`.
+
+**Informal proof.** For every pair of Boolean inputs, `x & y` and
+`not (not x or not y)` agree by De Morgan's law. The two curried
+functions are therefore equal by extensionality, so any predicate
+that holds of one holds of the other.
+
+**What Vampire did.** It derived a disequality between the functions
+from the negated Leibniz equality (`f20`, `f21`). Negative
+extensionality introduced a distinguishing argument for each of the
+two function layers (`f23`, `f25`). Propositional reasoning then
+ruled out a differing result, closing the refutation (`f73`).
+
+**Change.** The THF parser now uses its existing parenthesized-atom
+parser for an argument to `@`, so a connective term receives the same
+Boolean lambda semantics in argument position as elsewhere. Tests
+cover binary and unary connectives, chained applications, and ordinary
+negation precedence inside an argument.
+
+**Focused comparison.** On the original files, Z3 now proves
+`SYO024^1.p` in **0.024 s** and `SYO042^2.p` in **0.022 s**.
+The preceding Z3 returned `GaveUp` on both after a parse error.

@@ -163,6 +163,20 @@ class TestShellArguments(unittest.TestCase):
         result = self.run_z3("-log", "input.log")
         self.assertNotIn(".log extension", result.stderr)
 
+    def test_tptp_connective_application_arguments(self):
+        cases = [
+            "((^ [F:$o>$o>$o] : (F @ $true @ $true)) @ (&))",
+            "~((^ [F:$o>$o,X:$o] : (F @ X)) @ (~) @ $true)",
+            "((^ [X:$o] : X) @ (~$true | $true))",
+        ]
+        for formula in cases:
+            with self.subTest(formula=formula):
+                (self.root / "connective.p").write_text(f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:5", "connective.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("% SZS status Theorem\n", result.stdout)
+                self.assertNotIn("skipping formula", result.stderr)
+
     def test_tptp_equational_overlaps(self):
         declarations = """\
 thf(unit_type,type,unit: $i).
