@@ -90,7 +90,7 @@ fn run (index:I.t)
     // Refusal controls target this classifier, not the union of sound rules.
     if (Z3.Regex.RepetitionDispatch.check a b) {
       ArenaReplay.check (Rewrite a b) a b
-    } else { 1 }
+    } else { 1ul }
   } else if (I.v index >= 35000 && I.v index < 35040) {
     ArenaRegexRangeEmptinessTests.cases_length ();
     let a, b = FStar.List.Tot.index ArenaRegexRangeEmptinessTests.cases (I.v index - 35000);
@@ -1734,12 +1734,12 @@ fn run (index:I.t)
         let a, b = A.power_pair (I.v index - 10700);
         if (Z3.Arith.RewriteDispatch.leaf a b) {
           ArenaReplay.check (Rewrite a b) a b
-        } else { 1 }
+        } else { 1ul }
       } else if (I.v index >= 10800 && I.v index < 10840) {
         let a, b = A.power_choice_pair (I.v index - 10800);
         if (Z3.Arith.Integer.RewritePowerChoice.check a b) {
           ArenaReplay.check (Rewrite a b) a b
-        } else { 1 }
+        } else { 1ul }
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
         let a = code % 256;
