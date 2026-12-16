@@ -12,6 +12,7 @@
 | --- | ---: | ---: | ---: |
 | ALG270-289, version 5 | 5 | 7 | 20 |
 | SYO lambda witnesses | 0 | 6 | 6 |
+| SEV383 predicate witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -135,3 +136,27 @@ A separate six-worker paired recheck reproduced 11 gains and
 0 losses. The Vampire results were reused unchanged.
 
 Reproduced gains: `NUM798^1.p`, `SYO032^1.p`, `SYO033^1.p`, `SYO229^5.p`, `SYO230^5.p`, `SYO231^5.p`, `SYO234^5.p`, `SYO550^1.p`, `SYO551^1.p`, `SYO552^1.p`, `SYO553^1.p`.
+
+### SEV383^5: constant witnesses for predicate literals
+
+Vampire proved `Problems/SEV/SEV383^5.p` in **0.019 s** in the baseline.
+The preceding Z3 run gave up. The conjecture asks for a unary predicate
+that is false at a given individual `a`.
+
+**Informal proof.** Choose `P = lambda x. false`. Then `P(a)` reduces
+to `false`, so `not P(a)` is true. Vampire negated the goal and used
+`primitive_instantiation` to test the constantly false predicate (`f11`).
+Beta/eta normalization produced `true = false` (`f13`), closing the proof
+(`f14`).
+
+**Change.** Recognize a single positive or negative literal whose curried
+application is headed by the existentially bound predicate. A constant
+predicate of the required polarity makes the literal true at every tuple,
+even when the arguments contain universal variables or fixed terms. The
+pass does not rewrite a literal headed by a different binder. The same
+`tptp.lambda_witnesses` option and proof-tracking guard apply.
+
+**Focused comparison.** On `SEV383^5.p`, the previous solver gave up in
+**2.215 s** and the patched solver proved the theorem in **0.018 s**.
+The regression tests cover both polarities and a counter-satisfiable formula
+whose literal is headed by a universally bound predicate.

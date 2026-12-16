@@ -3024,8 +3024,18 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         if (all)
             body = all->get_expr();
         expr *lhs, *rhs;
-        if (!m.is_eq(body, lhs, rhs))
-            return false;
+        if (!m.is_eq(body, lhs, rhs)) {
+            expr* atom = body;
+            if (m.is_not(body, lhs))
+                atom = lhs;
+            if (!m.is_bool(atom) || !m_array.is_select(atom))
+                return false;
+            while (m_array.is_select(atom) && to_app(atom)->get_num_args() == 2)
+                atom = to_app(atom)->get_arg(0);
+            // A predicate that is constantly true or false makes the literal
+            // hold regardless of the arguments at which it is applied.
+            return is_var(atom) && to_var(atom)->get_idx() == arity;
+        }
 
         auto matches = [&](expr* lhs, expr* rhs) {
             // Peel F(x1)...(xn) in reverse binder order. Repeated or

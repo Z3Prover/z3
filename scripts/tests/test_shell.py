@@ -207,6 +207,21 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(f"% SZS status {status}\n", result.stdout)
 
+    def test_tptp_constant_predicate_witnesses(self):
+        cases = [
+            ("?[P:$i>$o]: ~(P @ c)", "Theorem"),
+            ("?[P:$i>$i>$o]: ![X:$i]: (P @ c @ X)", "Theorem"),
+            ("?[P:$i>$o]: ![Q:$i>$o]: (Q @ c)", "CounterSatisfiable"),
+        ]
+        for formula, status in cases:
+            with self.subTest(formula=formula):
+                (self.root / "predicate.p").write_text(
+                    f"thf(c_type,type,c:$i).\nthf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "predicate.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"% SZS status {status}\n", result.stdout)
+
     def test_api_trace_compatibility(self):
         (self.root / "trace.log").write_text('M "trace replayed"\n')
         for arguments in (("trace.log",), ("-log", "trace.log"),
