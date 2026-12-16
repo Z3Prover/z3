@@ -7,6 +7,7 @@ module S = Z3.Seq.RewriteDispatch
 module C = Z3.Seq.ScalarDispatch
 module G = Z3.Seq.GroundDispatch
 module E = Z3.Seq.EqualityDispatch
+module B = Z3.Seq.BoundaryDispatch
 module H = Z3.Seq.ConditionalDispatch
 module Q = Z3.Seq.Semantics
 module W = Z3.Seq.Rewrites
@@ -527,4 +528,103 @@ let lemma_check_length (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
     (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (project:(s:sort -> V.value base sigma s -> GTot int)) (x y:expr) =
   lemma_check_length_values sequence el integer boolean x y
+#pop-options
+
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let rec lemma_prefix_replace_miss (#a:eqtype) (s r:Q.seq a) (c:a)
+  : Lemma (requires not (Q.semantic_prefix [c] r))
+    (ensures Q.semantic_prefix s (Q.semantic_replace s [c] r) ==
+      not (Q.semantic_contains s [c])) (decreases s) =
+  match s with
+  | [] -> ()
+  | x::rest ->
+    if x = c then
+      (match r with
+       | [] ->
+         if Q.semantic_prefix s rest then lemma_prefix_length s rest
+       | _::_ -> ())
+    else lemma_prefix_replace_miss rest r c
+
+private let lemma_self_prefix (#a:eqtype) (s:Q.seq a) (c:a)
+  : Lemma (Q.semantic_prefix s (Q.semantic_replace s [c] s) ==
+    (not (Q.semantic_contains s [c]) || Q.semantic_prefix [c] s)) =
+  if Q.semantic_prefix [c] s then (
+    W.lemma_prefix_concat_intro s (Q.drop s 1);
+    Q.lemma_semantic_prefix s (Q.concat s (Q.drop s 1)))
+  else lemma_prefix_replace_miss s s c
+
+private let lemma_prefix_shape (e out:expr)
+  : Lemma (requires rewrite_prefix e==Some out)
+    (ensures (match C.boolean_view e with
+      | C.Prefix x y ->
+        (match S.view y with
+         | S.Replace source p r ->
+           source==x /\ r==x /\ (exists c. G.evaluate 16 p==Some [c]) /\
+           out==B.junction false
+             [logical_not (C.predicate C.op_contains x p); C.predicate C.op_prefix p x]
+         | _ -> False)
+      | _ -> False)) =
+  match C.boolean_view e with
+  | C.Prefix _ y ->
+    (match S.view y with
+     | S.Replace _ p _ -> (match G.evaluate 16 p with Some [_] -> () | _ -> ())
+     | _ -> ())
+  | _ -> ()
+
+private let lemma_prefix_output_shape (x p:expr)
+  : Lemma (requires S.sequence_sort (get_sort x) /\ get_sort p==get_sort x)
+    (ensures
+      C.boolean_view (C.predicate C.op_contains x p)==C.Contains x p /\
+      C.boolean_view (C.predicate C.op_prefix p x)==C.Prefix p x /\
+      B.boolean_view (B.junction false
+        [logical_not (C.predicate C.op_contains x p);C.predicate C.op_prefix p x])==
+        B.Junction false
+          [logical_not (C.predicate C.op_contains x p);C.predicate C.op_prefix p x]) = ()
+
+private let lemma_prefix_output (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (x p:expr)
+  : Lemma (requires prefix_model v el integer boolean /\
+      S.sequence_sort (get_sort x) /\ get_sort p==get_sort x)
+    (ensures boolean (B.junction false
+      [logical_not (C.predicate C.op_contains x p);C.predicate C.op_prefix p x])==
+      (not (Q.semantic_contains (v x) (v p)) || Q.semantic_prefix (v p) (v x))) =
+  let contains = C.predicate C.op_contains x p in
+  let starts = C.predicate C.op_prefix p x in
+  let out = B.junction false [logical_not contains;starts] in
+  lemma_prefix_output_shape x p;
+  assert (boolean contains==C.boolean_meaning v boolean contains);
+  assert (boolean starts==C.boolean_meaning v boolean starts);
+  assert (boolean (logical_not contains)==not (boolean contains));
+  assert (boolean out==B.boolean_meaning integer boolean out)
+
+private let lemma_rewrite_prefix (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (e out:expr)
+  : Lemma (requires prefix_model v el integer boolean /\ rewrite_prefix e==Some out)
+    (ensures boolean e==boolean out) =
+  lemma_prefix_shape e out;
+  assert (boolean e==C.boolean_meaning v boolean e);
+  match C.boolean_view e with
+  | C.Prefix x y ->
+    assert (v y==S.meaning (S.view y) v el integer);
+    (match S.view y with
+     | S.Replace _ p _ ->
+       (match G.evaluate 16 p with
+        | Some [c] ->
+          G.lemma_evaluate v el integer boolean 16 p [c];
+          lemma_self_prefix (v x) (el c);
+          lemma_prefix_output v el integer boolean x p
+        | _ -> ())
+     | _ -> ())
+  | _ -> ()
+
+let lemma_check_prefix_values (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (x y:expr) =
+  if rewrite_prefix x=Some y then lemma_rewrite_prefix v el integer boolean x y
+  else lemma_rewrite_prefix v el integer boolean y x
+
+let lemma_check_prefix (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
+    (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+    (sequence:expr -> GTot (Q.seq a)) (el:expr -> GTot a) (integer:expr -> GTot int)
+    (boolean_project:(s:sort -> V.value base sigma s -> GTot bool)) (x y:expr) =
+  lemma_check_prefix_values sequence el integer (C.typed_boolean sigma i rho boolean_project) x y
 #pop-options

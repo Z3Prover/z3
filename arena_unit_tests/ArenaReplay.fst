@@ -79,6 +79,8 @@ module ExtendedSearchSequence = Z3.Seq.SearchExtendedDispatch
 module NumericSequence = Z3.Seq.NumericDispatch
 module ReplaceAllSequence = Z3.Seq.ReplaceAllDispatch
 module HigherAlgebraSequence = Z3.Seq.HigherOrderAlgebra
+module FoldSequence = Z3.Seq.FoldDispatch
+module SequenceRegex = Z3.Regex.SequenceDispatch
 module ReplacePreimageRegex = Z3.Regex.ReplacePreimageDispatch
 
 let empty_schema : S.checked_schema =
@@ -116,10 +118,12 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      EqualitySequence.check a b ||
      ReplacementSequence.check a b || ReplacementSequence.check_length a b ||
      ReplacementSequence.check_window a b ||
+     ReplacementSequence.check_prefix a b ||
      ExtendedSearchSequence.check a b ||
      NumericSequence.check a b ||
      ReplaceAllSequence.check a b ||
      HigherAlgebraSequence.check a b ||
+     FoldSequence.check a b || SequenceRegex.check a b ||
      ReplacePreimageRegex.check a b ||
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||
