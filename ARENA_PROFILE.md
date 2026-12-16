@@ -5,6 +5,53 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Complex-number mathematical foundation: 2026-12-16
+
+Source: `4c98e6f68` plus the new`Z3.Complex.fsti`/`.fst` and their manifest
+entries. Native Linux F*2026.12.06/SMT5.5.0
+(`0d8280a`/`5b7ff75a`), two bounded workers and the warm development cache.
+The cone is the complete independent two-source mathematical closure.
+There are no existing callers yet, so no production replay, native build or
+producer regeneration is required or claimed.
+
+| Phase / attempt | Seconds | Evidence |
+|---|---:|---|
+| Six native complex baseline DAG exports | 0.979 | All PASS; `arena_complex_scout_extract_v1.log.timing.json`; unchanged retained native binary |
+| Initial cubic associativity failure | 52.832 | Snapshot/verification wrapper; query2.322s; `arena_complex_math_v1.log.timing.json` |
+| Split-component diagnostic failure | 14.429 | Six-variable field query1.343s; v2 sidecar |
+| Native unboxed-Real encoding diagnostic failure | 8.873 | Same field goal1.314s; v3 sidecar |
+| Explicit elementary field steps / quotient diagnostic | 209.743 | Assoc passes; only owned non-progressing SMT PID502 stopped after200.208s in final quotient-record equality; v4 sidecar |
+| Final complete two-source closure | 3.140 | All obligations pass; v5 verification log |
+| Final snapshot/verification wrapper | 9.688 | v5 timing sidecar; includes unseparated native-copy/startup overhead, not additional proof time |
+
+```mermaid
+flowchart LR
+    A["Elementary Real field lemmas6-42ms"] --> B["Associativity67ms"]
+    C["Component readback49-50ms"] --> D["Quotient wrapper78ms"]
+    B --> E["Complete2-source verification3.140s"]
+    D --> E
+    E --> F["Wrapper9.688s;no new replay gains"]
+```
+
+The final quotient proof separates Real fraction cancellation, polynomial
+recomposition, component readback and record extensionality, with a zero-fuel
+wrapper. This removes the200.208s stuck query without raising limits.
+Distributivity is the largest surviving proof at1.071s; recomposition536ms.
+All contracts retain resource limit10, and the arbitrary Real division-by-zero
+choice remains explicit and constructible.
+
+Failed source snapshots/receipts remain immutable. Subsequent experiments
+clone the native Linux snapshot and byte-refresh only changed inputs, rather
+than recopying every unchanged proof source from the Windows mount. This is a
+private development optimization, not a bypass of production source-mirror
+or complete-closure gates. The final9.688s wrapper and3.140s verifier time
+overlap/nest and must not be added. No continuous end-to-end clock was recorded.
+
+All six complex rows remain PARTIAL. History216,739 mixed ACCEPTs,
+176 arithmetic ACCEPTs and142 producer attestations are unchanged. Next
+connect native complex metadata, AST soundness/replay and certified producers;
+then implement the queued equality-isolation/cluster work.
+
 ## Exact quadratic algebraic transport and Real-power acceptance: 2026-12-16
 
 Source: `eb94542b02c18390d5c83b32f87503d2355dde2d` plus five owned

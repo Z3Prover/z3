@@ -1,3 +1,32 @@
+## Complex-number mathematical foundation: 2026-12-16
+
+The new`fstar\theories\complex\Z3.Complex.fsti`/`.fst` defines complex
+numbers as Real pairs, Real embedding, addition, negation, subtraction,
+multiplication, conjugation, squared norm and division. It proves additive
+and multiplicative associativity/commutativity, distributivity, conjugation,
+norm nonnegativity/zero characterization, embedding, component readback and
+nonzero-divisor cancellation.
+
+Real quotients are constrained only at nonzero denominators. An explicit
+constructible model accepts any Real-valued choice at division by zero.
+Consequently, dividing a complex value by zero retains the same arbitrary
+Real`0/0` choice in both components, matching the native component formula;
+the theory does not assume that choice is zero.
+
+The complete two-source mathematical closure verifies in3.14s with resource
+limit10. Elementary field lemmas and explicit component/equality bridges
+reduce associativity to67ms and the nonzero quotient proof to78ms. Both
+failed and successful attempts are retained under`build\arena_complex_math_v*`.
+The six actual native rows280-285 extract successfully at
+`build\arena_complex_scout_v1`, but their constructor/projection transport
+is still opaque. This foundation milestone does **not** change their
+PARTIAL status, producer marks, history216 or the published counts.
+
+Next connect checked native complex declarations to this theory, prove the
+AST rewrite checker and replay rows280-285, then generate certified complex
+rewrites. Afterwards inspect`outs.txt` for compatible equality isolation and
+add its proof cases/rule nodes inside the existing clusters.
+
 ## Exact quadratic algebraic transport and Real-power acceptance: 2026-12-16
 
 All **sixteen requested Real-power rows112-113,135 and225-237 now ACCEPT0**.
@@ -6178,7 +6207,7 @@ publish a measured coverage gain.
 | C6: Algebraic values | Remaining rows118-119,162,197-199,238-239 require checked algebraic representations and root/ordering evidence. | Row230 ACCEPT0 using exact bounded quadratic/root-index transport and proved sign/even-root laws; all sixteen requested Real-power DAGs and115 controls pass. General algebraic evaluation remains pending. |
 | C7: Transcendentals | Rows 240-270: typed trig/hyperbolic/exponential/logarithm meanings and proved domain-sensitive identities. | Pending. |
 | C8: Indexed integer operations | Rows 271-279: preserve width parameters and bridge Int/BV representations, including signed arithmetic shift. | Complete for all nine native fixtures: ACCEPT0, checked declarations, normalized primitive meanings, typed-root agreement and58 controls. Width0-64 and256-node endpoint guards remain; this is partial signature coverage, not arbitrary-width producer certification. |
-| C9: Complex arithmetic | Rows280-285: add`fstar\theories\complex`, constructor/projection semantics and small componentwise arithmetic/equality/division proofs, then replay and certified producers. | Next requested milestone after the completed sixteen-row Real-power cohort. Preserve Real division-by-zero underspecification, exact native declarations and unsupported fallback. |
+| C9: Complex arithmetic | Rows280-285: constructor/projection semantics and componentwise arithmetic/equality/division proofs, then replay and certified producers. | Mathematical theory under`fstar\theories\complex` verifies, including a constructible arbitrary Real-zero-division model and nonzero quotient law. Native transport, AST replay and certified producers remain next; all six rows remain PARTIAL. Afterwards address`outs.txt` equality isolation with compatible options and proofs inside the existing clusters. |
 | C10: Complete replay | All 222 arithmetic schemas plus cross-theory controls: fresh native extraction, production proof closure, replay, history and visualization updates; no arithmetic PARTIAL/unavailable rows or regressions. | Pending; no closure claim yet. |
 
 The C1 checkpoint extends bounded polynomial normalization with canonical

@@ -1,5 +1,7 @@
 {
   "modules": [
+    "theories/complex/Z3.Complex.fsti",
+    "theories/complex/Z3.Complex.fst",
     "theories/arith/Z3.Arith.NaryDivision.fsti",
     "theories/arith/Z3.Arith.NaryDivision.fst",
     "util/Z3.Util.List.fsti",
