@@ -1235,6 +1235,56 @@ ownership, history and actual-asset audit passes.
 
 ## Remaining dependency-ordered backlog
 
+### Post-Seq-31 arena integration: 12 remaining rows
+
+The current-source full replay in
+`build/arena-seq31-integration-certified3` records **1,104 ACCEPT /
+40 PARTIAL / one unsupported**, including **406/418 Strings**, at
+**2026-12-16 17:08:58 UTC**. All **3,310 global control invocations** pass;
+the catalog includes 42 retained decimal aliases, not 42 unique coverage
+improvements. Every parent ACCEPT and previous pending-count bound is
+preserved. The required integration joins published Seq-31 `1c32aad2c`
+with arena `ce364242b`. All seven affected scoped preservation campaigns
+pass, followed by fresh execution of their unchanged compiled libraries
+after a test-only namespace-registry correction. This is integration
+progress, not a new owned milestone.
+
+The thirteen inherited Strings gains are **r0652, r0679-r0682, r0699,
+r0734, r0892, r0966, r0975, r0985 and r0988-r0989**. They contribute
+**zero owned gains** toward the next ten-row milestone. Producer coverage
+remains **120 schemas / 60 full / 34 partial Strings rows**: all 171
+authenticated producer files are unchanged, retaining their genuine
+generation receipt rather than claiming fresh generation.
+
+The scoped libraries cover **91 overlapping case invocations / 2,204
+overlapping controls**, not additional unique ACCEPT rows. Their original
+proof/compilation receipts remain unchanged; separate reexecution receipts
+authenticate the exact non-runtime test-source delta against the final full
+baseline. The final artifact/runtime suite passes **4,461 tests / one skip**;
+reporting/routing/history tests pass **48 / two skips**, and renderer tests
+pass **19 / one skip**. The history retains 306 frozen parent records plus
+one integration frame. The two dispatch entry points intentionally reuse
+47000-series IDs; range uniqueness is checked independently within each.
+
+| Remaining matrix rows | Next semantic work |
+|---|---|
+| r0655-r0656 | Keep PARTIAL without authenticated in-bounds premises. Primitive out-of-range `nth_i` values refute unconditional map/mapi commutation; do not constrain those values to force acceptance. |
+| r0700 | Prove the suffix condition for deleting a singleton's first occurrence, including the native Boolean/conditional leaves. |
+| r0782 | Connect signed BV conversion's sign test, optional minus sign and negated unsigned conversion to primitive signed/unsigned meanings. |
+| r0799 | Authenticate the actual singleton value-distinctness evidence; different opaque AST IDs do not prove unequal values. |
+| r0819-r0820, r0824 | Prove length-forced empty pieces, unit-run nonoverlap and justified prefix/suffix multiset splitting, preserving unresolved comparisons. |
+| r0934, r0942, r0949 | Authenticate delegated derivative semantics, symbolic singleton range bounds and the exact `can_be_member` rejection witness. Do not recognize an opaque derivative by its name. |
+| r0987 | Establish nonempty feasible character ranges from authenticated constraints and the native character domain, not an assumed rewrite equation. |
+
+These are twelve matrix gaps, not twelve safe unconditional equations.
+After completing integration validation, retain its commit locally and wait
+at least 120 seconds before another owned round. The next publication still
+requires ten genuinely new owned Strings ACCEPTs, primitive-semantic producer
+progress and the matching strict replay/report/visual gates. If fewer than ten
+sound conversions can be established from the remaining rules, report the
+specific semantic or transport blockers rather than weakening a contract,
+counting inherited gains or relabeling PARTIAL results.
+
 ### Seq-31 validated replay: 25 remaining rows
 
 The full source-matching compiled replay in `build/arena-seq31-certified`

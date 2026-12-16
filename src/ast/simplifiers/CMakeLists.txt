@@ -15,6 +15,7 @@ z3_add_component(simplifiers
     dominator_simplifier.cpp
     distribute_forall.cpp
     elim_unconstrained.cpp
+    elim_unconstrained_arena.cpp
     eliminate_predicates.cpp
     euf_completion.cpp
     extract_eqs.cpp
@@ -35,6 +36,7 @@ z3_add_component(simplifiers
     solve_context_eqs.cpp
     solve_eqs.cpp
   REGISTRATION_HEADERS
+    elim_unconstrained_arena.h
     bit2int.h
     bit_blaster.h
     bv1_blaster.h

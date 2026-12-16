@@ -43,7 +43,7 @@ br_status array_rewriter::select(argument_view args, node_id& result) {
         auto cmp = compare_indices(args, stored, args.size() - 1);
         if (cmp == l_true) { result = stored.back(); return BR_DONE; }
         if (cmp == l_false) { current = stored[0]; continue; }
-        if (!arena_params(*m_params).private_store() &&
+        if (!m_arena_params->private_store() &&
             (p.blast_select_store() ||
              (p.expand_select_store() && !is(stored[0], OP_STORE)) || is(stored[0], OP_CONST_ARRAY))) {
             vector<node_id> equalities;

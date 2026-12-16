@@ -5,6 +5,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_basic_rewriter.h"
 #include "ast/arena/generated/Z3_Arena_Bool_Rewriter.h"
 #include "ast/arena/generated/Z3_Arena_Pb_Rewriter.h"
+#include "ast/array_decl_plugin.h"
+#include "ast/datatype_decl_plugin.h"
 #include "params/bool_rewriter_params.hpp"
 #include <algorithm>
 #include <functional>
@@ -303,6 +305,8 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
     }
     auto mark = b.a.mark();
     try {
+        array_util arrays(b.m);
+        datatype_util datatypes(b.m);
         Z3_Arena_Pb_Rewriter_packet p{};
         using node = Z3_Arena_Pb_Rewriter_node;
         node* slots[] = {
@@ -348,7 +352,8 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                 x = b.a.find(x); y = b.a.find(y);
                 auto* sort = b.a.get_sort(x);
                 if (!valid || depth > 12 || ++equality_steps > 64 ||
-                    (!b.arith.is_int(sort) && !b.m.is_uninterp(sort)) ||
+                    (!b.arith.is_int(sort) && !b.m.is_uninterp(sort) &&
+                     !arrays.is_array(sort) && !datatypes.is_datatype(sort)) ||
                     sort != b.a.get_sort(y)) {
                     valid = false; return 0;
                 }
@@ -504,7 +509,9 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                     if (++inspected > 64) { valid = false; return; }
                     if (b.is_basic(id, OP_ITE)) {
                         // Keep shared opaque choices available to query-local equation extraction.
-                        if (b.m.is_uninterp(b.a.get_sort(id)) && !b.can_flatten(id)) {
+                        auto* sort = b.a.get_sort(id);
+                        if ((b.m.is_uninterp(sort) || arrays.is_array(sort) ||
+                             datatypes.is_datatype(sort)) && !b.can_flatten(id)) {
                             valid = false; return;
                         }
                         nested |= depth > 0;

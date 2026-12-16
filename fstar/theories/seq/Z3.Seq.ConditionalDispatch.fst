@@ -104,6 +104,19 @@ let lemma_hoist_concat (#a:eqtype) (v:expr -> GTot (Q.seq a))
   : Lemma (requires model v element integer boolean /\ hoist_concat e == Some out)
           (ensures v e == v out) =
   match S.view e with
+  | S.At head index ->
+    (match conditional head with
+     | Some (condition, x, y) ->
+       let s = get_sort e in
+       let left = S.at_expr s x index in
+       let right = S.at_expr s y index in
+       lemma_conditional v element integer boolean head condition x y;
+       assert (conditional out == Some (condition, left, right));
+       lemma_conditional v element integer boolean out condition left right;
+       assert (v e == S.meaning (S.view e) v element integer);
+       assert (v left == S.meaning (S.view left) v element integer);
+       assert (v right == S.meaning (S.view right) v element integer)
+     | _ -> ())
   | S.Concat [head; tail] ->
     (match conditional head with
      | Some (condition, x, y) ->

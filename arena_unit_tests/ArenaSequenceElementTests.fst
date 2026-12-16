@@ -6,6 +6,7 @@ module C = Z3.Seq.ScalarDispatch
 module G = Z3.Seq.GroundDispatch
 module H = Z3.Seq.ConditionalDispatch
 module E = Z3.Seq.ElementDispatch
+module T = Z3.Seq.TraversalDispatch
 module Q = Z3.Seq.Semantics
 module L = FStar.List.Tot
 
@@ -112,3 +113,74 @@ let cases_length () : Lemma (L.length cases == 60) =
 let classifier_controls () : Lemma True =
   assert_norm (L.for_all (fun (a, b) -> check a b) positive_cases);
   assert_norm (L.for_all (fun (a, b) -> not (check a b)) negative_cases)
+
+let suffix_expected (s p i window:expr) =
+  let unknown = E.nth E.Uninterpreted window i in
+  H.choose (E.less i (C.numeral 0)) unknown
+    (H.choose (E.compare true p (C.length s))
+      (E.nth E.Uninterpreted (S.empty_expr (get_sort s)) i)
+      (H.choose (E.less (C.sum [p; i]) (C.length s))
+        (E.nth E.Interpreted s (C.sum [i; p])) unknown))
+
+let suffix_positive_cases : list (expr & expr) =
+  let a = unknown seq_sort "A" in
+  let i = unknown S.int_sort "i" in
+  let p = C.numeral in
+  let string = unknown G.string_sort "string" in
+  let flags = unknown (SortApp SeqSymbol [bool_sort]) "flags" in
+  let sample s offset index n =
+    let window = T.extract s (p offset) n in
+    E.nth E.Public window index, suffix_expected s (p offset) index window in
+  let forward = [
+    sample a 1 i (C.subtract (C.length a) (p 1));
+    sample a 2 i (C.sum [p (-2); C.length a]);
+    sample a 7 i (C.sum [C.length a; p (-7)]);
+    sample string 2 i (C.subtract (C.length string) (p 2));
+    sample flags 1 i (C.sum [p (-1); C.length flags]);
+    sample a 2 (p 0) (C.subtract (C.length a) (p 2))] in
+  L.append forward (L.map (fun (a, b) -> b, a) forward)
+
+let suffix_negative_cases : list (expr & expr) =
+  let a = unknown seq_sort "A" in
+  let i = unknown S.int_sort "i" in
+  let p = C.numeral 2 in
+  let window = T.extract a p (C.sum [C.numeral (-2); C.length a]) in
+  let source = E.nth E.Public window i in
+  let low = E.less i (C.numeral 0) in
+  let exhausted = E.compare true p (C.length a) in
+  let high = E.less (C.sum [p; i]) (C.length a) in
+  let outside = E.nth E.Uninterpreted window i in
+  let empty = E.nth E.Uninterpreted (S.empty_expr seq_sort) i in
+  let base = E.nth E.Uninterpreted a i in
+  let selected = E.nth E.Interpreted a (C.sum [i; p]) in
+  let rhs lower empty_case high_case inside_case =
+    H.choose low lower (H.choose exhausted empty_case (H.choose high inside_case high_case)) in
+  let expected = rhs outside empty outside selected in
+  let symbolic = unknown S.int_sort "p" in
+  let symbolic_window = T.extract a symbolic (C.subtract (C.length a) symbolic) in
+  let forged_window = match window with
+    | App f args -> App { f with decl_name = "Seq.extract" } args
+    | _ -> window in
+  let forged_low = match low with
+    | App f args -> App { f with int_params = [1] } args
+    | _ -> low in
+  [(source, rhs outside empty outside (E.nth E.Interpreted a i));
+   (source, rhs base empty outside selected);
+   (source, rhs outside base outside selected);
+   (source, rhs outside empty empty selected);
+   (source, H.choose exhausted empty (H.choose high selected outside));
+   (source, H.choose low outside
+     (H.choose (E.compare true (C.length a) p) empty (H.choose high selected outside)));
+   (source, H.choose low outside
+     (H.choose exhausted empty (H.choose (E.less i (C.length a)) selected outside)));
+   (E.nth E.Public (T.extract a p (C.subtract (C.length a) (C.numeral 3))) i, expected);
+   (E.nth E.Public symbolic_window i, suffix_expected a symbolic i symbolic_window);
+   (E.nth E.Public forged_window i, expected);
+   (source, H.choose forged_low outside (H.choose exhausted empty (H.choose high selected outside)));
+   (E.nth E.Interpreted window i, expected)]
+
+let suffix_cases = L.append suffix_positive_cases suffix_negative_cases
+let suffix_cases_checked () : Lemma (L.length suffix_cases == 24) =
+  assert_norm (L.length suffix_cases == 24);
+  assert_norm (L.for_all (fun (a, b) -> E.check a b) suffix_positive_cases);
+  assert_norm (L.for_all (fun (a, b) -> not (E.check a b)) suffix_negative_cases)

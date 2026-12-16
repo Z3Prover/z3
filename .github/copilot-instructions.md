@@ -54,6 +54,8 @@ command.
 `src\test\main.cpp` is the selector authority. `/a` omits extra tests such as
 `arena_proofs`, argument-taking `arena_unit_tests`, `finite_set` and
 `finite_set_rewriter`; request those explicitly when relevant.
+For source-rooted `arena_unit_tests.test_rules` selections, set `PYTHONPATH` to
+`arena_unit_tests`: that module imports `run` directly.
 
 ## Incremental native builds and multicore execution
 
@@ -125,6 +127,32 @@ scheduler uses F*'s `--dep full` checked dependency graph, not guessed manifest
 order. An interface change can affect many clients; a proof-body-only change
 usually does not require rechecking unrelated interface clients. Required local
 implementations must still pass before extraction.
+
+Before an expensive replay, run dependency discovery on every changed Pulse
+fixture to catch syntax errors together. Separate model-free AST shape lemmas,
+small list/value facts and quantified semantic composition; measure a real
+uncached body check before claiming a proof speedup. Do not raise limits to hide
+a hard bridge. Authenticate native encodings as emitted: regex epsilon may be
+`str.to_re ""`, not only `str.to_re (seq.empty)`. Prove both from primitive
+ground-word semantics rather than changing the fixture to conceal the mismatch.
+
+For fold or mixed sequence/regex bridges, isolate constructor/sort/scope facts,
+primitive projection values and the final semantic composition. Explicitly
+export needed model components into fuel0 wrappers instead of unfolding whole
+quantified models. Prove fold summaries by small list inductions; keep separate
+mixed-binder valuations rather than strengthening existing models with accepted
+equations. This reduces the guarded singleton-at composition from16.286s to1.470s
+at unchanged limits. Retain arbitrary out-of-range nth values and authenticate
+epsilon, unary OR wrappers and canonical operand orders exactly as emitted.
+
+Measure staging separately from proofs. A diagnostic body-only retry may reuse
+a previously discovered complete closure only when every non-target source and
+its native mirror still match that receipt byte-for-byte; refresh only selected
+edited bodies, retain strict F* cache checks and recheck all source hashes after
+verification. This reduced measured Windows/WSL staging from51.389s to0.552s.
+An interface/import/root change requires fresh dependency discovery. Diagnostic
+receipts never authorize replay or replace full production staging, complete
+implementation verification or source/tool/checked-file stamp validation.
 
 Replay preparation mirrors registered proof sources byte-exactly into its
 private native Linux cache before dependency discovery, then verifies the
@@ -498,8 +526,9 @@ reads and one-coordinate Boolean maps/union/difference/subset over native
 opaque kind 3. Keep the Bool/Int-only store-equality guard and multidimensional
 Boolean refusal. Its ten signatures cover eight real rows: 567 and 569 each
 have two operand orders, not two extra rows. Count no new matrix marks/ACCEPTs.
-Array equality is not routed to the Array producer by the native fixture
-harness; do not count a basic-producer decline as an Array baseline.
+Array equality fixtures now try the Array producer first, then Basic on refusal,
+matching production. Older harnesses used different routes: freeze unchanged
+classifiers under the corrected route too; never count a routing repair as gains.
 
 Freeze engine-specific normal forms: legacy subset lowers through an empty
 difference, while arena uses an intersection equality. A prior public mismatch
@@ -653,6 +682,21 @@ its defining equation from query-local solve-eqs. Include `arena_rewriter`'s
 `session_ite_privacy` regression, not only direct producer fixtures.
 Native TSV options are whitespace-separated (`fixture_exact:true sort_eq:true`),
 not comma-separated. Freeze and rerun the corrected baseline options too.
+
+Array-valued Basic equality uses the same independent symmetric relation atoms,
+not array disequality inferred from distinct AST IDs. Retain the Array producer's
+first refusal opportunity and the Basic fallback's shared-choice `can_flatten`,
+sort, option, node/depth and atom-budget guards. Exercise shared array definitions
+through `session_ite_privacy`, not just direct Basic fixtures. Stage and compare
+new native test bytes before the final build to avoid a CRLF-only relink/retest.
+
+Datatype-valued Basic equality uses that same opaque relation-atom certificate;
+do not infer constructor disequality or unequal values from different AST IDs.
+Extend the shared-choice privacy guard and `session_ite_privacy` carrier tests
+when admitting datatypes. Its direct native fixture route is Basic in both
+baseline and final runs; keep the adapter unchanged and preserve opaque/array
+controls. This caller-only change does not require regeneration or fresh F*
+verification when the complete proof/checked and producer identities are exact.
 
 Scalar ITE certificates use `--basic-only`: prove equality of selected leaf IDs,
 then apply the interpretation for an arbitrary scalar carrier. Do not introduce
@@ -953,6 +997,14 @@ needs a nonzero-cosine premise; quarter-tangent's root/power leaves need their o
 proofs. Neither a top-level theorem nor a pending-count reduction closes a DAG.
 For a combined milestone, validate all ten gains before recording component
 scopes, preserve each honest scope threshold, and publish once.
+
+For slow decimal checker proofs, separate pure AST-match facts from the quantified
+semantic model, then compose established semantic lemmas at fuel zero. Move scalar
+substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
+amid interpretation axioms. Keep new view facts near their consumers: introducing
+them earlier can destabilize unrelated arithmetic queries. Measure a real kernel
+check with the target's old checked body excluded, then verify the complete
+implementation closure; do not increase limits or mistake cache reuse for speedup.
 
 ## Cross-machine handoff and safe publication
 

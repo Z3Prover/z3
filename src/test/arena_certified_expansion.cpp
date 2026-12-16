@@ -10,6 +10,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_array_rewriter.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/datatype_decl_plugin.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/ast_pp.h"
@@ -321,8 +322,7 @@ void tst_arena_certified_expansion() {
             basic.updt_params(params);
             check(basic, m.mk_eq(one_two, int_one), p);
         }
-        {
-            sort_ref scalar(m.mk_uninterpreted_sort(symbol("choice_scalar")), m);
+        auto check_scalar = [&](sort* scalar) {
             expr_ref x(m.mk_const(symbol("choice_scalar_x"), scalar), m);
             expr_ref y(m.mk_const(symbol("choice_scalar_y"), scalar), m);
             expr_ref z(m.mk_const(symbol("choice_scalar_z"), scalar), m);
@@ -417,7 +417,17 @@ void tst_arena_certified_expansion() {
             check(basic, m.mk_ite(p, selected, x), nullptr);
             check(basic, m.mk_eq(same, z), nullptr);
             basic.updt_params(params);
-        }
+        };
+        sort_ref scalar(m.mk_uninterpreted_sort(symbol("choice_scalar")), m);
+        check_scalar(scalar);
+        array_util scalar_arrays(m);
+        sort_ref array_scalar(scalar_arrays.mk_array_sort(scalar, arith.mk_int()), m);
+        check_scalar(array_scalar);
+        datatype_util datatypes(m);
+        func_decl_ref first(m), second(m), pair(m);
+        sort_ref datatype_scalar = datatypes.mk_pair_datatype(
+            arith.mk_int(), m.mk_bool_sort(), first, second, pair);
+        check_scalar(datatype_scalar);
         expr_ref real_atom(m.mk_const(symbol("choice_real_refusal"), arith.mk_real()), m);
         check(basic, m.mk_eq(real_atom, real_atom), nullptr);
         check(basic, m.mk_eq(integer_atom, integer_y), nullptr);

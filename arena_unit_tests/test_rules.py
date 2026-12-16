@@ -286,7 +286,8 @@ class ControlRegistration(unittest.TestCase):
 
 class GroupedContextReplay(unittest.TestCase):
     def test_scoped_global_controls_keep_the_full_fixture_closure(self):
-        for family, row in (("bv-nand-nor", 340), ("sequence-replacement-length", 593)):
+        for family, row in (("bv-nand-nor", 340), ("sequence-replacement-length", 593),
+                            ("sequence-suffix-access", 652)):
             with self.subTest(family=family), tempfile.TemporaryDirectory() as directory:
                 output = Path(directory)
                 case = dict(row=row, id=str(row), status="PASS", artifacts_sha256={}, options="")
@@ -309,6 +310,9 @@ class GroupedContextReplay(unittest.TestCase):
                                  "ArenaSeqDecimalTests.fst", "ArenaSequenceEqualityTests.fst",
                                  "ArenaSequenceReplacementTests.fst",
                                  "ArenaSequenceSearchExtendedTests.fst"} <= selected)
+                source = (output / "generated" / "ArenaCases.fst").read_text()
+                entry = "run_suffix" if family == "sequence-suffix-access" else "run"
+                self.assertIn(f"ArenaControls.{entry} index", source)
 
     def test_scoped_global_controls_keep_complete_fixture_dependencies(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -633,15 +637,19 @@ class RegexIntervalWordScopedAcceptance(ScopedAcceptance):
 
 class RegexLoopAlgebraScopedAcceptance(ScopedAcceptance):
     family = "regex-loop-algebra"
-    row_numbers = {836, 837, 842, 843, 844, 845, 846, 847, 860, 861}
+    row_numbers = {836, 837, 842, 843, 844, 845, 846, 847, 860, 861, 892, 975}
 
 class SequenceEqualityScopedAcceptance(ScopedAcceptance):
     family = "sequence-equality"
-    row_numbers = {670, 672, 673, 688, 690, 692, *range(810, 816), 821, 822, 823}
+    row_numbers = {670, 672, 673, 679, 681, 682, 688, 690, 692, *range(810, 816), 821, 822, 823}
+
+class SequenceSuffixAccessScopedAcceptance(ScopedAcceptance):
+    family = "sequence-suffix-access"
+    row_numbers = {652}
 
 class SequenceReplacementScopedAcceptance(ScopedAcceptance):
     family = "sequence-replacement"
-    row_numbers = {676, 677, 678, 724, 729, 731, 732, 733, 735, 736}
+    row_numbers = {676, 677, 678, 697, 698, 724, 729, 731, 732, 733, 734, 735, 736}
 
 class SequenceSearchExtendedScopedAcceptance(ScopedAcceptance):
     family = "sequence-search-extended"
@@ -657,7 +665,8 @@ class SequenceReplaceAllScopedAcceptance(ScopedAcceptance):
 
 class SequenceHigherAlgebraScopedAcceptance(ScopedAcceptance):
     family = "sequence-higher-algebra"
-    row_numbers = {746, 750, 751, 754, 755, 756, 757, 760, 761, 762}
+    row_numbers = {605, 680, 687, 699, 746, 750, 751, 754, 755, 756,
+                   757, 760, 761, 762, 763, 764, 765, 767, 768, 966, 985}
 
 class RegexReplacePreimageScopedAcceptance(ScopedAcceptance):
     family = "regex-replace-preimage"
@@ -891,13 +900,17 @@ class CertificationProgress(unittest.TestCase):
 class ControlRegistry(unittest.TestCase):
     def test_runtime_control_ranges_do_not_overlap(self):
         source = (run.HERE / "ArenaControls.fst").read_text(encoding="utf-8")
-        ranges = sorted((int(lo), int(hi) + (operator == "<="))
-                        for lo, operator, hi in re.findall(
-                            r"I\.v index >= (\d+) && I\.v index (<=?) (\d+)", source))
-        self.assertTrue(ranges)
-        for previous, current in zip(ranges, ranges[1:]):
-            with self.subTest(previous=previous, current=current):
-                self.assertLessEqual(previous[1], current[0])
+        entries = re.split(r"(?m)^fn\s+(\w+)\b", source)
+        self.assertEqual(entries[1::2], ["run", "run_suffix"])
+        for entry, body in zip(entries[1::2], entries[2::2]):
+            with self.subTest(entry=entry):
+                ranges = sorted((int(lo), int(hi) + (operator == "<="))
+                                for lo, operator, hi in re.findall(
+                                    r"I\.v index >= (\d+) && I\.v index (<=?) (\d+)", body))
+                self.assertTrue(ranges)
+                for previous, current in zip(ranges, ranges[1:]):
+                    with self.subTest(previous=previous, current=current):
+                        self.assertLessEqual(previous[1], current[0])
 
 
 class RewriteRules(unittest.TestCase):

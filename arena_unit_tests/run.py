@@ -865,6 +865,8 @@ add_controls({39000 + i: (f"sequence_replacement_accept_{i}", 0) for i in range(
 add_controls({39020 + i: (f"sequence_replacement_refuse_{i}", 1) for i in range(20)})
 add_controls({60000 + i: (f"sequence_decimal_accept_{i}", 0) for i in range(20)})
 add_controls({60020 + i: (f"sequence_decimal_refuse_{i}", 1) for i in range(22)})
+add_controls({46000 + i: (f"sequence_decimal_legacy_accept_{i}", 0) for i in range(20)})
+add_controls({46020 + i: (f"sequence_decimal_legacy_refuse_{i}", 1) for i in range(22)})
 add_controls({36020 + i: (f"regex_repetition_refuse_{i}", 1) for i in range(20)})
 add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
@@ -1353,6 +1355,16 @@ SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
     43081: ("sequence_higher_algebra_disconnected_transitivity", 4294967295),
     43082: ("sequence_higher_algebra_shared_pending_occurrences", 2),
     **SEQUENCE_FOLD_SUMMARY_CONTROLS,
+    **{43100 + i: (f"sequence_mapi_extract_accept_{i}", 0) for i in range(12)},
+    **{43100 + i: (f"sequence_mapi_extract_refuse_{i}", 1) for i in range(12, 27)},
+    43130: ("sequence_mapi_extract_wrong_advertised_root", 4294967295),
+    43131: ("sequence_mapi_extract_disconnected_transitivity", 4294967295),
+    43132: ("sequence_mapi_extract_shared_pending_occurrences", 2),
+    **{43200 + i: (f"sequence_fold_bridge_accept_{i}", 0) for i in range(32)},
+    **{43200 + i: (f"sequence_fold_bridge_refuse_{i}", 1) for i in range(32, 61)},
+    43280: ("sequence_fold_bridge_wrong_advertised_root", 4294967295),
+    43281: ("sequence_fold_bridge_disconnected_transitivity", 4294967295),
+    43282: ("sequence_fold_bridge_shared_pending_occurrences", 2),
 }
 REGEX_REPLACE_PREIMAGE_CONTROLS = {
     **SEQUENCE_HIGHER_ALGEBRA_CONTROLS,
@@ -1403,7 +1415,46 @@ SEQUENCE_REPLACEMENT_LENGTH_CONTROLS = {
     45026: ("sequence_replacement_length_shared_pending_occurrences", 2),
 }
 add_controls(SEQUENCE_REPLACEMENT_LENGTH_CONTROLS)
+SEQUENCE_EXPANSION_CONTROLS = {
+    **SEQUENCE_EQUALITY_CONTROLS,
+    **{46100 + i: (f"sequence_expansion_accept_{i}", 0) for i in range(6)},
+    **{46100 + i: (f"sequence_expansion_refuse_{i}", 1) for i in range(6, 14)},
+    46120: ("sequence_expansion_wrong_root", 4294967295),
+    46121: ("sequence_expansion_disconnected_transitivity", 4294967295),
+    46122: ("sequence_expansion_shared_pending_occurrences", 2),
+}
+SEQUENCE_BOUNDARY_REPLACEMENT_CONTROLS = {
+    **SEQUENCE_REPLACEMENT_CONTROLS,
+    **{46200 + i: (f"replacement_boundary_accept_{i}", 0) for i in range(8)},
+    **{46200 + i: (f"replacement_boundary_refuse_{i}", 1) for i in range(8, 20)},
+    46220: ("replacement_boundary_wrong_root", 4294967295),
+    46221: ("replacement_boundary_disconnected_transitivity", 4294967295),
+    46222: ("replacement_boundary_shared_pending_occurrences", 2),
+}
+REGEX_BOUNDARY_CONTROLS = {
+    **REGEX_LOOP_ALGEBRA_CONTROLS,
+    **{46300 + i: (f"regex_boundary_accept_{i}", 0) for i in range(6)},
+    **{46300 + i: (f"regex_boundary_refuse_{i}", 1) for i in range(6, 14)},
+    46320: ("regex_boundary_wrong_root", 4294967295),
+    46321: ("regex_boundary_disconnected_transitivity", 4294967295),
+    46322: ("regex_boundary_shared_pending_occurrences", 2),
+}
+CHARACTER_BOUNDARY_CONTROLS = {
+    **CHARACTER_CONTROLS,
+    **{30300 + i: (f"character_boundary_accept_{i}", 0) for i in range(6)},
+    **{30300 + i: (f"character_boundary_refuse_{i}", 1) for i in range(6, 14)},
+}
+SEQUENCE_SUFFIX_ACCESS_CONTROLS = {
+    **{10000 + i: (f"sequence_element_accept_{i}", 0) for i in range(26)},
+    **{10026 + i: (f"sequence_element_reject_{i}", 1) for i in range(34)},
+    **{47000 + i: (f"sequence_suffix_access_accept_{i}", 0) for i in range(12)},
+    **{47012 + i: (f"sequence_suffix_access_refuse_{i}", 1) for i in range(12)},
+    47024: ("sequence_suffix_access_wrong_advertised_root", 4294967295),
+    47025: ("sequence_suffix_access_disconnected_transitivity", 4294967295),
+    47026: ("sequence_suffix_access_shared_pending_occurrences", 2),
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "sequence-suffix-access": {652, 655, 656},
                    "arithmetic-transcendental": range(240, 271),
                    "arithmetic-complex": range(280, 286),
                    "sequence-replacement-length": {593},
@@ -1425,13 +1476,14 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "regex-ground": {917, 918, 939, 940, 941, 954, 955, 956, 958, 959},
                    "regex-language": {931, 932, 933, 976, 977, 978, 980, 982, 983, 984},
                    "regex-interval-word": {830, 859, 862, 863, 876, 935, 943, 946, 947, 948},
-                   "regex-loop-algebra": {836, 837, 842, 843, 844, 845, 846, 847, 860, 861},
-                   "sequence-equality": {670, 672, 673, 688, 690, 692, *range(810, 816), 821, 822, 823},
-                   "sequence-replacement": {676, 677, 678, 724, 729, 731, 732, 733, 735, 736},
+                   "regex-loop-algebra": {836, 837, 842, 843, 844, 845, 846, 847, 860, 861, 892, 975},
+                   "sequence-equality": {670, 672, 673, 679, 681, 682, 688, 690, 692, *range(810, 816), 821, 822, 823},
+                   "sequence-replacement": {676, 677, 678, 697, 698, 724, 729, 731, 732, 733, 734, 735, 736},
                    "sequence-search-extended": {707, 708, 710, 712, 713, 715, 716, 717, 722, 723},
                    "sequence-numeric": {780, 781, 783, 785, 786, 787, 789, 805, 816, 817},
                    "sequence-replace-all": {*range(737, 745), 950, 952},
-                   "sequence-higher-algebra": {746, 750, 751, 754, 755, 756, 757, 760, 761, 762},
+                   "sequence-higher-algebra": {605, 680, 687, 699, 746, 750, 751, 754, 755, 756,
+                                              757, 760, 761, 762, 763, 764, 765, 767, 768, 966, 985},
                    "regex-replace-preimage": {809, 953, 967, 968, 969, 970, 971, 972, 973, 974},
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
@@ -1814,6 +1866,7 @@ def prepare(args):
             "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
             "theories/seq/Z3.Seq.HigherOrderAlgebra.fst",
             "theories/seq/Z3.Seq.FoldSummaryDispatch.fst",
+            "theories/seq/Z3.Seq.FoldDispatch.fst",
             "theories/seq/Z3.Seq.EqualityDispatch.fst",
             "theories/seq/Z3.Seq.ReplacementDispatch.fst",
             "theories/seq/Z3.Seq.SearchExtendedDispatch.fst",
@@ -1827,6 +1880,7 @@ def prepare(args):
             "theories/regex/Z3.Regex.GroundDispatch.fst",
             "theories/regex/Z3.Regex.ReplacePreimageDispatch.fst",
             "theories/regex/Z3.Regex.LanguageDispatch.fst",
+            "theories/regex/Z3.Regex.SequenceDispatch.fst",
             "theories/regex/Z3.Regex.IntervalWordDispatch.fst",
             "theories/regex/Z3.Regex.LoopAlgebraDispatch.fst",
             "theories/regex/Z3.Regex.MembershipStructureDispatch.fst",
@@ -1990,12 +2044,14 @@ def pulse(args):
                        "sequence-equality": "ArenaSequenceEqualityTests",
                        "sequence-replacement": "ArenaSequenceReplacementTests",
                        "sequence-replacement-length": "ArenaControls",
+                       "sequence-suffix-access": "ArenaControls",
                        "sequence-search-extended": "ArenaSequenceSearchExtendedTests",
                        "sequence-numeric": "ArenaSequenceNumericTests",
                        "sequence-replace-all": "ArenaSequenceReplaceAllTests",
                        "sequence-higher-algebra": "ArenaSequenceHigherAlgebraTests",
                        "regex-replace-preimage": "ArenaRegexReplacePreimageTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
+    controls_entry = "run_suffix" if family == "sequence-suffix-access" else "run"
     header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
     ordered = sorted(successful, key=lambda item: item["row"])
     groups = [ordered[start:start + 64] for start in range(0, len(ordered), 64)]
@@ -2023,13 +2079,13 @@ def pulse(args):
                 }
             text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
                      f"      {entry} p a b", "    }"]
-        text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
+        text += [f"    _ -> {{ {controls_module}.{controls_entry} index }}", "  }", "}"]
     text += ["fn run (index:I.t)", *header]
     for number, group in enumerate(groups):
         text += [f"  {'if' if number == 0 else '} else if'} (I.v index <= {group[-1]['row']}) {{",
                  f"    run_group_{number} index"]
-    text += ([f"  }} else {{ {controls_module}.run index }}"] if groups
-             else [f"  {controls_module}.run index"])
+    text += ([f"  }} else {{ {controls_module}.{controls_entry} index }}"] if groups
+             else [f"  {controls_module}.{controls_entry} index"])
     text += ["}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
@@ -2230,20 +2286,21 @@ def pulse(args):
                            "datatype": DATATYPE_CONTROLS,
                            "binder": BINDER_CONTROLS,
                            "floating-point": FLOATING_POINT_CONTROLS,
-                           "character": CHARACTER_CONTROLS,
+                           "character": CHARACTER_BOUNDARY_CONTROLS,
                            "regex-algebra": REGEX_ALGEBRA_CONTROLS,
                            "regex-structural": REGEX_STRUCTURAL_CONTROLS,
                            "regex-ground": REGEX_GROUND_CONTROLS,
                            "regex-language": REGEX_LANGUAGE_CONTROLS,
                            "regex-interval-word": REGEX_INTERVAL_WORD_CONTROLS,
-                           "regex-loop-algebra": REGEX_LOOP_ALGEBRA_CONTROLS,
+                           "regex-loop-algebra": REGEX_BOUNDARY_CONTROLS,
                            "sequence-numeric": SEQUENCE_NUMERIC_CONTROLS,
                            "sequence-replace-all": SEQUENCE_REPLACE_ALL_CONTROLS,
                            "sequence-higher-algebra": SEQUENCE_HIGHER_ALGEBRA_CONTROLS,
                            "regex-replace-preimage": REGEX_REPLACE_PREIMAGE_CONTROLS,
-                           "sequence-equality": SEQUENCE_EQUALITY_CONTROLS,
-                           "sequence-replacement": SEQUENCE_REPLACEMENT_CONTROLS,
+                           "sequence-equality": SEQUENCE_EXPANSION_CONTROLS,
+                           "sequence-replacement": SEQUENCE_BOUNDARY_REPLACEMENT_CONTROLS,
                            "sequence-replacement-length": SEQUENCE_REPLACEMENT_LENGTH_CONTROLS,
+                           "sequence-suffix-access": SEQUENCE_SUFFIX_ACCESS_CONTROLS,
                            "sequence-search-extended": SEQUENCE_SEARCH_EXTENDED_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,

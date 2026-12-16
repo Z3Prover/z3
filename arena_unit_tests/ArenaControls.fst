@@ -79,6 +79,18 @@ fn run (index:I.t)
     ArenaSeqDecimalTests.cases_length ();
     let a, b = FStar.List.Tot.index ArenaSeqDecimalTests.cases (I.v index - 60000);
     ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 46100 && I.v index < 46123) {
+    ArenaSequenceEqualityTests.run index
+  } else if (I.v index >= 46200 && I.v index < 46223) {
+    ArenaSequenceReplacementTests.run index
+  } else if (I.v index >= 46300 && I.v index < 46323) {
+    ArenaRegexLoopAlgebraTests.run index
+  } else if (I.v index >= 30300 && I.v index < 30314) {
+    ArenaCharacterTests.run index
+  } else if (I.v index >= 46000 && I.v index < 46042) {
+    ArenaSeqDecimalTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaSeqDecimalTests.cases (I.v index - 46000);
+    ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 45000 && I.v index < 45027) {
     ArenaSequenceReplacementTests.run_length index
   } else if (I.v index >= 40400 && I.v index < 40422) {
@@ -1776,4 +1788,27 @@ fn run (index:I.t)
     }
   }
   }
+}
+
+fn run_suffix (index:I.t)
+  requires emp
+  returns result:I.t
+  ensures emp
+{
+  if (I.v index >= 47000 && I.v index < 47024) {
+    ElementSequence.suffix_cases_checked ();
+    let a, b = FStar.List.Tot.index ElementSequence.suffix_cases (I.v index - 47000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index = 47024) {
+    let a, b = FStar.List.Tot.index ElementSequence.suffix_positive_cases 0;
+    ArenaReplay.check (Rewrite a b) a (Z3.Seq.ScalarDispatch.numeral 77)
+  } else if (I.v index = 47025) {
+    let a, b = FStar.List.Tot.index ElementSequence.suffix_positive_cases 0;
+    let unrelated = Z3.Seq.ScalarDispatch.numeral 77;
+    ArenaReplay.check (Trans (Rewrite a b) (Refl unrelated)) a unrelated
+  } else if (I.v index = 47026) {
+    let a, b = FStar.List.Tot.index ElementSequence.suffix_negative_cases 0;
+    let p = Rewrite a b;
+    ArenaReplay.check (Trans p (Sym p)) a a
+  } else { run index }
 }

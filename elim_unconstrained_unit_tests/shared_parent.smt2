@@ -1,0 +1,11 @@
+; expected: sat sat
+(set-option :produce-models true)
+(declare-const x (_ BitVec 8))
+(assert (bvult (bvnot x) #x20))
+(assert (bvugt (bvnot x) #x10))
+(echo "legacy")
+(check-sat-using (then elim-uncnstr2 smt))
+(get-value ((bvult (bvnot x) #x20) (bvugt (bvnot x) #x10)))
+(echo "arena")
+(check-sat-using (then elim-unconstrained-arena smt))
+(get-value ((bvult (bvnot x) #x20) (bvugt (bvnot x) #x10)))

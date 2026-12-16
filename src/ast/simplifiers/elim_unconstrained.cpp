@@ -391,36 +391,7 @@ void elim_unconstrained::assert_normalized(vector<dependent_expr>& old_fmls) {
 }
 
 void elim_unconstrained::update_model_trail(generic_model_converter& mc, vector<dependent_expr> const& old_fmls) {
-    auto& trail = m_fmls.model_trail();
-
-    // fresh declarations are added first since 
-    // model reconstruction proceeds in reverse order of stack.
-    for (auto const& entry : mc.entries()) {
-        switch (entry.m_instruction) {
-        case generic_model_converter::instruction::HIDE:
-            trail.hide(entry.m_f);
-            break;
-        case generic_model_converter::instruction::ADD:
-            break;
-        }
-    }
-    scoped_ptr<expr_replacer> rp = mk_default_expr_replacer(m, false);
-    scoped_ptr<expr_substitution> sub = alloc(expr_substitution, m, true, false);
-    rp->set_substitution(sub.get());
-    expr_ref new_def(m);
-    for (unsigned i = mc.entries().size(); i-- > 0; ) {
-        auto const& entry = mc.entries()[i];
-        switch (entry.m_instruction) {
-        case generic_model_converter::instruction::HIDE:
-            break;
-        case generic_model_converter::instruction::ADD:
-            new_def = entry.m_def;
-            (*rp)(new_def);
-            sub->insert(m.mk_const(entry.m_f), new_def, nullptr, nullptr);
-            break;
-        }
-    }
-    trail.push(sub.detach(), old_fmls, true);
+    m_fmls.model_trail().push(mc, old_fmls);
 }
 
 void elim_unconstrained::reduce() {

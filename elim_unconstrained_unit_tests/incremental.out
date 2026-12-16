@@ -1,0 +1,12 @@
+legacy
+sat
+(((= (+ x y) 5) true))
+unsat
+sat
+(((= (+ x y) 5) true))
+arena
+sat
+(((= (+ x y) 5) true))
+unsat
+sat
+(((= (+ x y) 5) true))

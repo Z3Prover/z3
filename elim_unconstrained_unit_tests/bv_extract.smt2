@@ -1,0 +1,10 @@
+; expected: sat sat
+(set-option :produce-models true)
+(declare-const x (_ BitVec 8))
+(assert (= ((_ extract 5 2) x) #b1010))
+(echo "legacy")
+(check-sat-using (then elim-uncnstr2 smt))
+(get-value ((= ((_ extract 5 2) x) #b1010)))
+(echo "arena")
+(check-sat-using (then elim-unconstrained-arena smt))
+(get-value ((= ((_ extract 5 2) x) #b1010)))

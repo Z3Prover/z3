@@ -24,6 +24,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/simplifiers/max_bv_sharing.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/datatype_decl_plugin.h"
 #include "ast/ff_decl_plugin.h"
 #include "ast/fpa_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
@@ -3169,13 +3170,24 @@ static void check_session_proof(ast_manager& m, proof* p, expr* before, expr* af
 }
 
 static void session_ite_privacy() {
-    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool hash_consing : {false, true}) for (bool checking : {false, true}) {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool hash_consing : {false, true})
+    for (bool checking : {false, true}) for (unsigned carrier : {0u, 1u, 2u}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         params_ref params;
         params.set_bool("arena_hash_consing", hash_consing);
         params.set_bool("arena_check", checking);
         sort_ref s(m.mk_uninterpreted_sort(symbol("session-ite-sort")), m);
+        if (carrier == 1) {
+            array_util arrays(m);
+            arith_util arith(m);
+            s = arrays.mk_array_sort(s, arith.mk_int());
+        }
+        else if (carrier == 2) {
+            datatype_util datatypes(m);
+            func_decl_ref first(m), second(m), pair(m);
+            s = datatypes.mk_pair_datatype(s, m.mk_bool_sort(), first, second, pair);
+        }
         expr_ref c(m.mk_const("session-ite-c", m.mk_bool_sort()), m);
         expr_ref d(m.mk_const("session-ite-d", m.mk_bool_sort()), m);
         expr_ref x(m.mk_const("session-ite-x", s), m), y(m.mk_const("session-ite-y", s), m);
@@ -5524,6 +5536,9 @@ static void factor_backend_rules() {
         local(source, restored);
         ENSURE(restored == baseline);
         gparams::reset();
+        global.updt_params(params_ref());
+        global(source, restored);
+        ENSURE(restored == baseline);
 
         for (sort* s : {arith.mk_int(), arith.mk_real()}) {
             expr_ref a(m.mk_var(0, s), m), b(m.mk_var(1, s), m);

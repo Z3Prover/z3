@@ -11,6 +11,24 @@ module W = Z3.Seq.Rewrites
 module H = Z3.Seq.HigherOrderLaws
 module V = Z3.Datatype.Value
 
+#push-options "--z3rlimit 10"
+let rec lemma_extract_nat_mapi (#a #b:eqtype) (f:int -> a -> b)
+    (k:int) (s:list a) (i n:nat)
+  : Lemma (Q.extract_nat (Q.mapi f k s) i n ==
+           Q.mapi f (k + i) (Q.extract_nat s i n)) (decreases s) =
+  match s with
+  | [] -> ()
+  | _ :: rest ->
+    if i > 0 then lemma_extract_nat_mapi f (k + 1) rest (i - 1) n
+    else if n > 0 then lemma_extract_nat_mapi f (k + 1) rest 0 (n - 1)
+
+let lemma_extract_mapi (#a #b:eqtype) (f:int -> a -> b)
+    (k:int) (s:list a) (i n:int)
+  : Lemma (Q.extract (Q.mapi f k s) i n ==
+           Q.mapi f (k + i) (Q.extract s i n)) =
+  if i >= 0 && n > 0 then lemma_extract_nat_mapi f k s i n
+#pop-options
+
 let lemma_models (v:expr -> GTot (Q.seq int)) (integer:expr -> GTot int)
     (boolean:expr -> GTot bool) (unary:expr -> int -> int) (binary:expr -> int -> int -> int)
     (e:expr)
@@ -115,6 +133,8 @@ let lemma_rewrite (v:expr -> GTot (Q.seq int)) (integer:expr -> GTot int)
              H.lemma_extract_map (unary f) (v a) (integer i) (integer n)
            | Mapi f k a ->
              T.lemma_extract_value v integer integer boolean a i n;
+             lemma_models v integer boolean unary binary
+               (indexed f (C.sum [k; i]) (T.extract a i n));
              lemma_models v integer boolean unary binary (C.sum [k; i]);
              H.lemma_extract_mapi (binary f) (integer k) (v a) (integer i) (integer n)
            | _ -> ())
