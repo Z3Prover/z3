@@ -45,6 +45,7 @@ z3_add_component(cmd_context
     rewriter
     solver
     params
+    substitution
 )
 
 add_subdirectory(extra_cmds)
