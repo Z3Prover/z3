@@ -148,16 +148,34 @@ let lemma_recompose_imaginary_terms (a b c d:real)
 let lemma_cancel_product (x y n:real)
   : Lemma (requires ~(n == 0.0R) /\ x *. n == y *. n) (ensures x == y) = ()
 
+let lemma_substitute_scaled_difference (u v c d n p q:real)
+  : Lemma (requires u *. n == p /\ v *. n == q)
+          (ensures (u *. c -. v *. d) *. n == p *. c -. q *. d) =
+  lemma_scale_difference u v c d n
+
+let lemma_substitute_scaled_sum (u v c d n p q:real)
+  : Lemma (requires u *. n == p /\ v *. n == q)
+          (ensures (u *. d +. v *. c) *. n == p *. d +. q *. c) =
+  lemma_scale_sum u v c d n
+
+let lemma_scale_transitive (x p a n m:real)
+  : Lemma (requires x == p /\ p == a *. m /\ n == m)
+          (ensures x == a *. n) = ()
+
 let lemma_recompose (a b c d u v n:real)
   : Lemma (requires ~(n == 0.0R) /\ n == c *. c +. d *. d /\
                     u *. n == a *. c +. b *. d /\ v *. n == b *. c -. a *. d)
           (ensures u *. c -. v *. d == a /\ u *. d +. v *. c == b) =
-  lemma_scale_difference u v c d n;
-  lemma_scale_sum u v c d n;
+  let p = a *. c +. b *. d in
+  let q = b *. c -. a *. d in
+  lemma_substitute_scaled_difference u v c d n p q;
+  lemma_substitute_scaled_sum u v c d n p q;
   lemma_recompose_real_terms a b c d;
   lemma_recompose_imaginary_terms a b c d;
-  assert ((u *. c -. v *. d) *. n == a *. n);
-  assert ((u *. d +. v *. c) *. n == b *. n);
+  lemma_scale_transitive ((u *. c -. v *. d) *. n) (p *. c -. q *. d)
+    a n (c *. c +. d *. d);
+  lemma_scale_transitive ((u *. d +. v *. c) *. n) (p *. d +. q *. c)
+    b n (c *. c +. d *. d);
   lemma_cancel_product (u *. c -. v *. d) a n;
   lemma_cancel_product (u *. d +. v *. c) b n
 #pop-options

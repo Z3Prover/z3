@@ -93,6 +93,14 @@ let rec prefix (fuel:nat) (xs ys:list piece) : Tot condition =
     if head = Truth false then head else both head (prefix (fuel-1) xt yt)
   | _ -> Prefix a b
 
+let rec contains (fuel:nat) (xs ys:list expr) : Tot (option bool) =
+  if fuel = 0 then None else
+  match prefix 32 (elements ys) (elements xs) with
+  | Truth true -> Some true
+  | Truth false ->
+    (match xs with [] -> Some false | _::rest -> contains (fuel-1) rest ys)
+  | _ -> None
+
 let element_equality (e:expr) : option (expr & expr) =
   match e with
   | App _ [x;y] ->
@@ -105,6 +113,11 @@ let rec normalize (fuel:nat) (e:expr) : Tot condition (decreases %[fuel; 0]) =
   | C.Constant b -> Truth b
   | C.Equal x y -> equality 32 (pieces 32 x) (pieces 32 y)
   | C.Prefix x y -> prefix 32 (pieces 32 x) (pieces 32 y)
+  | C.Contains x y ->
+    (match G.evaluate 16 x, G.evaluate 16 y with
+     | Some xs,Some ys ->
+       (match contains 512 xs ys with Some b -> Truth b | _ -> Opaque e)
+     | _ -> Opaque e)
   | _ ->
     (match element_equality e with
      | Some (x,y) -> element_equal x y

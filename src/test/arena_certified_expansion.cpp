@@ -321,8 +321,7 @@ void tst_arena_certified_expansion() {
             basic.updt_params(params);
             check(basic, m.mk_eq(one_two, int_one), p);
         }
-        {
-            sort_ref scalar(m.mk_uninterpreted_sort(symbol("choice_scalar")), m);
+        auto check_scalar = [&](sort* scalar) {
             expr_ref x(m.mk_const(symbol("choice_scalar_x"), scalar), m);
             expr_ref y(m.mk_const(symbol("choice_scalar_y"), scalar), m);
             expr_ref z(m.mk_const(symbol("choice_scalar_z"), scalar), m);
@@ -417,7 +416,12 @@ void tst_arena_certified_expansion() {
             check(basic, m.mk_ite(p, selected, x), nullptr);
             check(basic, m.mk_eq(same, z), nullptr);
             basic.updt_params(params);
-        }
+        };
+        sort_ref scalar(m.mk_uninterpreted_sort(symbol("choice_scalar")), m);
+        check_scalar(scalar);
+        array_util scalar_arrays(m);
+        sort_ref array_scalar(scalar_arrays.mk_array_sort(scalar, arith.mk_int()), m);
+        check_scalar(array_scalar);
         expr_ref real_atom(m.mk_const(symbol("choice_real_refusal"), arith.mk_real()), m);
         check(basic, m.mk_eq(real_atom, real_atom), nullptr);
         check(basic, m.mk_eq(integer_atom, integer_y), nullptr);
@@ -938,6 +942,27 @@ void tst_arena_certified_expansion() {
                 check(sequences, seq.str.mk_concat(literal, x), x);
                 check(sequences, seq.str.mk_concat(x, literal), x);
                 check(sequences, seq.str.mk_length(literal), zero);
+                check(sequences, seq.str.mk_itos(negative), literal);
+                expr_ref negated_positive(arith.mk_uminus(three), m);
+                check(sequences, seq.str.mk_itos(negated_positive), literal);
+                check(sequences, seq.str.mk_stoi(literal), negative);
+                check(sequences, seq.str.mk_stoi(empty), negative);
+                check(sequences, seq.str.mk_itos(zero), nullptr);
+                check(sequences, seq.str.mk_itos(three), nullptr);
+                check(sequences, seq.str.mk_itos(huge_negative), nullptr);
+                check(sequences, seq.str.mk_itos(offset), nullptr);
+                check(sequences, seq.str.mk_stoi(x), nullptr);
+                expr_ref digits(seq.str.mk_string("0123"), m);
+                check(sequences, seq.str.mk_stoi(digits), nullptr);
+                sort* print_domain[] = {offset->get_sort()};
+                func_decl_ref print_namesake(m.mk_func_decl(symbol("str.from_int"), 1, print_domain, s), m);
+                expr_ref opaque_print(m.mk_app(print_namesake, negative.get()), m);
+                check(sequences, opaque_print, nullptr);
+                sort* parse_domain[] = {s};
+                func_decl_ref parse_namesake(m.mk_func_decl(symbol("str.to_int"), 1, parse_domain,
+                                                            offset->get_sort()), m);
+                expr_ref opaque_parse(m.mk_app(parse_namesake, literal.get()), m);
+                check(sequences, opaque_parse, nullptr);
             }
             auto* re_sort = seq.re.mk_re(s);
             expr_ref r(m.mk_const(symbol("certified_re_r"), re_sort), m);

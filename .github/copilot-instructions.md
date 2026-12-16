@@ -157,6 +157,9 @@ default fixture dependency list: selecting a few controls does not remove that
 module's imports. A shared checker-interface change makes otherwise untouched
 fixture caches stale under Warning241. Verify those clients, but still extract
 only the selected rows and run only that family's controls, not a full matrix.
+For mixed snapshots, also preserve incoming-only scoped report notes and their
+TOC headings: the scoped updater rebuilds that prose from local receipt entries.
+Audit parent report lines as well as case dictionaries and history frames.
 
 On warm replay, `dependency_verification_seconds` retains the last successful
 production-proof stamp's duration; it is not that run's preparation wall time.
@@ -164,13 +167,16 @@ Use fresh command timing sidecars and distinguish cache authentication, retained
 proof time and unpartitioned pipeline remainder instead of adding them together.
 
 Sequence equality acceptance uses `--acceptance-family sequence-equality`,
-`ArenaSequenceEqualityTests`, 97 compiled controls, five explicit fixture roots
-and the complete 414-source production closure. Keep controls family-local.
+`ArenaSequenceEqualityTests`, 124 compiled controls, five explicit fixture roots
+and the complete 494-source production closure. Keep controls family-local.
 Prove tokenization, concat cancellation, element comparisons and Boolean
 normalization separately; the 32-source proof closure checks in 7.80s at existing
 fuel3/ifuel1/rlimit50. Only canonical primitive meanings/literal distinctness
 belong in its model, never accepted rewrite equations. Keep unknown atoms,
 malformed declarations, open variables and bounded-work refusals conservative.
+Finite-word containment reuses the proved prefix checker and primitive literal
+distinctness; unknown element comparisons remain pending. Its structural helper
+uses rlimit 10, and row 670 is included in this canonical family.
 
 Sequence replacement acceptance uses `--acceptance-family sequence-replacement`,
 148 compiled controls, six explicit fixture roots and a 416-source production
@@ -484,8 +490,9 @@ reads and one-coordinate Boolean maps/union/difference/subset over native
 opaque kind 3. Keep the Bool/Int-only store-equality guard and multidimensional
 Boolean refusal. Its ten signatures cover eight real rows: 567 and 569 each
 have two operand orders, not two extra rows. Count no new matrix marks/ACCEPTs.
-Array equality is not routed to the Array producer by the native fixture
-harness; do not count a basic-producer decline as an Array baseline.
+Array equality fixtures now try the Array producer first, then Basic on refusal,
+matching production. Older harnesses used different routes: freeze unchanged
+classifiers under the corrected route too; never count a routing repair as gains.
 
 Freeze engine-specific normal forms: legacy subset lowers through an empty
 difference, while arena uses an intersection equality. A prior public mismatch
@@ -639,6 +646,13 @@ its defining equation from query-local solve-eqs. Include `arena_rewriter`'s
 `session_ite_privacy` regression, not only direct producer fixtures.
 Native TSV options are whitespace-separated (`fixture_exact:true sort_eq:true`),
 not comma-separated. Freeze and rerun the corrected baseline options too.
+
+Array-valued Basic equality uses the same independent symmetric relation atoms,
+not array disequality inferred from distinct AST IDs. Retain the Array producer's
+first refusal opportunity and the Basic fallback's shared-choice `can_flatten`,
+sort, option, node/depth and atom-budget guards. Exercise shared array definitions
+through `session_ite_privacy`, not just direct Basic fixtures. Stage and compare
+new native test bytes before the final build to avoid a CRLF-only relink/retest.
 
 Scalar ITE certificates use `--basic-only`: prove equality of selected leaf IDs,
 then apply the interpretation for an arbitrary scalar carrier. Do not introduce
@@ -939,6 +953,14 @@ needs a nonzero-cosine premise; quarter-tangent's root/power leaves need their o
 proofs. Neither a top-level theorem nor a pending-count reduction closes a DAG.
 For a combined milestone, validate all ten gains before recording component
 scopes, preserve each honest scope threshold, and publish once.
+
+For slow decimal checker proofs, separate pure AST-match facts from the quantified
+semantic model, then compose established semantic lemmas at fuel zero. Move scalar
+substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
+amid interpretation axioms. Keep new view facts near their consumers: introducing
+them earlier can destabilize unrelated arithmetic queries. Measure a real kernel
+check with the target's old checked body excluded, then verify the complete
+implementation closure; do not increase limits or mistake cache reuse for speedup.
 
 ## Cross-machine handoff and safe publication
 

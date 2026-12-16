@@ -861,6 +861,8 @@ add_controls({38000 + i: (f"sequence_word_accept_{i}", 0) for i in range(20)})
 add_controls({38020 + i: (f"sequence_word_refuse_{i}", 1) for i in range(20)})
 add_controls({39000 + i: (f"sequence_replacement_accept_{i}", 0) for i in range(20)})
 add_controls({39020 + i: (f"sequence_replacement_refuse_{i}", 1) for i in range(20)})
+add_controls({46000 + i: (f"sequence_decimal_accept_{i}", 0) for i in range(20)})
+add_controls({46020 + i: (f"sequence_decimal_refuse_{i}", 1) for i in range(22)})
 add_controls({36020 + i: (f"regex_repetition_refuse_{i}", 1) for i in range(20)})
 add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
@@ -1228,6 +1230,11 @@ SEQUENCE_EQUALITY_CONTROLS = {
     37050: ("sequence_equality_wrong_advertised_root", 4294967295),
     37051: ("sequence_equality_disconnected_transitivity", 4294967295),
     37052: ("sequence_equality_shared_pending_occurrences", 2),
+    **{46000 + i: (f"sequence_contains_accept_{i}", 0) for i in range(8)},
+    **{46000 + i: (f"sequence_contains_refuse_{i}", 1) for i in range(8, 24)},
+    46024: ("sequence_contains_wrong_advertised_root", 4294967295),
+    46025: ("sequence_contains_disconnected_transitivity", 4294967295),
+    46026: ("sequence_contains_shared_pending_occurrences", 2),
 }
 SEQUENCE_REPLACEMENT_CONTROLS = {
     **SEQUENCE_EQUALITY_CONTROLS,
@@ -1287,6 +1294,7 @@ SEQUENCE_NUMERIC_CONTROLS = {
     **SEQUENCE_SEARCH_EXTENDED_CONTROLS,
     **{41000 + i: (f"sequence_numeric_accept_{i}", 0) for i in range(36)},
     **{41036 + i: (f"sequence_numeric_refuse_{i}", 1) for i in range(28)},
+    41069: ("sequence_numeric_union_accepts_beyond_family_literal_bound", 0),
     41070: ("sequence_numeric_wrong_advertised_root", 4294967295),
     41071: ("sequence_numeric_disconnected_transitivity", 4294967295),
     41072: ("sequence_numeric_shared_pending_occurrences", 2),
@@ -1398,7 +1406,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "regex-language": {931, 932, 933, 976, 977, 978, 980, 982, 983, 984},
                    "regex-interval-word": {830, 859, 862, 863, 876, 935, 943, 946, 947, 948},
                    "regex-loop-algebra": {836, 837, 842, 843, 844, 845, 846, 847, 860, 861},
-                   "sequence-equality": {688, 690, 692, *range(810, 816), 821, 822, 823},
+                   "sequence-equality": {670, 688, 690, 692, *range(810, 816), 821, 822, 823},
                    "sequence-replacement": {676, 677, 678, 724, 729, 731, 732, 733, 735, 736},
                    "sequence-search-extended": {707, 708, 710, 712, 713, 715, 716, 717, 722, 723},
                    "sequence-numeric": {780, 781, 783, 785, 786, 787, 789, 805, 816, 817},
@@ -1806,7 +1814,8 @@ def prepare(args):
             "theories/regex/Z3.Regex.SingletonDispatch.fst",
             "theories/regex/Z3.Regex.CharacterClassDispatch.fst",
             "theories/seq/Z3.Seq.WordDispatch.fst",
-            "theories/seq/Z3.Seq.NativeReplacementDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.NativeReplacementDispatch.fst",
+            "theories/seq/Z3.Seq.DecimalDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -2060,6 +2069,7 @@ def pulse(args):
         (HERE / "ArenaRegexSingletonClassTests.fst", "regex-singleton-class-verification.log", []),
         (HERE / "ArenaSeqWordTests.fst", "sequence-word-verification.log", []),
         (HERE / "ArenaSeqReplacementTests.fst", "sequence-replacement-verification.log", []),
+        (HERE / "ArenaSeqDecimalTests.fst", "sequence-decimal-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),

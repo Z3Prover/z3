@@ -9,7 +9,75 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
-### Validated analytic/regex acceptance milestone
+### Validated array-valued equality milestone: publication gate
+
+Eleven frozen native certified declines now pass across report rows47,52,55,56,
+58,59,61,64. Variables have array sort; independent symmetric relation atoms
+reuse the proved Boolean-cube kernel. Preserve shared-ITE privacy, same sorts,
+three atoms,32 nodes,depth12,64-step bounds, options and rollback. No arithmetic,
+BV or sequence/regex engine, F* source, kernel, producer ABI or generated output
+is changed. These are eleven bounded signatures, not full-schema ticks or new
+native-DAG ACCEPTs. The current native fixture route is Array then Basic, like
+production; the unchanged classifier still declines all eleven on that corrected
+route, so the routing repair earns no gains.
+
+Evidence: `build/arena-producer-array-equality`. Thirteen retained controls and
+the final two-suite native cone pass. Two CRLF-equivalent native C++ tests are
+normalized before the final build and replay; retain all earlier attempts.
+Authenticate the unchanged complete498-source proof/checked closure and all169
+producer identities without another proof campaign or regeneration. Preserve
+all276 earlier frames,26 scoped receipts and1145 row dictionaries; append actual
+producer frame277. Mixed1079/65/1 remains historical; the changed native exporter
+and executable do not retroactively change old source/binary receipt hashes.
+
+Commit this genuine milestone together with the validated local R32 merge and
+push onlyorigin/arena1. Immediately dispatch Bench without verification, then
+actually pull arena. Only after that handling succeeds, switch to at least ten
+actual PARTIAL-to-ACCEPT0 conversions; keep any new merge local until that batch.
+
+### Previous handoff: local R32 integration before the producer milestone
+
+The ten-gain acceptance milestone is published as `294a1048f` on `origin/arena1`.
+Bench dispatch49755306935 was accepted immediately afterward; no publisher,
+CoZ3 commit, Pages or live-visual verification was performed. The required actual
+`git pull --no-commit --no-ff origin arena` brought in `49e47573a`.
+Keep this resolved merge local, with MERGE_HEAD active, until the next genuine
+milestone; do not make a handoff-only commit, push or publisher dispatch.
+
+The merged production closure contains498 sources. The affected native build,
+three native suites and eight harness regressions pass. Five fresh preservation
+routes pass15 native cases and981 compiled controls: analytic8/157, regex2/315,
+sequence equality1/124, numeric1/343 and global decimal3/42. The last route retains
+the complete global fixture dependency closure, but executes only42 decimal
+controls, never an all-controls/matrix campaign. Its IDs intentionally overlap
+family-local containment IDs; keep those dispatchers/catalogs separate.
+
+Evidence: `build/arena-merge-analytic-r32`. The incoming decimal Boolean proof
+takes359.413s in the first merged baseline. Separating model-free AST shape from
+semantic composition at locally lowered fuel zero reduces it to0.263s in the
+complete verified closure; a Prims-only scalar substitution lemma reduces the
+append proof from75.114s to54.352s. No model, interface, axiom, checker runtime,
+producer byte or proof-limit increase is involved. Keep the failed991.915s
+attempt, cancelled experiment and successful isolated120.416s check. The final
+fresh production verification interval is171.266s, nested in the309.012s analytic
+pipeline; warm scopes retain that stamp duration, not a new verification wall.
+The four remaining scopes overlap in two independently copied/authenticated
+native-Linux caches, at most six workers; their combined wall is396.676s.
+
+Preserve275 exact inherited frames and append integration-only frame276.
+Keep all26 old scoped receipts and all1145 exact incoming dictionaries.
+Mixed totals1079 ACCEPT /65 PARTIAL /1 unsupported include four incoming imports
+(670,784,790,791), not four new local gains or a fresh full campaign.
+The genuine incoming169-file producer receipt is unchanged;705 attested source
+inputs match staged bytes. Final evidence is in `audit.json` and
+`record-receipt.json`; visuals are refreshed once from those honest records.
+
+Next, freeze at least ten real declines and improve allowed native producers.
+Do not develop arithmetic, BV or sequence/regex rewrite engines. Preserve guards
+and exact provenance, validate only the cone, and publish only toarena1. Then
+dispatch Bench without verification and actually pull arena before changing tracks.
+
+### Published analytic/regex acceptance milestone 294a1048f
 
 Ten genuine frozen native-DAG PARTIAL rows now replay ACCEPT0:249,256,257,258,
 259,260,264,265,857,915. The eight-row transcendental scope executes157 compiled
@@ -240,7 +308,18 @@ and at most 32 shared workers. Push only `arena3`, then immediately pull arena.
 This paragraph and the arena3-specific policies below describe their original
 source stream, not instructions to switch the active arena1 checkout.
 
-The active R29 integration of `ae357ba44` retains **1054 ACCEPT / 90 PARTIAL /
+The required post-`bca635e1c` pull integrates R30 `a095c06b0` without losing
+row 670: **1055 ACCEPT / 89 PARTIAL / 1 unsupported**, **264 frames**.
+All 263 distinct parent frames, incoming 1,144 dictionaries, exact local row 670
+and both scoped-narrative streams are preserved. The implementation is
+byte-identical to the validated containment milestone: all 699 source
+identities and all 494 proof-source/checked/tool identities match, with the
+163 genuine producer inputs unchanged. Reuse its native/proof/client/harness
+gates; fresh metadata audits, 19 renderer tests and two deterministic renders
+pass. This integration adds zero proof gains and no fresh full-matrix claim.
+
+The validated R29 integration of `ae357ba44`, published as `7eaa168dd`,
+retains **1054 ACCEPT / 90 PARTIAL /
 1 unsupported** and **261 frames**. It selects the incoming 1,144 case
 dictionaries plus the exact local row 593, retaining all 260 distinct parent
 frames and adding only a zero-gain integration frame. The 163 genuine producer
@@ -250,7 +329,15 @@ pass, together with all 85 replay clients and fresh row 593 ACCEPT0 preservation
 with 27 compiled global-route controls. All 699 staged/worktree source identities,
 326 focused harness tests, 32 pilot-tool tests and deterministic renderer checks
 pass. The fresh integration receipt adds no gains or full-matrix claim.
-The next proof milestone is row 670's concrete Int-sequence containment.
+The subsequent `arena3-seq-ground-contains-1` milestone closes row **670**,
+concrete Int-sequence containment, on the same six native artifact hashes as
+its compiled PARTIAL1 baseline. Counts become **1055 ACCEPT / 89 PARTIAL /
+1 unsupported**, with **262 frames**. It reuses the proved prefix checker,
+ground decoding and primitive literal distinctness under the unchanged model.
+Factor-one fresh interface/body proof, the 494-source closure, all 85 clients,
+13 retained/new native DAGs and 124 compiled controls pass. All 1,144 other
+case dictionaries and 261 previous frames remain exact, with 699 staged/worktree
+identities and the genuine 163-input producer receipt unchanged.
 
 The ten indexed-integer/configured-BV gains were validated and pushed as
 `a93b744af`. The required pull integrates `6d4133b29`, retaining an exact union
@@ -313,7 +400,8 @@ adapters/reducers, all 470 production proof sources, merged replay clients and
 canonical scoped preservation families; do not repeat the incoming full campaign.
 
 The remaining unsupported row is raw n-ary division (196). Remaining PARTIAL
-obligations in the R29 union are arithmetic (28), sequences/strings/regex/characters (43),
+obligations after the containment milestone are arithmetic (28),
+sequences/strings/regex/characters (42),
 uninterpreted-domain store-chain equality (580), floating point (12) and
 recursive functions (1127-1132). These require separate source-grounded
 milestones, not a relabeling of historical results.
@@ -332,9 +420,11 @@ and 27 compiled global-route controls pass. Preserve all 1,144 other dictionarie
 249 previous frames and the 152-input producer receipt. Counts become
 **1008 ACCEPT / 136 PARTIAL / 1 unsupported**, with **250 frames**.
 
-For the next update, inspect row 670's concrete Int-sequence containment leaf
-before choosing an extension; primitive literal distinctness must justify
-negative containment, not syntactic inequality of arbitrary elements.
+Next, re-extract rows 672/673 and classify their actual intermediate leaves
+before choosing a prefix/suffix containment-boundary extension. Derive any
+extension from primitive sequence semantics and authenticated element
+distinctness; keep arbitrary-element comparisons pending. Then inspect the
+remaining guarded numeric/character and regex leaves individually.
 Keep arithmetic/algebraic and transcendental interpretation, Array 580's
 uninterpreted carriers, full FP rounding and recursive-definition correspondence
 as separate proof/model work. Raw division, legacy zero-functions and XNOR

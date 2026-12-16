@@ -72,7 +72,11 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 45000 && I.v index < 45027) {
+  if (I.v index >= 46000 && I.v index < 46042) {
+    ArenaSeqDecimalTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaSeqDecimalTests.cases (I.v index - 46000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 45000 && I.v index < 45027) {
     ArenaSequenceReplacementTests.run_length index
   } else if (I.v index >= 40400 && I.v index < 40420) {
     W.run index
