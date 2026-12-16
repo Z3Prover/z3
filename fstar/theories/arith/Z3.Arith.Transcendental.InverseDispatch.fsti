@@ -187,13 +187,31 @@ let guarded_angle (e:expr) : option (expr & expr & int) =
         | Some a, Some k -> Some (a, x, k)
         | _, _ -> None))
   | _ -> None
+let negative_atan (e:expr) : bool =
+  match e with
+  | App f [n; x] ->
+    f = X.arithmetic_decl X.Multiply && get_sort n = A.real_s &&
+    A.numeral n = Some (-1, 1) && Some? (atan_argument x)
+  | _ -> false
+let negative_guarded_angle (e:expr) : option (expr & expr & int) =
+  match e with
+  | App f [x; y] ->
+    if f <> X.arithmetic_decl X.Add then None
+    else (match negative_atan x, pi_coefficient y with
+      | true, Some k -> Some (x, y, k)
+      | _, _ -> (match negative_atan y, pi_coefficient x with
+        | true, Some k -> Some (y, x, k)
+        | _, _ -> None))
+  | _ -> None
 let guarded_period (e:expr) : option expr =
   match e with
   | App f [angle] ->
     if f <> X.declaration X.Tan then None
     else (match guarded_angle angle with
       | Some (_, offset, _) -> Some (X.unary X.Tan (X.binary X.Subtract angle offset))
-      | _ -> None)
+      | _ -> (match negative_guarded_angle angle with
+        | Some (_, offset, _) -> Some (X.unary X.Tan (X.binary X.Subtract angle offset))
+        | _ -> None))
   | _ -> None
 
 let forward (a b:expr) : bool =

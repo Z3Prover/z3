@@ -1134,6 +1134,15 @@ restricted-fact bridges reduced a65.299s timeout to52-107ms lemmas at unchanged
 limits. Replay the complete implementation closure and native DAGs; keep the45
 new tangent controls family-local, leaving3347 global controls unchanged.
 
+For negative-atan offsets, authenticate the emitted Real multiplication
+`-1*atan(x)` exactly. Prove cosine positive using the principal-open atan range
+and cosine evenness; do not assume tangent oddness or pole compatibility.
+Preserve the actual native endpoint `tan(-atan(x))` and the unreduced
+subtraction leaf. Other multipliers and malformed declarations remain pending.
+Keep the old positive-atan variants in the same compiled replay, authenticate
+their old artifacts, and add new controls only to the scoped catalog. Small
+shape/cosine/value/period lemmas verify in51-198ms at unchanged limits.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

@@ -439,12 +439,66 @@ let guarded_negative_cases : list (expr & expr) = [
   (guarded_a, x)
 ]
 
+let negative_atan_term (arg:expr) = X.binary X.Multiply (X.number (-1)) (U.unary U.Atan arg)
+let negative_atan_x = negative_atan_term x
+let negative_guarded_a, negative_guarded_b = guarded_pair negative_atan_x X.pi_term
+let negative_guarded_refusals : list (expr & expr) = [
+  guarded_pair (X.binary X.Multiply (X.number (-1)) x) X.pi_term;
+  guarded_pair (X.binary X.Multiply (X.number 2) atan_x) X.pi_term;
+  guarded_pair (X.binary X.Multiply (X.number (-2)) atan_x) X.pi_term;
+  guarded_pair (X.binary X.Multiply (U.fraction (-1) 2) atan_x) X.pi_term;
+  guarded_pair (X.binary X.Multiply (X.number (-1)) (U.unary U.Atanh x)) X.pi_term;
+  guarded_pair (X.binary X.Multiply (X.number (-1)) (U.unary U.Asin x)) X.pi_term;
+  guarded_pair (X.binary X.Multiply (X.number (-1)) (U.unary U.Acos zero)) X.pi_term;
+  guarded_pair negative_atan_x X.half_pi;
+  guarded_pair (App { (X.arithmetic_decl X.Multiply) with interp = None } [X.number (-1); atan_x]) X.pi_term;
+  guarded_pair (App { (X.arithmetic_decl X.Multiply) with decl_name = "fake-mul" } [X.number (-1); atan_x]) X.pi_term;
+  guarded_pair (App { (X.arithmetic_decl X.Multiply) with int_params = [1] } [X.number (-1); atan_x]) X.pi_term;
+  guarded_pair (App { (X.arithmetic_decl X.Multiply) with domain = [A.int_s; A.real_s] } [X.number (-1); atan_x]) X.pi_term;
+  guarded_pair (App { (X.arithmetic_decl X.Multiply) with range = A.int_s } [X.number (-1); atan_x]) X.pi_term;
+  guarded_pair (X.binary X.Multiply (X.number (-1)) (App { (U.declaration U.Atan) with interp = None } [x])) X.pi_term;
+  guarded_pair (X.binary X.Multiply (X.number (-1)) (App { (U.declaration U.Atan) with int_params = [1] } [x])) X.pi_term;
+  guarded_pair (X.binary X.Multiply (X.number (-1)) (App { (U.declaration U.Atan) with decl_name = "fake-atan" } [x])) X.pi_term;
+  (negative_guarded_a, y);
+  (negative_guarded_a, X.unary X.Tan (X.binary X.Subtract (X.binary X.Add negative_atan_x X.pi_term) X.half_pi));
+  guarded_pair (negative_atan_term free) X.pi_term;
+  guarded_pair (negative_atan_term large) X.pi_term
+]
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 50700 && I.v index < 50720) {
+  if (I.v index >= 51000 && I.v index < 51020) {
+    let slot = I.v index - 51000;
+    match L.nth guarded_offsets (slot / 2) {
+      Some k -> {
+        let offset = if (k = 1) { X.pi_term } else { U.pi_multiple k 1 };
+        let a,b = guarded_pair negative_atan_x offset;
+        if (slot % 2 = 0) { ArenaReplay.check (Rewrite a b) a b }
+        else { ArenaReplay.check (Rewrite b a) b a }
+      }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 51020 && I.v index < 51040) {
+    match L.nth negative_guarded_refusals (I.v index - 51020) {
+      Some pair -> { let a,b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index = 51040) {
+    ArenaReplay.check (Rewrite negative_guarded_a negative_guarded_b) negative_guarded_a zero
+  } else if (I.v index = 51041) {
+    ArenaReplay.check (Trans (Rewrite negative_guarded_a negative_guarded_b) (Refl zero)) negative_guarded_a zero
+  } else if (I.v index = 51042) {
+    let a,b = guarded_pair (X.binary X.Multiply (X.number (-1)) x) X.pi_term;
+    let bad = Rewrite a b;
+    ArenaReplay.check (Trans bad (Sym bad)) a a
+  } else if (I.v index = 51043 || I.v index = 51044) {
+    let arg = if (I.v index = 51043) { free } else { large };
+    let a,b = guarded_pair (negative_atan_term arg) X.pi_term;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 50700 && I.v index < 50720) {
     let slot = I.v index - 50700;
     match L.nth guarded_offsets (slot / 2) {
       Some k -> {

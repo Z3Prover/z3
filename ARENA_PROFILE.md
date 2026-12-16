@@ -1,3 +1,46 @@
+Separate335-frame visual render:65.606s.
+
+## Ten negative-atan tangent native-only gains: 2026-12-16
+
+Ten genuine PARTIAL1-to-ACCEPT0 native DAGs; zero matrix-row gains.
+Frozen unchanged-checker baseline:130.745s.
+Archive625 exact sources immediately before semantic edits. New shape108ms,
+negative-atan cosine73ms, angle-value57ms, principal cosine51ms and final
+period bridge198ms. Complete30-source focused closure:14.560s.
+No failed proof retries or raised limits; keep rlimit10/factor16.
+Parse changed Pulse dependencies before replay:
+4.851s.
+
+Current wrapper:161.845s including the fresh524-source gate.
+Four fixture roots and322 scoped controls pass; the45 additions stay family
+local, preserving277 scoped and3347 global controls.
+
+| Non-overlapping pipeline phase | Wall seconds |
+|---|---:|
+| Production verification | 53.892 |
+| Four-fixture verification | 33.719 |
+| Cherry extraction | 12.745 |
+| GCC15 -O0 compilation | 16.658 |
+| Preparation/authentication/runtime residual | 44.831 |
+
+```text
+One # is approximately2 seconds; current replay command wall partition
+Production verification                      ########################### 53.892s
+Four-fixture verification                    ################# 33.719s
+Cherry extraction                            ###### 12.745s
+GCC15 -O0 compilation                        ######## 16.658s
+Preparation/authentication/runtime residual  ###################### 44.831s
+```
+
+Ten prior guarded DAGs retain60 artifacts and ACCEPT0 in the same replay.
+Thirty older transcendental DAGs retain180 artifacts and ACCEPT0 in the
+85.477s warm production-cache
+preservation replay. Final14 harness checks:15.800s. Source/mirror/checked
+and171-producer authentication:7.426s.
+No native build, unrelated tests, full campaign or publisher verification.
+Command walls include overlaps; end-to-end task wall was not instrumented.
+Do not sum them as elapsed task time or call cache reuse fresh verification.
+
 Separate334-frame visual render:51.313s.
 
 ## Ten Boolean-distinct Choice native signatures: 2026-12-16

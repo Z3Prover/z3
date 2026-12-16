@@ -706,7 +706,8 @@ class ArrayCarrierScopedAcceptance(FloatingIntegerScopedAcceptance):
 class TangentGuardedScopedAcceptance(FloatingIntegerScopedAcceptance):
     family = "arithmetic-transcendental"
     row_numbers = {253}
-    variant_factory = staticmethod(run.tangent_guarded_variants)
+    variant_factory = staticmethod(lambda cases: run.tangent_guarded_variants(cases) +
+                                  run.negative_tangent_guarded_variants(cases))
 
     def test_native_offset_and_transport_recipe_is_authenticated(self):
         for field, value in (("pi_offset", 0), ("engine", "arena"),

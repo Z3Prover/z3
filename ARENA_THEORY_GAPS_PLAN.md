@@ -1,3 +1,59 @@
+## Current arena1 handoff: ten negative-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 native DAGs become ACCEPT0 for negative atan
+plus odd integral pi. Preserve the final native tan(-atan(r)), not a claimed
+native odd-tangent rewrite. Exact -1 multiplier authentication plus even
+cosine and atan's open principal range preserve arbitrary pole choices.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+322 scoped controls and14 harness tests pass. Retain ten old guarded accepts/
+60 artifacts,30 older transcendental accepts/180 artifacts,522 other proof
+identities,171 producers and3347 global controls. Proof steps51-198ms; no
+raised limits or failed proof retries. No native build or unrelated tests.
+Evidence:build/arena-accept-negative-tangent.
+
+Preserve334 exact frames,37 matrix scopes and1145 case dictionaries; append
+native-only receipt/frame335. Matrix results remain byte-identical at1130
+ACCEPT/15 PARTIAL/zero unsupported. Publish only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena before
+switching to ten native rewrite gains outside arithmetic/BV/sequence-regex.
+Keep the two-minute idle schedule active.
+
+## Published Choice distinct milestone: 2026-12-16
+
+Committed and pushed492922da3ad76496360fbb9915ef8efb6932cafc to origin/arena1.
+Immediately dispatched Bench run49915525094 with arena_ref=arena1 and
+refresh_nfv=false. No publisher, CoZ3, Pages or live-visual verification.
+The required actual pull --no-commit --no-ff origin arena returned Already up
+to date. HEAD and origin/arena1 match.
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+One C++ line encodes binary Boolean distinct through existing operands in
+Choice's separate Boolean guard encoder. Preserve three atoms,32 nodes,
+depth12, four leaves,64 visited choices, strict sort/parameter/binary-arity,
+rollback and inner-choice privacy. No native arithmetic/BV/sequence-regex,
+model, kernel, adapter or harness change.
+
+Both affected native suites and ten direct/public positives plus four refusal
+controls pass. All116 retained signatures and696 artifacts remain exact.
+Authenticate all524 proof source/mirror/checked identities,171 kernels,
+unchanged replay harness and3347 global controls. No unnecessary F* check
+or fresh replay. Preserve333 exact frames,37 matrix scopes and1145 case
+dictionaries; append producer frame334. Matrix results are byte-identical:
+1130 ACCEPT/15 PARTIAL/zero unsupported; no checker gain or producer tick.
+
+Initial build28.998s catches a deleted params_ref assignment in the new test.
+Reset/append restoration fixes it; incremental build18.104s. Suite pair19.105s,
+cache authentication18.309s and one visual render51.313s. Final736-attested/
+746-staged audit passes for10 owned files. Native binarySHA:
+2d0a512e6aa3ed4d71b2416f4fdf729eb9402d26b56d19b25a75676c6d335f2f.
+Evidence:build/arena-producer-choice-distinct.
+
+Next track: at least ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active. This publication handoff stays
+local until the next genuine milestone.
+
 ## Current arena1 handoff: ten Boolean-distinct guarded Choice native gains
 
 Ten genuine same-route certified declines become exact native PASS on row39.

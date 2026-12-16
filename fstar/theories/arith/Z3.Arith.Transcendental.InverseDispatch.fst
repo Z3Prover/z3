@@ -418,14 +418,60 @@ let lemma_guarded_angle (m:interpretation) (angle x offset:expr) (k:int)
   else lemma_binary m X.Add offset (unary Atan x)
 #pop-options
 
-let lemma_atan_period (b:T.analytic_basis) (p:T.principal_basis b)
-  (q:C.quotient) (x:real) (k:int)
-  : Lemma (T.tan b q (T.atan b p x +. of_int k *. b.T.pi) == T.tan b q (T.atan b p x)) =
+let lemma_atan_cos_positive (b:T.analytic_basis) (p:T.principal_basis b) (x:real)
+  : Lemma (T.cos b (T.atan b p x) >. 0.0R) =
   let a = T.atan b p x in
   T.lemma_trig_phase b a;
   b.T.law_upper_semicircle (a +. b.T.pi /. 2.0R);
-  assert (T.cos b a >. 0.0R);
-  T.lemma_tan_integer_pi_period b q a k
+  assert (T.cos b a >. 0.0R)
+
+let lemma_atan_period (b:T.analytic_basis) (p:T.principal_basis b)
+  (q:C.quotient) (x:real) (k:int)
+  : Lemma (T.tan b q (T.atan b p x +. of_int k *. b.T.pi) == T.tan b q (T.atan b p x)) =
+  lemma_atan_cos_positive b p x;
+  T.lemma_tan_integer_pi_period b q (T.atan b p x) k
+
+#push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims FStar.Real FStar.Pervasives FStar.Pervasives.Native Z3.Ast.Syntax Z3.Arith.Linear.Syntax Z3.Arith.Transcendental.InverseDispatch Z3.Arith.Transcendental.RewriteDispatch'"
+let lemma_negative_angle_shape (angle base offset:expr) (k:int)
+  : Lemma (requires negative_guarded_angle angle == Some (base, offset, k))
+          (ensures negative_atan base /\ pi_coefficient offset == Some k /\
+                   (angle == X.binary X.Add base offset \/ angle == X.binary X.Add offset base)) =
+  match angle with
+  | App _ [left; right] ->
+    (match negative_atan left, pi_coefficient right with
+     | true, Some _ -> ()
+     | _, _ -> ())
+  | _ -> ()
+
+let lemma_negative_atan (m:interpretation) (e:expr)
+  : Lemma (requires negative_atan e)
+          (ensures get_sort e == A.real_s /\ T.cos m.base.X.basis (value m e) >. 0.0R) =
+  match e with
+  | App _ [n; inner] ->
+    (match atan_argument inner with
+     | Some x ->
+       lemma_atan_argument inner x;
+       lemma_numeral_value m n (-1) 1;
+       lemma_unary m Atan x;
+       lemma_binary m X.Multiply n inner;
+       lemma_atan_cos_positive m.base.X.basis m.base.X.principal (value m x);
+       T.lemma_trig_negative m.base.X.basis (value m inner)
+     | _ -> ())
+  | _ -> ()
+
+let lemma_negative_guarded_angle (m:interpretation) (angle base offset:expr) (k:int)
+  : Lemma (requires negative_guarded_angle angle == Some (base, offset, k))
+          (ensures get_sort angle == A.real_s /\ get_sort offset == A.real_s /\
+                   value m offset == of_int k *. m.base.X.basis.T.pi /\
+                   value m angle == value m base +. of_int k *. m.base.X.basis.T.pi /\
+                   T.cos m.base.X.basis (value m base) >. 0.0R) =
+  lemma_negative_angle_shape angle base offset k;
+  lemma_negative_atan m base;
+  lemma_pi_coefficient m offset k;
+  if angle = X.binary X.Add base offset
+  then lemma_binary m X.Add base offset
+  else lemma_binary m X.Add offset base
+#pop-options
 
 #push-options "--fuel 0 --ifuel 0"
 let lemma_guarded_period (m:interpretation) (a b:expr) =
@@ -438,7 +484,15 @@ let lemma_guarded_period (m:interpretation) (a b:expr) =
        lemma_old_unary m X.Tan angle;
        lemma_old_unary m X.Tan (X.binary X.Subtract angle offset);
        lemma_atan_period m.base.X.basis m.base.X.principal m.base.X.quotient (value m x) k
-     | _ -> ())
+     | _ ->
+       (match negative_guarded_angle angle with
+        | Some (base, offset, k) ->
+          lemma_negative_guarded_angle m angle base offset k;
+          lemma_binary m X.Subtract angle offset;
+          lemma_old_unary m X.Tan angle;
+          lemma_old_unary m X.Tan (X.binary X.Subtract angle offset);
+          T.lemma_tan_integer_pi_period m.base.X.basis m.base.X.quotient (value m base) k
+        | _ -> ()))
   | _ -> ()
 
 let lemma_forward (m:interpretation) (a b:expr)
