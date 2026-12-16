@@ -15,6 +15,7 @@
 | ALG270-289, version 5 | 5 | 7 | 20 |
 | SYO lambda witnesses | 0 | 6 | 6 |
 | SEV383 predicate witness | 0 | 1 | 1 |
+| NUM418 projection witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -166,3 +167,31 @@ whose literal is headed by a universally bound predicate.
 **Full-corpus comparison.** The sequential 16-worker sweeps solved **2,088 -> 2,085** of 4,495 problems at 5 s; fast Vampire misses changed **435 -> 432**. The raw comparison had 5 gains and 8 losses; a separate six-worker paired recheck reproduced 2 gains and 0 losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEV383^5.p`, `SYN992^1.p`.
+
+### NUM418^1: try projection witnesses after unfolding definitions
+
+Vampire proved `Problems/NUM/NUM418^1.p` in **0.014 s** in the paired
+corpus report. The preceding Z3 solver timed out at five seconds.
+The conjecture asks for a Church numeral `N` such that `plus N three = three`.
+
+**Informal proof.** Write `three f x = f(f(f(x)))`. By definition,
+`plus N three f x = N f (three f x)`. Choose Church zero,
+`N = lambda f. lambda y. y`. At any `f` and `x`, the right-hand side
+reduces to `three f x`, so the two functions are equal.
+
+**What Vampire did.** It unfolded `plus` and `three` (`f47`) and
+beta/eta-normalized the negated equality (`f48`). Projection chose
+Church zero (`f49`); normalization made both sides identical (`f52`),
+and trivial inequality removal closed the proof (`f53`).
+
+**Change.** When a small existential function equation is not a direct
+lambda definition, Z3 tries the well-sorted projections of up to four
+curried arguments. It substitutes each closed candidate and discharges
+the negated existential only if the entire instantiated body rewrites
+to `true`. The regression cases exercise a first and a second projection
+at non-variable arguments and a counter-satisfiable equation that no
+projection can witness. The existing `tptp.lambda_witnesses` option applies.
+
+**Focused comparison.** Z3 went from a 5-second timeout to **0.019 s**.
+Disabling `tptp.lambda_witnesses` on the patched binary restored the timeout.
+The targeted tests, default native suite, and CLI and Python smoke checks passed.

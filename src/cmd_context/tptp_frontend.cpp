@@ -3011,6 +3011,37 @@ namespace {
 class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
     array_util m_array;
 
+    bool has_projection(quantifier* ex) {
+        constexpr unsigned max_arity = 4;
+        constexpr unsigned max_body_size = 128;
+        ptr_vector<sort> domains;
+        sort* range = ex->get_decl_sort(0);
+        while (m_array.is_array(range)) {
+            if (domains.size() == max_arity || get_array_arity(range) != 1)
+                return false;
+            domains.push_back(get_array_domain(range, 0));
+            range = get_array_range(range);
+        }
+        if (!domains.contains(range) || get_num_exprs(ex->get_expr()) > max_body_size)
+            return false;
+
+        var_subst subst(m);
+        th_rewriter rewrite(m);
+        symbol name("projection");
+        for (unsigned i = 0; i < domains.size(); ++i) {
+            if (domains[i] != range)
+                continue;
+            expr_ref witness(m.mk_var(domains.size() - i - 1, range), m);
+            for (unsigned j = domains.size(); j-- > 0;)
+                witness = m.mk_lambda(1, &domains[j], &name, witness);
+            expr_ref instance = subst(ex->get_expr(), witness);
+            rewrite(instance);
+            if (m.is_true(instance))
+                return true;
+        }
+        return false;
+    }
+
     bool has_witness(expr* f) {
         expr* e;
         if (!m.is_not(f, e) || !is_exists(e) || to_quantifier(e)->get_num_decls() != 1)
@@ -3061,7 +3092,7 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
             // itself. Beta reduction of this witness gives exactly rhs.
             return !has_free_vars(witness) && witness->get_sort() == ex->get_decl_sort(0);
         };
-        return matches(lhs, rhs) || matches(rhs, lhs);
+        return matches(lhs, rhs) || matches(rhs, lhs) || has_projection(ex);
     }
 
 public:

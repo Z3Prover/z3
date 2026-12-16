@@ -222,6 +222,27 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(f"% SZS status {status}\n", result.stdout)
 
+    def test_tptp_projection_witnesses(self):
+        cases = [
+            ("?[F:($i>$i)>$i>$i]: ![H:$i>$i,X:$i]: (F @ H @ (H @ X)) = (H @ X)",
+             "Theorem"),
+            ("?[F:$i>$i>$i]: ![X:$i,Y:$i]: (F @ (h @ X) @ Y) = (h @ X)",
+             "Theorem"),
+            ("?[F:$o>$o>$o]: ![X:$o]: (F @ $true @ $false) = X",
+             "CounterSatisfiable"),
+        ]
+        for formula, status in cases:
+            with self.subTest(formula=formula):
+                (self.root / "projection.p").write_text(
+                    f"thf(h_type,type,h:$i>$i).\nthf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=projection.smt2", "projection.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"% SZS status {status}\n", result.stdout)
+                dump = (self.root / "projection.smt2").read_text()
+                self.assertEqual("(assert false)" in dump, status == "Theorem")
+
     def test_api_trace_compatibility(self):
         (self.root / "trace.log").write_text('M "trace replayed"\n')
         for arguments in (("trace.log",), ("-log", "trace.log"),
