@@ -1209,6 +1209,8 @@ ARITHMETIC_REAL_POWER_CONTROLS = {
     43200: ("real_power_wrong_advertised_root", 4294967295),
     43201: ("real_power_disconnected_transitivity", 4294967295),
     43202: ("real_power_shared_pending_occurrences", 2),
+    **{43300 + i: (f"real_power_composition_accept_{i}", 0) for i in range(18)},
+    **{43400 + i: (f"real_power_composition_false_or_unsupported_{i}", 1) for i in range(18)},
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "arithmetic-real-power": {112, 113, 135, *range(225, 238)},

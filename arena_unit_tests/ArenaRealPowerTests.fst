@@ -104,6 +104,50 @@ let negative_cases : list (expr & expr) = [
   (pow x (num (-1)), conditional x (num 1) (reciprocal x));
   (pow x (num (-1)), conditional x (num 0) (reciprocal y))
 ]
+let guarded_power (e:expr) (n:pos) =
+  conditional e (num 0) (pow (reciprocal e) (num n))
+let composition_cases : list (expr & expr) = [
+  (pow x (num (-2)), guarded_power x 2);
+  (pow x (num (-64)), guarded_power x 64);
+  (pow (num 0) (num (-2)), guarded_power (num 0) 2);
+  (pow (num (-2)) (num (-3)), guarded_power (num (-2)) 3);
+  (pow (pow x (num 2)) (num 3), pow x (num 6));
+  (pow (pow x (num 2)) (num (-3)), pow x (num (-6)));
+  (pow (pow x (num 1)) (num (-2)), pow x (num (-2)));
+  (pow (pow x (num 8)) (num 8), pow x (num 64));
+  (pow (pow x (num 8)) (num (-8)), pow x (num (-64)));
+  (pow x (num 6), pow (pow x (num 2)) (num 3));
+  (pow x (rat 3 2), pow (pow x (rat 1 2)) (num 3));
+  (pow (num 0) (rat 3 2), pow (pow (num 0) (rat 1 2)) (num 3));
+  (pow (num (-2)) (rat 3 2), pow (pow (num (-2)) (rat 1 2)) (num 3));
+  (pow (num 4) (rat 1 2), num 2);
+  (pow (num 8) (rat 1 3), num 2);
+  (pow (num 81) (rat 1 4), num 3);
+  (pow (num 0) (rat 1 2), num 0);
+  (pow (num 65536) (rat 1 16), num 2)
+]
+let composition_negative_cases : list (expr & expr) = [
+  (pow x (num (-2)), guarded_reciprocal x);
+  (pow x (num (-2)), guarded_power x 3);
+  (pow x (num (-2)), conditional y (num 0) (pow (reciprocal x) (num 2)));
+  (pow x (num (-2)), conditional x (num 0)
+    (pow (App RL.real_divide_decl [num 2; x]) (num 2)));
+  (pow x (num (-65)), guarded_power x 65);
+  (pow (pow x (num 2)) (num 3), pow x (num 5));
+  (pow (pow x (num (-2))) (num 2), pow x (num (-4)));
+  (pow (pow x (num 2)) (rat 1 2), x);
+  (pow (pow x (num 9)) (num 8), pow x (num 72));
+  (pow (pow x (num 2)) (num 3), pow y (num 6));
+  (pow x (rat 3 2), pow (pow x (rat 1 2)) (num 2));
+  (pow x (rat 3 2), pow (pow x (rat 1 3)) (num 3));
+  (pow (num 4) (rat 1 2), num (-2));
+  (pow (num 9) (rat 1 2), num 2);
+  (pow (num (-8)) (rat 1 3), num (-2));
+  (pow (num 131072) (rat 1 17), num 2);
+  (pow (num 2) (rat 1 2), num 2);
+  (pow x (num (-2)), conditional x (num 0)
+    (pow (App { RL.real_divide_decl with int_params = [1] } [num 1; x]) (num 2)))
+]
 
 fn run (index:I.t)
   requires emp
@@ -117,6 +161,16 @@ fn run (index:I.t)
     }
   } else if (I.v index >= 43100 && I.v index < 43129) {
     match L.nth negative_cases (I.v index - 43100) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 43300 && I.v index < 43318) {
+    match L.nth composition_cases (I.v index - 43300) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 43400 && I.v index < 43418) {
+    match L.nth composition_negative_cases (I.v index - 43400) {
       Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
       None -> { 4294967294ul }
     }

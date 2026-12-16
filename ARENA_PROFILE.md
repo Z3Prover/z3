@@ -5,6 +5,61 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Real-power composition and exact-root acceptance: 2026-12-16
+
+Source: local integration `eb3bc6111040b36bfcb5bec8f8704893f0d364e9`
+plus seven owned mathematical/checker/manifest/fixture/harness inputs, staged
+byte-exact before replay. Reused the same native Linux F*2026.12.06/SMT5.5.0
+(`0d8280a`/`5b7ff75a`), GCC15.2.0, four bounded workers and retained native
+executable. No C++ build or producer regeneration. Receipt:
+`build\arena_real_power_composition_v1\results.json`, completed
+`2026-12-16T00:52:23.247313+00:00`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Complete14-source composition/root mathematics | 1.890 | Wrapper3.420s; `arena_real_power_composition_v2.log.timing.json` |
+| Complete80-source extended checker | 14.980 | Wrapper17.299s; `arena_real_power_remaining_v2.log.timing.json` |
+| Five actual native DAG exports | 1.330 | `arena_real_power_composition_extract_v1.log.timing.json` |
+| Complete424-source production preparation | 207.385 | Inclusive; subprocess204.952s, verifier201.970s, not additional phases |
+| Four fixture roots | 29.468 | Fresh `verification_seconds`; worker sidecars overlap |
+| F* extraction / GCC15 compilation | 11.421 /36.948 | Output's `extraction.log.timing.json` / `compile.log.timing.json` |
+| Genuine scoped replay wrapper | 343.239 | `arena_real_power_composition_pulse_v1.log.timing.json` |
+| Scoped publication and215-frame rendering | 33.984 | `arena_real_power_composition_update_v1.log.timing.json` |
+
+```mermaid
+flowchart LR
+    A["14-source math1.890s;80-source checker14.980s"] --> B["424-source preparation207.385s"]
+    B --> C["Four fixture roots29.468s"]
+    C --> D["Extraction11.421s;GCC36.948s"]
+    D --> E["5 ACCEPT0;102 controls;wrapper343.239s"]
+```
+
+This is warm-cache incremental work. The new composition interface isolates
+ghost mathematics from AST readback without changing shared primitive meanings
+or the standard-model contract. The previous92-source standard-model gate is
+retained, not remeasured. Production preparation remains dominant and is
+included in the343.239s wrapper; its nested timings must not be added again.
+No continuous investigation-to-publication clock was recorded.
+
+Explicit integer/cast equalities reduce signed integral composition from
+1.645s to229ms without higher fuel or limits. Inverse-product/power proofs
+take87/78ms, root-cube/splitting20ms each and exact-root refinement24ms.
+AST readbacks take696ms for guarded reciprocals,334ms for nested composition,
+168ms for splitting and153ms for exact roots. All use resource limit10;
+the recursive inverse-power proof uses fuel1 and wrappers fuel0.
+Closed normalization facts name the actual constant expression rather than
+a symbolic local record. Retained failed attempts are5.662s for that
+normalization issue and1.520s for a parser-reserved identifier, each with its
+own sidecar.
+
+All66 previous controls remain, plus36 new positive/false/unsupported cases.
+The seven changed inputs match staged bytes. All142 producer hashes,
+the native binary,214 parent history dictionaries and unselected cases are
+unchanged. Five gains yield mixed738 ACCEPT /175 arithmetic ACCEPT and
+frame215. The outstanding requested row230 needs faithful algebraic transport;
+an opaque name is not sign evidence. Continue native mirrors, scoped fixtures
+and complete dependency closures rather than weakening the207.385s gate.
+
 ## Real-power model and bounded rewrite acceptance: 2026-12-16
 
 Source: `ee7f467608c78fada56683b59ef7ec3dda5894d6` plus sixteen owned

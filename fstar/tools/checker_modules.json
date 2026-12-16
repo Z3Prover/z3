@@ -249,6 +249,8 @@
     "theories/arith/real/Z3.Arith.Real.RewriteProductSign.fsti",
     "theories/arith/real/Z3.Arith.Real.RewriteProductSign.fst",
     "theories/arith/real/Z3.Arith.Real.RewritePower.fsti",
+    "theories/arith/real/Z3.Arith.Real.Power.Composition.fsti",
+    "theories/arith/real/Z3.Arith.Real.Power.Composition.fst",
     "theories/arith/real/Z3.Arith.Real.RewritePower.fst",
     "theories/arith/real/Z3.Arith.Real.RewriteCastComparison.fsti",
     "theories/arith/real/Z3.Arith.Real.RewriteCastComparison.fst",

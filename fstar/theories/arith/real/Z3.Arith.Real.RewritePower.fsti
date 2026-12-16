@@ -76,14 +76,57 @@ let even_root (x y b:expr) : bool =
    | Some (n, _), Some (1, q) -> n < 0 && q % 2 = 0
    | _, _ -> false)
 
+let inverse_term (x b:expr) : bool =
+  match b with
+  | App div [one; denominator] ->
+    div = RL.real_divide_decl && numeral 1 one && denominator = x
+  | _ -> false
+
+let inverse_power (x:expr) (n:pos) (b:expr) : bool =
+  (n = 1 && inverse_term x b) ||
+  (match power b with
+   | Some (inverse, exponent) -> inverse_term x inverse && numeral n exponent
+   | None -> false)
+
 let reciprocal (x y b:expr) : bool =
-  numeral (-1) y &&
+  match integral y with
+  | Some k -> -64 <= k && k < 0 &&
   (match b with
-   | App f [App eq [v; zero]; yes; App div [one; denominator]] ->
+   | App f [App eq [v; zero]; yes; no] ->
      f = T.ite_decl A.real_s && eq = R.eq_decl A.real_s && v = x &&
-     numeral 0 zero && numeral 0 yes && div = RL.real_divide_decl &&
-     numeral 1 one && denominator = x
+     numeral 0 zero && numeral 0 yes && inverse_power x (-k) no
    | _ -> false)
+  | None -> false
+
+let nested (a b:expr) : bool =
+  match power a, power b with
+  | Some (p, outer), Some (x, combined) ->
+    (match power p, integral outer, integral combined with
+     | Some (base, inner), Some n, Some k ->
+       base = x &&
+       (match integral inner with
+        | Some m -> 0 < m && m <= 64 && -64 <= n && n <= 64 && n <> 0 &&
+                    k = m * n && -64 <= k && k <= 64
+        | None -> false)
+     | _, _, _ -> false)
+  | _, _ -> false
+
+let fractional (x y b:expr) : bool =
+  A.numeral y = Some (3, 2) &&
+  (match power b with
+   | Some (root, outer) ->
+     numeral 3 outer &&
+     (match power root with
+      | Some (base, unit) -> base = x && A.numeral unit = Some (1, 2)
+      | None -> false)
+   | None -> false)
+
+let exact_root (x y b:expr) : bool =
+  match integral x, A.numeral y, integral b with
+  | Some a, Some (1, q), Some k ->
+    0 <= a && a <= 18446744073709551616 &&
+    0 <= k && k <= 18446744073709551616 && 2 <= q && q <= 16 && K.power k q = a
+  | _, _, _ -> false
 
 let positive (a b:expr) : bool =
   b = R.true_expr &&
@@ -100,12 +143,13 @@ let forward (a b:expr) : bool =
   (match power a with
    | Some (x, y) ->
      unit x y b || zero_base x y b || reciprocal x y b ||
-     numeric x y b || even_root x y b || expanded x y b
+     numeric x y b || even_root x y b || fractional x y b || exact_root x y b || expanded x y b
    | None -> false)
 
 let check (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
-  (forward a b || forward b a || collected a b || collected b a || positive a b || positive b a)
+  (forward a b || forward b a || nested a b || nested b a ||
+   collected a b || collected b a || positive a b || positive b a)
 
 val lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                 (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

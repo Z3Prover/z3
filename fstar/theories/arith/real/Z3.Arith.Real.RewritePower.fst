@@ -4,6 +4,7 @@ open Z3.Ast.Syntax
 open FStar.Real
 module A = Z3.Arith.Linear.Syntax
 module C = FStar.Classical
+module COMP = Z3.Arith.Real.Power.Composition
 module D = Z3.Ast.Scope
 module E = Z3.Arith.Polynomial
 module K = Z3.Arith.Swine.Power
@@ -262,11 +263,50 @@ let lemma_zero_base (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_car
 #pop-options
 
 #push-options "--fuel 0 --ifuel 0"
-let lemma_reciprocal_value (x:real)
-  : Lemma (RP.value x (of_int (-1)) == RM.inverse x) =
-  reveal_opaque (`%RP.value) (RP.value x (of_int (-1)));
-  RM.negative_integer (RP.classifier ()) x 1;
-  N.power_one x
+let lemma_reciprocal_value (x:real) (n:pos)
+  : Lemma (RP.value x (of_int (-n)) == N.ipow (RM.inverse x) n) =
+  reveal_opaque (`%RP.value) (RP.value x (of_int (-n)));
+  RM.negative_integer (RP.classifier ()) x n;
+  COMP.inverse_power x n
+
+let lemma_inverse_term (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (reals:RL.carrier base) (x b:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped [] x /\ D.scoped [] b /\
+                    get_sort x == A.real_s /\ inverse_term x b /\
+                    RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) x =!= zero)
+          (ensures RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) b ==
+                   RM.inverse (RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) x)) =
+  let rho = T.empty_environment (S.signature s) in
+  let v = RL.real_at s bc model other reals [] rho in
+  match b with
+  | App div [one; denominator] ->
+    assert_norm (RL.classify RL.real_divide_decl == RL.Divide);
+    RL.lemma_real_divide_at s bc model other reals [] rho div one denominator;
+    lemma_numeral s bc model other reals one 1 1;
+    RM.inverse_nonzero (v x);
+    RM.field_fraction_equivalent (v b) FStar.Real.one FStar.Real.one (v x)
+  | _ -> ()
+
+let lemma_inverse_power (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (reals:RL.carrier base) (x:expr) (n:pos) (b:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped [] x /\ D.scoped [] b /\
+                    get_sort x == A.real_s /\ inverse_power x n b /\
+                    RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) x =!= zero)
+          (ensures RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) b ==
+                   N.ipow (RM.inverse (RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) x)) n) =
+  let v = RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) in
+  if n = 1 && inverse_term x b then (
+    lemma_inverse_term s bc model other reals x b;
+    N.power_one (RM.inverse (v x)))
+  else match power b with
+  | Some (inverse, exponent) ->
+    lemma_power s bc model other reals b inverse exponent;
+    lemma_inverse_term s bc model other reals x inverse;
+    lemma_numeral s bc model other reals exponent n 1;
+    RP.natural (v inverse) n
+  | None -> ()
 
 let lemma_reciprocal (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
     (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
@@ -278,26 +318,109 @@ let lemma_reciprocal (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_ca
                     v b == RP.value (v x) (v y))) =
   let rho = T.empty_environment (S.signature s) in
   let v = RL.real_at s bc model other reals [] rho in
-  lemma_numeral s bc model other reals y (-1) 1;
-  lemma_reciprocal_value (v x);
-  match b with
-  | App f [App eq [arg; zero]; yes; App div [one; denominator]] ->
+  match integral y, b with
+  | Some k, App f [App eq [arg; zero]; yes; no] ->
+    lemma_numeral s bc model other reals y k 1;
+    lemma_reciprocal_value (v x) (-k);
     let guard = App eq [arg; zero] in
-    let no = App div [one; denominator] in
     lemma_conditional_shape f eq arg zero yes no;
-    assert_norm (RL.classify RL.real_divide_decl == RL.Divide);
-    RL.lemma_real_divide_at s bc model other reals [] rho div one denominator;
     lemma_numeral s bc model other reals zero 0 1;
     lemma_numeral s bc model other reals yes 0 1;
-    lemma_numeral s bc model other reals one 1 1;
     RL.lemma_real_equality_at s bc model other reals [] rho x zero;
     T.lemma_choice_at s bc model other [] rho f guard yes no;
     assert (T.truth_at s bc model other [] rho guard <==> v x == FStar.Real.zero);
     assert (v b == (if T.truth_at s bc model other [] rho guard then v yes else v no));
     if T.truth_at s bc model other [] rho guard
-    then RM.inverse_zero ()
-    else RM.field_fraction_equivalent (v no) FStar.Real.one FStar.Real.one (v x)
-  | _ -> ()
+    then (
+      RM.inverse_zero ();
+      N.power_zero_base (-k))
+    else lemma_inverse_power s bc model other reals x (-k) no
+  | _, _ -> ()
+#pop-options
+
+#push-options "--fuel 0 --ifuel 0"
+let lemma_nested_value (x:real) (m:pos) (n:int{n <> 0})
+  : Lemma (RP.value (RP.value x (of_int m)) (of_int n) == RP.value x (of_int (m * n))) =
+  reveal_opaque (`%RP.value) (RP.value (RP.value x (of_int m)) (of_int n));
+  reveal_opaque (`%RP.value) (RP.value x (of_int m));
+  reveal_opaque (`%RP.value) (RP.value x (of_int (m * n)));
+  COMP.integral_composition (RP.classifier ()) x m n
+
+let lemma_nested (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (reals:RL.carrier base) (a b:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped [] a /\ D.scoped [] b /\ nested a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  let v = RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) in
+  match power a, power b with
+  | Some (p, outer), Some (x, combined) ->
+    lemma_power s bc model other reals a p outer;
+    lemma_power s bc model other reals b x combined;
+    (match power p, integral outer, integral combined with
+     | Some (base, inner), Some n, Some k ->
+       lemma_power s bc model other reals p base inner;
+       (match integral inner with
+        | Some m ->
+          lemma_numeral s bc model other reals inner m 1;
+          lemma_numeral s bc model other reals outer n 1;
+          lemma_numeral s bc model other reals combined k 1;
+          lemma_nested_value (v x) m n;
+          lemma_equal s bc model other reals a b
+        | None -> ())
+     | _, _, _ -> ())
+  | _, _ -> ()
+
+let lemma_fractional_value (x:real)
+  : Lemma (RP.value x (3.0R /. 2.0R) == RP.value (RP.value x (one /. 2.0R)) 3.0R) =
+  reveal_opaque (`%RP.value) (RP.value x (3.0R /. 2.0R));
+  reveal_opaque (`%RP.value) (RP.value (RP.value x (one /. 2.0R)) 3.0R);
+  reveal_opaque (`%RP.value) (RP.value x (one /. 2.0R));
+  COMP.split_three_halves (RP.classifier ()) x
+
+let lemma_fractional (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (reals:RL.carrier base) (x y b:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\
+                    D.scoped [] x /\ D.scoped [] y /\ D.scoped [] b /\
+                    get_sort x == A.real_s /\ get_sort y == A.real_s /\ fractional x y b)
+          (ensures (let v = RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) in
+                    v b == RP.value (v x) (v y))) =
+  let v = RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) in
+  lemma_numeral s bc model other reals y 3 2;
+  match power b with
+  | Some (root, outer) ->
+    lemma_power s bc model other reals b root outer;
+    lemma_numeral s bc model other reals outer 3 1;
+    (match power root with
+     | Some (base, unit) ->
+       lemma_power s bc model other reals root base unit;
+       lemma_numeral s bc model other reals unit 1 2;
+       lemma_fractional_value (v x)
+     | None -> ())
+  | None -> ()
+
+let lemma_exact_root_value (a k:nat) (q:pos)
+  : Lemma (requires K.power k q == a)
+          (ensures RP.value (of_int a) (one /. of_int q) == of_int k) =
+  reveal_opaque (`%RP.value) (RP.value (of_int a) (one /. of_int q));
+  COMP.exact_natural_root (RP.classifier ()) a k q
+
+let lemma_exact_root (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (reals:RL.carrier base) (x y b:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\
+                    D.scoped [] x /\ D.scoped [] y /\ D.scoped [] b /\
+                    get_sort x == A.real_s /\ get_sort y == A.real_s /\
+                    get_sort b == A.real_s /\ exact_root x y b)
+          (ensures (let v = RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) in
+                    v b == RP.value (v x) (v y))) =
+  match integral x, A.numeral y, integral b with
+  | Some a, Some (1, q), Some k ->
+    lemma_numeral s bc model other reals x a 1;
+    lemma_numeral s bc model other reals y 1 q;
+    lemma_numeral s bc model other reals b k 1;
+    lemma_exact_root_value a k q
+  | _, _, _ -> ()
 #pop-options
 
 #push-options "--fuel 0 --ifuel 0"
@@ -378,6 +501,8 @@ let lemma_forward (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carri
     else if reciprocal x y b then lemma_reciprocal s bc model other reals x y b
     else if numeric x y b then lemma_numeric s bc model other reals x y b
     else if even_root x y b then lemma_even_root s bc model other reals x y b
+    else if fractional x y b then lemma_fractional s bc model other reals x y b
+    else if exact_root x y b then lemma_exact_root s bc model other reals x y b
     else lemma_expanded s bc model other reals x y b;
     lemma_equal s bc model other reals a b
   | None -> ()
@@ -389,6 +514,8 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
   if forward a b then lemma_forward s bc model other reals a b
   else if forward b a then lemma_forward s bc model other reals b a
+  else if nested a b then lemma_nested s bc model other reals a b
+  else if nested b a then lemma_nested s bc model other reals b a
   else if collected a b then lemma_collected s bc model other reals a b
   else if collected b a then lemma_collected s bc model other reals b a
   else if positive a b then lemma_positive s bc model other reals a b
