@@ -9,6 +9,8 @@
 | Lambda witnesses | 2011 | 2390 | 450 | 4495 |
 | Pre-predicate reference | 2088 | 2390 | 435 | 4495 |
 | Constant predicate witnesses | 2085 | 2390 | 432 | 4495 |
+| Pre-projection reference | 2088 | 2390 | 434 | 4495 |
+| Projection witnesses | 2090 | 2390 | 434 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -195,3 +197,7 @@ projection can witness. The existing `tptp.lambda_witnesses` option applies.
 **Focused comparison.** Z3 went from a 5-second timeout to **0.019 s**.
 Disabling `tptp.lambda_witnesses` on the patched binary restored the timeout.
 The targeted tests, default native suite, and CLI and Python smoke checks passed.
+
+**Full-corpus comparison.** The sequential 16-worker sweeps solved **2,088 -> 2,090** of 4,495 problems at 5 s; fast Vampire misses changed **434 -> 434**. The raw comparison had 5 gains and 3 losses. A six-worker paired recheck reproduced 1 gains and 0 losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `NUM418^1.p`.
