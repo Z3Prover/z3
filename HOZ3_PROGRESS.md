@@ -19,6 +19,7 @@
 | Guarded lambda definitions | 2103 | 2390 | 419 | 4495 |
 | Nested lambda witnesses | 2108 | 2390 | 414 | 4495 |
 | Leibniz equality | 2110 | 2390 | 411 | 4495 |
+| Boolean truth table witnesses | 2110 | 2390 | 409 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -485,3 +486,7 @@ a quantified symmetry constraint.
 Disabling `tptp.lambda_witnesses` restores `GaveUp`. `SYO310^5.p`,
 whose witness is Boolean equivalence rather than conjunction, also
 changed from `GaveUp` to `Theorem` in **0.018 s**.
+
+**Full-corpus comparison.** The new 16-worker sweep solved **2,110** of 4,495 problems at 5 s, compared with **2,110** in the preceding published sweep under the same settings. Fast Vampire misses changed **411 -> 409**. The raw comparison had 4 gains and 4 losses. A six-worker paired recheck reproduced 3 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SYO310^5.p`, `SYO311^5.p`, `SYO559^1.p`.
