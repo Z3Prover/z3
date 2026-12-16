@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena3-seq-containment-boundaries-1: 1057 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped sequence-equality replay 2026-12-16T07:22:27.116973+00:00; other rows retained from 2026-12-16T06:51:28.573685+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena3-seq-mapi-extract-1: 1061 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped sequence-higher-algebra replay 2026-12-16T08:46:37.850606+00:00; other rows retained from 2026-12-16T08:03:49.855273+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 269 (+0/-0) full, 163 (+0/-0) partial | Checker ACCEPT: 1057 (+2/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 269 (+0/-0) full, 165 (+0/-0) partial | Checker ACCEPT: 1061 (+1/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -18,7 +18,7 @@
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 32/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
-<text x="22" y="426" font-size="12" fill="#94a3b8">F* 378/418 matching rules checked</text>
+<text x="22" y="426" font-size="12" fill="#94a3b8">F* 382/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
 <text x="387" y="426" font-size="12" fill="#94a3b8">F* 32/44 matching rules checked</text>
 <text x="752" y="407" font-size="15">Finite sets (not array-backed sets)</text>
@@ -4320,13 +4320,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="164.53" cy="533.0" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="605"><title>Row 605: `extract(mapi(f,k,s),i,n) = mapi(f,k+i,extract(s,i,n))`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M203.33 502.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="208.33" cy="507.8" r="1" fill="#fb923c"/>
 <path d="M203.33 498.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M203.33 498.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="203.33" cy="502.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="203.33" cy="502.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="606"><title>Row 606: Concrete-string extraction at nonnegative numeral offset and positive numeral length, clipped at string end
 F*: ACCEPT; producer: none; pending: 0
@@ -4784,7 +4782,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 </g>
 <g data-row="670"><title>Row 670: Both vectors consist of values and no structural matching window exists: false
 F*: ACCEPT; producer: none; pending: 0
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M139.17 492.6a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M139.17 492.6a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <circle cx="139.17" cy="497.1" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
@@ -5608,27 +5606,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="108.21" cy="557.74" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="783"><title>Row 783: Numeral `itos`: nonnegative gives decimal string; negative gives empty
-F*: ACCEPT; producer: none; pending: 0
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M212.49 460.59a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M212.49 460.59a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="212.49" cy="465.09" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="209.89000000000001" y="462.48999999999995" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="784"><title>Row 784: `itos(stoi(s))`, maximum length at most one: `s` if one of ten digit strings, otherwise empty
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M256.36 570.21l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="261.36" cy="575.21" r="1" fill="#fb923c"/>
 <path d="M256.36 565.71a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M256.36 565.71a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="256.36" cy="570.21" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="256.36" cy="570.21" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="785"><title>Row 785: Concrete `stoi`: nonempty decimal digits give integer; empty/nondigit gives `-1`
-F*: ACCEPT; producer: none; pending: 0
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M86.71 503.42a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M86.71 503.42a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="86.71" cy="507.92" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="84.11" y="505.32" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="786"><title>Row 786: `stoi(itos(n)) = ite(n&gt;=0,n,-1)`
 F*: ACCEPT; producer: none; pending: 0
@@ -5659,22 +5655,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="297.9" cy="545.89" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="790"><title>Row 790: Final concat-unit piece is unit: guarded decimal accumulation from preceding head and converted final unit
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M87.77 540.49l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="92.77" cy="545.49" r="1" fill="#fb923c"/>
 <path d="M87.77 535.99a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M87.77 535.99a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="87.77" cy="540.49" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="87.77" cy="540.49" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="791"><title>Row 791: Leading unit is concrete zero character: remove it, using zero if remainder is empty
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M250.13 470.67l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="255.13" cy="475.67" r="1" fill="#fb923c"/>
 <path d="M250.13 466.17a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M250.13 466.17a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="250.13" cy="470.67" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="250.13" cy="470.67" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="792"><title>Row 792: Concrete-string equality, including concrete-character concat/unit presentations
 F*: ACCEPT; producer: none; pending: 0

@@ -861,6 +861,8 @@ add_controls({38000 + i: (f"sequence_word_accept_{i}", 0) for i in range(20)})
 add_controls({38020 + i: (f"sequence_word_refuse_{i}", 1) for i in range(20)})
 add_controls({39000 + i: (f"sequence_replacement_accept_{i}", 0) for i in range(20)})
 add_controls({39020 + i: (f"sequence_replacement_refuse_{i}", 1) for i in range(20)})
+add_controls({46000 + i: (f"sequence_decimal_accept_{i}", 0) for i in range(20)})
+add_controls({46020 + i: (f"sequence_decimal_refuse_{i}", 1) for i in range(22)})
 add_controls({36020 + i: (f"regex_repetition_refuse_{i}", 1) for i in range(20)})
 add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
@@ -1292,6 +1294,7 @@ SEQUENCE_NUMERIC_CONTROLS = {
     **SEQUENCE_SEARCH_EXTENDED_CONTROLS,
     **{41000 + i: (f"sequence_numeric_accept_{i}", 0) for i in range(36)},
     **{41036 + i: (f"sequence_numeric_refuse_{i}", 1) for i in range(28)},
+    41069: ("sequence_numeric_union_accepts_beyond_family_literal_bound", 0),
     41070: ("sequence_numeric_wrong_advertised_root", 4294967295),
     41071: ("sequence_numeric_disconnected_transitivity", 4294967295),
     41072: ("sequence_numeric_shared_pending_occurrences", 2),
@@ -1332,6 +1335,11 @@ SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
     43080: ("sequence_higher_algebra_wrong_advertised_root", 4294967295),
     43081: ("sequence_higher_algebra_disconnected_transitivity", 4294967295),
     43082: ("sequence_higher_algebra_shared_pending_occurrences", 2),
+    **{43100 + i: (f"sequence_mapi_extract_accept_{i}", 0) for i in range(12)},
+    **{43100 + i: (f"sequence_mapi_extract_refuse_{i}", 1) for i in range(12, 27)},
+    43130: ("sequence_mapi_extract_wrong_advertised_root", 4294967295),
+    43131: ("sequence_mapi_extract_disconnected_transitivity", 4294967295),
+    43132: ("sequence_mapi_extract_shared_pending_occurrences", 2),
 }
 REGEX_REPLACE_PREIMAGE_CONTROLS = {
     **SEQUENCE_HIGHER_ALGEBRA_CONTROLS,
@@ -1398,7 +1406,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "sequence-search-extended": {707, 708, 710, 712, 713, 715, 716, 717, 722, 723},
                    "sequence-numeric": {780, 781, 783, 785, 786, 787, 789, 805, 816, 817},
                    "sequence-replace-all": {*range(737, 745), 950, 952},
-                   "sequence-higher-algebra": {746, 750, 751, 754, 755, 756, 757, 760, 761, 762},
+                   "sequence-higher-algebra": {605, 746, 750, 751, 754, 755, 756, 757, 760, 761, 762},
                    "regex-replace-preimage": {809, 953, 967, 968, 969, 970, 971, 972, 973, 974},
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
@@ -1801,7 +1809,8 @@ def prepare(args):
             "theories/regex/Z3.Regex.SingletonDispatch.fst",
             "theories/regex/Z3.Regex.CharacterClassDispatch.fst",
             "theories/seq/Z3.Seq.WordDispatch.fst",
-            "theories/seq/Z3.Seq.NativeReplacementDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.NativeReplacementDispatch.fst",
+            "theories/seq/Z3.Seq.DecimalDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -2055,6 +2064,7 @@ def pulse(args):
         (HERE / "ArenaRegexSingletonClassTests.fst", "regex-singleton-class-verification.log", []),
         (HERE / "ArenaSeqWordTests.fst", "sequence-word-verification.log", []),
         (HERE / "ArenaSeqReplacementTests.fst", "sequence-replacement-verification.log", []),
+        (HERE / "ArenaSeqDecimalTests.fst", "sequence-decimal-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),

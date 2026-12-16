@@ -103,6 +103,7 @@ module BoundarySequence = Z3.Seq.BoundaryDispatch
 module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
 module WordSequence = Z3.Seq.WordDispatch
 module ReplacementSequence = Z3.Seq.NativeReplacementDispatch
+module DecimalSequence = Z3.Seq.DecimalDispatch
 
 fn check_sequence_rewrite (source target:expr)
   requires emp
@@ -114,14 +115,14 @@ fn check_sequence_rewrite (source target:expr)
                             ConditionalSequence.check source target || ElementSequence.check source target ||
                             CharacterSequence.check source target || BoundarySequence.check source target ||
                             HigherOrderSequence.check source target || WordSequence.check source target ||
-                            ReplacementSequence.check source target))
+                            ReplacementSequence.check source target || DecimalSequence.check source target))
 {
   Sequence.check source target || ScalarSequence.check source target || PredicateSequence.check source target ||
   TraversalSequence.check source target || WindowSequence.check source target || GroundSequence.check source target ||
   SearchSequence.check source target || GroundPredicateSequence.check source target ||
   ConditionalSequence.check source target || ElementSequence.check source target || CharacterSequence.check source target ||
   BoundarySequence.check source target || HigherOrderSequence.check source target ||
-  WordSequence.check source target || ReplacementSequence.check source target
+  WordSequence.check source target || ReplacementSequence.check source target || DecimalSequence.check source target
 }
 
 fn check_regex_rewrite (source target:expr)

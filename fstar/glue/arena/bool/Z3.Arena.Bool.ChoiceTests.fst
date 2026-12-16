@@ -75,3 +75,18 @@ let wrong_program () : B.packet =
 let ite_changed_selector_refused () : Lemma (
     not (check ({(ite ()) with second=wrong_program ()}))) =
   assert_norm (not (check ({(ite ()) with second=wrong_program ()})))
+let scalar_ite () : packet =
+  { (ite ()) with source=node 20ul 2ul 1ul 3ul; target=node 21ul 2ul 0ul 0ul }
+let scalar_selectors () : Lemma (check (scalar_ite ())) =
+  assert_norm (check (scalar_ite ()))
+let scalar_wrong_range_refused () : Lemma (
+    not (check ({(scalar_ite ()) with target=node 21ul 1ul 0ul 0ul}))) =
+  assert_norm (not (check ({(scalar_ite ()) with target=node 21ul 1ul 0ul 0ul})))
+let scalar_changed_selector_refused () : Lemma (
+    not (check ({(scalar_ite ()) with third=wrong_program ()}))) =
+  assert_norm (not (check ({(scalar_ite ()) with third=wrong_program ()})))
+let unknown_kind_refused () : Lemma (
+    not (check ({(scalar_ite ()) with source=node 20ul 3ul 1ul 3ul;
+                                       target=node 21ul 3ul 0ul 0ul}))) =
+  assert_norm (not (check ({(scalar_ite ()) with source=node 20ul 3ul 1ul 3ul;
+                                              target=node 21ul 3ul 0ul 0ul})))

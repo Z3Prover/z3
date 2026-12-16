@@ -75,7 +75,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
         return out;
     };
     auto source = describe(n);
-    if (!(source.kind == 1 && source.op == 1) &&
+    if (!(source.kind != 0 && source.op == 1) &&
         !(source.kind == 0 &&
           ((source.op == 2 && source.input_kind == 1) ||
            (source.op == 3 && (source.input_kind == 1 ||
@@ -84,7 +84,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
     try {
         auto status = m_native.reduce(n, result);
         bool_rewriter_params params(*m_params);
-        if ((status == BR_FAILED || b.equal(n, result)) && source.kind == 1 &&
+        if ((status == BR_FAILED || b.equal(n, result)) && source.kind != 0 &&
             params.ite_extra_rules() && params.elim_ite() && !params.elim_and()) {
             b.a.rollback(mark);
             status = BR_FAILED;
@@ -141,13 +141,13 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
         if (b.is_basic(result, OP_NOT) && b.a.num_args(result) == 1)
             packet.inner = describe(b.args_view(result)[0]);
         bool valid = true;
-        if (source.kind == 1) {
+        if (source.kind != 0) {
             vector<node_id> leaves;
             std::unordered_map<unsigned, unsigned> visited, variables;
             std::function<void(node_id, unsigned)> collect = [&](node_id id, unsigned depth) {
                 if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 id = b.a.find(id);
-                if (!valid || depth > 12 || !b.arith.is_int(b.a.get_sort(id))) {
+                if (!valid || depth > 12 || b.a.get_sort(id) != b.a.get_sort(n)) {
                     valid = false; return;
                 }
                 if (!visited.emplace(id.index, 0).second) return;
@@ -201,7 +201,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                     auto right = emit(4, nx, equal ? ny : y);
                     return emit(5, left, right);
                 };
-                std::unordered_map<unsigned, unsigned> encoded_bool, encoded_int;
+                std::unordered_map<unsigned, unsigned> encoded_bool, encoded_value;
                 std::function<unsigned(node_id, unsigned)> boolean = [&](node_id id, unsigned depth) -> unsigned {
                     if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                     id = b.a.find(id);
@@ -252,27 +252,27 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                     if (valid) encoded_bool.emplace(id.index, out);
                     return out;
                 };
-                std::function<unsigned(node_id, unsigned)> integer = [&](node_id id, unsigned depth) -> unsigned {
+                std::function<unsigned(node_id, unsigned)> encode_choice = [&](node_id id, unsigned depth) -> unsigned {
                     if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                     id = b.a.find(id);
                     if (!valid || depth > 12) { valid = false; return 0; }
-                    if (auto it = encoded_int.find(id.index); it != encoded_int.end()) return it->second;
+                    if (auto it = encoded_value.find(id.index); it != encoded_value.end()) return it->second;
                     unsigned out;
                     if (b.is_basic(id, OP_ITE)) {
                         auto children = b.args_view(id);
                         auto condition = boolean(children[0], depth + 1);
-                        auto yes = integer(children[1], depth + 1);
-                        auto no = integer(children[2], depth + 1);
+                        auto yes = encode_choice(children[1], depth + 1);
+                        auto no = encode_choice(children[2], depth + 1);
                         auto negative = emit(3, condition);
                         auto left = emit(4, condition, yes), right = emit(4, negative, no);
                         out = emit(5, left, right);
                     }
                     else out = emit(id == selected ? 1 : 0);
-                    if (valid) encoded_int.emplace(id.index, out);
+                    if (valid) encoded_value.emplace(id.index, out);
                     return out;
                 };
-                program.source = integer(n, 0);
-                program.target = integer(result, 0);
+                program.source = encode_choice(n, 0);
+                program.target = encode_choice(result, 0);
             }
         }
         if (valid && choice_kernel::Z3_Arena_Bool_Choice_check(packet)) {

@@ -1,6 +1,37 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: R31 and containment boundaries
+## Current arena3 continuation: R32 and indexed-map extraction
+
+This checkout remains `C:\z3arenea` on `arena3`. Keep the five-minute monitor,
+one cache writer and32-worker shared ceiling. Push milestones only to `arena3`,
+then immediately pull `arena` again. There is no minimum gain count.
+Branch/cadence policies in retained source-stream sections are historical.
+
+The R32 pull `49e47573a` contributes784/790/791 while preserving local672/673.
+Its exact parent-selected union is1060/84/1 with273distinct parent frames plus
+one zero-gain integration frame. Row **605** then genuinely improves from the
+compiled old checker's PARTIAL1 to ACCEPT0, with unchanged native artifacts:
+**1061 ACCEPT / 83 PARTIAL / 1 unsupported**, **275frames**. All other1,144
+case dictionaries and every preceding frame remain exact. Eleven higher-algebra
+DAGs/547controls, ten downstream DAGs/606controls, all86clients and their complete
+proof/producer dependency cones pass. Incoming169-input metadata remains exact;
+the new finite-list induction is private to the consumer dispatcher.
+
+| Remaining area | Count | Next work / boundary |
+|---|---:|---|
+| Sequence/regex/character |36 PARTIAL| Inspect actual652 guarded access and remaining regex leaves. Keep655/656 pending: their bare `nth_i` inputs lack the in-range hypothesis required by the existing defined-accessor model. Do not add unconditional map/nth equations or change out-of-range meanings. |
+| Arithmetic |28 PARTIAL| Inspect118/119/162 and remaining transcendental leaves against current contracts; preserve every pole/div0 guard. |
+| Array |1 PARTIAL|580: do not assume infinite carriers or distinct inhabitants without an explicit decision. |
+| Floating point |12 PARTIAL| Inspect1018/1023/1024; preserve rounding mode, NaN and signed-zero distinctions. |
+| Recursive definitions |6 PARTIAL|1127-1132 require definition/interpretation correspondence, not unconstrained unfolding axioms. |
+| Raw n-ary division |1 unsupported|196: preserve raw arity and div0 boundaries. |
+
+Bit-vectors remain **262 ACCEPT / 0 PARTIAL / 0 unsupported**. Preserve all
+legacy div0 and conflicting odd-arity XNOR boundaries. Ask before any significant
+semantic/profile choice. Frozen compiled baselines, full parent case/frame/prose
+unions, exact staged input identities and deterministic assets remain required.
+
+## Historical arena3 continuation: R31 and containment boundaries
 
 This checkout is `C:\z3arenea` on `arena3`: retain the five-minute monitor,
 32-worker shared ceiling and single cache writer. Push only `arena3`, immediately
@@ -39,6 +70,71 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
+### Scalar-choice producer batch (validated, publication pending)
+
+Ten opaque-scalar ITE signatures linked to rows34-40 genuinely decline in the
+frozen baseline (`build/arena-producer-scalar-choice/baseline`,0.507s).
+The new proof compares selected leaf IDs before applying an arbitrary scalar
+interpretation. It retains all atom/leaf/node/depth, sort, option and rollback
+guards. This is core Basic producer coverage, not arithmetic/BV/sequence engine
+development, full-schema row coverage or new Pulse ACCEPTs.
+
+The complete four-source Basic closure passes in4.29s; genuine scoped generation
+takes30.088s. The packet header is byte-identical. Split Complex distributivity
+and quotient recomposition into small arithmetic lemmas without changing public
+contracts, assumptions or limits: the isolated whole module verifies in2.005s,
+and its complete five-source closure in2.93s. The old production attempt was
+interrupted after1,077.196s, not a completed comparison. Preserve that cost.
+The generator now preserves identical generated C/H timestamps; all28 outputs
+remain exact after Complex regeneration, avoiding a needless19.237s relink.
+The final CMake gate reports no work. Net: six of163 producer identities change;
+157 retain their genuine evidence. This supersedes the merge-only instruction
+below; do not regenerate unrelated producers.
+
+The final binary passes all ten signatures in0.243s, six affected native suites
+in20.328s,33 generator tests,27 publication tests and18 renderer tests/one skip.
+The current494-source production gate passes in82.464s using prior warm work.
+Fresh compiled replay measures **1,053 ACCEPT /91 PARTIAL /one unsupported**,
+with all3,165 controls passing; independent preimage/complex/transcendental
+libraries pass521/37/63 controls. These preserve inherited acceptance, not new
+conversions. Retain all260 exact parent frames and23 historical scoped receipts;
+append genuine frame261. Keep producer rows34-40 partial. Audit and publish only
+toarena1, immediately dispatch Bench without checking Pages, then actually pull
+arena. Only after that handoff, switch to ten PARTIAL-to-ACCEPT0 conversions.
+
+### Current post-push handoff (local, unpublished)
+
+`d37e98ede` is pushed to `origin/arena1`; Bench dispatch49729218053 is accepted.
+The required actual arena pull starts a new merge with `ae357ba44` (round29),
+not merely the earlier documentation update. Keep this handoff local until the
+next validated milestone; do not repeat that publication.
+
+Evidence and frozen parents: `build/arena-integrate-ae357ba44`.
+The merge has two bases, `3d8e7c2fb` and `a6b3653ea`. Retain all260 exact parent
+frames in both parent orders and all23 arena1 scoped receipts; round29's parent
+result omits scoped receipts entirely. Its1,053 ACCEPT /91 PARTIAL /one
+unsupported is a historical parent result/preservation target, not a fresh
+combined measurement. Keep the two optimized proof bodies and the three
+explicit equality/replacement/search fixture roots.
+
+All163 identities in the incoming genuinely verified producer receipt exactly
+match the combined inputs: retain that complete receipt unchanged. No producer
+regeneration is warranted. New complex/sequence producers, native n-ary BV
+semantics and native consumers do require an affected native rebuild/tests,
+complete checker closure and fresh compiled full/scoped replays. Perform the
+whole-closure/index byte preflight first, including the seven Power inputs.
+Preserve old control receipts; document the intentional n-ary NAND/NOR control
+changes and the newly added replacement-all control instead of relabeling old
+outcomes. Refresh the260-frame interim visuals only with the next measured
+frame, audit, push onlyarena1, dispatch Bench, and actually pull arena again.
+All conflicts are now resolved/staged; five fixture-registration and32 producer
+tool regressions pass. The merge stays local and uncommitted. The completed
+accept track advances to the producer track: collect at least ten genuine
+allowed producer gains before expensive checks, then validate the batch and
+this incoming cone together once. Do not publish a merge/handoff-only follow-up.
+
+### Published integration d37e98ede
+
 The required post-push pull of `a6b3653ea` into `3d8e7c2fb` now passes a fresh
 combined native replay: **1,036 ACCEPT /107 PARTIAL /two unsupported**.
 Evidence is `build/arena-integrate-a6b3653ea`. Preserve both parents, all252
@@ -63,10 +159,10 @@ arithmetic inputs to their indexed LF form and genuinely refreshes the
 producer inputs, all six recorded native inputs and the binary are unchanged,
 so no native rebuild or producer regeneration is warranted.
 
-After strict audit, commit/push only `arena1`, dispatch Bench without checking
-Pages, and actually pull `origin arena` again. Only then advance to the next
-producer milestone. Keep that post-push handoff local and do not publish it
-alone or duplicate completed verification commands.
+The strict audit, arena1-only commit/push, dispatch-only Bench request and actual
+post-push pull/conflict resolution are complete for this published milestone.
+Carry round29 into the next genuine producer batch; never publish this handoff
+alone or duplicate completed validation commands.
 
 ## Retained arena3 continuation
 

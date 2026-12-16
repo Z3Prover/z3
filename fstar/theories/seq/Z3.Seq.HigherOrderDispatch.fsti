@@ -86,6 +86,7 @@ let rewrite (e:expr) : option expr =
         | S.Extract x i n ->
           (match view x with
            | Map f a -> Some (mapping f (T.extract a i n))
+           | Mapi f k a -> Some (indexed f (C.sum [k; i]) (T.extract a i n))
            | _ -> None)
         | _ -> None))
 let check (x y:expr) =
