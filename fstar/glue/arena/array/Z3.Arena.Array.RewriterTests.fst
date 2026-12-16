@@ -499,6 +499,38 @@ let lemma_idempotent_arity_guards () : Lemma True =
   assert_norm (classify { idempotent_and with source = { idempotent_and.source with function_arity = 3ul } } = 0ul);
   assert_norm (classify { idempotent_and with source = { idempotent_and.source with dims = 3ul } } = 0ul)
 let paired_contradiction = lift carrier_contradiction
+let commuted_nested = {
+  negated_nested with source = { negated_nested.source with arg0 = 2ul; arg1 = 1ul;
+      function_domain2 = 300ul };
+    a = negated_nested.i; i = negated_nested.a;
+    base = { negated_nested.other0 with function_domain2 = 300ul };
+    si = negated_nested.deep0; sv = negated_nested.deep1;
+}
+let commuted_nested_right = {
+  commuted_nested with base = { commuted_nested.base with arg0 = 3ul; arg1 = 1ul };
+    si = bool_array 3ul; sv = bool_array 1ul;
+}
+let lemma_commuted_nested_positive () : Lemma True =
+  assert_norm (classify commuted_nested = 27ul);
+  assert_norm (classify commuted_nested_right = 27ul);
+  assert_norm (classify (carrier_request commuted_nested) = 27ul);
+  assert_norm (classify (opaque_request (lift commuted_nested_right)) = 27ul)
+let lemma_commuted_nested_function_guards () : Lemma True =
+  assert_norm (classify { commuted_nested with source = { commuted_nested.source with function_op = 0ul } } = 0ul);
+  assert_norm (classify { commuted_nested with a = { commuted_nested.a with function_op = 0ul } } = 0ul);
+  assert_norm (classify { commuted_nested with base = { commuted_nested.base with function_op = 3ul } } = 0ul);
+  assert_norm (classify { commuted_nested with base = { commuted_nested.base with function_domain2 = 999ul } } = 0ul)
+let lemma_commuted_nested_link_guards () : Lemma True =
+  assert_norm (classify { commuted_nested with source = { commuted_nested.source with arg0 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_nested with a = { commuted_nested.a with arg0 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_nested with base = { commuted_nested.base with arg1 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_nested with
+    source = { commuted_nested.source with arg1 = 999ul }; i = bool_array 999ul } = 0ul)
+let lemma_commuted_nested_shape_guards () : Lemma True =
+  assert_norm (classify { commuted_nested with source = { commuted_nested.source with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_nested with sv = { commuted_nested.sv with sort = 999ul } } = 0ul);
+  assert_norm (classify { commuted_nested with a = { commuted_nested.a with arity = 2ul } } = 0ul);
+  assert_norm (classify { commuted_nested with base = { commuted_nested.base with parameters = 0ul } } = 0ul)
 let paired_nested = lift carrier_nested
 let paired_nested_right = lift carrier_nested_right
 let paired_union = lift carrier_union

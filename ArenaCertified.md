@@ -1,3 +1,28 @@
+## Arena1 commuted Boolean Array complement producers: 2026-12-16
+
+Report row **569** gains **24 actual certified decline-to-PASS / 24 default
+public MISMATCH-to-PASS** cases: `(map and (map not (map and A B)) A)` becomes
+`(map and A (map not B))`, including reversed nested operands across twelve
+one/two-index Bool/Int/opaque signatures. All **144 legacy / 36 retained OR**
+raw artifacts stay byte-identical.
+
+Rule **27** authenticates canonical operators, arities, both Boolean mapped
+domains/ranges, array sorts and every nested/shared-operand link. Separate
+model-free shape, primitive pointwise and fuel-zero wrapper proofs introduce
+no accepted-equation assumptions and cost **362ms / 85ms / 19ms** at unchanged
+limits. Fake named NOT/AND, nonshared operands and malformed metadata refuse.
+The complete three-source proof/regeneration passes; node/header ABI and the
+142-identity receipt's retained provenance remain unchanged.
+
+Both affected native suites pass with **538 direct/public Array checks /
+328 refusals**, both proof modes and rollback; all 28 generator regressions pass.
+Authenticate all **426 unchanged** acceptance source/checked/tool identities
+without replay or reverification. Preserve **965 ACCEPT / 176 PARTIAL /
+4 unsupported**, all 1,145 dictionaries, twenty-one scoped receipts, 226 exact
+prior frames and 39 supplemental badges. Append producer-only frame **227**,
+not new matrix marks or ACCEPTs. Baseline `fa64eb5ba`;
+evidence `build/arena-producer-array-commuted-complement`.
+
 ## Arena1 direct Boolean Array idempotence producers: 2026-12-16
 
 Twenty-four actual certified declines and twenty-four corresponding default
@@ -3517,6 +3542,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | sequence-numeric-primitive-acceptance | 254 | 0 | 0 | 5 | 955 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-direct-boolean-idempotence-producers | 254 | 0 | 0 | 5 | 955 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-replace-all-semantic-acceptance | 254 | 0 | 0 | 5 | 965 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-commuted-boolean-complement-producers | 254 | 0 | 0 | 5 | 965 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3750,8 +3776,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | sequence-numeric-primitive-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-direct-boolean-idempotence-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-replace-all-semantic-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-commuted-boolean-complement-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten actual native DAGs move independently compiled PARTIAL1 to ACCEPT0: nonoverlapping replacement-all empty-pattern, identity, self/empty-source, literal scanning, symbolic replacement and generic sequence expansions; regex membership preserves identity-normalized subjects. Primitive tag447 authenticates native family, zero parameters, ternary arity and sequence sorts. Recompile the unchanged checker on repaired exports: all ten remain PARTIAL1, so transport repair earns zero gains. Independent finite-list semantics, prefix matching, scanning, nullable-self and typed composition proofs assume only primitive meanings, never accepted rewrite equations. All386 compiled controls and ten explicit fixture roots pass, retaining315 old controls. Preserve all60 tagged artifacts,50 original raw/graph artifacts,142 producer identities,1135 unselected dictionaries,twenty receipts and225 exact frames. Only ten typed exports change from the original opaque baseline. No native rewrite-engine changes, producer regeneration or unrelated tests.
+**Latest round:** Twenty-four actual frozen-binary certified Array declines become PASS on report row569, and the same twenty-four default public-path MISMATCHes become PASS: map AND of NOT(map AND A B) with A reduces to map AND A (NOT B), including reversed nested operands, across all twelve one/two-index Bool/Int/opaque signatures. Rule27 authenticates canonical operators, arities, both Boolean mapped domains/ranges, array sorts and every source/nested/shared-operand link. Hydrate only unused unary-map child views; retain the node/header ABI. Separate model-free shape, primitive pointwise and fuel-zero wrapper proofs cost362ms/85ms/19ms at unchanged limits. No accepted rewrite equations enter the model. Fake named NOT/AND, nonshared operands and malformed functions/links/sorts refuse. Genuine complete three-source proof/regeneration passes. Both affected native suites pass with538 direct/public Array checks and328 refusals, both proof modes and rollback; all28 generator regressions pass. All144 legacy and36 retained OR raw artifacts remain exact. The public normal forms intentionally improve. The genuine142-identity receipt changes four Array identities while preserving its original parent. Authenticate all426 unchanged production source/checked/tool identities without replay or reverification. Preserve965/176/4, all1145 case dictionaries, twenty-one scoped receipts,226 exact prior frames and39 supplemental badges. No new matrix marks or ACCEPTs. Native SHA256 cb911ac4bd6d59b03150b6ef2506cee0caf820560ac720a02fbb3dfa9b5f6339.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 

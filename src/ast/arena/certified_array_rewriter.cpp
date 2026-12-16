@@ -112,6 +112,11 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     p.base = view(child(p.a, 0));
     p.si = view(child(p.a, 1));
     p.sv = view(child(p.a, p.a.arity ? p.a.arity - 1 : node_id::null_index));
+    if (p.source.op == 4 && p.source.arity == 2 &&
+        p.a.op == 4 && p.a.function_op == 1 && p.a.arity == 1) {
+        p.si = view(child(p.base, 0));
+        p.sv = view(child(p.base, 1));
+    }
     p.other0 = view(child(equality ? p.i : p.v, 0));
     p.other1 = view(child(p.v, 1));
     auto deep = p.source.op == 4 && p.source.arity == 2 ? p.other0 : p.base;
@@ -245,6 +250,12 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
         node_id other{p.a.id == p.deep0.id ? p.deep1.id : p.deep0.id};
         auto complement = boolean_map(OP_NOT, {other});
         result = boolean_map(OP_AND, {a, complement});
+        break;
+    }
+    case 27: {
+        node_id other{p.i.id == p.si.id ? p.sv.id : p.si.id};
+        auto complement = boolean_map(OP_NOT, {other});
+        result = boolean_map(OP_AND, {i, complement});
         break;
     }
     case 21: result = boolean_map(OP_OR, {a, i}); break;

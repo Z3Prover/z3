@@ -220,6 +220,12 @@ becomes PASS is an intentional public gain, not an unchanged-artifact control.
 Retain the failed expectation probe, original raw outputs and same-route AND
 calibration controls; do not relabel existing matrix marks or ACCEPT counts.
 
+For commuted nested Boolean complements (row 569, rule 27), retain the actual
+source operand order in exported metadata. Hydrate unused child views rather
+than swapping request/source links to reuse another rule: the primitive model
+must describe the real AST. Separate shape, pointwise composition and a
+fuel-zero wrapper; these obligations verify in 362ms/85ms/19ms at existing limits.
+
 Direct Boolean Array idempotence (row 567, rule 26) authenticates both mapped
 Boolean domains/range, canonical AND/OR, arity, array sorts and identical operand
 links. Keep it separate from nested-duplicate rules. Use concrete global fixture

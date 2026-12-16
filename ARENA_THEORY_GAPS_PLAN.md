@@ -15,6 +15,34 @@ Pages or live assets. Remote publication does not block the idle schedule or
 track advancement. The actual post-push `origin arena` pull remains required.
 This policy supersedes the older verification gates in historical entries below.
 
+### Commuted Boolean Array complement producers
+
+Baseline **fa64eb5ba**, evidence `build/arena-producer-array-commuted-complement`.
+Row **569** gains **24 actual certified decline-to-PASS / 24 default-public
+MISMATCH-to-PASS** cases across all twelve one/two-index Bool/Int/opaque
+signatures and both nested operand orders. Rule **27** simplifies
+`(map and (map not (map and A B)) A)` to `(map and A (map not B))`.
+Authenticate both Boolean mapped domains/ranges, canonical functions, arities,
+array sorts and every nested/shared-operand link. Hydrate unused unary-map child
+views without changing the node/header ABI or existing request paths.
+
+Separate shape, primitive pointwise and fuel-zero wrapper proofs take
+**362ms / 85ms / 19ms**, without raising limits or assuming rewrite equations.
+The complete three-source closure takes **62.590s**, inside **82.881s** genuine
+generation. Native build **33.285s**, four workers; both native suites
+**0.472s**, two workers, with **538 direct/public checks / 328 refusals**.
+All 28 generator regressions pass in **1.554s** including setup. Retain the
+pre-compilation launcher quoting failure separately.
+
+Freeze baseline extraction **23.849s**; final 78 extractions **25.999s**.
+All **144 legacy / 36 retained-control** raw artifacts stay byte-exact.
+Authenticate all **426 unchanged** acceptance source/checked/tool identities
+in **31.671s**, without replay or reverification. Preserve **965 / 176 / 4**,
+all 1,145 case dictionaries, twenty-one scoped receipts, 226 exact prior
+frames and 39 supplemental badges. Append producer-only frame **227**.
+No new matrix marks, ACCEPTs or excluded native-engine changes.
+The evidence-bound 227-frame GIF/SVG/HTML render takes **49.065s**.
+
 ### Replacement-all semantic acceptance
 
 Baseline **cf21663d5**, evidence `build/arena-accept-sequence-replace-all`.
@@ -49,10 +77,12 @@ fixture failures, and both actual old-checker baselines. No native engine change
 producer regeneration or unrelated tests.
 The evidence-bound 226-frame GIF/SVG/HTML render takes **49.859s**.
 
-Publish only `origin/arena1`, dispatch the Bench publisher asynchronously,
-then actually pull `origin arena`. No CoZ3/Pages verification gate. Advance the
-two-minute idle schedule to **rewrite** only after validation, push, dispatch
-and the required pull complete.
+Published **fa64eb5ba** to `origin/arena1`; immediately dispatched Bench
+**49702347195** asynchronously. The actual post-push `origin arena` pull
+succeeds, already up to date, in **0.570s**. No CoZ3/Pages verification gate.
+Strict source audit: **607 identities / 616 staged-worktree byte checks**.
+Advance the two-minute idle schedule **#5** to **rewrite**; keep this handoff
+local until the next genuine milestone push.
 
 ### Direct Boolean Array idempotence producers
 

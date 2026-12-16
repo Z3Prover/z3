@@ -214,6 +214,14 @@ void tst_arena_certified_array() {
                     expr_ref either(map_bool(OP_OR, {oa, ob}));
                     expr_ref reversed(map_bool(OP_OR, {ob, oa}));
                     expr_ref full(arrays.mk_const_array(signature, m.mk_true()), m);
+                    expr_ref conjunction(map_bool(OP_AND, {oa, ob}));
+                    expr_ref reverse_conjunction(map_bool(OP_AND, {ob, oa}));
+                    expr_ref not_conjunction(map_bool(OP_NOT, {conjunction}));
+                    expr_ref not_reverse_conjunction(map_bool(OP_NOT, {reverse_conjunction}));
+                    expr_ref remaining(map_bool(OP_AND, {oa, onot_b}));
+                    check(map_bool(OP_AND, {not_conjunction, oa}), remaining);
+                    check(map_bool(OP_AND, {not_reverse_conjunction, oa}), remaining);
+                    check(map_bool(OP_AND, {not_conjunction, onot_a}), nullptr);
                     check(map_bool(OP_OR, {oa, either}), either);
                     check(map_bool(OP_OR, {oa, reversed}), reversed);
                     check(map_bool(OP_OR, {oa, onot_a}), full);
@@ -223,6 +231,9 @@ void tst_arena_certified_array() {
                     expr* operands[] = {oa, ob};
                     expr_ref named_or(arrays.mk_map(fake_or, 2, operands), m);
                     check(map_bool(OP_OR, {oa, named_or}), nullptr);
+                    expr* conjunction_operand[] = {conjunction};
+                    expr_ref fake_negation(arrays.mk_map(fake_not, 1, conjunction_operand), m);
+                    check(map_bool(OP_AND, {fake_negation, oa}), nullptr);
                     for (auto op : {OP_AND, OP_OR}) {
                         check(map_bool(op, {oa, oa}), oa);
                         func_decl_ref named(m.mk_func_decl(symbol(op == OP_AND ? "and" : "or"),
@@ -230,6 +241,10 @@ void tst_arena_certified_array() {
                         expr* duplicates[] = {oa, oa};
                         expr_ref forged(arrays.mk_map(named, 2, duplicates), m);
                         check(forged, nullptr);
+                        if (op == OP_AND) {
+                            expr_ref negated_forged(map_bool(OP_NOT, {forged}));
+                            check(map_bool(OP_AND, {negated_forged, oa}), nullptr);
+                        }
                     }
                 };
                 for (sort* left : {m.mk_bool_sort(), arith.mk_int(), opaque.get()}) {
