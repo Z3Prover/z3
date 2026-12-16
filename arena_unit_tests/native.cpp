@@ -25,6 +25,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/arith_rewriter.h"
 #include "ast/rewriter/expr_safe_replace.h"
+#include "math/polynomial/algebraic_numbers.h"
 #include "parsers/smt2/smt2parser.h"
 #include "native_bv.h"
 #include "native_seq.h"
@@ -103,8 +104,9 @@ struct exporter {
     datatype_util datatypes;
     datalog::dl_decl_util domains;
     fpa_util floats;
+    expr_ref_vector expanded_literals;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m), domains(m), floats(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m), domains(m), floats(m), expanded_literals(m) {}
 
     bool datatype_shape(sort* s, unsigned& first, int& second) {
         if (!datatypes.is_datatype(s)) return false;
@@ -823,11 +825,37 @@ struct exporter {
         return 0;
     }
 
+    bool quadratic_literal(expr* e, expr_ref& normalized) {
+        if (!arith.is_real(e) || !arith.is_irrational_algebraic_numeral(e)) return false;
+        auto& am = arith.am();
+        auto const& number = arith.to_irrational_algebraic_numeral(e);
+        scoped_mpz_vector coefficients(am.qm());
+        am.get_polynomial(number, coefficients);
+        if (coefficients.size() != 3 || !am.qm().is_one(coefficients[2]) ||
+            !am.qm().is_zero(coefficients[1]) || !am.qm().is_neg(coefficients[0]))
+            return false;
+        rational radicand = -rational(coefficients[0]);
+        if (radicand > rational("18446744073709551616")) return false;
+        unsigned index = am.get_i(number);
+        if (index != 1 && index != 2) return false;
+        expr_ref base(arith.mk_numeral(radicand, false), m);
+        expr_ref exponent(arith.mk_numeral(rational(1, 2), false), m);
+        expr_ref root(arith.mk_power(base, exponent), m);
+        normalized = index == 1 ? arith.mk_uminus(root) : root.get();
+        return true;
+    }
+
     std::string expr_name(expr* e) {
         std::string name = "e" + std::to_string(e->get_id());
         if (!expressions.insert(e->get_id()).second) return name;
         std::ostringstream value;
-        if (is_var(e)) value << "Var " << to_var(e)->get_idx() << ' ' << sort_text(e->get_sort());
+        expr_ref normalized(m);
+        if (quadratic_literal(e, normalized)) {
+            // Keep synthetic AST IDs live for the exporter's expression-name cache.
+            expanded_literals.push_back(normalized);
+            value << expr_name(normalized);
+        }
+        else if (is_var(e)) value << "Var " << to_var(e)->get_idx() << ' ' << sort_text(e->get_sort());
         else if (is_quantifier(e)) {
             auto* q = to_quantifier(e);
             std::string body = expr_name(q->get_expr());
@@ -1443,6 +1471,55 @@ void test_regex_membership_transport() {
     }
 }
 
+void test_quadratic_algebraic_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    auto& am = arith.am();
+    expr_ref_vector literals(m);
+    auto check = [&](algebraic_numbers::anum const& value, bool supported, bool negative, int radicand = 0) {
+        expr_ref literal(arith.mk_numeral(am, value, false), m);
+        literals.push_back(literal);
+        std::ostringstream output;
+        exporter e(m, output);
+        e.expr_name(literal);
+        std::string text = output.str();
+        bool power = text.find("interp = Some 40") != std::string::npos;
+        if (power != supported)
+            throw std::runtime_error("quadratic algebraic literal lost its checked root representation");
+        if (supported && (text.find("RootObject") != std::string::npos ||
+                          (text.find("interp = Some 25") != std::string::npos) != negative ||
+                          text.find("int_params = [" + std::to_string(radicand) + "; 1]") == std::string::npos ||
+                          text.find("int_params = [1; 2]") == std::string::npos))
+            throw std::runtime_error("quadratic algebraic root selection was not preserved");
+    };
+    for (int n : {2, 3}) {
+        scoped_anum source(am), root(am);
+        am.set(source, n);
+        am.root(source, 2, root);
+        check(root, true, false, n);
+        am.neg(root);
+        check(root, true, true, n);
+    }
+    scoped_anum source(am), root(am), shifted(am), one(am);
+    am.set(source, 2);
+    am.root(source, 3, root);
+    check(root, false, false);
+    am.root(source, 2, root);
+    am.set(one, 1);
+    am.add(root, one, shifted);
+    check(shifted, false, false);
+    am.set(source, rational("36893488147419103232").to_mpq());
+    am.root(source, 2, root);
+    check(root, false, false);
+    expr_ref named(m.mk_const("RootObject", arith.mk_real()), m);
+    std::ostringstream output;
+    exporter e(m, output);
+    e.expr_name(named);
+    if (output.str().find("interp = Some 40") != std::string::npos)
+        throw std::runtime_error("an opaque algebraic namesake acquired root semantics");
+}
+
 void test_indexed_integer_transport() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -1511,6 +1588,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     if (i + 2 >= argc) throw std::runtime_error("arena_unit_tests needs cases.tsv and output-directory");
     test_rotation_parameters();
     try {
+        test_quadratic_algebraic_transport();
         test_indexed_integer_transport();
     }
     catch (std::exception const& ex) {

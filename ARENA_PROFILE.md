@@ -5,6 +5,66 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Exact quadratic algebraic transport and Real-power acceptance: 2026-12-16
+
+Source: `eb94542b02c18390d5c83b32f87503d2355dde2d` plus five owned
+exporter/checker/fixture/harness inputs, staged byte-exact before replay.
+Reused the native Linux F*2026.12.06/SMT5.5.0 toolchain
+(`0d8280a`/`5b7ff75a`), GCC15.2.0 and warm backend-specific caches.
+Native MSVC/Ninja compilation and the development proof closure used two
+workers each concurrently; production replay subsequently used four workers.
+No producer regeneration. The measured native binary is
+`build\arena_real_algebraic_transport_measured.exe`, SHA256
+`8f7aab97cc1b8dc68e205a9bdd7cf9393815c9cc2c10b5ea681c4364e318e9c2`.
+Full receipt: `build\arena_real_algebraic_v1\results.json`, completed
+`2026-12-16T01:11:34.774774+00:00`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Regression baseline native build | 42.187 | Warm build, including incoming native changes and CMake regeneration; `arena_quadratic_transport_baseline_build.log.timing.json` |
+| Baseline diagnostic rebuild | 16.336 | Captures the distinguishing pre-fix failure message; separate retry sidecar |
+| Fixed native transport build | 17.537 | Two workers; overlaps the snapshot/proof wrapper, not additive |
+| Complete80-source changed-root verification | 19.710 | Two workers; snapshot plus verification wrapper75.018s includes unseparated copy/startup overhead |
+| Sixteen actual native DAG exports | 1.634 | `arena_real_algebraic_extract_v1.log.timing.json` |
+| Complete424-source production preparation | 196.057 | Inclusive; subprocess193.666s, not an additional phase |
+| Four fixture roots | 28.197 | Fresh `verification_seconds`; individual worker sidecars overlap |
+| F* extraction / GCC15 compilation | 11.759 /38.663 | Full output's extraction/compile timing sidecars |
+| Genuine sixteen-row replay wrapper | 313.104 | `arena_real_algebraic_pulse_v1.log.timing.json` |
+| Independent sixteen-row/115-control subset recheck | 0.058 | Same attested library; no proof verification, extraction or compilation repeated |
+| Twenty-one arithmetic harness tests | 7.007 | Wrapper7.965s; overlaps publication/rendering |
+| One-gain publication and216-frame rendering | 35.634 | `arena_real_algebraic_update_v1.log.timing.json` |
+
+```mermaid
+flowchart LR
+    A["Native build17.537s overlaps snapshot/proof75.018s"] --> B["424-source preparation196.057s"]
+    B --> C["Four fixture roots28.197s"]
+    C --> D["Extraction11.759s;GCC38.663s"]
+    D --> E["16 ACCEPT0;115 controls;wrapper313.104s"]
+    E --> F["Same-library recheck0.058s;one gain;render35.634s"]
+```
+
+All work is incremental/warm-cache, not a cold full build. The initial native
+argument-taking invocation selected no tests under default parallel mode;
+the corrected`/seq` run records the exact pre-fix failure. The diagnostic
+rebuild is retained, not hidden in the successful build time. No continuous
+investigation-to-publication wall clock was recorded; overlapping and nested
+durations above must not be summed.
+
+Small independent negation-readback, negative-sign and even-root lemmas take
+272/97/122ms at resource limit10 without broader unfolding or higher limits.
+Exact polynomial coefficients and ordered root indices replace opaque
+algebraic literals only for the supported quadratic signature. Keeping
+synthetic ASTs alive avoids ID-cache reuse. Production preparation remains
+the dominant phase; its complete-closure/source-byte gate is unchanged.
+
+The original full receipt stays immutable. A linked one-row gain receipt
+rechecks all sixteen cases and115 controls with the same library and retains
+the fifteen prior ACCEPTs as preservation evidence, not conversions.
+All142 producer hashes,215 parent history dictionaries and unselected cases
+remain unchanged. The mixed snapshot is739 ACCEPT /176 arithmetic ACCEPT;
+this is not a fresh whole-arithmetic campaign. Continue with the requested
+complex theory, not unsupported claims of general algebraic-power coverage.
+
 ## Real-power composition and exact-root acceptance: 2026-12-16
 
 Source: local integration `eb3bc6111040b36bfcb5bec8f8704893f0d364e9`

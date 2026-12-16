@@ -70,11 +70,24 @@ let zero_base (x y b:expr) : bool =
      numeral 0 zero && numeral 1 yes && numeral 0 no
    | _ -> false)
 
+let negation_decl : func_decl = { RL.real_minus_decl with domain = [A.real_s] }
+
+let negative (e:expr) : bool =
+  match A.numeral e with
+  | Some (n, _) -> n < 0
+  | None ->
+    (match e with
+     | App f [p] ->
+       f = negation_decl &&
+       (match power p with
+        | Some (x, _) -> (match A.numeral x with Some (n, _) -> n > 0 | None -> false)
+        | None -> false)
+     | _ -> false)
+
 let even_root (x y b:expr) : bool =
   numeral 0 b &&
-  (match A.numeral x, A.numeral y with
-   | Some (n, _), Some (1, q) -> n < 0 && q % 2 = 0
-   | _, _ -> false)
+  negative x &&
+  (match A.numeral y with Some (1, q) -> q % 2 = 0 | _ -> false)
 
 let inverse_term (x b:expr) : bool =
   match b with

@@ -60,6 +60,48 @@ let lemma_power (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
     RL.lemma_real_power_at s bc model other reals [] (T.empty_environment (S.signature s)) f x y
   | _ -> ()
 
+let lemma_negation (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (reals:RL.carrier base) (p:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped [] (App negation_decl [p]))
+          (ensures D.scoped [] p /\ get_sort p == A.real_s /\
+                   (let v = RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) in
+                    v (App negation_decl [p]) == zero -. v p)) =
+  let e = App negation_decl [p] in
+  let rho = T.empty_environment (S.signature s) in
+  let v = RL.numeric_valuation s bc model other reals [] rho in
+  assert (D.scoped [] p /\ get_sort p == A.real_s);
+  assert (A.numeral e == None /\ A.operation_of negation_decl [p] == Some A.Sub);
+  LIN.lemma_polynomial_primitive s bc model other reals [] rho e;
+  assert (P.primitive e v);
+  assert (E.numeric_subtract [v p] == zero -. v p)
+
+#push-options "--fuel 0 --ifuel 0"
+let lemma_negative (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (reals:RL.carrier base) (e:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped [] e /\
+                    get_sort e == A.real_s /\ negative e)
+          (ensures RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) e <. zero) =
+  let v = RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) in
+  match A.numeral e with
+  | Some (n, d) -> lemma_numeral s bc model other reals e n d
+  | None ->
+    (match e with
+     | App _ [p] ->
+       lemma_negation s bc model other reals p;
+       (match power p with
+        | Some (x, y) ->
+          lemma_power s bc model other reals p x y;
+          (match A.numeral x with
+           | Some (n, d) ->
+             lemma_numeral s bc model other reals x n d;
+             RP.positive_base (v x) (v y)
+           | None -> ())
+        | None -> ())
+     | _ -> ())
+#pop-options
+
 let lemma_integral_value (x k:int)
   : Lemma (RP.value (of_int x) (of_int k) ==
       (let v = K.power x (if k < 0 then -k else k) in
@@ -143,13 +185,13 @@ let lemma_even_root (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_car
                     get_sort x == A.real_s /\ get_sort y == A.real_s /\ even_root x y b)
           (ensures (let v = RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) in
                     v b == RP.value (v x) (v y))) =
-  match A.numeral x, A.numeral y with
-  | Some (n, d), Some (1, q) ->
-    lemma_numeral s bc model other reals x n d;
+  lemma_negative s bc model other reals x;
+  match A.numeral y with
+  | Some (1, q) ->
     lemma_numeral s bc model other reals y 1 q;
     lemma_numeral s bc model other reals b 0 1;
-    lemma_even_root_value (of_int n /. of_int d) q
-  | _, _ -> ()
+    lemma_even_root_value (RL.real_at s bc model other reals [] (T.empty_environment (S.signature s)) x) q
+  | _ -> ()
 
 #pop-options
 

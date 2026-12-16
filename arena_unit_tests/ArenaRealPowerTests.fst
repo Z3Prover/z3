@@ -21,6 +21,7 @@ let num (n:int) = rat n 1
 let x = atom "real-power.x"
 let y = atom "real-power.y"
 let pow (a b:expr) = App P.declaration [a; b]
+let neg (a:expr) = App { RL.real_minus_decl with domain = [A.real_s] } [a]
 let mul (xs:list expr) = App { RL.real_times_decl with domain = L.map get_sort xs } xs
 let add (a b:expr) =
   App { decl_name = "+"; domain = [A.real_s; A.real_s]; range = A.real_s;
@@ -148,6 +149,25 @@ let composition_negative_cases : list (expr & expr) = [
   (pow x (num (-2)), conditional x (num 0)
     (pow (App { RL.real_divide_decl with int_params = [1] } [num 1; x]) (num 2)))
 ]
+let algebraic_cases : list (expr & expr) = [
+  (pow (neg (pow (num 2) (rat 1 2))) (rat 1 2), num 0);
+  (pow (neg (pow (num 3) (rat 1 2))) (rat 1 4), num 0);
+  (pow (neg (pow (num 2) x)) (rat 1 2), num 0);
+  (pow (neg (pow (rat 1 2) x)) (rat 1 2), num 0)
+]
+let algebraic_negative_cases : list (expr & expr) = [
+  (pow (pow (num 2) (rat 1 2)) (rat 1 2), num 0);
+  (pow (neg (pow (num (-2)) (rat 1 2))) (rat 1 2), num 0);
+  (pow (neg (pow (num 2) (rat 1 2))) (rat 1 3), num 0);
+  (pow (neg (pow (num 2) (rat 1 2))) (rat 1 2), num 1);
+  (pow (neg (pow (num 0) x)) (rat 1 2), num 0);
+  (pow (neg (App { P.declaration with interp = None } [num 2; rat 1 2])) (rat 1 2), num 0);
+  (pow (App { RL.real_minus_decl with domain = [A.real_s]; decl_name = "spoofed-minus" }
+    [pow (num 2) (rat 1 2)]) (rat 1 2), num 0);
+  (pow (App { RL.real_minus_decl with domain = [A.real_s]; int_params = [1] }
+    [pow (num 2) (rat 1 2)]) (rat 1 2), num 0);
+  (pow (atom "RootObject") (rat 1 2), num 0)
+]
 
 fn run (index:I.t)
   requires emp
@@ -171,6 +191,16 @@ fn run (index:I.t)
     }
   } else if (I.v index >= 43400 && I.v index < 43418) {
     match L.nth composition_negative_cases (I.v index - 43400) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 43500 && I.v index < 43504) {
+    match L.nth algebraic_cases (I.v index - 43500) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 43600 && I.v index < 43609) {
+    match L.nth algebraic_negative_cases (I.v index - 43600) {
       Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
       None -> { 4294967294ul }
     }

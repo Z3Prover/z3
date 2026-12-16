@@ -1,3 +1,44 @@
+## Exact quadratic algebraic transport and Real-power acceptance: 2026-12-16
+
+All **sixteen requested Real-power rows112-113,135 and225-237 now ACCEPT0**.
+Row230 is the sole new conversion in this milestone; the other fifteen
+ACCEPTs are independently replayed preservation cases, not new gains.
+
+The native exporter recognizes genuine arithmetic-plugin irrational literals
+only when their exact polynomial is the monic quadratic`X^2-n`, with
+`0<n<=2^64`, and their ordered real-root index is1 or2. It transports them as
+the negative or positive canonical unit square root. Both the coefficient
+vector and root index are checked; printed names, approximations and native
+evaluator answers are not certificates. Higher-degree, shifted and oversized
+algebraic values and opaque`RootObject` names retain fallback. Synthetic ASTs
+remain live for the exporter's ID cache.
+
+The Real-power checker separately proves unary negation readback, positivity
+of a power with a positive rational base, and the negative-base even-unit-root
+law. Existing Real-power meanings, standard-model contracts and integer-power
+behavior are unchanged. The new readback/sign/even-root lemmas take
+272/97/122ms at resource limit10; the latter two wrappers use zero fuel.
+
+The native regression fails before the transport fix and passes afterwards.
+The complete80-source changed-root closure and424-source production gate,
+four fixture roots, **all sixteen actual native DAGs and115 controls** pass.
+All102 earlier controls remain, with four positive and nine false/unsupported
+algebraic/sign/declaration controls. Twenty-one arithmetic harness tests pass.
+Full receipt: `build\arena_real_algebraic_v1\results.json`, completed
+`2026-12-16T01:11:34.774774+00:00`. The gain-only receipt at
+`build\arena_real_algebraic_gain_v1\results.json` links the unchanged full
+receipt, library/source hashes and fifteen preservation results. It
+independently rechecks all sixteen rows and115 controls without recompilation.
+
+Frame **216** retains all **215 prior history dictionaries**, every unselected
+case and all142 producer attestations. The one-row scoped gain records its
+explicit threshold1. Mixed results are
+**739 ACCEPT /402 PARTIAL /4 unavailable**, including
+**176 arithmetic ACCEPT /45 PARTIAL /1 unavailable**. Producer ticks are
+unchanged; no whole-arithmetic campaign or unrestricted algebraic/power
+coverage is claimed. Next, add the complex-number theory and replay/certified
+rewrites for rows280-285 under`fstar\theories\complex`.
+
 ## Real-power composition and exact-root acceptance: 2026-12-16
 
 The five remaining non-algebraic native Real-power rows **231-233 and236-237
@@ -363,10 +404,10 @@ and truncation-aware symbolic collection, not additional expansion work.
 
 ## Arithmetic proof-checking execution plan: 2026-12-16
 
-The mixed arithmetic snapshot has **175 ACCEPT, 46 PARTIAL and one
+The mixed arithmetic snapshot has **176 ACCEPT, 45 PARTIAL and one
 native-unavailable row**. Indexed integers are complete for their nine native
-fixtures; the other five disjoint cohorts below account for all
-**47 remaining rows**. Rows114-115 and146-148 have measured ACCEPTs above, not future
+fixtures; the four disjoint remaining cohorts below account for all
+**46 remaining rows**. Rows114-115 and146-148 have measured ACCEPTs above, not future
 row gains. Unsupported variants of accepted rows, including the even-power
 branch, remain separate coverage work rather than silently broadened claims.
 Reconcile incoming `arena` evidence before starting each subsequent cohort.
@@ -377,10 +418,10 @@ Reconcile incoming `arena` evidence before starting each subsequent cohort.
 | Native n-ary division transport | 196 | Integrate the incoming left-fold mathematical checker with a genuinely supported native/public transport. Preserve left association and zero-divisor semantics; keep unavailable status until a real fixture can be extracted and replayed. |
 | Real-power model and first bounded cohort: measured | 112-113, 135, 225-229, 234-235 | Ten ACCEPTs with faithful typed-root/Sorted Real meanings, a constructible logical classifier, 66 controls and the actual guarded reciprocal/cubic leaves. Preserve the partial signatures above. |
 | Real-power composition and roots: measured | 231-233, 236-237 | Five ACCEPTs using inverse-power/composition lemmas, the native3/2 split and unique exact-root graphs; 102 controls retain the prior66 cases. Preserve the explicit bounds above. |
-| Remaining requested algebraic Real power | 230 | Reflect genuine algebraic polynomial/root evidence rather than opaque RootObject names, connect it to faithful root/sign semantics, and replay every actual native leaf. Keep domain/zero guards and unsupported fallback. |
+| Requested algebraic Real power: measured | 230 | Exact bounded monic-quadratic/root-index transport, proved negative-power sign and even-root semantics. All sixteen requested native power rows and115 controls pass; one new gain and fifteen preservation cases. Other algebraic signatures retain fallback. |
 | Algebraic arithmetic | 118-119, 162, 197-199, 238-239 | Check exact algebraic representations and isolating/root evidence, then evaluator guards and degree bounds. Native evaluator output alone is not a certificate. |
 | Transcendental arithmetic | 240-270 | Establish primitive analytic meanings and faithful tags; prove zero/unit/parity cases, domain-guarded inverse laws, exact angles/periods, then hyperbolic/exp/log rules in small independent batches. |
-| Complex arithmetic | 280-285 | Interpret checked complex constructors/projections as Real pairs; prove componentwise arithmetic, equality and conjugate/norm division using the correct total-zero policy. |
+| Complex arithmetic: next requested milestone | 280-285 | Add the theory under`fstar\theories\complex`; interpret checked constructors/projections as Real pairs, prove componentwise arithmetic/equality and conjugate/norm division with faithful Real division-by-zero behavior. Use it for actual`arith_rewriter` DAG replay and generated certified rewrites, with independent producer/provenance and native gates. |
 
 For each milestone: inspect the remaining native leaves, add a distinguishing
 regression, prove small lemmas at resource limit 10, verify the complete
@@ -2624,6 +2665,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arithmetic-real-power-20261216-composition-exact-roots`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T00:52:23.247313+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arithmetic-real-power-20261216-algebraic-transport`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T01:11:34.774774+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3050,7 +3093,7 @@ Arena immediately declines numeral-zero divisors; legacy `elim_rem` can still lo
 | Rational Real-base evaluation for integral exponent with unsigned magnitude at most `max_degree`, nonzero base for reciprocal | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.072 | N/A | — | N/A | — | N/A | — |
 | Numeric reciprocal `c^(-1)=1/c`, nonzero rational `c`, beyond degree cap; arena may reach it through guarded reciprocal rewriting | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.256 | N/A | — | N/A | — | N/A | — |
 | Negative rational Real base with rational exponent of even denominator produces zero | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.110 | N/A | — | N/A | — | N/A | — |
-| Negative-base zero rule involving an algebraic base or algebraic exponent | ✓ | — | — | — | PARTIAL 3; 0.696 | N/A | — | N/A | — | N/A | — |
+| Negative-base zero rule involving an algebraic base or algebraic exponent | ✓ | — | — | ✓ | ACCEPT 0; 0.252 | N/A | — | N/A | — | N/A | — |
 | Symbolic Real base and negative numeral exponent become zero-guarded reciprocal/power | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.112 | N/A | — | N/A | — | N/A | — |
 | Direct nested Real-power flattening: positive integral inner exponent and positive integral outer exponent | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.091 | N/A | — | N/A | — | N/A | — |
 | Direct nested Real-power flattening: positive integral inner exponent and negative integral outer exponent | ✓ | — | — | ✓ | ACCEPT 0; 0.182 | N/A | — | N/A | — | N/A | — |
@@ -6132,10 +6175,10 @@ publish a measured coverage gain.
 | C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Euclidean modulo range, typed bounds, zero-product/sum-of-squares, factored zero/sign equations, consecutive-integer products and sequence-length inequalities are integrated and measured: rows 133/134/136-145/149-150 ACCEPT. Row 137 uses proved primitive list-length semantics, not an assumed rewrite law. Powers remain in C4. |
 | C4: Powers and roots | Rows112-115,135,146-148,216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Rows114-115,146-148 and216-224 ACCEPT: signed symbolic Int common-exponent/conditional common-base collection, zero equality, bounded direct/product odd signs, units/numerals, conditional choices and flat expansion. Row216 additionally has a generated Int-unit producer. Nested221 closes through conditional leaves, not a general nested shortcut. Even-power signatures147/148, bounds and Real powers/roots remain. Rows112/113/135 use Real operands, not the Int checker. |
 | C5: Advanced modular arithmetic and division | Modular coefficient inversion 159-161 is checked; remaining rows 196-199 need native construction and algebraic Real division. Retain zero-divisor underspecification. | Rows 159-161 now ACCEPT using independently checked inverse and polynomial-multiple identities, signed nonzero moduli and in-range targets. Signed-remainder lowering/coherence 190/192/193, indexed divisibility 194 and raw unary Int division 195 remain ACCEPT, alongside the preceding guarded, quotient and modular rows. Row 196 still needs an available native construction fixture; algebraic division 197-199 remains. |
-| C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
+| C6: Algebraic values | Remaining rows118-119,162,197-199,238-239 require checked algebraic representations and root/ordering evidence. | Row230 ACCEPT0 using exact bounded quadratic/root-index transport and proved sign/even-root laws; all sixteen requested Real-power DAGs and115 controls pass. General algebraic evaluation remains pending. |
 | C7: Transcendentals | Rows 240-270: typed trig/hyperbolic/exponential/logarithm meanings and proved domain-sensitive identities. | Pending. |
 | C8: Indexed integer operations | Rows 271-279: preserve width parameters and bridge Int/BV representations, including signed arithmetic shift. | Complete for all nine native fixtures: ACCEPT0, checked declarations, normalized primitive meanings, typed-root agreement and58 controls. Width0-64 and256-node endpoint guards remain; this is partial signature coverage, not arbitrary-width producer certification. |
-| C9: Complex arithmetic | Rows 280-285: establish constructor/projection semantics and prove componentwise rewrites. | Pending. |
+| C9: Complex arithmetic | Rows280-285: add`fstar\theories\complex`, constructor/projection semantics and small componentwise arithmetic/equality/division proofs, then replay and certified producers. | Next requested milestone after the completed sixteen-row Real-power cohort. Preserve Real division-by-zero underspecification, exact native declarations and unsupported fallback. |
 | C10: Complete replay | All 222 arithmetic schemas plus cross-theory controls: fresh native extraction, production proof closure, replay, history and visualization updates; no arithmetic PARTIAL/unavailable rows or regressions. | Pending; no closure claim yet. |
 
 The C1 checkpoint extends bounded polynomial normalization with canonical
