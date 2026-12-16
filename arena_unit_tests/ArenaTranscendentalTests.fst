@@ -92,6 +92,50 @@ let pi_negative_cases : list (expr & expr) = [
   (X.unary X.Sin free, X.unary X.Cos (X.binary X.Subtract free X.half_pi));
   (X.unary X.Sin large, X.unary X.Sin (X.binary X.Subtract large X.two_pi))
 ]
+let inverse_positive_cases : list (expr & expr) = [
+  (X.unary X.Asin zero, zero);
+  (X.unary X.Acos zero, X.half_pi);
+  (X.unary X.Acos one, zero);
+  (X.unary X.Atan zero, zero);
+  (X.unary X.Sin (X.unary X.Asin X.half), X.half);
+  (X.unary X.Cos (X.unary X.Acos X.half), X.half);
+  (X.unary X.Tan (X.unary X.Atan x), x);
+  (X.unary X.Sinh (X.unary X.Asinh x), x);
+  (X.unary X.Cosh (X.unary X.Acosh (X.number 2)), X.number 2);
+  (X.unary X.Tanh (X.unary X.Atanh X.half), X.half);
+  (X.unary X.Sinh zero, zero);
+  (X.unary X.Cosh zero, one);
+  (X.unary X.Tanh zero, zero);
+  (X.unary X.Asinh zero, zero);
+  (X.unary X.Acosh one, zero);
+  (X.unary X.Atanh zero, zero)
+]
+let inverse_negative_cases : list (expr & expr) = [
+  (X.unary X.Asin zero, one);
+  (X.unary X.Acos zero, zero);
+  (X.unary X.Sin (X.unary X.Asin (X.number 2)), X.number 2);
+  (X.unary X.Cos (X.unary X.Acos (X.number (-2))), X.number (-2));
+  (X.unary X.Cosh (X.unary X.Acosh zero), zero);
+  (X.unary X.Tanh (X.unary X.Atanh one), one);
+  (X.unary X.Tanh (X.unary X.Atanh (X.number (-1))), X.number (-1));
+  (X.unary X.Sin (X.unary X.Atan x), x);
+  (X.unary X.Tan (X.unary X.Asin x), x);
+  (X.unary X.Sinh (X.unary X.Acosh (X.number 2)), X.number 2);
+  (X.unary X.Cosh (X.unary X.Asinh x), x);
+  (X.unary X.Tanh (X.unary X.Atan x), x);
+  (App { (X.declaration X.Asin) with interp = None } [zero], zero);
+  (App { (X.declaration X.Asin) with interp = Some 1207 } [zero], zero);
+  (App { (X.declaration X.Asin) with int_params = [1] } [zero], zero);
+  (App { (X.declaration X.Asin) with domain = [A.int_s] } [zero], zero);
+  (App { (X.declaration X.Asin) with range = A.int_s } [zero], zero);
+  (App { (X.declaration X.Asin) with domain = [A.real_s; A.real_s] } [zero; zero], zero);
+  (X.unary X.Sin (X.unary X.Asin free), free);
+  (X.unary X.Sinh (X.unary X.Asinh large), large);
+  (X.unary X.Asin (X.number 2), zero);
+  (X.unary X.Acos (X.number (-2)), X.pi_term);
+  (X.unary X.Atanh one, zero);
+  (X.unary X.Sin (App { (X.declaration X.Asin) with decl_name = "fake-asin" } [X.half]), X.half)
+]
 
 fn run (index:I.t)
   requires emp
@@ -118,6 +162,25 @@ fn run (index:I.t)
       Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
       None -> { 4294967294ul }
     }
+  } else if (I.v index >= 45500 && I.v index < 45516) {
+    match L.nth inverse_positive_cases (I.v index - 45500) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 45600 && I.v index < 45624) {
+    match L.nth inverse_negative_cases (I.v index - 45600) {
+      Some pair -> { let a, b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index = 45700) {
+    ArenaReplay.check (Rewrite (X.unary X.Asin zero) zero) (X.unary X.Asin zero) one
+  } else if (I.v index = 45701) {
+    ArenaReplay.check (Trans (Rewrite (X.unary X.Asin zero) zero) (Refl one))
+      (X.unary X.Asin zero) one
+  } else if (I.v index = 45702) {
+    let bad = Rewrite (X.unary X.Asin (X.number 2)) (X.number 2);
+    ArenaReplay.check (Trans bad (Sym bad))
+      (X.unary X.Asin (X.number 2)) (X.unary X.Asin (X.number 2))
   } else if (I.v index = 45200) {
     ArenaReplay.check (Rewrite (X.unary X.Exp zero) one) (X.unary X.Exp zero) zero
   } else if (I.v index = 45201) {

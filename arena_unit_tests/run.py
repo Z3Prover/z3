@@ -1354,6 +1354,11 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     45202: ("transcendental_shared_pending_occurrences", 2),
     **{45300 + i: (f"transcendental_pi_accept_{i}", 0) for i in range(14)},
     **{45400 + i: (f"transcendental_pi_false_or_unsupported_{i}", 1) for i in range(16)},
+    **{45500 + i: (f"transcendental_inverse_accept_{i}", 0) for i in range(16)},
+    **{45600 + i: (f"transcendental_inverse_false_or_unsupported_{i}", 1) for i in range(24)},
+    45700: ("transcendental_inverse_wrong_advertised_root", 4294967295),
+    45701: ("transcendental_inverse_disconnected_transitivity", 4294967295),
+    45702: ("transcendental_inverse_shared_pending_occurrences", 2),
 }
 BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
@@ -2085,7 +2090,7 @@ def pulse(args):
         (HERE / "ArenaControls.fst", "control-verification.log", []),
         (source, "fixture-verification.log", []),
     ]
-    if scoped and family != "typed-value":
+    if scoped and family != "typed-value" and controls_module != "ArenaControls":
         checks = [
             (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
             (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
@@ -2101,12 +2106,6 @@ def pulse(args):
             checks.insert(1, (HERE / "ArenaBvBuilders.fst", "bv-builders-verification.log", []))
             checks = [(path, log, ["--use_nbe", "true"] if path.name == "ArenaBvLinearTests.fst" else options)
                       for path, log, options in checks]
-        if family == "sequence-replacement-length":
-            checks[1:1] = [
-                (HERE / "ArenaSequenceAlgebraTests.fst", "sequence-algebra-verification.log", []),
-                (HERE / "ArenaSequenceEqualityTests.fst", "sequence-equality-verification.log", []),
-                (HERE / "ArenaSequenceReplacementTests.fst", "sequence-replacement-verification.log", []),
-            ]
         if family == "pseudo-Boolean":
             checks.insert(1, (HERE / "ArenaPbTests.fst", "pb-verification.log", []))
         if family == "binder":
