@@ -1181,9 +1181,14 @@ REGEX_ALGEBRA_CONTROLS = {
     31210: ("regex_algebra_within_budget", 0),
     31211: ("regex_algebra_over_budget", 1),
     31212: ("regex_algebra_open_term", 1),
+    **{31300 + i: (f"regex_normalization_boundary_accept_{i}", 0) for i in range(8)},
+    **{31400 + i: (f"regex_normalization_boundary_refuse_{i}", 1) for i in range(12)},
+    31500: ("regex_normalization_boundary_wrong_root", 4294967295),
+    31501: ("regex_normalization_boundary_disconnected_transitivity", 4294967295),
+    31502: ("regex_normalization_boundary_shared_pending_occurrences", 2),
 }
 add_controls({index: control for index, control in REGEX_ALGEBRA_CONTROLS.items()
-              if 31000 <= index < 32000})
+              if 31000 <= index < 31300})
 REGEX_STRUCTURAL_CONTROLS = {
     **REGEX_ALGEBRA_CONTROLS,
     **{33000 + i: (f"regex_structural_accept_{i}", 0) for i in range(20)},
@@ -1369,6 +1374,11 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     45700: ("transcendental_inverse_wrong_advertised_root", 4294967295),
     45701: ("transcendental_inverse_disconnected_transitivity", 4294967295),
     45702: ("transcendental_inverse_shared_pending_occurrences", 2),
+    **{45800 + i: (f"transcendental_special_parity_accept_{i}", 0) for i in range(28)},
+    **{45900 + i: (f"transcendental_special_parity_refuse_{i}", 1) for i in range(20)},
+    45920: ("transcendental_special_parity_wrong_root", 4294967295),
+    45921: ("transcendental_special_parity_disconnected_transitivity", 4294967295),
+    45922: ("transcendental_special_parity_shared_pending_occurrences", 2),
 }
 BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
@@ -1400,7 +1410,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "binder": {1133, 1134, *range(1137, 1146)},
                    "floating-point": range(1000, 1044),
                    "character": range(986, 1000),
-                   "regex-algebra": {832, 834, 835, 838, 839, 840, 841, 849, 888, 900},
+                   "regex-algebra": {832, 834, 835, 838, 839, 840, 841, 849, 857, 888, 900, 915},
                    "regex-structural": {829, 833, 848, 850, 865, 866, 867, 872, 873, 878},
                    "regex-ground": {917, 918, 939, 940, 941, 954, 955, 956, 958, 959},
                    "regex-language": {931, 932, 933, 976, 977, 978, 980, 982, 983, 984},

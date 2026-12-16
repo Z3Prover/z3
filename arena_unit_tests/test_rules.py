@@ -576,7 +576,7 @@ class CharacterScopedAcceptance(ScopedAcceptance):
 
 class RegexAlgebraScopedAcceptance(ScopedAcceptance):
     family = "regex-algebra"
-    row_numbers = {832, 834, 835, 838, 839, 840, 841, 849, 888, 900}
+    row_numbers = {832, 834, 835, 838, 839, 840, 841, 849, 857, 888, 900, 915}
 
 class RegexStructuralScopedAcceptance(ScopedAcceptance):
     family = "regex-structural"

@@ -1,6 +1,45 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: retained R33 and indexed-map union
+## Current arena3 continuation: retained R34 and indexed-map union
+
+This checkout stays `C:\z3arenea` on `arena3`, with the five-minute monitor,
+one production-cache writer and32-worker aggregate ceiling. Push verified
+milestones only to `arena3`, immediately pull `arena` and continue without a
+gain threshold. Other branch/cadence policies in retained streams are historical.
+
+The required post-push pull of `c3ac94c6f` into `b14e2291e` contributes eight
+analytic and two regex gains while retaining exact local605:
+**1082 ACCEPT / 62 PARTIAL / 1 unsupported**, **283frames**. Preserve all282
+distinct parent frames, all1,145 selected parent dictionaries, every published
+scoped/integration receipt and both complete report streams. This integration
+adds no local proof gain, full-matrix campaign or producer regeneration.
+Both Protocol receipts and all169 producer inputs remain byte-identical.
+
+The validation cone selects31transcendental DAGs/157controls,
+12regex-algebra DAGs/315controls, ten downstream regex-loop-algebra DAGs/
+550inherited controls, and605/547controls. Include complete proof/client
+dependencies, all86clients and forced fresh interface/body checks for the three
+changed dispatchers. Native sources and the R33 binary are unchanged; audit their
+exact identities rather than rebuilding unrelated targets.
+All selected runtime gates,426forced fresh queries,86clients,327harness tests,
+deterministic assets and706exact staged/raw source identities pass. Publish this
+verified integration before starting the next actual sequence/regex proof.
+
+| Remaining area | Count | Next work / boundary |
+|---|---:|---|
+| Sequence/regex/character |34 PARTIAL| Inspect actual652 guarded access and remaining regex leaves. Keep655/656 at their defined-accessor boundary; do not introduce unconditional map/nth equations or change out-of-range meanings. |
+| Arithmetic |9 PARTIAL| Algebraic evaluator118/119/162/197/198/199/239 must preserve option/degree/exponent and divisor guards. Tangent250needs its actual root/power leaves;253needs the nonzero-cosine premise. A top-level identity or lower pending count does not close either DAG. |
+| Array |1 PARTIAL|580: do not assume infinite carriers or distinct inhabitants without an explicit decision. |
+| Floating point |12 PARTIAL| Inspect1018/1023/1024; preserve rounding mode, NaN and signed-zero distinctions. |
+| Recursive definitions |6 PARTIAL|1127-1132 require definition/interpretation correspondence, not unconstrained unfolding axioms. |
+| Raw n-ary division |1 unsupported|196: preserve raw arity and div0 boundaries. |
+
+Bit-vectors remain **262 ACCEPT / 0 PARTIAL / 0 unsupported**. Preserve legacy
+div0 and conflicting odd-arity XNOR. Negative expression-form regex loop bounds
+and negative declaration parameters are distinct shapes; only the former gets
+the checked empty-language case. Ask before a significant semantic/profile choice.
+
+## Historical arena3 continuation: retained R33 and indexed-map union
 
 This checkout remains `C:\z3arenea` on `arena3`. Retain the five-minute monitor,
 one cache writer and32-worker aggregate ceiling. Push verified milestones only
@@ -106,7 +145,50 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
-### Current opaque-equality rewrite milestone
+### Validated analytic/regex acceptance milestone
+
+Ten genuine frozen native-DAG PARTIAL rows now replay ACCEPT0:249,256,257,258,
+259,260,264,265,857,915. The eight-row transcendental scope executes157 compiled
+controls; the two-row regex algebra scope executes315. Both scopes pass before
+recording either component; publish them as one ten-gain milestone, not two
+sub-threshold milestones. Preserve268 previous frames,24 old scoped receipts,
+all163 producer identities and every non-gain row dictionary. Append two actual
+component frames/receipts:270 frames,26 receipts,mixed1075/69/1.
+
+Evidence: `build/arena-accept-analytic-boundary`. Keep the first63.587s failed
+generic fraction proof, the162.204s initial passing494-source gate and118.201s
+first scoped replay with5 ACCEPT/3 PARTIAL. The native DAGs exposed unary-minus
+intermediates; add exact primitive unary-minus interpretation and a small parity
+composition lemma, not an assumed rewrite equation. Final analytic replay
+passes in179.946s including a fresh54.819s production verification command;
+the regex replay passes in109.988s using the authenticated warm cache.
+Six final harness regressions pass in2.104s. Do not rebuild native code or run
+unrelated/full-matrix suites. All40 original proof/SMT artifacts match real
+compiled PARTIAL baselines; original source, transport and binary hashes remain
+separate. Refresh visuals once from real receipts and retain failed timings.
+
+No mathematical axiom, rewrite engine, producer metadata, resource limit,
+root/refusal guard or caller-selected outside function is changed. Row253
+still lacks the nonzero-cosine premise for tangent pi-shift; row250 still has
+unproved algebraic power/root leaves. Preserve both concrete blockers.
+Commit/push onlyarena1, immediately dispatch Bench without any publisher/Pages
+verification, then actually pull arena. Advance to the rewrite track only after
+that sequence succeeds; preserve an incoming merge locally until the next real
+milestone and never publish a handoff alone.
+
+### Previous published handoff after 23b7e9c42
+
+The eleven-signature opaque-equality milestone is pushed toorigin/arena1 as
+`23b7e9c42`. Bench dispatch49749624477 was accepted immediately after the push;
+no publisher, CoZ3 commit, Pages or live-asset verification was performed.
+The required actual `git pull --no-commit --no-ff origin arena` then reported
+already up to date. No merge remains in progress.
+The next track is at least ten actual valid native-DAG PARTIAL-to-ACCEPT0
+conversions. Preserve268 historical frames,24 scoped receipts,all163 producer
+identities and mixed1065/79/1. This handoff remains local until the next real
+milestone; do not make a handoff-only publication.
+
+### Published opaque-equality rewrite milestone 23b7e9c42
 
 Eleven frozen certified declines now pass across rows47,52,55,56,58,59,61,64:
 opaque equality reflexivity/orientation, duplicate and pairwise distinctness,
