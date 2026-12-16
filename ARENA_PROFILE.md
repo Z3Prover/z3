@@ -11586,3 +11586,52 @@ replay library:
 History217 records745 mixed/182 arithmetic ACCEPTs; producer coverage is
 unchanged. The next requested milestone is the sourced transcendental theory;
 certified native complex producers and equality isolation remain queued.
+
+## arena3 nonempty n-ary NAND/NOR acceptance: 2026-12-15
+
+Source baseline `20a9b7765` plus the exact attested sources in
+`build\arena_nand_nor_final\results.json`. Row 340 changes from UNSUPPORTED
+to ACCEPT 0. Totals are **887/257/1**, BV **262/0/0**, with 213 frames.
+All 1,144 other dictionaries, 212 previous frames and prior scoped receipts
+remain exact. The previous unsupported dictionary is retained, not rewritten.
+Six neighboring native fixtures pass, including XNOR. The five prior artifact
+sets match after LF normalization, with their original raw hashes retained.
+
+The approved meanings are NOT of nonempty AND/OR. Both genuine declaration
+overloads preserve actual arity and nonassociativity; nullary inputs remain
+invalid. Both SMT internalizers and both SLS evaluators complement only after
+the underlying fold. Raw, unreduced SMT/SAT regressions and both SLS evaluators
+check unary through four arguments at widths 1/8/65. The public pointwise
+model/checker accepts the combined actual ternary NAND/NOR DAG with eight
+positive and twelve refusal controls, including incorrect left/right folds.
+Current unary controls accept complement semantics, and tail-refusal controls
+use an independent third operand. Historical controls/receipts are unchanged.
+XNOR, standard division, legacy div0 and private binary producer certificates
+are unchanged; no admissions or resource-limit increases are used.
+
+| Measured phase | Seconds | Evidence |
+|---|---:|---|
+| Bitwise interface/body feature proof | 6.477 | Factor one and fresh solvers; unchanged dependencies retain their verified profile |
+| Complete 414-source production gate | 33.057 | Exact source/checked stamp, retained for the final warm replay |
+| Final fixture/adapter verification | 46.456 | Four explicit roots, including global control dispatch |
+| Cherry extraction | 15.436 | Actual native DAG and 20 controls through the global runner |
+| GCC 15.2 replay compilation | 59.653 | Final shared library |
+| All 64 replay clients | 24.338 | Complete client-root revalidation with valid warm dependencies |
+| Six native suites | 18.3 | Runner wall time; includes direct internalizer and both SLS tests |
+| Focused harness/history tests | 57.105 | All 191 pass; no default full-matrix replay |
+| Renderer tests | 0.411 | 18 tests, one optional skip |
+| Row 340 warmed replay | 0.000123401 | Median call including fixture construction; not campaign elapsed |
+
+Authoring retries corrected test API calls and the expected canonical NAND
+shape. A final whitespace cleanup invalidated the first replay's source
+fingerprint; its intact artifacts are archived under
+`build\arena_nand_nor_provisional_whitespace`, and exact-source extraction,
+verification and replay were repeated. No provisional gain is counted.
+The subsequent full-replay dispatch audit found the new control IDs lacked
+their global route. That route is now explicit, and the final scoped runtime
+uses `ArenaControls` itself, not only the feature-local runner. The earlier
+receipt and retained snapshot remain intact under
+`build\arena_nand_nor_provisional_global_controls`; final replay/client receipts
+are regenerated against the corrected source.
+CLI/Python/help smokes and deterministic committed/live visuals are checked
+separately. There is no new full-matrix or corpus-speedup claim.

@@ -130,8 +130,8 @@ unchanged; validate successful cache identities rather than recompiling proofs.
 Keep the validated integration local until the next producer milestone.
 ## Current arena3 retained union
 
-The active retained snapshot is **886 ACCEPT / 257 PARTIAL / 2 unsupported**,
-with 212 historical frames. The ten-gain milestone is `a93b744af`, followed
+The active retained snapshot is **887 ACCEPT / 257 PARTIAL / 1 unsupported**,
+with 213 historical frames. The ten-gain milestone is `a93b744af`, followed
 by integration of `6d4133b29`. Ten merged native DAGs, all 35 controls,
 412 production proof inputs and 64 replay clients pass. All parent case
 dictionaries and history records are retained; this is not a new full-matrix run.
@@ -161,14 +161,31 @@ value-indexed zero-functions; a proved nonvacuous model distinguishes SMOD0(0)
 from UREM0(0). All 414 production dependencies and 64 replay clients pass.
 All 1,144 other dictionaries, previous scoped receipts and 211 old frames remain
 exact, as do the six prior BV native artifact sets re-extracted after the merge.
-Current BV coverage is **261 ACCEPT / 0 PARTIAL / 1 unsupported**; row 340's
-n-ary NAND/NOR remains an explicit native arity boundary.
+At that milestone BV coverage was **261 ACCEPT / 0 PARTIAL / 1 unsupported**.
+
+The scoped `arena3-nary-nand-nor-1` milestone closes row **340** from
+UNSUPPORTED to **ACCEPT 0**. Genuine nonempty NAND/NOR applications mean
+`bvnot(bvand(args))` / `bvnot(bvor(args))`, never binary NAND/NOR folds.
+Both declaration paths, both SMT internalizers and both SLS evaluators now
+implement that meaning. Direct raw SMT/SAT internalization regressions and
+old/current SLS tests cover unary through four-argument applications at widths
+1, 8 and 65. The generalized pointwise model/soundness verifies with fresh
+factor-one solvers. The actual row-340 DAG contains both ternary operations;
+eight positive and twelve refusal controls pass, including both incorrect fold
+directions. All 414 production dependencies and all 64 replay clients pass.
+All 1,144 other case dictionaries, 212 previous frames and previous receipts
+remain exact; the old unsupported dictionary remains in `previous_cases`.
+Current BV coverage is **262 ACCEPT / 0 PARTIAL / 0 unsupported**.
+Nullary NAND/NOR remains invalid; XNOR and both division profiles are unchanged.
+This closes public proof replay, not an extension of the binary private
+producer certificate. The sole remaining unsupported matrix row is 196.
 
 Rows 517/520/524/526 use the explicitly separate eight-bit
 `Z3.Bv.LegacyDiv0.model` profile, with arbitrary value-indexed zero-functions.
 Standard SMT-LIB division semantics are unchanged. Row 527 now uses that
 separate profile too; SMOD0/UREM0 coherence is not assumed.
-Indexed/legacy controls use 40000/40100 and guarded-SMOD controls use 40300,
+Indexed/legacy controls use 40000/40100, guarded-SMOD controls use 40300,
+and n-ary NAND/NOR controls use 40400,
 without changing historical receipt IDs. The dated full-campaign measurements
 below remain evidence only for their named sources.
 
@@ -4839,6 +4856,7 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 **`arithmetic-transcendental-core-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T02:47:19.105850+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`arithmetic-transcendental-pi-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T03:00:17.029327+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3-nary-nand-nor-1`**: 1 native proof checks changed to ACCEPT 0 (bv-nand-nor); replayed 2026-12-16T02:24:58.245224+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 

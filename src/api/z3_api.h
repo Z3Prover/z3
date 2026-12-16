@@ -330,9 +330,9 @@ typedef enum
 
    - Z3_OP_BXOR Bit-wise xor - Binary.
 
-   - Z3_OP_BNAND Bit-wise nand - Binary.
+   - Z3_OP_BNAND Complement of nonempty bit-wise and; not a fold of binary nand.
 
-   - Z3_OP_BNOR Bit-wise nor - Binary.
+   - Z3_OP_BNOR Complement of nonempty bit-wise or; not a fold of binary nor.
 
    - Z3_OP_BXNOR Bit-wise xnor - Binary.
 

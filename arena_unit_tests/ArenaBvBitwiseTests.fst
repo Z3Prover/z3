@@ -123,7 +123,7 @@ let negated_mutations (op base:decl_kind) : bool =
   not (K.check (negated_domain op) target) &&
   not (K.check (negated_range op) target) &&
   not (K.check (nary 8 op []) target) &&
-  not (K.check (nary 8 op [x; y; x]) target) &&
+  not (K.check (nary 8 op [x; y; T.variable 8 "z"]) target) &&
   not (K.check (nary 65 op [T.variable 65 "a"; T.variable 65 "b"]) (negated_high_bit_wrong base))
 
 let negated_budget_atom (op:decl_kind) : expr = nary 8 op [nary 8 B.op_or many; x]
@@ -154,8 +154,8 @@ let lemma_negated_cases () : Lemma True =
   assert_norm (not (K.check nand_source nor_target));
   assert_norm (not (K.check nor_source xnor_binary_target));
   assert_norm (not (K.check xnor_binary nand_target));
-  assert_norm (not (K.check (nary 8 B.op_nand [x]) (T.unary 8 B.op_not x)));
-  assert_norm (not (K.check (nary 8 B.op_nor [x]) (T.unary 8 B.op_not x)));
+  assert_norm (K.check (nary 8 B.op_nand [x]) (T.unary 8 B.op_not x));
+  assert_norm (K.check (nary 8 B.op_nor [x]) (T.unary 8 B.op_not x));
   assert_norm (K.cut 64 8 0 nand_source == Some (Z3.Bool.TruthTable.Atom nand_source));
   assert_norm (negated_budget_cases B.op_nand);
   assert_norm (negated_budget_cases B.op_nor);
@@ -163,6 +163,54 @@ let lemma_negated_cases () : Lemma True =
   assert_norm (unary_budget_cases B.op_nand);
   assert_norm (unary_budget_cases B.op_nor);
   assert_norm (unary_budget_cases B.op_xnor)
+
+let negated_nary (w:pos) (op:decl_kind) (args:list expr) : expr =
+  T.unary w B.op_not (nary w op args)
+
+let z = T.variable 8 "z"
+let nand_three = nary 8 B.op_nand [x; y; z]
+let nor_three = nary 8 B.op_nor [x; y; z]
+let wide_args (w:pos) : list expr =
+  [T.variable w "a"; T.variable w "b"; T.variable w "c"; T.variable w "d"]
+
+let nand_nor_cases : list (expr & expr) = [
+  (nary 8 B.op_nand [x], T.unary 8 B.op_not x);
+  (nary 8 B.op_nor [x], T.unary 8 B.op_not x);
+  (nary 1 B.op_nand (wide_args 1), negated_nary 1 B.op_and (wide_args 1));
+  (nary 1 B.op_nor (wide_args 1), negated_nary 1 B.op_or (wide_args 1));
+  (nand_three, negated_nary 8 B.op_and [x; y; z]);
+  (nor_three, negated_nary 8 B.op_or [x; y; z]);
+  (nary 65 B.op_nand (wide_args 65), negated_nary 65 B.op_and (wide_args 65));
+  (nary 256 B.op_nor (wide_args 256), negated_nary 256 B.op_or (wide_args 256));
+  (nand_three, T.binary 8 B.op_nand nand_source z);
+  (nand_three, T.binary 8 B.op_nand x (T.binary 8 B.op_nand y z));
+  (nor_three, T.binary 8 B.op_nor nor_source z);
+  (nor_three, T.binary 8 B.op_nor x (T.binary 8 B.op_nor y z));
+  (nand_three, nand_target);
+  (nor_three, nary 8 B.op_or [x; y; z]);
+  (nary 8 B.op_nand [], T.num 8 255);
+  (negated_parameters B.op_nand, nand_target);
+  (negated_domain B.op_nor, nor_target);
+  (negated_range B.op_nor, nor_target);
+  (nary 8 B.op_nand [Var 0 (B.bv_sort 8)], T.unary 8 B.op_not (Var 0 (B.bv_sort 8)));
+  (nary 65 B.op_nand (wide_args 65),
+   T.binary 65 B.op_xor (negated_nary 65 B.op_and (wide_args 65)) (T.num 65 (pow2 64)))]
+
+let nand_nor_cases_length () : Lemma (L.length nand_nor_cases == 20) = assert_norm (L.length nand_nor_cases == 20)
+
+fn run (index:FStar.UInt32.t)
+  requires emp
+  returns result:FStar.UInt32.t
+  ensures emp
+{
+  if (FStar.UInt32.v index >= 40400 && FStar.UInt32.v index < 40420) {
+    nand_nor_cases_length ();
+    let a, b = L.index nand_nor_cases (FStar.UInt32.v index - 40400);
+    ArenaReplay.check (Z3.Proof.Semantics.Rewrite a b) a b
+  } else {
+    FStar.UInt32.uint_to_t 4294967295
+  }
+}
 
 let high_bit_wrong (w:pos) : bool =
   let a = T.variable w "a" in

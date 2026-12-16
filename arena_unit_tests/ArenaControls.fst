@@ -72,7 +72,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 40200 && I.v index < 40218) {
+  if (I.v index >= 40400 && I.v index < 40420) {
+    W.run index
+  } else if (I.v index >= 40200 && I.v index < 40218) {
     T.run index
   } else if (ArenaIndexedLegacyTests.selected (I.v index)) {
     ArenaIndexedLegacyTests.run index
@@ -622,11 +624,11 @@ fn run (index:I.t)
       ArenaReplay.check (Rewrite s W.xnor_binary_target) s W.xnor_binary_target
     }
     2107 -> {
-      let s = W.nary 8 B.op_nand [W.x; W.y; W.x];
+      let s = W.nary 8 B.op_nand [W.x; W.y; T.variable 8 "z"];
       ArenaReplay.check (Rewrite s W.nand_target) s W.nand_target
     }
     2108 -> {
-      let s = W.nary 8 B.op_nor [W.x; W.y; W.x];
+      let s = W.nary 8 B.op_nor [W.x; W.y; T.variable 8 "z"];
       ArenaReplay.check (Rewrite s W.nor_target) s W.nor_target
     }
     2109 -> {
