@@ -4,15 +4,15 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">Arithmetic indexed integer normalized rules: 723 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped arithmetic-indexed replay 2026-12-15T22:47:48.289481+00:00; other rows retained from 2026-12-15T05:55:09.645771+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arithmetic-real-power-20261216-units-products-reciprocals: 733 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped arithmetic-real-power replay 2026-12-16T00:28:55.138900+00:00; other rows retained from 2026-12-15T05:55:09.645771+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 159 (+0/-0) partial | Checker ACCEPT: 723 (+9/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 159 (+0/-0) partial | Checker ACCEPT: 733 (+10/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
-<text x="387" y="206" font-size="12" fill="#94a3b8">F* 160/222 matching rules checked</text>
+<text x="387" y="206" font-size="12" fill="#94a3b8">F* 170/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
 <text x="752" y="206" font-size="12" fill="#94a3b8">F* 254/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
@@ -823,22 +823,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="511.78" cy="290.14" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="112"><title>Row 112: Compress repeated factors into powers under `mul_to_power`, not `expand_power`; arena additionally excludes `som`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M611.54 293.76l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="616.54" cy="298.76" r="1" fill="#fb923c"/>
 <path d="M611.54 289.26a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M611.54 289.26a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="611.54" cy="293.76" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="611.54" cy="293.76" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="113"><title>Row 113: Combine existing positive integral powers with matching bases during power-product compression
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M532.44 326.39l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="537.44" cy="331.39" r="1" fill="#fb923c"/>
 <path d="M532.44 321.89a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M532.44 321.89a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="532.44" cy="326.39" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="532.44" cy="326.39" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="114"><title>Row 114: Int symbolic common-exponent products: `x**e*y**e=(x*y)**e`
 F*: ACCEPT; producer: none; pending: 0
@@ -992,13 +988,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="519.8" cy="328.66" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="135"><title>Row 135: Use powers with a positive numeral base as nonnegativity facts
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M554.89 268.02l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="559.89" cy="273.02" r="1" fill="#fb923c"/>
 <path d="M554.89 263.52a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M554.89 263.52a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="554.89" cy="268.02" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="554.89" cy="268.02" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="136"><title>Row 136: Int consecutive-factor nonnegativity: `x*(x±1)&gt;=0`
 F*: ACCEPT; producer: none; pending: 0
@@ -1632,49 +1626,39 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="549.21" cy="251.04" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="225"><title>Row 225: Real `1^e=1`, `x^0=1`, `x^1=x`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M634.55 335.91l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="639.55" cy="340.91" r="1" fill="#fb923c"/>
 <path d="M634.55 331.41a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M634.55 331.41a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="634.55" cy="335.91" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="634.55" cy="335.91" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="226"><title>Row 226: Real `0^e` becomes `ite(e=0,1,0)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M460.57 303.13l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="465.57" cy="308.13" r="1" fill="#fb923c"/>
 <path d="M460.57 298.63a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M460.57 298.63a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="460.57" cy="303.13" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="460.57" cy="303.13" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="227"><title>Row 227: Rational Real-base evaluation for integral exponent with unsigned magnitude at most `max_degree`, nonzero base for reciprocal
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M632.07 266.22l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="637.07" cy="271.22" r="1" fill="#fb923c"/>
 <path d="M632.07 261.72a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M632.07 261.72a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="632.07" cy="266.22" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="632.07" cy="266.22" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="228"><title>Row 228: Numeric reciprocal `c^(-1)=1/c`, nonzero rational `c`, beyond degree cap; arena may reach it through guarded reciprocal rewriting
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M553.43 353.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="558.43" cy="358.8" r="1" fill="#fb923c"/>
 <path d="M553.43 349.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M553.43 349.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="553.43" cy="353.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="553.43" cy="353.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="229"><title>Row 229: Negative rational Real base with rational exponent of even denominator produces zero
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M497.21 261.38l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="502.21" cy="266.38" r="1" fill="#fb923c"/>
 <path d="M497.21 256.88a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M497.21 256.88a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="497.21" cy="261.38" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="497.21" cy="261.38" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="230"><title>Row 230: Negative-base zero rule involving an algebraic base or algebraic exponent
 F*: PARTIAL; producer: none; pending: 3
@@ -1713,22 +1697,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="608.78" cy="348.23" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="234"><title>Row 234: Expand Real power under `expand_power`, unsigned exponent greater than one and at most `max_degree`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M463.56 284.96l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="468.56" cy="289.96" r="1" fill="#fb923c"/>
 <path d="M463.56 280.46a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M463.56 280.46a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="463.56" cy="284.96" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="463.56" cy="284.96" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="235"><title>Row 235: Expand eligible arithmetic-family-base Real powers under `som`, same exponent bound
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M653.58 280.71l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="658.58" cy="285.71" r="1" fill="#fb923c"/>
 <path d="M653.58 276.21a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M653.58 276.21a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="653.58" cy="280.71" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="653.58" cy="280.71" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="236"><title>Row 236: Split nonintegral numeral exponent `p/q` when numerator is not one, after earlier cases
 F*: PARTIAL; producer: none; pending: 1

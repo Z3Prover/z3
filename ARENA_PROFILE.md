@@ -5,6 +5,76 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Real-power model and bounded rewrite acceptance: 2026-12-16
+
+Source: `ee7f467608c78fada56683b59ef7ec3dda5894d6` plus sixteen owned
+model/proof/manifest/fixture/harness inputs, staged byte-exact before replay.
+Six owned CRLF proof files were formatted to their staged LF bytes before the
+final agreement and native replay gates. Reused native Linux F*2026.12.06
+(`0d8280a`), checkout SMT5.5.0 (`5b7ff75a`), GCC15.2.0 and four bounded
+workers. No native build or producer regeneration was needed. Final receipt:
+`build\arena_real_power_checker_v2\results.json`, completed
+`2026-12-16T00:28:55.138900+00:00`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Initial six-source logical-model closure | 1.410 | Wrapper3.011s; `arena_real_power_model_v1.log.timing.json` |
+| Initial successful92-source model/agreement closure | 135.260 | Wrapper137.715s; `arena_real_power_agreement_v2.log.timing.json`; before LF formatting |
+| Initial76-source bounded checker | 19.060 | Wrapper21.066s; `arena_real_power_rewrite_v9.log.timing.json` |
+| Hardened76-source checker | 11.390 | Wrapper13.740s; `arena_real_power_rewrite_v10.log.timing.json` |
+| Guarded reciprocal76-source closure | 34.890 | Wrapper37.235s; `arena_real_power_reciprocal_v1.log.timing.json`; includes LF-invalidated Real dependencies |
+| Final staged-byte92-source model/agreement closure | 151.990 | Wrapper154.410s; `arena_real_power_agreement_final.log.timing.json` |
+| Twenty-one arithmetic harness tests | 10.692 | Runner8.836s; `arena_real_power_harness_v1.log.timing.json` |
+| Final ten native DAG exports | 1.437 | `arena_real_power_extract_v2.log.timing.json`; retained executable |
+| First420-source production preparation | 251.688 | Verifier239.250s; wrapper409.784s produced nine ACCEPTs and one PARTIAL |
+| Final420-source production preparation | 210.002 | Inclusive; subprocess206.400s, verifier203.490s, not additional phases |
+| Final four fixture roots | 33.531 | Fresh `verification_seconds`; individual worker sidecars overlap |
+| Final F* extraction / GCC15 compilation | 13.872 /40.857 | Final output's `extraction.log.timing.json` / `compile.log.timing.json` |
+| Final genuine scoped replay wrapper | 351.020 | `arena_real_power_pulse_v2.log.timing.json`; includes production preparation |
+| Scoped publication and214-frame visual rendering | 35.917 | `arena_real_power_update_v1.log.timing.json` |
+
+```mermaid
+flowchart LR
+    A["Split proofs;opaque logical Real power"] --> B["76-source guarded checker34.890s;agreement151.990s"]
+    B --> C["420-source production preparation210.002s"]
+    C --> D["Four fixture roots33.531s"]
+    D --> E["Extraction13.872s;GCC40.857s"]
+    E --> F["10 ACCEPT0;66 controls;wrapper351.020s"]
+```
+
+All work uses warm caches, not a cold toolchain build. The new shared Real
+meaning and subsequent source-byte changes invalidate required dependencies.
+The two production gates are separate attempts, not cumulative phases of one
+successful run. Preparation, its subprocess and verifier timings overlap by
+containment; do not sum them. Four fixture workers overlap. No continuous
+investigation-to-publication clock was recorded.
+
+Zero-fuel wrappers combine explicit semantic/readback contracts instead of
+unfolding the arithmetic AST and power model together. Numeric readback fell
+from4.783s to236ms, identities from2.024s to159ms, and expansion from an
+exhausted query to147ms. The conditional scoping proof is separate from
+real-value reasoning. The final guarded-reciprocal scalar lemma takes13ms,
+its AST readback720ms, collection471ms and the final wrapper209ms. Resource
+limits remain10; no proof contract or cache/provenance gate was weakened.
+The total rational/irrational classifier is ghost and is not extracted into
+the runtime checker.
+
+Failed agreement/rewrite attempts and their individual timing sidecars remain
+in `build\arena_real_power_*.log*`, including the1.323s syntax-only failure.
+The first genuine replay retained nine ACCEPTs,59 controls and a pending
+guarded reciprocal in row228. Inspecting its actual DAG exposed the missing
+`ite(c=0,0,1/c)` leaf; the final run adds that proof and seven controls.
+Both replay receipts remain intact, rather than relabelling or replacing
+the earlier measurement.
+
+Production preparation remains the largest measured phase. Continue
+byte-checked native-filesystem mirrors, dependency-safe warm caches and
+scoped fixtures; do not shorten the required closure to improve the number.
+GCC compilation is40.857s; no native C++ build was involved. All142 producer
+attestations and the measured native binary are unchanged. Ten genuine
+conversions yield mixed733 ACCEPT /170 arithmetic ACCEPT and frame214,
+not a new whole-matrix campaign.
+
 ## Normalized indexed-integer acceptance milestone: 2026-12-15
 
 Source: `f75d4ce709b9fdc353e8dd0d43c32f4c045833bc` plus fourteen owned

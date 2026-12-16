@@ -434,6 +434,11 @@ class ArithmeticIndexedScopedAcceptance(ScopedAcceptance):
         self.args.minimum_gains = len(self.numbers)
 
 
+class ArithmeticRealPowerScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-real-power"
+    row_numbers = {112, 113, 135, *range(225, 230), 234, 235}
+
+
 class ArithmeticPowerScopedAcceptance(ScopedAcceptance):
     family = "arithmetic-power"
     row_numbers = {*range(112, 116), *range(146, 149), *range(216, 225)}

@@ -66,7 +66,9 @@ module Z3.Semantics.Model
    function. Constructor trees at schema-registered Seq sorts receive zero;
    those nonstandard datatype/Seq overlaps are outside the supported SMT domain.
    Canonical Int power now denotes Z3.Arith.Integer.Power.exp, not a free
-   function or absolute-exponent power. Real power remains a free symbol.
+   function or absolute-exponent power. Canonical Real power denotes the
+   total logical Real-power model, including 0^0 = 1 and reciprocal negative
+   integral exponents. Its rationality classifier is ghost, not executable.
 
    Contract (corrected): `root_model` = R1 quantifiers, R2 operators (single
    definitional source `interpreted`), R3 lambdas, R4 constructors, R5
@@ -102,6 +104,7 @@ module F = Z3.Arith.Real.RewriteFloor
 module Q = Z3.Ast.Operators
 module IP = Z3.Arith.Integer.Power
 module IX = Z3.Arith.Integer.Indexed
+module RP = Z3.Arith.Real.Power.Model
 
 (* ---------------------------------------------------------------------- *)
 (* Carriers                                                                 *)
@@ -328,6 +331,7 @@ type theory_op =
   | SeqLength
   | IntPower
   | IntIndexed : nat -> IX.operation -> theory_op
+  | RealPower
 
 let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   match op with
@@ -357,6 +361,8 @@ let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
     f.domain = [int_s; int_s] && f.range = int_s && not (V.datatype_sort sigma int_s)
   | IntIndexed _ _ ->
     f.domain = [int_s; int_s] && f.range = int_s && not (V.datatype_sort sigma int_s)
+  | RealPower ->
+    f.domain = [real_s; real_s] && f.range = real_s && not (V.datatype_sort sigma real_s)
   | SeqLength ->
     f.range = int_s && not (V.datatype_sort sigma int_s) &&
     (match f.domain with [SortApp SeqSymbol [_]] -> true | _ -> false)
@@ -459,6 +465,7 @@ let numeric (sigma:V.signature) (f:func_decl) : op:theory_op{op_typed sigma f op
        else if canonical_int_rem f then IntRem
        else if f = A.int_abs_decl then IntAbs
        else if f = Q.int_power_decl then IntPower
+       else if f = RP.declaration then RealPower
        else (match IX.classify f with Some (w, op) -> IntIndexed w op | None -> Other))
   else if s = real_s && f.domain = [int_s] && not (V.datatype_sort sigma real_s) &&
           not (V.datatype_sort sigma int_s) then
@@ -661,6 +668,11 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
     (match xs with
      | [x; y] -> Some (make #u #sigma int_s
          (IX.value w op (scalar #u #sigma int_s x) (scalar #u #sigma int_s y)))
+     | _ -> FStar.Pervasives.false_elim ())
+  | RealPower ->
+    (match xs with
+     | [x; y] -> Some (make #u #sigma real_s
+         (RP.value (scalar #u #sigma real_s x) (scalar #u #sigma real_s y)))
      | _ -> FStar.Pervasives.false_elim ())
   | ToReal ->
     (match xs with
@@ -1284,6 +1296,13 @@ val law_int_indexed (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntIndexed width op)
           (ensures int_of sch (i.application f [x; y]) ==
                    IX.value width op (int_of sch x) (int_of sch y))
+
+val law_real_power (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                   (f:func_decl) (x y:tvalue u sch real_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == RealPower)
+          (ensures scalar #u #(S.signature sch) real_s (i.application f [x; y]) ==
+                   RP.value (scalar #u #(S.signature sch) real_s x)
+                            (scalar #u #(S.signature sch) real_s y))
 
 val law_sequence_length (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
     (element:sort) (f:func_decl) (x:tvalue u sch (SortApp SeqSymbol [element]))

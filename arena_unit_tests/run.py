@@ -1203,7 +1203,15 @@ ARITHMETIC_INDEXED_CONTROLS = {
     **{42100 + i: (f"indexed_integer_accept_{i}", 0) for i in range(30)},
     **{42200 + i: (f"indexed_integer_false_or_out_of_scope_{i}", 1) for i in range(12)},
 }
+ARITHMETIC_REAL_POWER_CONTROLS = {
+    **{43000 + i: (f"real_power_accept_{i}", 0) for i in range(34)},
+    **{43100 + i: (f"real_power_false_or_unsupported_{i}", 1) for i in range(29)},
+    43200: ("real_power_wrong_advertised_root", 4294967295),
+    43201: ("real_power_disconnected_transitivity", 4294967295),
+    43202: ("real_power_shared_pending_occurrences", 2),
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
                    "arithmetic-indexed": range(271, 280),
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
                    "bit-vector": range(287, 549), "array": range(549, 582),
@@ -1713,6 +1721,7 @@ def pulse(args):
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "arithmetic-real-power": "ArenaRealPowerTests",
                        "arithmetic-indexed": "ArenaIndexedIntegerTests",
                        "arithmetic-power": "ArenaIntegerPowerProductTests",
                        "finite-field": "ArenaFiniteFieldTests",
@@ -1878,6 +1887,7 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "arithmetic-real-power": ARITHMETIC_REAL_POWER_CONTROLS,
                            "arithmetic-indexed": ARITHMETIC_INDEXED_CONTROLS,
                            "arithmetic-power": ARITHMETIC_POWER_CONTROLS,
                            "finite-field": FINITE_FIELD_CONTROLS,

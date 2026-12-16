@@ -1,3 +1,49 @@
+## Real-power model and bounded rewrite acceptance: 2026-12-16
+
+Ten actual native Real-power rows **112-113, 135, 225-229 and234-235 now
+ACCEPT 0**. Canonical Real `^` has a total logical meaning in the constructible
+typed-root model and Sorted Real semantics. The rational/irrational classifier
+is a proved ghost construction using the standard choice already used by the
+root model, not an executable rationality test or an assumed rewrite equation.
+The standard-model/agreement tests pass, so the new laws do not rely on an
+uninhabited model contract.
+
+The checker proves `0^0 = 1`, unit identities, the zero-base conditional,
+bounded integral-numeral evaluation, negative even unit roots, positive-base
+nonnegativity, common-base collection and compression/expansion through the
+existing polynomial certificate. Row235 checks its actual expanded cubic,
+not a substituted repeated-product fixture. Row228 checks the actual
+`ite(c=0,0,1/c)` intermediate leaf. Its nonzero branch uses the existing
+division law; division by zero remains unconstrained. Real negative integral
+exponents are not identified with Int truncation.
+
+These are **partial signatures**:256 nodes per endpoint, expansion exponents
+2-64, collected nonnegative exponents summing to at most64, integral numeral
+bases of magnitude at most`2^64`, numeric exponents from-64 through64, and
+negative rational bases with exponent`1/q` for even positive`q`.
+Other rational-base evaluations, algebraic sign evidence, general guarded
+negative powers, nested flattening, fractional splitting and exact roots
+remain separate work. Neither native correctness nor this bounded checker
+certifies every variant of an accepted table row.
+
+The complete **420-source production gate**, four fixture roots, all ten DAGs
+and **66 controls** pass. Controls cover34 positive cases,29 false/unsupported
+cases, wrong advertised roots, disconnected transitivity and repeated pending
+leaf occurrences. Twenty-one arithmetic harness tests pass. The final
+92-source standard-model/agreement closure also passes. Split readback lemmas
+use resource limit10; the slowest new readback is720ms.
+Receipt: `build\arena_real_power_checker_v2\results.json`, completed
+`2026-12-16T00:28:55.138900+00:00`. The preceding nine-ACCEPT receipt is retained
+at `build\arena_real_power_checker_v1\results.json`, not overwritten.
+
+Frame **214** retains all **213 prior history dictionaries**, every unselected
+case and all142 producer attestations. The mixed snapshot is
+**733 ACCEPT /408 PARTIAL /4 unavailable**, including
+**170 arithmetic ACCEPT /51 PARTIAL /1 unavailable**. Only the ten measured
+cells and their certified-unit-test ticks change; producer ticks remain
+unchanged. This is scoped replay, not a new whole-arithmetic campaign.
+The remaining requested Real-power rows are **230-233 and236-237**.
+
 ## Normalized indexed-integer acceptance milestone: 2026-12-15
 
 All nine actual native indexed-integer rows **271-279 now ACCEPT 0**.
@@ -271,12 +317,12 @@ remains **26**. The next arithmetic gaps are the actual direct odd-power
 sign leaf in row **147**, power-sign reduction inside the product in **148**,
 and truncation-aware symbolic collection, not additional expansion work.
 
-## Arithmetic proof-checking execution plan: 2026-12-15
+## Arithmetic proof-checking execution plan: 2026-12-16
 
-The mixed arithmetic snapshot has **160 ACCEPT, 61 PARTIAL and one
+The mixed arithmetic snapshot has **170 ACCEPT, 51 PARTIAL and one
 native-unavailable row**. Indexed integers are complete for their nine native
 fixtures; the other five disjoint cohorts below account for all
-**62 remaining rows**. Rows114-115 and146-148 have measured ACCEPTs above, not future
+**52 remaining rows**. Rows114-115 and146-148 have measured ACCEPTs above, not future
 row gains. Unsupported variants of accepted rows, including the even-power
 branch, remain separate coverage work rather than silently broadened claims.
 Reconcile incoming `arena` evidence before starting each subsequent cohort.
@@ -285,7 +331,8 @@ Reconcile incoming `arena` evidence before starting each subsequent cohort.
 |---|---|---|
 | Indexed integer operations: complete native cohort | 271-279 | All nine ACCEPT with normalized Int/BV primitive semantics, typed-root agreement and 58 controls; retain explicit bounded-signature limits above. |
 | Native n-ary division transport | 196 | Integrate the incoming left-fold mathematical checker with a genuinely supported native/public transport. Preserve left association and zero-divisor semantics; keep unavailable status until a real fixture can be extracted and replayed. |
-| Rational/symbolic Real powers | 112-113, 135, 225-237 | Supply faithful typed Real-power/root meanings before dispatch. Row135 is the Real fixture `2.0^r >= 0.0`, not an Int-power fact. Start with units and bounded integral powers, then reciprocal/domain cases, collection, expansion and rational roots; do not identify Real power with Int truncation. |
+| Real-power model and first bounded cohort: measured | 112-113, 135, 225-229, 234-235 | Ten ACCEPTs with faithful typed-root/Sorted Real meanings, a constructible logical classifier, 66 controls and the actual guarded reciprocal/cubic leaves. Preserve the partial signatures above. |
+| Remaining requested Real powers | 230-233, 236-237 | Extend natural-power composition to positive/negative outer exponents and the zero-guarded reciprocal power (231-233); prove fractional splitting and independently checked exact-root certificates (236-237); add genuine algebraic sign/root evidence for230. Keep domain/zero guards, actual native leaves and separate scoped receipts; never infer algebraic sign from a printed name. |
 | Algebraic arithmetic | 118-119, 162, 197-199, 238-239 | Check exact algebraic representations and isolating/root evidence, then evaluator guards and degree bounds. Native evaluator output alone is not a certificate. |
 | Transcendental arithmetic | 240-270 | Establish primitive analytic meanings and faithful tags; prove zero/unit/parity cases, domain-guarded inverse laws, exact angles/periods, then hyperbolic/exp/log rules in small independent batches. |
 | Complex arithmetic | 280-285 | Interpret checked complex constructors/projections as Real pairs; prove componentwise arithmetic, equality and conjugate/norm division using the correct total-zero policy. |
@@ -2497,6 +2544,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`Arithmetic indexed integer normalized rules`**: 9 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-indexed); replayed 2026-12-15T22:47:48.289481+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arithmetic-real-power-20261216-units-products-reciprocals`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T00:28:55.138900+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -2726,8 +2775,8 @@ Except for the explicitly certified binary symbolic distribution rows, these bro
 | Real binary common-factor factoring under `hoist_mul` and not `som` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.052 | N/A | — | N/A | — | N/A | — |
 | Factor common nonnumeral factor multisets across an entire larger sum under `hoist_mul`, not `som` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.112 | N/A | — | N/A | — | SUCCESS | 2503.655 |
 | Factor a pair/subset and preserve residual summands: `x*u+x*v+w=x*(u+v)+w`, under `hoist_mul`, not `som` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.183 | N/A | — | N/A | — | SUCCESS | 3057.339 |
-| Compress repeated factors into powers under `mul_to_power`, not `expand_power`; arena additionally excludes `som` | ✓ | ✓ | — | — | PARTIAL 1; 0.188 | N/A | — | N/A | — | N/A | — |
-| Combine existing positive integral powers with matching bases during power-product compression | ✓ | ✓ | — | — | PARTIAL 1; 0.322 | N/A | — | N/A | — | N/A | — |
+| Compress repeated factors into powers under `mul_to_power`, not `expand_power`; arena additionally excludes `som` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.060 | N/A | — | N/A | — | N/A | — |
+| Combine existing positive integral powers with matching bases during power-product compression | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.106 | N/A | — | N/A | — | N/A | — |
 | Int symbolic common-exponent products: `x**e*y**e=(x*y)**e` | ✓ | — | — | ✓ | ACCEPT 0; 0.052 | N/A | — | N/A | — | N/A | — |
 | Int symbolic common-base products, with zero truncation for a nonunit base and either negative exponent | ✓ | — | — | ✓ | ACCEPT 0; 0.077 | N/A | — | N/A | — | N/A | — |
 | Int: hoist common summands out of ITE branches during addition normalization under `hoist_ite`, with uniqueness checks | ✓ | — | — | ✓ | ACCEPT 0; 0.326 | N/A | — | N/A | — | SUCCESS | 2786.827 |
@@ -2785,7 +2834,7 @@ For sign rows, “recognized nonnegative” means the implementation’s paired-
 | Lower strict predicates to Boolean negation of `<=` | ✓ | — | — | ✓ | ACCEPT 0; 0.024 | N/A | — | N/A | — | SUCCESS | 2723.508 |
 | Nonzero numeral modulo range: prove enclosing bounds and reject impossible bounds/equalities, using `0<=mod(x,k)<abs(k)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.134 | N/A | — | N/A | — | SUCCESS | 2762.212 |
 | Use paired factors and supported even positive integral powers as nonnegativity facts | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.087 | N/A | — | N/A | — | SUCCESS | 2843.199 |
-| Use powers with a positive numeral base as nonnegativity facts | ✓ | ✓ | — | — | PARTIAL 1; 0.241 | N/A | — | N/A | — | N/A | — |
+| Use powers with a positive numeral base as nonnegativity facts | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.094 | N/A | — | N/A | — | N/A | — |
 | Int consecutive-factor nonnegativity: `x*(x±1)>=0` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.201 | N/A | — | N/A | — | SUCCESS | 2970.211 |
 | Use sequence/string-length nonnegativity in arithmetic predicates | ✓ | — | — | ✓ | ACCEPT 0; 0.040 | N/A | — | N/A | — | N/A | — |
 | Recognized nonnegative product compared `>=0` becomes true | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.097 | N/A | — | N/A | — | SUCCESS | 3925.206 |
@@ -2918,17 +2967,17 @@ Arena immediately declines numeral-zero divisors; legacy `elim_rem` can still lo
 | Bounded nonnegative Int-power expansion under `expand_power` or `som` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
 | Default small Int-power expansion for unsigned exponent at most 10 and `max_degree`, with `mul_to_power=false` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
 | Same default small-power expansion with `mul_to_power=true` and no other expansion option | ✓ | — | — | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
-| Real `1^e=1`, `x^0=1`, `x^1=x` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.148 | N/A | — | N/A | — | N/A | — |
-| Real `0^e` becomes `ite(e=0,1,0)` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.239 | N/A | — | N/A | — | N/A | — |
-| Rational Real-base evaluation for integral exponent with unsigned magnitude at most `max_degree`, nonzero base for reciprocal | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.180 | N/A | — | N/A | — | N/A | — |
-| Numeric reciprocal `c^(-1)=1/c`, nonzero rational `c`, beyond degree cap; arena may reach it through guarded reciprocal rewriting | ✓ | ✓ | — | — | PARTIAL 1; 0.440 | N/A | — | N/A | — | N/A | — |
-| Negative rational Real base with rational exponent of even denominator produces zero | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.193 | N/A | — | N/A | — | N/A | — |
+| Real `1^e=1`, `x^0=1`, `x^1=x` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.042 | N/A | — | N/A | — | N/A | — |
+| Real `0^e` becomes `ite(e=0,1,0)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.064 | N/A | — | N/A | — | N/A | — |
+| Rational Real-base evaluation for integral exponent with unsigned magnitude at most `max_degree`, nonzero base for reciprocal | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.072 | N/A | — | N/A | — | N/A | — |
+| Numeric reciprocal `c^(-1)=1/c`, nonzero rational `c`, beyond degree cap; arena may reach it through guarded reciprocal rewriting | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.256 | N/A | — | N/A | — | N/A | — |
+| Negative rational Real base with rational exponent of even denominator produces zero | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.110 | N/A | — | N/A | — | N/A | — |
 | Negative-base zero rule involving an algebraic base or algebraic exponent | ✓ | — | — | — | PARTIAL 3; 0.696 | N/A | — | N/A | — | N/A | — |
 | Symbolic Real base and negative numeral exponent become zero-guarded reciprocal/power | ✓ | ✓ | — | — | PARTIAL 1; 0.416 | N/A | — | N/A | — | N/A | — |
 | Direct nested Real-power flattening: positive integral inner exponent and positive integral outer exponent | ✓ | ✓ | — | — | PARTIAL 1; 0.234 | N/A | — | N/A | — | N/A | — |
 | Direct nested Real-power flattening: positive integral inner exponent and negative integral outer exponent | ✓ | — | — | — | PARTIAL 2; 0.582 | N/A | — | N/A | — | N/A | — |
-| Expand Real power under `expand_power`, unsigned exponent greater than one and at most `max_degree` | ✓ | ✓ | — | — | PARTIAL 1; 0.180 | N/A | — | N/A | — | N/A | — |
-| Expand eligible arithmetic-family-base Real powers under `som`, same exponent bound | ✓ | ✓ | — | — | PARTIAL 1; 0.351 | N/A | — | N/A | — | N/A | — |
+| Expand Real power under `expand_power`, unsigned exponent greater than one and at most `max_degree` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.065 | N/A | — | N/A | — | N/A | — |
+| Expand eligible arithmetic-family-base Real powers under `som`, same exponent bound | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.144 | N/A | — | N/A | — | N/A | — |
 | Split nonintegral numeral exponent `p/q` when numerator is not one, after earlier cases | ✓ | — | — | — | PARTIAL 1; 0.215 | N/A | — | N/A | — | N/A | — |
 | Exact rational root evaluation with unsigned numerator/denominator at most `max_degree` | ✓ | — | — | ✓ | PARTIAL 1; 0.182 | N/A | — | N/A | — | N/A | — |
 | Construct irrational algebraic roots under evaluator option and exponent bounds | ✓ | — | — | — | PARTIAL 1; 0.176 | N/A | — | N/A | — | N/A | — |

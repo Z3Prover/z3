@@ -88,6 +88,7 @@ module S = Z3.Datatype.Signature
 module A = Z3.Arith.Linear.Syntax
 module IP = Z3.Arith.Integer.Power
 module IX = Z3.Arith.Integer.Indexed
+module RP = Z3.Arith.Real.Power.Model
 module R = Z3.Proof.Clause
 module B = Z3.Bool.TruthTable
 module D = Z3.Ast.Scope
@@ -672,6 +673,14 @@ let law_int_indexed (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
                    IX.value width op (int_of sch x) (int_of sch y)) =
   lemma_operator i f [x; y]
 
+let law_real_power (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                   (f:func_decl) (x y:tvalue u sch real_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == RealPower)
+          (ensures scalar #u #(S.signature sch) real_s (i.application f [x; y]) ==
+                   RP.value (scalar #u #(S.signature sch) real_s x)
+                            (scalar #u #(S.signature sch) real_s y)) =
+  lemma_operator i f [x; y]
+
 let law_sequence_length (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
     (element:sort) (f:func_decl) (x:tvalue u sch (SortApp SeqSymbol [element]))
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == SeqLength /\
@@ -1118,7 +1127,10 @@ let lemma_classify_times (sch:supported_schema) (s:numeric_sort)
   assert_norm (A.operation_of (times_decl s) (S.dummy_fields [s; s]) == Some A.Mul);
   assert (numeric (S.signature sch) (times_decl s) == Arith s A.Mul)
 let lemma_classify_minus (sch:supported_schema) (s:numeric_sort)
-  : Lemma (classify (S.signature sch) (minus_decl s) == Arith s A.Sub) = ()
+  : Lemma (classify (S.signature sch) (minus_decl s) == Arith s A.Sub) =
+  lemma_supported_primitives sch;
+  assert_norm (A.operation_of (minus_decl s) (S.dummy_fields [s; s]) == Some A.Sub);
+  assert (numeric (S.signature sch) (minus_decl s) == Arith s A.Sub)
 let lemma_classify_negate (sch:supported_schema) (s:numeric_sort)
   : Lemma (classify (S.signature sch) (negate_decl s) == Arith s A.Sub) = ()
 let lemma_classify_le (sch:supported_schema) (s:numeric_sort)
