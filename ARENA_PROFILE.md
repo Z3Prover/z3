@@ -7,6 +7,82 @@ cached proof is not evidence that a complete fresh campaign passed.
 
 ## Thirty-second full integration: 2026-12-16
 
+## arena3 R31 and containment-boundary milestone: 2026-12-15 (local)
+
+The required pull of `2427fcc5d` into `b40f32c16` retains all 267 distinct
+parent frames, exact incoming 1,144 case dictionaries and local row 670.
+One zero-gain integration frame precedes the new row 672/673 milestone:
+**1057 ACCEPT / 87 PARTIAL / 1 unsupported**, **269 frames**.
+The other 1,143 dictionaries and all 268 preceding frames remain exact.
+No fresh full-matrix campaign, native rebuild or producer regeneration is claimed.
+Native sources, executable and all 163 genuine producer inputs are unchanged.
+
+The compiled old-checker baseline has row 670 ACCEPT 0, rows 672/673 PARTIAL 1,
+and 124 passing controls. Its checker/fixture bytes are bound to `b40f32c16`;
+only incoming fixture-order plumbing and the two canonical selectors differ.
+The new proof reuses primitive singleton-containment distribution, removes only
+literal-distinct elements, and excludes a needle whose known head is absent.
+Four structural helpers use rlimit 10; the primitive model and typed value theorem
+are unchanged. Both interface and body pass factor-one fresh-solver verification.
+
+| Measured phase | Seconds | Scope / accounting |
+|---|---:|---|
+| Initial merged production proof gate | 156.118 | 494 sources, before the new boundary proof |
+| Fresh-solver feature verification | 12.125 | Whole equality interface/body, factor one |
+| Changed production proof gate | 57.513 | 494 sources; successful stamp from the first fixture attempt |
+| Failed negative-control fixture | 26.528 | Retained test error, not a proof failure |
+| Corrected native preservation Pulse | 151.444 | 15 DAGs, 151 compiled controls; warm production-stamp authentication |
+| Complete client dependency closure | 27.915 | 494 sources, including discovery/hash checks |
+| All replay clients | 147.434 | 85 roots |
+| Incoming R31 extra proof/test cone | 7.449 | Complete 87-source implementation closure |
+| Exact two-gain Pulse | 113.602 | Only 672/673, 151 compiled controls |
+| Downstream forwarding Pulse | 147.803 | 10 DAGs, all 575 inherited controls |
+| Focused harness tests | 113.123 | 326 tests, no failures/errors/skips |
+| Renderer test command | 0.722 | 19 tests, one optional skip |
+| First final render | 36.111 | SVG/GIF/HTML |
+| Second final render | 36.885 | All three assets byte-identical |
+
+```mermaid
+xychart-beta
+    title "R31 and containment-boundary measured validation walls"
+    x-axis ["Feature", "Preserve", "Clients", "Exact gains", "Downstream", "Harness", "Render"]
+    y-axis "Seconds" 0 --> 160
+    bar [12.125, 151.444, 147.434, 113.602, 147.803, 113.123, 36.885]
+```
+
+The changed production duration is a retained successful proof stamp, not the
+corrected retry's preparation wall. Nested fixture/compiler timings are in the
+command sidecars; do not add them to complete Pulse walls. Initial baseline and
+failed-attempt complete walls, and interactive authoring elapsed time, were not
+separately metered. No synthetic end-to-end total is reported. Cache-writing
+campaigns are serialized, with at most 32 workers in each shared-budget pool.
+CLI/SMT/Python/help smokes also pass against the unchanged checkout native build.
+
+Retain `build\arena_seq_boundary_conflict_report_attempt` (extraction before
+report conflict resolution), `build\arena_seq_boundary_unregistered_attempt`
+(family-selector preflight), and `build\arena_seq_boundary_attempt_1` with its
+exact failed fixture. Mutating a string literal's value or already-empty domain
+does not necessarily make it malformed; the corrected controls mutate a unit
+constructor's authenticated declaration instead. No checker/model/limit change
+was needed for that test correction.
+
+The scoped updater also removed incoming-only report sections and TOC entries.
+The final report is rebuilt from the frozen parent, applying only the two row
+ticks/timings, progress block, new scope note and current/historical heading.
+Every other parent report section is audited unchanged after the existing
+renderer canonical organization/TOC, not merely its scope paragraphs.
+Histories, case dictionaries, receipts and prior profiles remain.
+The unchanged renderer has a declared Git text/CRLF checkout conversion;
+its raw and canonical staged hashes are recorded separately. All attested
+proof/runtime/producer inputs still require exact staged/worktree identity.
+Evidence is in `build\arena_integration_2427fcc5d`,
+`build\arena_seq_boundary_baseline`, `build\arena_seq_boundary_authoring`,
+`build\arena_seq_boundary_final`, `build\arena_seq_boundary_acceptance` and
+`build\arena_seq_boundary_downstream`. The new scoped validation receipt
+persists the source/checked/tool, producer, client and preservation audits.
+
+## arena3 evidence-only R30/containment integration: 2026-12-15
+
 Current checker/replay source: `587eef7e7048fb2cd579af6293cd225f94384085`.
 Original current producer/private/supplementary proof source: `213f822e0336a1bc4d0f6127a536344716cb7f5a`;
 the exact generated metadata plus private-control/harness bridges are byte-attested.
@@ -388,6 +464,139 @@ parent frames,23 historical scoped receipts and all other row dictionaries.
 Append frame267 and receipt24; mixed retained total1065/79/1 is not a fresh
 full-campaign claim. Only dispatch Bench after pushingarena1; do not poll or
 verify CoZ3, Pages or live assets.
+
+
+
+## arena3 retained R29 integration: 2026-12-15
+
+Parents `c36fc166e` and `ae357ba44`; evidence
+`build\arena_integration_ae357ba44`. The union retains **1054 ACCEPT /
+90 PARTIAL / 1 unsupported** and **261 frames**. All 1,145 selected parent
+case dictionaries and all 260 distinct parent frames remain exact. The added
+frame is integration-only, with zero new proof gains. All 163 genuine producer
+inputs match both staged and worktree bytes; the combined fresh validation
+authenticates **699** source identities. Historical receipts are not rewritten.
+
+The intersecting native cone builds `test-z3`, `shell`, `libz3` and Python
+bindings in 70 incremental Ninja actions. Seven suites pass:
+`arena_rewriter`, `arena_theory_plugins`, `arena_certified_expansion`,
+`arena_certified_array`, `arena_certified_complex`, `arena_seq_rewriter` and
+`arith_rewriter`. The 19 selected native fixtures pass extraction:
+240, 249, 270, 271, 273, 275, 278, 280-285, 593, 605, 655, 656, 670 and 687.
+These are native transport checks, not 19 claimed F* acceptances.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Incremental native build | 57.547 | Genuine 163-input producer preflight |
+| Seven affected native suites | 20.473 | Test runner reports 20.1s internally |
+| Production preparation wall | 148.048 | Complete 494-source implementation closure |
+| Production proof subprocess | 72.514 | Nested within preparation |
+| Complete client dependency gate | 33.410 | Same 494-source closure, warm authenticated dependencies |
+| All replay clients | 258.921 | 85 explicitly listed fixture roots |
+| Canonical replacement-length preservation wall | 195.012 | Row 593 ACCEPT0 plus 27 compiled global-route controls |
+| Fixture/adapter verification in preservation | 46.004 | Seven explicit roots, nested |
+| Cherry extraction in preservation | 20.839 | Nested |
+| GCC 15 compilation in preservation | 76.205 | Nested |
+| Focused harness tests | 130.952 | 326 pass, excludes the full-matrix class |
+| Pilot-tool tests | 2.084 | 32 pass |
+| Renderer test command | 1.185 | 19 tests, one optional skip; runner reports 0.481s |
+| Deterministic render A / B | 38.911 / 33.898 | Three byte-identical assets |
+
+```text
+Separate wall phases (one # approximately 20 seconds)
+replay clients      ############# 258.921
+scoped preservation ##########    195.012
+production prepare  #######       148.048
+focused harness     #######       130.952
+native build        ###            57.547
+client dependencies ##             33.410
+native suites       #              20.473
+```
+
+The production gate combines retained warm dependencies with the new R29
+sources; it is not a clean-cache campaign. Scoped preparation reuses its
+authenticated stamp. Its `dependency_verification_seconds=76.435` is a retained
+successful proof duration, not fresh work to add to the 195.012s pipeline.
+Do not sum nested timings or parallel-worker durations as elapsed wall time.
+The row 593 preservation keeps all six native artifact hashes identical to
+the retained milestone and uses the same 27 family controls. Its fresh receipt
+is separate from that historical case dictionary.
+
+Client verification and scoped C compilation remain the largest relevant
+phases. Complete fixture dependency discovery avoids the earlier stale-cache
+failure mode without suppressing warning 241. Family-local transcendental and
+replacement-length control namespaces remain separate. Use one cache writer,
+at most 32 shared workers, existing Ninja outputs and the native Linux
+F*/Z3/GCC15 toolchain; no proof limits or provenance checks are weakened.
+Required CLI/SMT/Python/help smokes pass. The incoming full campaign is retained,
+not repeated or claimed as a fresh merged full-matrix replay. No unmeasured
+solver or orchestration speedup is claimed.
+
+## arena3 equal-length first-replacement acceptance: 2026-12-15
+
+Baseline `af1c344dd`; evidence `build\arena_replacement_length_baseline`,
+`build\arena_replacement_length_authoring` and
+`build\arena_replacement_length_final`. Row **593** moves from independently
+compiled old-checker **PARTIAL 1** to **ACCEPT 0**, with all six native artifact
+hashes identical. Totals become **1008/136/1**, with 250 frames.
+Only that case dictionary changes; all 1,144 others, 249 previous frames and
+prior receipts remain exact. The previous PARTIAL dictionary is retained.
+
+The proof derives first-replacement length preservation structurally from
+prefix/drop lengths and recursive primitive semantics. Ground decoding proves
+the two operand lengths; the existing primitive model is unchanged. The typed
+value theorem is separate from the bounded classifier. New proof helpers use
+rlimit 10; the complete interface/body also pass at factor one with fresh
+solvers. There are no admissions, accepted-equation assumptions or limit
+increases. An authoring retry only aligns interface declaration order.
+
+| Measured phase | Seconds | Evidence |
+|---|---:|---|
+| Old-checker scoped baseline wall | 166.858 | Actual native DAG, PARTIAL1; no new feature controls yet |
+| Factor-one fresh interface/body proof | 15.170 | Existing dependency profile retained |
+| Production preparation wall | 68.846 | All 470 implementation sources |
+| Production proof subprocess within preparation | 33.583 | Nested, not additional preparation wall |
+| Complete client dependency gate | 27.983 | 470 source/checked dependencies |
+| All replay clients | 153.929 | 79 explicitly listed roots |
+| Final scoped pipeline wall | 152.177 | Actual row and all 27 global-route controls |
+| Fixture/adapter verification within pipeline | 31.288 | Seven explicit roots, nested in pipeline wall |
+| Cherry extraction within pipeline | 16.959 | Nested in pipeline wall |
+| GCC 15 compilation within pipeline | 67.441 | Nested in pipeline wall |
+| Focused harness tests | 89.925 | 281 pass; excludes the full-matrix class |
+| Renderer tests | 0.397 | 18 tests, one optional skip |
+| Deterministic render A / B | 39.055 / 35.531 | Three exact matching assets, separate serial renders |
+
+```text
+Separate wall phases (one # approximately 15 seconds)
+old-checker baseline ########### 166.858
+replay clients      ##########  153.929
+final scoped run    ##########  152.177
+production prepare #####        68.846
+client dependencies ##          27.983
+factor-one proof    #           15.170
+```
+
+The successful runtime uses `ArenaControls`, with explicit forwarding of IDs
+45000-45026 and matching family catalog/dependency roots: eight positives,
+sixteen refusals and three proof-integrity controls. Refusals cover unequal or
+unknown lengths, wrong target, malformed outer/inner declarations, open
+variables and exhausted budget. The integrity cases reject wrong advertised
+roots/disconnected transitivity and preserve two occurrences of a shared
+pending leaf.
+
+GCC and client revalidation remain the largest measured phases. No native
+rebuild is needed for this proof-only extension; reuse is authenticated by the
+unchanged executable and exact actual-DAG artifact hashes, not presumed from
+an unchanged fixture name. The 152 genuine producer inputs/receipt are unchanged.
+Warm scoped preparation retains the 33.583s prior successful proof duration;
+that is not a new proof duration on every replay. Do not add nested pipeline
+times or retry times to successful wall phases. Use one cache writer and at
+most 32 shared workers; no full-matrix campaign is claimed.
+CLI/SMT/Python/help smokes also pass. Future C-compilation reuse must key exact
+generated bytes, compiler and flags. Small semantic/shape lemmas keep the new
+F* proof at low limits; further F* incremental/dependency-discovery improvements
+must preserve complete source/tool/checked identity gates. No unmeasured
+orchestration or solver speedup is claimed.
 
 ## Thirty-first full integration: 2026-12-16
 

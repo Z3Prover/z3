@@ -1,5 +1,35 @@
 # Closing the remaining arena theory gaps
 
+## Current arena3 continuation: R31 and containment boundaries
+
+This checkout is `C:\z3arenea` on `arena3`: retain the five-minute monitor,
+32-worker shared ceiling and single cache writer. Push only `arena3`, immediately
+pull `arena` afterward, and publish coherent individual gains without a minimum
+batch size. Retained source-stream branch/cadence policies below are historical.
+
+The required R31 pull `2427fcc5d` preserves all 267 distinct parent frames and
+adds one zero-gain integration frame. Rows **672/673** then genuinely improve
+from the compiled old checker's PARTIAL 1 to ACCEPT 0 with unchanged native DAGs.
+Current union: **1057 ACCEPT / 87 PARTIAL / 1 unsupported**, **269 frames**.
+All 15 equality-family DAGs, 151 compiled controls, 85 replay clients and the
+10-DAG/575-control downstream forwarding chain pass. The primitive model is
+unchanged; four structural helpers use rlimit 10 and pass factor-one fresh solvers.
+All other 1,143 case dictionaries and every preceding frame remain exact.
+
+| Remaining area | Count | Next concrete work and boundary |
+|---|---:|---|
+| Sequence/regex/character | 40 PARTIAL | Inspect 605, then 655/656 actual intermediate DAG leaves; freeze baseline before extending replacement/window semantics. |
+| Arithmetic | 28 PARTIAL | Inspect 118/119/162 and the transcendental leaves against R31 contracts; retain all pole/div0 guards. |
+| Array | 1 PARTIAL | Inspect 580; do not assume infinite carriers or distinct inhabitants without an explicit decision. |
+| Floating point | 12 PARTIAL | Inspect conversion leaves 1018/1023/1024; preserve rounding mode, NaN and signed-zero distinctions. |
+| Recursive definitions | 6 PARTIAL | Establish definition/interpretation correspondence for 1127-1132 before recursive rewrite proofs. |
+| Raw n-ary division | 1 unsupported | Preserve 196 and raw arity; do not invent binary-fold or div0 semantics. |
+
+Bit-vectors remain **262 ACCEPT / 0 PARTIAL / 0 unsupported**. SQL todos retain
+the complete remaining row lists. Preserve legacy div0, conflicting odd-arity
+XNOR and all other explicit semantic/profile boundaries; ask before changing them.
+Keep all historical receipts, scoped prose/TOCs and deterministic dashboard assets.
+
 ## Active arena1 integration
 
 This session works only in `C:\z3arena-gaps` on `arena1`. The two-minute idle

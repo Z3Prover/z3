@@ -164,6 +164,52 @@ let rec lemma_prefix (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
     | _ -> ())
 
 #push-options "--z3rlimit 10"
+private let rec lemma_prune (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (xs:list piece) (needle:expr)
+  : Lemma (requires model v el integer boolean)
+          (ensures Q.semantic_contains (word v el (prune xs needle)) [el needle] ==
+                   Q.semantic_contains (word v el xs) [el needle]) =
+  match xs with
+  | [] -> ()
+  | p::rest ->
+    lemma_prune v el integer boolean rest needle;
+    P.lemma_contains_singleton_concat (value v el p) (word v el rest) (el needle);
+    P.lemma_contains_singleton_concat (value v el p)
+      (word v el (prune rest needle)) (el needle);
+    (match p with
+     | Element x -> if different x needle then assert (el x <> el needle)
+     | _ -> ())
+
+private let lemma_member (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (xs:list piece) (needle:expr)
+  : Lemma (requires model v el integer boolean)
+          (ensures meaning v el boolean (member xs needle) ==
+                   Q.semantic_contains (word v el xs) [el needle]) =
+  lemma_prune v el integer boolean xs needle
+
+private let rec lemma_missing_head (#a:eqtype) (xs:list a) (head:a) (tail:list a)
+  : Lemma (requires not (Q.semantic_contains xs [head]))
+          (ensures not (Q.semantic_contains xs (head::tail))) =
+  match xs with
+  | [] -> ()
+  | _::rest -> lemma_missing_head rest head tail
+
+private let lemma_contains_condition (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (xs ys:list piece) (e:expr)
+  : Lemma (requires model v el integer boolean /\
+      boolean e == Q.semantic_contains (word v el xs) (word v el ys))
+    (ensures meaning v el boolean (contains_condition xs ys e) == boolean e) =
+  match ys with
+  | [] -> Q.lemma_semantic_contains (word v el xs) []; W.lemma_contains_empty_needle (word v el xs)
+  | Element needle::rest ->
+    lemma_member v el integer boolean xs needle;
+    if rest <> [] && member xs needle = Truth false then
+      lemma_missing_head (word v el xs) (el needle) (word v el rest)
+  | _ -> ()
+
 let rec lemma_contains (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
     (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (fuel:nat) (xs ys:list expr) (out:bool)
@@ -177,7 +223,7 @@ let rec lemma_contains (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a
     | Truth false ->
       (match xs with
        | [] -> ()
-       | _::rest -> lemma_contains v el integer boolean (fuel-1) rest ys out)
+      | _::rest -> lemma_contains v el integer boolean (fuel-1) rest ys out)
     | _ -> ())
 #pop-options
 
@@ -207,7 +253,10 @@ let rec lemma_normalize (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot 
             G.lemma_evaluate v el integer boolean 16 y ys;
             lemma_contains v el integer boolean 512 xs ys out
           | _ -> ())
-       | _ -> ())
+       | _ ->
+         lemma_pieces v el integer boolean 32 x;
+         lemma_pieces v el integer boolean 32 y;
+         lemma_contains_condition v el integer boolean (pieces 32 x) (pieces 32 y) e)
     | _ ->
       (match element_equality e with
        | Some (x,y) -> lemma_element_equal v el integer boolean x y

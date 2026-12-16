@@ -154,7 +154,10 @@ branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
 the compiled library rather than counting classifier verification as runtime.
 For mixed snapshots, also preserve incoming-only scoped report notes and their
 TOC headings: the scoped updater rebuilds that prose from local receipt entries.
-Audit parent report lines as well as case dictionaries and history frames.
+It can also remove whole incoming-only report sections. Reapply only selected
+row ticks/timings, the progress block and the new scoped note to the frozen parent
+report; audit every other parent report section as well as cases and frames.
+Account for the renderer's canonical organization/TOC in the final comparison.
 
 When a scoped family routes through `ArenaControls`, retain its complete
 default fixture dependency list: selecting a few controls does not remove that
@@ -168,7 +171,7 @@ Use fresh command timing sidecars and distinguish cache authentication, retained
 proof time and unpartitioned pipeline remainder instead of adding them together.
 
 Sequence equality acceptance uses `--acceptance-family sequence-equality`,
-`ArenaSequenceEqualityTests`, 124 compiled controls, five explicit fixture roots
+`ArenaSequenceEqualityTests`, 151 compiled controls, five explicit fixture roots
 and the complete 494-source production closure. Keep controls family-local.
 Prove tokenization, concat cancellation, element comparisons and Boolean
 normalization separately; the 32-source proof closure checks in 7.80s at existing
@@ -177,7 +180,11 @@ belong in its model, never accepted rewrite equations. Keep unknown atoms,
 malformed declarations, open variables and bounded-work refusals conservative.
 Finite-word containment reuses the proved prefix checker and primitive literal
 distinctness; unknown element comparisons remain pending. Its structural helper
-uses rlimit 10, and row 670 is included in this canonical family.
+uses rlimit 10, and rows 670/672/673 are included in this canonical family.
+Singleton containment distributes over concatenation: remove only elements
+proved distinct from the queried unit, preserving unknown atoms and comparisons.
+Absence of the known first needle element excludes a nonempty needle. These
+structural helpers use rlimit 10 without strengthening the primitive model.
 
 Sequence replacement acceptance uses `--acceptance-family sequence-replacement`,
 148 compiled controls, six explicit fixture roots and a 416-source production
