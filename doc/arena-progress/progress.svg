@@ -4,17 +4,17 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena3-guarded-smod-zero-1: 886 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped legacy-smod replay 2026-12-16T00:56:41.445567+00:00; other rows retained from 2026-12-15T17:06:13.972433+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena3-nary-nand-nor-1: 887 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped bv-nand-nor replay 2026-12-16T02:24:58.245224+00:00; other rows retained from 2026-12-15T17:06:13.972433+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 159 (+0/-0) partial | Checker ACCEPT: 886 (+1/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 159 (+0/-0) partial | Checker ACCEPT: 887 (+1/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
 <text x="387" y="206" font-size="12" fill="#94a3b8">F* 152/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
-<text x="752" y="206" font-size="12" fill="#94a3b8">F* 261/262 matching rules checked</text>
+<text x="752" y="206" font-size="12" fill="#94a3b8">F* 262/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 32/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
@@ -2545,11 +2545,11 @@ Carcara: SUCCESS; Lean: SUCCESS; matching artifact: False</title>
 <path d="M961.75 276.40000000000003l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="340"><title>Row 340: NAND/NOR with more than two operands expands over all operands
-F*: UNAVAILABLE; producer: none; pending: None
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M927.09 327.17a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M927.09 327.17a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="927.09" cy="331.67" r="2.6" fill="#c084fc" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="927.09" cy="331.67" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="341"><title>Row 341: XNOR with more than two operands is left-folded binary XNOR
 F*: ACCEPT; producer: none; pending: 0

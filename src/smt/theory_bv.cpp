@@ -784,10 +784,10 @@ namespace smt {
     }
 
 
-#define MK_AC_BINARY(NAME, BLAST_OP)                                                            \
+#define MK_AC_BINARY(NAME, BLAST_OP, COMPLEMENT)                                                \
     void theory_bv::NAME(app * n) {                                                             \
         SASSERT(!ctx.e_internalized(n));                                              \
-        SASSERT(n->get_num_args() >= 2);                                                        \
+        SASSERT(n->get_num_args() >= (COMPLEMENT ? 1u : 2u));                                    \
         process_args(n);                                                                        \
         enode * e       = mk_enode(n);                                                          \
         expr_ref_vector arg_bits(m);                                                            \
@@ -805,6 +805,11 @@ namespace smt {
             m_bb.BLAST_OP(arg_bits.size(), arg_bits.data(), bits.data(), new_bits);           \
             bits.swap(new_bits);                                                                \
         }                                                                                       \
+        if (COMPLEMENT) {                                                                      \
+            new_bits.reset();                                                                  \
+            m_bb.mk_not(bits.size(), bits.data(), new_bits);                                     \
+            bits.swap(new_bits);                                                               \
+        }                                                                                      \
         init_bits(e, bits);                                                                     \
         TRACE(bv_verbose, tout << arg_bits << " " << bits << " " << new_bits << "\n";); \
     }
@@ -834,8 +839,8 @@ namespace smt {
     MK_UNARY(internalize_redand,    mk_redand);
     MK_UNARY(internalize_redor,     mk_redor);
 
-    MK_AC_BINARY(internalize_add,      mk_adder);
-    MK_AC_BINARY(internalize_mul,      mk_multiplier);
+    MK_AC_BINARY(internalize_add,      mk_adder, false);
+    MK_AC_BINARY(internalize_mul,      mk_multiplier, false);
     MK_BINARY(internalize_udiv,     mk_udiv);
     MK_BINARY(internalize_sdiv,     mk_sdiv);
     MK_BINARY(internalize_urem,     mk_urem);
@@ -846,12 +851,12 @@ namespace smt {
     MK_BINARY(internalize_ashr,     mk_ashr);
     MK_BINARY(internalize_ext_rotate_left,  mk_ext_rotate_left);
     MK_BINARY(internalize_ext_rotate_right, mk_ext_rotate_right);
-    MK_AC_BINARY(internalize_and,      mk_and);
-    MK_AC_BINARY(internalize_or,       mk_or);
-    MK_AC_BINARY(internalize_xor,      mk_xor);
-    MK_AC_BINARY(internalize_nand,     mk_nand);
-    MK_AC_BINARY(internalize_nor,      mk_nor);
-    MK_AC_BINARY(internalize_xnor,     mk_xnor);
+    MK_AC_BINARY(internalize_and,      mk_and, false);
+    MK_AC_BINARY(internalize_or,       mk_or, false);
+    MK_AC_BINARY(internalize_xor,      mk_xor, false);
+    MK_AC_BINARY(internalize_nand,     mk_and, true);
+    MK_AC_BINARY(internalize_nor,      mk_or, true);
+    MK_AC_BINARY(internalize_xnor,     mk_xnor, false);
     MK_BINARY(internalize_comp,     mk_comp);
     END_DISABLE_WARNING;
 

@@ -21,7 +21,7 @@ and publish coherent individual fixes or small batches; do not wait for ten.
 The native SMOD zero-dividend guard is pushed in `64667a409`. Row 527 now
 passes scoped guarded-DAG ACCEPT 0 with 20 controls, all 414 production
 dependencies and all 64 replay clients; no SMOD0/UREM0 coherence is assumed.
-N-ary NAND/NOR, left-folded XNOR, recursive definition correspondence and
+Left-folded XNOR, recursive definition correspondence and
 possibly finite array carriers remain explicit boundaries.
 
 The approved subtraction milestone defines unary `bvsub` as identity and
@@ -46,10 +46,26 @@ disjoint-field packing) as `9c8c18cfa`, retaining both source streams and all
 matrix/history evidence. Six native suites, both incoming public snapshots,
 the new priority proofs and renderer tests pass. The subsequent guarded SMOD
 milestone closes row 527 under the already-approved semantics. Current totals
-are **886 ACCEPT / 257 PARTIAL / 2 unsupported**, with 212 frames; BV has
-**261 ACCEPT / 0 PARTIAL / 1 unsupported**. The remaining BV row 340 needs an
-explicit n-ary NAND/NOR semantic/representation decision before implementation.
-Do not silently choose a fold or change the odd-arity XNOR boundary.
+were **886 ACCEPT / 257 PARTIAL / 2 unsupported**, with 212 frames.
+
+The user explicitly selected nonempty NAND/NOR as NOT of n-ary AND/OR.
+The `arena3-nary-nand-nor-1` milestone implements genuine declarations,
+corrects both SMT folds and both SLS evaluators, and extends the primitive
+pointwise proof model/checker. Row 340's actual DAG includes both operations
+and reaches ACCEPT 0 with eight positive and twelve refusal controls.
+All 414 production dependencies, all 64 replay clients, six native suites
+and 191 focused harness tests pass. Preserve all 1,144 other dictionaries,
+212 old frames, prior receipts and the previous unsupported row dictionary.
+Totals are now **887 ACCEPT / 257 PARTIAL / 1 unsupported**, with 213 frames;
+BV has **262 ACCEPT / 0 PARTIAL / 0 unsupported**.
+Nullary NAND/NOR, the conflicting odd-arity XNOR boundary and private binary
+producer certificates are unchanged.
+
+The remaining unsupported row is raw n-ary division (196). Remaining PARTIAL
+obligations are arithmetic (69), sequences/strings/regex/characters (169),
+uninterpreted-domain store-chain equality (580), floating point (12) and
+recursive functions (1127-1132). These require separate source-grounded
+milestones, not a relabeling of historical results.
 
 ## Retained source-stream plan
 

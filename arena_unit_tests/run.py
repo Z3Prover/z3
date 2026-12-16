@@ -135,11 +135,11 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2104: ("binary_nand_bad_parameters", 1),
             2105: ("binary_nor_bad_range", 1),
             2106: ("binary_xnor_bad_domain", 1),
-            2107: ("ternary_nand_opaque", 1),
-            2108: ("ternary_nor_opaque", 1),
+            2107: ("ternary_nand_wrong_tail", 1),
+            2108: ("ternary_nor_wrong_tail", 1),
             2109: ("ternary_xnor_opaque", 1),
-            2110: ("unary_nand_opaque", 1),
-            2111: ("unary_nor_opaque", 1),
+            2110: ("unary_nand_complement", 0),
+            2111: ("unary_nor_complement", 0),
             2112: ("empty_nand_opaque", 1),
             2113: ("binary_nand_bad_width", 1),
             2114: ("binary_xnor_wrong_high_bit", 1),
@@ -1204,7 +1204,13 @@ LEGACY_SMOD_CONTROLS = {
     **{40300 + i: (f"legacy_smod_refuse_{i}", 1) for i in range(8, 20)},
 }
 add_controls(LEGACY_SMOD_CONTROLS)
+BV_NAND_NOR_CONTROLS = {
+    **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
+    **{40400 + i: (f"bv_nand_nor_refuse_{i}", 1) for i in range(8, 20)},
+}
+add_controls(BV_NAND_NOR_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "bv-nand-nor": {340},
                     "legacy-smod": {527},
                    "bv-subtraction": {288, 296},
                    "indexed-legacy": {271, 272, 274, 276, 277, 279, 517, 520, 524, 526},
@@ -1729,6 +1735,7 @@ def pulse(args):
                        "indexed-legacy": "ArenaIndexedLegacyTests",
                        "legacy-smod": "ArenaIndexedLegacyTests",
                        "bv-subtraction": "ArenaBvLinearTests",
+                       "bv-nand-nor": "ArenaControls",
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
                        "character": "ArenaCharacterTests",
@@ -1920,6 +1927,7 @@ def pulse(args):
                            "indexed-legacy": INDEXED_LEGACY_CONTROLS,
                            "legacy-smod": LEGACY_SMOD_CONTROLS,
                            "bv-subtraction": BV_SUBTRACTION_CONTROLS,
+                           "bv-nand-nor": BV_NAND_NOR_CONTROLS,
                            "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
