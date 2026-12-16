@@ -1,3 +1,48 @@
+## Current arena1 handoff: eleven native Rule-sort equality signatures
+
+Eleven authentic DL_RULE_SORT native signatures change from frozen same-route
+certified decline to exact PASS across ten Basic report rows. Use the existing
+bounded Boolean-cube proof and opaque symmetric equality atoms, never rule
+meanings or disequality from AST IDs. Shared-ITE privacy and every budget,
+sort, option and rollback guard remain intact.
+
+Two affected native suites and84 retained signatures pass;504 retained native
+artifacts are byte-identical. Fresh five-fixture typed-value replay preserves
+three FD ACCEPT0 DAGs,82 controls and18 native artifacts. All522 production
+proof/mirror/checked identities and171 producer identities authenticate.
+Evidence:build/arena-producer-rule-basic. No new checker gain or producer tick.
+
+Preserve1145 cases,35 scopes and327 exact frames; append producer frame328 only.
+Totals remain1128 ACCEPT/17 PARTIAL/zero unsupported. Publish only origin/arena1,
+immediately dispatch Bench without checking publication, then actually pull
+--no-commit --no-ff origin arena. Validate intersecting incoming changes before
+flipping to at least ten real native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule and eight-worker ceiling.
+
+## Published guarded zero-FMA milestone: 2026-12-16
+
+Committed and pushed6db5f4e5c to origin/arena1. Immediately dispatched Bench
+run49882633799 with arena_ref=arena1 and refresh_nfv=false; no publisher,
+CoZ3 or Pages verification was performed. The required actual pull
+--no-commit --no-ff origin arena returned Already up to date.
+
+All ten actual signed-zero/mode DAGs change from compiled PARTIAL1 to
+ACCEPT0 across one matrix row1025 plus nine variants. The complete522-source
+gate,283 controls,36 harness tests and twenty previous native DAGs pass.
+The final732-attested/742-staged audit preserves326 exact frames,34 scopes,
+1144 nonselected dictionaries,60 native artifacts and171 producer identities.
+Totals:1128 ACCEPT/17 PARTIAL/zero unsupported;327 frames and35 scopes.
+
+The final FMA bridge checks in87ms and no new lemma exceeds171ms at unchanged
+limits. Production/replay wall168.968s, separate visual render49.839s.
+No native rebuild or unrelated tests. Exact623-source baseline archival and
+the two intermediate harness patches retain historical reproducibility.
+
+Next track is at least ten genuine report-linked native rewrite improvements
+outside arithmetic/BV/sequence-regex. Keep the two-minute idle schedule active.
+This publication handoff stays local until the next genuine milestone;
+no handoff-only commit or push.
+
 ## Current arena1 handoff: ten guarded zero-FMA native-DAG accepts
 
 Ten actual compiled PARTIAL1 DAGs become ACCEPT0 across both zero signs and

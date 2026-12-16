@@ -3173,7 +3173,7 @@ static void check_session_proof(ast_manager& m, proof* p, expr* before, expr* af
 
 static void session_ite_privacy() {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool hash_consing : {false, true})
-    for (bool checking : {false, true}) for (unsigned carrier : {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u}) {
+    for (bool checking : {false, true}) for (unsigned carrier : {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         params_ref params;
@@ -3205,6 +3205,10 @@ static void session_ite_privacy() {
         else if (carrier == 8 || carrier == 9) {
             datalog::dl_decl_util domains(m);
             s = domains.mk_sort(symbol("session-ite-domain"), carrier == 8 ? 2 : 17);
+        }
+        else if (carrier == 10) {
+            datalog::dl_decl_util domains(m);
+            s = domains.mk_rule_sort();
         }
         expr_ref c(m.mk_const("session-ite-c", m.mk_bool_sort()), m);
         expr_ref d(m.mk_const("session-ite-d", m.mk_bool_sort()), m);

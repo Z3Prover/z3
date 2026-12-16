@@ -363,7 +363,7 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                     (!b.arith.is_int(sort) && !b.m.is_uninterp(sort) &&
                      !arrays.is_array(sort) && !datatypes.is_datatype(sort) &&
                      !sets.is_finite_set(sort) && !floats.is_float(sort) && !floats.is_rm(sort) &&
-                     !fields.is_ff(sort) && !domains.is_finite_sort(sort)) ||
+                     !fields.is_ff(sort) && !domains.is_finite_sort(sort) && !domains.is_rule_sort(sort)) ||
                     sort != b.a.get_sort(y)) {
                     valid = false; return 0;
                 }
@@ -523,7 +523,7 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                         if ((b.m.is_uninterp(sort) || arrays.is_array(sort) ||
                              datatypes.is_datatype(sort) || sets.is_finite_set(sort) ||
                              floats.is_float(sort) || floats.is_rm(sort) || fields.is_ff(sort) ||
-                             domains.is_finite_sort(sort)) &&
+                             domains.is_finite_sort(sort) || domains.is_rule_sort(sort)) &&
                             !b.can_flatten(id)) {
                             valid = false; return;
                         }

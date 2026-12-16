@@ -278,10 +278,12 @@ void tst_arena_certified_expansion() {
             sort_ref domain_two(domains.mk_sort(symbol("basic_domain_two"), 2), m);
             sort_ref domain_seventeen(domains.mk_sort(symbol("basic_domain_seventeen"), 17), m);
             sort_ref domain_large(domains.mk_sort(symbol("basic_domain_large"), 257), m);
+            sort_ref rules(domains.mk_rule_sort(), m);
             for (sort* carrier : {int_sets.get(), bool_sets.get(), nested_sets.get(),
                                   half.get(), single.get(), double_precision.get(), rounding.get(),
                                   field_two.get(), field_seventeen.get(), field_large.get(),
-                                  domain_one.get(), domain_two.get(), domain_seventeen.get(), domain_large.get()}) {
+                                  domain_one.get(), domain_two.get(), domain_seventeen.get(), domain_large.get(),
+                                  rules.get()}) {
                 expr_ref x(m.mk_const("basic_set_x", carrier), m);
                 expr_ref y(m.mk_const("basic_set_y", carrier), m);
                 expr_ref z(m.mk_const("basic_set_z", carrier), m);

@@ -13,9 +13,11 @@ terms in expr_refs while rewriting/extracting their actual proofs.
 
 inline bool arena_theory_fixture(unsigned row, ast_manager& m,
                                  expr_ref& source, expr_ref& expected) {
-    if (65000 <= row && row <= 65010) {
+    if (65000 <= row && row <= 65021) {
         datalog::dl_decl_util domains(m);
-        sort_ref carrier(domains.mk_sort(symbol("BasicFiniteDomain"), 17), m);
+        bool rule = row >= 65011;
+        sort_ref carrier(rule ? domains.mk_rule_sort() :
+                         domains.mk_sort(symbol("BasicFiniteDomain"), 17), m);
         expr_ref x(m.mk_const("domain_basic_x", carrier), m);
         expr_ref y(m.mk_const("domain_basic_y", carrier), m);
         expr_ref z(m.mk_const("domain_basic_z", carrier), m);
@@ -27,7 +29,7 @@ inline bool arena_theory_fixture(unsigned row, ast_manager& m,
         expr* duplicate_triple[] = {x, y, x};
         expr* pair[] = {x, y};
         expr* triple[] = {x, y, z};
-        switch (row - 65000) {
+        switch (row - (rule ? 65011 : 65000)) {
         case 0:
             source = m.mk_distinct(2, duplicate_pair);
             expected = m.mk_false();

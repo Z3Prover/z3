@@ -764,6 +764,12 @@ ArenaModelValueTests, ArenaValueTests and generated ArenaCases as fixture roots.
 Retain the model-value dependency before its client, but do not select the
 unrelated83-module fixture campaign. Its82 compiled controls stay unchanged.
 
+Native `DL_RULE_SORT` equality also uses only opaque symmetric relation atoms.
+Authenticate the carrier with `dl_decl_util::is_rule_sort` and retain the same
+shared-ITE privacy guard. The native fixture constructs the actual Rule sort;
+replay exports its opaque `BaseSort` identity, not rule-language semantics.
+Do not infer rule meanings, cardinality or disequality from that transport.
+
 Scalar ITE certificates use `--basic-only`: prove equality of selected leaf IDs,
 then apply the interpretation for an arbitrary scalar carrier. Do not introduce
 scalar equality computation or constrain opaque leaves to integer meanings.

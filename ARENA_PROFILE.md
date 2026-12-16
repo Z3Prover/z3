@@ -1,3 +1,64 @@
+Separate328-frame visual render:64.490s.
+
+## Eleven native Rule-sort equality signatures: 2026-12-16
+
+Eleven exact certified gains across ten Basic rows,84 retained signatures,
+504 byte-identical retained artifacts and two affected native suites pass.
+Witness-only binary `0c19220ed5bcc54086c928244d608dc63acb6c49e4ee0113a6ff20903a8986b4` becomes
+`1de062c2cf6aef238851bf2d12bae30d2c25bffa79d40722a0ac84f148900b2e`. Zero new checker gains.
+
+| Phase | Wall seconds |
+|---|---:|
+| baseline-build | 37.013 |
+| current-build | 23.712 |
+| native-tests | 18.908 |
+| cache | 4.705 |
+| extract | 0.442 |
+| pulse | 105.466 |
+| baseline | 0.506 |
+| current | 0.494 |
+| baseline-controls | 1.183 |
+| current-controls | 0.822 |
+
+```text
+Command walls, not an elapsed timeline; one # is about5 seconds
+baseline-build            ####### 37.013s
+current-build             ##### 23.712s
+native-tests              #### 18.908s
+cache                     # 4.705s
+extract                   # 0.442s
+pulse                     ##################### 105.466s
+baseline                  # 0.506s
+current                   # 0.494s
+baseline-controls         # 1.183s
+current-controls          # 0.822s
+```
+
+The37.013s baseline includes Git-version CMake reconfiguration plus fixture
+compilation, not just an isolated header compile. The final23.712s incremental
+build has four Ninja actions: producer, two affected tests and relink.
+No header newline normalization, generator change or clean build is needed.
+Retain the LF-pinned dl_decl_plugin.h bytes unchanged to avoid the previous
+771-action invalidation. Native tests take18.908s with two workers; proof/
+fixture workers are bounded at four, aggregate ceiling eight.
+
+The105.466s fresh typed-value wrapper is the largest phase. It includes
+preparation, five fixture roots, Cherry extraction, GCC15 -O0 compilation and
+runtime checks, not105s of new production proof work. Its522-source production
+stamp authenticates unchanged; the retained56.449s stamp duration is historical
+and must not be added again. Final522-source/mirror/checked/tool and171-producer
+authentication takes4.705s. Eighteen FD native artifacts remain exact.
+
+The changed fixture header requires fresh compiled replay provenance, not a
+relabel of the old receipt. Keep the five-module implementation closure,
+82 controls and all source/cache/tool guards. No Python harness logic changed,
+so no unchanged Python suite or unrelated solver/binding smoke run was needed.
+No generated-proof regeneration or SMT limit increase. End-to-end task wall
+was not separately instrumented; command walls are not an elapsed timeline.
+An initial evidence-recording attempt stopped before mutations on historical
+controls lacking optional native_source fields. The corrected schema handling
+keeps their exact dictionaries; its wall was not separately measured. No test rerun.
+
 Separate327-frame visual render:49.839s.
 
 ## Ten guarded zero-FMA native DAG conversions: 2026-12-16
