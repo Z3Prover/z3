@@ -220,6 +220,12 @@ becomes PASS is an intentional public gain, not an unchanged-artifact control.
 Retain the failed expectation probe, original raw outputs and same-route AND
 calibration controls; do not relabel existing matrix marks or ACCEPT counts.
 
+For commuted nested Boolean complements (row 569, rule 27), retain the actual
+source operand order in exported metadata. Hydrate unused child views rather
+than swapping request/source links to reuse another rule: the primitive model
+must describe the real AST. Separate shape, pointwise composition and a
+fuel-zero wrapper; these obligations verify in 362ms/85ms/19ms at existing limits.
+
 Direct Boolean Array idempotence (row 567, rule 26) authenticates both mapped
 Boolean domains/range, canonical AND/OR, arity, array sorts and identical operand
 links. Keep it separate from nested-duplicate rules. Use concrete global fixture
@@ -230,6 +236,48 @@ or rerun native tests when the generated C/header and all native inputs are
 byte-identical to the already validated build; audit that identity explicitly.
 Capture those input hashes alongside the validated binary before proof-only
 retries, rather than discovering after regeneration that the binding is missing.
+
+Replacement-all acceptance uses `--acceptance-family sequence-replace-all`.
+Native primitive tag 447 has canonical name `str.replace_all` even for generic
+sequences; authenticate zero parameters, ternary arity and all sequence sorts.
+Read actual native exports before constructing controls: a guessed canonical
+spelling can make fixtures pass while real DAGs remain PARTIAL. Recompile the
+unchanged checker on repaired exports and attribute zero gains to transport.
+Use nonoverlapping finite-list semantics, preserve the nullable-source guard
+for self replacement, and leave undecidable matches/fuel exhaustion residual.
+Separate model-free shape facts from semantic composition rather than raising
+proof limits. Retain the numeric controls and all explicit fixture roots.
+
+For higher-order sequence proofs, separate model-free output views and sorts
+from primitive projection lemmas and list induction. A shape predicate alone
+may still leave expensive unfolding in a quantified dispatcher: expose its
+branch-specific consequences in small lemmas before semantic reasoning.
+Compose the final list equalities in a model-free, fuel-zero helper, then
+return the AST equality through a narrow bridge. This reduces the higher-order
+dispatcher from a failed 379s to a verified 35.7s, with a 13ms equality helper
+and 131ms bridge, without raising limits or assuming rewrite equations.
+Keep captured functions and offsets closed and preserve de Bruijn argument order.
+
+For one-character replacement/regex preimages, prove replacement-as-map and
+language inverse images independently of the AST model. Decode authenticated
+literals, bounded finite ranges, allchar, concatenation, union, star and loops
+into a small semantic representation; include every actual intermediate DAG
+leaf, such as union reassociation/reordering and literal concatenation. Isolate
+range decoding shape, interval semantics and the primitive model bridge:
+these verify in 43ms / 49ms / 110ms and reduce the failed 105s decoder proof
+to 34s without raising limits. Use `--acceptance-family regex-replace-preimage`
+and explicitly retain its twelve fixture roots and prior 461 control outcomes.
+If already-published exporter changes left historical typed hashes stale,
+retain that failed probe, require all other historical hashes to match, and
+freeze/replay current typed bytes exactly. Inherited drift earns no new gains.
+
+For commuted nested Boolean-map duplicates, retain the original nested node
+instead of reconstructing or sorting its operands. Authenticate both mapped
+functions, both Boolean domains, array signatures and the shared-child links;
+AND/OR must match. Reuse existing child views and keep the request ABI unchanged.
+Small model-free shape, pointwise and fuel-zero wrapper proofs verify in
+276ms / 77ms / 18ms. Check both nested operand orders and proof modes, forged
+functions at either level and mixed-operator refusals through the native path.
 
 String/numeric acceptance uses `--acceptance-family sequence-numeric` and
 `ArenaSequenceNumericTests`, retaining all 248 earlier sequence controls and
@@ -795,10 +843,11 @@ Continue the theory-gap/acceptance milestone stream on `arena1`, preserving its
 local work. Commit and push each validated milestone to `origin/arena1`, never
 to `arena`. After every successful push, publish its visuals with
 `gh workflow run update-coz3-pages.yml --repo Z3Prover/bench -f arena_ref=arena1 -f refresh_nfv=false`
-and verify the publisher, Pages deployment and exact live artifacts. The
-publisher retains its global lock through live-byte verification; do not
-release it at the Git push or refresh unrelated NFV history for an arena-only
-milestone.
+asynchronously. Do not wait for or verify CoZ3 commits, publisher completion,
+Pages deployment or live artifacts; these are not milestone or idle-schedule
+gates. Leave the publisher's own locking/validation unchanged and do not claim
+that visuals are live without evidence. This dispatch-only policy supersedes
+older publication-verification requirements in historical plans and handoffs.
 Then pull `origin arena` into `arena1` before beginning the next milestone;
 preserve concurrent changes and revalidate only the intersecting cone. Keep the
 merge local until the next milestone push, and never force-push either branch.

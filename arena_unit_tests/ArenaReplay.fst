@@ -10,6 +10,8 @@ module S = Z3.Datatype.Signature
 module U = Z3.Proof.Syntax
 module I = FStar.UInt32
 module A = Z3.Arith.RewriteDispatch
+module Complex = Z3.Complex.RewriteDispatch
+module Transcendental = Z3.Arith.Transcendental.RewriteDispatch
 module ScopedArithmetic = Z3.Arith.Integer.ScopedComparison
 module IndexedBitwise = Z3.Arith.Integer.IndexedBitwise
 module B = Z3.Bv.RewriteDispatch
@@ -45,6 +47,7 @@ module RepetitionRegex = Z3.Regex.RepetitionDispatch
 module SingletonRegex = Z3.Regex.SingletonDispatch
 module CharacterClassRegex = Z3.Regex.CharacterClassDispatch
 module WordSequence = Z3.Seq.WordDispatch
+module NativeReplacementSequence = Z3.Seq.NativeReplacementDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
 module ExtendedSets = Z3.FiniteSet.ExtendedDispatch
 module EqualitySets = Z3.FiniteSet.EqualityDispatch
@@ -73,6 +76,9 @@ module EqualitySequence = Z3.Seq.EqualityDispatch
 module ReplacementSequence = Z3.Seq.ReplacementDispatch
 module ExtendedSearchSequence = Z3.Seq.SearchExtendedDispatch
 module NumericSequence = Z3.Seq.NumericDispatch
+module ReplaceAllSequence = Z3.Seq.ReplaceAllDispatch
+module HigherAlgebraSequence = Z3.Seq.HigherOrderAlgebra
+module ReplacePreimageRegex = Z3.Regex.ReplacePreimageDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -86,7 +92,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      Binders.check a b || NativeBinders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
      Basic.check a b || Distinct.check a b || ValueIte.check a b ||
-     FiniteDomain.check a b ||
+     FiniteDomain.check a b || Complex.check a b || Transcendental.check a b ||
      A.check 64 a b || B.check a b || Regex.check a b || ReverseRegex.check a b || LoopRegex.check a b ||
      ClosureRegex.check a b ||
      AlgebraRegex.check a b ||
@@ -100,7 +106,8 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      RangeEmptinessRegex.check a b ||
      RepetitionRegex.check a b ||
      SingletonRegex.check a b || CharacterClassRegex.check a b ||
-     WordSequence.check a b || Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
+     NativeReplacementSequence.check a b || WordSequence.check a b ||
+     Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
      ConditionalSequence.check a b || ElementSequence.check a b || CharacterSequence.check a b ||
@@ -109,6 +116,9 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      ReplacementSequence.check a b || ReplacementSequence.check_length a b ||
      ExtendedSearchSequence.check a b ||
      NumericSequence.check a b ||
+     ReplaceAllSequence.check a b ||
+     HigherAlgebraSequence.check a b ||
+     ReplacePreimageRegex.check a b ||
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||

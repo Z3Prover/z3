@@ -79,6 +79,7 @@
     X(arena_certified_ff) \
     X(arena_certified_fp) \
     X(arena_certified_pb) \
+    X(arena_certified_complex) \
     X(optional) \
     X(bit_vector) \
     X(fixed_bit_vector) \

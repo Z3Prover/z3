@@ -174,6 +174,20 @@ let applicable (p:request) (rule:U.t) =
   else if rule = 26ul then boolean_inputs p && same_array p.source p.a &&
     (boolean_map p.source 2ul 2ul || boolean_map p.source 2ul 3ul) &&
     p.source.function_domain2 = p.source.range && p.a.id = p.i.id
+  else if rule = 27ul then boolean_inputs p && same_array p.source p.a &&
+    boolean_map p.source 2ul 2ul && p.source.function_domain2 = p.source.range &&
+    boolean_map p.a 1ul 1ul && same_array p.a p.base && p.a.arg0 = p.base.id &&
+    boolean_map p.base 2ul 2ul && p.base.function_domain2 = p.base.range &&
+    same_array p.base p.si && same_array p.base p.sv &&
+    p.base.arg0 = p.si.id && p.base.arg1 = p.sv.id &&
+    (p.i.id = p.si.id || p.i.id = p.sv.id)
+  else if rule = 28ul then boolean_inputs p && same_array p.source p.a &&
+    (boolean_map p.source 2ul 2ul || boolean_map p.source 2ul 3ul) &&
+    p.source.function_domain2 = p.source.range &&
+    boolean_map p.a 2ul p.source.function_op && p.a.function_domain2 = p.a.range &&
+    same_array p.a p.base && same_array p.a p.si &&
+    p.a.arg0 = p.base.id && p.a.arg1 = p.si.id &&
+    (p.i.id = p.base.id || p.i.id = p.si.id)
   else false
 let classify (p:request) : r:U.t{r = 0ul \/ applicable p r} =
   if applicable p 1ul then 1ul else if applicable p 2ul then 2ul
@@ -188,7 +202,8 @@ let classify (p:request) : r:U.t{r = 0ul \/ applicable p r} =
   else if applicable p 19ul then 19ul else if applicable p 20ul then 20ul
   else if applicable p 21ul then 21ul else if applicable p 22ul then 22ul
   else if applicable p 23ul then 23ul else if applicable p 24ul then 24ul
-  else if applicable p 25ul then 25ul else if applicable p 26ul then 26ul else 0ul
+  else if applicable p 25ul then 25ul else if applicable p 26ul then 26ul
+  else if applicable p 27ul then 27ul else if applicable p 28ul then 28ul else 0ul
 
 type index (carrier:eqtype) =
   | Integer: int -> index carrier
@@ -335,4 +350,16 @@ val lemma_boolean_or (#carrier:eqtype) (p:request) (r:U.t)
 val lemma_boolean_idempotence (#carrier:eqtype) (p:request)
     (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
   : Lemma (requires applicable p 26ul /\ boolean_meaning p.source av)
+          (ensures av p.source.id j == av p.a.id j)
+let commuted_complement_target (#carrier:eqtype) (p:request)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier)) : GTot bool =
+  av p.i.id j && not (av (if p.i.id = p.si.id then p.sv.id else p.si.id) j)
+val lemma_commuted_complement (#carrier:eqtype) (p:request)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
+  : Lemma (requires applicable p 27ul /\ boolean_meaning p.source av /\
+                    boolean_meaning p.a av /\ boolean_meaning p.base av)
+          (ensures av p.source.id j == commuted_complement_target p av j)
+val lemma_commuted_duplicate (#carrier:eqtype) (p:request)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
+  : Lemma (requires applicable p 28ul /\ boolean_meaning p.source av /\ boolean_meaning p.a av)
           (ensures av p.source.id j == av p.a.id j)
