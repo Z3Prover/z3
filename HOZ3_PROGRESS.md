@@ -27,6 +27,7 @@
 | Pointwise lambda definitions | 2131 | 2390 | 392 | 4495 |
 | Predicate separation | 2132 | 2390 | 391 | 4495 |
 | Pointwise predicate elimination | 2132 | 2390 | 391 | 4495 |
+| Constant function witnesses | 2141 | 2390 | 388 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -774,3 +775,7 @@ part of the goal.
 **Focused comparison.** Z3 now proves the target in **0.021 s**,
 down from a five-second timeout. Disabling `tptp.lambda_witnesses`
 restored the timeout.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,141** of 4,495 problems at 5 s, compared with **2,132** in the preceding published sweep under the same settings. Fast Vampire misses changed **391 -> 388**. The raw comparison had 9 gains and 0 losses. A six-worker paired recheck reproduced 3 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `ALG267^1.p`, `ALG267^2.p`, `SYO885^1.033.003.p`.
