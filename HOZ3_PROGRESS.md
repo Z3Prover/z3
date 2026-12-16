@@ -39,6 +39,7 @@
 | SYO311 Boolean truth table | 0 | 1 | 1 |
 | SYO364 mixed-binder Leibniz equality | 0 | 1 | 1 |
 | NUM419 iteration witness | 0 | 1 | 1 |
+| SEV084 equality relation witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -562,3 +563,30 @@ varies while the application arguments are fixed.
 **Full-corpus comparison.** The new 16-worker sweep solved **2,119** of 4,495 problems at 5 s, compared with **2,114** in the preceding published sweep under the same settings. Fast Vampire misses changed **408 -> 405**. The raw comparison had 7 gains and 2 losses. A six-worker paired recheck reproduced 3 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `NUM020^1.p`, `NUM419^1.p`, `NUM799^1.p`.
+
+### SEV084^5: try equality as a binary relation witness
+
+Vampire proved `Problems/SEV/SEV084^5.p` in **0.046 s** in an isolated
+proof run. The preceding Z3 timed out at five seconds.
+
+**Informal proof.** Let `R(P,Q)` mean `P = Q`. Equality is reflexive
+and transitive. The all-true and all-false predicates disagree at
+every individual; since the domain is nonempty, `R` does not relate them.
+
+**What Vampire did.** Primitive instantiation chose the equality lambda
+(`f159`). Beta/eta normalization exposed ordinary equalities (`f165`).
+Argument congruence ruled out equality of the true and false predicates
+(`f112`-`f118`), and demodulation used transitivity to contradict the
+remaining case (`f187`-`f191`).
+
+**Change.** Z3 now tries the closed candidate `lambda x y. x = y` for a
+binary predicate with matching argument sorts. Boolean argument sorts
+already have this candidate in the truth-table search. The rewrite
+discharges the existential only if the entire substituted body
+normalizes to `true`. A negative test checks that reflexivity alone
+does not suffice when another conjunct forbids symmetric edges.
+
+**Focused comparison.** Z3 now proves `SEV084^5.p` in **0.016 s**.
+Disabling `tptp.lambda_witnesses` restores the timeout. The same
+candidate also proved `SEV087^5.p` in **0.019 s** and `SEV158^5.p`
+in **0.018 s**; both previously timed out.
