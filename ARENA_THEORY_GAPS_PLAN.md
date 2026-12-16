@@ -1,6 +1,69 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: R38 sequence boundary integration
+## Current arena3 continuation: native unconstrained integration
+
+Incoming `cbe549818` and published `2ccbbb1bd` are integrated and validated:
+165native tests,15model-validated fixtures, local Python/basic SMT checks and
+19fresh native DAGs pass. All706proof/runtime/producer identities and complete
+498/498checked/86client provenance authenticate unchanged;4418controls pass.
+Preserve the proof-disabled elimination boundary, model reconstruction, cached
+parameter updates and datatype/shared-choice privacy. Retain all302parent frames
+and one zero-gain integration frame:303total;1093ACCEPT/51PARTIAL/1unsupported.
+
+The next genuine proof targets remain sequence680,687and699/700. Freeze the old
+compiled checker and actual native DAGs before authoring a change. The remaining
+23sequence/regex/character,12FP,9arithmetic,6recursive and1array PARTIAL rows and
+unsupported raw division196retain their semantic boundaries. Bit-vectors remain
+262/262ACCEPT. Keep the existing five-minute monitor and32-worker ceiling.
+
+Correction to older retained array-plan shorthand: row580 does not require an
+infinite domain or distinct inhabitants for its actual quantified rewrite.
+`store(const(x),ui,y)=const(z)` is equivalent to
+`forall i:U. ite(i=ui,y,x)=z` on every nonempty U, including a singleton.
+Its five pending leaves need arbitrary-index lambda/extensionality and binder
+interpretation support. Preserve singleton-domain negative controls; do not
+silently strengthen the result to `x=z` and `y=z`. No new semantic assumption
+is authorized. Historical parent paragraphs below remain verbatim in their
+original scopes.
+
+Publish only to `arena3`, immediately pull `arena`, and resume any new pending
+merge rather than overlapping native work or production-cache writers.
+
+## Current arena3 continuation: datatype Basic integration
+
+Incoming `e661d3453` extends Basic opaque relation certificates and shared-choice
+privacy to datatype carriers. Native expansion/privacy/theory suites and fresh
+native extraction pass. All706proof/runtime/producer sources,498production
+checked identities,498complete-client proof checked identities and86client
+sources authenticate exactly against published R38. No unchanged F* gate or
+checker compile is repeated. The19fresh byte-identical native DAGs and4418
+namespaced control calls pass via the authenticated R38 library.
+
+Keep all1,145incoming case dictionaries, all301distinct parent frames, all
+historical metadata/prose and the new zero-gain integration frame:302frames.
+Counts remain1093ACCEPT/51PARTIAL/1unsupported. Do not infer constructor
+disequality, distinct values or infinite carriers. The three changed native C++
+raw/index pairs are captured before build and authenticated afterwards.
+
+After documentary/raw-index closeout, publish only to `arena3`, immediately pull
+`arena` and retain the existing five-minute monitor. No owned production writer
+is active; preserve the32-worker aggregate ceiling. Next inspect native680,687
+and699/700before changing a checker. Freeze the old checker/native leaves first.
+The23sequence/regex/character,12FP,9arithmetic,6recursive and1array PARTIAL rows,
+unsupported196, and all semantic boundaries in the retained R38 plan remain.
+Bit-vectors stay262ACCEPT/0PARTIAL/0unsupported.
+
+## Retained historical parent handoff (not current instructions)
+
+Publish this genuine ten-gain milestone and the already validated local R35
+merge only toorigin/arena1. Immediately dispatch Bench witharena_ref=arena1 and
+refresh_nfv=false, without publisher/CoZ3/Pages verification. Then actually pull
+origin arena using--no-commit --no-ff; validate the intersecting incoming cone
+and preserve that next merge locally. Only then change to the rewrite track,
+with at least ten genuine allowed native improvements and no arithmetic/BV/
+sequence/regex engine development. Keep the two-minute idle schedule active.
+
+## Historical arena3 continuation: R38 sequence boundary integration
 
 The required post-push pull of `79c8e7804` into `87f19e970` combines the ten
 incoming sequence/regex/character gains with exact published suffix row652.
