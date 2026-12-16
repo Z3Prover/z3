@@ -11,6 +11,8 @@
 | Constant predicate witnesses | 2085 | 2390 | 432 | 4495 |
 | Pre-projection reference | 2088 | 2390 | 434 | 4495 |
 | Projection witnesses | 2090 | 2390 | 434 | 4495 |
+| Pre-universal predicate reference | 2093 | 2390 | 433 | 4495 |
+| Universal predicate literals | 2092 | 2390 | 432 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -229,3 +231,7 @@ but does not cross an existential or apply to a fixed predicate head.
 `Unsatisfiable` in **0.018 s**. Disabling the witness pass restored
 `GaveUp`. The targeted tests, default native suite, and CLI and Python
 smoke checks passed.
+
+**Full-corpus comparison.** The sequential 16-worker sweeps solved **2,093 -> 2,092** of 4,495 problems at 5 s; fast Vampire misses changed **433 -> 432**. The raw comparison had 3 gains and 4 losses. A six-worker paired recheck reproduced 2 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SYN991^1.p`, `SYO286^5.p`.
