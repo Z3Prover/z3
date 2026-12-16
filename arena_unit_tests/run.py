@@ -1346,6 +1346,11 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     45202: ("transcendental_shared_pending_occurrences", 2),
     **{45300 + i: (f"transcendental_pi_accept_{i}", 0) for i in range(14)},
     **{45400 + i: (f"transcendental_pi_false_or_unsupported_{i}", 1) for i in range(16)},
+    **{45500 + i: (f"transcendental_inverse_accept_{i}", 0) for i in range(26)},
+    **{45600 + i: (f"transcendental_inverse_false_or_unsupported_{i}", 1) for i in range(30)},
+    45700: ("transcendental_inverse_wrong_advertised_root", 4294967295),
+    45701: ("transcendental_inverse_disconnected_transitivity", 4294967295),
+    45702: ("transcendental_inverse_shared_pending_occurrences", 2),
 }
 BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
@@ -1720,6 +1725,7 @@ def prepare(args):
             "glue/proof/Z3.Proof.BinderGuard.fst",
             "theories/complex/Z3.Complex.RewriteDispatch.fst",
             "theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fst",
+            "theories/arith/Z3.Arith.Transcendental.InverseDispatch.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",

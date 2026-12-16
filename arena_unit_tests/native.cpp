@@ -602,12 +602,30 @@ struct exporter {
                 return !d->get_num_parameters() && !d->get_arity() && !a->get_num_args() &&
                     arith.is_real(a) ? 1200 : 0;
             case OP_EXP: case OP_LOG: case OP_SIN: case OP_COS: case OP_TAN:
+            case OP_ASIN: case OP_ACOS: case OP_ATAN:
+            case OP_SINH: case OP_COSH: case OP_TANH:
+            case OP_ASINH: case OP_ACOSH: case OP_ATANH:
                 if (d->get_num_parameters() || d->get_arity() != 1 || a->get_num_args() != 1 ||
                     !arith.is_real(a) || !arith.is_real(a->get_arg(0)) ||
                     d->get_domain(0) != a->get_arg(0)->get_sort())
                     return 0;
-                return k == OP_EXP ? 1201 : k == OP_LOG ? 1202 :
-                    k == OP_SIN ? 1203 : k == OP_COS ? 1204 : 1205;
+                switch (k) {
+                case OP_EXP: return 1201;
+                case OP_LOG: return 1202;
+                case OP_SIN: return 1203;
+                case OP_COS: return 1204;
+                case OP_TAN: return 1205;
+                case OP_ASIN: return 1206;
+                case OP_ACOS: return 1207;
+                case OP_ATAN: return 1208;
+                case OP_SINH: return 1209;
+                case OP_COSH: return 1210;
+                case OP_TANH: return 1211;
+                case OP_ASINH: return 1212;
+                case OP_ACOSH: return 1213;
+                case OP_ATANH: return 1214;
+                default: return 0;
+                }
             case OP_COMPLEX: case OP_REAL_PART: case OP_IMAG_PART: {
                 bool constructor = k == OP_COMPLEX;
                 unsigned arity = constructor ? 2 : 1;
@@ -901,11 +919,12 @@ struct exporter {
         auto const& number = arith.to_irrational_algebraic_numeral(e);
         scoped_mpz_vector coefficients(am.qm());
         am.get_polynomial(number, coefficients);
-        if (coefficients.size() != 3 || !am.qm().is_one(coefficients[2]) ||
+        if (coefficients.size() != 3 || !am.qm().is_pos(coefficients[2]) ||
             !am.qm().is_zero(coefficients[1]) || !am.qm().is_neg(coefficients[0]))
             return false;
-        rational radicand = -rational(coefficients[0]);
-        if (radicand > rational("18446744073709551616")) return false;
+        rational radicand = -rational(coefficients[0]) / rational(coefficients[2]);
+        rational bound("18446744073709551616");
+        if (numerator(radicand) > bound || denominator(radicand) > bound) return false;
         unsigned index = am.get_i(number);
         if (index != 1 && index != 2) return false;
         expr_ref base(arith.mk_numeral(radicand, false), m);
@@ -973,8 +992,9 @@ struct exporter {
                 declaration_name = names[op - 1100];
             }
             if (op == 1200) declaration_name = "pi";
-            if (op >= 1201 && op <= 1205) {
-                char const* names[] = {"exp", "log", "sin", "cos", "tan"};
+            if (op >= 1201 && op <= 1214) {
+                char const* names[] = {"exp", "log", "sin", "cos", "tan", "asin", "acos", "atan",
+                    "sinh", "cosh", "tanh", "asinh", "acosh", "atanh"};
                 declaration_name = names[op - 1201];
             }
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
@@ -1571,7 +1591,17 @@ void test_transcendental_transport() {
     terms.push_back(arith.mk_sin(x));
     terms.push_back(arith.mk_cos(x));
     terms.push_back(arith.mk_tan(x));
-    char const* names[] = {"exp", "log", "sin", "cos", "tan"};
+    terms.push_back(arith.mk_asin(x));
+    terms.push_back(arith.mk_acos(x));
+    terms.push_back(arith.mk_atan(x));
+    terms.push_back(arith.mk_sinh(x));
+    terms.push_back(arith.mk_cosh(x));
+    terms.push_back(arith.mk_tanh(x));
+    terms.push_back(arith.mk_asinh(x));
+    terms.push_back(arith.mk_acosh(x));
+    terms.push_back(arith.mk_atanh(x));
+    char const* names[] = {"exp", "log", "sin", "cos", "tan", "asin", "acos", "atan",
+        "sinh", "cosh", "tanh", "asinh", "acosh", "atanh"};
     for (unsigned i = 0; i < terms.size(); ++i) {
         expr* term = terms.get(i);
         std::vector<std::string> parameters;
@@ -1636,7 +1666,7 @@ void test_quadratic_algebraic_transport() {
     arith_util arith(m);
     auto& am = arith.am();
     expr_ref_vector literals(m);
-    auto check = [&](algebraic_numbers::anum const& value, bool supported, bool negative, int radicand = 0) {
+    auto check = [&](algebraic_numbers::anum const& value, bool supported, bool negative, rational const& radicand = rational(0)) {
         expr_ref literal(arith.mk_numeral(am, value, false), m);
         literals.push_back(literal);
         std::ostringstream output;
@@ -1648,7 +1678,8 @@ void test_quadratic_algebraic_transport() {
             throw std::runtime_error("quadratic algebraic literal lost its checked root representation");
         if (supported && (text.find("RootObject") != std::string::npos ||
                           (text.find("interp = Some 25") != std::string::npos) != negative ||
-                          text.find("int_params = [" + std::to_string(radicand) + "; 1]") == std::string::npos ||
+                          text.find("int_params = [" + numerator(radicand).to_string() + "; " +
+                                    denominator(radicand).to_string() + "]") == std::string::npos ||
                           text.find("int_params = [1; 2]") == std::string::npos))
             throw std::runtime_error("quadratic algebraic root selection was not preserved");
     };
@@ -1656,11 +1687,18 @@ void test_quadratic_algebraic_transport() {
         scoped_anum source(am), root(am);
         am.set(source, n);
         am.root(source, 2, root);
+        check(root, true, false, rational(n));
+        am.neg(root);
+        check(root, true, true, rational(n));
+    }
+    scoped_anum source(am), root(am), shifted(am), one(am);
+    for (rational const& n : {rational(1, 2), rational(3, 2), rational(2, 3)}) {
+        am.set(source, n.to_mpq());
+        am.root(source, 2, root);
         check(root, true, false, n);
         am.neg(root);
         check(root, true, true, n);
     }
-    scoped_anum source(am), root(am), shifted(am), one(am);
     am.set(source, 2);
     am.root(source, 3, root);
     check(root, false, false);
@@ -1669,6 +1707,9 @@ void test_quadratic_algebraic_transport() {
     am.add(root, one, shifted);
     check(shifted, false, false);
     am.set(source, rational("36893488147419103232").to_mpq());
+    am.root(source, 2, root);
+    check(root, false, false);
+    am.set(source, (rational(1) / rational("36893488147419103232")).to_mpq());
     am.root(source, 2, root);
     check(root, false, false);
     expr_ref named(m.mk_const("RootObject", arith.mk_real()), m);

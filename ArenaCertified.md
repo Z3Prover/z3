@@ -1,3 +1,49 @@
+## Inverse/hyperbolic native-DAG integration: 2026-12-16
+
+Twenty genuine PARTIAL-to-ACCEPT conversions are now recorded for
+**241-246,249-250,256-267**. A real scoped Pulse/Cherry run checks all20
+new native DAGs, preserves the ten prior transcendental ACCEPTs
+**240,247-248,251-252,254-255,268-270**, and passes **122 runtime controls**:
+all63 original controls and59 new positive, domain/sign/declaration/scope,
+budget, root-connection and repeated-pending-occurrence controls.
+
+`Z3.Arith.Transcendental.InverseDispatch` extends, rather than changes,
+the existing checker's interpretation. It uses the previously proved explicit
+principal inverse basis and independently selected exterior values, and shares
+the existing Real-power semantics. The half-power/square-root bridge follows
+the standard library's `pow_half` theorem, with a separate zero-base proof.
+No new rewrite-result axiom, admission, producer regeneration or raised proof
+limit is introduced. The exact-angle matcher covers the first-quadrant
+twelfth signatures; these fixture ACCEPTs are not unrestricted rule coverage.
+Row253's unguarded integer-pi tangent shift remains excluded at poles.
+
+Native transport authenticates all nine new unary Real declarations, including
+their complete sorts, arity and parameters. Pure non-monic quadratic algebraic
+literals, notably `sqrt(1/2)`, are reflected as signed half-powers of their exact
+positive rational radicand. Both numerator and denominator retain a magnitude
+bound; opaque namesakes, shifted/cubic roots and oversized inputs stay opaque.
+The native self-tests cover both root signs and unsupported transports.
+
+The complete30-source local implementation closure passes against staged
+Git blobs. Canonical real replay then passes its496-source production gate,
+all four fixture roots, extraction, GCC15 compilation and the30 DAGs/122 controls.
+A staged-byte audit initially found only CRLF/LF differences in the imported
+`Z3.Seq.StringToInt.fst` / `.fsti`; their original bytes and first receipt are
+preserved, and the complete replay was rerun on canonical bytes. All593
+recorded replay/dependency inputs now match staged blobs. Timings, tool/source
+identities and failed attempts are recorded in `ARENA_PROFILE.md`.
+
+The immutable30-row receipt is `build\arena_transcendental_inverse_v4`.
+The gain-only receipt, `build\arena_transcendental_inverse_gain_v2`, links its
+exact result/library/source hashes and independently replays the20 gains plus
+all controls without rebuilding proofs. Publication round:
+`arith-transcendental-inverse-native-20261216`.
+The mixed arithmetic snapshot is now **213 ACCEPT /8 PARTIAL /1 unsupported**
+of222 rows. Only the20 gain cells are renewed; preservation cases, unrelated
+rows and the dated full-campaign measurements are not relabeled as fresh work.
+Remaining arithmetic work is the guarded/pole-sensitive row253, seven algebraic
+rows118-119,162,197-199,239, and the next n-ary division milestone196.
+
 ## Remaining transcendental axiomatization: 2026-12-16
 
 `Z3ArithTranscendentals.fsti` / `.fst` now provide mathematical contracts and
@@ -4079,7 +4125,6 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [Replacement regex-preimage semantic acceptance](#replacement-regex-preimage-semantic-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -4900,126 +4945,11 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 <!-- arena-scoped-acceptance:start -->
 ### Scoped proof-acceptance milestones
 
-**`arithmetic-int-power-expansion`**: 3 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T08:17:16.343225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-int-power-zero-equality`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T09:11:36.595039+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-int-odd-power-sign`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T20:23:33.009541+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-int-odd-product-sign`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T20:55:10.835239+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-int-common-exponent`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T21:14:34.960225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-int-common-base`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T21:32:13.774772+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`Arithmetic indexed integer normalized rules`**: 9 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-indexed); replayed 2026-12-15T22:47:48.289481+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-real-power-20261216-units-products-reciprocals`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T00:28:55.138900+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-real-power-20261216-composition-exact-roots`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T00:52:23.247313+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-real-power-20261216-algebraic-transport`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T01:11:34.774774+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-ground-membership`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-ground); replayed 2026-12-15T17:34:23.989370+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-language-emptiness-reversal`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-language); replayed 2026-12-15T18:48:48.542393+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-interval-word-languages`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-interval-word); replayed 2026-12-15T20:21:38.948933+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`sequence-equality-cancellation`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-equality); replayed 2026-12-15T21:30:35.575449+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`sequence-first-replacement-and-containment`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-replacement); replayed 2026-12-15T22:23:29.526429+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`sequence-symbolic-and-singleton-search`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-search-extended); replayed 2026-12-15T23:23:10.835115+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-loop-concatenation-and-language-algebra`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-loop-algebra); replayed 2026-12-16T00:18:39.495664+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`sequence-numeric-primitive-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-numeric); replayed 2026-12-16T01:25:30.366752+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-**`arena3: twenty integer PB proof closures`**: 20 native proof checks changed to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`accept-datatype-dt1-11-arena3`**: 11 native proof checks changed to ACCEPT 0 (datatype); replayed 2026-12-14T23:00:01.737145+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arena3-array-boolean-10-2026-12-15`**: 10 native proof checks changed to ACCEPT 0 (array); replayed 2026-12-15T00:55:06.150516+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arena3-array-function-10-2026-12-15`**: 10 native proof checks changed to ACCEPT 0 (array-function); replayed 2026-12-15T02:12:32.601514+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arena3-binder-11-2026-12-15`**: 11 native proof checks changed to ACCEPT 0 (binder); replayed 2026-12-15T04:08:01.235262+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`accept-typed-value-10`**: 10 native proof checks changed to ACCEPT 0 (typed-value); replayed 2026-12-15T09:06:29.621584+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`accept-indexed-legacy-10`**: 10 native proof checks changed to ACCEPT 0 (indexed-legacy); replayed 2026-12-15T17:37:48.768625+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arena3-bv-subtraction-2`**: 2 native proof checks changed to ACCEPT 0 (bv-subtraction); replayed 2026-12-16T00:12:55.531570+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arena3-guarded-smod-zero-1`**: 1 native proof checks changed to ACCEPT 0 (legacy-smod); replayed 2026-12-16T00:56:41.445567+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`sequence-replace-all-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-replace-all); replayed 2026-12-16T02:28:50.736735+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`sequence-higher-algebra-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-higher-algebra); replayed 2026-12-16T03:33:28.889675+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-replace-preimage-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-replace-preimage); replayed 2026-12-16T04:13:51.478650+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-**`arithmetic-complex-six-20261216`**: 6 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-complex); replayed 2026-12-16T02:25:48.507379+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-transcendental-core-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T02:47:19.105850+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-transcendental-pi-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T03:00:17.029327+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-**`arena3-nary-nand-nor-1`**: 1 native proof checks changed to ACCEPT 0 (bv-nand-nor); replayed 2026-12-16T02:24:58.245224+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arith-transcendental-inverse-native-20261216`**: 20 native proof checks changed to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T13:37:15.454572+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
-
-The retained Int-array replay engines cover one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker has a combined 512-node budget and a 64-store shadow-search bound. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
-
-The additional primitive array engine checks one-dimensional Int-indexed, Int-valued arrays with concrete primitive select/store/constant, Int equality, array extensional equality, integer ITE, Boolean conjunction, same-base/index equal-store and constant-store/default equality semantics. Opaque terms have arbitrary interpretations; no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, a combined 512-node budget and a 64-store shadow-search limit fail closed. Other element/index sorts and broader array operations remain outside this engine. Producer certification flags and unrelated replay measurements are preserved.
-
-Boolean-array replay interprets authenticated native Boolean map/set declarations pointwise over Int indices and Bool elements. Exhaustive truth-table soundness covers every valuation of at most three opaque array atoms, with 128 combined AST nodes; subset and array equality quantify over every Int index. Boolean literal constants, NOT, AND, OR, union and difference have concrete primitive meanings, not assumed rewrite laws or sampled indices. Opaque mapped functions, other carriers and binder/default-array laws remain outside this engine.
-
-Pseudo-Boolean replay interprets genuine integer threshold/coefficient parameters and cardinalities, with exact declarations and Boolean signatures. A proved Shannon compiler reduces weighted sums to the existing exhaustive Boolean truth-table checker, not a fresh solver query. Scope is closed Boolean formulas with at most three atoms, four arguments per weighted constraint, depth four and 64 combined AST nodes. Nonintegral native parameters and larger signatures remain pending.
-
-Int-array/function replay authenticates unary/binary uninterpreted Int-function declaration identities and signatures in maps, as-array and scalar calls. A proved symbolic pointwise normalizer interprets reads, stores, constants, Int lambdas and universal scalar equalities over every Int index, not samples. Opaque terms must be closed; source occurrences, conditional distribution and normal-form output are bounded independently. Other index carriers and broader function signatures remain outside this scope.
-
-Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
-
-### Replacement regex-preimage semantic acceptance
-
-The `regex-replace-preimage-semantic-acceptance` receipt converts ten actual
-native DAGs, rows 809, 953 and 967-974, from independently compiled PARTIAL
-baselines to ACCEPT0. Ordinary one-character `replace_all` is a finite-word
-map. Its inverse image distributes through concatenation, union, star,
-powers and bounded loops. Authenticated literals, finite ranges and allchar
-connect the small language representation to ordinary regex semantics.
-The same representation closes actual intermediate union reassociation/
-commutation and literal-concatenation leaves, not just final expressions.
-No accepted rewrite equations are assumptions.
-
-Separate model-free decoder shape, interval semantics and primitive model
-bridges rather than raise proof limits. All 520 compiled controls pass:
-36 bidirectional positives, 20 refusals, three advertised-root/transitivity/
-shared-DAG guards, and all 461 retained controls. Twelve explicit fixture
-roots and the complete 432-source implementation closure pass.
-
-Independent proofs reuse decimal digit parsing and round trips and compose
-primitive string/Int/BV meanings into typed value equality. Accepted rewrite
-equations are not assumptions. Separate shape, parsing, comparison, conditional
-and semantic composition lemmas keep fuel3/ifuel1/rlimit50 unchanged.
-All 315 compiled controls pass: 36 bidirectional positive checks, 28 refusals,
-three advertised-root/transitivity/shared-DAG guards, and all 248 retained
-sequence controls. Nine explicit fixture roots and the complete production
-implementation closure pass. Preserve 142 genuine producer identities,
-1,135 unselected dictionaries, nineteen prior receipts, 223 exact history
-records and 39 separate supplemental badges. Counts become
-955 ACCEPT / 186 PARTIAL / 4 unsupported; append receipt twenty and frame 224.
-No native rewrite-engine changes, producer regeneration or unrelated tests.
-Datatype replay carries native sort/constructor identity, complete bounded constructor shapes and checked recognizer/accessor/update associations. The checker proves normalization over concrete tagged products with ordinary recognition, field projection, guarded updates and structural equality. It supports one or two constructors with at most two Int fields each and 64 combined AST nodes, in closed scope. Wrong-constructor accessors retain an arbitrary primitive fallback; no unconditional accessor/update law, producer-certification assumption or fresh solver query is used.
-All 60 current baseline artifacts remain byte-identical. Fifty historical
-non-typed artifacts match; ten inherited typed-hash differences come from
-the already-published tag447 exporter, not this milestone. They earn zero
-transport or acceptance gains. Preserve 1,135 unselected dictionaries,
-22 receipts, 229 exact prior frames, 39 supplemental badges and 142 genuine
-producer identities. Counts become 985 ACCEPT / 156 PARTIAL / 4 unsupported;
-append receipt23 and frame230. No native transport or engine edits,
-producer regeneration, unrelated tests or publication verification.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -5471,33 +5401,33 @@ exercise every degree-bound branch.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
 | `sin(0)=0`; `cos(0)=1`; `tan(0)=0` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
-| `asin(0)=0`; `atan(0)=0` | ✓ | ✓ | — | — | PARTIAL 1; 0.160 | N/A | — | N/A | — | N/A | — |
-| `acos(0)=pi/2`; `acos(1)=0` | ✓ | ✓ | — | — | PARTIAL 1; 0.353 | N/A | — | N/A | — | N/A | — |
-| `sin(asin(c))=c`, numeral `-1<=c<=1` | ✓ | ✓ | — | — | PARTIAL 1; 0.173 | N/A | — | N/A | — | N/A | — |
-| `cos(acos(c))=c`, numeral `-1<=c<=1` | ✓ | ✓ | — | — | PARTIAL 1; 0.166 | N/A | — | N/A | — | N/A | — |
-| `sin(acos(c))=sqrt(1-c*c)`, numeral `-1<=c<=1` | ✓ | — | — | — | PARTIAL 1; 0.383 | N/A | — | N/A | — | N/A | — |
-| `tan(atan(x))=x` | ✓ | ✓ | — | — | PARTIAL 1; 0.198 | N/A | — | N/A | — | N/A | — |
+| `asin(0)=0`; `atan(0)=0` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
+| `acos(0)=pi/2`; `acos(1)=0` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
+| `sin(asin(c))=c`, numeral `-1<=c<=1` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | N/A | — |
+| `cos(acos(c))=c`, numeral `-1<=c<=1` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
+| `sin(acos(c))=sqrt(1-c*c)`, numeral `-1<=c<=1` | ✓ | — | — | ✓ | ACCEPT 0; 0.045 | N/A | — | N/A | — | N/A | — |
+| `tan(atan(x))=x` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
 | Sine/cosine values at integral and half-integral multiples of pi | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
 | Tangent zero at integral multiples of pi | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
-| Additional sine/cosine values at sixths, quarters, thirds, and twelfths of pi | ✓ | — | — | — | PARTIAL 1; 0.354 | N/A | — | N/A | — | N/A | — |
-| Additional defined tangent values from exact supported sine/cosine angles, cosine nonzero | ✓ | — | — | — | PARTIAL 4; 1.612 | N/A | — | N/A | — | N/A | — |
+| Additional sine/cosine values at sixths, quarters, thirds, and twelfths of pi | ✓ | — | — | ✓ | ACCEPT 0; 0.078 | N/A | — | N/A | — | N/A | — |
+| Additional defined tangent values from exact supported sine/cosine angles, cosine nonzero | ✓ | — | — | ✓ | ACCEPT 0; 0.093 | N/A | — | N/A | — | N/A | — |
 | Remove sine/cosine whole-period offsets, including recognized integral `to_real` multiples | ✓ | — | — | ✓ | ACCEPT 0; 0.324 | N/A | — | N/A | — | N/A | — |
 | Sine/cosine quarter-turn and half-turn phase shifts | ✓ | — | — | ✓ | ACCEPT 0; 0.371 | N/A | — | N/A | — | N/A | — |
 | Remove tangent integral-pi offsets, including recognized integral `to_real` multiples | ✓ | — | — | — | PARTIAL 1; 0.448 | N/A | — | N/A | — | N/A | — |
 | Expand tangent to sine divided by cosine under `expand_tan` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
 | Pi-multiple matching in either orientation, allowing legacy product normalization | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.089 | N/A | — | N/A | — | N/A | — |
-| `asin(±1)=±pi/2`; `asin(±1/2)=±pi/6` | ✓ | — | — | — | PARTIAL 1; 0.354 | N/A | — | N/A | — | N/A | — |
-| `acos(-1)=pi`; `acos(1/2)=pi/3`; `acos(-1/2)=2*pi/3` | ✓ | — | — | — | PARTIAL 1; 0.192 | N/A | — | N/A | — | N/A | — |
-| `atan(±1)=±pi/4` | ✓ | — | — | — | PARTIAL 1; 0.383 | N/A | — | N/A | — | N/A | — |
-| Normalize `asin(-x)` for recognized minus-one factors, and negative numerals less than minus one | ✓ | — | — | — | PARTIAL 1; 0.484 | N/A | — | N/A | — | N/A | — |
-| Normalize `atan(-x)` for recognized minus-one factors, and negative numerals less than minus one | ✓ | — | — | — | PARTIAL 1; 0.437 | N/A | — | N/A | — | N/A | — |
-| `sinh(asinh(x))=x` | ✓ | ✓ | — | — | PARTIAL 1; 0.303 | N/A | — | N/A | — | N/A | — |
-| `cosh(acosh(c))=c`, numeral `c>=1` | ✓ | — | — | — | PARTIAL 1; 0.306 | N/A | — | N/A | — | N/A | — |
-| `tanh(atanh(c))=c`, numeral `-1<c<1` | ✓ | — | — | — | PARTIAL 1; 0.179 | N/A | — | N/A | — | N/A | — |
-| Odd `sinh` and `tanh` for recognized minus-one factors | ✓ | — | — | — | PARTIAL 1; 0.440 | N/A | — | N/A | — | N/A | — |
-| Even `cosh` for recognized minus-one factors | ✓ | — | — | — | PARTIAL 1; 0.367 | N/A | — | N/A | — | N/A | — |
-| `sinh(0)=0`; `cosh(0)=1`; `tanh(0)=0` | — | ✓ | — | — | PARTIAL 1; 0.158 | N/A | — | N/A | — | N/A | — |
-| `asinh(0)=0`; `atanh(0)=0`; `acosh(1)=0` | — | ✓ | — | — | PARTIAL 1; 0.161 | N/A | — | N/A | — | N/A | — |
+| `asin(±1)=±pi/2`; `asin(±1/2)=±pi/6` | ✓ | — | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
+| `acos(-1)=pi`; `acos(1/2)=pi/3`; `acos(-1/2)=2*pi/3` | ✓ | — | — | ✓ | ACCEPT 0; 0.048 | N/A | — | N/A | — | N/A | — |
+| `atan(±1)=±pi/4` | ✓ | — | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
+| Normalize `asin(-x)` for recognized minus-one factors, and negative numerals less than minus one | ✓ | — | — | ✓ | ACCEPT 0; 0.126 | N/A | — | N/A | — | N/A | — |
+| Normalize `atan(-x)` for recognized minus-one factors, and negative numerals less than minus one | ✓ | — | — | ✓ | ACCEPT 0; 0.125 | N/A | — | N/A | — | N/A | — |
+| `sinh(asinh(x))=x` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
+| `cosh(acosh(c))=c`, numeral `c>=1` | ✓ | — | — | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
+| `tanh(atanh(c))=c`, numeral `-1<c<1` | ✓ | — | — | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | N/A | — |
+| Odd `sinh` and `tanh` for recognized minus-one factors | ✓ | — | — | ✓ | ACCEPT 0; 0.125 | N/A | — | N/A | — | N/A | — |
+| Even `cosh` for recognized minus-one factors | ✓ | — | — | ✓ | ACCEPT 0; 0.062 | N/A | — | N/A | — | N/A | — |
+| `sinh(0)=0`; `cosh(0)=1`; `tanh(0)=0` | — | ✓ | — | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | N/A | — |
+| `asinh(0)=0`; `atanh(0)=0`; `acosh(1)=0` | — | ✓ | — | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | N/A | — |
 | `exp(0)=1` | — | ✓ | — | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | `log(1)=0` | — | ✓ | — | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | `log(exp(x))=x` | — | ✓ | — | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |

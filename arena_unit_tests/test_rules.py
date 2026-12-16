@@ -483,7 +483,7 @@ class ArithmeticIndexedScopedAcceptance(ScopedAcceptance):
 
 class ArithmeticTranscendentalScopedAcceptance(ScopedAcceptance):
     family = "arithmetic-transcendental"
-    row_numbers = {240, 254, 268, 269, 270}
+    row_numbers = {*range(241, 247), 249, 250, *range(256, 268)}
 
     def setUp(self):
         super().setUp()
