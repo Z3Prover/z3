@@ -4,6 +4,10 @@ module L = FStar.List.Tot
 module N = Z3.Bv.NarySubtraction
 module S = Z3.Bv.Semantics
 
+let unary_identity (#n:pos) (x:S.bv n)
+  : Lemma (N.evaluate [x] == x) =
+  N.lemma_unary x
+
 let left_not_right_association ()
   : Lemma (N.evaluate #8 [10; 3; 2] == 5 /\
            S.bvsub #8 10 (S.bvsub #8 3 2) == 9) =

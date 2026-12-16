@@ -1017,6 +1017,43 @@ static void mined_bv_gaps() {
     }
 }
 
+static void bv_nary_subtraction() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    for (unsigned width : {1u, 8u, 65u}) {
+        expr_ref x(m.mk_const(symbol("sub_x"), bv.mk_sort(width)), m);
+        expr_ref y(m.mk_const(symbol("sub_y"), bv.mk_sort(width)), m);
+        expr_ref z(m.mk_const(symbol("sub_z"), bv.mk_sort(width)), m);
+        expr_ref_vector args(m);
+        expr_ref folded(x, m);
+        for (expr* operand : {x.get(), y.get(), z.get(), y.get()}) {
+            if (!args.empty())
+                folded = bv.mk_bv_sub(folded, operand);
+            args.push_back(operand);
+            expr_ref source(m.mk_app(bv.get_family_id(), OP_BSUB, args.size(), args.data()), m);
+            ENSURE(to_app(source)->get_num_args() == args.size());
+            ENSURE(!to_app(source)->get_decl()->is_associative());
+            valid(m, m.mk_eq(source, folded));
+            check(m, source);
+        }
+        bool rejected = false;
+        try {
+            expr_ref invalid(m.mk_app(bv.get_family_id(), OP_BSUB, 0, static_cast<expr* const*>(nullptr)), m);
+        }
+        catch (default_exception const&) { rejected = true; }
+        ENSURE(rejected);
+        expr_ref wrong_width(bv.mk_numeral(rational(0), width + 1), m);
+        expr* mixed[] = {x, y, wrong_width};
+        rejected = false;
+        try {
+            expr_ref invalid(m.mk_app(bv.get_family_id(), OP_BSUB, 3, mixed), m);
+        }
+        catch (default_exception const&) { rejected = true; }
+        ENSURE(rejected);
+    }
+}
+
 static void bv_smod_zero_dividend() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -3618,6 +3655,23 @@ static void arena_bv_equations() {
             equation = m.mk_eq(difference, z);
             expected = bv.mk_bv_sub(y, z);
             run(equation, expected);
+            for (unsigned count : {1u, 3u}) {
+                for (unsigned index = 0; index < count; ++index) {
+                    expr_ref_vector args(m);
+                    for (unsigned j = 0; j < count; ++j)
+                        args.push_back(j == index ? x.get() : j == 0 ? y.get() : three.get());
+                    expr_ref source(m.mk_app(bv.get_fid(), OP_BSUB, count, args.data()), m);
+                    equation = m.mk_eq(source, z);
+                    expected = z;
+                    if (index != 0)
+                        expected = bv.mk_bv_sub(args.get(0), expected);
+                    for (unsigned j = 1; j < count; ++j)
+                        if (j != index)
+                            expected = index == 0 ? bv.mk_bv_add(expected, args.get(j)) :
+                                                    bv.mk_bv_sub(expected, args.get(j));
+                    run(equation, expected);
+                }
+            }
             expr_ref negated(bv.mk_bv_neg(x), m);
             equation = m.mk_eq(negated, z);
             expected = bv.mk_bv_neg(z);
@@ -5312,6 +5366,7 @@ static void factor_backend_rules() {
 }
 
 void tst_arena_rewriter() {
+    bv_nary_subtraction();
     bv_smod_zero_dividend();
     structured_arena_parameters();
     structured_arena_drop_definitions();

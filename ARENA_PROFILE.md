@@ -5,6 +5,55 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## arena3 unary/left-fold BV subtraction: 2026-12-15
+
+Source baseline `64667a409` plus the exact attested worktree sources in
+`build\arena_nary_subtraction_final\results.json`. Rows 288/296 move from
+UNSUPPORTED to ACCEPT 0. Retained totals are **885/258/2**, with 211 frames;
+BV totals are **260/1/1**. Preserve all 1,143 unselected dictionaries, every
+previous frame/scoped receipt and the two old unsupported dictionaries.
+The user removed the ten-improvement threshold; this is an approved two-row
+milestone, not a new full-matrix campaign.
+
+| Measured phase | Seconds | Relative elapsed |
+|---|---:|---|
+| First fresh 61-source attempt, failed explicit list projection | 98.510 | `##########` |
+| Second fresh attempt, failed map type inference | 99.917 | `##########` |
+| Complete 61-source cone, dependency-cache reuse, factor 1/fresh solvers | 32.073 | `###` |
+| Exact-source 414-input production preparation, retained on final warm replay | 37.400 | `####` |
+| Final five-module fixture verification | 17.207 | `##` |
+| Cherry extraction | 11.688 | `#` |
+| GCC 15.2 compilation, unchanged O1/tail-call/debug flags | 35.642 | `####` |
+| Complete 64-client interface-consumer revalidation | 214.436 | `#####################` |
+| Downstream native build attempt, failed test argument conversion | 28.884 | `###` |
+| Native retry build | 18.264 | `##` |
+| Five passing native suites in the six-suite consumer run | 17.400 wall for run | `##` |
+| SLS regression after test-context/target-commit repair | 0.030 | `<1` |
+
+Builds and proof/cache writers were sequential, with at most 32 shared workers.
+Do not sum overlapping worker durations. Earlier native authoring builds were
+not individually timed. Failed proof/replay logs are retained separately in
+`build\arena_nary_subtraction`; final scoped artifacts and successful client
+receipts are in `build\arena_nary_subtraction_final`.
+
+The first native regression exposed the separate expression constructor's
+binary-only declaration path; both constructor overloads are now covered.
+The SLS authoring test initially omitted context term registration and committed
+target valuations; the final regression checks evaluation and repair of every
+argument position for arities 1/3/4 at widths 1/8/65. Native equation-inversion
+tests cover every operand position, with proof modes and sharing variants.
+Both SMT internalizers use actual left folds. Standard binary behavior and
+zero-function independence are preserved.
+
+The initial WSL dashboard refresh failed because its Python lacks Pillow.
+Evidence update had already completed; the existing Windows renderer generates
+the SVG/GIF/HTML instead. This is not a proof failure or an extra gain.
+All 191 focused harness tests and 17 renderer tests pass (one optional renderer
+skip); two consecutive generations produce identical SVG/GIF/HTML bytes.
+Dependency discovery and whole-client revalidation remain the largest measured
+costs; native Linux proof-source mirrors and exact-source cache reuse avoid
+unnecessary mounted-filesystem scans. No proof limits were raised.
+
 ## arena3 local follow-up pull of 017708dfa
 
 After pushing `4fe6969e2`, the required immediate pull adds the standalone

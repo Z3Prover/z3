@@ -424,11 +424,37 @@ class ScopedAcceptance(unittest.TestCase):
         self.args.rows = self.numbers
         self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
 
-    def test_smaller_batch_requires_explicit_threshold(self):
+    def test_explicit_larger_threshold_is_enforced(self):
         self.select_seven()
+        self.args.minimum_gains = 10
         with self.assertRaisesRegex(ValueError, "at least 10 genuine"):
             self.update()
         self.publish.assert_not_called()
+
+    def test_single_gain_is_sufficient_by_default(self):
+        self.numbers = {min(self.numbers)}
+        self.args.rows = self.numbers
+        self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
+        self.update()
+        result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["scoped_replays"][-1]["minimum_gains"], 1)
+
+    def test_unsupported_conversion_preserves_original_evidence(self):
+        for item in self.baseline["cases"]:
+            if item["row"] in self.numbers:
+                item.update(status="UNSUPPORTED", reason="previously unavailable arity")
+                item.pop("pulse", None)
+        (self.here / "results.json").write_text(json.dumps(self.baseline), encoding="utf-8")
+        for item in self.data["cases"]:
+            item.pop("reason", None)
+        self.update()
+        result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["scoped_replays"][-1]["previous_cases"],
+                         [c for c in self.baseline["cases"] if c["row"] in self.numbers])
+        for item in result["cases"]:
+            if item["row"] in self.numbers:
+                self.assertEqual(item["pulse"], "ACCEPT")
+                self.assertNotIn("reason", item)
 
     def test_explicit_smaller_batch_records_its_threshold(self):
         self.select_seven()

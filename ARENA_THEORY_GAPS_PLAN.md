@@ -16,18 +16,29 @@ and makes no fresh full-matrix claim. All 584 source hashes and 142 producer
 inputs are exact. Indexed/legacy controls now use 40000/40100 to avoid incoming
 value-ITE controls at 29000; historical receipt IDs remain unchanged.
 
-Row 527 remains PARTIAL: independent SMOD0/UREM0 values at zero need not agree.
-Unsupported BV arities, left-folded XNOR, recursive definition correspondence
-and possibly finite array carriers remain explicit boundaries. Do not recount
-incoming gains or run another expensive milestone campaign before ten new,
-genuine improvements. Publish the pinned validated arena3 source and verify
-the Pages deployment and all three exact live asset bytes.
+The user removed the minimum improvement threshold on 2026-12-15. Validate
+and publish coherent individual fixes or small batches; do not wait for ten.
+The native SMOD zero-dividend guard is pushed in `64667a409`. Row 527 still
+needs new guarded-DAG replay evidence; no SMOD0/UREM0 coherence is assumed.
+N-ary NAND/NOR, left-folded XNOR, recursive definition correspondence and
+possibly finite array carriers remain explicit boundaries.
+
+The approved subtraction milestone defines unary `bvsub` as identity and
+nonempty n-ary `bvsub` as the left fold of binary modular subtraction.
+Nullary subtraction is rejected, and subtraction is not associative.
+Genuine native declarations now support rows 288/296. Both actual DAGs pass
+scoped ACCEPT 0 with eight positive and ten refusal controls. The linear
+checker is connected to the constructive fold semantics by a proved value
+lemma. Complete feature closure, replay clients and downstream native
+consumers are validated before publication; only these two retained rows
+may change. Preserve prior unsupported dictionaries in the scoped receipt.
 
 The subsequent required pull adds `017708dfa` locally: a proved left-fold
 n-ary BV subtraction foundation and its renderer badge, not native arity
 support or new replay ACCEPTs. The validated replay implementation is unchanged.
-Retain it for the next ten-gain milestone; current publication stays pinned to
-the pushed `4fe6969e2337fe202e63ef3e97178e707213d805`.
+Its original dated proof remains historical evidence. The current subtraction
+milestone extends that foundation with unary identity and genuine native
+arity support rather than recounting its original semantic badge as a gain.
 
 ## Retained source-stream plan
 

@@ -1,10 +1,24 @@
 ## Current arena3 retained union
 
-The active retained snapshot is **883 ACCEPT / 258 PARTIAL / 4 unsupported**,
-with 210 historical frames. The ten-gain milestone is `a93b744af`, followed
+The active retained snapshot is **885 ACCEPT / 258 PARTIAL / 2 unsupported**,
+with 211 historical frames. The ten-gain milestone is `a93b744af`, followed
 by integration of `6d4133b29`. Ten merged native DAGs, all 35 controls,
 412 production proof inputs and 64 replay clients pass. All parent case
 dictionaries and history records are retained; this is not a new full-matrix run.
+
+The scoped `arena3-bv-subtraction-2` milestone closes rows **288/296** from
+UNSUPPORTED to **ACCEPT 0**. Unary `bvsub` is identity; nonempty n-ary `bvsub`
+is left-folded binary modular subtraction. Nullary subtraction remains invalid;
+subtraction is not marked associative. Both native declaration paths, arena
+equation inversion, SMT bit-blasting and SLS evaluation/repair support the
+definition. The proved linear checker uses `(head - sum(tail)) % 2^width`,
+with an explicit theorem connecting it to the constructive fold.
+The 61-source feature closure passes at factor one with fresh solvers;
+414 production dependencies, all 64 replay clients and 18 runtime controls pass.
+All 1,143 unselected case dictionaries, 210 previous frames and previous scoped
+receipts are unchanged. The old unsupported dictionaries remain in this
+milestone's `previous_cases`, rather than being rewritten as historical gains.
+BV coverage is **260 ACCEPT / 1 PARTIAL / 1 unsupported**.
 
 Rows 517/520/524/526 use the explicitly separate eight-bit
 `Z3.Bv.LegacyDiv0.model` profile, with arbitrary value-indexed zero-functions.
@@ -1418,7 +1432,10 @@ publication.
 |---|---|---|
 | ARITH-S01 | Left-associative Int `div` and Real `/` for at least two operands, preserving binary zero-divisor choices | `Z3.Arith.NaryDivision` and `Z3.Arith.NaryDivisionTests`; complete three-source closure verified; production model/checker unchanged |
 
-### N-ary bit-vector subtraction semantic foundation
+### Historical n-ary bit-vector subtraction semantic foundation
+
+This dated foundation predates the approved unary/native extension described
+in the current arena3 banner; its original measurements are retained below.
 
 `fstar\theories\bv\Z3.Bv.NarySubtraction.{fsti,fst}` defines subtraction on
 lists of at least two equal-width bit-vectors by left-folding the existing
@@ -3519,35 +3536,25 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 <!-- arena-scoped-acceptance:start -->
 ### Scoped proof-acceptance milestones
 
-**`accept-finite-field-ff1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (finite-field); replayed 2026-12-14T16:07:58.768306+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3: twenty integer PB proof closures`**: 20 native proof checks changed to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
-**`accept-array-a1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T18:04:08.926356+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`accept-datatype-dt1-11-arena3`**: 11 native proof checks changed to ACCEPT 0 (datatype); replayed 2026-12-14T23:00:01.737145+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
-**`accept-finite-set-fs2-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T20:18:54.269268+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3-array-boolean-10-2026-12-15`**: 10 native proof checks changed to ACCEPT 0 (array); replayed 2026-12-15T00:55:06.150516+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
-**`accept-pb-pb1-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (pseudo-Boolean); replayed 2026-12-14T22:26:07.012318+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3-array-function-10-2026-12-15`**: 10 native proof checks changed to ACCEPT 0 (array-function); replayed 2026-12-15T02:12:32.601514+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
-**`fs-fs3-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-15T01:01:02.266039+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3-binder-11-2026-12-15`**: 11 native proof checks changed to ACCEPT 0 (binder); replayed 2026-12-15T04:08:01.235262+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
-**`binder-accept-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (binder); replayed 2026-12-15T05:17:16.446471+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`accept-typed-value-10`**: 10 native proof checks changed to ACCEPT 0 (typed-value); replayed 2026-12-15T09:06:29.621584+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
-**`floating-point-structural-12`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T08:05:03.345025+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`accept-indexed-legacy-10`**: 10 native proof checks changed to ACCEPT 0 (indexed-legacy); replayed 2026-12-15T17:37:48.768625+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
-**`floating-point-special-arithmetic-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T09:46:20.401496+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`floating-point-exact-conversions`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (floating-point); replayed 2026-12-15T11:44:52.701997+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`character-native-primitives`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (character); replayed 2026-12-15T13:07:50.027428+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-language-algebra`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-algebra); replayed 2026-12-15T14:27:24.651809+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-structural-language`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-structural); replayed 2026-12-15T16:13:36.561166+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3-bv-subtraction-2`**: 2 native proof checks changed to ACCEPT 0 (bv-subtraction); replayed 2026-12-16T00:12:55.531570+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
-
-Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
 
 The retained Int-array replay engines cover one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker has a combined 512-node budget and a 64-store shadow-search bound. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
 
@@ -3555,9 +3562,13 @@ The additional primitive array engine checks one-dimensional Int-indexed, Int-va
 
 Boolean-array replay interprets authenticated native Boolean map/set declarations pointwise over Int indices and Bool elements. Exhaustive truth-table soundness covers every valuation of at most three opaque array atoms, with 128 combined AST nodes; subset and array equality quantify over every Int index. Boolean literal constants, NOT, AND, OR, union and difference have concrete primitive meanings, not assumed rewrite laws or sampled indices. Opaque mapped functions, other carriers and binder/default-array laws remain outside this engine.
 
-Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact integer bounds and coefficients, including implicit unit cardinality weights. The checker proves equality of signed mathematical sum predicates for every valuation of at most three Boolean atoms, independently checks atom coverage, and preserves native proof-DAG structural/root checks. Each endpoint has at most 128 nodes, each constraint at most eight terms, and coefficients/bounds have magnitude at most 128. Unsupported signatures, nonintegral transport and malformed parameters remain pending. This is exhaustive semantics, not sampled PB predicates, rewrite-law axioms or fresh SMT solving.
+Pseudo-Boolean replay interprets genuine integer threshold/coefficient parameters and cardinalities, with exact declarations and Boolean signatures. A proved Shannon compiler reduces weighted sums to the existing exhaustive Boolean truth-table checker, not a fresh solver query. Scope is closed Boolean formulas with at most three atoms, four arguments per weighted constraint, depth four and 64 combined AST nodes. Nonintegral native parameters and larger signatures remain pending.
+
+Int-array/function replay authenticates unary/binary uninterpreted Int-function declaration identities and signatures in maps, as-array and scalar calls. A proved symbolic pointwise normalizer interprets reads, stores, constants, Int lambdas and universal scalar equalities over every Int index, not samples. Opaque terms must be closed; source occurrences, conditional distribution and normal-form output are bounded independently. Other index carriers and broader function signatures remain outside this scope.
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
+
+Datatype replay carries native sort/constructor identity, complete bounded constructor shapes and checked recognizer/accessor/update associations. The checker proves normalization over concrete tagged products with ordinary recognition, field projection, guarded updates and structural equality. It supports one or two constructors with at most two Int fields each and 64 combined AST nodes, in closed scope. Wrong-constructor accessors retain an arbitrary primitive fallback; no unconditional accessor/update law, producer-certification assumption or fresh solver query is used.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -4110,7 +4121,7 @@ For Certified ticks, retain these additional producer/checker restrictions:
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
 | Unary ADD or MUL application reduces to its sole operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | SUCCESS | 89.313 | SUCCESS | 924.318 | N/A | — |
-| Unary SUB application reduces to its sole operand | ✓ | ✓ | — | — | UNAVAILABLE | N/A | — | N/A | — | N/A | — |
+| Unary SUB application reduces to its sole operand | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.007 | N/A | — | N/A | — | N/A | — |
 | Binary `x+0=0+x=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | SUCCESS | 87.267 | SUCCESS | 887.148 | N/A | — |
 | Binary `x−0=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | SUCCESS | 87.198 | SUCCESS | 107.683 | N/A | — |
 | Binary `x×1=1×x=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | SUCCESS | 88.163 | SUCCESS | 122.070 | N/A | — |
@@ -4118,7 +4129,7 @@ For Certified ticks, retain these additional producer/checker restrictions:
 | Binary `x−x=0` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | SUCCESS | 85.717 | SUCCESS | 93.994 | N/A | — |
 | `−(−x)=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | SUCCESS | 88.393 | SUCCESS | 86.770 | N/A | — |
 | Binary subtraction becomes addition of a negation | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.025 | SUCCESS | 91.321 | SUCCESS | 93.228 | N/A | — |
-| SUB with more than two operands becomes the first operand plus negated remaining operands | ✓ | ✓ | — | — | UNAVAILABLE | N/A | — | N/A | — | N/A | — |
+| SUB with more than two operands becomes the first operand plus negated remaining operands | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
 | Negation distributes over ADD with at least two operands | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.027 | SUCCESS | 89.431 | SUCCESS | 93.785 | N/A | — |
 | General numeral ADD, MUL, SUB and NEG evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.020 | SUCCESS | 94.196 | SUCCESS | 106.128 | N/A | — |
 | Negation lowers to multiplication by `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.017 | SUCCESS | 96.136 | SUCCESS | 115.461 | N/A | — |

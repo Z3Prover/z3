@@ -12,6 +12,7 @@ module L = FStar.List.Tot
 module M = FStar.Math.Lemmas
 module P = Z3.Arith.Linear.Semantics
 module R = Z3.Proof.Clause
+module N = Z3.Bv.NarySubtraction
 
 type form = { cst:int; terms:list (int & expr) }
 type operation =
@@ -52,8 +53,14 @@ let calculate (op:operation) (xs:list int) : int =
   | Mul, _ -> iproduct xs
   | Neg, [x] -> -x
   | Complement, [x] -> -x - 1
-  | Sub, [x; y] -> x - y
+  | Sub, x :: rest -> x - isum rest
   | _, _ -> 0
+
+let word_integers (w:pos) (xs:list (FStar.UInt.uint_t w)) : list int =
+  L.map #(FStar.UInt.uint_t w) #int (fun x -> x) xs
+
+val lemma_subtraction_value (w:pos) (xs:list (FStar.UInt.uint_t w){Cons? xs})
+  : Lemma (calculate Sub (word_integers w xs) % pow2 w == N.evaluate xs)
 
 let width_sorts (w:int) (args:list expr) : list sort =
   L.map (fun _ -> B.bv_sort w) args
@@ -66,10 +73,10 @@ let classify (f:func_decl) (args:list expr) : option (pos & operation) =
     then None
     else if Cons? args && tag = B.op_add then Some (w, Add)
     else if Cons? args && tag = B.op_mul then Some (w, Mul)
+    else if Cons? args && tag = B.op_sub then Some (w, Sub)
     else (match args with
          | [_] -> if tag = B.op_neg then Some (w, Neg)
                   else if tag = B.op_not then Some (w, Complement) else None
-         | [_; _] -> if tag = B.op_sub then Some (w, Sub) else None
          | _ -> None)
   | _, _ -> None
 
@@ -79,7 +86,7 @@ let combine (op:operation) (ps:list form) : option form =
   | Mul, _ -> product ps
   | Neg, [p] -> Some (scale (-1) p)
   | Complement, [p] -> Some (add (scale (-1) p) (constant (-1)))
-  | Sub, [p; q] -> Some (add p (scale (-1) q))
+  | Sub, p :: rest -> Some (add p (scale (-1) (sum rest)))
   | _, _ -> None
 
 let wide_enough (w:pos) (e:expr) : bool =

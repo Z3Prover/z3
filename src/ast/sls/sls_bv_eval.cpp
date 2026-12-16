@@ -433,10 +433,12 @@ namespace sls {
             break;
         }
         case OP_BSUB: {
-            SASSERT(e->get_num_args() == 2);
+            SASSERT(e->get_num_args() > 0);
             auto const& a = wval(e->get_arg(0));
-            auto const& b = wval(e->get_arg(1));
-            val.set_sub(val.eval, a.bits(), b.bits());
+            for (unsigned i = 0; i < a.nw; ++i)
+                val.eval[i] = a.bits()[i];
+            for (unsigned i = 1; i < e->get_num_args(); ++i)
+                val.set_sub(val.eval, val.eval, wval(e->get_arg(i)).bits());
             break;
         }
         case OP_BMUL: {
@@ -802,8 +804,29 @@ namespace sls {
                 return try_repair_add(assign_value(e), wval(e, i), wval(e, 1 - i));
             else
                 return try_repair_add(e, i);
-        case OP_BSUB:
-            return try_repair_sub(assign_value(e), wval(e, 0), wval(e, 1), i);
+        case OP_BSUB: {
+            if (e->get_num_args() == 2)
+                return try_repair_sub(assign_value(e), wval(e, 0), wval(e, 1), i);
+            auto& a = wval(e, i);
+            if (m_rand(20) != 0) {
+                if (e->get_num_args() == 1) {
+                    if (a.try_set(assign_value(e)))
+                        return true;
+                }
+                else {
+                    auto f = [&](bvect& out, bvval const& c) {
+                        if (i == 0) a.set_add(out, out, c.bits());
+                        else a.set_sub(out, out, c.bits());
+                    };
+                    fold_oper(m_tmp2, e, i, f);
+                    if (i == 0) a.set_add(m_tmp, assign_value(e), m_tmp2);
+                    else a.set_sub(m_tmp, m_tmp2, assign_value(e));
+                    if (a.try_set(m_tmp))
+                        return true;
+                }
+            }
+            return a.set_random(m_rand);
+        }
         case OP_BMUL:
             SASSERT(e->get_num_args() >= 2);
             if (e->get_num_args() == 2)
