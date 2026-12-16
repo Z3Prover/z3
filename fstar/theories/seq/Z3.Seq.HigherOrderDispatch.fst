@@ -113,6 +113,10 @@ let lemma_rewrite (v:expr -> GTot (Q.seq int)) (integer:expr -> GTot int)
              T.lemma_extract_value v integer integer boolean a i n;
              lemma_map_value v integer boolean unary binary f (T.extract a i n);
              H.lemma_extract_map (unary f) (v a) (integer i) (integer n)
+           | Mapi f k a ->
+             T.lemma_extract_value v integer integer boolean a i n;
+             lemma_models v integer boolean unary binary (C.sum [k; i]);
+             H.lemma_extract_mapi (binary f) (integer k) (v a) (integer i) (integer n)
            | _ -> ())
         | _ -> ()))
 

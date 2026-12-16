@@ -56,15 +56,17 @@ static bool Z3_Arena_Seq_Lex_empty(Z3_Arena_Protocol_node n);
 static FStar_Pervasives_Native_option__int32 Z3_Arena_Seq_Lex_result(Z3_Arena_Protocol_request p);
 static bool Z3_Arena_Seq_Lex_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r);
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_Lex_reduce(Z3_Arena_Protocol_request p);
+static bool Z3_Arena_Seq_Predicates_same_sort(Z3_Arena_Protocol_node x, Z3_Arena_Protocol_node y);
+static bool Z3_Arena_Seq_Predicates_self_replaced(Z3_Arena_Protocol_request p);
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_Predicates_constant(bool b);
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_Predicates_equal(Z3_Arena_Protocol_node x, Z3_Arena_Protocol_node y);
 static bool Z3_Arena_Seq_Predicates_extracted(Z3_Arena_Protocol_request p);
-static bool Z3_Arena_Seq_Predicates_same_sort(Z3_Arena_Protocol_node x, Z3_Arena_Protocol_node y);
 static bool Z3_Arena_Seq_Predicates_front_pair(Z3_Arena_Protocol_request p);
 static bool Z3_Arena_Seq_Predicates_empty(Z3_Arena_Protocol_node n);
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_Predicates_candidate(Z3_Arena_Protocol_request p);
 static bool Z3_Arena_Seq_Predicates_boolean(Z3_Arena_Protocol_plan r, bool b);
 static bool Z3_Arena_Seq_Predicates_equality(Z3_Arena_Protocol_plan r, Z3_Arena_Protocol_node x, Z3_Arena_Protocol_node y);
+static bool Z3_Arena_Seq_Predicates_boundary(Z3_Arena_Protocol_plan r, uint32_t op, Z3_Arena_Protocol_node x, Z3_Arena_Protocol_node y);
 static bool Z3_Arena_Seq_Predicates_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r);
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_Predicates_reduce(Z3_Arena_Protocol_request p);
 static bool Z3_Arena_Seq_Closures_empty(Z3_Arena_Protocol_node n);
@@ -774,6 +776,14 @@ static Z3_Arena_Protocol_plan Z3_Arena_Seq_Lex_reduce(Z3_Arena_Protocol_request 
   }
 }
 
+static bool Z3_Arena_Seq_Predicates_same_sort(Z3_Arena_Protocol_node x, Z3_Arena_Protocol_node y) {
+  return ((Z3_Arena_Protocol_valid_id(x) && (x.sort_tag == y.sort_tag)) && (x.width == y.width));
+}
+
+static bool Z3_Arena_Seq_Predicates_self_replaced(Z3_Arena_Protocol_request p) {
+  return (((((((p.left.op == 132) && (p.left.arity == 3)) && (p.left.parameters == 0)) && Z3_Arena_Seq_Predicates_same_sort(p.factor, p.left)) && (p.left.arg0 == p.factor.id)) && (p.left.arg1 == p.right.id)) && (p.left.arg2 == p.factor.id));
+}
+
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_Predicates_constant(bool b) {
   Z3_Arena_Protocol_plan tmp = Z3_Arena_Protocol_failed();
   int32_t _ct1;
@@ -795,10 +805,6 @@ static bool Z3_Arena_Seq_Predicates_extracted(Z3_Arena_Protocol_request p) {
   return ((((p.right.op == 100) && (p.right.arity == 3)) && (p.right.parameters == 0)) && (p.right.arg0 == p.left.id));
 }
 
-static bool Z3_Arena_Seq_Predicates_same_sort(Z3_Arena_Protocol_node x, Z3_Arena_Protocol_node y) {
-  return ((Z3_Arena_Protocol_valid_id(x) && (x.sort_tag == y.sort_tag)) && (x.width == y.width));
-}
-
 static bool Z3_Arena_Seq_Predicates_front_pair(Z3_Arena_Protocol_request p) {
   return ((((((Z3_Arena_Protocol_binary(p.left, 90) && Z3_Arena_Protocol_binary(p.atom, 90)) && Z3_Arena_Protocol_binary(p.right, 90)) && Z3_Arena_Seq_Predicates_same_sort(p.atom, p.left)) && (p.atom.id == p.left.arg1)) && (p.left.arg0 == p.right.arg0)) && (p.atom.arg0 == p.right.arg1));
 }
@@ -808,24 +814,30 @@ static bool Z3_Arena_Seq_Predicates_empty(Z3_Arena_Protocol_node n) {
 }
 
 static Z3_Arena_Protocol_plan Z3_Arena_Seq_Predicates_candidate(Z3_Arena_Protocol_request p) {
-  if (p.source.op == 104) {
-    if ((p.right.op == 92) || (p.right.op == 93)) {
-      return Z3_Arena_Seq_Predicates_constant((p.right.op == 93));
-    }
-    else {
-      return Z3_Arena_Seq_Predicates_equal(p.left, p.right0);
-    }
+  if (((p.source.op == 107) || (p.source.op == 108)) && Z3_Arena_Seq_Predicates_self_replaced(p)) {
+    Z3_Arena_Protocol_plan tmp = Z3_Arena_Protocol_failed();
+    return (Z3_Arena_Protocol_plan){ .rule = 400, .kind = 315, .result = tmp.result, .operand = p.factor.id, .number = tmp.number, .opcode = p.source.op, .second = p.right.id, .third = tmp.third, .width = tmp.width, .high = tmp.high, .low = tmp.low };
   }
   else {
-    if ((((p.left.id == p.right.id) || ((p.source.op == 106) && (Z3_Arena_Seq_Predicates_extracted(p) || Z3_Arena_Seq_Predicates_front_pair(p)))) || ((p.source.op == 106) && Z3_Arena_Seq_Predicates_empty(p.right))) || (((p.source.op == 107) || (p.source.op == 108)) && Z3_Arena_Seq_Predicates_empty(p.left))) {
-      return Z3_Arena_Seq_Predicates_constant(true);
-    }
-    else {
-      if (p.source.op == 106) {
-        return Z3_Arena_Seq_Predicates_equal(p.right, p.left);
+    if (p.source.op == 104) {
+      if ((p.right.op == 92) || (p.right.op == 93)) {
+        return Z3_Arena_Seq_Predicates_constant((p.right.op == 93));
       }
       else {
-        return Z3_Arena_Seq_Predicates_equal(p.left, p.right);
+        return Z3_Arena_Seq_Predicates_equal(p.left, p.right0);
+      }
+    }
+    else {
+      if ((((p.left.id == p.right.id) || ((p.source.op == 106) && (Z3_Arena_Seq_Predicates_extracted(p) || Z3_Arena_Seq_Predicates_front_pair(p)))) || ((p.source.op == 106) && Z3_Arena_Seq_Predicates_empty(p.right))) || (((p.source.op == 107) || (p.source.op == 108)) && Z3_Arena_Seq_Predicates_empty(p.left))) {
+        return Z3_Arena_Seq_Predicates_constant(true);
+      }
+      else {
+        if (p.source.op == 106) {
+          return Z3_Arena_Seq_Predicates_equal(p.right, p.left);
+        }
+        else {
+          return Z3_Arena_Seq_Predicates_equal(p.left, p.right);
+        }
       }
     }
   }
@@ -850,6 +862,10 @@ static bool Z3_Arena_Seq_Predicates_equality(Z3_Arena_Protocol_plan r, Z3_Arena_
   return (((r.kind == 310) && (r.operand == x.id)) && (r.second == y.id));
 }
 
+static bool Z3_Arena_Seq_Predicates_boundary(Z3_Arena_Protocol_plan r, uint32_t op, Z3_Arena_Protocol_node x, Z3_Arena_Protocol_node y) {
+  return ((((r.kind == 315) && (r.opcode == op)) && (r.operand == x.id)) && (r.second == y.id));
+}
+
 static bool Z3_Arena_Seq_Predicates_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r) {
   bool _csc2 = (((((((((r.rule == 400) && Z3_Arena_Protocol_binary(p.source, p.source.op)) && (p.source.sort_tag == 0)) && Z3_Arena_Protocol_valid_id(p.source)) && Z3_Arena_Protocol_valid_id(p.left)) && Z3_Arena_Protocol_valid_id(p.right)) && (p.source.arg0 == p.left.id)) && (p.source.arg1 == p.right.id)) && (p.left.sort_tag == 5));
   if (_csc2) {
@@ -864,7 +880,7 @@ static bool Z3_Arena_Seq_Predicates_checked(Z3_Arena_Protocol_request p, Z3_Aren
         }
         else {
           if ((p.source.op == 107) || (p.source.op == 108)) {
-            _ct1 = (((Z3_Arena_Seq_Predicates_empty(p.left) || (p.left.id == p.right.id)) && Z3_Arena_Seq_Predicates_boolean(r, true)) || (Z3_Arena_Seq_Predicates_empty(p.right) && Z3_Arena_Seq_Predicates_equality(r, p.left, p.right)));
+            _ct1 = ((((Z3_Arena_Seq_Predicates_empty(p.left) || (p.left.id == p.right.id)) && Z3_Arena_Seq_Predicates_boolean(r, true)) || (Z3_Arena_Seq_Predicates_empty(p.right) && Z3_Arena_Seq_Predicates_equality(r, p.left, p.right))) || (Z3_Arena_Seq_Predicates_self_replaced(p) && Z3_Arena_Seq_Predicates_boundary(r, p.source.op, p.factor, p.right)));
           }
           else {
             _ct1 = false;

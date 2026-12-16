@@ -1,9 +1,84 @@
 # Arena build and validation profile
 
-Update this report before **every push to `arena`**. Preserve dated measurements,
+Update this report before **every push to `arena` or `arena4`**. Preserve dated measurements,
 identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
+
+## 2026-12-16 Seq-31 typed folds and replacement boundaries
+
+The full source-matching compiled replay in `build/arena-seq31-certified`
+completes at **14:14:20 UTC** with **1,091 ACCEPT / 53 PARTIAL / one
+unsupported**, **393/418 Strings** and **3,268 executed global controls**.
+The ten exact owned gains are r0605, r0687, r0697-r0698 and r0763-r0768;
+there are **zero inherited gains, lost ACCEPTs or increased old pending
+counts**. Unguarded mapped access r0655-r0656 stays PARTIAL.
+The distinct certified-producer track reaches **120 sequence/regex schemas /
+60 full / 34 partial Strings rows**, adding two first-replacement boundary
+schemas. All **171 genuine producer file hashes** match and the ABI is unchanged.
+The validated source is the `arena4` working tree rooted at `87b8feb3f`,
+identified by the full replay's exact test/proof/native hash receipts.
+
+| Measured Seq-31 phase | Seconds | Outcome and scope |
+|---|---:|---|
+| Indexed extraction diagnostic | 205.764 | Strict 30-source primitive law/dispatcher closure plus fixture |
+| Replacement boundary diagnostic | 379.944 | Strict 80-source checker/producer/packet closure |
+| Final typed-fold diagnostic | 290.723 | Complete 32-source implementation closure; nested verifier 144.73s |
+| Genuine all-producer generation | 322.141 | Actual strict verification/extraction and 171-file provenance receipt |
+| Native test/shell/DLL build | 34.702 | Four workers; exact generated-byte gate passes |
+| Four affected native suites | 21.300 | Public String/SeqInt boundaries and wrong-replacement refusal included |
+| Final full native extraction | 27.057 | 1,144 PASS / one unsupported, after the test-only corrections |
+| Successful complete Pulse campaign | 707.586 | 504 production sources / 81 fixture modules, actual C compilation/runtime |
+| Nested fixture verification | 306.011 | All 81 modules; included in successful campaign |
+| Nested Custard C extraction | 36.329 | Included in successful campaign |
+| Nested GCC compilation | 155.283 | Existing O1/tail-call validation policy; included in campaign |
+| Other campaign overhead | 209.963 | Staging/discovery, retained-proof checks and runtime/orchestration; not separately timed |
+| Original production verification subprocess | 1091.028 | First full attempt, not added to the successful campaign; strict scheduler 697.16s |
+| Higher-algebra family-local campaign | 337.860 | Ten matching ACCEPT rows / 546 overlapping controls / 11 strict fixtures |
+| History and actual-asset update | 38.309 | Actual 282-frame GIF / SVG / HTML; 281 frozen records retained |
+| Artifact/runtime regressions | 224.894 | 4,769 tests, three skips; runner 223.691s |
+| Windows reporting/provenance regressions | 9.065 | 119 tests, 27 environment/platform skips; renderer included |
+| WSL provenance regressions | 39.127 | 100 overlapping tests, 20 optional-tool skips; POSIX paths exercised |
+| Required full native suite, explicit `/a /j:4` | 104.382 | All 164 suites pass within the four-job cap |
+| Source/history/actual-asset audit | 12.718 | All indexed native/proof hashes, ABI, external columns, 281 histories, actual GIF/SVG/HTML/JS pass |
+
+The complete 504-source production proof was genuinely checked during the
+first full attempt. The successful retry retains that exact matching
+source/tool/cache receipt and its original timestamp; it is not labeled a
+fresh production reproof. Producer generation likewise keeps the authentic
+pre-native-rebuild SMT tool identity, while final replay uses the rebuilt
+checkout executable.
+
+Failures are retained rather than counted as progress: the first full
+attempt takes **1360.956s**, passes production, then encounters a new fixture
+parse error on Pulse's reserved `predicate` identifier. Existing equivalent
+prefix/suffix helpers fix that test-only error. The next **1.421s** attempt
+correctly refuses stale native source hashes. A **450.367s** full retry
+finds two open-local scalar normalization obligations; closed positive/
+negative case data fixes them, preserving all seven controls and passing
+strict standalone and full-campaign checks. Neither fix changes checker
+logic, semantic models, guards, budgets or resource limits. Earlier failed
+fold diagnostics and the explicitly interrupted pathological solver remain
+diagnostic evidence, not proof passes.
+
+The first plain `/a` native invocation passed in **88.589s** but unexpectedly
+used the executable's default **eight hardware jobs**, exceeding the requested
+ceiling. That invocation is retained, not described as cap-compliant. The
+explicit `/a /j:4` rerun above is the bounded native validation; future native
+commands must specify their worker limit.
+
+Verification/generation pools stay serial with at most four workers. These
+are elapsed measurements under shared-host load, not controlled cold-build
+or compiler speedup claims.
+Compilation optimization remains complete at `d5721e091`; the typed proof
+decomposition uses existing local-fuel composition rather than reopening it.
+Family-local controls and regression catalogs overlap and are not summed as
+unique coverage. The publication audit verifies every native artifact hash
+is unchanged, all 281 parent records and external columns survive, all 171
+producer inputs match, and all ten actual GIF cores change orange to green.
+The real HTML data and SVG match regenerated data, and Node checks the
+embedded JavaScript. No historical measurements are invented.
+No arena4 Pages deployment is claimed.
 
 ## 2026-12-16 c3ac94c6f integration validation
 

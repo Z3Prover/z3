@@ -34,6 +34,7 @@ discharge a checker leaf.
 | Seq-28: partial word normalization and comparison | 14 | Target r0587, r0688, r0690, r0692 and r0810-r0815; also closes r0701 and r0821-r0823 on their actual native leaves. Expand authenticated literals/units/concats into bounded partial words, prove shared-prefix/suffix cancellation and unit equality/prefix decomposition, and retain unknown word chunks. Normalize comparison obligations without assuming distinct symbolic elements. Certify binary shared-prefix/shared-suffix sequence equality producers with exact carriers/links and existing equality plans. Retain unsupported carriers, unknown comparisons and budget fallback. | Complete: 305/418 Strings, 929 total ACCEPTs; fourteen owned gains, two producer schemas and one additional partial producer row; matching full replay and artifact/report gates pass |
 | Seq-29: first and global replacement | 15 | Target r0724, r0731-r0733, r0735-r0738 and r0741-r0742; also closes r0739/r0743-r0744 and replacement congruence under membership r0950/r0952. Prove primitive leftmost first replacement and nonoverlapping global replacement; relate singleton global replacement to Lean `StrFuns.replaceAllChar`. Reuse partial words without assuming symbolic elements distinct. Certify global-replacement empty-needle, same-needle/replacement and empty-source/empty-replacement selection producers, authenticating the native opcode and canonical checker declaration. Retain unresolved matches, unsupported carriers and exhausted budgets. | Complete: 320/418 Strings, 944 total ACCEPTs; fifteen owned gains, three producer schemas and three full producer rows; matching full replay and all 3,072 compiled controls pass |
 | Seq-30: integer decimal conversions | 10 | Target r0783-r0786, r0789-r0791, r0805 and r0816-r0817. Reuse the proved `StringToInt` digit core and connect it to the primitive ASCII meanings in Lean `SeqRegular/Decimal.lean`. Prove concrete parsing/printing, integer and short-word round trips, trailing digits, leading zero and canonical printed-word equality; authenticate the original nested native ITE leaves. Certify negative-integer printing and empty-string parsing with existing plans and strict packet guards. Keep signed/unsigned BV conversions separate. | Complete: 330/418 Strings, 954 total ACCEPTs; ten owned gains, two restricted producer schemas and two additional partial producer rows; matching full replay, all 3,112 compiled controls and 163 full native tests pass |
+| Seq-31: shifted maps, typed folds and replacement boundaries | 10 | Target r0605, r0687, r0697-r0698 and r0763-r0768. Prove signed extract/mapi composition, append/map and identity folds, constant increments, indexed sums and Boolean conjunction from primitive list/fold meanings. Certify sort-linked first-replacement prefix/suffix producers. Keep unguarded mapped access r0655-r0656 PARTIAL. | Complete: 393/418 Strings, 1,091 total ACCEPTs; ten owned gains, two producer schemas and two full producer rows; matching full/scoped replay, 4,769 runtime tests, 164 bounded native suites and actual-asset/provenance audits pass |
 
 The mandatory post-Seq-21 merge of arena `24ced64a4` into published
 `36b47844d` retains **201/418 Strings ACCEPTs** and **815 total ACCEPTs**.
@@ -1233,6 +1234,60 @@ tests** pass with four expected skips each; the complete source/ABI,
 ownership, history and actual-asset audit passes.
 
 ## Remaining dependency-ordered backlog
+
+### Seq-31 validated replay: 25 remaining rows
+
+The full source-matching compiled replay in `build/arena-seq31-certified`
+passes at **2026-12-16 14:14:20 UTC**: **1,091 ACCEPT / 53 PARTIAL /
+one unsupported**, **393/418 Strings**, and all **3,268 global controls**.
+The exact ten new owned ACCEPTs are **r0605, r0687, r0697-r0698 and
+r0763-r0768**. No inherited gains are counted, no earlier ACCEPT is lost
+and no previous pending count increases. The integrated 383-row baseline
+and completed earlier milestones below remain historical evidence.
+
+The two new certified first-replacement boundary producers independently
+raise coverage to **120 sequence/regex schemas / 60 full / 34 partial
+Strings producer rows**. Genuine generation takes **322.141 seconds** and
+all **171 authenticated file hashes** match without an ABI change.
+The native build, four affected arena suites, public String/SeqInt paths,
+wrong-replacement refusal and SMT/Python/help smoke tests pass.
+
+Strict diagnostics cover the 30-source indexed-map closure plus fixture,
+80-source boundary closure and complete **32-source typed-fold closure**.
+The full gate covers **504 production sources / 81 fixture modules** and
+genuine C compilation/execution. Explicit checked pointwise proof functions
+support primitive fold inductions; narrow reflection lemmas compose under
+existing proof-local fuel settings, without assumed rewrite equations or
+larger limits. The Int-sequence fold input has separately modeled SeqInt,
+Int and Bool accumulators, not an unrestricted higher-order carrier.
+The five indexed-map and 27 fold/boundary controls now execute globally.
+Failed/interrupted diagnostics remain recorded; the Pulse-reserved test
+identifier and open-local test normalization failures were fixed without
+changing checker contracts, guards or limits.
+
+| Remaining matrix rows | Semantic work |
+|---|---|
+| r0655-r0656 | Retain PARTIAL without authenticated in-bounds premises: empty input and a constant mapped function refute universal map/mapi commutation with unconstrained out-of-range `nth_i` values. Do not constrain those values or assume the rewrite. |
+| r0652, r0679-r0682, r0699-r0700, r0734 | Guarded suffix access, public containment alternatives and terminal replacement-window ITEs. |
+| r0782, r0799, r0819-r0820, r0824 | Symbolic signed BV conversion, singleton distinctness, length-forced empty pieces, nonoverlapping unit runs and multiset-split equality. |
+| r0892, r0934, r0942, r0949, r0966, r0975 | Nested union/star normalization, derivative delegation, symbolic ranges, membership rejection, bounded `at` singletons and ground bisimulation. |
+| r0985, r0987-r0989 | Eligible ITE lifting, feasible character ranges, trivial character conditions and defining-equality substitution with checked context. |
+
+The affected family-local campaign also passes: **ten matching ACCEPT rows /
+546 overlapping controls / 11 strict fixtures**. All **4,769 artifact/runtime
+tests** pass with three skips. Reporting/provenance runs pass on Windows
+(119 tests / 27 skips) and WSL (100 overlapping tests / 20 skips). The bounded
+native `/a /j:4` run passes all **164 suites**. The first plain `/a` run's
+unintended eight-job default is recorded explicitly in `ARENA_PROFILE.md`.
+The actual **282-frame GIF / SVG / HTML** preserve all **281 frozen parent
+records**; the audit checks all ten changed orange-to-green cores, every
+native artifact hash, producer ABI/provenance, external columns and HTML JS.
+
+These are exactly **25 PARTIAL Strings rows**, not unrestricted producer
+schemas. Complete the qualifying `arena4` push,
+immediately integrate `origin/arena`, revalidate and observe the 120-second
+cooldown before selecting another owned round. Do not reopen compilation
+optimization or restart completed milestones.
 
 ### Current c3ac94c6f integration: 35 remaining rows
 

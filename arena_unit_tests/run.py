@@ -843,6 +843,8 @@ add_controls({10200 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(28)
 add_controls({10228 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({10300 + i: (f"sequence_higher_order_accept_{i}", 0) for i in range(16)})
 add_controls({10316 + i: (f"sequence_higher_order_reject_{i}", 1) for i in range(16)})
+add_controls({10332 + i: (f"sequence_indexed_extract_accept_{i}", 0) for i in range(2)})
+add_controls({10334 + i: (f"sequence_indexed_extract_refuse_{i}", 1) for i in range(3)})
 add_controls({10400 + i: (f"regex_reverse_accept_{i}", 0) for i in range(20)})
 add_controls({10420 + i: (f"regex_reverse_reject_{i}", 1) for i in range(20)})
 add_controls({10500 + i: (f"regex_loop_accept_{i}", 0) for i in range(16)})
@@ -1336,6 +1338,13 @@ SEQUENCE_REPLACE_ALL_CONTROLS = {
     42071: ("sequence_replace_all_disconnected_transitivity", 4294967295),
     42072: ("sequence_replace_all_shared_pending_occurrences", 2),
 }
+SEQUENCE_FOLD_SUMMARY_CONTROLS = {
+    **{47000 + i: (f"sequence_typed_fold_summary_accept_{i}", 0) for i in range(8)},
+    **{47008 + i: (f"sequence_typed_fold_summary_refuse_{i}", 1) for i in range(12)},
+    **{47020 + i: (f"sequence_self_replacement_boundary_accept_{i}", 0) for i in range(4)},
+    **{47024 + i: (f"sequence_self_replacement_boundary_refuse_{i}", 1) for i in range(3)},
+}
+add_controls(SEQUENCE_FOLD_SUMMARY_CONTROLS)
 SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
     **SEQUENCE_REPLACE_ALL_CONTROLS,
     **{43000 + i: (f"sequence_higher_algebra_accept_{i}", 0) for i in range(40)},
@@ -1343,6 +1352,7 @@ SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
     43080: ("sequence_higher_algebra_wrong_advertised_root", 4294967295),
     43081: ("sequence_higher_algebra_disconnected_transitivity", 4294967295),
     43082: ("sequence_higher_algebra_shared_pending_occurrences", 2),
+    **SEQUENCE_FOLD_SUMMARY_CONTROLS,
 }
 REGEX_REPLACE_PREIMAGE_CONTROLS = {
     **SEQUENCE_HIGHER_ALGEBRA_CONTROLS,
@@ -1803,6 +1813,7 @@ def prepare(args):
             "theories/seq/Z3.Seq.BoundaryDispatch.fst",
             "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
             "theories/seq/Z3.Seq.HigherOrderAlgebra.fst",
+            "theories/seq/Z3.Seq.FoldSummaryDispatch.fst",
             "theories/seq/Z3.Seq.EqualityDispatch.fst",
             "theories/seq/Z3.Seq.ReplacementDispatch.fst",
             "theories/seq/Z3.Seq.SearchExtendedDispatch.fst",
