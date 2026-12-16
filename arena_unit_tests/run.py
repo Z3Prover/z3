@@ -1234,11 +1234,41 @@ SEQUENCE_SEARCH_EXTENDED_CONTROLS = {
     39052: ("sequence_search_extended_shared_pending_occurrences", 2),
 }
 ARITHMETIC_POWER_CONTROLS = {
-    **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
-    **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
-    25200: ("power_product_wrong_advertised_root", 4294967295),
-    25201: ("power_product_disconnected_transitivity", 4294967295),
-    25202: ("power_product_shared_pending_occurrences", 2),
+    **{40000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
+    **{40100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
+    40200: ("power_product_wrong_advertised_root", 4294967295),
+    40201: ("power_product_disconnected_transitivity", 4294967295),
+    40202: ("power_product_shared_pending_occurrences", 2),
+    **{40300 + i: (f"power_product_zero_accept_{i}", 0) for i in range(8)},
+    **{40400 + i: (f"power_product_zero_classifier_reject_{i}", 0) for i in range(8)},
+    **{40500 + i: (f"power_odd_sign_accept_{i}", 0) for i in range(6)},
+    **{40600 + i: (f"power_odd_sign_classifier_reject_{i}", 0) for i in range(8)},
+    **{40700 + i: (f"power_odd_product_sign_accept_{i}", 0) for i in range(10)},
+    **{40800 + i: (f"power_odd_product_sign_classifier_reject_{i}", 0) for i in range(12)},
+    **{40900 + i: (f"product_nonnegative_accept_{i}", 0) for i in range(4)},
+    **{41000 + i: (f"product_nonnegative_classifier_reject_{i}", 0) for i in range(6)},
+    **{41100 + i: (f"power_common_exponent_accept_{i}", 0) for i in range(10)},
+    **{41200 + i: (f"power_common_exponent_classifier_reject_{i}", 0) for i in range(12)},
+    **{41300 + i: (f"power_common_base_accept_{i}", 0) for i in range(12)},
+    **{41400 + i: (f"power_common_base_classifier_reject_{i}", 0) for i in range(12)},
+}
+ARITHMETIC_INDEXED_CONTROLS = {
+    **{42000 + i: (f"indexed_integer_unsupported_or_false_{i}", 1) for i in range(14)},
+    42014: ("indexed_integer_wrong_advertised_root", 4294967295),
+    42015: ("indexed_integer_shared_pending_occurrences", 2),
+    **{42100 + i: (f"indexed_integer_accept_{i}", 0) for i in range(30)},
+    **{42200 + i: (f"indexed_integer_false_or_out_of_scope_{i}", 1) for i in range(12)},
+}
+ARITHMETIC_REAL_POWER_CONTROLS = {
+    **{43000 + i: (f"real_power_accept_{i}", 0) for i in range(34)},
+    **{43100 + i: (f"real_power_false_or_unsupported_{i}", 1) for i in range(29)},
+    43200: ("real_power_wrong_advertised_root", 4294967295),
+    43201: ("real_power_disconnected_transitivity", 4294967295),
+    43202: ("real_power_shared_pending_occurrences", 2),
+    **{43300 + i: (f"real_power_composition_accept_{i}", 0) for i in range(18)},
+    **{43400 + i: (f"real_power_composition_false_or_unsupported_{i}", 1) for i in range(18)},
+    **{43500 + i: (f"real_power_algebraic_accept_{i}", 0) for i in range(4)},
+    **{43600 + i: (f"real_power_algebraic_false_or_unsupported_{i}", 1) for i in range(9)},
 }
 SEQUENCE_NUMERIC_CONTROLS = {
     **SEQUENCE_SEARCH_EXTENDED_CONTROLS,
@@ -1249,6 +1279,8 @@ SEQUENCE_NUMERIC_CONTROLS = {
     41072: ("sequence_numeric_shared_pending_occurrences", 2),
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
+                   "arithmetic-indexed": range(271, 280),
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
@@ -1773,6 +1805,8 @@ def pulse(args):
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "arithmetic-real-power": "ArenaRealPowerTests",
+                       "arithmetic-indexed": "ArenaIndexedIntegerTests",
                        "arithmetic-power": "ArenaIntegerPowerProductTests",
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
@@ -1978,6 +2012,8 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "arithmetic-real-power": ARITHMETIC_REAL_POWER_CONTROLS,
+                           "arithmetic-indexed": ARITHMETIC_INDEXED_CONTROLS,
                            "arithmetic-power": ARITHMETIC_POWER_CONTROLS,
                            "finite-field": FINITE_FIELD_CONTROLS,
                            "pseudo-boolean": PB_CONTROLS,

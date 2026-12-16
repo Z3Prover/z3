@@ -8,6 +8,7 @@ module S = Z3.Datatype.Signature
 module L = FStar.List.Tot
 module Q = Z3.Ast.Operators
 module IP = Z3.Arith.Integer.Power
+module IX = Z3.Arith.Integer.Indexed
 
 noeq
 type carrier (base:sort -> Type0) = {
@@ -32,6 +33,7 @@ type operation =
   | Absolute
   | SequenceLength
   | Power
+  | Indexed : nat -> IX.operation -> operation
 
 let divisibility_parameter (f:func_decl) : option pos =
   if f.decl_name = "divisible" && f.interp = Some op_divisible &&
@@ -55,6 +57,7 @@ let operation_typed (f:func_decl) (op:operation) : bool =
   | Divisible k -> f.domain = [A.int_s] && f.range = bool_sort && f.int_params = [k]
   | Absolute -> f.domain = [A.int_s] && f.range = A.int_s
   | Power -> f.domain = [A.int_s; A.int_s] && f.range = A.int_s
+  | Indexed _ _ -> f.domain = [A.int_s; A.int_s] && f.range = A.int_s
   | SequenceLength ->
     f.range = A.int_s &&
     (match f.domain with [SortApp SeqSymbol [_]] -> true | _ -> false)
@@ -72,7 +75,8 @@ let classify (f:func_decl) : op:operation{operation_typed f op} =
      | Some A.Mul -> Calculate A.Mul
      | Some A.Sub -> Calculate A.Sub
      | _ -> if f = A.int_abs_decl then Absolute
-            else if f = Q.int_power_decl then Power else Other)
+            else if f = Q.int_power_decl then Power
+            else (match IX.classify f with Some (w, op) -> Indexed w op | None -> Other))
   else if f.domain = [A.int_s; A.int_s] && f.range = bool_sort then
     (match A.comparison (App f [Var 0 A.int_s; Var 0 A.int_s]) with
      | Some (r, _, _) -> if r <> A.Eq then Compare r else Other
@@ -161,6 +165,10 @@ let application (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
   | Power ->
     (match xs with
      | [x; y] -> value s integers (IP.exp (number s integers x) (number s integers y))
+     | _ -> FStar.Pervasives.false_elim ())
+  | Indexed w op ->
+    (match xs with
+     | [x; y] -> value s integers (IX.value w op (number s integers x) (number s integers y))
      | _ -> FStar.Pervasives.false_elim ())
   | Other -> S.application s bc other f xs
 

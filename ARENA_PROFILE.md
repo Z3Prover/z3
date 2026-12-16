@@ -9090,3 +9090,808 @@ The source-rooted Linux artifact/runtime suite passes **4,041 tests** in
 **152.90s**, with four optional skips. The refreshed reporting, history,
 external-column, provenance and producer-generator suite passes **82 tests**
 in **6.82s**, also with four optional skips.
+
+## Complex-number mathematical foundation: 2026-12-16
+
+Source: `4c98e6f68` plus the new`Z3.Complex.fsti`/`.fst` and their manifest
+entries. Native Linux F*2026.12.06/SMT5.5.0
+(`0d8280a`/`5b7ff75a`), two bounded workers and the warm development cache.
+The cone is the complete independent two-source mathematical closure.
+There are no existing callers yet, so no production replay, native build or
+producer regeneration is required or claimed.
+
+| Phase / attempt | Seconds | Evidence |
+|---|---:|---|
+| Six native complex baseline DAG exports | 0.979 | All PASS; `arena_complex_scout_extract_v1.log.timing.json`; unchanged retained native binary |
+| Initial cubic associativity failure | 52.832 | Snapshot/verification wrapper; query2.322s; `arena_complex_math_v1.log.timing.json` |
+| Split-component diagnostic failure | 14.429 | Six-variable field query1.343s; v2 sidecar |
+| Native unboxed-Real encoding diagnostic failure | 8.873 | Same field goal1.314s; v3 sidecar |
+| Explicit elementary field steps / quotient diagnostic | 209.743 | Assoc passes; only owned non-progressing SMT PID502 stopped after200.208s in final quotient-record equality; v4 sidecar |
+| Final complete two-source closure | 3.140 | All obligations pass; v5 verification log |
+| Final snapshot/verification wrapper | 9.688 | v5 timing sidecar; includes unseparated native-copy/startup overhead, not additional proof time |
+
+```mermaid
+flowchart LR
+    A["Elementary Real field lemmas6-42ms"] --> B["Associativity67ms"]
+    C["Component readback49-50ms"] --> D["Quotient wrapper78ms"]
+    B --> E["Complete2-source verification3.140s"]
+    D --> E
+    E --> F["Wrapper9.688s;no new replay gains"]
+```
+
+The final quotient proof separates Real fraction cancellation, polynomial
+recomposition, component readback and record extensionality, with a zero-fuel
+wrapper. This removes the200.208s stuck query without raising limits.
+Distributivity is the largest surviving proof at1.071s; recomposition536ms.
+All contracts retain resource limit10, and the arbitrary Real division-by-zero
+choice remains explicit and constructible.
+
+Failed source snapshots/receipts remain immutable. Subsequent experiments
+clone the native Linux snapshot and byte-refresh only changed inputs, rather
+than recopying every unchanged proof source from the Windows mount. This is a
+private development optimization, not a bypass of production source-mirror
+or complete-closure gates. The final9.688s wrapper and3.140s verifier time
+overlap/nest and must not be added. No continuous end-to-end clock was recorded.
+
+All six complex rows remain PARTIAL. History216,739 mixed ACCEPTs,
+176 arithmetic ACCEPTs and142 producer attestations are unchanged. Next
+connect native complex metadata, AST soundness/replay and certified producers;
+then implement the queued equality-isolation/cluster work.
+## Exact quadratic algebraic transport and Real-power acceptance: 2026-12-16
+
+Source: `eb94542b02c18390d5c83b32f87503d2355dde2d` plus five owned
+exporter/checker/fixture/harness inputs, staged byte-exact before replay.
+Reused the native Linux F*2026.12.06/SMT5.5.0 toolchain
+(`0d8280a`/`5b7ff75a`), GCC15.2.0 and warm backend-specific caches.
+Native MSVC/Ninja compilation and the development proof closure used two
+workers each concurrently; production replay subsequently used four workers.
+No producer regeneration. The measured native binary is
+`build\arena_real_algebraic_transport_measured.exe`, SHA256
+`8f7aab97cc1b8dc68e205a9bdd7cf9393815c9cc2c10b5ea681c4364e318e9c2`.
+Full receipt: `build\arena_real_algebraic_v1\results.json`, completed
+`2026-12-16T01:11:34.774774+00:00`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Regression baseline native build | 42.187 | Warm build, including incoming native changes and CMake regeneration; `arena_quadratic_transport_baseline_build.log.timing.json` |
+| Baseline diagnostic rebuild | 16.336 | Captures the distinguishing pre-fix failure message; separate retry sidecar |
+| Fixed native transport build | 17.537 | Two workers; overlaps the snapshot/proof wrapper, not additive |
+| Complete80-source changed-root verification | 19.710 | Two workers; snapshot plus verification wrapper75.018s includes unseparated copy/startup overhead |
+| Sixteen actual native DAG exports | 1.634 | `arena_real_algebraic_extract_v1.log.timing.json` |
+| Complete424-source production preparation | 196.057 | Inclusive; subprocess193.666s, not an additional phase |
+| Four fixture roots | 28.197 | Fresh `verification_seconds`; individual worker sidecars overlap |
+| F* extraction / GCC15 compilation | 11.759 /38.663 | Full output's extraction/compile timing sidecars |
+| Genuine sixteen-row replay wrapper | 313.104 | `arena_real_algebraic_pulse_v1.log.timing.json` |
+| Independent sixteen-row/115-control subset recheck | 0.058 | Same attested library; no proof verification, extraction or compilation repeated |
+| Twenty-one arithmetic harness tests | 7.007 | Wrapper7.965s; overlaps publication/rendering |
+| One-gain publication and216-frame rendering | 35.634 | `arena_real_algebraic_update_v1.log.timing.json` |
+
+```mermaid
+flowchart LR
+    A["Native build17.537s overlaps snapshot/proof75.018s"] --> B["424-source preparation196.057s"]
+    B --> C["Four fixture roots28.197s"]
+    C --> D["Extraction11.759s;GCC38.663s"]
+    D --> E["16 ACCEPT0;115 controls;wrapper313.104s"]
+    E --> F["Same-library recheck0.058s;one gain;render35.634s"]
+```
+
+All work is incremental/warm-cache, not a cold full build. The initial native
+argument-taking invocation selected no tests under default parallel mode;
+the corrected`/seq` run records the exact pre-fix failure. The diagnostic
+rebuild is retained, not hidden in the successful build time. No continuous
+investigation-to-publication wall clock was recorded; overlapping and nested
+durations above must not be summed.
+
+Small independent negation-readback, negative-sign and even-root lemmas take
+272/97/122ms at resource limit10 without broader unfolding or higher limits.
+Exact polynomial coefficients and ordered root indices replace opaque
+algebraic literals only for the supported quadratic signature. Keeping
+synthetic ASTs alive avoids ID-cache reuse. Production preparation remains
+the dominant phase; its complete-closure/source-byte gate is unchanged.
+
+The original full receipt stays immutable. A linked one-row gain receipt
+rechecks all sixteen cases and115 controls with the same library and retains
+the fifteen prior ACCEPTs as preservation evidence, not conversions.
+All142 producer hashes,215 parent history dictionaries and unselected cases
+remain unchanged. The mixed snapshot is739 ACCEPT /176 arithmetic ACCEPT;
+this is not a fresh whole-arithmetic campaign. Continue with the requested
+complex theory, not unsupported claims of general algebraic-power coverage.
+## Real-power composition and exact-root acceptance: 2026-12-16
+
+Source: local integration `eb3bc6111040b36bfcb5bec8f8704893f0d364e9`
+plus seven owned mathematical/checker/manifest/fixture/harness inputs, staged
+byte-exact before replay. Reused the same native Linux F*2026.12.06/SMT5.5.0
+(`0d8280a`/`5b7ff75a`), GCC15.2.0, four bounded workers and retained native
+executable. No C++ build or producer regeneration. Receipt:
+`build\arena_real_power_composition_v1\results.json`, completed
+`2026-12-16T00:52:23.247313+00:00`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Complete14-source composition/root mathematics | 1.890 | Wrapper3.420s; `arena_real_power_composition_v2.log.timing.json` |
+| Complete80-source extended checker | 14.980 | Wrapper17.299s; `arena_real_power_remaining_v2.log.timing.json` |
+| Five actual native DAG exports | 1.330 | `arena_real_power_composition_extract_v1.log.timing.json` |
+| Complete424-source production preparation | 207.385 | Inclusive; subprocess204.952s, verifier201.970s, not additional phases |
+| Four fixture roots | 29.468 | Fresh `verification_seconds`; worker sidecars overlap |
+| F* extraction / GCC15 compilation | 11.421 /36.948 | Output's `extraction.log.timing.json` / `compile.log.timing.json` |
+| Genuine scoped replay wrapper | 343.239 | `arena_real_power_composition_pulse_v1.log.timing.json` |
+| Scoped publication and215-frame rendering | 33.984 | `arena_real_power_composition_update_v1.log.timing.json` |
+
+```mermaid
+flowchart LR
+    A["14-source math1.890s;80-source checker14.980s"] --> B["424-source preparation207.385s"]
+    B --> C["Four fixture roots29.468s"]
+    C --> D["Extraction11.421s;GCC36.948s"]
+    D --> E["5 ACCEPT0;102 controls;wrapper343.239s"]
+```
+
+This is warm-cache incremental work. The new composition interface isolates
+ghost mathematics from AST readback without changing shared primitive meanings
+or the standard-model contract. The previous92-source standard-model gate is
+retained, not remeasured. Production preparation remains dominant and is
+included in the343.239s wrapper; its nested timings must not be added again.
+No continuous investigation-to-publication clock was recorded.
+
+Explicit integer/cast equalities reduce signed integral composition from
+1.645s to229ms without higher fuel or limits. Inverse-product/power proofs
+take87/78ms, root-cube/splitting20ms each and exact-root refinement24ms.
+AST readbacks take696ms for guarded reciprocals,334ms for nested composition,
+168ms for splitting and153ms for exact roots. All use resource limit10;
+the recursive inverse-power proof uses fuel1 and wrappers fuel0.
+Closed normalization facts name the actual constant expression rather than
+a symbolic local record. Retained failed attempts are5.662s for that
+normalization issue and1.520s for a parser-reserved identifier, each with its
+own sidecar.
+
+All66 previous controls remain, plus36 new positive/false/unsupported cases.
+The seven changed inputs match staged bytes. All142 producer hashes,
+the native binary,214 parent history dictionaries and unselected cases are
+unchanged. Five gains yield mixed738 ACCEPT /175 arithmetic ACCEPT and
+frame215. The outstanding requested row230 needs faithful algebraic transport;
+an opaque name is not sign evidence. Continue native mirrors, scoped fixtures
+and complete dependency closures rather than weakening the207.385s gate.
+## Real-power model and bounded rewrite acceptance: 2026-12-16
+
+Source: `ee7f467608c78fada56683b59ef7ec3dda5894d6` plus sixteen owned
+model/proof/manifest/fixture/harness inputs, staged byte-exact before replay.
+Six owned CRLF proof files were formatted to their staged LF bytes before the
+final agreement and native replay gates. Reused native Linux F*2026.12.06
+(`0d8280a`), checkout SMT5.5.0 (`5b7ff75a`), GCC15.2.0 and four bounded
+workers. No native build or producer regeneration was needed. Final receipt:
+`build\arena_real_power_checker_v2\results.json`, completed
+`2026-12-16T00:28:55.138900+00:00`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Initial six-source logical-model closure | 1.410 | Wrapper3.011s; `arena_real_power_model_v1.log.timing.json` |
+| Initial successful92-source model/agreement closure | 135.260 | Wrapper137.715s; `arena_real_power_agreement_v2.log.timing.json`; before LF formatting |
+| Initial76-source bounded checker | 19.060 | Wrapper21.066s; `arena_real_power_rewrite_v9.log.timing.json` |
+| Hardened76-source checker | 11.390 | Wrapper13.740s; `arena_real_power_rewrite_v10.log.timing.json` |
+| Guarded reciprocal76-source closure | 34.890 | Wrapper37.235s; `arena_real_power_reciprocal_v1.log.timing.json`; includes LF-invalidated Real dependencies |
+| Final staged-byte92-source model/agreement closure | 151.990 | Wrapper154.410s; `arena_real_power_agreement_final.log.timing.json` |
+| Twenty-one arithmetic harness tests | 10.692 | Runner8.836s; `arena_real_power_harness_v1.log.timing.json` |
+| Final ten native DAG exports | 1.437 | `arena_real_power_extract_v2.log.timing.json`; retained executable |
+| First420-source production preparation | 251.688 | Verifier239.250s; wrapper409.784s produced nine ACCEPTs and one PARTIAL |
+| Final420-source production preparation | 210.002 | Inclusive; subprocess206.400s, verifier203.490s, not additional phases |
+| Final four fixture roots | 33.531 | Fresh `verification_seconds`; individual worker sidecars overlap |
+| Final F* extraction / GCC15 compilation | 13.872 /40.857 | Final output's `extraction.log.timing.json` / `compile.log.timing.json` |
+| Final genuine scoped replay wrapper | 351.020 | `arena_real_power_pulse_v2.log.timing.json`; includes production preparation |
+| Scoped publication and214-frame visual rendering | 35.917 | `arena_real_power_update_v1.log.timing.json` |
+
+```mermaid
+flowchart LR
+    A["Split proofs;opaque logical Real power"] --> B["76-source guarded checker34.890s;agreement151.990s"]
+    B --> C["420-source production preparation210.002s"]
+    C --> D["Four fixture roots33.531s"]
+    D --> E["Extraction13.872s;GCC40.857s"]
+    E --> F["10 ACCEPT0;66 controls;wrapper351.020s"]
+```
+
+All work uses warm caches, not a cold toolchain build. The new shared Real
+meaning and subsequent source-byte changes invalidate required dependencies.
+The two production gates are separate attempts, not cumulative phases of one
+successful run. Preparation, its subprocess and verifier timings overlap by
+containment; do not sum them. Four fixture workers overlap. No continuous
+investigation-to-publication clock was recorded.
+
+Zero-fuel wrappers combine explicit semantic/readback contracts instead of
+unfolding the arithmetic AST and power model together. Numeric readback fell
+from4.783s to236ms, identities from2.024s to159ms, and expansion from an
+exhausted query to147ms. The conditional scoping proof is separate from
+real-value reasoning. The final guarded-reciprocal scalar lemma takes13ms,
+its AST readback720ms, collection471ms and the final wrapper209ms. Resource
+limits remain10; no proof contract or cache/provenance gate was weakened.
+The total rational/irrational classifier is ghost and is not extracted into
+the runtime checker.
+
+Failed agreement/rewrite attempts and their individual timing sidecars remain
+in `build\arena_real_power_*.log*`, including the1.323s syntax-only failure.
+The first genuine replay retained nine ACCEPTs,59 controls and a pending
+guarded reciprocal in row228. Inspecting its actual DAG exposed the missing
+`ite(c=0,0,1/c)` leaf; the final run adds that proof and seven controls.
+Both replay receipts remain intact, rather than relabelling or replacing
+the earlier measurement.
+
+Production preparation remains the largest measured phase. Continue
+byte-checked native-filesystem mirrors, dependency-safe warm caches and
+scoped fixtures; do not shorten the required closure to improve the number.
+GCC compilation is40.857s; no native C++ build was involved. All142 producer
+attestations and the measured native binary are unchanged. Ten genuine
+conversions yield mixed733 ACCEPT /170 arithmetic ACCEPT and frame214,
+not a new whole-matrix campaign.
+
+Post-push integration of `origin/arena` at `f6a17ee84` preserves both branches'
+dated profile sections. The incoming BV reducer/fixture work does not change
+the Real replay's attested sources; source-hash validation still passes.
+The shared renderer is in the merge cone:18 tests run (17 pass,one skipped;
+runner3.199s, wrapper3.946s), and merged visuals regenerate in32.134s.
+All214 history records are unchanged. Sidecars:
+`arena_real_power_merge_visual_tests.log.timing.json` and
+`arena_real_power_merge_visuals.log.timing.json`. No unchanged Real proof,
+native build or full-matrix campaign was repeated for this merge.
+## Normalized indexed-integer acceptance milestone: 2026-12-15
+
+Source: `f75d4ce709b9fdc353e8dd0d43c32f4c045833bc` plus fourteen owned
+proof/model/manifest/fixture/harness inputs, staged byte-exact before replay.
+Documentation and measured report/visual changes follow the successful run.
+Reused native Linux F*2026.12.06 (`0d8280a`), checkout SMT5.5.0
+(`5b7ff75a`), GCC15.2.0 and four bounded workers. Receipt:
+`build\arena_indexed_checker_v1\results.json`, completed
+`2026-12-15T22:47:48.289481+00:00`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Opaque indexed scalar kernel,20-source closure | 3.540 | Verifier wall time; wrapper4.893s, `arena_indexed_kernel_math_v6.log.timing.json` |
+| Complete agreement/arithmetic86-source closure | 138.420 | Wrapper140.346s, `arena_indexed_model_math_v6.log.timing.json` |
+| Split indexed rewrite62-source closure | 9.040 | Wrapper10.701s, `arena_indexed_rewrite_math_v3.log.timing.json` |
+| Integrated division-law dispatcher70-source closure | 20.770 | Wrapper24.857s, `arena_indexed_dispatch_math_v1.log.timing.json` |
+| Fourteen arithmetic harness tests | 6.551 | Runner4.890s; `arena_indexed_checker_harness_v1.log.timing.json` |
+| Nine actual native DAGs | 0.949 | `arena_indexed_checker_extract_v1.log.timing.json`; reused native executable, no rebuild |
+| Complete410-source production preparation | 415.688 | Inclusive gate; verification subprocess413.372s, not an additional phase |
+| Four fixture roots | 26.222 | Fresh `verification_seconds`; individual worker sidecars overlap |
+| F* extraction / GCC15 compilation | 10.956 /36.953 | `extraction.log.timing.json` / `compile.log.timing.json` |
+| Genuine scoped replay wrapper | 528.270 | `arena_indexed_checker_pulse_v1.log.timing.json`; includes the production gate |
+| Scoped publication and213-frame visual rendering | 33.580 | `arena_indexed_checker_update_v1.log.timing.json` |
+
+```mermaid
+flowchart LR
+    A["Warm snapshots;explicit scalar/readback lemmas"] --> B["Agreement138.420s;checker9.040s;dispatcher20.770s"]
+    B --> C["410-source production preparation415.688s"]
+    C --> D["Four fixture roots26.222s"]
+    D --> E["Extraction10.956s;GCC36.953s"]
+    E --> F["9 ACCEPT0;58 controls;wrapper528.270s"]
+```
+
+This is warm-cache incremental work, not a cold toolchain build. Changing the
+shared integer interface invalidates a much larger production dependency cone
+than the new rule module. Production preparation dominates the528.270s wrapper;
+it includes actual successful reverification, not reuse of the preceding
+187.612s stamp. Do not add its413.372s subprocess timing again. Fixture
+workers overlap, as do the separate dispatcher gate and harness preparation;
+no continuous investigation-to-publication clock was recorded.
+
+The new evaluator is opaque to SMT. Explicit scalar lemmas reveal only the
+needed value application, preventing accidental BV evaluator expansion in
+typed-root agreement. The focused run's slowest new indexed rewrite lemma is
+the literal-shift readback at1.222s; product readback takes783ms, primitive
+readback226ms, mask readback84ms and final AST checking99ms. Resource limits
+remain10. Keep indexed recognition after existing arithmetic cases: the
+rejected front-loaded experiment caused unrelated proof timeouts.
+
+Failed proof attempts remain in the kernel/model/rewrite `*.log` files and
+their timing sidecars. Earlier model attempts include133.992/12.375/46.030/
+133.211s wrappers; they are retries, not successful verification phases.
+Rewrite attempts13.692/9.651s exposed missing explicit scope readback and an
+ambiguous commuted-product proof branch. Calling the existing division
+readback first and aligning product proof branches with the checked operand
+links resolves those failures without higher fuel or weaker contracts.
+
+No producer input or generated artifact changes. All142 attestations and the
+native binary SHA256
+`86941bb43e3fd2d747d8f1d0139b5f907890e2c3e8b704913899640891fff4d6`
+are retained. Nine fresh indexed conversions yield mixed723 ACCEPT /
+160 arithmetic ACCEPT and frame213; no fresh whole-matrix timing is claimed.
+The next orchestration opportunity is continued byte-checked mirror/cache
+reuse and scoped fixtures; shortening the410-source closure is not valid
+when a shared semantic interface changes.
+## Checked indexed-integer transport milestone: 2026-12-15
+
+Source: `969d1704c` plus owned native exporter/control, indexed replay-family
+and scoped harness changes. Reused the MSVC18/Ninja build, native Linux
+F*2026.12.06/SMT5.5.0 (`5b7ff75a`) cache and GCC15; four bounded workers.
+Final receipt: `build\arena_indexed_transport_publish\results.json`,
+completed `2026-12-15T22:01:06.050173+00:00`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Initial regression build, compile failure | 30.059 | `arena_indexed_transport_baseline_build.log.timing.json`; fixed ambiguous AST-reference conversions |
+| Compiling corrected regression against old exporter | 16.002 | `arena_indexed_transport_baseline_build_v2.log.timing.json`; runtime control fails as expected |
+| First export implementation / lifetime retry / diagnostic builds | 16.227 / 16.188 / 16.387 | Separate retained build receipts; failed runtime receipts are not replaced |
+| Final incremental `test-z3` build | 16.238 | `arena_indexed_transport_build_v3.log.timing.json` |
+| Final nine native exports and native transport controls | 0.910 | `arena_indexed_transport_publish.log.timing.json` |
+| Fourteen arithmetic scoped-publication tests | 5.160 | Command wall time; runner reports4.380s |
+| Production406-source gate | Reused | Prior successful187.612s stamp, not a fresh187.612s measurement |
+| Four selected fixture roots | 16.798 | Fresh `verification_seconds` |
+| F* extraction / GCC15 compilation | 11.645 / 35.846 | Command timing sidecars in the final output |
+| Genuine scoped replay wrapper | 122.002 | `arena_indexed_transport_pulse.log.timing.json` |
+
+```mermaid
+flowchart LR
+    A["Final warm native build:16.238s"] --> B["Native controls + nine exports:0.910s"]
+    B --> C["Reuse attested production stamp"]
+    C --> D["Four fixture roots:16.798s"]
+    D --> E["Extraction:11.645s;GCC15:35.846s"]
+    E --> F["Nine PARTIAL1;16 controls;wrapper122.002s"]
+```
+
+The122.002s wrapper contains the replay phases and preparation/discovery
+overhead; do not add the retained187.612s production measurement.
+No continuous investigation-to-publication clock was recorded. All native
+builds were sequential; their separate retry timings are retained rather
+than presented as one successful build.
+
+The native regression initially reused collected AST IDs across independent
+samples; exported samples now stay live for the exporter's lifetime.
+The next diagnostic identified a test assumption, not a transport defect:
+opaque Int functions already use tag708 with declaration identity, rather
+than tag0. The final control checks that exact retained generic-function
+representation while excluding indexed interpretation. Neither correction
+weakens operator-family, signature or width guards.
+
+GCC15 is the largest separately measured successful replay phase. The new
+scope avoids compiling unrelated fixture families; production cache and
+byte-checked native source mirror reuse remain intact. Unattributed wrapper
+overhead is not assigned speculatively to SMT or filesystem work.
+No producer input, generated C or proof contract changed. The new primitive
+tags still have no indexed semantic rule: nine PARTIAL1 results are honest
+preservation evidence, not nine conversions. All142 producer attestations,
+the retained snapshot and212 historical frames remain unchanged.
+The measured native executable is retained as
+`build\arena_indexed_transport_measured.exe`, SHA256
+`86941bb43e3fd2d747d8f1d0139b5f907890e2c3e8b704913899640891fff4d6`.
+## Indexed integer zero-shift correctness milestone: 2026-12-15
+
+Source: `af3ebfeb32ae915af6ecfd0e2b267f27dc198c92` plus owned reducer,
+native regression and row278 fixture changes; documentation updated afterward.
+Branch `arena2`, following the immediately preceding pull of `origin/arena`.
+Reused the existing MSVC18/Ninja Release build with four bounded workers.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Regression-only baseline build | 35.710 | `arena_lshr_zero_baseline_build.log.timing.json`; includes CMake/version-object refresh |
+| Old reducer, distinguishing regression | 0.369 | `arena_lshr_zero_baseline_test.log.timing.json`; expected failure114 at symbolic width8 |
+| Fixed reducer, `test-z3` and `shell` build | 15.614 | `arena_lshr_zero_build.log.timing.json`; warm incremental four-step build |
+| `arith_rewriter` / `arena_theory_plugins` | 1.094 | `arena_lshr_zero_tests.log.timing.json`;2/2 pass |
+| Nine canonical-byte native fixtures271-279 | 0.895 | `arena_lshr_zero_extract_v2.log.timing.json`;9/9 pass |
+
+```mermaid
+flowchart LR
+    A["Baseline build:35.710s"] --> B["Regression catches raw operand:0.369s"]
+    B --> C["Normalize zero-shift operand;warm build:15.614s"]
+    C --> D["Two native suites:1.094s"]
+    D --> E["Nine native proof fixtures:0.895s"]
+```
+
+These phases ran sequentially, but no continuous end-to-end clock was recorded;
+the chart excludes investigation and editing. The first build reused existing
+component outputs, not a cold checkout build. The final build reused the freshly
+compiled regression and rebuilt the reducer, shell entry and two executable
+links. Native compilation/linking dominates this focused cone; no F* verification,
+extraction to C, producer regeneration or full matrix campaign was required.
+The harmless `vswhere.exe` setup diagnostic did not prevent successful MSVC
+compilation/linking. No dependency installation or speculative toolchain probing
+was performed.
+
+The initial nine-fixture receipt is retained separately in
+`build\arena_lshr_zero_extract`; the final receipt follows LF normalization
+of the changed fixture and the corrected table label. The measured executable
+is retained as `build\arena_lshr_zero_measured.exe`, SHA256
+`83ba1ac653385ab83adfb17c543f0f3a76b9850cc321f63ef0f99614e05e1e2c`.
+The existing unit suites and actual native proof-export path are the cone;
+unrelated theory suites were not run.
+
+This fixes a native semantic error exposed by certification work, not a new
+proof acceptance. All142 producer attestations and212 historical progress
+frames remain unchanged. Indexed transport still discards operator tags and
+widths; proving a raw-operand zero-shift identity would have been unsound.
+## Native conditional Int common-base milestone: 2026-12-15
+
+Base: published `bbe2b9640`; immediately pulled `arena`, already current.
+Snapshot: `/home/nbjorner/z3-arith-a462/source-common-base-v2`. Receipt:
+`build\arena_common_base_publish\results.json`, completed
+`2026-12-15T21:32:13.774772+00:00`. Retained explicit F*2026.12.06 /
+checkout SMT5.5.0 (`5b7ff75a`) / GCC15; four bounded proof workers.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Initial scalar-only64-source normal gate | 10.32 | `arena_common_base_scalar_v1.log` |
+| Final unit parity / parity product / common-base scalars | 0.028 / 0.054 / 0.085 | Zero fuel/ifuel, resource10 |
+| Numeral comparison / unit guard / negative guard | 0.096 / 0.230 / 0.195 | Small typed readback contracts |
+| Combined guard / conditional readback | 0.208 / 0.449 | Explicit Boolean argument normalization |
+| Value proof / final AST wrapper | 0.521 / 0.085 | Zero fuel/ifuel, resource10 |
+| Complete normal dispatcher closure,66 sources | 12.35 | `arena_common_base_math_v2.log` |
+| Genuine complete production phase,406 sources | 187.612 | Fresh scoped receipt |
+| Four fixture roots /137 runtime controls | 28.423 | Every expected result matches |
+| Extraction / GCC15 compilation | 11.216 / 36.601 | Command timing sidecars |
+| Actual replay wrapper elapsed | 321.863 | `arena_common_base_pulse.timing.json` |
+| Seven scoped-publication tests | 3.540 | `arena_common_base_harness.log` |
+
+```mermaid
+flowchart LR
+    A["Signed scalar proof:28/54/85ms"] --> B["Reflect unit/negative guard:208ms"]
+    B --> C["Conditional:449ms;value:521ms;AST:85ms"]
+    C --> D["66-source normal gate:12.35s"]
+    D --> E["406-source production:187.612s"]
+    E --> F["Fixtures:28.423s;extract:11.216s;C:36.601s"]
+    F --> G["Row115 ACCEPT;137 controls;frame212"]
+```
+
+The first guard attempt required an explicit Boolean argument-shape fact;
+`arena_common_base_math_v1.log` is retained. It was repaired by normalizing the
+two-element argument list, not by raising unfolding or SMT limits. Every new
+proof layer is below0.6s. The theorem preserves the actual native zero branch,
+including unit parity, instead of assuming unconditional exponent addition.
+
+The321.863s wrapper contains the replay phases; do not sum nested durations.
+Python tests overlapped the pipeline. No continuous end-to-end clock was
+recorded. Checked dependencies were reused normally in the warm small proof
+rounds; the complete production phase is a fresh measured gate. The staged-byte
+check ran before replay, with no provenance/newline retry.
+
+No producer input/artifact or measured native executable changed: all142
+attestations are retained and no native rebuild, regeneration or producer
+gain is claimed. Frame212 preserves211 prior dictionaries and every unselected
+case, reporting714 mixed /151 arithmetic ACCEPTs. Next are the nine indexed
+integer rows271-279, with checked widths and faithful normalization semantics.
+## Native Int common-exponent milestone: 2026-12-15
+
+Base: published `7a3e1d367`; immediately pulled `arena`, already current.
+Snapshot: `/home/nbjorner/z3-arith-a462/source-common-exponent-v3`.
+Receipt: `build\arena_common_exponent_publish\results.json`, completed
+`2026-12-15T21:14:34.960225+00:00`. Retained explicit F*2026.12.06 /
+checkout SMT5.5.0 (`5b7ff75a`) / GCC15 identities; four proof workers.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Initial combined typed bridge | 2.592 declaration time | Resource10 failure; math-v1 log retained |
+| First separated value proof, still fuel1 | 2.466 declaration time | Resource10 failure; math-v2 log retained |
+| Final nonunit / negative / common-exponent scalar lemmas | 0.082 / 0.084 / 0.025 | Fuel0/ifuel0, resource10 |
+| Final value bridge / typed AST wrapper | 0.612 / 0.082 | Both fuel0/ifuel0, resource10 |
+| Complete normal dispatcher closure,64 sources | 9.85 | `build\arena_common_exponent_math_v3.log` |
+| Genuine complete production phase,406 sources | 190.327 | Fresh scoped receipt |
+| Four fixture roots /113 runtime controls | 27.455 | All expected outcomes match |
+| Extraction / GCC15 compilation | 11.112 / 36.248 | Command timing sidecars |
+| Actual replay wrapper elapsed | 311.387 | `build\arena_common_exponent_pulse.timing.json` |
+| Seven scoped-publication tests | 2.621 | `build\arena_common_exponent_harness.log` |
+
+```mermaid
+flowchart LR
+    A["Combined value/AST bridge fails"] --> B["Explicit scoped power readback;zero-fuel layers"]
+    B --> C["Value:612ms;AST:82ms;64-source cone:9.85s"]
+    C --> D["406-source production:190.327s"]
+    D --> E["Fixtures:27.455s"]
+    E --> F["Extract:11.112s;C:36.248s"]
+    F --> G["Row114 ACCEPT;113 controls;frame211"]
+```
+
+The replay phases are nested inside311.387s; they are not added to it.
+Python tests overlapped the replay. No continuous end-to-end clock was
+recorded. The normal cone reuses valid warm checked dependencies; the fresh
+production phase remains a genuine measured verification, not a cached
+parent duration advertised as new work.
+
+The mathematical split eliminates accidental recursive unfolding around
+three symbolic power readbacks. Explicit scoping/sort postconditions expose
+facts already established by the shared private readback helper, letting the
+final transport stay at zero fuel. All new scalar lemmas are below100ms.
+The existing odd-product AST glue still takes2.143s of declaration time and
+remains an observed hotspot, not a reason to raise proof limits.
+
+All changed source bytes were staged and checked before replay: no newline
+retry was needed. No142-file producer input/artifact or measured native
+executable changed, so no regeneration or native rebuild was required.
+Frame211 retains210 history dictionaries and all unselected cases, with
+713 mixed /150 arithmetic ACCEPTs and no producer gain. Next is115's actual
+common-base conditional, preserving both negative truncation and unit parity.
+## Typed product-sign degree-reduction milestone: 2026-12-15
+
+Base: published `b2ae7c1f0`; the immediately required `arena` pull was already
+up to date. Final normal snapshot:
+`/home/nbjorner/z3-arith-a462/source-product-sign-v5`. Final replay:
+`build\arena_product_sign_publish_v3\results.json`, completed
+`2026-12-15T20:55:10.835239+00:00`. Toolchain: the retained F*2026.12.06,
+explicit checkout SMT5.5.0 (`5b7ff75a`), GCC15; four bounded proof workers.
+
+| Phase / attempt | Seconds | Outcome |
+|---|---:|---|
+| Initial combined typed product bridge | 2.612 declaration time | Resource10 failure; retained math-v1 log |
+| Split typed power facts / integer scaling | 0.238 / 0.039 | Separate resource10 lemmas |
+| First successful64-source normal gate | 9.09 | `arena_product_sign_math_v2.log` |
+| First real replay: production / fixtures / extraction / C | 185.644 / 26.496 / 11.190 / 36.018 | Row148 still PARTIAL1;81 controls passed |
+| First real wrapper elapsed | 296.903 | Retained `arena_product_sign_publish` |
+| Shared nonnegative branch,85-source normal gate | 8.78 | v4; v3 retained a Real equality-type error |
+| Pre-LF complete replay: production / fixtures / extraction / C | 181.102 / 27.480 / 10.868 / 36.298 | Actual row148 ACCEPT;91 controls |
+| Pre-LF wrapper elapsed | 293.000 | Retained `arena_product_sign_publish_v2` |
+| Canonical-LF85-source normal gate | 9.01 | Final `arena_product_sign_math_v5.log` |
+| Final shared scalar / typed endpoints / wrapper declarations | 0.024 / 1.184 / 0.492 | Resource10; scalar fuel0/ifuel0 |
+| Final complete production phase,406 sources | 178.821 | Final genuine canonical-byte replay |
+| Final four fixture roots /91 runtime controls | 27.213 | All expected results match |
+| Final extraction / GCC15 compilation | 10.861 / 36.301 | Command timing sidecars |
+| Final wrapper elapsed | 287.535 | `arena_product_sign_pulse_v3.timing.json` |
+| Scoped-publication Python tests, seven | 2.635 | `arena_product_sign_harness_v2.log` |
+
+```mermaid
+flowchart LR
+    A["Combined bridge fails"] --> B["Split power/scaling;64-source pass"]
+    B --> C["Real native DAG:PARTIAL1"]
+    C --> D["Add shared >=0 product-sign proof;85-source pass"]
+    D --> E["Pre-LF native ACCEPT;91 controls"]
+    E --> F["Normalize only2 edited proofs;stage-byte check"]
+    F --> G["Canonical406-source replay:287.535s total"]
+    G --> H["Row148 ACCEPT;frame210"]
+```
+
+Each wrapper contains its listed nested phases; do not sum them again.
+The three real wrapper attempts do not overlap. The Python selection ran
+alongside the proof pipeline; no continuous end-to-end clock was recorded.
+Warm caches validate their dependencies normally; the final changed-byte
+production phase is measured work, not the pre-LF receipt's time reused.
+
+The initial full replay isolated a genuinely separate pending leaf: the
+shared checker previously handled product<=0, not product>=0. Extending that
+existing checker avoids hiding a general product-sign law in the power
+matcher. Its scalar proof takes24ms; the existing nonpositive regression
+root remains in the85-source cone. The odd-product proof separately preserves
+zero and sign information instead of cancelling an arbitrary multiplier.
+No proof limits, contracts, dependency closures or malformed-proof checks
+were weakened.
+
+Publication checks exposed two edited CRLF legacy proofs. Only those two were
+formatted to canonical LF, then the full affected cone was rerun on exact
+staged bytes. Both earlier receipts remain byte-identical in their separate
+outputs. Staging and checking source bytes before the final replay prevents
+another late provenance retry. All142 attested producer sources/artifacts
+and the measured native executable are unchanged: no native rebuild,
+producer regeneration or new producer tick is claimed.
+
+The final scoped update adds only148, retains209 historical dictionaries and
+every unselected case, and reports712 mixed ACCEPTs /149 arithmetic ACCEPTs.
+The next cohort is truncation-aware symbolic Int power collection114-115,
+using the actual native conditional rather than generic Real-power laws.
+## Bounded direct odd-power sign milestone: 2026-12-15
+
+Base: verified merge `d0556b41f`. Normal-proof snapshot:
+`/home/nbjorner/z3-arith-a462/source-power-sign-v1`. Receipt:
+`build\arena_power_sign_publish_v2\results.json` (namespace-correct replay);
+the initial successful replay remains in `build\arena_power_sign_publish`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Normal arithmetic dispatcher closure, 64 sources, four workers | 22.14 | `build\arena_power_sign_math_v1.log` |
+| New scalar sign / typed comparison / sign-leaf proofs, resource10 | 0.018 / 0.102 / 0.334 | Same first-attempt log |
+| Extended wrapper | 0.080 | Same log |
+| Genuine complete production phase, 406 sources, four workers | 183.027 | Replay receipt; dependency scheduler itself 178.07s |
+| Initial four fixture roots / 59 runtime controls | 27.074 | First replay receipt |
+| Initial extraction / GCC15 compilation | 11.135 / 36.113 | First replay timing sidecars |
+| Initial genuine replay wrapper elapsed | 309.508 | `build\arena_power_sign_pulse.timing.json` |
+| Namespace-correct four fixture roots / 59 runtime controls | 19.119 | Final replay receipt |
+| Namespace-correct extraction / GCC15 compilation | 11.497 / 35.460 | Final replay timing sidecars |
+| Namespace-correct warm replay wrapper elapsed | 110.037 | `build\arena_power_sign_pulse_v2.timing.json` |
+| Final scoped-publication tests, seven | 2.602 | `build\arena_power_sign_harness_v2.log` |
+| Progress tests, 17, one browser-dependent skip | 2.793 | `build\arena_power_sign_progress_tests.log` |
+
+```mermaid
+flowchart LR
+    M["64-source normal gate:22.14s"] --> P["406-source production phase:183.027s"]
+    P --> F["4 fixture roots:27.074s"]
+    F --> E["Extraction:11.135s"]
+    E --> C["C compilation:36.113s"]
+    C --> N["Guard: live private IDs collide with incoming binder IDs"]
+    N --> W["40k namespace; warm replay:110.037s"]
+    W --> R["Row147 ACCEPT;59 controls;frame209"]
+```
+
+These are separate measured phases, not a claim that their sum equals the
+309.508s initial wrapper elapsed. The final replay legitimately reuses that
+successful production stamp: its inherited183.027s dependency field is not a
+second measurement. Its fresh four-root fixture gate is19.119s. No continuous
+end-to-end clock was recorded; the two wrapper durations are separate,
+nonoverlapping attempts, not their nested phases added together. Independent
+mathematical proof obligations use four workers. All new mathematical proofs
+keep resource limit10 and pass without proof retries or raised fuel/SMT budgets.
+
+The final guard found that the incoming common binder catalog now occupies
+part of the legacy private25k range. Only the live private arithmetic IDs moved
+to40000-40607, keeping all59 names/outcomes and every incoming/historical ID.
+The successful first replay and its six unpublished report artifacts were
+retained separately before regenerating the exact one-gain report from the
+unchanged208-frame baseline. The final fixture replay covers the new namespace;
+no receipt/source hash was rewritten to describe different bytes.
+
+The sign theorem splits nonnegative/negative bases, invoking the existing
+positive-power and parity kernels; typed readback and Boolean transport are
+separate. Native C++ and all142 attested producer inputs/artifacts are unchanged,
+so no redundant native build or producer regeneration is run. The same
+archived binary from the integration provides the fresh real native DAG.
+All59 private controls pass, including the old power/zero controls and new
+even-degree, malformed, Real and changed-threshold refusals. The mixed711/148
+arithmetic snapshot retains208 historical dictionaries and every unselected
+case; producer cells do not gain ticks. Row135's actual Real fixture is now
+correctly scheduled with Real powers. Next is row148's power-sign substitution
+inside a product, retaining zero cases rather than cancelling factors.
+## arena2 post-zero-equality integration: 2026-12-15
+
+Inputs: pushed `d9c3d294f` and incoming
+`017708dfa590b52b592c42d3c1c42c336814cfce`. Normal-proof snapshot:
+`/home/nbjorner/z3-arith-a462/source-tenth-integration`.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Normal-limit changed-client closure, 192 sources, four workers | 40.51 | `build\arena_tenth_math.log` |
+| Incremental native build, four workers | 103.435 | `build\arena_tenth_integration\native.timing.json` |
+| Nine native suites / 140 public fixtures | 18.161 / 12.179 | Same sidecar; zero failures, 50 default-pair textual differences |
+| Scoped publication tests, seven / generator tests, 28 | 2.687 / 1.294 | `build\arena_tenth_harness.log`, `build\arena_tenth_generator_tests.log` |
+| Genuine production closure, 406 sources, four workers | 69.861 | `build\arena_tenth_power\results.json` |
+| Four fixture roots, including contextual replay | 27.445 | Same receipt |
+| Genuine replay wrapper elapsed | 191.130 | `build\arena_tenth_integration\pulse-power.timing.json` |
+
+```mermaid
+flowchart LR
+    M["Normal closure: 40.51s"] --> R["Arithmetic replay: 191.130s elapsed"]
+    N["Native build: 103.435s"] --> T["9 suites / 140 fixtures: 18.161 / 12.179s"]
+    T --> R
+    R --> P["10 preserved ACCEPTs; 45 controls"]
+```
+
+Normal proofs and native compilation overlap within a combined eight-worker
+budget. Do not sum those worker/phase durations as end-to-end elapsed.
+The scope is the merged native/shared checker cone plus our ten arithmetic
+milestone DAGs, not an unrelated full-matrix campaign. The imported common
+control identities remain 2,832; only the 45 arithmetic controls are freshly
+replayed here. Their production gate remains complete.
+
+The source/generated hash map was already exactly the incoming attestation;
+the automatic merge retained only our older solver-version string. Restoring
+the **entire byte-exact genuine incoming metadata**, after validating every
+source/artifact hash, preserves its actual provenance without new extraction
+or false regeneration timings. All **142 staged hashes** pass. The guard also
+checks changed replay inputs and records 299 unchanged inherited newline-only
+inputs. Its staged-blob checks use a single `git cat-file --batch` instead of
+hundreds of Git subprocess launches. All **208 history dictionaries** and four
+matrix fact columns survive; the dated mixed710/147 arithmetic snapshot and
+153-frame visuals are unchanged. The parent ACCEPT union874 is not new replay
+evidence. The next arithmetic change targets row147's actual direct odd-power
+inequality, using small resource10 sign/readback lemmas.
+## Bounded repeated-product zero equality milestone: 2026-12-15
+
+Base: verified local merge `ca5d4fefa`. Normal-proof snapshot:
+`/home/nbjorner/z3-arith-a462/source-power-zero-v1`. Genuine receipt:
+`build\arena_power_zero_publish_v2\results.json`.
+
+| Successful phase | Seconds | Evidence |
+|---|---:|---|
+| Normal-limit arithmetic dispatcher closure, 64 sources, four workers | 22.71 | `build\arena_power_zero_math_v1.log` |
+| New power-zero / zero-side readback / zero-leaf lemmas, resource 10 | 0.011 / 0.166 / 0.111 | Same first-attempt normal proof log |
+| Extended dispatch wrapper | 0.075 | Same log |
+| Genuine production closure, 357 sources, four workers, retained warm receipt | 177.776 | Initial `build\arena_power_zero_pulse.log`; reused by the successful retry |
+| Exact row-146 / 45-control fixture gate, three modules | 18.063 | `build\arena_power_zero_publish_v2\results.json` |
+| Fixture dependency discovery, included in that gate | 3.488 | Output `fixture-dependencies.log.timing.json` |
+| Focused arithmetic-power fixture command | 5.495 | Output `arithmetic-power-verification.log.timing.json` |
+| Extraction / GCC 15 compilation | 10.909 / 32.135 | Output command timing sidecars |
+| Successful warm retry wrapper elapsed | 93.602 | `build\arena_power_zero_pulse_v2.timing.json` |
+| Source-rooted scoped-publication tests, seven | 2.537 | `build\arena_power_zero_harness_tests_v2.log` |
+| Generated-progress tests, thirteen, one browser skip | 2.835 | `build\arena_power_zero_progress_tests.log`; inherited browser cleanup warning after OK |
+
+```mermaid
+flowchart LR
+    M["64-source normal gate: 22.71s"] --> P["357-source production gate: 177.776s retained"]
+    P --> F["3-module fixture gate: 18.063s"]
+    F --> E["Extraction: 10.909s"]
+    E --> C["C compilation: 32.135s"]
+    C --> R["Row146 ACCEPT; 45 controls; frame153"]
+```
+
+The one-gain receipt closes the actual native transitivity/congruence DAG,
+not only a synthetic mathematical identity. The checker reuses the already
+checked product-to-power argument invariant and two existing scalar kernels;
+it separately proves numeric zero testing, typed comparison readback and
+Boolean value transport. New proofs retain resource limit 10 and no query
+needed a resource increase. Endpoint, canonical declaration, sort, exact
+multiplicity and degree guards remain executable.
+
+The first genuine preparation passed all 357 production dependencies but
+the fixture caught an unqualified `eq_decl` test constructor. Qualifying
+`Z3.Proof.Clause.eq_decl` fixes only the fixture; the mathematical source is
+unchanged. The successful retry uses the genuine retained production receipt:
+177.776s is not additional time spent inside its 93.602s wrapper. The initial
+Python test invocation also used an unsuitable package import; source-rooted
+discovery passes. An omitted publication-family argument was rejected before
+writing; the explicit `arithmetic-power` update succeeds. Logs are retained;
+none of these failed invocations is presented as a passing measurement.
+
+There are now twenty full-DAG acceptance controls, twenty-two classifier
+refusals and three graph-integrity/pending-occurrence controls in this private
+family. They remain disjoint from the 2,240 common controls. The generated
+mixed snapshot records **710 ACCEPT / 147 arithmetic ACCEPT**, retains all
+152 prior history dictionaries and every unselected case, and adds frame
+153. Producer coverage remains 26; all **113 producer hashes** and the
+archived native executable are unchanged from the measured integration,
+so no redundant native rebuild or producer regeneration is claimed.
+The common arithmetic/quotient fixture bottlenecks recorded below are not
+re-run for this focused leaf. Next are row147's direct odd-power sign rewrite
+and row148's power-sign reduction inside a product.
+## arena2 post-power-expansion integration: 2026-12-15
+
+Inputs: `arena2` `b784d592c` and `arena`
+`062a6a2f4acfb84e603933cf6cbc09bddcc03402`. Final normal-proof snapshot:
+`/home/nbjorner/z3-arith-a462/source-ninth-boundary-fix4`. Preservation:
+`build\arena_ninth_integration\preservation.json`.
+
+| Successful phase | Seconds | Evidence |
+|---|---:|---|
+| Genuine full producer closure, 90 sources, four workers, reused cache | 50.93 | Private `seventh-producer-full/verification-ninth-integration.log` |
+| Normal-limit changed-client closure, 176 sources, four workers | 81.68 | `build\arena_ninth_boundary_fix4.log` |
+| Incremental native `test-z3 shell` build, four workers | 50.182 | `build\arena_ninth_integration\native.timing.json` |
+| Seven native arena suites | 17.931 | Same timing sidecar; `native-tests.log` |
+| 134 public tactic fixtures, zero failures | 10.881 | Same timing sidecar; 44 retained default-pair textual differences |
+| Targeted merged harness tests, 30 | 3.684 | `build\arena_ninth_harness_tests.log` |
+| Producer generator regressions, 19 | 0.739 | `build\arena_ninth_generator_tests.log` |
+| Common production closure, 357 sources, four workers | 115.134 | `build\arena_ninth_routing\results.json` |
+| Common fixture gate, 49 modules, four workers | 239.636 | Same receipt; elapsed scheduling time, not summed worker CPU |
+| Common extraction / GCC 15 compilation | 13.487 / 53.814 | Output command timing sidecars |
+| Common wrapper elapsed, 57 rows / 2,240 controls | 445.343 | `build\arena_ninth_integration\pulse-common.timing.json` |
+| Separate power production closure, 357 sources, four workers | 113.605 | `build\arena_ninth_power\results.json` |
+| Separate power fixture gate, three modules | 24.921 | Same receipt |
+| Separate power extraction / GCC 15 compilation | 10.530 / 33.986 | Output command timing sidecars |
+| Separate power wrapper elapsed, three rows / 29 controls | 210.196 | `build\arena_ninth_integration\pulse-power.timing.json` |
+
+```mermaid
+flowchart LR
+    P["90-source genuine producer gate: 50.93s"] --> N["Native build/suites/public: 50.182/17.931/10.881s"]
+    M["176-source normal proof gate: 81.68s"] --> C["Common replay: 445.343s elapsed"]
+    M --> A["Private power replay: 210.196s elapsed"]
+    N --> C
+    N --> A
+    C --> R["56 ACCEPT / 1 PARTIAL; 2,240 controls"]
+    A --> S["3 ACCEPT; 29 separate controls"]
+```
+
+The two genuine replays overlap with separate writable caches and a combined
+eight-worker ceiling. Their wrapper times must not be added as round elapsed.
+Both production gates are genuine checks of the combined source, using
+validated warm dependencies, not parent durations copied into new receipts.
+No new full-matrix campaign or acceptance frame is claimed: all 152 parent
+history dictionaries, four monotonic matrix facts and the dated mixed
+709-ACCEPT result/149-frame visualizations remain intact. The parent ACCEPT
+union is 752; common binder controls already include all 77 binder controls.
+
+Automatically merged producer hashes matched source bytes but combined
+different solver/generated-source attestations. Full regeneration replaces
+that invalid provenance mixture. All 113 hashes match worktree/index and
+the shared ABI remains unchanged. The publication guard also checks exact
+staged bytes for changed checker/harness inputs. It records **297** unchanged
+inherited inputs with newline-only CRLF-worktree/LF-Git differences, rather
+than claiming whole-checker Git-byte identity or weakening real source guards.
+
+Normal-limit retries exposed the actual expensive obligations:
+the initial empty-equality proof failed in 34.819s; explicit readbacks made
+it pass in 31.512s but exposed an 18.535s failing power-equality obligation.
+An isolated helper initially needed ordinary list unfolding rather than
+zero induction fuel (22ms failure), and the next reduced-fuel attempt
+exposed missing Boolean-list sort facts (36.333s failure). The final repair
+proves reusable two/three-element fold-and-sort helpers at resource limit
+10 (**0.067 / 0.037s**), strengthens internal helper results with Boolean
+sorts, and supplies explicit source shapes/readbacks. At reduced fuel 1 /
+ifuel 0, empty equality and power equality now pass in **13.948 / 9.698s**
+with the inherited resource limit unchanged. These are diagnostic
+per-declaration observations on a shared host, not a matched benchmark.
+All four failed logs remain under `build\arena_ninth*math.log` and
+`build\arena_ninth_boundary_fix{1,2,3}.log`.
+
+Remaining measured hotspots are inherited scalar equality (10.625s),
+relations (5.608s), and the common arithmetic/quotient fixture commands
+(184.773 / 117.765s, overlapping worker time). Future arithmetic changes
+should split those obligations rather than raise limits or grow NBE blocks.
+The next arithmetic leaf is exactly
+`(= (* x x x x x) 0) -> (= x 0)` in row 146; its preceding power expansion
+already passes.
