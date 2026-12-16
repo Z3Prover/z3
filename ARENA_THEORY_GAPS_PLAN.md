@@ -1,3 +1,67 @@
+## Current arena1 handoff: ten eighth-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for eighth atan plus odd
+integral pi. Keep exact1/8 multiplication, tan(atan(r)/8), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Contract the principal
+range by eight and share fractional helpers/three period routes.
+Admit exactly1/2,1/4 or1/8; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+463 scoped controls and14 harness tests pass. Retain forty guarded accepts/
+240 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers17-97ms,
+final bridge259ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-eighth-tangent.
+
+Preserve340 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame341. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+## Published complementary Choice disequality milestone: 2026-12-16
+
+Committed and pushed 517dab016 to origin/arena1. Immediately dispatched Bench
+run49931166740 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3, Pages or live-visual verification. The required actual pull --no-commit
+--no-ff origin arena returned Already up to date. HEAD and origin/arena1 match.
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Binary distinct over matching uninterpreted sorts negates the same symmetric
+equality atom. One shared Boolean/relation three-atom counter covers both
+polarities and operand orders. Different AST IDs never prove disequality.
+Other non-Boolean carriers and higher-arity distinct guards stay opaque.
+No equality distribution or shared-ITE dismantling. Preserve32 nodes,depth12,
+four leaves,64 visited choices, parameters, cancellation, privacy and rollback.
+No native arithmetic/BV/sequence-regex, model, kernel, adapter or harness change.
+
+Both affected suites pass, including ten direct/public positives and six
+atom/relation/depth/node/unsupported-sort/shared-ITE refusal cases. All146
+retained signatures and876 artifacts remain exact. Authenticate524 complete
+proof source/mirror/checked identities,171 producers, unchanged replay harness,
+416 scoped transcendental and3347 global controls. No unnecessary F* verification
+or fresh checker replay. Four-worker incremental build37.460s; two-worker
+native suites19.618s; cache authentication11.638s; one visual render66.839s.
+No failed build/proof retry. The736-attested/746-staged audit passes for ten
+owned files. Preserve339 exact frames,37 matrix scopes and1145 case dictionaries;
+append only producer frame340. Matrix results remain byte-identical at1130
+ACCEPT/15 PARTIAL/zero unsupported. Evidence:build/arena-producer-choice-disequality.
+Current native binary:
+981566b7ddc15adce502f70e194c316e0cd4fafbb28785f201414b0ab879cbfd.
+Unchanged successful proof stamp:
+74c7d8b51b293d0fe9c1f6e181567503b177b6ecd85df059071e17eddd2f161a.
+
+Next track: at least ten genuine compiled native-DAG PARTIAL-to-ACCEPT0 gains.
+Establish frozen actual baselines before proof edits; already accepted positive,
+negative, half and quarter atan variants do not count again. Further contracted
+principal-range guards are candidates only if actual compiled DAGs decline and
+the proof follows faithful primitives. Keep canonical row253 PARTIAL and all
+retained controls. The next rewrite round must retain156 signatures/936 artifacts.
+Keep the two-minute idle schedule active. This publication handoff stays local
+until the next genuine milestone.
+
 ## Current arena1 handoff: ten complementary opaque-disequality Choice gains
 
 Ten genuine same-route certified declines become exact native PASS on row39.

@@ -1189,6 +1189,15 @@ family-local catalog. The new cosine lemma takes20ms, shared helpers55-75ms
 and final three-route bridge266ms at unchanged limits. Verify complete
 implementation closures; cache reuse alone is not a fresh proof timing.
 
+For eighth-atan offsets, extend that fractional recognizer with exact `(1,8)`,
+retaining `(1,2)` and `(1,4)`, not arbitrary rationals. A small principal-range
+cosine lemma takes17ms; the shared shape/value/angle helpers take54-97ms and
+the unchanged three-route period bridge259ms at unchanged limits. Do not add
+another period route or alter primitive interpretations/pole choices. Preserve
+the actual `tan(atan(x)/8)` endpoint and all four earlier guarded families.
+Freeze compiled PARTIAL baselines before proof edits, archive exact sources,
+and keep new declaration/coefficient/root/scope/budget controls family-local.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

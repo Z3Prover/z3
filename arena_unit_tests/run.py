@@ -1461,6 +1461,15 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     51644: ("tangent_quarter_guarded_budget_refusal", 1),
     51645: ("tangent_quarter_guarded_swapped_add_accept", 0),
     51646: ("tangent_quarter_guarded_swapped_add_reverse_accept", 0),
+    **{51900 + i: (f"tangent_eighth_guarded_accept_{i}", 0) for i in range(20)},
+    **{51920 + i: (f"tangent_eighth_guarded_refuse_{i}", 1) for i in range(20)},
+    51940: ("tangent_eighth_guarded_wrong_root", 4294967295),
+    51941: ("tangent_eighth_guarded_disconnected_transitivity", 4294967295),
+    51942: ("tangent_eighth_unguarded_shared_pending", 2),
+    51943: ("tangent_eighth_guarded_unbound_scope", 1),
+    51944: ("tangent_eighth_guarded_budget_refusal", 1),
+    51945: ("tangent_eighth_guarded_swapped_add_accept", 0),
+    51946: ("tangent_eighth_guarded_swapped_add_reverse_accept", 0),
 }
 BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
@@ -1877,6 +1886,17 @@ def quarter_tangent_guarded_variants(cases):
     ]
 
 
+def eighth_tangent_guarded_variants(cases):
+    return [
+        dict(cases[253], id=f"r0253_eighth_atan_{index}", row=253,
+             replay_index=51800 + index, pi_offset=offset, engine="legacy",
+             source=f"(tan (+ (* (/ 1.0 8.0) (atan r)) (* "
+                    f"{f'(- {-offset}.0)' if offset < 0 else f'{offset}.0'} pi)))",
+             expected="(tan (* (/ 1.0 8.0) (atan r)))")
+        for index, offset in enumerate((-9, -7, -5, -3, -1, 1, 3, 5, 7, 9))
+    ]
+
+
 def extract(args):
     cases, unsupported = load_fixtures()
     rows = matrix_rows(REPORT.read_text(encoding="utf-8"))
@@ -1937,7 +1957,8 @@ def extract(args):
         item["row"] == 253 for item in manifest
     ):
         variants = (tangent_guarded_variants(cases) + negative_tangent_guarded_variants(cases) +
-                    half_tangent_guarded_variants(cases) + quarter_tangent_guarded_variants(cases))
+                    half_tangent_guarded_variants(cases) + quarter_tangent_guarded_variants(cases) +
+                    eighth_tangent_guarded_variants(cases))
     if variants:
         for item in variants:
             item.update(engine=item.get("engine") or "arena", proof_origin="rewriter proof")
@@ -2649,7 +2670,8 @@ def update_scoped(args):
                 else tangent_guarded_variants(load_fixtures()[0]) +
                      negative_tangent_guarded_variants(load_fixtures()[0]) +
                      half_tangent_guarded_variants(load_fixtures()[0]) +
-                     quarter_tangent_guarded_variants(load_fixtures()[0])
+                     quarter_tangent_guarded_variants(load_fixtures()[0]) +
+                     eighth_tangent_guarded_variants(load_fixtures()[0])
                 if args.acceptance_family == "arithmetic-transcendental" and 253 in selected else None)
     if variants or expected is not None:
         if expected is None:
