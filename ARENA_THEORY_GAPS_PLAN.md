@@ -1,3 +1,55 @@
+## Current arena1 handoff: ten Boolean-distinct guarded Choice native gains
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+One line extends Choice's separate Boolean guard encoder to binary distinct
+as XOR, sharing operands rather than adding an independent opaque guard.
+Keep three atoms,32 nodes,depth12, four leaves,64 visited choices, strict
+sort/parameter/arity, rollback and inner-choice privacy guards. No native
+arithmetic/BV/sequence-regex, model, kernel, adapter or harness change.
+
+Both affected suites, ten direct/public positives and four refusal controls
+pass. All116 retained signatures and696 artifacts are exact. Authenticate
+524 proof source/mirror/checked identities,171 kernels, unchanged harness
+and3347 global controls; no unnecessary proof verification or fresh replay.
+Evidence:build/arena-producer-choice-distinct.
+
+Preserve333 exact frames,37 matrix scopes and1145 case dictionaries; append
+only producer frame334. Totals1130 ACCEPT/15 PARTIAL/zero unsupported and
+matrix producer ticks remain unchanged. Push only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena
+before switching to ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active.
+
+## Published guarded tangent milestone: 2026-12-16
+
+Committed and pushed a928e9e5b3124eac8659273aabaff5db5bc6a616 to origin/arena1.
+Immediately dispatched Bench run49913336492 with arena_ref=arena1 and
+refresh_nfv=false. No publisher, CoZ3, Pages or live-visual checks performed.
+The required actual pull --no-commit --no-ff origin arena returned Already up
+to date. HEAD and origin/arena1 match.
+
+Ten distinct compiled PARTIAL1 DAGs become ACCEPT0 for guarded atan(r)+odd*pi.
+Canonical unguarded row253 remains PARTIAL1. These are native-only acceptance
+gains, zero matrix-row gains. All60 selected and180 retained native artifacts
+remain exact. Preserve332 historical frames,37 matrix scopes and1145 case
+dictionaries; append the separately labeled native-only receipt/frame333.
+Matrix results are byte-identical at1130 ACCEPT/15 PARTIAL/zero unsupported.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+277 scoped controls,14 harness checks and30 retained ACCEPT0 DAGs pass.
+Authenticate522 retained proof identities,171 producers and3347 global
+controls. Six new lemmas52-107ms replace a65.299s timeout at unchanged limits.
+Final proof13.489s, current replay161.692s (production gate53.323s),
+preservation86.818s, cache authentication9.637s and one visual render65.554s.
+The renderer first refused a missing historical matrix timestamp link; correct
+the receipt, not the guard. Correct the generated prose artifact count to60,
+refresh HTML only and establish identical SVG; do not repeat the GIF render.
+Final734-attested/744-staged audit passed for13 owned files.
+
+Next track: at least ten native rewrite gains outside arithmetic/BV/sequence-
+regex. Keep the two-minute idle schedule active. This publication handoff
+stays local until the next genuine milestone.
+
 ## Current arena1 handoff: ten guarded tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 native DAGs become ACCEPT0 for atan(r)+odd*pi.

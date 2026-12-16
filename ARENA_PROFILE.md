@@ -1,3 +1,57 @@
+Separate334-frame visual render:51.313s.
+
+## Ten Boolean-distinct Choice native signatures: 2026-12-16
+
+One encoder line admits ten genuine native producer gains on Basic row39.
+No checker acceptance gain or matrix producer tick. Retain all116 native
+signatures and696 exact artifacts. No proof/kernel/harness change.
+
+| Phase | Wall seconds |
+|---|---:|
+| build | 28.998 |
+| build-2 | 18.104 |
+| native-tests | 19.105 |
+| cache | 18.309 |
+| baseline | 0.511 |
+| current | 0.518 |
+| baseline-controls | 1.295 |
+| current-controls | 1.214 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build                   ############## 28.998s
+build-2                 ######### 18.104s
+native-tests            ########## 19.105s
+cache                   ######### 18.309s
+baseline                # 0.511s
+current                 # 0.518s
+baseline-controls       # 1.295s
+current-controls        # 1.214s
+```
+
+The initial28.998s four-worker build includes Git-version
+CMake reconfiguration and version-header dependents. It fails only in the new
+test's use of deleted params_ref copy assignment. Restore saved parameters
+with reset/append; the incremental two-action build passes in
+18.104s. Both affected native suites pass in
+19.105s with two workers, including the shared
+choice/session privacy regression. Ten direct/public positives and four
+atom/depth/node/arity refusals pass.
+
+The frozen pre-edit binary establishes all ten same-route declines without
+a witness-only build. Source/binary provenance for old-binary controls binds
+to freeze/timing.json; retain the concurrently observed changed worktree hashes
+under their own observed_worktree_sources_sha256 field, not as compiled inputs.
+All524 proof source/mirror/checked identities,171 kernels and unchanged replay
+harness authenticate in18.309s. No source/tool/stamp
+identity changed: no unnecessary production verification, fresh replay or
+global fixture campaign. All3347 global controls remain exact.
+
+Four build workers, two test workers and at most one independent fixture
+process remain below eight. Baseline controls/build and final controls/suites
+overlap; do not sum command walls as elapsed task time. End-to-end task wall
+was not separately instrumented.
+
 Separate333-frame visual render:65.554s.
 
 ## Ten guarded tangent native-only acceptance gains: 2026-12-16

@@ -745,6 +745,15 @@ options expand Boolean ITEs, compare that public path semantically while
 retaining the exact direct-producer assertion. Caller-only C++ changes with
 unchanged replay harness and complete proof identities need no fresh replay.
 
+The non-Boolean Choice kernel has a separate Boolean guard encoder. Encode
+binary Boolean `distinct` there as XOR of the existing operands, not an
+independent opaque guard; otherwise p/q/r plus `distinct(p,q)` falsely needs
+four atoms. Keep matching Boolean operand sorts, binary arity, parameter,
+three-atom,32-node,depth12, four-leaf and64-visit bounds. Preserve the inner
+choice single-use/privacy checks. Validate direct exact root rewrites and the
+public path; ternary distinct guards and over-budget cases still refuse.
+These caller-only gains do not change matrix producer ticks or replay ACCEPTs.
+
 Opaque equality in that fallback uses `ast_manager::is_uninterp`, which covers
 both null-family and parsed user-sort identities. Share symmetric relation
 atoms and Boolean guards within the same three-atom budget; different opaque

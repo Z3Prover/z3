@@ -232,6 +232,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         if (first) out = emit(conjunction ? 1 : 0);
                     }
                     else if ((b.is_basic(id, OP_EQ) || b.is_basic(id, OP_XOR) ||
+                              b.is_basic(id, OP_DISTINCT) ||
                               b.is_basic(id, OP_IMPLIES)) &&
                              children.size() == 2 && b.is_bool(children[0]) && b.is_bool(children[1])) {
                         auto left = boolean(children[0], depth + 1);

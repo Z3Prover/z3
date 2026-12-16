@@ -270,6 +270,57 @@ void tst_arena_certified_expansion() {
             expr_ref over_arity(m.mk_distinct(4, four), m);
             check(basic, over_arity, nullptr);
         }
+        {
+            auto saved_params = boolean_params;
+            boolean_params.set_bool("ite_extra_rules", true);
+            boolean_params.set_bool("elim_ite", true);
+            basic.updt_params(boolean_params);
+            sort_ref carrier(m.mk_uninterpreted_sort(symbol("choice_guard_carrier")), m);
+            expr_ref a_value(m.mk_const(symbol("choice_guard_a"), carrier), m);
+            expr_ref b_value(m.mk_const(symbol("choice_guard_b"), carrier), m);
+            auto guarded_choice = [&](expr* condition, bool accepted) {
+                expr_ref guard(condition, m);
+                expr_ref inner(m.mk_ite(p, a_value, b_value), m);
+                expr_ref source(m.mk_ite(guard, inner, a_value), m);
+                expr_ref combined(m.mk_and(guard, not_p), m);
+                expr_ref expected(m.mk_ite(combined, b_value, a_value), m);
+                if (accepted) boolean_check(source, expected, true);
+                else check(basic, source, nullptr);
+            };
+            auto distinct_guard = [&](expr* left, expr* right, bool accepted) {
+                expr* args[] = {left, right};
+                expr_ref different(m.mk_distinct(2, args), m);
+                expr* conjuncts[] = {p, q, r, different};
+                expr_ref guard(m.mk_and(conjuncts), m);
+                guarded_choice(guard, accepted);
+            };
+            expr_ref implies(m.mk_implies(p, q), m);
+            expr* left[] = {p, p, not_p, p, p, pq, p_or_q, implies, iff, qr_ite};
+            expr* right[] = {q, not_q, not_q, t, f, r, r, r, r, q};
+            for (unsigned i = 0; i < 10; ++i)
+                distinct_guard(left[i], right[i], true);
+
+            expr* pair[] = {p, q};
+            expr_ref different(m.mk_distinct(2, pair), m);
+            expr* over_atoms[] = {p, q, r, fourth, different};
+            expr_ref guard(m.mk_and(over_atoms), m);
+            guarded_choice(guard, false);
+            expr_ref deep(p, m);
+            for (unsigned i = 0; i < 13; ++i) deep = m.mk_not(deep);
+            distinct_guard(deep, q, false);
+            expr_ref forward(m.mk_xor(p, q), m), backward(m.mk_xor(r, q), m);
+            forward = m.mk_xor(forward, r);
+            backward = m.mk_xor(backward, p);
+            distinct_guard(forward, backward, false);
+            expr* triple[] = {p, q, r};
+            expr_ref ternary(m.mk_distinct(3, triple), m);
+            expr* over_arity[] = {p, q, r, ternary};
+            guard = m.mk_and(over_arity);
+            guarded_choice(guard, false);
+            boolean_params.reset();
+            boolean_params.append(saved_params);
+            basic.updt_params(params);
+        }
         expr* too_many[] = {p, t, q, r, fourth};
         check(basic, m.mk_and(too_many), nullptr);
         expr_ref deep(p, m);
