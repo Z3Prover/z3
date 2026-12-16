@@ -1256,6 +1256,14 @@ SEQUENCE_REPLACE_ALL_CONTROLS = {
     42071: ("sequence_replace_all_disconnected_transitivity", 4294967295),
     42072: ("sequence_replace_all_shared_pending_occurrences", 2),
 }
+SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
+    **SEQUENCE_REPLACE_ALL_CONTROLS,
+    **{43000 + i: (f"sequence_higher_algebra_accept_{i}", 0) for i in range(40)},
+    **{43040 + i: (f"sequence_higher_algebra_refuse_{i}", 1) for i in range(32)},
+    43080: ("sequence_higher_algebra_wrong_advertised_root", 4294967295),
+    43081: ("sequence_higher_algebra_disconnected_transitivity", 4294967295),
+    43082: ("sequence_higher_algebra_shared_pending_occurrences", 2),
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
                    "bit-vector": range(287, 549), "array": range(549, 582),
@@ -1275,6 +1283,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "sequence-search-extended": {707, 708, 710, 712, 713, 715, 716, 717, 722, 723},
                    "sequence-numeric": {780, 781, 783, 785, 786, 787, 789, 805, 816, 817},
                    "sequence-replace-all": {*range(737, 745), 950, 952},
+                   "sequence-higher-algebra": {746, 750, 751, 754, 755, 756, 757, 760, 761, 762},
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
@@ -1650,6 +1659,7 @@ def prepare(args):
             "theories/seq/Z3.Seq.CharacterDispatch.fst",
             "theories/seq/Z3.Seq.BoundaryDispatch.fst",
             "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
+            "theories/seq/Z3.Seq.HigherOrderAlgebra.fst",
             "theories/seq/Z3.Seq.EqualityDispatch.fst",
             "theories/seq/Z3.Seq.ReplacementDispatch.fst",
             "theories/seq/Z3.Seq.SearchExtendedDispatch.fst",
@@ -1805,6 +1815,7 @@ def pulse(args):
                        "sequence-search-extended": "ArenaSequenceSearchExtendedTests",
                        "sequence-numeric": "ArenaSequenceNumericTests",
                        "sequence-replace-all": "ArenaSequenceReplaceAllTests",
+                       "sequence-higher-algebra": "ArenaSequenceHigherAlgebraTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
     ordered = sorted(successful, key=lambda item: item["row"])
@@ -1882,6 +1893,7 @@ def pulse(args):
         (HERE / "ArenaRegexLoopAlgebraTests.fst", "regex-loop-algebra-verification.log", []),
         (HERE / "ArenaSequenceNumericTests.fst", "sequence-numeric-verification.log", []),
         (HERE / "ArenaSequenceReplaceAllTests.fst", "sequence-replace-all-verification.log", []),
+        (HERE / "ArenaSequenceHigherAlgebraTests.fst", "sequence-higher-algebra-verification.log", []),
         (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
@@ -1937,23 +1949,26 @@ def pulse(args):
                 (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
             ]
         if family in {"sequence-equality", "sequence-replacement", "sequence-search-extended", "sequence-numeric",
-                      "sequence-replace-all"}:
+                      "sequence-replace-all", "sequence-higher-algebra"}:
             checks.insert(1, (HERE / "ArenaSequenceAlgebraTests.fst",
                               "sequence-algebra-verification.log", []))
-        if family in {"sequence-replacement", "sequence-search-extended", "sequence-numeric", "sequence-replace-all"}:
+        if family in {"sequence-replacement", "sequence-search-extended", "sequence-numeric", "sequence-replace-all", "sequence-higher-algebra"}:
             checks.insert(2, (HERE / "ArenaSequenceEqualityTests.fst",
                               "sequence-equality-verification.log", []))
-        if family in {"sequence-search-extended", "sequence-numeric", "sequence-replace-all"}:
+        if family in {"sequence-search-extended", "sequence-numeric", "sequence-replace-all", "sequence-higher-algebra"}:
             checks.insert(3, (HERE / "ArenaSequenceReplacementTests.fst",
                               "sequence-replacement-verification.log", []))
             checks.insert(4, (HERE / "ArenaSequenceSearchTests.fst",
                               "sequence-search-verification.log", []))
-        if family in {"sequence-numeric", "sequence-replace-all"}:
+        if family in {"sequence-numeric", "sequence-replace-all", "sequence-higher-algebra"}:
             checks.insert(5, (HERE / "ArenaSequenceSearchExtendedTests.fst",
                               "sequence-search-extended-verification.log", []))
-        if family == "sequence-replace-all":
+        if family in {"sequence-replace-all", "sequence-higher-algebra"}:
             checks.insert(6, (HERE / "ArenaSequenceNumericTests.fst",
                               "sequence-numeric-verification.log", []))
+        if family == "sequence-higher-algebra":
+            checks.insert(7, (HERE / "ArenaSequenceReplaceAllTests.fst",
+                              "sequence-replace-all-verification.log", []))
         if family in {"regex-algebra", "regex-structural", "regex-ground", "regex-language",
                       "regex-interval-word", "regex-loop-algebra"}:
             checks[1:1] = [
@@ -2009,6 +2024,7 @@ def pulse(args):
                            "regex-loop-algebra": REGEX_LOOP_ALGEBRA_CONTROLS,
                            "sequence-numeric": SEQUENCE_NUMERIC_CONTROLS,
                            "sequence-replace-all": SEQUENCE_REPLACE_ALL_CONTROLS,
+                           "sequence-higher-algebra": SEQUENCE_HIGHER_ALGEBRA_CONTROLS,
                            "sequence-equality": SEQUENCE_EQUALITY_CONTROLS,
                            "sequence-replacement": SEQUENCE_REPLACEMENT_CONTROLS,
                            "sequence-search-extended": SEQUENCE_SEARCH_EXTENDED_CONTROLS,

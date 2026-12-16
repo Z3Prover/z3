@@ -3082,7 +3082,7 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [Nonoverlapping replacement-all semantic acceptance](#nonoverlapping-replacement-all-semantic-acceptance)
+  - [Higher-order sequence semantic acceptance](#higher-order-sequence-semantic-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -3274,7 +3274,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Arithmetic / polynomial rewrites | 222 | 221 | 221 | 146 | 75 | 1 | 51.475 |
 | Bit-vector rewrites | 262 | 259 | 259 | 254 | 5 | 3 | 14.366 |
 | Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 3.767 |
-| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 341 | 77 | 0 | 79.492 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 351 | 67 | 0 | 77.457 |
 | Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 7.308 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 3.160 |
 | Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.019 |
@@ -3282,7 +3282,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.584 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 21.702 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.455 |
-| **Total** | 1145 | 1141 | 1141 | 965 | 176 | 4 | 194.780 |
+| **Total** | 1145 | 1141 | 1141 | 975 | 166 | 4 | 192.745 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -3543,6 +3543,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | array-direct-boolean-idempotence-producers | 254 | 0 | 0 | 5 | 955 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-replace-all-semantic-acceptance | 254 | 0 | 0 | 5 | 965 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-commuted-boolean-complement-producers | 254 | 0 | 0 | 5 | 965 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| sequence-higher-algebra-semantic-acceptance | 254 | 0 | 0 | 5 | 975 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3777,8 +3778,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | array-direct-boolean-idempotence-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-replace-all-semantic-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-commuted-boolean-complement-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-higher-algebra-semantic-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Twenty-four actual frozen-binary certified Array declines become PASS on report row569, and the same twenty-four default public-path MISMATCHes become PASS: map AND of NOT(map AND A B) with A reduces to map AND A (NOT B), including reversed nested operands, across all twelve one/two-index Bool/Int/opaque signatures. Rule27 authenticates canonical operators, arities, both Boolean mapped domains/ranges, array sorts and every source/nested/shared-operand link. Hydrate only unused unary-map child views; retain the node/header ABI. Separate model-free shape, primitive pointwise and fuel-zero wrapper proofs cost362ms/85ms/19ms at unchanged limits. No accepted rewrite equations enter the model. Fake named NOT/AND, nonshared operands and malformed functions/links/sorts refuse. Genuine complete three-source proof/regeneration passes. Both affected native suites pass with538 direct/public Array checks and328 refusals, both proof modes and rollback; all28 generator regressions pass. All144 legacy and36 retained OR raw artifacts remain exact. The public normal forms intentionally improve. The genuine142-identity receipt changes four Array identities while preserving its original parent. Authenticate all426 unchanged production source/checked/tool identities without replay or reverification. Preserve965/176/4, all1145 case dictionaries, twenty-one scoped receipts,226 exact prior frames and39 supplemental badges. No new matrix marks or ACCEPTs. Native SHA256 cb911ac4bd6d59b03150b6ef2506cee0caf820560ac720a02fbb3dfa9b5f6339.
+**Latest round:** Ten actual native DAGs move independently compiled PARTIAL to ACCEPT0: nine PARTIAL1 and row754 PARTIAL2. Ordinary finite-list map identity/composition, indexed map identity/concatenation/start shift/composition, accumulator identity, fold concatenation, indexed-fold concatenation and fold/map composition. Primitive de Bruijn evaluation and lambda application, not accepted equations, connect list induction to typed AST equality. Separate model-free composition shape from semantic proofs; keep proof limits unchanged. Native tag448 authenticates seq.fold_lefti, zero parameters, four arguments, three Int function domains, Int accumulator/index/range and Seq Int input. The unchanged old checker still returns all ten PARTIAL results on repaired transport, earning zero gains. All461 compiled controls and eleven explicit fixture roots pass, retaining386 old controls. Preserve all52 corrected artifacts,51 original artifacts,142 producer identities,1135 unselected dictionaries,twenty-one receipts and227 exact prior frames. Only row761 typed export changes. No native engine changes, producer regeneration or unrelated tests.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3877,6 +3879,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`sequence-replace-all-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-replace-all); replayed 2026-12-16T02:28:50.736735+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`sequence-higher-algebra-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-higher-algebra); replayed 2026-12-16T03:33:28.889675+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3893,32 +3897,33 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-### Nonoverlapping replacement-all semantic acceptance
+### Higher-order sequence semantic acceptance
 
-The `sequence-replace-all-semantic-acceptance` receipt converts ten actual
-native DAGs, rows 737-744, 950 and 952, from independently compiled PARTIAL1
-baselines to ACCEPT0. Ordinary finite-list replacement-all semantics cover
-empty patterns, identity replacements, nullable self replacement, empty sources,
-nonoverlapping literal scans, symbolic replacement and generic sequence units.
-Regex membership preserves subjects normalized by those identity laws.
+The `sequence-higher-algebra-semantic-acceptance` receipt converts ten actual
+native DAGs, rows 746, 750-751, 754-757 and 760-762, from independently compiled
+PARTIAL baselines to ACCEPT0. Nine start at PARTIAL1; row754 starts at PARTIAL2
+and must discharge both obligations. Ordinary finite-list induction proves
+map identity/composition, indexed-map identity/concatenation/start-shifting/
+composition, accumulator identity, fold and indexed-fold concatenation, and
+fold/map composition. Primitive de Bruijn evaluation and lambda application
+connect those list operations to the typed AST; accepted rewrite equations
+are not assumptions. Model-free shape and semantic composition are separate.
 
-Primitive tag 447 authenticates the native sequence family, zero parameters,
-ternary arity and matching argument/domain/range sorts. The unchanged old
-checker still returns ten PARTIAL1 results on the corrected typed exports:
-transport repair earns zero acceptance gains. All fifty original raw/graph
-artifacts stay exact; only ten typed exports change. All sixty corrected
-baseline artifacts stay byte-identical in the final compiled replay.
+Native tag448 authenticates the real indexed-fold family, zero parameters,
+four arguments, three Int function domains, Int index/accumulator/range and
+Seq Int input. Only row761's typed export changes. The unchanged old checker
+still returns all ten PARTIAL results on repaired transport, earning zero
+acceptance gains. All 51 original other artifacts and all 52 corrected
+baseline artifacts remain byte-identical.
 
-Independent prefix, scanning, identity, empty/self and typed composition
-proofs assume only primitive meanings, never accepted rewrite equations.
-All 386 compiled controls pass: forty bidirectional positives, 28 refusals,
-three advertised-root/transitivity/shared-DAG guards and 315 retained controls.
-Ten explicit fixture roots and the complete production implementation closure
-pass. Preserve 142 genuine producer identities, 1,135 unselected dictionaries,
-twenty prior receipts, 225 exact history records and 39 separate supplemental
-badges. Counts become 965 ACCEPT / 176 PARTIAL / 4 unsupported; append receipt
-twenty-one and frame 226. No native rewrite-engine changes, producer regeneration
-or unrelated tests.
+All 461 compiled controls pass: forty bidirectional positives, 32 refusals,
+three advertised-root/transitivity/shared-DAG guards and 386 retained controls.
+Eleven explicit fixture roots and the complete production implementation closure
+pass. Preserve 142 producer identities, 1,135 unselected dictionaries, twenty-one
+prior receipts, 227 exact historical frames and 39 supplemental badges.
+Counts become 975 ACCEPT / 166 PARTIAL / 4 unsupported; append receipt22 and
+frame228. No native rewrite-engine changes, producer regeneration or unrelated
+tests.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -6323,23 +6328,23 @@ the expected binder count; composition/summaries use capture-safe substitution.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
 | Canonicalize lambda binder names in map, indexed map, and folds | ✓ | — | — | ✓ | ACCEPT 0; 0.080 | N/A | — | N/A | — | N/A | — |
-| `map(identity,s) = s` | ✓ | — | — | — | PARTIAL 1; 0.202 | N/A | — | N/A | — | N/A | — |
+| `map(identity,s) = s` | ✓ | — | — | ✓ | ACCEPT 0; 0.084 | N/A | — | N/A | — | N/A | — |
 | Map of empty sequence gives function-result-sorted empty sequence | ✓ | — | — | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | N/A | — |
 | `map(f,unit(x)) = unit(select(f,x))` | ✓ | — | — | ✓ | ACCEPT 0; 0.026 | N/A | — | N/A | — | N/A | — |
 | Map distributes over concat | ✓ | — | — | ✓ | ACCEPT 0; 0.087 | N/A | — | N/A | — | N/A | — |
-| Nested maps become map of composed functions | ✓ | — | — | — | PARTIAL 1; 0.323 | N/A | — | N/A | — | N/A | — |
-| `mapi((i,x)->x,k,s) = s` | ✓ | — | — | — | PARTIAL 1; 0.221 | N/A | — | N/A | — | N/A | — |
+| Nested maps become map of composed functions | ✓ | — | — | ✓ | ACCEPT 0; 0.136 | N/A | — | N/A | — | N/A | — |
+| `mapi((i,x)->x,k,s) = s` | ✓ | — | — | ✓ | ACCEPT 0; 0.094 | N/A | — | N/A | — | N/A | — |
 | Indexed map of empty sequence gives appropriately sorted empty sequence | ✓ | — | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
 | Indexed map of unit gives unit of indexed function application | ✓ | — | — | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
-| Indexed map over concat shifts right start by left length | ✓ | — | — | — | PARTIAL 2; 0.843 | N/A | — | N/A | — | N/A | — |
-| Indexed-map start not syntactic arithmetic zero: zero-start map with index-shifting lambda | ✓ | — | — | — | PARTIAL 1; 0.355 | N/A | — | N/A | — | N/A | — |
-| Nested indexed maps with both starts syntactic zero: composed indexed function | ✓ | — | — | — | PARTIAL 1; 0.379 | N/A | — | N/A | — | N/A | — |
-| Fold lambda returns accumulator variable: seed | ✓ | — | — | — | PARTIAL 1; 0.261 | N/A | — | N/A | — | N/A | — |
+| Indexed map over concat shifts right start by left length | ✓ | — | — | ✓ | ACCEPT 0; 0.504 | N/A | — | N/A | — | N/A | — |
+| Indexed-map start not syntactic arithmetic zero: zero-start map with index-shifting lambda | ✓ | — | — | ✓ | ACCEPT 0; 0.231 | N/A | — | N/A | — | N/A | — |
+| Nested indexed maps with both starts syntactic zero: composed indexed function | ✓ | — | — | ✓ | ACCEPT 0; 0.185 | N/A | — | N/A | — | N/A | — |
+| Fold lambda returns accumulator variable: seed | ✓ | — | — | ✓ | ACCEPT 0; 0.090 | N/A | — | N/A | — | N/A | — |
 | Fold over empty sequence gives seed | ✓ | — | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
 | Fold over unit applies function to seed/element, including index when indexed | ✓ | — | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
-| Fold over concat becomes successive left/right folds | ✓ | — | — | — | PARTIAL 1; 0.329 | N/A | — | N/A | — | N/A | — |
-| Indexed fold over concat shifts right index by left length | ✓ | — | — | — | PARTIAL 1; 0.407 | N/A | — | N/A | — | N/A | — |
-| Fold over map composes element function | ✓ | — | — | — | PARTIAL 1; 0.403 | N/A | — | N/A | — | N/A | — |
+| Fold over concat becomes successive left/right folds | ✓ | — | — | ✓ | ACCEPT 0; 0.089 | N/A | — | N/A | — | N/A | — |
+| Indexed fold over concat shifts right index by left length | ✓ | — | — | ✓ | ACCEPT 0; 0.119 | N/A | — | N/A | — | N/A | — |
+| Fold over map composes element function | ✓ | — | — | ✓ | ACCEPT 0; 0.155 | N/A | — | N/A | — | N/A | — |
 | Body is accumulator followed by accumulator-independent unit: seed plus mapped sequence | ✓ | — | — | — | PARTIAL 1; 0.577 | N/A | — | N/A | — | N/A | — |
 | Append-unit summary's mapped element is identity: seed plus original sequence | ✓ | — | — | — | PARTIAL 1; 0.388 | N/A | — | N/A | — | N/A | — |
 | Element-independent integer additive body with exactly one accumulator and independent increments: seed plus length times stride | ✓ | — | — | — | PARTIAL 1; 1.055 | N/A | — | N/A | — | N/A | — |

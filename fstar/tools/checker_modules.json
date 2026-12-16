@@ -346,6 +346,8 @@
     "glue/arena/seq/Z3.Arena.Seq.MapLength.fst",
     "theories/seq/Z3.Seq.HigherOrderDispatch.fsti",
     "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
+    "theories/seq/Z3.Seq.HigherOrderAlgebra.fsti",
+    "theories/seq/Z3.Seq.HigherOrderAlgebra.fst",
     "theories/seq/Z3.Seq.EqualityDispatch.fsti",
     "theories/seq/Z3.Seq.EqualityDispatch.fst",
     "theories/seq/Z3.Seq.ReplacementDispatch.fsti",

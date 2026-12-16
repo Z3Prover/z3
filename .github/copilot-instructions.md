@@ -248,6 +248,16 @@ for self replacement, and leave undecidable matches/fuel exhaustion residual.
 Separate model-free shape facts from semantic composition rather than raising
 proof limits. Retain the numeric controls and all explicit fixture roots.
 
+For higher-order sequence proofs, separate model-free output views and sorts
+from primitive projection lemmas and list induction. A shape predicate alone
+may still leave expensive unfolding in a quantified dispatcher: expose its
+branch-specific consequences in small lemmas before semantic reasoning.
+Compose the final list equalities in a model-free, fuel-zero helper, then
+return the AST equality through a narrow bridge. This reduces the higher-order
+dispatcher from a failed 379s to a verified 35.7s, with a 13ms equality helper
+and 131ms bridge, without raising limits or assuming rewrite equations.
+Keep captured functions and offsets closed and preserve de Bruijn argument order.
+
 String/numeric acceptance uses `--acceptance-family sequence-numeric` and
 `ArenaSequenceNumericTests`, retaining all 248 earlier sequence controls and
 nine explicit fixture roots. Primitive export tags 443-446 authenticate the

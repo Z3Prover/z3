@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">array-commuted-boolean-complement-producers: 965 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Producer 2026-12-16T02:43:43.952183+00:00; F* replay 2026-12-15T15:23:39.299965+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">sequence-higher-algebra-semantic-acceptance: 975 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped sequence-higher-algebra replay 2026-12-16T03:33:28.889675+00:00; other rows retained from 2026-12-15T15:23:39.299965+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 159 (+0/-0) partial | Checker ACCEPT: 965 (+0/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 159 (+0/-0) partial | Checker ACCEPT: 975 (+10/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -18,7 +18,7 @@
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 32/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
-<text x="22" y="426" font-size="12" fill="#94a3b8">F* 341/418 matching rules checked</text>
+<text x="22" y="426" font-size="12" fill="#94a3b8">F* 351/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
 <text x="387" y="426" font-size="12" fill="#94a3b8">F* 32/44 matching rules checked</text>
 <text x="752" y="407" font-size="15">Finite sets (not array-backed sets)</text>
@@ -5451,13 +5451,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="188.43" cy="573.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="746"><title>Row 746: `map(identity,s) = s`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M132.21 481.38l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="137.21" cy="486.38" r="1" fill="#fb923c"/>
 <path d="M132.21 476.88a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M132.21 476.88a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="132.21" cy="481.38" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="132.21" cy="481.38" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="747"><title>Row 747: Map of empty sequence gives function-result-sorted empty sequence
 F*: ACCEPT; producer: none; pending: 0
@@ -5481,22 +5479,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="219.15" cy="470.98" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="750"><title>Row 750: Nested maps become map of composed functions
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M243.78 568.23l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="248.78" cy="573.23" r="1" fill="#fb923c"/>
 <path d="M243.78 563.73a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M243.78 563.73a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="243.78" cy="568.23" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="243.78" cy="568.23" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="751"><title>Row 751: `mapi((i,x)-&gt;x,k,s) = s`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M98.56 504.96l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="103.56" cy="509.96" r="1" fill="#fb923c"/>
 <path d="M98.56 500.46a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M98.56 500.46a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="98.56" cy="504.96" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="98.56" cy="504.96" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="752"><title>Row 752: Indexed map of empty sequence gives appropriately sorted empty sequence
 F*: ACCEPT; producer: none; pending: 0
@@ -5513,40 +5507,32 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="153.6" cy="570.63" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="754"><title>Row 754: Indexed map over concat shifts right start by left length
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M162.11 471.48l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="167.11" cy="476.48" r="1" fill="#fb923c"/>
 <path d="M162.11 466.98a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M162.11 466.98a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="162.11" cy="471.48" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="162.11" cy="471.48" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="755"><title>Row 755: Indexed-map start not syntactic arithmetic zero: zero-start map with index-shifting lambda
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M285.29 547.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="290.29" cy="552.8" r="1" fill="#fb923c"/>
 <path d="M285.29 543.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M285.29 543.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="285.29" cy="547.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="285.29" cy="547.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="756"><title>Row 756: Nested indexed maps with both starts syntactic zero: composed indexed function
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M94.54 534.65l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="99.54" cy="539.65" r="1" fill="#fb923c"/>
 <path d="M94.54 530.15a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M94.54 530.15a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="94.54" cy="534.65" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="94.54" cy="534.65" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="757"><title>Row 757: Fold lambda returns accumulator variable: seed
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M252.76 477.34l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="257.76" cy="482.34" r="1" fill="#fb923c"/>
 <path d="M252.76 472.84a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M252.76 472.84a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="252.76" cy="477.34" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="252.76" cy="477.34" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="758"><title>Row 758: Fold over empty sequence gives seed
 F*: ACCEPT; producer: none; pending: 0
@@ -5563,31 +5549,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="113.83" cy="488.05" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="760"><title>Row 760: Fold over concat becomes successive left/right folds
-F*: PARTIAL; producer: none; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M299.35 518.58l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="304.35" cy="523.58" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: none; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M299.35 514.08a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M299.35 514.08a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="299.35" cy="518.58" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="299.35" cy="518.58" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="761"><title>Row 761: Indexed fold over concat shifts right index by left length
-F*: PARTIAL; producer: none; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M122.31 561.2l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="127.31" cy="566.2" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: none; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M122.31 556.7a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M122.31 556.7a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="122.31" cy="561.2" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="122.31" cy="561.2" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="762"><title>Row 762: Fold over map composes element function
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M197.56 467.47l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="202.56" cy="472.47" r="1" fill="#fb923c"/>
 <path d="M197.56 462.97a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M197.56 462.97a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="197.56" cy="467.47" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="197.56" cy="467.47" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="763"><title>Row 763: Body is accumulator followed by accumulator-independent unit: seed plus mapped sequence
 F*: PARTIAL; producer: none; pending: 1

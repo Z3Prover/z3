@@ -5,6 +5,75 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 higher-order sequence semantic acceptance: 2026-12-16
+
+Baseline **5e40203d1**, evidence `build/arena-accept-sequence-higher-algebra`.
+Ten actual native DAGs, rows **746, 750-751, 754-757, 760-762**, move independently
+compiled PARTIAL to ACCEPT0. Row754 starts with two pending obligations; the
+other nine start with one. Counts become **975 / 166 / 4**, with twenty-two
+scoped receipts and **228 frames**. Preserve all 1,135 unselected dictionaries,
+twenty-one prior receipts, 227 exact historical frames, 39 supplemental badges
+and 142 producer identities.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Original ten-case extraction, all 52 historical LF hashes matched | 0.775 |
+| Independently compiled original-export PARTIAL baseline | 120.713 |
+| Indexed-fold typed-export native build, four workers | 34.176 |
+| Tagged extraction, 51 original artifacts exact / one typed export changed | 0.850 |
+| Independently compiled unchanged checker on repaired transport, all ten PARTIAL | 128.555 |
+| Failed focused attempts 1-3, retained individually | 38.448 / 31.852 / 432.165 |
+| Failed focused attempts 4-6, retained individually | 378.408 / 331.626 / 116.118 |
+| Failed focused attempts 7-9, retained individually | 95.108 / 57.915 / 57.544 |
+| Successful complete 26-source focused closure command, four workers | 83.606 |
+| Seven focused Python regressions including runner setup | 3.918 |
+| Final exact-source native-DAG pipeline | 234.111 |
+| Complete 428-source production proof command inside that pipeline | 88.949 |
+| Scheduler inside that proof command, four workers | 86.160 |
+| Eleven-root fixture discovery/verification interval inside that pipeline | 52.304 |
+| C extraction inside that pipeline | 10.806 |
+| GCC compilation inside that pipeline | 40.391 |
+| Evidence-bound 228-frame GIF/SVG/HTML render | 49.879 |
+
+```mermaid
+pie title Final higher-order sequence acceptance pipeline only
+    "Complete production proof command" : 88.949
+    "Fixture dependency discovery and verification" : 52.304
+    "C extraction" : 10.806
+    "GCC compilation" : 40.391
+    "Staging, preparation, native extraction and replay remainder" : 41.661
+```
+
+Only the final 234.111s pipeline is partitioned. Do not add retries, nested
+scheduler time, retained proof-stamp durations or overlapping fixture workers.
+Separate model-free output views/sorts, primitive projections and list induction.
+The monolithic dispatcher falls from a failed **379.412s** to **35.667s**
+focused / **36.133s** production, at unchanged fuel3/ifuel1/rlimit50.
+Branch-specific shape lemmas cost **76ms / 268ms / 92ms**; a model-free,
+fuel-zero equality helper takes **13ms**, its narrow AST bridge **131ms**.
+Fuel reduction alone failed: the final equality must also be isolated from
+quantified model assumptions. The focused scheduler takes 49.48s inside its
+83.606s command, including complete closure discovery, mirroring and preflight.
+
+Primitive de Bruijn evaluation, lambda application and finite-list semantics
+prove map/mapi identities and composition, indexed concatenation/start shifting,
+fold identities/concatenation, indexed-fold concatenation and fold/map composition.
+Accepted rewrite equations are not model assumptions. Captured functions and
+offsets remain closed. Tag448 authenticates native `seq.fold_lefti`, zero
+parameters, four arguments, three Int function domains, Int index/accumulator/
+range and Seq Int input. The unchanged old checker still returns all ten
+PARTIAL results on repaired transport: transport earns zero acceptance gains.
+Only row761's typed export changes; all 51 other original artifacts and all
+52 corrected-baseline artifacts remain exact.
+
+All **461 compiled controls**, eleven explicit fixture roots and the complete
+**428-source implementation closure** pass. Retain all 386 prior controls;
+add forty bidirectional positives, 32 refusals and three root/DAG guards.
+All 84 runtime source identities are attested. Retain the failed initial
+single-pending baseline probe and every failed proof attempt separately.
+No native rewrite-engine changes, producer regeneration, unrelated suites or
+CoZ3/Pages verification.
+
 ## Arena1 commuted Boolean Array complement producers: 2026-12-16
 
 Baseline **fa64eb5ba**, evidence `build/arena-producer-array-commuted-complement`.
@@ -47,6 +116,11 @@ identities and preserves its parent and header/node ABI. Native input hashes
 are captured immediately after the validated build. Retain the launcher failure,
 but do not rerun proofs for its shell-only correction. No full native suite,
 unrelated smokes, acceptance replay or CoZ3/Pages verification.
+
+Published **5e40203d1**; immediately dispatched Bench **49704328674**, without
+publication verification. Actual post-push `origin arena` pull: up to date,
+**0.604s**. Audit: **610 source identities / 618 staged-worktree byte checks**.
+Next idle track: **accept**. Retain this handoff locally for the next milestone.
 
 ## Arena1 replacement-all semantic acceptance: 2026-12-16
 

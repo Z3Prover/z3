@@ -800,6 +800,21 @@ struct exporter {
             case OP_SEQ_MAP: return 434;
             case OP_SEQ_MAPI: return 435;
             case OP_SEQ_FOLDL: return 436;
+            case OP_SEQ_FOLDLI: {
+                if (d->get_arity() != 4 || a->get_num_args() != 4 ||
+                    !arith.is_int(d->get_range()) || !arith.is_int(d->get_domain(1)) ||
+                    !arith.is_int(d->get_domain(2))) return 0;
+                sort* element;
+                auto* function = d->get_domain(0);
+                if (!arrays.is_array(function) || get_array_arity(function) != 3 ||
+                    !arith.is_int(get_array_range(function)) ||
+                    !seq.is_seq(d->get_domain(3), element) || !arith.is_int(element)) return 0;
+                for (unsigned j = 0; j < 3; ++j)
+                    if (!arith.is_int(get_array_domain(function, j))) return 0;
+                for (unsigned j = 0; j < 4; ++j)
+                    if (d->get_domain(j) != a->get_arg(j)->get_sort()) return 0;
+                return 448;
+            }
             case OP_RE_REVERSE: return 437;
             case OP_RE_RANGE: return 438;
             case OP_RE_FULL_CHAR_SET: return 439;

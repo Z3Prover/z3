@@ -15,6 +15,41 @@ Pages or live assets. Remote publication does not block the idle schedule or
 track advancement. The actual post-push `origin arena` pull remains required.
 This policy supersedes the older verification gates in historical entries below.
 
+### Higher-order sequence semantic acceptance
+
+Baseline **5e40203d1**, evidence `build/arena-accept-sequence-higher-algebra`.
+Rows **746, 750-751, 754-757, 760-762** move actual independently compiled native
+DAGs from PARTIAL to ACCEPT0. Nine start at PARTIAL1; row754 starts at PARTIAL2
+and discharges both obligations. Counts become **975 / 166 / 4**, with twenty-two
+scoped receipts and **228 frames**. Preserve 1,135 unselected dictionaries,
+twenty-one receipts, 227 exact historical frames, 39 supplemental badges and
+all 142 genuine producer identities.
+
+Use ordinary finite-list semantics and primitive de Bruijn/lambda application
+for map/mapi identity and composition, indexed concatenation/start shift,
+accumulator identity, fold/indexed-fold concatenation and fold/map composition.
+No accepted rewrite equations in the model. Authenticate tag448 `seq.fold_lefti`
+with native family, zero parameters, four arguments and exact Int/Seq Int sorts.
+Only row761's typed export changes; 51 other original artifacts remain exact.
+The independently compiled unchanged checker still returns all ten PARTIAL
+results after transport repair. All 52 corrected artifacts remain byte-exact.
+
+Separate model-free branch views/sorts from primitive projections, list induction
+and the final equality composition. The dispatcher drops from failed **379.412s**
+to verified **35.667s** focused / **36.133s** production. A fuel-zero model-free
+equality helper takes **13ms**, narrow AST bridge **131ms**; lowering fuel alone
+did not solve the quantifier interaction. Keep existing contracts and limits.
+Retain nine failed proof attempts, the first pending-count probe, original and
+corrected-export compiled baselines; none earns acceptance gains.
+
+Complete 26-source focused command **83.606s**; actual final native-DAG pipeline
+**234.111s**, including the **88.949s** complete 428-source production proof,
+**52.304s** eleven-root fixture interval, **10.806s** extraction and **40.391s**
+GCC. Native exporter build **34.176s**, four workers; seven focused Python
+regressions **3.918s** including setup. All **461 compiled controls** pass,
+retaining 386 earlier controls. Render **49.879s**. No native engine changes,
+producer regeneration, unrelated tests or publication verification.
+
 ### Commuted Boolean Array complement producers
 
 Baseline **fa64eb5ba**, evidence `build/arena-producer-array-commuted-complement`.
@@ -42,6 +77,13 @@ all 1,145 case dictionaries, twenty-one scoped receipts, 226 exact prior
 frames and 39 supplemental badges. Append producer-only frame **227**.
 No new matrix marks, ACCEPTs or excluded native-engine changes.
 The evidence-bound 227-frame GIF/SVG/HTML render takes **49.065s**.
+
+Published **5e40203d1** to `origin/arena1`; immediately dispatched Bench
+**49704328674** asynchronously. The actual post-push `origin arena` pull
+succeeds, already up to date, in **0.604s**. No CoZ3/Pages verification.
+Strict audit: **610 source identities / 618 staged-worktree byte checks**.
+Advance the two-minute idle schedule **#5** to **accept**. Keep this handoff
+local until the next genuine milestone push.
 
 ### Replacement-all semantic acceptance
 
