@@ -3009,13 +3009,39 @@ static void report_szs_status(char const* produced, std::string const& expected)
 }
 
 namespace {
-struct tptp_relational_equality_cfg : public default_rewriter_cfg {
+struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
     ast_manager& m;
     array_util a;
 
-    explicit tptp_relational_equality_cfg(ast_manager& m) : m(m), a(m) {}
+    explicit tptp_lambda_rewriter_cfg(ast_manager& m) : m(m), a(m) {}
     bool pre_visit(expr* e) { return has_quantifiers(e); }
     bool rewrite_patterns() const { return false; }
+
+    bool eliminate_defined_lambda(quantifier* q, expr* body, expr_ref& result) {
+        if (!a.is_array(q->get_decl_sort(0)) || !m.is_and(body))
+            return false;
+        auto is_bound = [](expr* e) { return is_var(e) && to_var(e)->get_idx() == 0; };
+        for (expr* conjunct : *to_app(body)) {
+            expr *lhs, *rhs;
+            if (!m.is_eq(conjunct, lhs, rhs))
+                continue;
+            if (is_bound(rhs))
+                std::swap(lhs, rhs);
+            if (!is_bound(lhs) || !is_lambda(rhs))
+                continue;
+            expr_free_vars vars;
+            vars(rhs);
+            if (vars.contains(0))
+                continue;
+            var_subst subst(m);
+            expr_ref instance = subst(body, rhs);
+            // Keep the binder until the theory rewriter removes it, preserving
+            // the indices of variables from outer quantifiers in the meantime.
+            result = m.update_quantifier(q, 0, nullptr, 0, nullptr, instance);
+            return true;
+        }
+        return false;
+    }
 
     bool relation_args(expr* e, unsigned head, expr*& x, expr*& y) {
         if (!a.is_select(e) || to_app(e)->get_num_args() != 2)
@@ -3033,8 +3059,10 @@ struct tptp_relational_equality_cfg : public default_rewriter_cfg {
 
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*,
                            expr_ref& result, proof_ref&) {
-        if (!is_forall(q) || q->get_num_decls() != 1)
+        if (q->get_num_decls() != 1 || is_lambda(q))
             return false;
+        if (is_exists(q))
+            return eliminate_defined_lambda(q, body, result);
         expr *refl, *x, *y;
         if (!m.is_or(body) || to_app(body)->get_num_args() != 2)
             return false;
@@ -3194,8 +3222,8 @@ public:
     void reduce() override {
         if (proofs_enabled() || m.proofs_enabled())
             return;
-        tptp_relational_equality_cfg cfg(m);
-        rewriter_tpl<tptp_relational_equality_cfg> equality(m, false, cfg);
+        tptp_lambda_rewriter_cfg cfg(m);
+        rewriter_tpl<tptp_lambda_rewriter_cfg> lambda_rw(m, false, cfg);
         th_rewriter rewrite(m);
         expr_ref f(m);
         proof_ref pr(m);
@@ -3203,7 +3231,7 @@ public:
             expr* original = m_fmls[i].fml();
             if (!has_quantifiers(original))
                 continue;
-            equality(original, f, pr);
+            lambda_rw(original, f, pr);
             if (f != original)
                 rewrite(f);
             if (has_witness(f) || has_constant_counterexample(f)) {

@@ -307,6 +307,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 relation_sorts = ("(Array U (Array U Bool))", "(Array Bool (Array Bool Bool))")
                 self.assertEqual(any(sort in dump for sort in relation_sorts), retains_relation)
 
+    def test_tptp_defined_lambda_witnesses(self):
+        cases = [
+            ("![C:$i]: ?[P:$i>$o]: ((P = (^ [X:$i]: (X = C))) & ?[Y:$i]: (P @ Y))",
+             "Theorem", False),
+            ("?[P:$i>$o]: (((^ [X:$i]: (X != X)) = P) & ?[Y:$i]: (P @ Y))",
+             "CounterSatisfiable", False),
+            ("?[P:$o>$o]: ((P = (^ [X:$o]: ~(P @ X))) & (P @ $true))",
+             "CounterSatisfiable", True),
+        ]
+        for formula, status, retains_array in cases:
+            with self.subTest(formula=formula):
+                (self.root / "defined.p").write_text(f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=defined.smt2", "defined.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"% SZS status {status}\n", result.stdout)
+                dump = (self.root / "defined.smt2").read_text()
+                self.assertEqual("(Array " in dump, retains_array)
+
     def test_api_trace_compatibility(self):
         (self.root / "trace.log").write_text('M "trace replayed"\n')
         for arguments in (("trace.log",), ("-log", "trace.log"),

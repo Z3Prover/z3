@@ -25,6 +25,7 @@
 | SYN991 universal predicate | 0 | 1 | 1 |
 | SEV121 relational equality | 0 | 1 | 1 |
 | SEV048 compound predicate witness | 0 | 1 | 1 |
+| SYO379 defined lambda witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -307,3 +308,31 @@ and CLI and Python smoke checks passed.
 **Full-corpus comparison.** The new 16-worker sweep solved **2,102** of 4,495 problems at 5 s, compared with **2,091** in the preceding published sweep under the same settings. Fast Vampire misses changed **430 -> 421**. The raw comparison had 12 gains and 1 loss. A six-worker paired recheck reproduced 5 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEV048^5.p`, `SEV049^5.p`, `SEV081^5.p`, `SYO296^5.p`, `SYO378^5.p`.
+
+### SYO379^5: substitute a lambda fixed by an existential equality
+
+Vampire proved `Problems/SYO/SYO379^5.p` in **0.017 s** in the corpus
+report. The preceding Z3 solver gave up. The conjecture asks for a
+nonempty predicate equal to the singleton predicate for `c`.
+
+**Informal proof.** Choose `P = lambda x. x = c`. It is the required
+predicate by definition, and `c` witnesses nonemptiness because `c = c`.
+
+**What Vampire did.** It unfolded both definitions (`f16`, `f17`) and
+normalized the negated goal. The resulting clause says that any predicate
+equal to the singleton is false at every individual (`f21`). Equality
+resolution substitutes the singleton for that predicate (`f24`), leaving
+`c != x` for arbitrary `x`. Instantiating `x` with `c` produces `c != c`
+and closes the refutation (`f33`, `f35`).
+
+**Change.** Z3 substitutes a nonrecursive lambda that is equated to an
+existential function variable in a conjunct. The equality forces that
+value, so the substitution preserves equivalence while simplifying the
+other conjuncts. Binder-aware substitution preserves references to outer
+variables, and the theory rewriter removes the vacuous existential.
+
+**Focused comparison.** Z3 went from `GaveUp` in **1.589 s** to `Theorem`
+in **0.020 s**. Disabling the witness pass restored `GaveUp`. Regressions
+cover a lambda referring to an outer binder, an empty predicate, and a
+self-reference that must not be substituted. Targeted tests, the default
+native suite, and CLI and Python smoke checks passed.
