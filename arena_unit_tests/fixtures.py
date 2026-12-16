@@ -325,6 +325,8 @@ CASES[224]["options"] = "mul_to_power:true"
 CASES[228]["options"] = "max_degree:0"
 CASES[235]["options"] = "som:true"
 CASES[195]["engine"] = "legacy-arith-local"
+# Arena sign factoring is opt-in; preserve this fixture's legacy proof and options.
+CASES[150]["engine"] = "legacy"
 CASES[224]["engine"] = "legacy-arith-local"
 CASES[224]["exact"] = True
 CASES[115].update(engine="legacy-arith-local", exact=True,

@@ -77,6 +77,26 @@ fn run (index:I.t)
     T.run index
   } else if (ArenaIndexedLegacyTests.selected (I.v index)) {
     ArenaIndexedLegacyTests.run index
+  } else if (I.v index >= 38000 && I.v index < 38040) {
+    ArenaSeqWordTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaSeqWordTests.cases (I.v index - 38000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 37000 && I.v index < 37040) {
+    ArenaRegexSingletonClassTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaRegexSingletonClassTests.cases (I.v index - 37000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 36000 && I.v index < 36040) {
+    ArenaRegexRepetitionTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaRegexRepetitionTests.cases (I.v index - 36000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 35000 && I.v index < 35040) {
+    ArenaRegexRangeEmptinessTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaRegexRangeEmptinessTests.cases (I.v index - 35000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 34000 && I.v index < 34040) {
+    ArenaRegexMembershipStructureTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaRegexMembershipStructureTests.cases (I.v index - 34000);
+    ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 31000 && I.v index < 31300) {
     ArenaRegexAlgebraTests.run index
   } else if (I.v index >= 30000 && I.v index < 30300) {

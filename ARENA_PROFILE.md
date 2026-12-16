@@ -10069,3 +10069,468 @@ source-byte and harness checks run at this integration checkpoint. Expensive
 proof/client/native replay and publication remain deferred until at least ten
 new genuine improvements. Resume the pending configured-BV-div0 milestone;
 preserve the unsupported-arity and folded-XNOR semantic boundaries.
+
+## 2026-12-16 Seq-28: partial words and certified equality cancellation
+
+Validated source: `84abf18d6` plus the recorded Seq-28 source changes.
+Fresh complete replay at **00:18:19 UTC** records **929 ACCEPT / 212 PARTIAL /
+four unsupported**, **305/418 Strings**, fourteen owned gains. The separate
+producer count advances **111 -> 113 schemas**, with **55 full / 32 partial**
+Strings rows. Binary shared-prefix and shared-suffix cancellation cover one
+additional partial matrix row, not two full rows. Inherited gains are excluded.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Partial-word dispatcher | 39.70 | Verifier-reported complete 26-source closure; enclosing command 74.09s |
+| Complete focused command | 227.98 | Complete 73-source producer/control closure; verifier reports 142.72s |
+| Full producer regeneration | 376.56 | Complete 123-source closure, genuine C and 152 provenance hashes |
+| Native test/shell build | 66.22 | Four workers; regenerated producer and native regressions |
+| Native/public regressions | 38.54 | Four suites and all 140 public fixtures |
+| Complete native extraction | 29.06 | 1,141 PASS / four unsupported; r0810 certified |
+| Exact staged-source preflight | 228.10 | Complete 497-file production/producer closure under WSL |
+| Complete strict replay command | 1680.88 | 426 dependencies, 67 fixture modules, 3,032 compiled controls |
+| Report/history/visual update | 34.72 | 214 frames; fourteen checker gains and one new partial producer row |
+| Artifact/runtime regressions | 135.56 | 4,337 tests; runner 134.320s, four optional skips |
+| Reporting/provenance regressions | 9.23 | 87 tests; runner 8.280s, four optional skips |
+
+Nested replay phases, not additional wall time:
+
+```text
+production proof phase  ################################## 854.68s
+fixture/control phase   #############                      336.19s
+GCC compilation         ######                             160.02s
+Cherry C extraction     ##                                  39.08s
+```
+
+One `#` represents about 25 seconds. The production subprocess takes
+**847.39s**, including dependency orchestration; its internal verifier reports
+**423.57s** for 426 sources. Full-command start to subprocess launch is
+**238.76s**, including staging and outer dependency discovery, not an isolated
+discovery benchmark. Fixture dependency discovery takes **12.86s**; the final
+**110.11s** fixture is already included in the **336.19s** fixture/control
+aggregate. Do not sum these nested or overlapping measurements.
+
+This source-changing campaign uses warm caches; the increased replay time
+relative to Seq-27 is not a controlled cold-build comparison or a claimed
+optimization regression/speedup. The implementation uses small generic
+list-cancellation lemmas and separate runtime/typed-reflection proofs.
+No proof limit, contract, provenance gate or refusal condition was weakened;
+no progressing build was cancelled. Pools remained serial with at most four
+workers on the shared host. The completed compilation-optimization project
+is not reopened.
+
+Logs/sidecars remain under `build\seq28-*` and
+`build\arena-seq28-certified`. Publication gates cover exact staged/worktree
+**152/79/426** producer/replay/dependency hashes, both-parent ACCEPT/pending
+preservation, unchanged formulas/options and external columns, and unchanged
+unrelated generated kernels. All **213 histories** remain frozen; actual
+inline JavaScript/data, SVG/XML and the **214-frame GIF** are audited with
+separate supplemental badges. No arena4 Pages deployment is claimed.
+## 2026-12-15 Seq-27: singleton constructors and character-class checking
+
+Validated source: `7237d9d6a` plus the recorded Seq-27 source changes.
+Fresh complete replay at **23:09:50 UTC** records **915 ACCEPT / 226 PARTIAL /
+four unsupported**, **291/418 Strings**, twelve owned gains. Two separate
+producer schemas advance **109 -> 111**, with **55 full / 31 partial**
+Strings producer rows. Inherited gains are excluded.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Finite-boundary mathematics | 2.96 | Verifier-reported complete two-source closure |
+| Character-class dispatcher | 19.79 | Verifier-reported complete 24-source closure |
+| Complete focused command | 266.37 | 79 sources plus 40 independent classifier controls; verifier reports 196.44s |
+| Full producer regeneration | 329.48 | Complete 119-source closure reports 189.58s; genuine C and 148 hashes |
+| Native test/shell build | 63.06 | Four workers; regenerated producer and native plan interpreter |
+| Native/public regressions | 37.02 | Four suites and all 140 public fixtures |
+| Complete native extraction | 25.82 | 1,141 PASS / four unsupported; r0830/r0932 certified |
+| Exact staged-source preflight | 164.05 | Complete 491-file production/producer closure under WSL |
+| Complete strict replay command | 1338.60 | 422 dependencies, 66 fixture modules, 2,992 compiled controls |
+| Report/history/visual update | 32.35 | 213 frames; checker and producer gains distinct |
+| Artifact/runtime regressions | 103.14 | 4,297 tests; runner 102.218s, four optional skips |
+| Reporting/provenance regressions | 6.91 | 87 tests; runner 6.026s, four optional skips |
+
+Nested replay phases, not additional wall time:
+
+```text
+production proof phase  ########################### 683.42s
+fixture/control phase   ###########                 279.40s
+GCC compilation         ######                      141.77s
+Cherry C extraction     #                            36.00s
+```
+
+One `#` represents about 25 seconds. The production subprocess takes
+**680.43s**, while its internal verifier reports **328.44s** of proof
+execution. Command start to that subprocess launch is **170.06s**, including
+source staging and outer dependency discovery, not an isolated discovery
+benchmark. The final **99.96s** fixture module is included in the **279.40s**
+fixture/control aggregate. Do not sum nested timings.
+
+The initial singleton rewrite proof fails after a measured **411.20s** in
+that declaration. Explicit primitive-constructor facts and the missing symbolic
+concat right-identity lemma repair it; the successful declaration reports
+**141.05s**. These are development/retry measurements, not controlled
+cold-build speedups or a separate compilation-optimization project.
+The first preflight invocation under Windows fails before verification because
+its executable bridge is a Linux script; the retained WSL retry above passes.
+Initial interface type/range diagnostics are not assigned invented wall times.
+No progressing build was cancelled, no resource limit or contract was weakened,
+and pools remained serial with at most four workers on this shared host.
+
+Logs/sidecars remain under `build\seq27-*` and
+`build\arena-seq27-certified`. Publication checks cover exact staged/worktree
+**148/78/422** producer/replay/dependency hashes, both-parent ACCEPT/pending
+preservation, unchanged external columns and unrelated generated kernels.
+All **212 histories** are frozen; actual inline JavaScript/data, SVG/XML and
+the **213-frame GIF** are audited with separate supplemental badges.
+No arena4 Pages deployment is claimed.
+## 2026-12-15 Seq-26: repetition laws and zero-minimum loop witnesses
+
+Validated source: `b2d4d6afb` plus the recorded Seq-26 source changes.
+Fresh complete replay at **21:57:12 UTC** records **903 ACCEPT / 238 PARTIAL /
+four unsupported**, **279/418 Strings**, exactly ten owned gains.
+Two bounded/unbounded loop-nonemptiness producer schemas advance the
+separate count **107 -> 109**; r0982 remains partial because of native signed
+parameter limits. No inherited gain is counted again.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Focused mathematical closure | 8.32 | Verifier-reported 12-source closure, after explicit natural result annotation |
+| Focused typed dispatcher | 27.40 | Verifier-reported complete 34-source closure |
+| Producer/test and control closure | 126.14 | Verifier-reported 71 sources; 40 independent classifier controls also pass |
+| Full producer regeneration | 296.73 | Real C extraction and 144 provenance hashes |
+| Initial native build | 51.74 | Fails on ambiguous zero-loop test overload; retained separately |
+| Explicit-unsigned test rebuild | 18.87 | Build succeeds |
+| Initial native regression | 0.68 | BV suite exposes misplaced native adapter branch; three other suites pass |
+| Corrected adapter build/native/public | 48.86 | Four native suites and all 140 public fixtures pass |
+| Complete native extraction | 24.93 | 1,141 PASS / four unsupported; r0982 certified engine |
+| Exact staged-source preflight | 174.24 | Complete 481-file production/producer closure |
+| Complete strict replay command | 1300.08 | 414 dependencies, 65 fixture modules, 2,952 compiled controls |
+| Measured report/history/visual update | 32.78 | 212 frames; checker and producer gains distinguished |
+| Artifact/runtime regressions | 163.63 | 4,257 tests; runner 162.547s, four optional skips |
+| Reporting/provenance regressions | 8.13 | 87 tests; runner 7.316s, four optional skips |
+
+Nested replay phases, not additional wall time:
+
+```text
+production proof phase  ########################## 648.67s
+fixture/control phase   ###########                281.39s
+GCC compilation         ######                     142.29s
+Cherry C extraction     #                           35.44s
+```
+
+One `#` represents about 25 seconds. The production subprocess takes
+**646.01s**, including its dependency scheduling/discovery; the internal
+verifier reports **319.10s** for proof execution. The enclosing production
+phase is **648.67s**. Command start to subprocess launch is **162.53s**,
+including source staging and outer dependency discovery, not an isolated
+discovery benchmark. The **97.15s** final fixture module is included in
+the **281.39s** aggregate fixture/control phase. Do not sum nested timings.
+
+New proofs are decomposed into count splitting, language convolution,
+repetition and emptiness lemmas; the typed Boolean/regex bridge remains
+separate at reduced fuel. No proof limits, contracts, closure checks or ABI
+are weakened. These are warm-cache development measurements, not controlled
+cold-build comparisons. Untimed initial type/import diagnostics are not
+presented as a complete development total. Logs and timing sidecars are
+retained under `build\seq26-*` and `build\arena-seq26-certified`.
+
+All worker pools remain serial and use at most four workers on this shared
+host. The completed compilation-optimization project is not reopened.
+Final publication audits check exact staged/worktree **144/77/414** hashes,
+both-parent ACCEPT/pending preservation, unchanged external columns and
+unrelated generated kernels. All **211 histories** are frozen, with the
+new **212-frame** SVG/GIF/HTML and actual inline JavaScript/data audited.
+No arena4 Pages deployment is claimed.
+## 2026-12-15 Post-Seq-25: evidence renderer and standalone foundations
+
+The required pull of arena **017708dfa** follows published Seq-25
+**98daa082e**. It preserves **893 ACCEPT / 269 Strings ACCEPTs**, all
+**211 frozen histories** and every producer/native/checker artifact.
+Standalone arithmetic/BV proofs and supplemental visual evidence are not
+counted as new ACCEPTs or producer schemas.
+
+| Measured phase | Wall seconds | Scope |
+|---|---:|---|
+| Regenerate merged visuals | 32.34 | 211 measured frames, 35 separate supplemental badges |
+| Complete incoming foundation proof closure | 39.16 | Eight sources with four workers; verifier runner 5.13s |
+| Fresh complete compiled execution | 37.70 | 1,141 native DAGs and 2,912 controls; all artifact/source hashes checked |
+| Reporting/provenance regressions | 4.76 | 87 tests, 4.090 runner seconds; four optional skips |
+| Both-parent staged source/history audit | 9.32 | Exact 142/76/410 hashes, unchanged kernels, 211 frozen histories |
+
+No producer, native binary or replay/dependency source changes. The complete
+Seq-25 proof/extraction/compile receipt and **20:35:56 UTC** timestamp are
+retained, not copied into a fictitious fresh campaign. All 4,053 compiled
+case/control invocations are genuinely rerun against the hash-checked
+library. The new standalone modules are independently verified; unchanged
+native/F*/C build pools are not restarted.
+
+The visual audit explicitly supplies the incoming renderer's new
+`supplemental_rows(report)` argument; omitting it initially made the audit
+expect zero badges. Correcting that audit caller confirms the actual
+35-badge embedded data without changing renderer output or proof evidence.
+SVG/XML, 211 GIF frames, actual inline JavaScript syntax/data, incoming
+proof-source index parity and both-parent preservation all pass.
+Phases run serially; no end-to-end cold-build or deployment claim is made.
+This integration-only merge remains local until another qualifying milestone.
+## 2026-12-15 Seq-25: ranges, emptiness and native equality dispatch
+
+Fresh complete replay at **20:35:56 UTC** measures **893 ACCEPT / 248
+PARTIAL / four unsupported**, **269/418 Strings**, ten genuinely owned
+gains beyond merged baseline `4ba3f70ee`. Producer coverage adds two schemas
+and one partial row: **107 schemas / 53 full / 30 partial Strings rows**.
+Inherited structural gains are excluded from this milestone.
+
+| Measured phase | Wall seconds | Scope |
+|---|---:|---|
+| Closed-shape diagnostic retry | 251.07 | Range/empty-test proofs pass; two full/epsilon witness obligations fail |
+| Explicit-witness diagnostic retry | 401.66 | All semantic proofs pass; final typed-reflection automation fails |
+| Successful focused closure/controls | 144.92 | 34 complete sources, 40 controls; typed bridge split explicitly |
+| Full producer regeneration | 300.93 | Complete 113-source closure, real C extraction, 142 exact hashes |
+| Initial native build | 67.43 | `test-z3` and `shell`, four workers |
+| Four affected native suites | 20.48 | Equality adapter, sequence, shared dispatch and rewriter |
+| Public tactic fixtures | 14.52 | All 140 pass; saved textual differences unchanged |
+| Initial full native extraction | 25.28 | Fails only r0978: fixture router chooses Basic for regex equality |
+| Equality-caller/test rebuild | 19.50 | Two test objects and link; producer sources unchanged |
+| Actual arena equality regression | 0.61 | Both orientations/carriers/proof modes; certified expansion passes |
+| Corrected complete native extraction | 22.37 | 1,141 PASS / four unsupported; r0978 certified engine |
+| Exact staged-byte preflight | 181.00 | Complete 477-file production/producer closure |
+| Complete strict replay command | 1326.28 | 410 dependencies, 64 fixtures, 2,912 compiled controls |
+| Report/history/visual update | 28.87 | New measured 211st frame; owned checker/producer gains distinguished |
+| Source-rooted artifact/runtime regressions | 104.74 | 4,217 tests, 103.599 runner seconds; four optional skips |
+| Targeted reporting/provenance regressions | 7.73 | 83 tests, 6.840 runner seconds; four optional skips |
+| Final staged publication audit | 1.97 | Exact 142/76/410 hashes, frozen histories and parent preservation |
+
+Nested replay phases, not additional wall time:
+
+```text
+production proof phase  ########################## 655.53s
+fixture/control phase   ###########                275.70s
+GCC compilation         ######                     141.03s
+Cherry C extraction     #                           36.09s
+```
+
+One `#` represents about 25 seconds. The production verification subprocess
+is **650.01s**, within its **655.53s** phase. Command start to that
+subprocess launch is **176.69s**, including staging/dependency discovery;
+it is not an isolated discovery benchmark. Phase totals omit other command
+overhead and must not be added again to the full wall.
+
+Explicit closed-sort facts cut successful range-rewrite proof diagnostics
+from roughly 68-72 seconds to 1.2-1.4 seconds. The failed **269.00s** typed
+bridge becomes a successful **0.443s** proof after separating Boolean and
+regex projection reasoning at *lower* fuel/ifuel. These are development
+diagnostics, not controlled cold/warm benchmarks. The successful combined
+emptiness proof remains a roughly **51.5s** local hotspot.
+
+All proof/compiler/native pools run serially with at most four workers.
+Warm caches retain exact source/tool/checked identities. Earlier Seq-25
+diagnostic logs and timing sidecars are retained separately; the table does
+not claim an exhaustive end-to-end development total. No proof contract,
+resource limit, ABI or retained kernel is weakened, and the completed
+compilation-optimization project is not reopened.
+
+All final gates pass. Exact source/index hashes, both-parent ACCEPT/pending
+preservation, unchanged external columns and unrelated generated kernels
+are audited. All **210 frozen histories**, **211 GIF frames**, SVG/XML
+and actual inline JavaScript syntax/embedded data pass. Final validation
+pools run serially; no unmeasured end-to-end or Pages deployment is claimed.
+## 2026-12-15 Post-Seq-24: factor, Array and structural-regex integration
+
+The mandatory integration of arena `c2af5dc29` into published `97f175c58`
+passes complete matching replay at **18:44:46 UTC**:
+**883 ACCEPT / 258 PARTIAL / four unsupported**, **259/418 Strings**.
+Ten structural-regex gains are inherited; there is no new owned milestone.
+Every parent ACCEPT is retained and pending counts never increase.
+Sequence producer coverage stays **105 schemas / 53 full / 29 partial
+Strings rows**. The incoming opaque/two-coordinate Array work is retained.
+
+| Measured phase | Wall seconds | Scope |
+|---|---:|---|
+| Full combined producer regeneration | 1100.40 | Complete 113-source proof closure, real C extraction, 142 provenance hashes |
+| Staged-byte preflight | 656.21 | Complete 475-file production/producer closure, exact Git/worktree bytes |
+| Current native incremental build | 131.33 | `test-z3` and `shell`, four workers, 77 build steps |
+| Six affected native suites | 23.41 | Includes Array, opt-in factor, sequence and shared integration |
+| Public tactic fixtures | 17.71 | All 140 pass; legacy/arena textual differences are not failures |
+| Initial full native extraction | 31.16 | Failed r0150 engine-selection gate; diagnostic output retained |
+| Corrected full native extraction | 24.20 | 1,141 native DAGs and four unsupported |
+| Complete merged strict replay | 1238.24 | 408 dependencies, 63 fixture modules, 2,872 compiled controls |
+| Report/history/visual update | 30.17 | 210 frames, preserving 209 immutable parent histories |
+| Source-rooted artifact/runtime regressions | 174.84 | 4,177 tests in 173.708 runner seconds; four optional skips |
+| Targeted reporting/provenance regressions | 9.09 | 83 tests in 8.019 runner seconds; four optional skips |
+| Staged publication audit | 1.87 | Exact source hashes, both-parent preservation, parent-identical generated kernels |
+
+Final replay's nested receipts:
+
+```text
+production phase         ######################### 617.03s
+fixture/control aggregate ###########               264.03s
+GCC compilation          #####                      133.22s
+C extraction             #                           33.96s
+```
+
+One `#` represents about 25 seconds. The production dependency command is
+**614.46s**, within the recorded **617.03s** phase. Main-control verification
+is **37.79s** and final-fixture verification **96.79s**, within the fixture/
+control aggregate. Nested phases must not be added again to the full wall.
+All proof, compiler and native/test pools run serially; warm dependencies
+are source/tool/checked-identity verified, not presented as cold proofs.
+The longer producer/preflight walls are measured, not an isolated regression
+benchmark. No compilation-optimization project or budget relaxation is
+reopened.
+
+The initial extraction found that the new optional-factor Arena capability
+tick switched unflagged r0150 from its previously measured legacy engine to
+arena. The local fix explicitly pins legacy without changing formulas,
+expected output or options. Targeted extraction proves all six saved
+artifacts byte-identical to the published ACCEPT baseline. The opt-in arena
+factor implementation is independently exercised by six new public fixtures
+and the native factor suite. This is a harness-selection correction, not
+replacement of proof replay by a fresh equivalence query.
+
+Control collision handling preserves both implementations: incoming
+structural-regex IDs 33000-33039 remain, and owned membership IDs move to
+34000-34039 with the same 20 positive/20 refusal cases. The new history
+preserves **209 immutable parent entries** and external columns, adding
+frame **210** for the measured combined replay. This integration-only merge
+stays local until a future qualifying milestone; no arena4 Pages deployment
+is claimed.
+
+All final checks pass, including actual inline HTML JavaScript syntax,
+SVG/XML, the 210-frame GIF, exact index/worktree hashes and whitespace/
+conflict scans. Final validation pools ran serially. The publication audit
+preceded artifact/runtime testing; these are measured individual phases,
+not a claimed end-to-end or cold-build comparison.
+## 2026-12-15 Seq-24: structural membership and explicit witnesses
+
+The final source-matching campaign on `arena4`, integrating fixed parents
+`89ca90d41` and arena `3dc59d737`, completes at **17:19:48 UTC**:
+**873 ACCEPT / 268 PARTIAL / four unsupported**, **249/418 Strings**.
+Ten owned gains are r0935, r0943-r0948, r0954, r0956 and r0958; eight
+inherited algebra gains are excluded. Both parents retain every ACCEPT and
+never increase pending leaves. Two singleton-in-union producer orientations
+increase **103 -> 105 schemas** and **53 full / 28 partial -> 53 full /
+29 partial Strings producer rows**. Row r0954 remains explicitly partial,
+not certification of a general ground union matcher.
+
+| Measured phase | Wall seconds | Scope and interpretation |
+|---|---:|---|
+| Initial structural parser diagnostic | 5.46 | Parenthesized `ensures (match ...)` fix |
+| Binder diagnostic | 52.53 | Distinct implicit-type/term binder names |
+| Missing helper precondition diagnostic | 331.97 | Two concat witnesses needed a sequence-typed subject; no assumptions added |
+| Complete initial focused verification | 517.13 | 65-source checker/producer closure plus old/new membership fixtures; four workers |
+| Full producer generation | 289.80 | Default 113-source closure, real C extraction, 142 provenance hashes; warm cache, not a cold benchmark |
+| Native incremental build | 61.32 | `test-z3` and `shell`, four workers; generated sequence reducer and direct clients |
+| Four affected native suites | 23.00 | 578 certified sequence/regex applications and 326 fallback controls |
+| Initial staged-byte preflight / extraction | 179.46 / 23.67 | Complete 473-file closure; 1,141 native proofs and four unsupported |
+| Initial full strict replay | 1204.77 | Successful receipt, but only seven owned gains; retained separately and not published as a milestone |
+| Canonical native-ITE correction | 436.56 | Complete 28-source proof closure and 40 controls; native `if`, refusal of `ite` |
+| Final staged-byte preflight / extraction | 154.06 / 20.95 | Same complete closure and fresh full native extraction |
+| Final full strict replay | 1664.82 | 406 dependencies, 62 fixture modules, 2,832 controls; ten owned gains |
+| Measured report/history/visual update | 88.84 | Preserves 199 histories and adds frame 200 with separate checker/producer deltas |
+| Source-rooted artifact/runtime suite | 805.15 | 4,130 tests pass, four optional skips; unittest runner reports 799.174s |
+| Targeted reporting/provenance checks | 51.29 | 82 tests pass, four optional skips; actual inline visualization JavaScript also passes syntax checking |
+
+Final-campaign internal phase receipts:
+
+| Phase within final replay | Wall seconds |
+|---|---:|
+| Dependency verification command | 583.65 |
+| Recorded production-verification phase | 586.25 |
+| Fixture/control verification aggregate | 447.22 |
+| Main control verification within that aggregate | 55.83 |
+| Final fixture verification within that aggregate | 223.99 |
+| C extraction | 52.51 |
+| GCC compilation | 358.23 |
+
+```text
+Final replay measured hotspots (one # is about 25 seconds)
+production verification  ####################### 586.25s
+fixture/control aggregate ##################     447.22s
+GCC compilation          ##############           358.23s
+C extraction             ##                        52.51s
+```
+
+These are nested phase receipts, not disjoint numbers to add. The aggregate
+also includes orchestration/dependency discovery outside the listed compiler
+commands; no missing time is invented. Four-worker proof/native pools ran
+serially, never overlapped. Warm cached dependencies were identity-checked,
+not claimed as fresh cold kernel work. Human/reporting/wait intervals are
+not part of the individual command walls or a fabricated end-to-end sum.
+
+The semantic hot spot remains `lemma_rewrite`: **340.054s** initially and
+**330.082s** after the native-name correction. The corrected witness lemma
+is **31.351s**, and singleton membership **12.234s**. Earlier failed
+concat-witness goals spent **282.616s** before the genuine missing helper
+precondition was exposed. No fuel, SMT limits, assumptions, declaration
+authentication, proof closure or NBE/BV-facade isolation was relaxed.
+
+The first complete replay exposed an adapter spelling error, not ten
+finished rules: native transport uses `if`, whereas the new constructor
+used `ite`. Controls now build the native declaration independently and
+explicitly reject the wrong name. The final GCC/fixture walls are longer
+than the initial **132.08s / 93.31s** compiler/final-fixture walls. These
+are different source/fixture runs on a shared host, not an isolated
+performance comparison. Compilation optimization completed at `d5721e091`
+was not reopened; this round records correctness retries honestly.
+
+During the longer artifact suite, the exact owned Python process was
+observed with about **36 CPU seconds in 13 minutes elapsed**, no child
+compiler and a filesystem-I/O wait state. This is a point observation,
+not attribution of every elapsed second. The progressing suite was left
+undisturbed and passed; no competing runtime or proof pool was launched.
+The final publication audit verifies all 142 producer, 74 replay and
+406 dependency hashes against both staged Git blobs and worktree bytes,
+all parent ACCEPT/pending preservation and all 199 frozen histories.
+
+The measured reporting update preserves **199 immutable parent histories**
+and external columns, adding frame **200**. Its title explicitly separates
+**+10 owned ACCEPTs** and **+2 producer schemas**; inherited gains are in the
+round note. Assets are committed to `arena4`; the arena-pinned Pages
+publisher is not claimed to deploy them.
+## 2026-12-15 Post-Seq-23 Basic integration
+
+Validated sources: published `e36f3678a` plus required arena `0b8debde1`.
+The incoming bounded typed Basic implementation adds no owned sequence
+ACCEPTs and no additional matrix producer row or schema. Current totals
+remain **264 full / 152 partial producer rows**, with **53 full / 28 partial
+Strings rows** and **103 sequence/regex schemas**.
+
+| Phase | Wall seconds | Evidence |
+|---|---:|---|
+| Native rebuild | 55.90 | Four workers; shell, tests, DLL and Python bindings |
+| Six affected native suites | 22.33 | Six pass, including expansion, pipeline and public proof examples |
+| Fresh complete native extraction | 25.04 | 1,141 PASS / four unsupported |
+| Retained-replay diagnostic | 6.89 | Rejected: native artifacts changed at rows 25, 221 and 487 |
+| Complete production preparation | 572.41 | All 402 sources; dependency subprocess 569.65s included |
+| Production verifier scheduling | 265.21 | Included above; discovery/orchestration is outside this timer |
+| Complete fixture verification | 195.99 | All 60 modules |
+| Checker C extraction | 33.09 | Matching fresh native DAGs |
+| Checker C compilation | 132.77 | GCC 15, unchanged flags |
+| Complete strict replay command | 1146.66 | Includes preparation, fixtures, extraction, compilation and 2,750 controls |
+
+All **134 public-tactic fixtures** match their snapshots; their 44 recorded
+legacy/arena textual differences are not failures. The public-proof native
+test rewrites its generated manifest; only that test's incidental tracked
+step-count edits were restored, with no change to imported snapshots.
+
+The three changed native proofs all freshly ACCEPT with zero pending leaves.
+At **2026-12-15 15:29:23 UTC**, full replay returns **855 ACCEPT / 286 PARTIAL /
+four unsupported**, including **231/418 Strings**, with no parent regression.
+No initial failure or partial retained run is counted as a verification pass.
+The original Seq-23 receipt remains in its build archive; the merged report
+uses the genuinely new full receipt and preserves all 194 parent histories.
+
+The **72 replay / 402 proof / 142 producer hashes** and all generated kernels
+remain identical to the validated sequence parent. Therefore the unchanged
+producer is not regenerated or re-stamped. Native artifact changes and the
+rebuilt SMT identity do require the full strict campaign: no dependency stamp,
+compiler flag, proof budget or NBE/BV-facade isolation is bypassed.
+These warm/cache-aware times are not a cold-build speedup claim. Compilation
+optimization at `d5721e091` remains complete.
+
+The matching source-rooted Linux artifact/runtime suite passes **4,041 tests**
+in **94.54s**, with four optional skips. These tests cover the current newly
+compiled replay and native artifacts, not just the published parent's library.
+The refreshed reporting/provenance suite passes **82 tests** in **4.07s**,
+with four optional skips. Final checks cover both parents, all staged source
+hashes, the 195-frame GIF/SVG/HTML and checkout-pinned runtime smokes.

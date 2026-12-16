@@ -9,6 +9,8 @@ module X = Z3.Arena.Seq.Lex
 module N = Z3.Arena.Seq.ClippedLength
 module M = Z3.Arena.Seq.MapLength
 module E = Z3.Arena.Seq.Reverse
+module T = Z3.Arena.Seq.Singletons
+module Y = Z3.Arena.Seq.Cancellation
 module O = Z3.Arena.Seq.Loops
 module K = Z3.Arena.Seq.StarClosures
 module I = FStar.Int32
@@ -37,6 +39,39 @@ let all_left (p:request) = { p with left = { p.left with op = 93ul } }
 let all_right (p:request) = { p with right = { p.right with op = 93ul } }
 let self (p:request) =
   { p with source = { p.source with arg1 = p.left.id }; right = p.left }
+let cancellation_packet (prefix:bool) : request =
+  let a = { leaf with id=4ul; sort_tag=5ul } in
+  let b = { a with id=5ul } in
+  let c = { a with id=6ul } in
+  let p = binary 51ul in
+  { p with source={ p.source with sort_tag=0ul; width=0ul };
+    left={ a with id=1ul; op=90ul; arity=2ul; arg0=a.id; arg1=b.id };
+    right={ a with id=2ul; op=90ul; arity=2ul;
+      arg0=(if prefix then a.id else c.id); arg1=(if prefix then c.id else b.id) };
+    factor=a; atom=b; right0=(if prefix then a else c); right1=(if prefix then c else b) }
+let controls_cancellation () : GTot bool =
+  let p = cancellation_packet true in
+  let q = cancellation_packet false in
+  (S.reduce p).kind = 310ul && (S.reduce p).operand = p.atom.id &&
+  (S.reduce p).second = p.right1.id &&
+  (S.reduce q).kind = 310ul && (S.reduce q).operand = q.factor.id &&
+  (S.reduce q).second = q.right0.id &&
+  not (Y.checked p { (S.reduce p) with second=p.factor.id }) &&
+  not (Y.checked q { (S.reduce q) with operand=q.atom.id }) &&
+  (S.reduce { p with source={ p.source with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arg1=9ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with width=1ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with arg0=9ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with arg1=9ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with width=21ul } }).kind = 0ul &&
+  (S.reduce { p with right0={ p.right0 with width=21ul } }).kind = 0ul &&
+  (S.reduce { p with atom={ p.atom with sort_tag=6ul } }).kind = 0ul &&
+  (S.reduce { p with right1={ p.right1 with id=4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with right0={ p.right0 with id=9ul };
+    right={ p.right with arg0=9ul } }).kind = 0ul
+let lemma_cancellation () : Lemma True =
+  assert_norm (controls_cancellation ())
 let complementary (p:request) =
   { p with left = { p.left with op = 96ul; arity = 1ul; arg0 = p.right.id };
            factor = p.right }
@@ -511,6 +546,41 @@ let controls_reverse () : GTot bool =
 let lemma_reverse () : Lemma True =
   assert_norm (controls_reverse ())
 
+let singleton_packet (reverse:bool) : request =
+  let p = binary (if reverse then 119ul else 98ul) in
+  { p with
+    source = { p.source with high=77ul; arity=(if reverse then 1ul else 2ul) };
+    left = { p.left with op=105ul; arity=1ul; high=77ul; arg0=p.factor.id };
+    right = { p.right with op=105ul; arity=1ul; high=77ul; arg0=5ul };
+    factor = { p.factor with sort_tag=5ul; width=77ul;
+      op=(if reverse then 89ul else 0ul); arity=(if reverse then 1ul else 0ul); arg0=6ul };
+    right0 = { leaf with id=5ul; sort_tag=5ul; width=77ul } }
+let controls_singletons () : GTot bool =
+  let p = singleton_packet false in
+  let q = singleton_packet true in
+  (S.reduce p).kind = 314ul && (S.reduce p).operand = p.factor.id &&
+  (S.reduce p).second = p.right0.id &&
+  (S.reduce q).kind = 1ul && (S.reduce q).result = q.left.id &&
+  not (T.checked p { (S.reduce p) with second=p.left.id }) &&
+  not (T.checked q { (S.reduce q) with result=q.factor.id }) &&
+  (S.reduce { p with source={ p.source with id=4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arg1=9ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arity=3ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with arg0=9ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with width=21ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with high=78ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with arg0=9ul } }).kind = 0ul &&
+  (S.reduce { p with right0={ p.right0 with width=78ul } }).kind = 0ul &&
+  (S.reduce { p with right0={ p.right0 with sort_tag=1ul } }).kind = 0ul &&
+  (S.reduce { p with factor={ p.factor with id=4294967295ul } }).kind = 0ul &&
+  (S.reduce { q with factor={ q.factor with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { q with factor={ q.factor with arg0=4294967295ul } }).kind = 0ul &&
+  (S.reduce { q with factor={ q.factor with arity=2ul } }).kind = 0ul
+let lemma_singletons () : Lemma True =
+  assert_norm (controls_singletons ())
+
 let loop (lo hi:FStar.UInt32.t) =
   let p = unary 127ul in
   { p with source = { p.source with parameters = 2ul; high = lo; low = hi } }
@@ -595,3 +665,115 @@ let controls_empty_membership () : GTot bool =
   not (K.membership_checked p { (S.reduce p) with number = I.zero })
 let lemma_empty_membership () : Lemma True =
   assert_norm (controls_empty_membership ())
+
+let union_membership (swap:bool) =
+  let p = empty_membership 109ul in
+  let witness = { p.right0 with op = 105ul; arity = 1ul; arg0 = p.left.id; high = 10ul } in
+  let other = { p.right0 with op = 0ul; arity = 0ul; high = 10ul } in
+  let a = if swap then other else witness in
+  let b = if swap then witness else other in
+  { p with left = { p.left with op = 0ul; parameters = 0ul };
+           right = { p.right with op = 94ul; arity = 2ul; arg0 = 4ul; arg1 = 5ul };
+           right0 = { a with id = 4ul }; right1 = { b with id = 5ul } }
+let controls_union_membership () : GTot bool =
+  let p = union_membership false in
+  let q = union_membership true in
+  let generic = { p with left = { p.left with width = 30ul };
+    right = { p.right with width = 40ul; high = 30ul };
+    right0 = { p.right0 with width = 40ul; high = 30ul };
+    right1 = { p.right1 with width = 40ul; high = 30ul } } in
+  (S.reduce p).kind = 4ul && (S.reduce p).number = I.one &&
+  (S.reduce q).kind = 4ul && (S.reduce q).number = I.one &&
+  (S.reduce generic).kind = 4ul &&
+  (S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arity = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg1 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with sort_tag = 5ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with op = 95ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with right0 = { p.right0 with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with right0 = { p.right0 with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with right0 = { p.right0 with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with right1 = { p.right1 with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with right1 = { p.right1 with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with right1 = { p.right1 with id = 4294967295ul } }).kind = 0ul &&
+  not (K.union_membership_checked p { (S.reduce p) with number = I.zero })
+let lemma_union_membership () : Lemma True =
+  assert_norm (controls_union_membership ())
+
+let nonempty (singleton swap:bool) =
+  let p = binary 51ul in
+  let body = { p.factor with sort_tag = (if singleton then 5ul else 6ul);
+    width = (if singleton then 10ul else 20ul); high = 10ul } in
+  let witness = { p.left with op = (if singleton then 105ul else 109ul);
+    arity = 1ul; arg0 = body.id; high = 10ul } in
+  let empty = { p.right with op = 92ul; high = 10ul; parameters = 1ul } in
+  let left = if swap then empty else witness in
+  let right = if swap then witness else empty in
+  { p with source = { p.source with sort_tag = 0ul; width = 0ul };
+    left = { left with id = p.left.id }; right = { right with id = p.right.id };
+    factor = body; right0 = body }
+let controls_nonempty () : GTot bool =
+  let p = nonempty false false in
+  let q = nonempty true false in
+  let reversed = nonempty false true in
+  let reversed_singleton = nonempty true true in
+  (S.reduce p).kind = 4ul && (S.reduce p).number = I.zero &&
+  (S.reduce q).kind = 4ul && (S.reduce q).number = I.zero &&
+  (S.reduce reversed).kind = 4ul && (S.reduce reversed_singleton).kind = 4ul &&
+  (S.reduce { p with left = { p.left with id = 0ul };
+    source = { p.source with arg0 = 0ul } }).kind = 4ul &&
+  (S.reduce { p with source = { p.source with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arity = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg1 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with width = 20ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with sort_tag = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with op = 110ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with op = 93ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with parameters = 2ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with high = 11ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with id = 4294967295ul } }).kind = 0ul &&
+  (S.reduce { q with factor = { q.factor with width = 11ul } }).kind = 0ul &&
+  (S.reduce { q with factor = { q.factor with sort_tag = 6ul } }).kind = 0ul &&
+  (S.reduce { reversed with right0 = { reversed.right0 with high = 11ul } }).kind = 0ul &&
+  not (K.nonempty_checked p { (S.reduce p) with number = I.one })
+let lemma_nonempty () : Lemma True =
+  assert_norm (controls_nonempty ())
+
+let zero_loop (unbounded swap:bool) =
+  let p = nonempty false swap in
+  let loop (n:node) =
+    { n with op = 127ul; parameters = (if unbounded then 1ul else 2ul);
+      high = 0ul; low = 4ul } in
+  if swap then { p with right = loop p.right }
+  else { p with left = loop p.left }
+let controls_zero_loop () : GTot bool =
+  let p = zero_loop false false in
+  let q = zero_loop true true in
+  (S.reduce p).kind = 4ul && (S.reduce p).number = I.zero &&
+  (S.reduce q).kind = 4ul &&
+  (S.reduce (zero_loop false true)).kind = 4ul &&
+  (S.reduce (zero_loop true false)).kind = 4ul &&
+  (S.reduce { p with left = { p.left with low = 0ul } }).kind = 4ul &&
+  (S.reduce { p with left = { p.left with low = 4294967295ul } }).kind = 4ul &&
+  (S.reduce { p with right = { p.right with high = 77ul } }).kind = 4ul &&
+  (S.reduce { p with left = { p.left with high = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 0ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 3ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arity = 2ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with arg0 = 9ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with factor = { p.factor with sort_tag = 5ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with parameters = 2ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg1 = 9ul } }).kind = 0ul &&
+  (S.reduce { q with right0 = { q.right0 with id = 4294967295ul } }).kind = 0ul &&
+  not (O.nonempty_checked p { (S.reduce p) with number = I.one })
+let lemma_zero_loop () : Lemma True =
+  assert_norm (controls_zero_loop ())
