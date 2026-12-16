@@ -9,8 +9,7 @@ let rec fold (#n:pos) (first:S.bv n) (rest:list (S.bv n))
   | [] -> first
   | next :: tail -> fold (S.bvsub first next) tail
 
-(* Only the internal accumulator fold admits an empty tail, not evaluate. *)
-let evaluate (#n:pos) (args:list (S.bv n){L.length args >= 2}) : S.bv n =
+let evaluate (#n:pos) (args:list (S.bv n){Cons? args}) : S.bv n =
   match args with
   | first :: rest -> fold first rest
   | [] -> FStar.Pervasives.false_elim ()
@@ -29,6 +28,9 @@ val lemma_lowering (#n:pos) (x y:S.bv n) (rest:list (S.bv n))
 
 val lemma_binary (#n:pos) (x y:S.bv n)
   : Lemma (evaluate [x; y] == S.bvsub x y)
+
+val lemma_unary (#n:pos) (x:S.bv n)
+  : Lemma (evaluate [x] == x)
 
 val lemma_fold_value (#n:pos) (first:S.bv n) (rest:list (S.bv n))
   : Lemma (fold first rest == (first - sum rest) % pow2 n)

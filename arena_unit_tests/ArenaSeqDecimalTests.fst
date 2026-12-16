@@ -16,9 +16,9 @@ let text (cs:list int) =
 let number (n:int) =
   App { (S.decl 22 "Int" [] S.int_sort) with int_params=[n; 1] } []
 let from_int (n:expr) =
-  App (S.decl 444 "str.from_int" [S.int_sort] G.string_sort) [n]
+  App (S.decl 443 "str.from_int" [S.int_sort] G.string_sort) [n]
 let to_int (s:expr) =
-  App (S.decl 445 "str.to_int" [G.string_sort] S.int_sort) [s]
+  App (S.decl 444 "str.to_int" [G.string_sort] S.int_sort) [s]
 let unit (c:int) =
   App (S.decl 12 "seq.unit" [G.char_sort] G.string_sort) [G.character c]
 let choose (b x y:expr) =
@@ -69,7 +69,7 @@ let mutate (e:expr) (name:string) (tag:option int) (params:list int) =
   match e with App f xs -> App { f with decl_name=name; interp=tag; int_params=params } xs | _ -> e
 let forged_sequence_parse =
   let q = SortApp SeqSymbol [S.int_sort] in
-  App (S.decl 445 "str.to_int" [q] S.int_sort) [S.empty_expr q]
+  App (S.decl 444 "str.to_int" [q] S.int_sort) [S.empty_expr q]
 let negative_cases : list (expr & expr) =
   [(from_int (number 123), text [49; 50; 52]);
    (from_int (number (-4)), text [48]);
@@ -88,9 +88,9 @@ let negative_cases : list (expr & expr) =
    (C.equal (from_int x) leading, C.equal x (number 123));
    (forged_sequence_parse, number (-1));
    (from_int (number 2147483648), text [50; 49; 52; 55; 52; 56; 51; 54; 52; 56]);
-   (mutate (from_int (number (-4))) "str.itos" (Some 444) [], text []);
+   (mutate (from_int (number (-4))) "str.itos" (Some 443) [], text []);
    (mutate (from_int (number (-4))) "str.from_int" None [], text []);
-   (mutate (to_int (text [])) "str.to_int" (Some 445) [1], number (-1))]
+   (mutate (to_int (text [])) "str.to_int" (Some 444) [1], number (-1))]
 let cases = L.append positive_cases negative_cases
 let cases_length () : Lemma (L.length cases == 40) =
   assert_norm (L.length cases == 40)

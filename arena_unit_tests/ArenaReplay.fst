@@ -10,7 +10,10 @@ module S = Z3.Datatype.Signature
 module U = Z3.Proof.Syntax
 module I = FStar.UInt32
 module A = Z3.Arith.RewriteDispatch
+module Complex = Z3.Complex.RewriteDispatch
+module Transcendental = Z3.Arith.Transcendental.RewriteDispatch
 module ScopedArithmetic = Z3.Arith.Integer.ScopedComparison
+module IndexedBitwise = Z3.Arith.Integer.IndexedBitwise
 module B = Z3.Bv.RewriteDispatch
 module ScopedConcat = Z3.Bv.ScopedConcat
 module BinderGuard = Z3.Proof.BinderGuard
@@ -35,13 +38,17 @@ module AlgebraRegex = Z3.Regex.AlgebraDispatch
 module MembershipRegex = Z3.Regex.MembershipDispatch
 module StructuralMembershipRegex = Z3.Regex.MembershipStructureDispatch
 module StructuralRegex = Z3.Regex.StructuralDispatch
+module GroundRegex = Z3.Regex.GroundDispatch
+module LanguageRegex = Z3.Regex.LanguageDispatch
+module IntervalWordRegex = Z3.Regex.IntervalWordDispatch
+module LoopAlgebraRegex = Z3.Regex.LoopAlgebraDispatch
 module RangeEmptinessRegex = Z3.Regex.RangeEmptinessDispatch
 module RepetitionRegex = Z3.Regex.RepetitionDispatch
 module SingletonRegex = Z3.Regex.SingletonDispatch
 module CharacterClassRegex = Z3.Regex.CharacterClassDispatch
 module WordSequence = Z3.Seq.WordDispatch
-module ReplacementSequence = Z3.Seq.ReplacementDispatch
 module DecimalSequence = Z3.Seq.DecimalDispatch
+module NativeReplacementSequence = Z3.Seq.NativeReplacementDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
 module ExtendedSets = Z3.FiniteSet.ExtendedDispatch
 module EqualitySets = Z3.FiniteSet.EqualityDispatch
@@ -66,6 +73,13 @@ module NativeCharacter = Z3.Char.NativeDispatch
 module FloatingPoint = Z3.FloatingPoint.RewriteDispatch
 module FloatingPointArithmetic = Z3.FloatingPoint.ArithmeticDispatch
 module FloatingPointConversion = Z3.FloatingPoint.ConversionDispatch
+module EqualitySequence = Z3.Seq.EqualityDispatch
+module ReplacementSequence = Z3.Seq.ReplacementDispatch
+module ExtendedSearchSequence = Z3.Seq.SearchExtendedDispatch
+module NumericSequence = Z3.Seq.NumericDispatch
+module ReplaceAllSequence = Z3.Seq.ReplaceAllDispatch
+module HigherAlgebraSequence = Z3.Seq.HigherOrderAlgebra
+module ReplacePreimageRegex = Z3.Regex.ReplacePreimageDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -74,26 +88,38 @@ let empty_schema : S.checked_schema =
 
 let leaf_pending_in (scope:list sort) (a b:expr) : nat =
   if ScopedConcat.check scope a b || ScopedArithmetic.check scope a b ||
+     IndexedBitwise.check a b ||
      BinderGuard.check scope a b || BoundedBinders.check a b ||
      Binders.check a b || NativeBinders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
      Basic.check a b || Distinct.check a b || ValueIte.check a b ||
-     FiniteDomain.check a b ||
+     FiniteDomain.check a b || Complex.check a b || Transcendental.check a b ||
      A.check 64 a b || B.check a b || Regex.check a b || ReverseRegex.check a b || LoopRegex.check a b ||
      ClosureRegex.check a b ||
      AlgebraRegex.check a b ||
      MembershipRegex.check a b ||
      StructuralMembershipRegex.check a b ||
      StructuralRegex.check a b ||
+     GroundRegex.check a b ||
+     LanguageRegex.check a b ||
+     IntervalWordRegex.check a b ||
+     LoopAlgebraRegex.check a b ||
      RangeEmptinessRegex.check a b ||
      RepetitionRegex.check a b ||
      SingletonRegex.check a b || CharacterClassRegex.check a b ||
-     DecimalSequence.check a b || ReplacementSequence.check a b || WordSequence.check a b ||
+     DecimalSequence.check a b || NativeReplacementSequence.check a b || WordSequence.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
      ConditionalSequence.check a b || ElementSequence.check a b || CharacterSequence.check a b ||
      BoundarySequence.check a b || HigherOrderSequence.check a b ||
+     EqualitySequence.check a b ||
+     ReplacementSequence.check a b || ReplacementSequence.check_length a b ||
+     ExtendedSearchSequence.check a b ||
+     NumericSequence.check a b ||
+     ReplaceAllSequence.check a b ||
+     HigherAlgebraSequence.check a b ||
+     ReplacePreimageRegex.check a b ||
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||

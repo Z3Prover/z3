@@ -16,8 +16,8 @@ module D = Z3.Ast.Scope
 module V = Z3.Datatype.Value
 module L = FStar.List.Tot
 
-let op_from_int = 444
-let op_to_int = 445
+let op_from_int = 443
+let op_to_int = 444
 let text (cs:list int) =
   if cs = [] then S.empty_expr G.string_sort
   else App { (S.decl G.op_string_literal "String" [] G.string_sort) with int_params=cs } []

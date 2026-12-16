@@ -1466,6 +1466,13 @@ br_status bv_rewriter::mk_bv_smod_core(expr * arg1, expr * arg2, bool hi_div0, e
     if (is_num1) {
         r1 = m_util.norm(r1, bv_size, true);
         if (r1.is_zero()) {
+            if (!hi_div0) {
+                expr_ref condition(m.mk_eq(arg2, arg1), m);
+                expr_ref at_zero(m_util.mk_bv_smod0(arg1), m);
+                expr_ref remainder(m_util.mk_bv_urem(arg1, arg2), m);
+                result = m.mk_ite(condition, at_zero, remainder);
+                return BR_REWRITE2;
+            }
             result = m_util.mk_bv_urem(arg1, arg2);
             return BR_REWRITE1;
         }

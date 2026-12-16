@@ -42,6 +42,7 @@ module L = FStar.List.Tot
 module FE = FStar.FunctionalExtensionality
 module TR = Z3.Semantics.Model
 module I = Z3.Arith.Integer.Semantics
+module IX = Z3.Arith.Integer.Indexed
 module T = Z3.Semantics.Core
 
 (* ---------------------------------------------------------------------- *)
@@ -67,6 +68,17 @@ let lemma_core_classify (sch:S.checked_schema) (f:func_decl)
 let lemma_int_primitive (sch:S.checked_schema)
   : Lemma (not (V.datatype_sort (S.signature sch) TR.int_s)) = ()
 
+let lemma_numeric_other (sch:S.checked_schema) (f:func_decl)
+  : Lemma (requires I.classify f == I.Other /\ IX.classify f == None)
+          (ensures int_part (TR.numeric (S.signature sch) f) == TR.Other) =
+  lemma_int_primitive sch;
+  lemma_integer_sorts f.domain;
+  if f.range = TR.int_s then (
+    if I.integer_sorts f.domain then () else ())
+  else if f.range = TR.real_s then ()
+  else if f.domain = [TR.int_s; TR.int_s] then ()
+  else ()
+
 let lemma_numeric_agreement (sch:S.checked_schema) (f:func_decl)
   : Lemma (int_op (I.classify f) == int_part (TR.numeric (S.signature sch) f)) =
   lemma_int_primitive sch;
@@ -77,7 +89,16 @@ let lemma_numeric_agreement (sch:S.checked_schema) (f:func_decl)
   else if f = A.int_abs_decl then (
     assert_norm (I.classify A.int_abs_decl == I.Absolute);
     assert (TR.numeric (S.signature sch) f == TR.IntAbs))
-  else match I.classify f with
+  else match IX.classify f with
+  | Some (w, op) ->
+    assert (f == IX.declaration w op);
+    (match op with
+     | IX.BitAnd -> ()
+     | IX.ShiftLeft -> ()
+     | IX.LogicalRight -> ()
+     | IX.ArithmeticRight -> ())
+  | None ->
+    (match I.classify f with
   | I.Numeral _ -> ()
   | I.Calculate _ -> ()
   | I.Compare _ -> ()
@@ -85,7 +106,8 @@ let lemma_numeric_agreement (sch:S.checked_schema) (f:func_decl)
   | I.Absolute -> ()
   | I.SequenceLength -> ()
   | I.Power -> ()
-  | I.Other -> ()
+  | I.Indexed _ _ -> ()
+  | I.Other -> lemma_numeric_other sch f)
 
 (* On the Sorted integer layer's domain (the core classifier says Other),
    the Sorted integer classifier is exactly the Int part of the root
@@ -286,6 +308,17 @@ let lemma_integer_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp
        TR.law_int_power i f x y;
        lemma_int_ext sch (i.V.application f [x; y])
          (Z3.Arith.Integer.Power.exp (TR.int_of sch x) (TR.int_of sch y))
+     | _ -> ())
+  | I.Indexed w op ->
+    lemma_integer_classify sch f;
+    assert (f.domain == [TR.int_s; TR.int_s]);
+    (match xs with
+     | [x; y] ->
+       lemma_number sch x;
+       lemma_number sch y;
+       TR.law_int_indexed i f w op x y;
+       lemma_int_ext sch (i.V.application f [x; y])
+         (Z3.Arith.Integer.Indexed.value w op (TR.int_of sch x) (TR.int_of sch y))
      | _ -> ())
 
 (* Core layer (Z3.Semantics.Core.application), one lemma per operation class. *)

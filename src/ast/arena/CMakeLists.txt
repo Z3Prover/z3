@@ -29,6 +29,7 @@ z3_add_component(arena
     generated/Z3_Arena_Bool_Rewriter.c
     generated/Z3_Arena_Bool_Choice.c
     generated/Z3_Arena_Arith_Rewriter.c
+    generated/Z3_Arena_Complex_Rewriter.c
     generated/Z3_Arena_Bv_Rewriter.c
     generated/Z3_Arena_Seq_Rewriter.c
     generated/Z3_Arena_FiniteSet_Rewriter.c

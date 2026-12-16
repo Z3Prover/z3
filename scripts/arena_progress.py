@@ -271,14 +271,10 @@ def build_data(rows, history, results, external, supplemental=()):
     outside = {item["row"]: item for item in external.get("cases", [])}
     theories = list(dict.fromkeys(row["section"] for row in rows))
     counts = Counter(row["section"] for row in rows)
+    counts.update(item["theory_name"] for item in supplemental if item["theory_name"] in theories)
     largest = max(counts.values())
     indices = Counter()
-    nodes = []
-    for row in rows:
-        number, theory = row["row"], row["section"]
-        case = cases[number]
-        if case["rule"] != row["rule"]:
-            raise ValueError(f"Changed rule identity: {number}")
+    def position(theory):
         group = theories.index(theory)
         index = indices[theory]
         indices[theory] += 1
@@ -286,6 +282,15 @@ def build_data(rows, history, results, external, supplemental=()):
         angle = index * math.pi * (3 - math.sqrt(5))
         x = 20 + (group % 4) * 365 + 175 + radius * 160 * math.cos(angle)
         y = 172 + (group // 4) * 220 + 130 + radius * 83 * math.sin(angle)
+        return group, round(x, 2), round(y, 2)
+
+    nodes = []
+    for row in rows:
+        number, theory = row["row"], row["section"]
+        case = cases[number]
+        if case["rule"] != row["rule"]:
+            raise ValueError(f"Changed rule identity: {number}")
+        group, x, y = position(theory)
         evidence = outside.get(number, {})
         old = evidence.get("native_sha256", {})
         current = case.get("artifacts_sha256", {})
@@ -307,13 +312,16 @@ def build_data(rows, history, results, external, supplemental=()):
     height = max(HEIGHT, 270 + 220 * math.ceil(len(theories) / 4))
     supplemental_top = height - 85
     evidence = []
-    for index, item in enumerate(supplemental):
-        evidence.append(dict(item, x=32 + index % 12 * 118,
-                             y=supplemental_top + 88 + index // 12 * 30,
-                             theory=theories.index(item["theory_name"])
-                             if item["theory_name"] in theories else None))
-    if evidence:
-        height += 70 + 30 * math.ceil(len(evidence) / 12)
+    unplaced = 0
+    for item in supplemental:
+        if item["theory_name"] in theories:
+            group, x, y = position(item["theory_name"])
+        else:
+            group, x, y = None, 32 + unplaced % 12 * 118, supplemental_top + 88 + unplaced // 12 * 30
+            unplaced += 1
+        evidence.append(dict(item, x=x, y=y, theory=group))
+    if unplaced:
+        height += 70 + 30 * math.ceil(unplaced / 12)
     return dict(width=WIDTH, height=height, colors=COLORS, nodes=nodes, rounds=rounds,
                 theories=theories, external_timestamp=external.get("timestamp", "not recorded"),
                 supplemental=evidence, supplemental_top=supplemental_top,
@@ -394,7 +402,7 @@ def render_svg(data):
              '<desc id="description">Rule cores clustered by theory. Green: F* ACCEPT; orange: PARTIAL; '
              'purple: unavailable; red: rejected or native mismatch. Gold diamonds: certified producers; '
              'gold squares: partial producer certification. Left/right arcs: dated Carcara/Lean evidence. '
-             'Satellites aggregate latest pending leaves. Separate badges show native proof cases '
+             'Satellites aggregate latest pending leaves. In-cluster badges show native proof cases '
              'and semantic foundations without increasing measured rule counts.</desc>',
              f'<rect width="100%" height="100%" fill="{COLORS["background"]}"/>',
              f'<g font-family="sans-serif" fill="{COLORS["text"]}">',
@@ -440,15 +448,20 @@ def render_svg(data):
         parts.append("</g>")
     if data["supplemental"]:
         top = data["supplemental_top"]
-        parts += [f'<text x="24" y="{top + 20}" font-size="17">Supplemental rule evidence - separate from the measured matrix</text>',
+        if any(item["theory"] is None for item in data["supplemental"]):
+            parts += [f'<text x="24" y="{top + 20}" font-size="17">Supplemental rule evidence - separate from the measured matrix</text>',
                   f'<text x="24" y="{top + 43}" font-size="14">{escape(supplemental_summary(data, True))}</text>',
                   f'<text x="24" y="{top + 65}" font-size="13" fill="{COLORS["muted"]}">Blue: native proof checked | violet: F* semantics verified, production checker unchanged</text>']
+        else:
+            parts.append(f'<text x="24" y="{height - 80}" font-size="13">In-cluster evidence: blue native proofs; violet F* unit proofs/semantics; not extra replay ACCEPTs.</text>')
         for item in data["supplemental"]:
             status = supplemental_state(item, True)
             title = f'{item["id"]}: {item["rule"]}\n{SUPPLEMENTAL_LABELS[status]}\n{item["evidence"]}'
             parts += [f'<g data-evidence="{escape(item["id"])}"><title>{escape(title)}</title>',
-                      f'<circle cx="{item["x"]}" cy="{item["y"]}" r="4" fill="{COLORS[status]}"/>',
-                      f'<text x="{item["x"] + 10}" y="{item["y"] + 4}" font-size="12">{escape(item["id"])}</text></g>']
+                      f'<circle cx="{item["x"]}" cy="{item["y"]}" r="4" fill="{COLORS[status]}"/>']
+            if item["theory"] is None:
+                parts.append(f'<text x="{item["x"] + 10}" y="{item["y"] + 4}" font-size="12">{escape(item["id"])}</text>')
+            parts.append('</g>')
     parts += [f'<text x="24" y="{height - 52}" font-size="14">One core per measured matrix rule; supplemental badges are separate evidence, not extra replay ACCEPTs.</text>',
               f'<text x="24" y="{height - 25}" font-size="14">External results are a dated snapshot, not an external-checker time series. Open the HTML for rule details and replay.</text>',
               "</g></svg>"]
@@ -510,16 +523,21 @@ def render_gif(data, path):
                 draw.ellipse((x - 2.6, y - 2.6, x + 2.6, y + 2.6), fill=COLORS[status], outline=outline)
         if data["supplemental"]:
             top, latest = data["supplemental_top"], index == len(data["rounds"]) - 1
-            draw.text((24, top + 5), "Supplemental rule evidence - separate from the measured matrix",
+            if any(item["theory"] is None for item in data["supplemental"]):
+                draw.text((24, top + 5), "Supplemental rule evidence - separate from the measured matrix",
                       font=font, fill=COLORS["text"])
-            draw.text((24, top + 28), supplemental_summary(data, latest), font=small, fill=COLORS["text"])
-            draw.text((24, top + 50), "Blue: native proof checked | violet: F* semantics verified, production checker unchanged",
+                draw.text((24, top + 28), supplemental_summary(data, latest), font=small, fill=COLORS["text"])
+                draw.text((24, top + 50), "Blue: native proof checked | violet: F* semantics verified, production checker unchanged",
                       font=small, fill=COLORS["muted"])
+            else:
+                draw.text((24, height - 85), "In-cluster evidence: blue native proofs; violet F* unit proofs/semantics; not replay ACCEPTs.",
+                          font=small, fill=COLORS["muted"])
             for item in data["supplemental"]:
                 x, y = item["x"], item["y"]
                 color = COLORS[supplemental_state(item, latest)]
                 draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=color)
-                draw.text((x + 10, y - 7), item["id"], font=small, fill=COLORS["text"])
+                if item["theory"] is None:
+                    draw.text((x + 10, y - 7), item["id"], font=small, fill=COLORS["text"])
         draw.text((24, height - 60), "Satellites: latest pending leaf occurrences only. Historical non-ACCEPT details may be unrecorded.",
                   font=small, fill=COLORS["text"])
         draw.text((24, height - 33), "Other-checker rings are a dated snapshot, not a time series; producer snapshots can be unrecorded.",
@@ -623,13 +641,18 @@ function draw(){
  if(D.supplemental.length){
   const top=D.supplemental_top;
   document.getElementById("supplemental-summary").textContent=supplementalSummary(latest);
-  ctx.fillStyle=C.text;ctx.font="17px system-ui";ctx.fillText("Supplemental rule evidence - separate from the measured matrix",24,top+20);
-  ctx.font="14px system-ui";ctx.fillText(supplementalSummary(latest),24,top+43);
-  ctx.fillStyle=C.muted;ctx.font="13px system-ui";
-  ctx.fillText("Blue: native proof checked | violet: F* semantics verified, production checker unchanged",24,top+65);
+  if(D.supplemental.some(n=>n.theory===null)){
+   ctx.fillStyle=C.text;ctx.font="17px system-ui";ctx.fillText("Supplemental rule evidence - separate from the measured matrix",24,top+20);
+   ctx.font="14px system-ui";ctx.fillText(supplementalSummary(latest),24,top+43);
+   ctx.fillStyle=C.muted;ctx.font="13px system-ui";
+   ctx.fillText("Blue: native proof checked | violet: F* semantics verified, production checker unchanged",24,top+65);
+  }else{
+   ctx.fillStyle=C.muted;ctx.font="13px system-ui";
+   ctx.fillText("In-cluster evidence: blue native proofs; violet F* unit proofs/semantics; not replay ACCEPTs.",24,D.height-80);
+  }
   D.supplemental.forEach(n=>{ctx.globalAlpha=matches(n)?1:.08;ctx.fillStyle=C[supplementalState(n,latest)];
    ctx.beginPath();ctx.arc(n.x,n.y,4,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle=C.text;ctx.font="12px system-ui";ctx.fillText(n.id,n.x+10,n.y+4);
+   if(n.theory===null){ctx.fillStyle=C.text;ctx.font="12px system-ui";ctx.fillText(n.id,n.x+10,n.y+4)}
    if(selected===n){ctx.strokeStyle="white";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(n.x,n.y,7,0,Math.PI*2);ctx.stroke()}
   });ctx.globalAlpha=1;
  }
@@ -664,8 +687,9 @@ document.getElementById("next").onclick=()=>{stop();slider.value=Math.min(D.roun
 slider.oninput=()=>{stop();draw()};theory.onchange=draw;search.oninput=draw;
 document.getElementById("rings").onchange=draw;document.getElementById("obligations").onchange=draw;
 function pick(event){const b=canvas.getBoundingClientRect(),x=(event.clientX-b.left)*D.width/b.width,y=(event.clientY-b.top)*D.height/b.height;
- selected=D.supplemental.find(n=>matches(n)&&x>=n.x-8&&x<=n.x+105&&Math.abs(n.y-y)<12)||
- D.nodes.filter(matches).reduce((best,n)=>Math.hypot(n.x-x,n.y-y)<8&&
+ selected=D.supplemental.find(n=>n.theory===null&&matches(n)&&
+  x>=n.x-8&&x<=n.x+105&&Math.abs(n.y-y)<12)||
+ [...D.nodes,...D.supplemental.filter(n=>n.theory!==null)].filter(matches).reduce((best,n)=>Math.hypot(n.x-x,n.y-y)<8&&
   (!best||Math.hypot(n.x-x,n.y-y)<Math.hypot(best.x-x,best.y-y))?n:best,null);draw()}
 canvas.onclick=pick;canvas.onmousemove=pick;draw();
 </script></html>
@@ -705,7 +729,7 @@ def main():
         (ROOT / "arena_unit_tests" / "certification_rounds.json").write_text(
             json.dumps(history, indent=2) + "\n", encoding="utf-8")
     print(f'Generated {len(data["nodes"])} rule cores across {len(data["rounds"])} measured rounds; '
-          f'{len(data["supplemental"])} separate supplemental evidence badges')
+          f'{len(data["supplemental"])} distinct evidence badges, clustered where their theory is present')
 
 
 if __name__ == "__main__":

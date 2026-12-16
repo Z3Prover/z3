@@ -2,7 +2,7 @@ module ArenaSeqReplacementTests
 
 open Z3.Ast.Syntax
 open Z3.Ast.Tags
-module R = Z3.Seq.ReplacementDispatch
+module R = Z3.Seq.NativeReplacementDispatch
 module S = Z3.Seq.RewriteDispatch
 module G = Z3.Seq.GroundDispatch
 module L = FStar.List.Tot

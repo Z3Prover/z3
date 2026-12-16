@@ -40,6 +40,7 @@ module RFP = Z3.Arith.Real.RewriteFloorPredicate
 module RZ = Z3.Arith.Real.RewriteZero
 module RCON = Z3.Arith.Real.RewriteConsecutive
 module RPS = Z3.Arith.Real.RewriteProductSign
+module RPOW = Z3.Arith.Real.RewritePower
 module RCC = Z3.Arith.Real.RewriteCastComparison
 module RO = Z3.Arith.Real.Order
 module RP = Z3.Arith.Real.Product
@@ -1313,7 +1314,7 @@ let real_rewrite (s:S.checked_schema) (node:U.proof_node) : bool =
    | U.Equal a b | U.Observational a b ->
      D.scoped [] a && D.scoped [] b &&
      (LIN.real_equivalent a b || RC.check [] a b || RSG.check a b || RFP.check a b ||
-      RZ.check a b || RCON.check a b || RPS.check a b || RCC.check [] a b ||
+      RZ.check a b || RCON.check a b || RPS.check a b || RPOW.check a b || RCC.check [] a b ||
       NR.real_conditional_rewrite_ok true a b ||
       (bounds_equation LA.real_s a && bounds_equation LA.real_s b && RB.check_large_equations a b) ||
       (get_sort a = bool_sort && get_sort b = bool_sort &&

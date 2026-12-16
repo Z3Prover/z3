@@ -4,209 +4,334 @@ module Z3.Seq.ReplacementDispatch
 
 open Z3.Ast.Syntax
 module S = Z3.Seq.RewriteDispatch
-module W = Z3.Seq.WordDispatch
+module C = Z3.Seq.ScalarDispatch
+module G = Z3.Seq.GroundDispatch
+module E = Z3.Seq.EqualityDispatch
 module Q = Z3.Seq.Semantics
-module R = Z3.Seq.ReplacementLaws
-module A = Z3.Seq.Rewrites
+module W = Z3.Seq.Rewrites
 module P = Z3.Seq.PredicateLaws
 module V = Z3.Datatype.Value
 module L = FStar.List.Tot
 
-let rec lemma_value_concat (word:expr -> GTot (list int)) (element:expr -> GTot int)
-    (xs ys:list term)
-  : Lemma (value word element (Q.concat xs ys) ==
-      Q.concat (value word element xs) (value word element ys)) =
+let rec lemma_piece_append (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (xs ys:list E.piece)
+  : Lemma (E.word v el (L.append xs ys)==Q.concat (E.word v el xs) (E.word v el ys)) =
   match xs with
   | [] -> ()
-  | x :: rest ->
-    lemma_value_concat word element rest ys;
-    A.lemma_concat_assoc (denote word element x)
-      (value word element rest) (value word element ys)
-
-let lemma_singleton (word:expr -> GTot (list int)) (element:expr -> GTot int) (x:term)
-  : Lemma (value word element [x] == denote word element x) =
-  A.lemma_concat_empty_r (denote word element x)
-
-let rec lemma_embed (word:expr -> GTot (list int)) (element:expr -> GTot int)
-    (xs:list W.piece)
-  : Lemma (value word element (L.map embed xs) == W.denote word element xs) =
+  | x::rest ->
+    lemma_piece_append v el rest ys;
+    W.lemma_concat_assoc (E.value v el x) (E.word v el rest) (E.word v el ys)
+let rec lemma_elements (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (xs:list expr)
+  : Lemma (E.word v el (E.elements xs)==G.denote el xs) =
+  match xs with [] -> () | _::rest -> lemma_elements v el rest
+let rec lemma_pieces (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (fuel:nat) (e:expr)
+  : Lemma (requires model v el integer boolean)
+          (ensures E.word v el (E.pieces fuel e)==v e)
+          (decreases %[fuel; 0]) =
+  W.lemma_concat_empty_r (v e);
+  if fuel>0 then
+    match G.literal e with
+    | Some xs -> lemma_elements v el xs
+    | None ->
+      assert (v e==S.meaning (S.view e) v el integer);
+      (match S.view e with
+       | S.Concat xs -> lemma_pieces_many v el integer boolean (fuel-1) xs
+       | _ -> ())
+and lemma_pieces_many (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (fuel:nat) (xs:list expr)
+  : Lemma (requires model v el integer boolean)
+          (ensures E.word v el (E.pieces_many fuel xs)==S.concat_values v xs)
+          (decreases %[fuel; 1; xs]) =
   match xs with
   | [] -> ()
-  | x :: rest ->
-    (match x with W.Chunk _ | W.Letter _ -> ());
-    lemma_embed word element rest
-
-let lemma_prefix_shared (p s t:list int)
-  : Lemma (Q.is_prefix (Q.concat p s) (Q.concat p t) == Q.is_prefix s t) =
-  P.lemma_prefix_common p s t;
-  Q.lemma_semantic_prefix (Q.concat p s) (Q.concat p t);
-  Q.lemma_semantic_prefix s t
-
-let match_meaning (word:expr -> GTot (list int)) (element:expr -> GTot int)
-    (pat source:list term) (r:prefix_result) : GTot prop =
-  match r with
-  | Found rest -> value word element source ==
-      Q.concat (value word element pat) (value word element rest)
-  | Miss -> not (Q.is_prefix (value word element pat) (value word element source))
-  | Unknown -> True
-
-let rec lemma_match (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
-    (boolean:expr -> GTot bool) (fuel:nat) (pat source:list term)
-  : Lemma (requires model word element integer boolean)
-    (ensures match_meaning word element pat source (match_prefix fuel pat source))
-    (decreases fuel) =
-  match pat with
+  | x::rest ->
+    lemma_pieces v el integer boolean fuel x;
+    lemma_pieces_many v el integer boolean fuel rest;
+    lemma_piece_append v el (E.pieces fuel x) (E.pieces_many fuel rest)
+let rec lemma_plain (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (xs:list E.piece)
+  : Lemma (word v el (plain xs)==E.word v el xs) =
+  match xs with [] -> () | _::rest -> lemma_plain v el rest
+let rec lemma_word_append (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (xs ys:list token)
+  : Lemma (word v el (L.append xs ys)==Q.concat (word v el xs) (word v el ys)) =
+  match xs with
   | [] -> ()
-  | p :: ps ->
-    if fuel > 0 then (
-      match source with
-      | [] -> (match p with Element _ -> () | _ -> ())
-      | x :: xs ->
-        if p = x then (
-          lemma_match word element integer boolean (fuel - 1) ps xs;
-          lemma_prefix_shared (denote word element p) (value word element ps) (value word element xs);
-          match match_prefix (fuel - 1) ps xs with
-          | Found rest ->
-            A.lemma_concat_assoc (denote word element p)
-              (value word element ps) (value word element rest)
-          | _ -> ())
-        else match p, x with
-        | Element a, Element b ->
-          (match W.compare_elements a b with
-           | Some true ->
-             W.lemma_compare_elements word element integer boolean a b true;
-             lemma_match word element integer boolean (fuel - 1) ps xs;
-             lemma_prefix_shared [element a] (value word element ps) (value word element xs);
-             (match match_prefix (fuel - 1) ps xs with
-              | Found rest ->
-                A.lemma_concat_assoc [element a] (value word element ps) (value word element rest)
-              | _ -> ())
-           | Some false -> W.lemma_compare_elements word element integer boolean a b false
-           | None -> ())
-        | _, _ -> ())
-
-let rec lemma_first (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
-    (boolean:expr -> GTot bool) (fuel:nat) (source pat rep:list term)
-  : Lemma (requires model word element integer boolean)
-    (ensures value word element (first_scan fuel source pat rep) ==
-      Q.replace (value word element source) (value word element pat) (value word element rep))
-    (decreases fuel) =
-  if fuel = 0 then
-    lemma_singleton word element (First (collapse source) (collapse pat) (collapse rep))
-  else (
-    lemma_match word element integer boolean 512 pat source;
-    match match_prefix 512 pat source with
-    | Found rest ->
-      R.lemma_replace_prefix (value word element pat) (value word element rest) (value word element rep);
-      lemma_value_concat word element rep rest
-    | Miss ->
-      (match source with
-       | [] -> ()
-       | Element _ :: rest -> lemma_first word element integer boolean (fuel - 1) rest pat rep
-       | _ -> lemma_singleton word element (First (collapse source) (collapse pat) (collapse rep)))
-    | Unknown -> lemma_singleton word element (First (collapse source) (collapse pat) (collapse rep)))
-
-let lemma_letters_nonempty (word:expr -> GTot (list int)) (element:expr -> GTot int)
-    (pat:list term)
-  : Lemma (requires letters pat /\ pat <> []) (ensures value word element pat <> []) =
-  match pat with [] -> () | Element _ :: _ -> () | _ -> ()
-
-let rec lemma_all (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
-    (boolean:expr -> GTot bool) (fuel:nat) (source pat rep:list term)
-  : Lemma (requires model word element integer boolean /\ letters pat /\ pat <> [])
-    (ensures value word element (all_scan fuel source pat rep) ==
-      R.replace_all (value word element source) (value word element pat) (value word element rep))
-    (decreases fuel) =
-  lemma_letters_nonempty word element pat;
-  if fuel = 0 then
-    lemma_singleton word element (Every (collapse source) (collapse pat) (collapse rep))
-  else (
-    lemma_match word element integer boolean 512 pat source;
-    match match_prefix 512 pat source with
-    | Found rest ->
-      R.lemma_all_prefix (value word element pat) (value word element rest) (value word element rep);
-      lemma_all word element integer boolean (fuel - 1) rest pat rep;
-      lemma_value_concat word element rep (all_scan (fuel - 1) rest pat rep)
-    | Miss ->
-      (match source with
-       | [] -> R.lemma_all_empty_source (value word element pat) (value word element rep)
-       | Element _ :: rest ->
-         (match value word element pat with [] -> () | _ :: _ -> ());
-         lemma_all word element integer boolean (fuel - 1) rest pat rep
-       | _ -> lemma_singleton word element (Every (collapse source) (collapse pat) (collapse rep)))
-    | Unknown -> lemma_singleton word element (Every (collapse source) (collapse pat) (collapse rep)))
-
-let lemma_all_normalize (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
-    (boolean:expr -> GTot bool) (source pat rep:list term)
-  : Lemma (requires model word element integer boolean)
-    (ensures value word element (all_normalize source pat rep) ==
-      R.replace_all (value word element source) (value word element pat) (value word element rep)) =
-  if pat = [] then R.lemma_all_empty_pattern (value word element source) (value word element rep)
-  else if pat = rep then R.lemma_all_identity (value word element source) (value word element pat)
-  else if source = [] then R.lemma_all_empty_source (value word element pat) (value word element rep)
-  else if letters pat then lemma_all word element integer boolean 512 source pat rep
-  else lemma_singleton word element (Every (collapse source) (collapse pat) (collapse rep))
-
-let rec lemma_normalize (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
-    (boolean:expr -> GTot bool) (fuel:nat) (e:expr) (xs:list term)
-  : Lemma (requires model word element integer boolean /\ normalize fuel e == Some xs)
-    (ensures word e == value word element xs)
-    (decreases %[fuel; 0]) =
-  match all_view e with
-  | Some (a, b, c) ->
-    (match normalize (fuel - 1) a, normalize (fuel - 1) b, normalize (fuel - 1) c with
-     | Some x, Some y, Some z ->
-       lemma_normalize word element integer boolean (fuel - 1) a x;
-       lemma_normalize word element integer boolean (fuel - 1) b y;
-       lemma_normalize word element integer boolean (fuel - 1) c z;
-       lemma_all_normalize word element integer boolean x y z
-     | _, _, _ -> ())
+  | x::rest ->
+    lemma_word_append v el rest ys;
+    W.lemma_concat_assoc (value v el x) (word v el rest) (word v el ys)
+let rec lemma_strip (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (ps xs rest:list E.piece)
+  : Lemma (requires strip ps xs==Some rest)
+          (ensures E.word v el xs==Q.concat (E.word v el ps) (E.word v el rest))
+          (decreases ps) =
+  match ps,xs with
+  | [],_ -> ()
+  | p::pt,x::xt ->
+    lemma_strip v el pt xt rest;
+    W.lemma_concat_assoc (E.value v el p) (E.word v el pt) (E.word v el rest)
+  | _ -> ()
+let rec lemma_replace_prefix (#a:eqtype) (p s r:Q.seq a)
+  : Lemma (Q.semantic_replace (Q.concat p s) p r==Q.concat r s) =
+  P.lemma_prefix_append p s;
+  match p with [] -> () | _::rest -> lemma_replace_prefix rest s r
+let rec lemma_replace (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (fuel:nat) (xs ps rs:list E.piece)
+  : Lemma (requires model v el integer boolean)
+          (ensures word v el (replace fuel xs ps rs)==
+            Q.semantic_replace (E.word v el xs) (E.word v el ps) (E.word v el rs)) =
+  if fuel=0 then W.lemma_concat_empty_r (
+    Q.semantic_replace (E.word v el xs) (E.word v el ps) (E.word v el rs))
+  else match strip ps xs with
+  | Some rest ->
+    lemma_strip v el ps xs rest;
+    lemma_plain v el rs;
+    lemma_plain v el rest;
+    lemma_word_append v el (plain rs) (plain rest);
+    lemma_replace_prefix (E.word v el ps) (E.word v el rest) (E.word v el rs)
   | None ->
-    (match S.view e with
-     | S.Concat es -> lemma_normalize_many word element integer boolean (fuel - 1) es xs
-     | S.Replace a b c ->
-       (match normalize (fuel - 1) a, normalize (fuel - 1) b, normalize (fuel - 1) c with
-        | Some x, Some y, Some z ->
-          lemma_normalize word element integer boolean (fuel - 1) a x;
-          lemma_normalize word element integer boolean (fuel - 1) b y;
-          lemma_normalize word element integer boolean (fuel - 1) c z;
-          lemma_first word element integer boolean 512 x y z;
-          Q.lemma_semantic_replace (word a) (word b) (word c)
-        | _, _, _ -> ())
-     | _ ->
-       (match W.expand 16 e with
-        | Some ys ->
-          W.lemma_expand word element integer boolean 16 e ys;
-          lemma_embed word element ys
-        | None -> ()))
-and lemma_normalize_many (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
-    (boolean:expr -> GTot bool) (fuel:nat) (es:list expr) (xs:list term)
-  : Lemma (requires model word element integer boolean /\ normalize_many fuel es == Some xs)
-    (ensures S.concat_values word es == value word element xs)
-    (decreases %[fuel; 1; es]) =
-  match es with
+    (match xs,ps with
+     | E.Element x::xt,E.Element y::_ ->
+       if E.different x y then (
+         assert (el x<>el y);
+         lemma_replace v el integer boolean (fuel-1) xt ps rs)
+       else W.lemma_concat_empty_r (
+         Q.semantic_replace (E.word v el xs) (E.word v el ps) (E.word v el rs))
+     | [],E.Element _::_ -> ()
+     | _ -> W.lemma_concat_empty_r (
+         Q.semantic_replace (E.word v el xs) (E.word v el ps) (E.word v el rs)))
+let rec lemma_extract_all (#a:Type) (s:Q.seq a) (n:nat)
+  : Lemma (requires Q.len s<=n)
+          (ensures Q.extract_nat s 0 n==s) =
+  match s with [] -> () | _::rest -> lemma_extract_all rest (n-1)
+let lemma_tail (#a:eqtype) (s:Q.seq a)
+  : Lemma (Q.semantic_replace s (Q.at s 0) []==Q.drop s 1 /\
+           Q.extract s 1 (Q.len s)==Q.drop s 1) =
+  match s with [] -> () | _::rest -> lemma_extract_all rest (Q.len s)
+let lemma_number (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (e:expr) (n:int)
+  : Lemma (requires model v el integer boolean /\ S.number e==Some n)
+          (ensures integer e==n) =
+  assert (integer e==C.integer_meaning v integer e)
+let lemma_at (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (x p:expr)
+  : Lemma (requires model v el integer boolean /\ first_at x p)
+          (ensures v p==Q.at (v x) 0) =
+  assert (v p==S.meaning (S.view p) v el integer);
+  match S.view p with S.At _ i -> lemma_number v el integer boolean i 0 | _ -> ()
+let rec lemma_normalize (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (fuel:nat) (e:expr)
+  : Lemma (requires model v el integer boolean)
+          (ensures word v el (normalize fuel e)==v e)
+          (decreases %[fuel; 0]) =
+  if fuel=0 then (
+    lemma_plain v el (E.pieces 32 e);
+    lemma_pieces v el integer boolean 32 e)
+  else (
+    assert (v e==S.meaning (S.view e) v el integer);
+    match S.view e with
+    | S.Concat xs -> lemma_normalize_many v el integer boolean (fuel-1) xs
+    | S.Replace x p r ->
+      lemma_pieces v el integer boolean 32 x;
+      lemma_pieces v el integer boolean 32 p;
+      lemma_pieces v el integer boolean 32 r;
+      if first_at x p && E.pieces 32 r=[] then (
+        lemma_at v el integer boolean x p;
+        lemma_tail (v x);
+        W.lemma_concat_empty_r (Q.drop (v x) 1))
+      else lemma_replace v el integer boolean 32 (E.pieces 32 x) (E.pieces 32 p) (E.pieces 32 r)
+    | S.Extract x i n ->
+      if tail_extract x i n then (
+        lemma_number v el integer boolean i 1;
+        assert (integer n==C.integer_meaning v integer n);
+        lemma_tail (v x);
+        W.lemma_concat_empty_r (Q.drop (v x) 1))
+      else (
+        lemma_plain v el (E.pieces 32 e);
+        lemma_pieces v el integer boolean 32 e)
+    | _ ->
+      lemma_plain v el (E.pieces 32 e);
+      lemma_pieces v el integer boolean 32 e)
+and lemma_normalize_many (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (fuel:nat) (xs:list expr)
+  : Lemma (requires model v el integer boolean)
+          (ensures word v el (normalize_many fuel xs)==S.concat_values v xs)
+          (decreases %[fuel; 1; xs]) =
+  match xs with
   | [] -> ()
-  | e :: rest ->
-    (match normalize fuel e, normalize_many fuel rest with
-     | Some a, Some b ->
-       lemma_normalize word element integer boolean fuel e a;
-       lemma_normalize_many word element integer boolean fuel rest b;
-       lemma_value_concat word element a b
-     | _, _ -> ())
+  | x::rest ->
+    lemma_normalize v el integer boolean fuel x;
+    lemma_normalize_many v el integer boolean fuel rest;
+    lemma_word_append v el (normalize fuel x) (normalize_many fuel rest)
 
-let lemma_check_values (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
-    (boolean:expr -> GTot bool) (x y:expr) =
-  match normalize 16 x, normalize 16 y with
-  | Some a, Some b ->
-    lemma_normalize word element integer boolean 16 x a;
-    lemma_normalize word element integer boolean 16 y b
-  | _, _ -> ()
-
-#push-options "--fuel 1 --ifuel 0"
-let lemma_check (#base:sort -> Type0) (sigma:V.signature)
+let rec lemma_mark_concat (#a:eqtype) (c:a) (xs ys:Q.seq a)
+  : Lemma (mark c (Q.concat xs ys)==Q.concat (mark c xs) (mark c ys)) =
+  match xs with [] -> () | _::rest -> lemma_mark_concat c rest ys
+let rec lemma_mark_extract_nat (#a:eqtype) (c:a) (xs:Q.seq a) (i n:nat)
+  : Lemma (mark c (Q.extract_nat xs i n)==Q.extract_nat (mark c xs) i n) =
+  match xs with
+  | [] -> ()
+  | _::rest ->
+    if i>0 then lemma_mark_extract_nat c rest (i-1) n
+    else if n>0 then lemma_mark_extract_nat c rest 0 (n-1)
+let lemma_mark_extract (#a:eqtype) (c:a) (xs:Q.seq a) (i n:int)
+  : Lemma (mark c (Q.extract xs i n)==Q.extract (mark c xs) i n) =
+  if i>=0 && n>0 then lemma_mark_extract_nat c xs i n
+let rec lemma_mark_replace (#a:eqtype) (c p r:a) (xs:Q.seq a)
+  : Lemma (requires c<>p /\ c<>r)
+          (ensures mark c (Q.semantic_replace xs [p] [r])==mark c xs) =
+  match xs with
+  | [] -> ()
+  | x::rest ->
+    Q.lemma_semantic_prefix [p] xs;
+    if x<>p then lemma_mark_replace c p r rest
+let lemma_harmless (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (c x p r:expr)
+  : Lemma (requires model v el integer boolean /\ harmless c p r)
+          (ensures mark (el c) (Q.semantic_replace (v x) (v p) (v r))==mark (el c) (v x)) =
+  match G.evaluate 16 p,G.evaluate 16 r with
+  | Some [a],Some [b] ->
+    G.lemma_evaluate v el integer boolean 16 p [a];
+    G.lemma_evaluate v el integer boolean 16 r [b];
+    assert (el c<>el a /\ el c<>el b);
+    lemma_mark_replace (el c) (el a) (el b) (v x)
+  | _ -> ()
+let rec lemma_clear (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (fuel:nat) (c e:expr)
+  : Lemma (requires model v el integer boolean)
+          (ensures mask_value v el integer c (clear fuel c e)==mark (el c) (v e))
+          (decreases %[fuel; 0]) =
+  if fuel>0 then (
+    assert (v e==S.meaning (S.view e) v el integer);
+    match S.view e with
+    | S.Replace x p r ->
+      if harmless c p r then (
+        lemma_harmless v el integer boolean c x p r;
+        lemma_clear v el integer boolean (fuel-1) c x)
+    | S.Concat xs -> lemma_clear_many v el integer boolean (fuel-1) c xs
+    | S.Extract x i n ->
+      lemma_clear v el integer boolean (fuel-1) c x;
+      lemma_mark_extract (el c) (v x) (integer i) (integer n)
+    | _ -> ())
+and lemma_clear_many (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (fuel:nat) (c:expr) (xs:list expr)
+  : Lemma (requires model v el integer boolean)
+          (ensures mask_values v el integer c (clear_many fuel c xs)==
+            mark (el c) (S.concat_values v xs))
+          (decreases %[fuel; 1; xs]) =
+  match xs with
+  | [] -> ()
+  | x::rest ->
+    lemma_clear v el integer boolean fuel c x;
+    lemma_clear_many v el integer boolean fuel c rest;
+    lemma_mark_concat (el c) (v x) (S.concat_values v rest)
+let rec lemma_contains_mark (#a:eqtype) (c:a) (xs:Q.seq a)
+  : Lemma (Q.semantic_contains xs [c]==Q.semantic_contains (mark c xs) [true]) =
+  match xs with
+  | [] -> ()
+  | x::rest ->
+    Q.lemma_semantic_prefix [c] xs;
+    Q.lemma_semantic_prefix [true] (mark c xs);
+    lemma_contains_mark c rest
+let lemma_containment_shape (e c:expr) (m:mask)
+  : Lemma (requires containment e==Some (c,m))
+          (ensures (match C.boolean_view e with
+            | C.Contains x y -> G.evaluate 16 y==Some [c] /\ m==clear 16 c x
+            | _ -> False)) =
+  match C.boolean_view e with
+  | C.Contains _ y -> (match G.evaluate 16 y with Some [_] -> () | _ -> ())
+  | _ -> ()
+let lemma_containment (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (e c:expr) (m:mask)
+  : Lemma (requires model v el integer boolean /\ containment e==Some (c,m))
+          (ensures boolean e==Q.semantic_contains (mask_value v el integer c m) [true]) =
+  lemma_containment_shape e c m;
+  assert (boolean e==C.boolean_meaning v boolean e);
+  match C.boolean_view e with
+  | C.Contains x y ->
+    G.lemma_evaluate v el integer boolean 16 y [c];
+    lemma_clear v el integer boolean 16 c x;
+    lemma_contains_mark (el c) (v x)
+  | _ -> ()
+let lemma_check_values (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (x y:expr) =
+  if S.sequence_sort (get_sort x) then (
+    lemma_normalize v el integer boolean 16 x;
+    lemma_normalize v el integer boolean 16 y)
+  else match containment x with
+  | Some (c,m) ->
+    lemma_containment v el integer boolean x c m;
+    lemma_containment v el integer boolean y c m
+  | _ -> ()
+let lemma_check (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
     (i:V.interpretation base sigma) (rho:V.environment base sigma [])
-    (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
-    (boolean:expr -> GTot bool)
-    (project:(s:sort -> V.value base sigma s -> GTot (list int))) (x y:expr) =
-  lemma_check_values word element integer boolean x y
+    (sequence_project:(s:sort -> V.value base sigma s -> GTot (Q.seq a)))
+    (boolean_project:(s:sort -> V.value base sigma s -> GTot bool))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (x y:expr) =
+  lemma_check_values (S.typed_sequence sigma i rho sequence_project) el integer
+    (C.typed_boolean sigma i rho boolean_project) x y
+
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+let rec lemma_drop_prefix_length (#a:eqtype) (p s:Q.seq a)
+  : Lemma (requires Q.semantic_prefix p s)
+          (ensures Q.len (Q.drop s (Q.len p))+Q.len p==Q.len s)
+          (decreases p) =
+  match p,s with
+  | [],_ -> ()
+  | _::ps,_::ss -> lemma_drop_prefix_length ps ss
+  | _ -> ()
+
+let rec lemma_replace_length (#a:eqtype) (s p r:Q.seq a)
+  : Lemma (requires Q.len p==Q.len r)
+          (ensures Q.len (Q.semantic_replace s p r)==Q.len s)
+          (decreases s) =
+  if Q.semantic_prefix p s then (
+    lemma_drop_prefix_length p s;
+    W.lemma_len_concat r (Q.drop s (Q.len p)))
+  else match s with [] -> () | _::rest -> lemma_replace_length rest p r
+
+let rec lemma_denote_length (#a:eqtype) (el:expr -> GTot a) (xs:list expr)
+  : Lemma (Q.len (G.denote el xs)==L.length xs) =
+  match xs with [] -> () | _::rest -> lemma_denote_length el rest
+
+let lemma_rewrite_length (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (e out:expr)
+  : Lemma (requires model v el integer boolean /\ rewrite_length e==Some out)
+          (ensures integer e==integer out) =
+  assert (integer e==C.integer_meaning v integer e);
+  match C.integer_view e with
+  | C.Length x ->
+    assert (v x==S.meaning (S.view x) v el integer);
+    (match S.view x with
+     | S.Replace source p r ->
+       (match G.evaluate 16 p,G.evaluate 16 r with
+        | Some ps,Some rs ->
+          G.lemma_evaluate v el integer boolean 16 p ps;
+          G.lemma_evaluate v el integer boolean 16 r rs;
+          lemma_denote_length el ps;
+          lemma_denote_length el rs;
+          lemma_replace_length (v source) (v p) (v r);
+          assert (C.integer_view out==C.Length source);
+          assert (integer out==C.integer_meaning v integer out)
+        | _,_ -> ())
+     | _ -> ())
+  | _ -> ()
+
+let lemma_check_length_values (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (x y:expr) =
+  if rewrite_length x=Some y then lemma_rewrite_length v el integer boolean x y
+  else lemma_rewrite_length v el integer boolean y x
+
+let lemma_check_length (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
+    (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+    (sequence:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (project:(s:sort -> V.value base sigma s -> GTot int)) (x y:expr) =
+  lemma_check_length_values sequence el integer boolean x y
 #pop-options

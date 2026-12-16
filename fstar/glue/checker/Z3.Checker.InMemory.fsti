@@ -102,7 +102,7 @@ module CharacterSequence = Z3.Seq.CharacterDispatch
 module BoundarySequence = Z3.Seq.BoundaryDispatch
 module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
 module WordSequence = Z3.Seq.WordDispatch
-module ReplacementSequence = Z3.Seq.ReplacementDispatch
+module ReplacementSequence = Z3.Seq.NativeReplacementDispatch
 module DecimalSequence = Z3.Seq.DecimalDispatch
 
 fn check_sequence_rewrite (source target:expr)

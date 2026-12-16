@@ -12,7 +12,7 @@ let leaf : node = {
   domain2 = 0ul; domain2_kind = 3ul;
   arity = 0ul; parameters = 0ul; arg0 = 0ul; arg1 = 0ul; arg2 = 0ul; last = 0ul;
   number = I.zero; number_valid = false;
-  function_id = 0ul; function_arity = 0ul; function_domain = 0ul; function_range = 0ul;
+  function_id = 0ul; function_arity = 0ul; function_domain = 0ul; function_domain2 = 0ul; function_range = 0ul;
   function_op = 0ul;
 }
 let index_node = { leaf with id = 10ul; sort = 100ul; kind = 1ul; dims = 0ul }
@@ -340,3 +340,403 @@ let lemma_opaque_no_order () : Lemma True =
   assert_norm (classify opaque_no_order = 0ul)
 let lemma_opaque_no_sort () : Lemma True =
   assert_norm (classify opaque_no_sort = 0ul)
+
+let carrier_node (n:node) =
+  if n.kind = 2ul then { n with domain = 400ul; domain_kind = 3ul } else n
+let carrier_request (p:request) : request = {
+  p with source = carrier_node p.source; a = carrier_node p.a;
+    i = carrier_node p.i; v = carrier_node p.v;
+    base = carrier_node p.base; si = carrier_node p.si; sv = carrier_node p.sv;
+    other0 = carrier_node p.other0; other1 = carrier_node p.other1;
+    deep0 = carrier_node p.deep0; deep1 = carrier_node p.deep1; deep2 = carrier_node p.deep2;
+}
+let carrier_function = {
+  (carrier_request function_read) with i = opaque_index index_node;
+    a = { (carrier_node function_read.a) with function_domain = 400ul };
+}
+let carrier_double_not = carrier_request double_not
+let carrier_absorption = carrier_request absorption
+let carrier_absorption_right = {
+  carrier_absorption with i = { carrier_absorption.i with arg0 = 3ul; arg1 = 1ul };
+    other0 = carrier_node (bool_array 3ul); other1 = carrier_node (bool_array 1ul);
+}
+let carrier_contradiction = carrier_request contradiction
+let carrier_nested = carrier_request negated_nested
+let carrier_nested_right = {
+  carrier_nested with other0 = { carrier_nested.other0 with arg0 = 3ul; arg1 = 1ul };
+    deep0 = carrier_node (bool_array 3ul); deep1 = carrier_node (bool_array 1ul);
+}
+let carrier_union = carrier_request union
+let carrier_difference = carrier_request difference
+let carrier_subset = carrier_request subset
+let lemma_carrier_function () : Lemma True =
+  assert_norm (classify carrier_function = 14ul)
+let lemma_carrier_maps () : Lemma True =
+  assert_norm (classify carrier_double_not = 17ul);
+  assert_norm (classify carrier_absorption = 18ul);
+  assert_norm (classify carrier_absorption_right = 18ul);
+  assert_norm (classify carrier_contradiction = 19ul)
+let lemma_carrier_nested () : Lemma True =
+  assert_norm (classify carrier_nested = 20ul);
+  assert_norm (classify carrier_nested_right = 20ul)
+let lemma_carrier_sets () : Lemma True =
+  assert_norm (classify carrier_union = 21ul);
+  assert_norm (classify carrier_difference = 22ul);
+  assert_norm (classify carrier_subset = 23ul)
+let carrier_bad_domain = {
+  carrier_double_not with a = { carrier_double_not.a with domain = 999ul };
+}
+let carrier_bad_kind = {
+  carrier_double_not with a = { carrier_double_not.a with domain_kind = 2ul };
+}
+let carrier_bad_function = {
+  carrier_function with a = { carrier_function.a with function_domain = 999ul };
+}
+let carrier_two_indices = {
+  carrier_double_not with source = two carrier_double_not.source;
+    a = two carrier_double_not.a; base = two carrier_double_not.base;
+}
+let carrier_store_equality = {
+  (carrier_request eq) with si = opaque_index eq.si;
+}
+let lemma_carrier_bad_domain () : Lemma True =
+  assert_norm (classify carrier_bad_domain = 0ul)
+let lemma_carrier_bad_kind () : Lemma True =
+  assert_norm (classify carrier_bad_kind = 0ul)
+let lemma_carrier_bad_function () : Lemma True =
+  assert_norm (classify carrier_bad_function = 0ul)
+let lemma_carrier_two_indices () : Lemma True =
+  assert_norm (classify carrier_two_indices = 17ul)
+let lemma_carrier_store_equality () : Lemma True =
+  assert_norm (classify carrier_store_equality = 11ul)
+
+let paired_store_equality = { (lift eq) with a = read2.a }
+let lemma_paired_store_equality () : Lemma True =
+  assert_norm (classify paired_store_equality = 11ul);
+  assert_norm (classify (opaque_request paired_store_equality) = 11ul);
+  assert_norm (classify {
+    (carrier_request (opaque_request paired_store_equality)) with
+      si = opaque_index paired_store_equality.si;
+  } = 11ul)
+let lemma_store_equality_guards () : Lemma True =
+  assert_norm (classify { carrier_store_equality with
+    si = { carrier_store_equality.si with sort = 999ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    sj = { second with sort = 999ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    a = { paired_store_equality.a with arg2 = 99ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    a = { paired_store_equality.a with domain2 = 999ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    base = { paired_store_equality.base with id = 99ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    a = { paired_store_equality.a with parameters = 1ul } } = 0ul);
+  assert_norm (classify { paired_store_equality with
+    a = { paired_store_equality.a with dims = 3ul } } = 0ul)
+
+let paired_absorption = lift carrier_absorption
+let or_absorption = {
+  absorption with source = { absorption.source with function_op = 3ul; function_domain2 = 300ul };
+    i = { absorption.i with function_op = 3ul; function_domain2 = 300ul };
+}
+let or_absorption_right = {
+  or_absorption with i = { or_absorption.i with arg0 = 3ul; arg1 = 1ul };
+    other0 = bool_array 3ul; other1 = bool_array 1ul;
+}
+let or_complement = {
+  contradiction with source = { contradiction.source with function_op = 3ul; function_domain2 = 300ul };
+}
+let lemma_or_positive () : Lemma True =
+  assert_norm (classify or_absorption = 24ul);
+  assert_norm (classify or_absorption_right = 24ul);
+  assert_norm (classify or_complement = 25ul)
+let lemma_or_carrier () : Lemma True =
+  assert_norm (classify (carrier_request or_absorption) = 24ul);
+  assert_norm (classify (carrier_request or_complement) = 25ul);
+  assert_norm (classify (lift (carrier_request or_absorption_right)) = 24ul);
+  assert_norm (classify (opaque_request (lift or_complement)) = 25ul)
+let lemma_or_function_guards () : Lemma True =
+  assert_norm (classify { or_absorption with source = { or_absorption.source with function_op = 0ul } } = 0ul);
+  assert_norm (classify { or_absorption with i = { or_absorption.i with function_op = 2ul } } = 0ul);
+  assert_norm (classify { or_absorption with source = { or_absorption.source with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { or_absorption with i = { or_absorption.i with function_domain2 = 999ul } } = 0ul)
+let lemma_or_link_guards () : Lemma True =
+  assert_norm (classify { or_absorption with i = { or_absorption.i with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { or_complement with i = { or_complement.i with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { or_complement with i = { or_complement.i with function_op = 0ul } } = 0ul)
+let lemma_or_shape_guards () : Lemma True =
+  assert_norm (classify { or_absorption with source = { or_absorption.source with arity = 3ul } } = 0ul);
+  assert_norm (classify { or_absorption with i = { or_absorption.i with parameters = 0ul } } = 0ul);
+  assert_norm (classify { or_complement with source = { or_complement.source with dims = 3ul } } = 0ul);
+  assert_norm (classify { (lift or_complement) with
+    i = { (two or_complement.i) with domain2 = 999ul } } = 0ul)
+let paired_absorption_right = lift carrier_absorption_right
+let idempotent (op:U.t) = {
+  or_absorption with source = { or_absorption.source with function_op = op; arg1 = or_absorption.a.id };
+    i = or_absorption.a;
+}
+let lemma_idempotent_positive () : Lemma True =
+  assert_norm (classify (idempotent 2ul) = 26ul);
+  assert_norm (classify (idempotent 3ul) = 26ul)
+let lemma_idempotent_carriers () : Lemma True =
+  assert_norm (classify (carrier_request (idempotent 2ul)) = 26ul);
+  assert_norm (classify (lift (carrier_request (idempotent 3ul))) = 26ul);
+  assert_norm (classify (opaque_request (lift (idempotent 2ul))) = 26ul)
+let idempotent_and = idempotent 2ul
+let idempotent_or = idempotent 3ul
+let lemma_idempotent_function_guards () : Lemma True =
+  assert_norm (classify (idempotent 0ul) = 0ul);
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with function_range = 999ul } } = 0ul);
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with parameters = 0ul } } = 0ul)
+let lemma_idempotent_link_guards () : Lemma True =
+  assert_norm (classify { idempotent_or with source = { idempotent_or.source with arg0 = 999ul } } = 0ul);
+  assert_norm (classify { idempotent_or with source = { idempotent_or.source with arg1 = 999ul } } = 0ul);
+  assert_norm (classify { idempotent_or with i = { idempotent_or.i with id = 999ul } } = 0ul);
+  assert_norm (classify { idempotent_or with i = { idempotent_or.i with sort = 999ul } } = 0ul)
+let lemma_idempotent_arity_guards () : Lemma True =
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with arity = 3ul } } = 0ul);
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with function_arity = 3ul } } = 0ul);
+  assert_norm (classify { idempotent_and with source = { idempotent_and.source with dims = 3ul } } = 0ul)
+let paired_contradiction = lift carrier_contradiction
+let commuted_nested = {
+  negated_nested with source = { negated_nested.source with arg0 = 2ul; arg1 = 1ul;
+      function_domain2 = 300ul };
+    a = negated_nested.i; i = negated_nested.a;
+    base = { negated_nested.other0 with function_domain2 = 300ul };
+    si = negated_nested.deep0; sv = negated_nested.deep1;
+}
+let commuted_nested_right = {
+  commuted_nested with base = { commuted_nested.base with arg0 = 3ul; arg1 = 1ul };
+    si = bool_array 3ul; sv = bool_array 1ul;
+}
+let lemma_commuted_nested_positive () : Lemma True =
+  assert_norm (classify commuted_nested = 27ul);
+  assert_norm (classify commuted_nested_right = 27ul);
+  assert_norm (classify (carrier_request commuted_nested) = 27ul);
+  assert_norm (classify (opaque_request (lift commuted_nested_right)) = 27ul)
+let lemma_commuted_nested_function_guards () : Lemma True =
+  assert_norm (classify { commuted_nested with source = { commuted_nested.source with function_op = 0ul } } = 0ul);
+  assert_norm (classify { commuted_nested with a = { commuted_nested.a with function_op = 0ul } } = 0ul);
+  assert_norm (classify { commuted_nested with base = { commuted_nested.base with function_op = 3ul } } = 0ul);
+  assert_norm (classify { commuted_nested with base = { commuted_nested.base with function_domain2 = 999ul } } = 0ul)
+let lemma_commuted_nested_link_guards () : Lemma True =
+  assert_norm (classify { commuted_nested with source = { commuted_nested.source with arg0 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_nested with a = { commuted_nested.a with arg0 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_nested with base = { commuted_nested.base with arg1 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_nested with
+    source = { commuted_nested.source with arg1 = 999ul }; i = bool_array 999ul } = 0ul)
+let lemma_commuted_nested_shape_guards () : Lemma True =
+  assert_norm (classify { commuted_nested with source = { commuted_nested.source with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_nested with sv = { commuted_nested.sv with sort = 999ul } } = 0ul);
+  assert_norm (classify { commuted_nested with a = { commuted_nested.a with arity = 2ul } } = 0ul);
+  assert_norm (classify { commuted_nested with base = { commuted_nested.base with parameters = 0ul } } = 0ul)
+let commuted_duplicate (op:U.t) = {
+  or_absorption with
+    source = { or_absorption.source with function_op = op; arg0 = or_absorption.i.id; arg1 = or_absorption.a.id };
+    a = { or_absorption.i with function_op = op }; i = or_absorption.a;
+    base = or_absorption.other0; si = or_absorption.other1;
+}
+let commuted_duplicate_and = commuted_duplicate 2ul
+let commuted_duplicate_or = commuted_duplicate 3ul
+let commuted_duplicate_right = {
+  commuted_duplicate_and with a = { commuted_duplicate_and.a with arg0 = 3ul; arg1 = 1ul };
+    base = bool_array 3ul; si = bool_array 1ul;
+}
+let lemma_commuted_duplicate_positive () : Lemma True =
+  assert_norm (classify commuted_duplicate_and = 28ul);
+  assert_norm (classify commuted_duplicate_or = 28ul);
+  assert_norm (classify commuted_duplicate_right = 28ul);
+  assert_norm (classify (carrier_request commuted_duplicate_or) = 28ul);
+  assert_norm (classify (opaque_request (lift commuted_duplicate_right)) = 28ul)
+let lemma_commuted_duplicate_function_guards () : Lemma True =
+  assert_norm (classify { commuted_duplicate_and with source = { commuted_duplicate_and.source with function_op = 0ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_and with a = { commuted_duplicate_and.a with function_op = 3ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with a = { commuted_duplicate_or.a with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with source = { commuted_duplicate_or.source with function_domain2 = 999ul } } = 0ul)
+let lemma_commuted_duplicate_link_guards () : Lemma True =
+  assert_norm (classify { commuted_duplicate_and with source = { commuted_duplicate_and.source with arg0 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_and with a = { commuted_duplicate_and.a with arg1 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with base = { commuted_duplicate_or.base with id = 999ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with source = { commuted_duplicate_or.source with arg1 = 999ul };
+    i = bool_array 999ul } = 0ul)
+let lemma_commuted_duplicate_shape_guards () : Lemma True =
+  assert_norm (classify { commuted_duplicate_and with a = { commuted_duplicate_and.a with arity = 3ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with a = { commuted_duplicate_or.a with parameters = 0ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with si = { commuted_duplicate_or.si with sort = 999ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_and with source = { commuted_duplicate_and.source with dims = 3ul } } = 0ul)
+let paired_nested = lift carrier_nested
+let paired_nested_right = lift carrier_nested_right
+let paired_union = lift carrier_union
+let paired_difference = lift carrier_difference
+let paired_subset = lift carrier_subset
+let lemma_paired_maps () : Lemma True =
+  assert_norm (classify paired_absorption = 18ul);
+  assert_norm (classify paired_absorption_right = 18ul);
+  assert_norm (classify paired_contradiction = 19ul)
+let lemma_paired_nested () : Lemma True =
+  assert_norm (classify paired_nested = 20ul);
+  assert_norm (classify paired_nested_right = 20ul)
+let lemma_paired_sets () : Lemma True =
+  assert_norm (classify paired_union = 21ul);
+  assert_norm (classify paired_difference = 22ul);
+  assert_norm (classify paired_subset = 23ul)
+let paired_bad_domain = {
+  paired_absorption with other1 = { paired_absorption.other1 with domain2 = 999ul };
+}
+let paired_bad_kind = {
+  carrier_two_indices with source = { carrier_two_indices.source with domain2_kind = 2ul };
+    a = { carrier_two_indices.a with domain2_kind = 2ul };
+    base = { carrier_two_indices.base with domain2_kind = 2ul };
+}
+let paired_bad_operator = {
+  carrier_two_indices with a = { carrier_two_indices.a with function_op = 0ul };
+}
+let paired_three_indices = {
+  carrier_two_indices with source = { carrier_two_indices.source with dims = 3ul };
+    a = { carrier_two_indices.a with dims = 3ul };
+    base = { carrier_two_indices.base with dims = 3ul };
+}
+let lemma_paired_bad_domain () : Lemma True =
+  assert_norm (classify paired_bad_domain = 0ul)
+let lemma_paired_bad_kind () : Lemma True =
+  assert_norm (classify paired_bad_kind = 0ul)
+let lemma_paired_bad_operator () : Lemma True =
+  assert_norm (classify paired_bad_operator = 0ul)
+let lemma_paired_three_indices () : Lemma True =
+  assert_norm (classify paired_three_indices = 0ul)
+
+let index_sort (kind:U.t) =
+  if kind = 0ul then 100ul else if kind = 1ul then 101ul else 400ul
+let binary_function (first_kind second_kind result_kind:U.t) : request =
+  let first = index_sort first_kind in
+  let second = index_sort second_kind in
+  let result = if result_kind = 0ul then 500ul else 300ul in
+  { read2 with
+    source = { read2.source with sort = result; kind = result_kind };
+    a = { read2.a with op = 12ul; arity = 0ul; parameters = 1ul;
+      domain = first; domain_kind = first_kind;
+      domain2 = second; domain2_kind = second_kind;
+      range = result; range_kind = result_kind;
+      function_arity = 2ul; function_domain = first; function_domain2 = second;
+      function_range = result };
+    i = { read2.i with sort = first; kind = first_kind };
+    j = { read2.j with sort = second; kind = second_kind };
+  }
+let binary_signatures (first:U.t) =
+  [binary_function first 0ul 0ul; binary_function first 0ul 3ul;
+   binary_function first 1ul 0ul; binary_function first 1ul 3ul;
+   binary_function first 3ul 0ul; binary_function first 3ul 3ul]
+let lemma_binary_boolean_domain () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 14ul) (binary_signatures 0ul))
+let lemma_binary_integer_domain () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 14ul) (binary_signatures 1ul))
+let lemma_binary_opaque_domain () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 14ul) (binary_signatures 3ul))
+let binary_read = binary_function 1ul 3ul 3ul
+let lemma_binary_function_domains () : Lemma True =
+  assert_norm (classify { binary_read with a = { binary_read.a with function_domain = 999ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with function_range = 999ul } } = 0ul)
+let lemma_binary_function_shape () : Lemma True =
+  assert_norm (classify { binary_read with a = { binary_read.a with function_arity = 1ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with function_arity = 3ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with parameters = 0ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with arity = 1ul } } = 0ul)
+let lemma_binary_select_links () : Lemma True =
+  assert_norm (classify { binary_read with i = { binary_read.i with sort = 999ul } } = 0ul);
+  assert_norm (classify { binary_read with j = { binary_read.j with sort = 999ul } } = 0ul);
+  assert_norm (classify { binary_read with source = { binary_read.source with arg2 = 99ul } } = 0ul);
+  assert_norm (classify { binary_read with source = { binary_read.source with arity = 2ul } } = 0ul)
+let lemma_binary_dimension_guards () : Lemma True =
+  assert_norm (classify { binary_read with a = { binary_read.a with dims = 3ul; function_arity = 3ul } } = 0ul);
+  assert_norm (classify { binary_read with a = { binary_read.a with domain2_kind = 2ul } } = 0ul);
+  assert_norm (classify { function_read with a = { function_read.a with function_domain2 = 999ul } } = 14ul)
+
+let binary_map_read (first_kind second_kind result_kind:U.t) : request =
+  let p = binary_function first_kind second_kind result_kind in
+  { p with
+    a = { p.a with op = 4ul; arity = 2ul; arg0 = 30ul; arg1 = 31ul;
+      function_domain = 601ul; function_domain2 = 602ul };
+    base = { p.a with id = 30ul; op = 0ul; arity = 0ul; parameters = 0ul;
+      sort = 701ul; range = 601ul; range_kind = 3ul };
+    si = { p.a with id = 31ul; op = 0ul; arity = 0ul; parameters = 0ul;
+      sort = 702ul; range = 602ul; range_kind = 3ul };
+  }
+let binary_map_signatures (first:U.t) =
+  [binary_map_read first 0ul 0ul; binary_map_read first 0ul 3ul;
+   binary_map_read first 1ul 0ul; binary_map_read first 1ul 3ul;
+   binary_map_read first 3ul 0ul; binary_map_read first 3ul 3ul]
+let lemma_binary_map_boolean_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 13ul) (binary_map_signatures 0ul))
+let lemma_binary_map_integer_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 13ul) (binary_map_signatures 1ul))
+let lemma_binary_map_opaque_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 13ul) (binary_map_signatures 3ul))
+let mapped_read2 = binary_map_read 1ul 3ul 3ul
+let lemma_binary_map_function_links () : Lemma True =
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with function_domain = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with function_range = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with function_arity = 1ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with function_arity = 3ul } } = 0ul)
+let lemma_binary_map_operand_links () : Lemma True =
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with arg1 = 99ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with base = { mapped_read2.base with range = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with si = { mapped_read2.si with range = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with si = { mapped_read2.si with kind = 3ul } } = 0ul)
+let lemma_binary_map_index_links () : Lemma True =
+  assert_norm (classify { mapped_read2 with si = { mapped_read2.si with domain = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with si = { mapped_read2.si with domain2 = 999ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with si = { mapped_read2.si with dims = 1ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with source = { mapped_read2.source with arg2 = 99ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with j = { mapped_read2.j with sort = 999ul } } = 0ul)
+let lemma_binary_map_shape_guards () : Lemma True =
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with arity = 3ul; function_arity = 3ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with parameters = 0ul } } = 0ul);
+  assert_norm (classify { mapped_read2 with a = { mapped_read2.a with dims = 3ul } } = 0ul);
+  assert_norm (classify { map_read with a = { map_read.a with function_domain2 = 999ul } } = 13ul)
+
+let binary_constant_map (first_kind second_kind result_kind:U.t) : request =
+  let p = binary_map_read first_kind second_kind result_kind in
+  { p with
+    source = { p.a with id = 2ul };
+    a = { p.base with op = 3ul; arity = 1ul; parameters = 1ul; arg0 = 40ul };
+    i = { p.si with op = 3ul; arity = 1ul; parameters = 1ul; arg0 = 41ul };
+    base = { value_node with id = 40ul; sort = 601ul };
+    other0 = { value_node with id = 41ul; sort = 602ul };
+  }
+let binary_constant_map_signatures (first:U.t) =
+  [binary_constant_map first 0ul 0ul; binary_constant_map first 0ul 3ul;
+   binary_constant_map first 1ul 0ul; binary_constant_map first 1ul 3ul;
+   binary_constant_map first 3ul 0ul; binary_constant_map first 3ul 3ul]
+let lemma_binary_constant_map_boolean_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 9ul) (binary_constant_map_signatures 0ul))
+let lemma_binary_constant_map_integer_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 9ul) (binary_constant_map_signatures 1ul))
+let lemma_binary_constant_map_opaque_indices () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun p -> classify p = 9ul) (binary_constant_map_signatures 3ul))
+let constant_map2 = binary_constant_map 1ul 3ul 3ul
+let lemma_binary_constant_map_functions () : Lemma True =
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with function_domain = 999ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with function_range = 999ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with function_arity = 1ul } } = 0ul)
+let lemma_binary_constant_map_operands () : Lemma True =
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with arg1 = 99ul } } = 0ul);
+  assert_norm (classify { constant_map2 with a = { constant_map2.a with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with arg0 = 99ul } } = 0ul)
+let lemma_binary_constant_map_domains () : Lemma True =
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with domain = 999ul } } = 0ul);
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with domain2 = 999ul } } = 0ul);
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with dims = 1ul } } = 0ul);
+  assert_norm (classify { constant_map2 with other0 = { constant_map2.other0 with sort = 999ul } } = 0ul)
+let lemma_binary_constant_map_shapes () : Lemma True =
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with op = 0ul } } = 0ul);
+  assert_norm (classify { constant_map2 with i = { constant_map2.i with parameters = 0ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with parameters = 0ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with arity = 3ul; function_arity = 3ul } } = 0ul);
+  assert_norm (classify { constant_map2 with source = { constant_map2.source with dims = 3ul } } = 0ul);
+  assert_norm (classify { mapped with source = { mapped.source with function_domain2 = 999ul } } = 9ul)

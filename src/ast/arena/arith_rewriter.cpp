@@ -569,6 +569,40 @@ br_status arith_rewriter::comparison(decl_kind kind, node_id lhs, node_id rhs, n
                 for (auto& factor : term.factors) factor = b.mk_arith(OP_TO_INT, {factor});
         }
     }
+    if (kind == equality_kind && arena_params(*m_params).arith_eq_isolate() &&
+        !arith_rewriter_params(*m_params).arith_lhs() && !arith_rewriter_params(*m_params).eq2ineq() &&
+        nonconstant.size() > 1) {
+        unsigned pivot = nonconstant.size();
+        for (unsigned i = 0; i < nonconstant.size(); ++i) {
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            auto const& term = nonconstant[i];
+            if (term.factors.size() != 1 ||
+                (b.arith.is_int(s) && !abs(term.coefficient).is_one())) continue;
+            if (pivot == nonconstant.size() || b.compare(term.factors[0], nonconstant[pivot].factors[0]) < 0)
+                pivot = i;
+        }
+        if (pivot != nonconstant.size()) {
+            auto left = nonconstant[pivot].factors[0];
+            rational coefficient = nonconstant[pivot].coefficient;
+            vector<monomial> rest;
+            for (unsigned i = 0; i < nonconstant.size(); ++i) {
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (i == pivot) continue;
+                nonconstant[i].coefficient /= -coefficient;
+                rest.push_back(std::move(nonconstant[i]));
+            }
+            if (!bound.is_zero()) {
+                monomial constant;
+                constant.coefficient = bound / coefficient;
+                rest.push_back(std::move(constant));
+            }
+            auto right = render(rest, s);
+            if (m_params->get_bool("sort_eq", false) && b.compare(right, left) < 0)
+                std::swap(left, right);
+            result = b.mk_basic(OP_EQ, {left, right});
+            return BR_REWRITE_FULL;
+        }
+    }
     if (arith_rewriter_params(*m_params).arith_lhs() || (kind != equality_kind && arith_rewriter_params(*m_params).arith_ineq_lhs())) {
         monomial const* leading = &nonconstant[0];
         for (auto const& term : nonconstant)

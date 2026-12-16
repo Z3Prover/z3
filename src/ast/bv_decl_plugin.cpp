@@ -554,6 +554,18 @@ func_decl * bv_decl_plugin::mk_func_decl(decl_kind k, unsigned num_parameters, p
         m_manager->raise_exception("could not extract bit-vector size");
         return nullptr;
     }
+    if ((k == OP_BSUB || k == OP_BNAND || k == OP_BNOR) && arity != 2) {
+        sort* s = get_bv_sort(bv_size);
+        for (unsigned i = 0; i < arity; ++i) {
+            if (domain[i] != s) {
+                m_manager->raise_exception("declared sorts do not match supplied sorts");
+                return nullptr;
+            }
+        }
+        char const* name = k == OP_BSUB ? "bvsub" : k == OP_BNAND ? "bvnand" : "bvnor";
+        return m_manager->mk_func_decl(symbol(name), arity, domain, s,
+                                       func_decl_info(m_family_id, k));
+    }
     func_decl * r = mk_func_decl(k, bv_size);
     if (r != nullptr) {
         if (arity != r->get_arity()) {
@@ -652,7 +664,8 @@ func_decl * bv_decl_plugin::mk_func_decl(decl_kind k, unsigned num_parameters, p
     else if (k == OP_XOR3) {
         return m_xor3;
     }
-    else if (k == OP_MKBV) {
+    else if (k == OP_MKBV ||
+             ((k == OP_BSUB || k == OP_BNAND || k == OP_BNOR) && num_args != 2)) {
         return decl_plugin::mk_func_decl(k, num_parameters, parameters, num_args, args, range);
     }
     else if (num_args == 0 || !get_bv_size(args[0], bv_size)) {

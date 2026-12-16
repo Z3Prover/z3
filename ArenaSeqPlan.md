@@ -1234,6 +1234,57 @@ ownership, history and actual-asset audit passes.
 
 ## Remaining dependency-ordered backlog
 
+### Post-Seq-30 merged baseline and remaining 40 rows
+
+The required integration of arena `a095c06b0` into published Seq-30
+`55e02b3d8` has a complete compiled replay in
+`build/arena-seq30-post-push-certified4` at **09:03:32 UTC**:
+**1,057 ACCEPT / 87 PARTIAL /
+one unsupported**, **378/418 Strings**, and **3,234 global controls**.
+The ACCEPT set is exactly the two-parent union, with no pending-count
+regressions: **48 incoming-only Strings gains** are inherited, while owned
+r0784/r0790/r0791 survive beyond the incoming parent. This integration
+adds **zero new owned milestone gains**. Sequence/regex producers remain
+**118 schemas / 58 full / 34 partial** Strings rows; combined genuine
+producer generation covers **169 source hashes**.
+
+Final post-calibration source-matching full replay passes, as do the
+additional **410 incoming arithmetic scope-local controls**. The scoped
+preimage campaign exposed one valid overlap:
+NumericDispatch locally refuses a 33-zero decimal literal, while the
+integrated DecimalDispatch correctly proves its integer value is zero.
+The original local-refusal proof and AST remain; the integrated calibration
+now expects ACCEPT, and an additional wrong-result control must refuse.
+The repaired preimage scope passes **522 controls / ten selected ACCEPTs**;
+fresh loop replay passes **527 controls / ten selected ACCEPTs**.
+This is integration validation, not an additional accepted matrix row.
+The actual **264-frame GIF / SVG / HTML** preserve **263 frozen parent
+histories** and label the integration **0 new owned; 48 inherited Strings**.
+All **4,713 artifact/runtime** and **93 reporting/provenance tests** pass
+with one and four expected skips respectively. The final staged-source,
+producer/ABI, ownership, frozen-history and actual-asset audit passes.
+Its native-input comparison explicitly preserves incoming width-normalized
+r0278, legacy-div0 r0527 and newly representable BV r0288/r0296/r0340;
+all other native inputs/expectations remain unchanged.
+
+| Remaining matrix rows | Semantic work |
+|---|---|
+| r0605, r0655-r0656, r0687, r0763-r0768 | Shifted indexed maps, guarded mapped access, concat-edge folds, map/fold decomposition, indexed sums and idempotent updates. Candidate coherent ten-row round; rederive after the next required fetch and completed integration/cooldown. |
+| r0652, r0670, r0672-r0673, r0679-r0682, r0697-r0700, r0734 | Guarded suffix access, compact boundary pruning, public contains alternatives, self-replacement prefix/suffix identities and terminal replacement-window ITEs. |
+| r0782, r0799, r0819-r0820, r0824 | Symbolic signed BV conversion, singleton distinctness, length-forced empty pieces, nonoverlapping unit runs and multiset-split equality. |
+| r0857, r0892, r0915, r0934, r0942, r0949, r0966, r0975 | Sorted regex-set merging, nested union/star normalization, negative expression loops, derivative delegation, symbolic ranges, membership rejection, bounded `at` singletons and ground bisimulation. |
+| r0985, r0987-r0989 | Eligible ITE lifting, feasible character ranges, trivial character conditions and defining-equality substitution with checked context. |
+
+These are the **40 non-ACCEPT Strings rows** in the last complete merged
+replay, not forty promised independent producer schemas. Completed Seq-11
+through Seq-30 milestones are not restarted. Primitive semantics and Lean
+specifications, genuine producer work, independent ACCEPT evidence,
+refusal guards and explicit scope/budget checks remain prerequisites.
+Commit this integration locally only; the next push requires at least ten
+new owned Strings ACCEPTs beyond the then-current merged baseline.
+
+### Historical post-Seq-24 baseline and broader semantic obligations
+
 The required post-Seq-24 pull of arena `c2af5dc29` into `97f175c58`
 passes fresh complete replay at **2026-12-15 18:44:46 UTC**:
 **883 ACCEPT / 258 PARTIAL / four unsupported**, **259/418 Strings**.
