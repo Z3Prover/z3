@@ -45,6 +45,7 @@
 | SEV084 equality relation witness | 0 | 1 | 1 |
 | SYO259 joint constant predicates | 0 | 1 | 1 |
 | SYO263 pointwise lambda definition | 0 | 1 | 1 |
+| SYO227 predicate separation | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -679,3 +680,31 @@ that a recursive pointwise definition is not eliminated.
 **Full-corpus comparison.** The new 16-worker sweep solved **2,131** of 4,495 problems at 5 s, compared with **2,112** in the preceding published sweep under the same settings. Fast Vampire misses changed **399 -> 392**. The raw comparison had 21 gains and 2 losses. A six-worker paired recheck reproduced 3 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEV174^5.p`, `SYO263^5.p`, `SYO264^5.p`.
+
+### SYO227^5: eliminate finite predicate separation
+
+Vampire proved `Problems/SYO/SYO227^5.p` in **0.014 s** in an isolated
+proof run. The preceding Z3 returned `GaveUp` in **4.305 s**.
+
+**Informal proof.** Irreflexivity and the two edges `a < b` and `b < c`
+give `a != b` and `b != c`. The singleton predicate `P(x) = (x = b)`
+is therefore true at `b` and false at both `a` and `c`.
+
+**What Vampire did.** Leibniz equality elimination (`f16`, `f35`)
+replaced the negated separation goal with `a = b or b = c`.
+Equality resolution derived irreflexivity (`f15`); superposition shows
+each equality would force `b < b` (`f55`, `f58`). The propositional
+refutation (`f61`) then closes the proof.
+
+**Change.** Z3 generalizes its two-literal Leibniz rewrite to bounded
+conjunctions on one existential unary predicate and the dual universal
+disjunctions. Separation is possible exactly when every positive point
+differs from every negative point: the characteristic predicate of the
+positive points witnesses the reverse implication. The rewrite rejects
+arguments that depend on the eliminated predicate and preserves other
+binders. Tests cover both polarities, a mixed binder, and a dependent
+argument that must not be rewritten.
+
+**Focused comparison.** On the same runner, Z3 went from `GaveUp`
+in **4.319 s** to `Theorem` in **0.023 s**. Disabling
+`tptp.lambda_witnesses` restored `GaveUp` in **4.280 s**.

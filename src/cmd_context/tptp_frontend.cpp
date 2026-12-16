@@ -3147,6 +3147,47 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return is_var(p) ? to_app(e)->get_arg(1) : nullptr;
     }
 
+    bool eliminate_predicate_separation(quantifier* q, app* body, expr_ref& result) {
+        constexpr unsigned max_literals = 8;
+        if (body->get_num_args() > max_literals)
+            return false;
+        expr* predicate = nullptr;
+        ptr_vector<expr> positive, negative;
+        expr_free_vars vars;
+        for (expr* literal : *body) {
+            expr* atom = literal;
+            bool negated = m.is_not(literal, atom);
+            expr* head;
+            expr* arg = predicate_arg(atom, head);
+            if (!arg || (predicate && head != predicate) ||
+                to_var(head)->get_idx() >= q->get_num_decls())
+                return false;
+            predicate = head;
+            (negated ? negative : positive).push_back(arg);
+            vars.accumulate(arg);
+        }
+        if (positive.empty() || negative.empty() || vars.contains(to_var(predicate)->get_idx()))
+            return false;
+
+        // The characteristic predicate of the positive points separates them
+        // from the negative points exactly when no pair coincides.
+        bool universal = is_forall(q);
+        expr_ref_vector pairs(m);
+        for (expr* x : positive)
+            for (expr* y : negative) {
+                expr_ref eq(m.mk_eq(x, y), m);
+                pairs.push_back(universal ? eq.get() : m.mk_not(eq));
+            }
+        expr_ref replacement(universal ? m.mk_or(pairs.size(), pairs.data()) : m.mk_and(pairs), m);
+        if (q->get_num_decls() == 1) {
+            inv_var_shifter shift(m);
+            shift(replacement, 1, result);
+        }
+        else
+            result = m.update_quantifier(q, 0, nullptr, 0, nullptr, replacement);
+        return true;
+    }
+
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*,
                            expr_ref& result, proof_ref&) {
         if (is_lambda(q))
@@ -3159,9 +3200,13 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         }
         bool universal = is_forall(q);
         expr *refl, *x, *y;
-        if (!(universal ? m.is_or(body) : m.is_and(body)) || to_app(body)->get_num_args() != 2)
+        if (!(universal ? m.is_or(body) : m.is_and(body)))
             return false;
         app* disj = to_app(body);
+        if (disj->get_num_args() > 2)
+            return eliminate_predicate_separation(q, disj, result);
+        if (disj->get_num_args() != 2)
+            return false;
         for (unsigned i = 0; i < 2; ++i) {
             if (!m.is_not(disj->get_arg(i), refl))
                 continue;

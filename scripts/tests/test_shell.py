@@ -326,9 +326,16 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
              "![X:$i,Y:$i]: (X = Y))", "Theorem", False),
             ("(?[P:$i>$o,X:$i,Y:$i]: ((P @ X) & ~(P @ Y))) <=> "
              "?[X:$i,Y:$i]: (X != Y)", "Theorem", False),
+            ("![X:$i,Y:$i,Z:$i]: ((X != Y & X != Z) <=> "
+             "?[P:$i>$o]: ((P @ X) & ~(P @ Y) & ~(P @ Z)))", "Theorem", False),
+            ("![X:$i,Z:$i,W:$i]: ((![Y:$i,P:$i>$o]: "
+             "(~(P @ X) | ~(P @ Y) | (P @ Z) | (P @ W))) <=> "
+             "![Y:$i]: (X = Z | X = W | Y = Z | Y = W))", "Theorem", False),
             ("~(![P:$o>$o,X:$o,Q:$o>$o]: ((P @ X) => (Q @ X)))",
              "Theorem", True),
             ("~(![P:$o>$o]: ((P @ (P @ $true)) => (P @ $true)))",
+             "Theorem", True),
+            ("~(![P:$o>$o]: (~(P @ (P @ $true)) | (P @ $false) | ~(P @ $true)))",
              "Theorem", True),
         ]
         for formula, status, retains_predicate in cases:
