@@ -779,6 +779,13 @@ shared-ITE privacy guard. The native fixture constructs the actual Rule sort;
 replay exports its opaque `BaseSort` identity, not rule-language semantics.
 Do not infer rule meanings, cardinality or disequality from that transport.
 
+For native `DL_RELATION_SORT`, authenticate the Datalog family and sort kind
+in both equality admission and shared-ITE privacy. Construct real relation
+sorts with sort-valued column parameters; the fixture uses two Bool columns.
+Keep zero-, one- and two-column privacy/refusal coverage. Export only opaque
+`BaseSort` identity, not relation-algebra semantics or cardinality assumptions.
+Do not edit the widely included Datalog header just to add a convenience test.
+
 Scalar ITE certificates use `--basic-only`: prove equality of selected leaf IDs,
 then apply the interpretation for an arbitrary scalar carrier. Do not introduce
 scalar equality computation or constrain opaque leaves to integer meanings.

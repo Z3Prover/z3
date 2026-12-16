@@ -363,7 +363,8 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                     (!b.arith.is_int(sort) && !b.m.is_uninterp(sort) &&
                      !arrays.is_array(sort) && !datatypes.is_datatype(sort) &&
                      !sets.is_finite_set(sort) && !floats.is_float(sort) && !floats.is_rm(sort) &&
-                     !fields.is_ff(sort) && !domains.is_finite_sort(sort) && !domains.is_rule_sort(sort)) ||
+                     !fields.is_ff(sort) && !domains.is_finite_sort(sort) && !domains.is_rule_sort(sort) &&
+                     !is_sort_of(sort, domains.get_family_id(), datalog::DL_RELATION_SORT)) ||
                     sort != b.a.get_sort(y)) {
                     valid = false; return 0;
                 }
@@ -523,7 +524,8 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                         if ((b.m.is_uninterp(sort) || arrays.is_array(sort) ||
                              datatypes.is_datatype(sort) || sets.is_finite_set(sort) ||
                              floats.is_float(sort) || floats.is_rm(sort) || fields.is_ff(sort) ||
-                             domains.is_finite_sort(sort) || domains.is_rule_sort(sort)) &&
+                             domains.is_finite_sort(sort) || domains.is_rule_sort(sort) ||
+                             is_sort_of(sort, domains.get_family_id(), datalog::DL_RELATION_SORT)) &&
                             !b.can_flatten(id)) {
                             valid = false; return;
                         }

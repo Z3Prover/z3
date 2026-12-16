@@ -1,3 +1,64 @@
+Separate330-frame visual render:64.681s.
+
+## Eleven native relation-sort equality signatures: 2026-12-16
+
+Eleven exact certified gains across ten Basic rows,95 retained signatures,
+570 byte-identical retained artifacts and two affected native suites pass.
+Witness-only binary `78e3221b782761446b33eb23c1d404f349e7d93b211fead4f6def894c675019f` becomes
+`4f2b9c14dee453d1da23bc8cece9ce826849777cecf17542bb154d64fd20ff00`. Zero new checker gains.
+
+| Phase | Wall seconds |
+|---|---:|
+| baseline-build | 36.916 |
+| current-build | 23.740 |
+| native-tests | 18.982 |
+| cache | 4.601 |
+| extract | 0.399 |
+| pulse | 103.756 |
+| baseline | 0.478 |
+| current | 0.517 |
+| baseline-controls | 1.298 |
+| current-controls | 0.920 |
+
+```text
+Command walls, not an elapsed timeline; one # is about5 seconds
+baseline-build            ####### 36.916s
+current-build             ##### 23.740s
+native-tests              #### 18.982s
+cache                     # 4.601s
+extract                   # 0.399s
+pulse                     ##################### 103.756s
+baseline                  # 0.478s
+current                   # 0.517s
+baseline-controls         # 1.298s
+current-controls          # 0.920s
+```
+
+The36.916s witness-only baseline includes
+Git-version CMake reconfiguration and fixture recompilation. The final
+23.740s incremental build has four actions:
+producer, two affected tests and relink. Keep the Datalog header byte/mtime
+stable; direct family/kind predicates need no convenience-header edit and
+avoid the prior771-action invalidation. Four build workers and two native-test
+workers stay below the aggregate ceiling eight. Native suites:
+18.982s.
+
+Fresh typed-value wrapper:103.756s, including warm
+preparation, five fixture roots, Cherry extraction, GCC15 -O0 and runtime.
+The unchanged522-source stamp is reused legitimately; its retained
+56.255s verification duration is historical,
+not new proof work or an extra phase to add. Final522-source/mirror/checked/tool
+and171-producer authentication:4.601s.
+All18 FD native artifacts remain exact.
+
+The fixture-header change requires fresh compiled replay provenance, not a
+relabelled old receipt. No model/interface/codegen change requires new proof
+verification. Native tests include zero/one/two relation columns and preserve
+all privacy/refusal guards without interpreting relation algebra or cardinality.
+No unchanged Python harness suite, unrelated solver/binding smoke test, full
+matrix or publisher check. No failed build/proof retry or limit increase.
+End-to-end task wall was not separately instrumented.
+
 Separate329-frame visual render:64.294s.
 
 ## Ten exact-one zero-FMA native DAG conversions: 2026-12-16

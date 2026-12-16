@@ -1,3 +1,48 @@
+## Current arena1 handoff: eleven native relation-sort equality signatures
+
+Eleven authentic DL_RELATION_SORT signatures change from unchanged-producer
+certified decline to exact PASS across ten Basic report rows. Native fixtures
+use two Bool columns; tests additionally cover zero and one column. Reuse the
+bounded Boolean-cube proof and opaque symmetric equality atoms, not relation
+algebra, cardinality or disequality from AST IDs. Match family/kind admission
+in shared-ITE privacy; preserve every existing refusal and rollback guard.
+
+Two affected native suites,95 retained signatures and570 exact retained
+artifacts pass. Fresh five-fixture typed-value replay preserves three FD
+ACCEPT0 DAGs,82 controls and18 artifacts. All522 proof/mirror/checked identities
+and171 generated producer identities authenticate unchanged. Evidence:
+build/arena-producer-relation-basic. No checker gain or producer matrix tick.
+
+Preserve1145 cases,36 scopes and329 exact frames; append producer frame330.
+Totals remain1129 ACCEPT/16 PARTIAL/zero unsupported. Publish only origin/arena1,
+immediately dispatch Bench without checking publication, then actually pull
+--no-commit --no-ff origin arena before flipping to at least ten real native-DAG
+PARTIAL-to-ACCEPT0 conversions. Keep the two-minute idle schedule active.
+
+## Published exact-one zero-FMA milestone: 2026-12-16
+
+Committed and pushed0fd2b011a to origin/arena1. Immediately dispatched Bench
+run49892063360 with arena_ref=arena1 and refresh_nfv=false; no publisher,
+CoZ3 or Pages verification was performed. The required actual pull
+--no-commit --no-ff origin arena returned Already up to date.
+
+Ten actual native DAGs change from compiled PARTIAL1 to ACCEPT0 across
+row1024 plus nine sign/mode variants. Totals:1129 ACCEPT/16 PARTIAL/zero
+unsupported;329 frames,36 scopes and1145 case dictionaries. The final
+732-attested/742-staged audit preserves328 exact frames,35 prior scopes,
+1144 nonselected dictionaries,60 selected artifacts and171 producer identities.
+Thirty prior DAGs and180 native artifacts are preserved. The original
+free-rounding implementation remains byte-identical apart from its import.
+
+All522 production sources, five fixture roots,329 controls and51 distinct
+harness checks pass after one corrected fixture rerun. Largest new lemma147ms,
+final bridge96ms, successful wrapper166.370s, separate render64.294s.
+No native rebuild, unrelated tests, proof-limit increase or publication check.
+
+Next track is at least ten genuine report-linked native rewrite improvements
+outside arithmetic/BV/sequence-regex. Keep the two-minute idle schedule active.
+This publication handoff stays local until a genuine next milestone.
+
 ## Current arena1 handoff: ten exact-one zero-FMA native-DAG accepts
 
 Ten actual compiled PARTIAL1 DAGs become ACCEPT0 across both signs and five
