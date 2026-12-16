@@ -321,6 +321,53 @@ void tst_arena_certified_expansion() {
             basic.updt_params(params);
             check(basic, m.mk_eq(one_two, int_one), p);
         }
+        {
+            sort_ref scalar(m.mk_uninterpreted_sort(symbol("choice_scalar")), m);
+            expr_ref x(m.mk_const(symbol("choice_scalar_x"), scalar), m);
+            expr_ref y(m.mk_const(symbol("choice_scalar_y"), scalar), m);
+            expr_ref z(m.mk_const(symbol("choice_scalar_z"), scalar), m);
+            boolean_check(m.mk_ite(t, x, y), x);
+            boolean_check(m.mk_ite(p, x, x), x);
+            expr_ref reversed(m.mk_ite(p, y, x), m);
+            boolean_check(m.mk_ite(not_p, x, y), reversed);
+            expr_ref same(m.mk_ite(p, x, y), m), repeated(m.mk_ite(p, x, z), m);
+            boolean_check(m.mk_ite(p, same, z), repeated);
+            expr_ref else_choice(m.mk_ite(p, y, z), m);
+            boolean_check(m.mk_ite(p, x, else_choice), repeated);
+            expr_ref selected(m.mk_ite(q, x, y), m);
+            expr_ref merged_then(m.mk_ite(p_or_q, x, y), m);
+            boolean_check(m.mk_ite(p, x, selected), merged_then);
+            expr_ref merged_else(m.mk_ite(pq, x, y), m);
+            boolean_check(m.mk_ite(p, selected, y), merged_else);
+            expr_ref opposite_condition(m.mk_and(p, not_q), m);
+            expr_ref opposite(m.mk_ite(opposite_condition, y, x), m);
+            boolean_check(m.mk_ite(p, selected, x), opposite);
+            expr_ref other(m.mk_ite(r, x, y), m);
+            expr_ref left(m.mk_and(p, q), m), right(m.mk_and(not_p, r), m);
+            expr_ref condition(m.mk_or(left, right), m);
+            expr_ref merged(m.mk_ite(condition, x, y), m);
+            boolean_check(m.mk_ite(p, selected, other), merged);
+            expr_ref exchanged(m.mk_ite(r, y, x), m), not_r(m.mk_not(r), m);
+            expr_ref negative_right(m.mk_and(not_p, not_r), m);
+            expr_ref exchanged_condition(m.mk_or(left, negative_right), m);
+            expr_ref exchanged_target(m.mk_ite(exchanged_condition, x, y), m);
+            check(basic, m.mk_ite(p, selected, exchanged), exchanged_target);
+
+            expr* four_conditions[] = {p, q, r, fourth};
+            expr_ref conjunction(m.mk_and(four_conditions), m);
+            expr_ref negative_condition(m.mk_not(conjunction), m);
+            check(basic, m.mk_ite(negative_condition, x, y), nullptr);
+            expr_ref w(m.mk_const(symbol("choice_scalar_w"), scalar), m);
+            expr_ref v(m.mk_const(symbol("choice_scalar_v"), scalar), m);
+            expr_ref tail(m.mk_ite(p, w, v), m), branch(m.mk_ite(r, z, tail), m);
+            expr_ref tree(m.mk_ite(q, y, branch), m);
+            check(basic, m.mk_ite(not_p, x, tree), nullptr);
+            params_ref disabled;
+            disabled.set_bool("ite_extra_rules", false);
+            basic.updt_params(disabled);
+            check(basic, m.mk_ite(p, selected, x), nullptr);
+            basic.updt_params(params);
+        }
         expr_ref real_atom(m.mk_const(symbol("choice_real_refusal"), arith.mk_real()), m);
         check(basic, m.mk_eq(real_atom, real_atom), nullptr);
         check(basic, m.mk_eq(integer_atom, integer_y), nullptr);

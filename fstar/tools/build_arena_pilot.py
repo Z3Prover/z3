@@ -261,7 +261,9 @@ def build(args):
     else:
         DESTINATION.mkdir(parents=True, exist_ok=True)
         for name in names:
-            shutil.copyfile(generated / name, DESTINATION / name)
+            target = DESTINATION / name
+            if not target.is_file() or target.read_bytes() != (generated / name).read_bytes():
+                shutil.copyfile(generated / name, target)
         (DESTINATION / "Z3_Arena_Protocol.json").write_text(
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8", newline="\n")
     print("Verified certified reducers, extracted C, and provenance agree.", flush=True)

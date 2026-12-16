@@ -52,6 +52,18 @@ let lemma_associative_imaginary (a b c d e f:real)
   lemma_product_associative b c e;
   lemma_product_sum a (c *. f) (d *. e);
   lemma_product_difference b (c *. e) (d *. f)
+
+let lemma_distributive_real (a b c d e f:real)
+  : Lemma (a *. (c +. e) -. b *. (d +. f) ==
+           (a *. c -. b *. d) +. (a *. e -. b *. f)) =
+  lemma_product_sum a c e;
+  lemma_product_sum b d f
+
+let lemma_distributive_imaginary (a b c d e f:real)
+  : Lemma (a *. (d +. f) +. b *. (c +. e) ==
+           (a *. d +. b *. c) +. (a *. f +. b *. e)) =
+  lemma_product_sum a d f;
+  lemma_product_sum b c e
 #pop-options
 
 let lemma_multiply_associative (z w u:number) =
@@ -67,11 +79,21 @@ let lemma_multiply_associative (z w u:number) =
            z.im *. (w.re *. u.re -. w.im *. u.im) });
   lemma_associative_real z.re z.im w.re w.im u.re u.im;
   lemma_associative_imaginary z.re z.im w.re w.im u.re u.im
+
+#push-options "--using_facts_from 'Prims FStar.Real'"
 let lemma_distributive (z w u:number) =
-  lemma_product_sum z.re w.re u.re;
-  lemma_product_sum z.im w.im u.im;
-  lemma_product_sum z.re w.im u.im;
-  lemma_product_sum z.im w.re u.re
+  assert_norm (multiply z (add w u) ==
+    { re = z.re *. (w.re +. u.re) -. z.im *. (w.im +. u.im);
+      im = z.re *. (w.im +. u.im) +. z.im *. (w.re +. u.re) });
+  assert_norm (add (multiply z w) (multiply z u) ==
+    { re = (z.re *. w.re -. z.im *. w.im) +.
+           (z.re *. u.re -. z.im *. u.im);
+      im = (z.re *. w.im +. z.im *. w.re) +.
+           (z.re *. u.im +. z.im *. u.re) });
+  lemma_distributive_real z.re z.im w.re w.im u.re u.im;
+  lemma_distributive_imaginary z.re z.im w.re w.im u.re u.im
+#pop-options
+
 let lemma_conjugate (z w:number) = ()
 
 let lemma_norm (z:number) =
@@ -92,14 +114,53 @@ let lemma_quotient_value (q:quotient) (x d:real)
   : Lemma (requires ~(d == 0.0R)) (ensures q.apply x d *. d == x) =
   lemma_cancel_fraction x d
 
+#push-options "--using_facts_from 'Prims FStar.Real'"
+let lemma_scale_difference (u v c d n:real)
+  : Lemma ((u *. c -. v *. d) *. n ==
+           (u *. n) *. c -. (v *. n) *. d) = ()
+
+let lemma_scale_sum (u v c d n:real)
+  : Lemma ((u *. d +. v *. c) *. n ==
+           (u *. n) *. d +. (v *. n) *. c) = ()
+
+let lemma_recompose_real_terms (a b c d:real)
+  : Lemma ((a *. c +. b *. d) *. c -. (b *. c -. a *. d) *. d ==
+           a *. (c *. c +. d *. d)) =
+  lemma_sum_product (a *. c) (b *. d) c;
+  lemma_difference_product (b *. c) (a *. d) d;
+  lemma_product_associative a c c;
+  lemma_product_associative b d c;
+  lemma_product_associative b c d;
+  lemma_product_associative a d d;
+  lemma_product_sum a (c *. c) (d *. d)
+
+let lemma_recompose_imaginary_terms (a b c d:real)
+  : Lemma ((a *. c +. b *. d) *. d +. (b *. c -. a *. d) *. c ==
+           b *. (c *. c +. d *. d)) =
+  lemma_sum_product (a *. c) (b *. d) d;
+  lemma_difference_product (b *. c) (a *. d) c;
+  lemma_product_associative a c d;
+  lemma_product_associative b d d;
+  lemma_product_associative b c c;
+  lemma_product_associative a d c;
+  lemma_product_sum b (c *. c) (d *. d)
+
+let lemma_cancel_product (x y n:real)
+  : Lemma (requires ~(n == 0.0R) /\ x *. n == y *. n) (ensures x == y) = ()
+
 let lemma_recompose (a b c d u v n:real)
   : Lemma (requires ~(n == 0.0R) /\ n == c *. c +. d *. d /\
                     u *. n == a *. c +. b *. d /\ v *. n == b *. c -. a *. d)
           (ensures u *. c -. v *. d == a /\ u *. d +. v *. c == b) =
-  assert ((u *. c -. v *. d) *. n == (u *. n) *. c -. (v *. n) *. d);
-  assert ((u *. d +. v *. c) *. n == (u *. n) *. d +. (v *. n) *. c);
+  lemma_scale_difference u v c d n;
+  lemma_scale_sum u v c d n;
+  lemma_recompose_real_terms a b c d;
+  lemma_recompose_imaginary_terms a b c d;
   assert ((u *. c -. v *. d) *. n == a *. n);
-  assert ((u *. d +. v *. c) *. n == b *. n)
+  assert ((u *. d +. v *. c) *. n == b *. n);
+  lemma_cancel_product (u *. c -. v *. d) a n;
+  lemma_cancel_product (u *. d +. v *. c) b n
+#pop-options
 let lemma_quotient (q:quotient) (z w:number) =
   lemma_norm w;
   let n = norm_squared w in

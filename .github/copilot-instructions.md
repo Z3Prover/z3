@@ -624,6 +624,27 @@ C++ changes need their native cone and real certified fixtures, not regeneration
 when all attested kernel/provenance bytes are unchanged. Restricted Boolean
 signatures earn partial producer marks, never new replay ACCEPTs.
 
+Scalar ITE certificates use `--basic-only`: prove equality of selected leaf IDs,
+then apply the interpretation for an arbitrary scalar carrier. Do not introduce
+scalar equality computation or constrain opaque leaves to integer meanings.
+Keep three Boolean atoms, four leaves,32 nodes/program,64 collected value nodes,
+depth12, matching native sorts, effective options and refusal rollback.
+Ten signatures across rows34-40 are not ten full-schema ticks or new ACCEPTs.
+
+Complex distributivity and quotient recomposition should compose small
+real/imaginary polynomial, scaling and cancellation lemmas. Restrict pure
+arithmetic helper/composition facts with `using_facts_from 'Prims FStar.Real'`;
+explicitly apply product-distribution/association facts instead of submitting
+a cubic identity in a large quantified context. Preserve the public interface
+and limits. Regenerate its complete `--complex-only` implementation/test closure
+when the attested mathematical body changes, even if extracted C is identical.
+
+Do not overwrite byte-identical generated C/H files: preserve their timestamps
+to avoid needless compilation/relinking. If a relink does occur, compare binary
+hashes; unchanged source bytes do not imply an identical Windows executable.
+Retain old receipts and refresh native extraction/tests against the final binary,
+rather than changing the binary identity recorded in old measurements.
+
 Start with up to four F* workers, bounded by available cores and memory; increase
 only after observing per-worker memory and useful independent ready modules.
 Use `--jobs 1` for startup-saving interface-safe batches on constrained hosts.

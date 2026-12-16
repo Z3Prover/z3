@@ -12742,3 +12742,121 @@ F*/Z3/GCC15 toolchain; no proof limits or provenance checks are weakened.
 Required CLI/SMT/Python/help smokes pass. The incoming full campaign is retained,
 not repeated or claimed as a fresh merged full-matrix replay. No unmeasured
 solver or orchestration speedup is claimed.
+
+## Arena1 scalar choices, Complex proof splits and round29: 2026-12-16
+
+Active source is the local merge of `d37e98ede` and `ae357ba44`, plus the
+ten-signature scalar ITE batch. Evidence: `build/arena-producer-scalar-choice`,
+`build/arena-complex-proof-split` and `build/arena-integrate-ae357ba44`.
+The incoming R29 measurements retained below are historical, not checks rerun
+by this milestone. Current measured native replay is **1053 ACCEPT /
+91 PARTIAL /1 unsupported**, with all3,165
+global controls. Preserve every1,053 incoming accepted row,260 exact parent
+frames and23 historical scoped receipts; append measured frame261.
+Independent preimage/complex/transcendental libraries execute521/37/63 controls.
+The transcendental scope preserves ten ACCEPTs and21 PARTIALs, not31 conversions.
+The old520-control preimage receipt remains immutable.
+
+All ten frozen opaque-scalar certified declines become actual native PASS.
+These are ten signatures across seven partial producer rows34-40, not new
+full-schema producer ticks or native-DAG ACCEPT conversions. Native tests cover
+both proof modes, real native proof checking, no materialization/import/export,
+sort/atom/leaf/depth/node/option refusals and rollback. Only the six affected
+native suites,33 generator tests,27 publication tests, existing five fixture
+registration tests and18 renderer tests/one skip are in cone. No `/a`,
+bindings, shell/help/model smokes or unrelated proof campaigns run.
+
+Scheduled invocation **2026-12-16T06:15:41.530000+00:00**; profiling checkpoint
+**2026-12-16T06:55:36.115090+00:00**, **2394.585s elapsed before publication**.
+Eight aggregate workers maximum, normally4 proof/build and2 native tests.
+Initial producer4 overlaps production4; full4 and independent scoped4 use
+separate writable caches. Family-local libraries run sequentially in the scoped
+cache. All following walls can overlap; **do not sum them as elapsed time**.
+Warm cache reuse, source staging and diagnostic/recovery costs are retained.
+
+| Actual phase | Wall seconds |
+|---|---:|
+| Frozen ten certified declines | 0.507 |
+| Basic: complete4-source proof and genuine C generation | 30.088 |
+| Initial production preparation, interrupted/NOT PASS | 1077.196 |
+| Complex: complete5-source proof and genuine generation | 21.254 |
+| Complex final generation with timestamp preservation | 16.446 |
+| Current494-source production gate, warm prior work | 82.464 |
+| Affected native build,141 Ninja edges | 183.209 |
+| Avoidable byte-identical recopy/relink, old generator | 19.237 |
+| Final CMake provenance gate, no compilation/relink | 9.492 |
+| Final six native suites, two workers | 20.328 |
+| Final ten certified signatures | 0.243 |
+| Initial generator regression: fixture setup error, NOT PASS | 2.060 |
+| Final33 generator regressions | 2.429 |
+| 27 scoped-publication regressions | 9.635 |
+| Renderer18 pass/one skip | 1.169 |
+| Compiled native-DAG replay: full-2 | 624.026 |
+| Compiled native-DAG replay: preimage-1 | 167.121 |
+| Compiled native-DAG replay: complex-1 | 115.870 |
+| Compiled native-DAG replay: transcendental-1 | 111.188 |
+| Single final261-frame render | 50.689 |
+
+```mermaid
+xychart-beta
+    title "Arena1 phase walls: overlapping, not additive"
+    x-axis ["Interrupted old proof", "Current494", "Native build", "Full replay", "Preimage replay"]
+    y-axis "Seconds" 0 --> 1100
+    bar [1077.196, 82.464, 183.209, 624.026, 167.121]
+```
+
+### Proof/build improvements and honest recovery
+
+Basic verifies its complete four-source closure in4.29s. Prove equality of the
+selected leaf IDs and apply an arbitrary scalar interpretation, rather than
+encoding scalar leaves as integers. Packet ABI, sort links and all refusal
+bounds remain unchanged.
+
+The original production command spends1,077.196s before interruption while
+blocked in `Z3.Complex.lemma_distributive`; it is **not a completed baseline or
+passed gate**. Preserve its failed/interrupted logs. Separate per-query probes
+identify distributivity, then recomposition; superseded diagnostic invocations
+also remain archived rather than presented as completed comparisons.
+The isolated whole implementation verifies in2.005s, including its helpers:
+distributivity components/composition total68ms and recomposition's scaling,
+polynomial, cancellation and composition work total419ms. Do not compare just
+the final wrapper or invent a completed old duration.
+
+Explicitly apply small distribution/association lemmas, normalize record shapes,
+and limit pure arithmetic proof facts to `Prims FStar.Real`. No interface,
+semantic assumption, fuel, SMT limit or solver-resource factor is raised.
+The actual canonical-LF complete five-source Complex closure then passes in2.93s
+(1.57s in the final warm generation), and the complete current494-source
+production gate succeeds. Its retained stamp duration in subsequent replays
+is historical proof time, not an additional replay preparation wall.
+
+Old unconditional generated-file copies trigger a19.237s compile/relink despite
+identical C/H bytes and change the PE binary hash. The generator now retains
+timestamps for identical outputs; its focused regression covers both no-change
+and changed-byte publication. Final CMake reports `ninja: no work to do`,
+preserving all28 generated outputs and the final executable hash. Preserve old
+native receipts and rerun the six native suites, ten signatures and native
+extraction against that final binary instead of relabeling old evidence.
+
+Six of163 producer identities change: three Basic proof files, generated Basic C,
+the Complex proof body and generator. All157 other identities remain exact,
+including the Basic packet header and Complex generated C/H.
+Final native SHA256:
+`3dc5d4a66fa487ab481f60a6c6f6f96c16bcc8ea52f963b4c1c7721072ce722c`.
+Final genuine producer metadata SHA256:
+`0c942d974738efb1e05555aea84d973ad2cc510d88ca44ef95d5408a4c25022e`.
+
+### Disjoint components nested inside each replay command
+
+| Replay | Fixture discovery/verification | Cherry | GCC | Other command work |
+|---|---:|---:|---:|---:|
+| full-2 | 398.863 | 29.758 | 130.547 | 64.859 |
+| preimage-1 | 54.263 | 13.194 | 49.746 | 49.919 |
+| complex-1 | 15.133 | 11.854 | 43.054 | 45.828 |
+| transcendental-1 | 15.792 | 11.984 | 44.952 | 38.460 |
+
+These are wall partitions of the corresponding command, not sums of concurrent
+module times. `Other` includes native extraction, cache authentication, source
+hashing, runtime controls and orchestration. The independent cache's initial
+authenticated copy is separate from individual scoped commands. Only dispatch
+the Bench publisher after the arena1 push; no CoZ3/Pages verification is a gate.
