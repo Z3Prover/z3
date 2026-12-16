@@ -40,6 +40,13 @@ Its original dated proof remains historical evidence. The current subtraction
 milestone extends that foundation with unary identity and genuine native
 arity support rather than recounting its original semantic badge as a gain.
 
+The next `arena3` update merges `f6a17ee84` (BV equality normalization and
+disjoint-field packing) without changing retained matrix/history evidence.
+Validate the merged native/proof/renderer cone, then close row 527 using the
+already-approved guarded zero-dividend rewrite. Keep independent SMOD0/UREM0
+functions, prove actual guarded DAGs and refusal controls, and publish that
+single coherent acceptance gain. Row 340 remains an explicit arity boundary.
+
 ## Retained source-stream plan
 
 Baseline: `fc383e092` on `arena`. Follow `.github/copilot-instructions.md`.

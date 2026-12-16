@@ -1093,6 +1093,99 @@ static void bv_smod_zero_dividend() {
     }
 }
 
+static void prioritized_bv_gaps() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        for (unsigned w : {2u, 3u, 4u}) {
+            expr_ref x(m.mk_const(symbol("priority_x"), bv.mk_sort(w)), m);
+            expr_ref y(m.mk_const(symbol("priority_y"), bv.mk_sort(w)), m);
+            ptr_vector<expr> finite;
+            finite.push_back(x); finite.push_back(y);
+            expr_ref zero(bv.mk_numeral(rational(0), w), m), one(bv.mk_numeral(rational(1), w), m);
+            expr_ref two(bv.mk_numeral(rational(2), w), m), three(bv.mk_numeral(rational(3), w), m);
+            expr_ref left(bv.mk_bv_add(x, y), m), right(bv.mk_bv_add(y, three), m);
+            expr_ref expected(m.mk_eq(x, three), m);
+            check(m, m.mk_eq(left, right), expected, params_ref(), &finite);
+            left = bv.mk_bv_add(x, three);
+            right = bv.mk_bv_add(y, one);
+            expr_ref shifted(bv.mk_bv_add(y, bv.mk_numeral(rational(-2), w)), m);
+            expected = m.mk_eq(x, shifted);
+            check(m, m.mk_eq(left, right), expected, params_ref(), &finite);
+            expr_ref even(bv.mk_bv_mul(two, x), m), sum(bv.mk_bv_add(even, y), m);
+            expected = m.mk_eq(even, zero);
+            check(m, m.mk_eq(sum, y), expected, params_ref(), &finite);
+            check(m, expected, expected, params_ref(), &finite);
+            expr_ref product(bv.mk_bv_mul(x, y), m);
+            left = bv.mk_bv_add(product, x);
+            right = bv.mk_bv_add(product, y);
+            expected = m.mk_eq(x, y);
+            check(m, m.mk_eq(left, right), expected, params_ref(), &finite);
+            left = bv.mk_bv_add(x, y);
+            right = bv.mk_bv_add(left, one);
+            check(m, m.mk_eq(left, right), m.mk_false(), params_ref(), &finite);
+
+            expr_ref_vector placed(m);
+            for (unsigned i = 0; i < 4; ++i) {
+                expr_ref_vector pieces(m);
+                for (unsigned j = 0; j < 4; ++j)
+                    pieces.push_back(j == i ? (i % 2 ? y : x).get() : zero.get());
+                placed.push_back(bv.mk_concat(pieces.size(), pieces.data()));
+            }
+            expr* fields[] = {x, y, x, y};
+            expr_ref packed(bv.mk_concat(4, fields), m);
+            for (auto op : {OP_BOR, OP_BXOR}) {
+                expr_ref source(m.mk_app(bv.get_family_id(), op, placed.size(), placed.data()), m);
+                check(m, source, packed, params_ref(), &finite);
+                params_ref non_ac;
+                non_ac.set_bool("bv_sort_ac", false);
+                check(m, source, packed, non_ac, &finite);
+            }
+            expr_ref high_x(bv.mk_concat(x, zero), m), high_y(bv.mk_concat(y, zero), m);
+            expr_ref overlap(bv.mk_bv_or(high_x, high_y), m), after(m);
+            arena_rewriter rw(m);
+            rw(overlap, after);
+            ENSURE(is_app(after) && to_app(after)->get_decl_kind() == OP_BOR);
+            check(m, overlap, nullptr, params_ref(), &finite);
+            expr_ref signed_x(bv.mk_sign_extend(w, x), m);
+            check(m, bv.mk_bv_or(signed_x, high_y), nullptr, params_ref(), &finite);
+        }
+        expr_ref x(m.mk_const("priority_mask_x", bv.mk_sort(8)), m);
+        expr_ref y(m.mk_const("priority_mask_y", bv.mk_sort(8)), m);
+        expr_ref high(bv.mk_bv_and(x, bv.mk_numeral(rational(240), 8)), m);
+        expr_ref low(bv.mk_bv_and(y, bv.mk_numeral(rational(15), 8)), m);
+        expr_ref masked(bv.mk_bv_or(high, low), m), after(m);
+        arena_rewriter rw(m);
+        rw(masked, after);
+        ENSURE(bv.is_concat(after));
+        check(m, masked);
+
+        unsigned wide = 65536;
+        expr_ref a(m.mk_const("priority_wide_a", bv.mk_sort(wide)), m);
+        expr_ref c(m.mk_const("priority_wide_c", bv.mk_sort(wide)), m);
+        expr_ref zero(bv.mk_numeral(rational(0), wide), m);
+        high = bv.mk_concat(a, zero);
+        low = bv.mk_concat(zero, c);
+        expr_ref source(bv.mk_bv_or(high, low), m), expected(bv.mk_concat(a, c), m);
+        rewrite_arena memory(m);
+        rewrite_arena_bridge bridge(memory);
+        arena::rewrite_builder builder(memory);
+        arena::bv_rewriter plugin(builder);
+        auto input = bridge.import_expr(source), want = bridge.import_expr(expected);
+        auto mark = memory.mark();
+        auto nodes = memory.num_nodes();
+        arena::node_id result;
+        {
+            scoped_rlimit limit(m.limit(), 1000);
+            ENSURE(plugin.reduce(input, result) != BR_FAILED && builder.equal(result, want));
+        }
+        ENSURE(memory.num_nodes() - nodes < 16 && memory.check_invariant());
+        memory.rollback(mark);
+        ENSURE(memory.num_nodes() == nodes && memory.check_invariant());
+    }
+}
+
 static void bv_constants() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -4384,14 +4477,15 @@ static void arena_linear_forms() {
         state.add(dependent_expr(m, equality, m.proofs_enabled() ? m.mk_asserted(equality) : nullptr, nullptr));
         solve_eqs_arena_simplifier simplify(m, params, state, true);
         simplify.reduce();
-        ENSURE(state[0].fml() == equality && state[1].fml() == equality);
+        expr_ref simplified_equality(m.mk_eq(x, z), m);
+        ENSURE(state[0].fml() == equality && state[1].fml() == simplified_equality);
         statistics stats;
         simplify.collect_statistics(stats);
-        bool rejected = false;
+        unsigned rejected = 0;
         for (unsigned i = 0; i < stats.size(); ++i)
             if (std::string(stats.get_key(i)) == "arena-pipeline.linear-rejected")
-                rejected = stats.get_uint_value(i) == 1;
-        ENSURE(rejected);
+                rejected = stats.get_uint_value(i);
+        ENSURE(rejected == 0);
 
         symbol bound_name("linear-bound");
         expr_ref variable(m.mk_var(0, sort), m), body(m.mk_eq(variable, variable), m);
@@ -4402,7 +4496,7 @@ static void arena_linear_forms() {
         unsupported.add(dependent_expr(m, equality, m.proofs_enabled() ? m.mk_asserted(equality) : nullptr, nullptr));
         solve_eqs_arena_simplifier skip(m, params, unsupported, true);
         skip.reduce();
-        ENSURE(unsupported[0].fml() == quantified && unsupported[1].fml() == equality);
+        ENSURE(unsupported[0].fml() == quantified && unsupported[1].fml() == simplified_equality);
         stats.reset();
         skip.collect_statistics(stats);
         bool skipped = false;
@@ -5368,6 +5462,7 @@ static void factor_backend_rules() {
 void tst_arena_rewriter() {
     bv_nary_subtraction();
     bv_smod_zero_dividend();
+    prioritized_bv_gaps();
     structured_arena_parameters();
     structured_arena_drop_definitions();
     factor_backend_rules();

@@ -1,0 +1,20 @@
+simplify
+(goals
+(goal
+  (= d #x78)
+  (= f #x34)
+  (= (bvor (concat a #x00) (concat b #x00)) #x1200)
+  (= c #x56)
+  (= b #x34)
+  (= a #x12)
+  (= e #x12)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (concat (concat (concat a b) c) d) #x12345678)
+  (= (concat e f) #x1234)
+  (= (bvor (concat a #x00) (concat b #x00)) #x1200)
+  :precision precise :depth 1)
+)
