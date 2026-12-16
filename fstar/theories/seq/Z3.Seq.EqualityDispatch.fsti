@@ -61,6 +61,7 @@ type condition =
   | ElementEqual : expr -> expr -> condition
   | WordEqual : list piece -> list piece -> condition
   | Prefix : list piece -> list piece -> condition
+  | Member : expr -> list piece -> condition
   | Both : condition -> condition -> condition
   | Opaque : expr -> condition
 let both (x y:condition) =
@@ -101,6 +102,23 @@ let rec contains (fuel:nat) (xs ys:list expr) : Tot (option bool) =
     (match xs with [] -> Some false | _::rest -> contains (fuel-1) rest ys)
   | _ -> None
 
+let rec prune (xs:list piece) (needle:expr) : Tot (list piece) =
+  match xs with
+  | [] -> []
+  | Element x::rest ->
+    if different x needle then prune rest needle else Element x::prune rest needle
+  | Atom x::rest -> Atom x::prune rest needle
+let member (xs:list piece) (needle:expr) =
+  let rest = prune xs needle in
+  if rest = [] then Truth false else Member needle rest
+let contains_condition (xs ys:list piece) (e:expr) =
+  match ys with
+  | [] -> Truth true
+  | Element needle::rest ->
+    let out = member xs needle in
+    if rest = [] || out = Truth false then out else Opaque e
+  | _ -> Opaque e
+
 let element_equality (e:expr) : option (expr & expr) =
   match e with
   | App _ [x;y] ->
@@ -117,7 +135,7 @@ let rec normalize (fuel:nat) (e:expr) : Tot condition (decreases %[fuel; 0]) =
     (match G.evaluate 16 x, G.evaluate 16 y with
      | Some xs,Some ys ->
        (match contains 512 xs ys with Some b -> Truth b | _ -> Opaque e)
-     | _ -> Opaque e)
+     | _ -> contains_condition (pieces 32 x) (pieces 32 y) e)
   | _ ->
     (match element_equality e with
      | Some (x,y) -> element_equal x y
@@ -137,6 +155,7 @@ let rec same (x y:condition) : Tot bool (decreases x) =
   | ElementEqual a b,ElementEqual c d -> (a=c && b=d) || (a=d && b=c)
   | WordEqual a b,WordEqual c d -> (a=c && b=d) || (a=d && b=c)
   | Prefix a b,Prefix c d -> a=c && b=d
+  | Member a b,Member c d -> a=c && b=d
   | Both a b,Both c d -> same a c && same b d
   | Opaque a,Opaque b -> a=b
   | _ -> false
@@ -159,6 +178,7 @@ let rec meaning (#a:eqtype) (sequence:expr -> GTot (Q.seq a)) (element:expr -> G
   | ElementEqual x y -> element x = element y
   | WordEqual xs ys -> word sequence element xs = word sequence element ys
   | Prefix xs ys -> Q.semantic_prefix (word sequence element xs) (word sequence element ys)
+  | Member x xs -> Q.semantic_contains (word sequence element xs) [element x]
   | Both x y -> meaning sequence element boolean x && meaning sequence element boolean y
   | Opaque e -> boolean e
 let model (#a:eqtype) (sequence:expr -> GTot (Q.seq a)) (element:expr -> GTot a)

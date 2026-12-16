@@ -573,7 +573,7 @@ class RegexLoopAlgebraScopedAcceptance(ScopedAcceptance):
 
 class SequenceEqualityScopedAcceptance(ScopedAcceptance):
     family = "sequence-equality"
-    row_numbers = {670, 688, 690, 692, *range(810, 816), 821, 822, 823}
+    row_numbers = {670, 672, 673, 688, 690, 692, *range(810, 816), 821, 822, 823}
 
 class SequenceReplacementScopedAcceptance(ScopedAcceptance):
     family = "sequence-replacement"
