@@ -23,6 +23,7 @@
 | Mixed-binder Leibniz equality | 2114 | 2390 | 408 | 4495 |
 | Iteration witnesses | 2119 | 2390 | 405 | 4495 |
 | Equality relation witnesses | 2127 | 2390 | 396 | 4495 |
+| Joint constant predicate witnesses | 2112 | 2390 | 399 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -639,3 +640,7 @@ also proved `SEV088^5.p`, but `SYO340^5.p` changed from
 Joint search now skips quantified bodies that refer to enclosing
 binders, avoiding speculative normalization in that case. The corrected
 binary found the countermodel in **0.029 s** and retained both new proofs.
+
+**Full-corpus comparison.** The corrected 16-worker sweep solved **2,112** of 4,495 problems at 5 s, compared with **2,127** in the preceding published sweep under the same settings. Fast Vampire misses changed **396 -> 399**. The raw comparison had 3 gains and 18 losses. A six-worker paired recheck reproduced 2 gains and no losses. There were no contradictory verdicts or new `BUG` results, and `SYO340^5.p` remained `CounterSatisfiable`. Vampire measurements were reused.
+
+Reproduced gains: `SEV088^5.p`, `SYO259^5.p`.
