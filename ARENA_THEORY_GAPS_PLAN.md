@@ -1,3 +1,52 @@
+## Current arena1 handoff: ten arbitrary-index array native-DAG accepts
+
+Ten actual compiled PARTIAL5 DAGs become ACCEPT0: row580 plus nine literal/UF
+value-position variants, one matrix-row gain. Totals1130 ACCEPT/15 PARTIAL/
+zero unsupported. Preserve330 exact frames,36 scopes and1144 nonselected
+dictionaries; append frame331/scope37.
+
+A separate primitive profile retains arbitrary inhabited index carriers,
+including singleton domains. Discharge all five actual native leaves,
+including scoped reads, Lambda contraction and extensional forall equality.
+No accepted equation is a model premise and no >=2-domain assumption is made.
+Keep the singleton-store theorem and conjunction-shortcut refusal.
+
+Complete524-source production gate, four fixture roots,107 controls,50 harness
+tests and ten previous array ACCEPT0 DAGs pass. All50 selected and54 previous
+native artifacts,522 old proof identities,171 producers and native binary
+remain unchanged. Largest proof400ms; final bridge266ms; unchanged limits.
+Evidence:build/arena-accept-array-constant. No native build, producer tick,
+full matrix, unrelated tests or Pages verification.
+
+Publish only origin/arena1, immediately dispatch Bench without checking
+publication, then actually pull --no-commit --no-ff origin arena before
+switching to ten native rewrite gains outside arithmetic/BV/sequence-regex.
+Keep the two-minute idle schedule and aggregate ceiling eight active.
+
+## Published native relation-sort milestone: 2026-12-16
+
+Committed and pushedc2bd34ed8 to origin/arena1. Immediately dispatched Bench
+run49894816075 with arena_ref=arena1 and refresh_nfv=false; no publisher,
+CoZ3 or Pages verification was performed. The required actual pull
+--no-commit --no-ff origin arena returned Already up to date.
+
+Eleven genuine same-route certified declines become exact PASS across ten
+Basic rows over authentic DL_RELATION_SORT values. Two affected native suites,
+95 retained signatures and570 exact retained artifacts pass. Fresh five-fixture
+typed-value replay preserves three FD ACCEPT0 DAGs,82 controls and18 artifacts.
+All522 proof/mirror/checked identities and171 producer identities authenticate.
+The736-attested/745-staged audit preserves1145 case dictionaries,36 scopes and
+329 exact frames; append producer-only frame330. Totals remain1129 ACCEPT/
+16 PARTIAL/zero unsupported; no checker gain or producer matrix tick.
+
+Witness-only build36.916s, final four-action build23.740s, native suites18.982s,
+fresh replay103.756s, separate visual render64.681s. No Datalog header edit,
+new production proof verification, limit increase or unrelated tests.
+
+Next track is at least ten actual valid native-DAG PARTIAL-to-ACCEPT0
+conversions. Keep the two-minute idle schedule active. This publication
+handoff stays local until a genuine next milestone; no handoff-only push.
+
 ## Current arena1 handoff: eleven native relation-sort equality signatures
 
 Eleven authentic DL_RELATION_SORT signatures change from unchanged-producer

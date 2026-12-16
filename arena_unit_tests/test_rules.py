@@ -686,6 +686,23 @@ class FloatingIntegerScopedAcceptance(ScopedAcceptance):
         with self.assertRaisesRegex(ValueError, "Changed proof artifact"):
             self.update()
 
+class ArrayCarrierScopedAcceptance(FloatingIntegerScopedAcceptance):
+    family = "array-function"
+    row_numbers = {580}
+    variant_factory = staticmethod(run.array_constant_variants)
+
+    def test_native_value_and_transport_recipe_is_authenticated(self):
+        for field, value in (("value_position", 2), ("engine", "arena"),
+                             ("options", ""), ("prelude", ""), ("source", "true"),
+                             ("expected", "true"), ("exact", False)):
+            with self.subTest(field=field):
+                original = self.data["native_variants"][0][field]
+                self.data["native_variants"][0][field] = value
+                with self.assertRaisesRegex(ValueError, "distinct native mode variants"):
+                    self.update()
+                self.data["native_variants"][0][field] = original
+
+
 class FloatingZeroFmaScopedAcceptance(FloatingIntegerScopedAcceptance):
     family = "algebraic-fp-primitives"
     row_numbers = {1025}

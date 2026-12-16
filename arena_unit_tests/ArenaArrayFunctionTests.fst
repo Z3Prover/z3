@@ -5,6 +5,7 @@ open Pulse.Lib.Pervasives
 open Z3.Ast.Syntax
 open Z3.Proof.Semantics
 module F = Z3.Array.FunctionDispatch
+module Carrier = Z3.Array.CarrierDispatch
 module P = Z3.Array.PrimitiveDispatch
 module N = Z3.Arith.Linear.Syntax
 module C = Z3.Proof.Clause
@@ -96,12 +97,110 @@ let rec doubling (n:nat) : Tot expr (decreases n) =
   if n = 0 then numeral 1
   else P.select (lambda (plus variable variable)) (doubling (n - 1))
 
+let u = BaseSort "carrier.U"
+let ua = Carrier.array_sort u
+let ui = atom "carrier.index" u
+let uj = atom "carrier.other" u
+let uv = Var 0 u
+let uconst (e:expr) = operation "const" 32 [] ua [e]
+let ustore (a k v:expr) = operation "store" 4 [] ua [a; k; v]
+let uselect (a k:expr) = operation "select" 3 [] N.int_s [a; k]
+let ulambda (e:expr) = Quantifier Lambda_k [u] ua e
+let uforall (e:expr) = Quantifier Forall_k [u] bool_sort e
+let ux = uconst x
+let uz = uconst z
+let us = ustore ux ui y
+let ub = choose (eq uv ui) y x
+let usource = eq us uz
+let utarget = uforall (eq ub z)
+let uread = uselect ux uv
+let uf = App {decl_name="carrier.function"; domain=[N.int_s]; range=N.int_s;
+              interp=None; int_params=[]} [x]
+let carrier_cases : list (expr & expr) = [
+  (usource, utarget);
+  (ulambda x, ux);
+  (us, ulambda ub);
+  (eq uz (ulambda ub), utarget);
+  (usource, eq (ulambda (uselect uz uv))
+              (ulambda (choose (eq uv ui) y (uselect ux uv))));
+  (uselect ux ui, x);
+  (uselect us uj, choose (eq uj ui) y x);
+  (uselect (uconst uf) ui, uf);
+  (uselect (uconst (call 11 [x])) ui, call 11 [x])
+]
+let carrier_negatives : list (expr & expr) = [
+  (usource, uforall (eq ub y));
+  (usource, uforall (eq (choose (eq uv ui) x y) z));
+  (usource, uforall (eq (choose (eq uv uj) y x) z));
+  (usource, Quantifier Exists_k [u] bool_sort (eq ub z));
+  (usource, Quantifier Forall_k [N.int_s] bool_sort (eq ub z));
+  (ulambda x, uconst y);
+  (Quantifier Lambda_k [N.int_s] ua x, ux);
+  (ulambda (uselect ux (Var 1 u)), ux);
+  (uselect (change ux "forged" (Some 32) []) ui, x);
+  (uselect (change ux "const" None []) ui, x);
+  (uselect (change ux "const" (Some 32) [0]) ui, x);
+  (change (uselect ux ui) "forged" (Some 3) [], x);
+  (change (uselect ux ui) "select" None [], x);
+  (change (uselect ux ui) "select" (Some 3) [0], x);
+  (uselect (change us "forged" (Some 4) []) uj, choose (eq uj ui) y x);
+  (uselect (change us "store" None []) uj, choose (eq uj ui) y x);
+  (uselect (change us "store" (Some 4) [0]) uj, choose (eq uj ui) y x);
+  (us, ulambda (change ub "forged" (Some 19) []));
+  (us, ulambda (change ub "if" None []));
+  (usource, uforall (change (eq ub z) "forged" (Some 7) []));
+  (usource, operation "and" 13 [] bool_sort [eq x z; eq y z]);
+  (ulambda x, Quantifier Lambda_k [BaseSort "carrier.V"] ua x);
+  (uselect (uconst (operation "Int" 22 [1; 2] N.int_s [])) ui, numeral 1);
+  (us, ulambda (choose (eq uv ui) y uf))
+]
+let rec carrier_deep (n:nat) : Tot expr (decreases n) =
+  if n = 0 then x else uselect (uconst (carrier_deep (n - 1))) ui
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index = 18200) {
+  if (I.v index >= 50500 && I.v index < 50518) {
+    let offset = I.v index - 50500;
+    match L.nth carrier_cases (offset / 2) {
+      Some pair -> {
+        let s, t = pair;
+        if (offset % 2 = 0) { ArenaReplay.check (Rewrite s t) s t }
+        else { ArenaReplay.check (Rewrite t s) t s }
+      }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index >= 50520 && I.v index < 50544) {
+    match L.nth carrier_negatives (I.v index - 50520) {
+      Some pair -> { let s, t = pair; ArenaReplay.check (Rewrite s t) s t }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index = 50550) {
+    ArenaReplay.check (Rewrite usource utarget) usource (uforall (eq ub y))
+  } else if (I.v index = 50551) {
+    ArenaReplay.check (Trans (Rewrite usource utarget) (Refl (eq x y))) usource (eq x y)
+  } else if (I.v index = 50552) {
+    let bad = Rewrite usource (uforall (eq ub y));
+    ArenaReplay.check (Trans bad (Sym bad)) usource usource
+  } else if (I.v index = 50553) {
+    ArenaReplay.check (QuantIntro Lambda_k [u] (Rewrite uread x)) (ulambda uread) (ulambda x)
+  } else if (I.v index = 50554 || I.v index = 50555 || I.v index = 50556) {
+    let accepted =
+      if I.v index = 50554 then Carrier.check uread x
+      else if I.v index = 50555 then Carrier.check_in [N.int_s] uread x
+      else Carrier.check (carrier_deep 90) x;
+    if (accepted) { 0ul } else { 1ul }
+  } else if (I.v index >= 50560 && I.v index < 50564) {
+    let f = call 11 [x];
+    let bad =
+      if I.v index = 50560 then change f "forged" (Some 708) [11]
+      else if I.v index = 50561 then change f "int.function" (Some 708) []
+      else if I.v index = 50562 then change f "int.function" (Some 708) [-1]
+      else change f "int.function" (Some 709) [11];
+    if (Carrier.check (uselect (uconst bad) ui) bad) { 0ul } else { 1ul }
+  } else if (I.v index = 18200) {
     ArenaReplay.check (Rewrite read_map read_call) read_map y
   } else if (I.v index = 18201) {
     ArenaReplay.check (Trans (Rewrite read_map read_call) (Refl y)) read_map y

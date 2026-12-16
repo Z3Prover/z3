@@ -27,6 +27,7 @@ module Datatypes = Z3.Datatype.RewriteDispatch
 module PrimitiveArrays = Z3.Array.PrimitiveDispatch
 module BooleanArrays = Z3.Array.BooleanDispatch
 module FunctionArrays = Z3.Array.FunctionDispatch
+module CarrierArrays = Z3.Array.CarrierDispatch
 module Binders = Z3.Quantifier.RewriteDispatch
 module NativeBinders = Z3.Quantifier.NativeRewriteDispatch
 module Basic = Z3.Proof.BasicRewrite
@@ -138,6 +139,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||
+     CarrierArrays.check_in scope a b ||
      BoundedPB.check a b || PseudoBoolean.check a b || FloatingPoint.check a b ||
      FloatingPointArithmetic.check a b || FloatingPointConversion.check a b ||
      FloatingPointPrimitive.check a b || FloatingPointPrimitive.exact_check a b ||

@@ -1,3 +1,77 @@
+Separate331-frame visual render:68.145s.
+
+## Ten arbitrary-index array DAG conversions: 2026-12-16
+
+**Ten DAG gains, one matrix row580, nine literal/UF value-position variants.**
+Frozen compiled PARTIAL5 baseline and immediate623-source archive:
+175.917s.
+Initial524-source production gate command:
+60.696s in the
+155.569s wrapper, followed
+by a fixture type error (`BaseSort` needs a string). Correct only that fixture.
+The next112.404s wrapper
+caught an under-sized budget control: depth70 is only212 AST nodes including
+the other root, below256. Increase the test to depth90/272 nodes, not the limit.
+The next112.062s diagnostic
+accepts seven DAGs; three UF cases expose the native `int.function` encoding.
+Compose the existing integer-function interpreter for these closed values,
+authenticate its descriptor and retain arbitrary function interpretations.
+Fresh524-source production/replay wrapper before catalog isolation:
+176.480s, including
+57.303s production verification. All ten DAGs and107 controls pass.
+Its preservation run also passes in
+100.054s.
+Then keep the53 new controls scoped-only, preserving the old default global
+catalog and avoiding unrelated global fixture expansion. Refresh provenance:
+final successful replay with authenticated production reuse:106.469s.
+Different gate/cache work: do not infer a speedup or add nested proof walls.
+
+| Successful pipeline partition | Wall seconds |
+|---|---:|
+| Four-fixture phase; four-worker ceiling | 20.946 |
+| Cherry extraction | 14.575 |
+| GCC15 -O0 compilation | 17.689 |
+| Preparation/authentication/runtime residual | 53.259 |
+
+```text
+One # is approximately5 seconds; non-overlapping pipeline phase walls
+Four-fixture phase; four-worker ceiling      #### 20.946s
+Cherry extraction                            ### 14.575s
+GCC15 -O0 compilation                        #### 17.689s
+Preparation/authentication/runtime residual  ########### 53.259s
+```
+
+Final64-source focused check:17.859s including
+5.984s staging. Index lookup43ms, index42ms,
+normalization400ms, predicate225ms, final bridge266ms,
+scoped wrapper20ms and singleton-store theorem63ms. Limits remain
+rlimit10/factor16. Separate binding/environment facts, primitive reads,
+normal-form soundness and quantified composition; never unfold the whole
+model in a single bridge. The arbitrary carrier is not encoded by integers,
+and no second distinct index is assumed.
+
+Retain failed diagnostics: first universe-polymorphism inference, then
+missing subterm refinements on a new exported getter. Both are wiring issues,
+not long semantic proofs; all original522 proof source identities persist.
+The first native variant extraction used the wrong arena route/normalized
+expected output and failed; retain it separately. The corrected legacy/exact
+route yields all ten compiled baselines before semantic edits. Exact623-source
+archival plus the single run.py parent patch retains baseline reproducibility.
+
+Fifty targeted Python checks pass in59.273s, overlapping a focused proof;
+rerun only the14 changed-array checks in15.341s after the final controls edit.
+Serial warm-cache preservation of ten prior array DAGs and107 controls:
+100.360s. All54 previous
+artifacts remain byte-identical. Final524-source/mirror/checked identities and
+171-producer authentication:6.694s.
+
+Production preparation, dependency discovery, fixtures and C generation are
+the orchestration cost; no final proof exceeds400ms. Keep the private native-Linux
+cache, complete implementation closure, four workers, aggregate ceiling eight,
+and validation-only GCC15 -O0. No native build or unrelated tests. Residual is
+not pure staging. Separate command/overlapping durations are not a measured
+end-to-end timeline.
+
 Separate330-frame visual render:64.681s.
 
 ## Eleven native relation-sort equality signatures: 2026-12-16

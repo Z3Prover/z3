@@ -188,6 +188,19 @@ the finite guard, reject symbolic/forged modes, and retain the original-profile
 refusal control. Rows1024/1025 each have nine mode/sign variants with disjoint
 replay indices; mixed scopes must authenticate each selected row's full recipe.
 
+Arbitrary-index constant/store equality uses the separate Array.CarrierDispatch
+profile and `array-function` replay family. Preserve arbitrary inhabited index
+types, including singleton domains: requiring both the old and stored values
+to equal a constant is unsound for singleton U. Check every native DAG leaf,
+including Lambda expansion/contraction, scoped constant reads and extensional
+forall equality. Split index lookup, primitive normalization and quantified
+composition; the final bridge checks in266ms at unchanged limits. Row580 has
+nine literal/UF value-position variants with distinct replay indices, not nine
+new matrix rows. Authenticate their legacy/exact route, complete recipe and
+four fixture roots. Compose the existing integer-function interpreter for
+closed native `int.function` values; authenticate IDs/descriptors, not names.
+`BaseSort` takes a string, not an integer identifier.
+
 Measure staging separately from proofs. A diagnostic body-only retry may reuse
 a previously discovered complete closure only when every non-target source and
 its native mirror still match that receipt byte-for-byte; refresh only selected

@@ -1084,6 +1084,19 @@ ARRAY_FUNCTION_CONTROLS = {
     18211: ("array_function_normal_output_over_budget", 1),
 }
 add_controls(ARRAY_FUNCTION_CONTROLS)
+ARRAY_FUNCTION_CONTROLS = {
+    **ARRAY_FUNCTION_CONTROLS,
+    **{50500 + i: (f"array_carrier_accept_{i}", 0) for i in range(18)},
+    **{50520 + i: (f"array_carrier_reject_{i}", 1) for i in range(24)},
+    50550: ("array_carrier_wrong_advertised_root", 4294967295),
+    50551: ("array_carrier_disconnected_transitivity", 4294967295),
+    50552: ("array_carrier_shared_pending_occurrences", 2),
+    50553: ("array_carrier_scoped_constant_read", 0),
+    50554: ("array_carrier_unbound_constant_read", 1),
+    50555: ("array_carrier_wrong_binder_scope", 1),
+    50556: ("array_carrier_expression_budget", 1),
+    **{50560 + i: (f"array_carrier_function_descriptor_refusal_{i}", 1) for i in range(4)},
+}
 BINDER_CONTROLS = {
     **BOUNDED_BINDER_CONTROLS,
     **{19000 + i: (f"binder_accept_{i}", 0) for i in range(32)},
@@ -1552,7 +1565,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                                               757, 760, 761, 762, 763, 764, 765, 767, 768, 966, 985,
                                               700, 766, 782, 799, 819, 820, 824, 942, 949, 987},
                    "regex-replace-preimage": {809, 953, 967, 968, 969, 970, 971, 972, 973, 974},
-                   "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
+                   "array-function": {555, 556, 563, 564, 565, 578, 579, 580, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
@@ -1771,6 +1784,23 @@ def fp_zero_fma_variants(cases, row=1025):
     return variants
 
 
+def array_constant_variants(cases):
+    variants = []
+    for position in range(3):
+        for value in ("0", "1", "(carrier_value x)"):
+            operands = ["x", "y", "z"]
+            operands[position] = value
+            x, y, z = operands
+            variants.append(dict(cases[580], id=f"r0580_value_{position}_{len(variants)}",
+                row=580, replay_index=50400 + len(variants), value_position=position, engine="legacy",
+                options=cases[580]["options"] + " fixture_exact:true",
+                prelude=cases[580]["prelude"] + " (declare-fun carrier_value (Int) Int)",
+                source=f"(= (store ((as const (Array U Int)) {x}) ui {y}) "
+                       f"((as const (Array U Int)) {z}))",
+                expected=f"(forall ((i U)) (! (= (ite (= i ui) {y} {x}) {z}) :skolemid generated))"))
+    return variants
+
+
 def extract(args):
     cases, unsupported = load_fixtures()
     rows = matrix_rows(REPORT.read_text(encoding="utf-8"))
@@ -1823,9 +1853,13 @@ def extract(args):
     elif getattr(args, "acceptance_family", None) == "algebraic-fp-primitives":
         variants = [variant for row in sorted({item["row"] for item in manifest} & {1024, 1025})
                     for variant in fp_zero_fma_variants(cases, row)]
+    elif getattr(args, "acceptance_family", None) == "array-function" and any(
+        item["row"] == 580 for item in manifest
+    ):
+        variants = array_constant_variants(cases)
     if variants:
         for item in variants:
-            item.update(engine="arena", proof_origin="rewriter proof")
+            item.update(engine=item.get("engine") or "arena", proof_origin="rewriter proof")
             fields = (item["id"], item["engine"], item["options"],
                       " ".join(item["prelude"].split()), item["source"], item["expected"])
             lines.append("\t".join(fields))
@@ -1974,6 +2008,7 @@ def prepare(args):
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/array/Z3.Array.BooleanDispatch.fst",
             "theories/array/Z3.Array.FunctionDispatch.fst",
+            "theories/array/Z3.Array.CarrierDispatch.fst",
             "semantics/Z3.Semantics.FiniteContextTests.fst",
             "glue/proof/Z3.Proof.DistinctRewriteTests.fst",
             "glue/proof/Z3.Proof.ValueIteTests.fst",
@@ -2130,8 +2165,10 @@ def pulse(args):
     family = getattr(args, "acceptance_family", None)
     scoped = family is not None
     replay_cases = [*data["cases"], *data.get("native_variants", [])]
-    if data.get("native_variants") and family not in {"floating-point-integer", "algebraic-fp-primitives"}:
-        raise ValueError("Native rounding variants require their explicit acceptance family")
+    if data.get("native_variants") and family not in {
+        "floating-point-integer", "algebraic-fp-primitives", "array-function"
+    }:
+        raise ValueError("Native variants require their explicit acceptance family")
     indices = [item.get("replay_index", item["row"]) for item in replay_cases]
     if len(set(indices)) != len(indices) or any(
         item["replay_index"] in CONTROLS for item in data.get("native_variants", [])
@@ -2524,11 +2561,15 @@ def update_scoped(args):
     expected = (fp_integer_variants(load_fixtures()[0]) if args.acceptance_family == "floating-point-integer"
                 else [variant for row in sorted(set(selected) & {1024, 1025})
                       for variant in fp_zero_fma_variants(load_fixtures()[0], row)]
-                if args.acceptance_family == "algebraic-fp-primitives" and {1024, 1025} & selected.keys() else None)
+                if args.acceptance_family == "algebraic-fp-primitives" and {1024, 1025} & selected.keys()
+                else array_constant_variants(load_fixtures()[0])
+                if args.acceptance_family == "array-function" and 580 in selected else None)
     if variants or expected is not None:
         if expected is None:
-            raise ValueError("Native rounding variants require their explicit acceptance family")
-        keys = ("id", "row", "replay_index", "rounding_mode", "source", "expected", "prelude")
+            raise ValueError("Native variants require their explicit acceptance family")
+        keys = ("id", "row", "replay_index", "source", "expected", "prelude")
+        keys += (("value_position", "engine", "options", "exact")
+                 if args.acceptance_family == "array-function" else ("rounding_mode",))
         if args.acceptance_family == "algebraic-fp-primitives":
             keys += ("zero_sign",)
         if len(variants) != len(expected) or any(

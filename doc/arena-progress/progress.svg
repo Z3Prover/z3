@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena1-relation-basic-eleven: 1129 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Producer 2026-12-16T20:14:55.791726+00:00; F* replay 2026-12-16T06:52:50.803692+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena1-ten-arbitrary-index-constant-store-native-dag-accepts: 1130 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped array-function replay 2026-12-16T20:59:02.964745+00:00; other rows retained from 2026-12-16T06:52:50.803692+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 271 (+0/-0) full, 166 (+0/-0) partial | Checker ACCEPT: 1129 (+0/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 271 (+0/-0) full, 166 (+0/-0) partial | Checker ACCEPT: 1130 (+1/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -16,7 +16,7 @@
 <text x="752" y="187" font-size="15">Bit-vector</text>
 <text x="752" y="206" font-size="12" fill="#94a3b8">F* 262/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
-<text x="1117" y="206" font-size="12" fill="#94a3b8">F* 32/33 matching rules checked</text>
+<text x="1117" y="206" font-size="12" fill="#94a3b8">F* 33/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
 <text x="22" y="426" font-size="12" fill="#94a3b8">F* 415/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
@@ -4091,13 +4091,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="1248.21" cy="307.71" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="580"><title>Row 580: Store-chain equality over uninterpreted domains expanded to lambdas
-F*: PARTIAL; producer: none; pending: 5
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M1313.75 282.84l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1318.75" cy="287.84" r="1" fill="#fb923c"/>
 <path d="M1313.75 278.34a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1313.75 278.34a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1313.75" cy="282.84" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1313.75" cy="282.84" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="581"><title>Row 581: Nested-store expansion in equality (`expand_nested_stores`)
 F*: ACCEPT; producer: none; pending: 0
