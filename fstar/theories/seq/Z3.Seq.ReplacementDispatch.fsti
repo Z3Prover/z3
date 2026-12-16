@@ -7,6 +7,7 @@ module S = Z3.Seq.RewriteDispatch
 module C = Z3.Seq.ScalarDispatch
 module G = Z3.Seq.GroundDispatch
 module E = Z3.Seq.EqualityDispatch
+module B = Z3.Seq.BoundaryDispatch
 module H = Z3.Seq.ConditionalDispatch
 module Q = Z3.Seq.Semantics
 module D = Z3.Ast.Scope
@@ -139,6 +140,31 @@ and mask_values (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
   | x::rest -> Q.concat (mask_value v el integer c x) (mask_values v el integer c rest)
 let model = E.model
 
+let logical_not (x:expr) =
+  App (S.decl Z3.Ast.Tags.op_not "not" [bool_sort] bool_sort) [x]
+let rewrite_prefix (e:expr) : option expr =
+  match C.boolean_view e with
+  | C.Prefix x y ->
+    (match S.view y with
+     | S.Replace source p r ->
+       if source = x && r = x then
+         (match G.evaluate 16 p with
+          | Some [_] ->
+            Some (B.junction false
+              [logical_not (C.predicate C.op_contains x p); C.predicate C.op_prefix p x])
+          | _ -> None)
+       else None
+     | _ -> None)
+  | _ -> None
+let check_prefix (x y:expr) =
+  Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
+  D.scoped [] x && D.scoped [] y && get_sort x=bool_sort && get_sort y=bool_sort &&
+  (rewrite_prefix x=Some y || rewrite_prefix y=Some x)
+let prefix_model (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) : GTot prop =
+  model v el integer boolean /\
+  (forall e. get_sort e == bool_sort ==> boolean (logical_not e) == not (boolean e))
+
 let rewrite_length (e:expr) : option expr =
   match C.integer_view e with
   | C.Length x ->
@@ -215,4 +241,18 @@ val lemma_check_length (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
         integer e==C.typed_integer sigma i rho project e) /\
       (forall (s:sort) (u v:V.value base sigma s).
         s==S.int_sort /\ project s u==project s v ==> u==v))
+    (ensures V.evaluate sigma i [] rho x==V.evaluate sigma i [] rho y)
+
+val lemma_check_prefix_values (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (x y:expr)
+  : Lemma (requires prefix_model v el integer boolean /\ check_prefix x y)
+    (ensures boolean x==boolean y)
+val lemma_check_prefix (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
+    (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+    (sequence:expr -> GTot (Q.seq a)) (el:expr -> GTot a) (integer:expr -> GTot int)
+    (boolean_project:(s:sort -> V.value base sigma s -> GTot bool)) (x y:expr)
+  : Lemma (requires check_prefix x y /\
+      prefix_model sequence el integer (C.typed_boolean sigma i rho boolean_project) /\
+      (forall (u v:V.value base sigma bool_sort).
+        boolean_project bool_sort u==boolean_project bool_sort v ==> u==v))
     (ensures V.evaluate sigma i [] rho x==V.evaluate sigma i [] rho y)

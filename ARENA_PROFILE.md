@@ -1,5 +1,77 @@
 ## Arena1 ten boundary ACCEPT0 conversions: 2026-12-16
 
+## Arena1 ten fold/sequence-bridge ACCEPT0 conversions: 2026-12-16
+
+Parent752070856; evidence `build/arena-accept-folds`. Ten real native-DAG
+PARTIAL1-to-ACCEPT0 conversions and611 compiled family-local controls,
+with all54 available artifact hashes unchanged. Six lambda fixtures have no
+optional proof JSON in either snapshot. Retain all measured failed attempts:
+
+| Actual command | Exit code | Wall seconds |
+|---|---:|---:|
+| focused-1 | 1 | 185.377 |
+| focused-2 | 1 | 91.052 |
+| focused-3 | 1 | 130.817 |
+| focused-4 | 1 | 80.621 |
+| focused-5 | 1 | 124.021 |
+| body-1 | 1 | 150.866 |
+| body-2 | 1 | 119.170 |
+| body-3 | 0 | 28.271 |
+| body-4 | 0 | 14.648 |
+| baseline | 0 | 160.260 |
+| baseline-at | 0 | 150.373 |
+| current-1 | 0 | 459.263 |
+
+| Final pipeline phase | Wall seconds |
+|---|---:|
+| Fresh complete production gate | 204.856 |
+| Fixture discovery and verification | 128.435 |
+| Cherry extraction | 15.240 |
+| GCC compilation | 51.332 |
+| Other command work | 59.400 |
+| End-to-end final command | 459.263 |
+| Single297-frame visual render, separate from replay | 61.744 |
+
+```mermaid
+xychart-beta
+    title "Final acceptance pipeline; sequential measured phases"
+    x-axis ["Production", "Fixtures", "Cherry", "GCC", "Other"]
+    y-axis "Seconds" 0 --> 219
+    bar [204.856, 128.435, 15.240, 51.332, 59.400]
+```
+
+Four production workers share one private native-Linux cache; no concurrent
+writer or native build. Preserve complete implementation closure, strict
+warnings, source/tool/checked hashes and success-only production stamps.
+The receipt authenticates502 dependency sources. Retained
+dependency_verification_seconds is not added again to the fresh gate duration.
+
+Proof decomposition at unchanged limits: containment composition changes from
+a35s timeout to0.540s; append-function from16s to0.045s plus its separate
+unit-value helper; add-function from54s failure to0.035s plus a1.2s core helper.
+Append/add result composition falls from24.6s/29s timeouts to0.17s/0.2s.
+Explicit primitive shape lemmas reduce length from11.8s to0.069s and guarded
+bounds from65s timeout to0.063s plus small value helpers. Boolean meet composition
+falls from41.9s timeout to2.96s. Final regex-at composition falls16.286s to1.470s;
+its separate in-range/out-of-range primitive word lemma takes5.374s. No limit
+increase, admit, accepted rewrite equation or metadata-by-name shortcut.
+
+Whole-tree Windows/WSL staging measured51.389s while dependency discovery took
+0.729s. For body diagnostics only, authenticate every non-target source against
+the previous complete-closure receipt and native mirror, copy only selected
+edited bodies and recheck all source hashes afterward. Staging then takes0.552s
+and two independent bodies complete in28.271s (25.403s and27.157s overlap; do not
+sum). The final regex-only diagnostic takes14.648s including1.139s staging.
+Full production staging and proof authentication remain mandatory before replay.
+
+The fixture dependency/syntax scan runs before compilation. Thirteen selected
+harness tests pass in8.074s. Native binary `bf79549c042df49ab5ab8d6f787ff9f143bc82b6a39f5c1881c057b8aa54e460` and169 producer identities
+remain unchanged. Preserve296 exact old frames/30 scopes and every non-gain
+dictionary; mixed1102/42/1 is not a full campaign. Publish onlyarena1, dispatch
+Bench without verification, then actually pullarena before switching tracks.
+
+## Arena1 eleven datatype-valued equality signatures: 2026-12-16
+
 Parent5becc3bee plus locally validated R35 merge029e3c7de. Evidence
 `build/arena-accept-boundaries`; ten real conversions in four scopes3+3+2+2,
 with all sixty native artifact hashes unchanged from actual PARTIAL1 baselines.

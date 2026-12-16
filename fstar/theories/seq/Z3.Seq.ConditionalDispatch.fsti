@@ -67,6 +67,12 @@ let integer_value (e:expr) : option int =
      | _ -> None)
 let hoist_concat (e:expr) : option expr =
   match S.view e with
+  | S.At head index ->
+    (match conditional head with
+     | Some (condition, x, y) ->
+       let s = get_sort e in
+       Some (choose condition (S.at_expr s x index) (S.at_expr s y index))
+     | _ -> None)
   | S.Concat [head; tail] ->
     (match conditional head with
      | Some (condition, x, y) ->
