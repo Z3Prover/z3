@@ -20,6 +20,7 @@ class rewrite_session {
     expr_ref_vector m_inputs;
     arena_rewriter m_rewriter;
     params_ref m_params;
+    arena_params m_arena_params;
     rewrite_arena::statistics m_statistics;
     unsigned m_steps = 0, m_trials = 0;
     void step();

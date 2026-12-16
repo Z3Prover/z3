@@ -66,6 +66,7 @@ private:
     assertion_bridge m_assertions;
     arena_rewriter m_rewriter;
     params_ref m_params;
+    arena_params m_arena_params;
     scoped_ptr_vector<solve_eqs_plugin> m_plugins;
     vector<definition> m_definitions;
     unsigned_vector m_dropped;

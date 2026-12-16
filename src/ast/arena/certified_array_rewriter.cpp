@@ -128,7 +128,7 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
         p.source.arg1 = p.i.id;
     }
     array_rewriter_params params(*m_params);
-    p.private_store = arena_params(*m_params).private_store();
+    p.private_store = m_arena_params->private_store();
     p.blast = params.blast_select_store();
     p.expand_store = params.expand_select_store();
     p.expand_ite = params.expand_select_ite();
