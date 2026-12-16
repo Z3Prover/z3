@@ -7,6 +7,8 @@
 | baseline | 2078 | 2390 | 447 | 4495 |
 | Pre-witness reference | 2040 | 2390 | 448 | 4495 |
 | Lambda witnesses | 2011 | 2390 | 450 | 4495 |
+| Pre-predicate reference | 2088 | 2390 | 435 | 4495 |
+| Constant predicate witnesses | 2085 | 2390 | 432 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -160,3 +162,7 @@ pass does not rewrite a literal headed by a different binder. The same
 **2.215 s** and the patched solver proved the theorem in **0.018 s**.
 The regression tests cover both polarities and a counter-satisfiable formula
 whose literal is headed by a universally bound predicate.
+
+**Full-corpus comparison.** The sequential 16-worker sweeps solved **2,088 -> 2,085** of 4,495 problems at 5 s; fast Vampire misses changed **435 -> 432**. The raw comparison had 5 gains and 8 losses; a separate six-worker paired recheck reproduced 2 gains and 0 losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEV383^5.p`, `SYN992^1.p`.
