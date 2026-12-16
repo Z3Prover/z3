@@ -438,6 +438,13 @@ let lemma_half_atan_cos_positive (b:T.analytic_basis) (p:T.principal_basis b) (x
   b.T.law_upper_semicircle (a +. b.T.pi /. 2.0R);
   assert (T.cos b a >. 0.0R)
 
+let lemma_quarter_atan_cos_positive (b:T.analytic_basis) (p:T.principal_basis b) (x:real)
+  : Lemma (T.cos b (T.atan b p x /. 4.0R) >. 0.0R) =
+  let a = T.atan b p x /. 4.0R in
+  T.lemma_trig_phase b a;
+  b.T.law_upper_semicircle (a +. b.T.pi /. 2.0R);
+  assert (T.cos b a >. 0.0R)
+
 #push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims FStar.Real FStar.Pervasives FStar.Pervasives.Native Z3.Ast.Syntax Z3.Arith.Linear.Syntax Z3.Arith.Transcendental.InverseDispatch Z3.Arith.Transcendental.RewriteDispatch'"
 let lemma_negative_angle_shape (angle base offset:expr) (k:int)
   : Lemma (requires negative_guarded_angle angle == Some (base, offset, k))
@@ -479,40 +486,44 @@ let lemma_negative_guarded_angle (m:interpretation) (angle base offset:expr) (k:
   then lemma_binary m X.Add base offset
   else lemma_binary m X.Add offset base
 
-let lemma_half_angle_shape (angle base offset:expr) (k:int)
-  : Lemma (requires half_guarded_angle angle == Some (base, offset, k))
-          (ensures half_atan base /\ pi_coefficient offset == Some k /\
+let lemma_fractional_angle_shape (angle base offset:expr) (k:int)
+  : Lemma (requires fractional_guarded_angle angle == Some (base, offset, k))
+          (ensures fractional_atan base /\ pi_coefficient offset == Some k /\
                    (angle == X.binary X.Add base offset \/ angle == X.binary X.Add offset base)) =
   match angle with
   | App _ [left; right] ->
-    (match half_atan left, pi_coefficient right with
+    (match fractional_atan left, pi_coefficient right with
      | true, Some _ -> ()
      | _, _ -> ())
   | _ -> ()
 
-let lemma_half_atan (m:interpretation) (e:expr)
-  : Lemma (requires half_atan e)
+let lemma_fractional_atan (m:interpretation) (e:expr)
+  : Lemma (requires fractional_atan e)
           (ensures get_sort e == A.real_s /\ T.cos m.base.X.basis (value m e) >. 0.0R) =
   match e with
   | App _ [n; inner] ->
     (match atan_argument inner with
      | Some x ->
        lemma_atan_argument inner x;
-       lemma_numeral_value m n 1 2;
        lemma_unary m Atan x;
        lemma_binary m X.Multiply n inner;
-       lemma_half_atan_cos_positive m.base.X.basis m.base.X.principal (value m x)
+       if A.numeral n = Some (1, 2) then (
+         lemma_numeral_value m n 1 2;
+         lemma_half_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
+       else (
+         lemma_numeral_value m n 1 4;
+         lemma_quarter_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
      | _ -> ())
   | _ -> ()
 
-let lemma_half_guarded_angle (m:interpretation) (angle base offset:expr) (k:int)
-  : Lemma (requires half_guarded_angle angle == Some (base, offset, k))
+let lemma_fractional_guarded_angle (m:interpretation) (angle base offset:expr) (k:int)
+  : Lemma (requires fractional_guarded_angle angle == Some (base, offset, k))
           (ensures get_sort angle == A.real_s /\ get_sort offset == A.real_s /\
                    value m offset == of_int k *. m.base.X.basis.T.pi /\
                    value m angle == value m base +. of_int k *. m.base.X.basis.T.pi /\
                    T.cos m.base.X.basis (value m base) >. 0.0R) =
-  lemma_half_angle_shape angle base offset k;
-  lemma_half_atan m base;
+  lemma_fractional_angle_shape angle base offset k;
+  lemma_fractional_atan m base;
   lemma_pi_coefficient m offset k;
   if angle = X.binary X.Add base offset
   then lemma_binary m X.Add base offset
@@ -539,9 +550,9 @@ let lemma_guarded_period (m:interpretation) (a b:expr) =
           lemma_old_unary m X.Tan (X.binary X.Subtract angle offset);
           T.lemma_tan_integer_pi_period m.base.X.basis m.base.X.quotient (value m base) k
         | _ ->
-          (match half_guarded_angle angle with
+          (match fractional_guarded_angle angle with
            | Some (base, offset, k) ->
-             lemma_half_guarded_angle m angle base offset k;
+             lemma_fractional_guarded_angle m angle base offset k;
              lemma_binary m X.Subtract angle offset;
              lemma_old_unary m X.Tan angle;
              lemma_old_unary m X.Tan (X.binary X.Subtract angle offset);

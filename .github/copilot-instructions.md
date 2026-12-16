@@ -1168,6 +1168,18 @@ orientations, malformed coefficients/declarations, scope/node-budget and root
 controls only in the family-local catalog. Four small helpers verify in18-63ms,
 and the final three-route period bridge in261ms, at unchanged limits.
 
+For quarter-atan offsets, admit exactly Real coefficients `(1,2)` or `(1,4)`
+in one fractional-atan recognizer and shared shape/value/angle helpers; do not
+add a fourth period route or generalize to arbitrary rationals. Quartering
+the principal-open atan range proves positive cosine through the existing
+phase/upper-semicircle facts. Preserve the actual `tan(atan(x)/4)` endpoint,
+unreduced subtraction leaf, arbitrary pole choices and canonical row253's
+PARTIAL result. Retain all three earlier guarded families and their original
+artifacts. Add coefficient/declaration/root/scope/budget controls only to the
+family-local catalog. The new cosine lemma takes20ms, shared helpers55-75ms
+and final three-route bridge266ms at unchanged limits. Verify complete
+implementation closures; cache reuse alone is not a fresh proof timing.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

@@ -203,19 +203,19 @@ let negative_guarded_angle (e:expr) : option (expr & expr & int) =
         | true, Some k -> Some (y, x, k)
         | _, _ -> None))
   | _ -> None
-let half_atan (e:expr) : bool =
+let fractional_atan (e:expr) : bool =
   match e with
   | App f [n; x] ->
     f = X.arithmetic_decl X.Multiply && get_sort n = A.real_s &&
-    A.numeral n = Some (1, 2) && Some? (atan_argument x)
+    (A.numeral n = Some (1, 2) || A.numeral n = Some (1, 4)) && Some? (atan_argument x)
   | _ -> false
-let half_guarded_angle (e:expr) : option (expr & expr & int) =
+let fractional_guarded_angle (e:expr) : option (expr & expr & int) =
   match e with
   | App f [x; y] ->
     if f <> X.arithmetic_decl X.Add then None
-    else (match half_atan x, pi_coefficient y with
+    else (match fractional_atan x, pi_coefficient y with
       | true, Some k -> Some (x, y, k)
-      | _, _ -> (match half_atan y, pi_coefficient x with
+      | _, _ -> (match fractional_atan y, pi_coefficient x with
         | true, Some k -> Some (y, x, k)
         | _, _ -> None))
   | _ -> None
@@ -227,7 +227,7 @@ let guarded_period (e:expr) : option expr =
       | Some (_, offset, _) -> Some (X.unary X.Tan (X.binary X.Subtract angle offset))
       | _ -> (match negative_guarded_angle angle with
         | Some (_, offset, _) -> Some (X.unary X.Tan (X.binary X.Subtract angle offset))
-        | _ -> (match half_guarded_angle angle with
+        | _ -> (match fractional_guarded_angle angle with
           | Some (_, offset, _) -> Some (X.unary X.Tan (X.binary X.Subtract angle offset))
           | _ -> None)))
   | _ -> None

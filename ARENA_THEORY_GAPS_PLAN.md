@@ -1,3 +1,66 @@
+## Current arena1 handoff: ten quarter-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 native DAGs become ACCEPT0 for quarter atan plus
+odd integral pi. Preserve the final native tan(atan(r)/4), exact one-quarter
+multiplication and unreduced subtraction intermediate. Quartering atan's open
+principal range proves positive cosine without changing arbitrary pole choices
+or primitive interpretations. Shared half/quarter recognition and proof helpers
+admit exactly1/2 and1/4, retaining three period routes. Canonical row253 stays
+PARTIAL1; other rational scalings remain unsupported.
+Ten native-only gains, zero matrix gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+416 scoped controls and14 harness tests pass. Retain thirty guarded accepts/
+180 artifacts, thirty older transcendental accepts/180 artifacts,522 other proof
+identities,171 producers and3347 global controls. New helpers20-75ms and
+final bridge266ms; no raised limits or failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-quarter-tangent.
+
+Preserve338 exact frames,37 matrix scopes and1145 case dictionaries; append
+native-only receipt/frame339. Matrix results remain byte-identical at1130
+ACCEPT/15 PARTIAL/zero unsupported. Publish only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena before
+switching to ten native rewrite gains outside arithmetic/BV/sequence-regex.
+Keep the two-minute idle schedule active.
+
+## Published symmetric opaque-equality Choice milestone: 2026-12-16
+
+Committed and pushed f38d48ecc to origin/arena1. Immediately dispatched Bench
+run49926317250 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3, Pages or live-visual verification. The required actual pull --no-commit
+--no-ff origin arena returned Already up to date.
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Choice guard equality over matching uninterpreted sorts shares symmetric
+relation atoms with Boolean guards through one combined three-atom counter.
+Different AST IDs do not imply disequality; other carriers remain opaque.
+No equality distribution or shared-ITE dismantling. Preserve32 nodes,depth12,
+four leaves,64 visited choices, parameters, cancellation, privacy and rollback.
+No native arithmetic/BV/sequence-regex, model, kernel, adapter or harness change.
+
+Both affected suites, ten direct/public positives and six refusal controls pass.
+All136 retained signatures and816 artifacts remain exact. Authenticate524
+proof source/mirror/checked identities,171 kernels, unchanged replay harness,
+369 scoped transcendental and3347 global controls. No unnecessary F* verification
+or fresh replay. Reuse successful production stamp56d4548e from half atan.
+
+Four-worker incremental build39.289s; two-worker native suites21.037s;
+cache authentication18.833s; one visual render66.933s. No failed build/proof
+retry. The736-attested/746-staged audit passes for ten owned files. Preserve337
+exact frames,37 matrix scopes and1145 case dictionaries; append producer
+frame338. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Evidence:build/arena-producer-choice-relation.
+New native binary:
+3d466ace2532045d346d7bfa4cf6b0b89cdfef9ec3156b7d13d3c59adb0a2cdf.
+
+Next track: at least ten genuine compiled native-DAG PARTIAL-to-ACCEPT0 gains.
+Establish frozen actual baselines before proof edits; already accepted positive,
+negative and half-atan variants do not count again. Quarter-atan period guards
+are a candidate only if their actual DAGs decline and cosine positivity follows
+from faithful primitives. Keep canonical row253 PARTIAL and all retained
+controls. Keep the two-minute idle schedule active. This publication handoff
+stays local until the next genuine milestone.
+
 ## Current arena1 handoff: ten symmetric opaque-equality Choice native gains
 
 Ten genuine same-route certified declines become exact native PASS on row39.
