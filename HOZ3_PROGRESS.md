@@ -632,3 +632,10 @@ incompatible universally quantified conjunct.
 **Focused comparison.** Z3 now proves `SYO259^5.p` in **0.017 s**,
 down from a five-second timeout. Disabling `tptp.lambda_witnesses`
 restores the timeout.
+
+**Regression and fix.** The first sweep confirmed the target gain and
+also proved `SEV088^5.p`, but `SYO340^5.p` changed from
+`CounterSatisfiable` to `GaveUp` with no change in its SMT-LIB dump.
+Joint search now skips quantified bodies that refer to enclosing
+binders, avoiding speculative normalization in that case. The corrected
+binary found the countermodel in **0.029 s** and retained both new proofs.

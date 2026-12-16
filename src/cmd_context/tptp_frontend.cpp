@@ -3205,6 +3205,9 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         }
         if (get_num_exprs(body) > max_witness_body_size)
             return false;
+        // Avoid speculative normalization of quantified bodies that depend on outer binders.
+        if (has_quantifiers(body) && expr_free_vars(body).size() > n)
+            return false;
         expr_ref_vector constants(m);
         for (unsigned i = 0; i < n; ++i) {
             constants.push_back(constant_predicate(arrays[i], m.mk_false()));
