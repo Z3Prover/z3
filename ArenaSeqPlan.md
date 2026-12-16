@@ -1173,6 +1173,29 @@ The **215-frame** visualization separates fifteen checker gains from three
 new full producer rows and preserves 214 frozen histories.
 No new external replay or arena4 Pages deployment is claimed.
 
+## Post-Seq-29 mandatory arena integration
+
+Published **`9a0543993`** is followed immediately by the required pull of arena
+**`f6a17ee84`**. Its BV equality/field-packing implementations, new registered
+fixture and four native supplemental badges are inherited, not owned Strings
+gains. Both parents' evidence survives the profile/GIF/HTML conflict resolution.
+The complete **109-source fixture closure**, five native suites and all
+**142 public fixtures** pass.
+
+Fresh native proofs change only **r0352/r0355**, while all 1,145
+formulas/expected results/options/engines, **80 replay sources**, **430 checker
+dependencies** and **156 producer hashes** remain unchanged. The retained
+library shortcut is correctly refused on changed artifacts. A fresh complete
+matching replay at **2026-12-16 02:55:19 UTC** preserves **944 total ACCEPTs**,
+**320/418 Strings**, all **3,072 controls** and every pending-count improvement.
+It verifies **430 production sources** and **68 fixtures**; both BV rows remain
+ACCEPT. Producer coverage stays **116 schemas / 58 full / 32 partial**.
+The **216-frame** combined history retains **215 frozen parent entries**.
+All **4,377 artifact/runtime** and **88 reporting/provenance tests** pass
+with four expected skips each.
+This integration-only commit is local; the next milestone starts from this
+combined baseline and must add at least ten genuinely new owned ACCEPTs.
+
 ## Remaining dependency-ordered backlog
 
 The required post-Seq-24 pull of arena `c2af5dc29` into `97f175c58`

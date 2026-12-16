@@ -5,6 +5,155 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## 2026-12-16 post-Seq-29 arena BV integration
+
+Source: published `9a0543993` merged with the mandatory pull of arena
+`f6a17ee84`. This imports native BV equality/packing, a registered proof
+fixture and four native supplemental badges, not owned sequence gains.
+Fresh matching replay at **02:55:19 UTC** retains **944 ACCEPT / 197 PARTIAL /
+four unsupported**, **320/418 Strings**, **116 producer schemas** and
+**58 full / 32 partial** Strings producer rows.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Initial conflict/visual regeneration | 35.70 | Preserve both reports and inherited supplemental badges |
+| Imported BV proof closure | 232.21 | Complete 109-source closure; internal verification 124.46s, four workers |
+| Merged native test/shell build | 51.68 | Existing Release tree, four workers |
+| Native/public regressions | 39.70 | Five suites, including BV sharing and Seq-29; all 142 public fixtures |
+| Fresh native extraction | 28.17 | 1,141 PASS / four unsupported; only proof DAGs 352/355 change |
+| Retained-library attempt | 50.28 | Correctly refuses changed proof artifacts; failed receipt retained |
+| Fresh complete strict replay | 1815.52 | 430 production sources, 68 fixtures and 3,072 compiled controls |
+| Combined history/visual update | 40.33 | 216 frames, retaining 215 frozen parent histories |
+| Artifact/runtime regressions | 178.14 | 4,377 tests; runner 176.324s, four expected skips |
+| Reporting/provenance regressions | 11.40 | 88 tests, including the imported native-badge regression; runner 10.081s, four optional skips |
+
+The **80 replay-source**, **430 production-dependency** and **156 producer**
+hashes are unchanged. Producer regeneration and unchanged sequence proof
+implementation checks are not repeated. The native BV reducer does change
+two embedded matrix fixtures: old lookahead derivations for r0352/r0355 become
+direct packing rewrites. All 1,145 formulas/expected results/options/engines
+remain identical. Unchanged checker source therefore does **not** make an old
+compiled fixture library evidence for these new DAGs. The retained-library
+identity guard is honored, followed by a fresh complete strict compilation
+and replay. Both BV rows remain ACCEPT; no pending count increases.
+
+Nested replay phases, not additional wall time:
+
+```text
+production proof phase  ###################################### 962.33s
+fixture/control phase   ############                           298.60s
+GCC compilation         #######                                169.57s
+Cherry C extraction     ##                                      43.17s
+```
+
+One `#` represents about 25 seconds. The production subprocess takes
+**953.62s**; its internal verifier reports **453.90s**. Command start to that
+subprocess is **276.74s**, including staging and outer dependency discovery,
+not an isolated discovery benchmark. Fixture discovery takes **14.62s**;
+the final **117.02s** fixture is included in the **298.60s** fixture aggregate.
+The recorded merge-validation interval from **02:15:15 to 03:00:53 UTC** is
+**45m38s**, including edits, the correctly refused shortcut and reporting;
+the pull begins before that interval. Do not sum nested timings or interpret
+this as a controlled cold-build comparison. Production verification and
+orchestration dominate; no new optimization is implemented or claimed.
+
+Receipts remain under `build\seq29-arena-merge-*` and
+`build\arena-seq29-post-push-certified`. All source/tool/provenance contracts,
+limits and NBE/BV-facade isolation remain; worker pools stay serial with at
+most four workers, and no progressing build is cancelled. Actual inline
+HTML data/JavaScript, SVG/XML, GIF frames, both-parent histories, external
+columns and staged/worktree hashes are audited. This integration-only merge
+stays local until another qualifying owned milestone; no extra checker
+gains, new producer generation, external replay or arena4 Pages deployment
+is claimed.
+
+## BV equality and disjoint-field priorities: 2026-12-15
+
+Source: `017708dfa590b52b592c42d3c1c42c336814cfce` plus this commit's
+BV reducer/header, native tests, two public snapshot pairs, registered
+`Z3.Bv.PriorityTests.fst`, inventory/plan and supplemental renderer changes.
+This is a focused native/proof-fixture round, not a full integration or matrix
+replay. Existing 1145 matrix IDs, 207 historical rounds and measured outcomes
+are byte-for-byte unchanged in the rendered data. The graphics add four native
+BV badges: 39 supplemental entries, comprising 37 native and two semantic.
+All 207 GIF frames were audited; historical badges stay UNKNOWN.
+
+### Actual measured phases
+
+All native builds are incremental in the existing Ninja Release tree, using
+MSVC 14.52.37025 Hostx64/ARM64. There is no cold-build measurement.
+
+| Phase / command | Wall seconds | Identity / result |
+|---|---:|---|
+| Initial `cmake --build build --target shell test-z3 --parallel 4` | 39.764 | Existing objects reused; not final source |
+| Native correction rebuild, `test-z3` | 23.228 | `rewrite-priorities-build-6.log.timing.json` |
+| Passing native attempt 6, `/j:2 arena_rewriter arena_theory_plugins` | 10.857 | Both suites pass |
+| Final test-only warning cleanup rebuild, `test-z3 --parallel 4` | 18.550 | Two Ninja tasks; no compiler warnings |
+| Final `/j:2 arena_rewriter arena_theory_plugins` | 10.614 | Both suites pass |
+| Complete selected 109-source F* closure, two workers | 81.158 | Includes dependency discovery/source audit; scheduler verification 56.09 |
+| Renderer unittest selection | 1.762 | 18 tests, one optional Python Playwright skip |
+| `python scripts\arena_progress.py` | 16.522 | SVG/GIF/HTML regenerated |
+| Final graphics/history/proof-source audit | 8.635 | All frames; 109 proof-source hashes and unchanged SMT binary |
+
+Build/test/renderer sidecars are `build\*priorit*.log.timing.json`.
+The 15-case public selection
+`python arena_rewriter_unit_tests\run.py --z3 build\z3.exe --case 'bv_*'`
+passes; its wall time was not recorded. Final native sidecars use
+`rewrite-priorities-clean-{build,native}.log.timing.json`.
+Proof receipts and the artifact audit are under this session's `files` directory:
+`bv-priorities-verification{.json,.log,.log.timing.json}` and
+`bv-priorities-artifact-audit.json`.
+
+```text
+Selected phase walls (1 # approximately 5 seconds; not an elapsed timeline)
+F* closure command   ################  81.158 s
+  verification only ###########       56.090 s (included above)
+final test rebuild  ####              18.550 s
+graphics generation ###               16.522 s
+final native suites ##                10.614 s
+artifact audit      ##                 8.635 s
+```
+
+### Reuse, retries and implemented improvements
+
+F* 2026.12.06 (`0d8280a1334fbb451565ec9936b718e430631d51`) uses the
+existing `build\xnor-windows-cache`; successful warm-cache closure checking
+is not 109 fresh uncached proofs. Compiler SHA-256:
+`5b00206d34ad20cec5f33ea4aa08aa6ca33b916955dd2a4163454b5b2bcea72d`.
+Checkout SMT is `build\z3.exe`, actual version 5.5.0, SHA-256
+`5454af626b7c59cca3ea0acfa9342d4c2383905a6009f835a075954163b21606`.
+The new fixture's verified SHA-256 is
+`55e35146022987c660e6a78fd9eed9fc57dba2e5502de4153b0075700bd9b2c8`.
+All other proof-source bytes match HEAD; the new source is audited against
+its staged Git blob before publication. No producer inputs changed.
+
+The first proof attempt failed after 429.410 seconds command wall time.
+The second was stopped after identifying F* normalization, not SMT, as the
+hotspot (about 206 CPU seconds in F*, 0.03 in its SMT child); its complete wall
+time was not captured. Wide negative tests unnecessarily traversed every
+dispatcher fallback. Closed, focused linear/slice cases now preserve wide
+semantic/refusal coverage while small public-dispatch cases preserve routing
+coverage. No proof contracts, strict warnings or resource limits changed.
+Earlier native attempts exposed expected ordering, integration-counter and
+costed variable-selection interactions. The implementation now preserves
+irredundant equations instead of weakening the planner's existing tests.
+
+Some intermediate builds/tests lack sidecars; their times are unknown.
+Native and proof workers overlapped during earlier attempts, sharing the
+worker budget. Do not sum these phase walls or retry durations into an
+end-to-end total: whole-round elapsed time was not instrumented.
+
+### Hotspots and remaining work
+
+Build orchestration reuses the configured tree and builds only affected
+targets. F* dependency discovery/source auditing remains outside the
+56.09-second scheduler measurement; no unmeasured optimization is claimed.
+The native packer uses bounded support intervals rather than a width-sized
+bitmap, demonstrated by its sparse 131072-bit regression under a 1000-step
+scope. Priorities 3-6 remain staged: retained-wide product alternatives,
+sharing-aware arithmetic forms, held-out SLIA mining and family-specific ports.
+There is no new corpus speedup, producer generation or Pulse ACCEPT claim.
+
 ## 2026-12-16 Seq-29: first/global replacement and native authentication
 
 Validated source: `a0f54faa5` plus the recorded Seq-29 changes.
