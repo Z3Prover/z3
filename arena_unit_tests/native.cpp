@@ -765,6 +765,8 @@ struct exporter {
             case OP_SEQ_POWER: return 417;
             case OP_SEQ_REPLACE: return 418;
             case OP_SEQ_REPLACE_ALL: return 443;
+            case OP_STRING_ITOS: return 444;
+            case OP_STRING_STOI: return 445;
             case OP_SEQ_CONTAINS: return 419;
             case OP_SEQ_PREFIX: return 420;
             case OP_SEQ_SUFFIX: return 421;

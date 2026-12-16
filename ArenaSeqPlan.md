@@ -33,6 +33,7 @@ discharge a checker leaf.
 | Seq-27: singleton constructors and concrete character classes | 12 | Target r0830-r0831, r0859, r0862-r0864, r0876 and r0931-r0933, with additional concrete-reversal gains r0825-r0826. Derive singleton concatenation, conditional singleton lowering and reversal from primitive list/language semantics. Check concrete range Boolean algebra by proved finite-boundary predicate comparison over valid String characters, including non-singleton membership under complement. Certify binary singleton concatenation and reversal of singleton units; retain unsupported literal transport, symbolic range endpoints and budget fallback. | Complete: 291/418 Strings, 915 total ACCEPTs; twelve owned gains, two producer schemas and two full producer rows; matching full replay, artifact/report and visual gates pass |
 | Seq-28: partial word normalization and comparison | 14 | Target r0587, r0688, r0690, r0692 and r0810-r0815; also closes r0701 and r0821-r0823 on their actual native leaves. Expand authenticated literals/units/concats into bounded partial words, prove shared-prefix/suffix cancellation and unit equality/prefix decomposition, and retain unknown word chunks. Normalize comparison obligations without assuming distinct symbolic elements. Certify binary shared-prefix/shared-suffix sequence equality producers with exact carriers/links and existing equality plans. Retain unsupported carriers, unknown comparisons and budget fallback. | Complete: 305/418 Strings, 929 total ACCEPTs; fourteen owned gains, two producer schemas and one additional partial producer row; matching full replay and artifact/report gates pass |
 | Seq-29: first and global replacement | 15 | Target r0724, r0731-r0733, r0735-r0738 and r0741-r0742; also closes r0739/r0743-r0744 and replacement congruence under membership r0950/r0952. Prove primitive leftmost first replacement and nonoverlapping global replacement; relate singleton global replacement to Lean `StrFuns.replaceAllChar`. Reuse partial words without assuming symbolic elements distinct. Certify global-replacement empty-needle, same-needle/replacement and empty-source/empty-replacement selection producers, authenticating the native opcode and canonical checker declaration. Retain unresolved matches, unsupported carriers and exhausted budgets. | Complete: 320/418 Strings, 944 total ACCEPTs; fifteen owned gains, three producer schemas and three full producer rows; matching full replay and all 3,072 compiled controls pass |
+| Seq-30: integer decimal conversions | 10 | Target r0783-r0786, r0789-r0791, r0805 and r0816-r0817. Reuse the proved `StringToInt` digit core and connect it to the primitive ASCII meanings in Lean `SeqRegular/Decimal.lean`. Prove concrete parsing/printing, integer and short-word round trips, trailing digits, leading zero and canonical printed-word equality; authenticate the original nested native ITE leaves. Certify negative-integer printing and empty-string parsing with existing plans and strict packet guards. Keep signed/unsigned BV conversions separate. | Complete: 330/418 Strings, 954 total ACCEPTs; ten owned gains, two restricted producer schemas and two additional partial producer rows; matching full replay, all 3,112 compiled controls and 163 full native tests pass |
 
 The mandatory post-Seq-21 merge of arena `24ced64a4` into published
 `36b47844d` retains **201/418 Strings ACCEPTs** and **815 total ACCEPTs**.
@@ -1195,6 +1196,41 @@ All **4,377 artifact/runtime** and **88 reporting/provenance tests** pass
 with four expected skips each.
 This integration-only commit is local; the next milestone starts from this
 combined baseline and must add at least ten genuinely new owned ACCEPTs.
+
+## Seq-30 decimal conversion milestone
+
+The fresh source-matching compiled campaign at **2026-12-16 06:30:50 UTC**
+reaches **954 ACCEPT / 187 PARTIAL / four unsupported**, **330/418 Strings**.
+The ten owned gains beyond both integration parents are **r0783-r0786,
+r0789-r0791, r0805 and r0816-r0817**. All previous ACCEPTs and pending-count
+improvements survive. The complete **436-source production closure**,
+**69 fixture modules** and **3,112 compiled controls** pass.
+
+`DecimalLaws` derives ASCII conversion laws from the primitive digit
+printer/parser, aligned with Lean `SeqRegular/Decimal.lean` and
+`Conversions.lean`; no accepted rewrite equation is assumed. The checker
+handles concrete conversions, integer/short-word round trips, trailing
+digits, leading zero and printed-word equality, retaining exact native ITEs.
+Actual r0784/r0790/r0791 proofs require canonical `seq.empty`, not an empty
+String-literal node. The correction and its normalized primitive empty-word
+proof pass the complete **36-source implementation closure** and all
+**40 independent positive/refusal controls** at unchanged resource limits.
+The earlier seven-gain campaign is preserved rather than misreported as ten.
+
+The genuine producer adds negative-integer printing and empty-string parsing:
+**118 sequence/regex schemas**, **58 full / 34 partial** Strings producer
+rows. Rows r0783/r0785 are only **partial** because their actual matrix
+examples are positive printing and nonempty parsing. Existing plans,
+packet/metadata/sort guards and fallback behavior remain intact. All
+**162 producer hashes** match the verified generated C.
+The four affected native suites, **143 public fixtures**, checkout Python
+bindings/CLI smokes and the full **163-test native suite** pass.
+History/visual publication keeps these producer changes separate from the
+ten owned checker gains and from inherited supplemental badges.
+The actual **217-frame GIF / SVG / HTML** preserve **216 frozen parent
+histories**. All **4,417 artifact/runtime tests** and **88 reporting/provenance
+tests** pass with four expected skips each; the complete source/ABI,
+ownership, history and actual-asset audit passes.
 
 ## Remaining dependency-ordered backlog
 

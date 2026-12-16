@@ -841,6 +841,27 @@ void tst_arena_certified_expansion() {
                 check(sequences, seq.str.mk_concat(literal, x), x);
                 check(sequences, seq.str.mk_concat(x, literal), x);
                 check(sequences, seq.str.mk_length(literal), zero);
+                check(sequences, seq.str.mk_itos(negative), literal);
+                expr_ref negated_positive(arith.mk_uminus(three), m);
+                check(sequences, seq.str.mk_itos(negated_positive), literal);
+                check(sequences, seq.str.mk_stoi(literal), negative);
+                check(sequences, seq.str.mk_stoi(empty), negative);
+                check(sequences, seq.str.mk_itos(zero), nullptr);
+                check(sequences, seq.str.mk_itos(three), nullptr);
+                check(sequences, seq.str.mk_itos(huge_negative), nullptr);
+                check(sequences, seq.str.mk_itos(offset), nullptr);
+                check(sequences, seq.str.mk_stoi(x), nullptr);
+                expr_ref digits(seq.str.mk_string("0123"), m);
+                check(sequences, seq.str.mk_stoi(digits), nullptr);
+                sort* print_domain[] = {offset->get_sort()};
+                func_decl_ref print_namesake(m.mk_func_decl(symbol("str.from_int"), 1, print_domain, s), m);
+                expr_ref opaque_print(m.mk_app(print_namesake, negative.get()), m);
+                check(sequences, opaque_print, nullptr);
+                sort* parse_domain[] = {s};
+                func_decl_ref parse_namesake(m.mk_func_decl(symbol("str.to_int"), 1, parse_domain,
+                                                            offset->get_sort()), m);
+                expr_ref opaque_parse(m.mk_app(parse_namesake, literal.get()), m);
+                check(sequences, opaque_parse, nullptr);
             }
             auto* re_sort = seq.re.mk_re(s);
             expr_ref r(m.mk_const(symbol("certified_re_r"), re_sort), m);

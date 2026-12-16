@@ -5,6 +5,103 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## 2026-12-16 Seq-30 decimal conversion milestone
+
+The corrected complete campaign, `build/arena-seq30-canonical-certified`,
+passes at **06:30:50 UTC**: **954 ACCEPT / 187 PARTIAL / four unsupported**,
+**330/418 Strings**, all **436 production dependencies / 69 fixtures /
+3,112 compiled controls**. It adds exactly **ten owned Strings ACCEPTs**
+beyond both parents, with no lost ACCEPT or increased pending count.
+The two restricted producer schemas are separate: **118 sequence/regex
+schemas**, **58 full / 34 partial** Strings producer rows.
+
+| Measured final phase | Seconds | Scope |
+|---|---:|---|
+| Corrected complete strict compiled replay | 1308.15 | Fresh matching compilation and all matrix cases/controls |
+| Nested production verification | 645.07 | Included in 1308.15s, not extra wall time |
+| Nested fixture verification | 269.97 | Included in 1308.15s, not extra wall time |
+| Full native unit suite | 97.80 | Runner wall time; 163 passed / zero failed, four workers |
+| History and actual-asset update | 33.64 | 217 frames, preserving 216 frozen parent histories |
+| Artifact/runtime regressions | 158.00 | 4,417 tests; runner 157.139s, four expected skips |
+| Reporting/provenance regressions | 8.13 | 88 tests; runner 7.183s, four optional skips |
+| First final-audit attempt | 12.68 | Stops at missing WSL Pillow, not a proof/source failure |
+| Complete final audit | 2.87 | Existing Windows Python/Pillow; ownership, source/ABI, history and actual assets pass |
+
+The final campaign retains all seven first-campaign gains and closes the
+three canonical-empty targets. The native DAGs are identical; the improvement
+comes from the proved checker implementation, not changed test formulas or
+proof artifacts. Historical failures and first-campaign measurements below
+remain visible rather than being replaced with only successful timings.
+The attempted isolated WSL dependency restore stops at missing `ensurepip`;
+no shared-host packages are changed. The unchanged complete audit then
+passes using existing Windows Pillow, including inline JavaScript syntax,
+exact derived SVG/HTML data, all 217 GIF frames and supplemental badges.
+No new external replay or arena4 Pages deployment is claimed.
+
+### Development receipts
+
+The owned round starts from validated local integration `a28eb5653`:
+**944 ACCEPT / 197 PARTIAL / four unsupported**, **320/418 Strings**,
+**116 producer schemas / 58 full / 32 partial** Strings producer rows.
+The first complete compiled campaign, `build/arena-seq30-certified`, passes
+at **05:44:59 UTC** with **951 ACCEPT / 190 PARTIAL / four unsupported**
+and **327/418 Strings**. Its seven gains are r0783, r0785, r0786, r0789,
+r0805 and r0816-r0817; it loses no ACCEPTs and increases no pending counts.
+This is below the ten-owned-gain milestone. Its results, compilation receipts
+and native proof artifacts are retained, not overwritten by the correction.
+
+| Measured phase | Seconds | Outcome and scope |
+|---|---:|---|
+| Decimal primitive-law closure | 24.43 | Complete eight-source implementation closure passes |
+| Dispatcher trial 1 | 76.71 | Fails the ghost predicate effect check |
+| Dispatcher trial 2 | 815.44 | Fails append soundness |
+| Closure trial 3 | 271.60 | Producer roots pass; digit-sample validity fails |
+| Checker trial 4 | 723.95 | Fails final append facts |
+| Checker trial 5 | 994.37 | Fails three primitive Boolean facts |
+| Checker trial 6 | 85.65 | Fails default-fuel empty/multicharacter sample normalization |
+| Checker trial 7 | 1015.51 | Append passes; concat sort/numeral facts fail |
+| Checker trial 8 | 804.45 | Rewrite proofs pass; typed value bridge fails |
+| Checker trial 9 | 393.41 | Complete 36-source implementation closure and 40 initial controls pass |
+| Genuine producer verification/extraction | 327.37 | Full producer verification and real generated C; all 162 source hashes match |
+| Native test/shell build | 64.59 | Existing Release tree, four workers |
+| Native/public composite attempt | 39.15 | Four native suites pass; new public golden equality orientation fails |
+| Corrected public fixtures | 13.12 | All 143 fixtures pass |
+| Python DLL/bindings build and smoke | 11.65 | Fresh checkout modules, solving/model smoke passes |
+| First native extraction | 29.14 | 1,141 proofs pass; four unsupported |
+| First staged-byte preflight | 230.01 | All 511 production/producer closure files match index bytes |
+| First complete compiled replay | 1558.35 | 436 production dependencies, 69 fixtures, 3,112 controls; seven owned gains |
+| Canonical-empty checker trial 10 | 278.71 | Fails one timed-out constructor precondition, not a pre-existing failure |
+| Canonical-empty checker trial 11 | 534.00 | Complete 36-source implementation closure and all 40 corrected controls pass |
+| Corrected staged-byte preflight | 225.58 | All 511 closure files match staged bytes |
+| Corrected native extraction | 28.95 | Same 1,145 matrix inputs and byte-identical native proof DAGs |
+
+Nested first-replay measurements are **793.93s** dependency verification and
+**301.41s** fixture verification; they are part of **1558.35s**, not extra
+wall time. Trial 9's inner closure is **341.47s**; trial 11's is **480.03s**.
+Trial 11 records **0.373s** for string rewriting, **75.762s** for append,
+**8.205s** for integer rewriting and **306.340s** for Boolean rewriting.
+These are nested lemma measurements, not additional campaign durations.
+The existing compilation optimization at `d5721e091` is not reopened.
+
+The initial controls synthesized an empty String-literal node inside expected
+ITE/equality trees. Inspection of actual r0784/r0790/r0791 `.fst.inc` files
+identifies native **`seq.empty` (400)** instead; the ten-domain Boolean OR
+already matches. Only the generated empty constructor and the independently
+declared test constructor are corrected. Trial 10 exposes the resulting
+normalization obligation. Trial 11 proves an isolated helper by normalizing
+empty codes/sort, then applying the existing primitive empty-word semantics;
+all three callers reuse it. No rewrite equation is assumed and no model,
+refusal guard, fuel or resource limit is weakened.
+
+The producer remains two restricted schemas: negative integer printing and
+empty-string parsing. Matrix rows r0783/r0785 are marked **partial**, not
+full implementations of their positive/nonempty cases. The canonical-empty
+checker files are outside the producer closure: all **162 producer hashes**
+still match, so their already-valid generation/native build receipts are
+retained rather than relabeled as fresh work. The corrected full compiled
+campaign is the final result above. The first seven-gain campaign alone
+never triggers a milestone commit, history frame or visualization refresh.
+
 ## 2026-12-16 post-Seq-29 arena BV integration
 
 Source: published `9a0543993` merged with the mandatory pull of arena

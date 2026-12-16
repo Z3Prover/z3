@@ -12,6 +12,7 @@ module E = Z3.Arena.Seq.Reverse
 module T = Z3.Arena.Seq.Singletons
 module Y = Z3.Arena.Seq.Cancellation
 module Z = Z3.Arena.Seq.Replacements
+module F = Z3.Arena.Seq.Decimal
 module O = Z3.Arena.Seq.Loops
 module K = Z3.Arena.Seq.StarClosures
 module I = FStar.Int32
@@ -105,6 +106,41 @@ let controls_global_replacement () : GTot bool =
   (S.reduce { p with right={ p.right with op=0ul } }).kind = 0ul
 let lemma_global_replacement () : Lemma True =
   assert_norm (controls_global_replacement ())
+let decimal_packet (parse:bool) : request =
+  let p = unary (if parse then 131ul else 130ul) in
+  { p with source={ p.source with sort_tag=(if parse then 1ul else 5ul);
+      width=(if parse then 0ul else 20ul) };
+    left={ p.left with sort_tag=(if parse then 5ul else 1ul);
+      width=(if parse then 20ul else 0ul); op=(if parse then 88ul else 6ul);
+      parameters=(if parse then 0ul else 2ul); number= -1l; number_valid=true } }
+let controls_decimal () : GTot bool =
+  let p = decimal_packet false in
+  let q = decimal_packet true in
+  let neg = { p with left={ p.left with op=81ul; arity=1ul; parameters=0ul; arg0=p.factor.id };
+    factor={ p.factor with sort_tag=1ul; width=0ul; op=6ul; parameters=2ul;
+      number=7l; number_valid=true } } in
+  (S.reduce p).kind = 309ul &&
+  (S.reduce neg).kind = 309ul &&
+  (S.reduce q).kind = 302ul && (S.reduce q).number = -1l &&
+  (S.reduce { q with left={ q.left with parameters=1ul } }).kind = 302ul &&
+  not (F.checked p { (S.reduce p) with kind=302ul }) &&
+  not (F.checked q { (S.reduce q) with number=I.zero }) &&
+  (S.reduce { p with source={ p.source with arg0=9ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with sort_tag=6ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with sort_tag=2ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with width=1ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with number=I.zero } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with number_valid=false } }).kind = 0ul &&
+  (S.reduce { neg with left={ neg.left with arg0=9ul } }).kind = 0ul &&
+  (S.reduce { neg with factor={ neg.factor with number=I.zero } }).kind = 0ul &&
+  (S.reduce { neg with factor={ neg.factor with width=1ul } }).kind = 0ul &&
+  (S.reduce { neg with factor={ neg.factor with number_valid=false } }).kind = 0ul &&
+  (S.reduce { q with source={ q.source with width=1ul } }).kind = 0ul &&
+  (S.reduce { q with left={ q.left with op=89ul } }).kind = 0ul &&
+  (S.reduce { q with left={ q.left with parameters=2ul } }).kind = 0ul
+let lemma_decimal () : Lemma True =
+  assert_norm (controls_decimal ())
 let complementary (p:request) =
   { p with left = { p.left with op = 96ul; arity = 1ul; arg0 = p.right.id };
            factor = p.right }

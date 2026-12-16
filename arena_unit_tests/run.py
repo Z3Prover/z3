@@ -861,6 +861,8 @@ add_controls({38000 + i: (f"sequence_word_accept_{i}", 0) for i in range(20)})
 add_controls({38020 + i: (f"sequence_word_refuse_{i}", 1) for i in range(20)})
 add_controls({39000 + i: (f"sequence_replacement_accept_{i}", 0) for i in range(20)})
 add_controls({39020 + i: (f"sequence_replacement_refuse_{i}", 1) for i in range(20)})
+add_controls({40000 + i: (f"sequence_decimal_accept_{i}", 0) for i in range(20)})
+add_controls({40020 + i: (f"sequence_decimal_refuse_{i}", 1) for i in range(20)})
 add_controls({36020 + i: (f"regex_repetition_refuse_{i}", 1) for i in range(20)})
 add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
@@ -1592,7 +1594,8 @@ def prepare(args):
             "theories/regex/Z3.Regex.SingletonDispatch.fst",
             "theories/regex/Z3.Regex.CharacterClassDispatch.fst",
             "theories/seq/Z3.Seq.WordDispatch.fst",
-            "theories/seq/Z3.Seq.ReplacementDispatch.fst"], verification_directory), verification_directory))
+            "theories/seq/Z3.Seq.ReplacementDispatch.fst",
+            "theories/seq/Z3.Seq.DecimalDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1803,6 +1806,7 @@ def pulse(args):
         (HERE / "ArenaRegexSingletonClassTests.fst", "regex-singleton-class-verification.log", []),
         (HERE / "ArenaSeqWordTests.fst", "sequence-word-verification.log", []),
         (HERE / "ArenaSeqReplacementTests.fst", "sequence-replacement-verification.log", []),
+        (HERE / "ArenaSeqDecimalTests.fst", "sequence-decimal-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),

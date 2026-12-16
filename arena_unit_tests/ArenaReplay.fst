@@ -41,6 +41,7 @@ module SingletonRegex = Z3.Regex.SingletonDispatch
 module CharacterClassRegex = Z3.Regex.CharacterClassDispatch
 module WordSequence = Z3.Seq.WordDispatch
 module ReplacementSequence = Z3.Seq.ReplacementDispatch
+module DecimalSequence = Z3.Seq.DecimalDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
 module ExtendedSets = Z3.FiniteSet.ExtendedDispatch
 module EqualitySets = Z3.FiniteSet.EqualityDispatch
@@ -87,7 +88,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      RangeEmptinessRegex.check a b ||
      RepetitionRegex.check a b ||
      SingletonRegex.check a b || CharacterClassRegex.check a b ||
-     ReplacementSequence.check a b || WordSequence.check a b ||
+     DecimalSequence.check a b || ReplacementSequence.check a b || WordSequence.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
