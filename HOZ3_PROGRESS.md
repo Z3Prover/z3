@@ -25,6 +25,7 @@
 | Equality relation witnesses | 2127 | 2390 | 396 | 4495 |
 | Joint constant predicate witnesses | 2112 | 2390 | 399 | 4495 |
 | Pointwise lambda definitions | 2131 | 2390 | 392 | 4495 |
+| Predicate separation | 2132 | 2390 | 391 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -708,3 +709,7 @@ argument that must not be rewritten.
 **Focused comparison.** On the same runner, Z3 went from `GaveUp`
 in **4.319 s** to `Theorem` in **0.023 s**. Disabling
 `tptp.lambda_witnesses` restored `GaveUp` in **4.280 s**.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,132** of 4,495 problems at 5 s, compared with **2,131** in the preceding published sweep under the same settings. Fast Vampire misses changed **392 -> 391**. The raw comparison had 6 gains and 5 losses. A six-worker paired recheck reproduced 2 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SYO227^5.p`, `SYO302^5.p`.
