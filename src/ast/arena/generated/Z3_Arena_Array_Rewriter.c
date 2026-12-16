@@ -201,7 +201,17 @@ static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p
                                                 return ((((Z3_Arena_Array_Rewriter_boolean_inputs(p) && (p.source.kind == 0)) && (p.source.sort == p.a.range)) && (p.source.op == 14)) && (p.source.parameters == 0));
                                               }
                                               else {
-                                                return false;
+                                                if (rule == 24) {
+                                                  return ((((((((((Z3_Arena_Array_Rewriter_boolean_inputs(p) && Z3_Arena_Array_Rewriter_same_array(p.source, p.a)) && Z3_Arena_Array_Rewriter_boolean_map(p.source, 2, 3)) && (p.source.function_domain2 == p.source.range)) && Z3_Arena_Array_Rewriter_boolean_map(p.i, 2, 3)) && (p.i.function_domain2 == p.i.range)) && Z3_Arena_Array_Rewriter_same_array(p.i, p.other0)) && Z3_Arena_Array_Rewriter_same_array(p.i, p.other1)) && (p.i.arg0 == p.other0.id)) && (p.i.arg1 == p.other1.id)) && ((p.a.id == p.other0.id) || (p.a.id == p.other1.id)));
+                                                }
+                                                else {
+                                                  if (rule == 25) {
+                                                    return (((((Z3_Arena_Array_Rewriter_boolean_inputs(p) && Z3_Arena_Array_Rewriter_same_array(p.source, p.a)) && Z3_Arena_Array_Rewriter_boolean_map(p.source, 2, 3)) && (p.source.function_domain2 == p.source.range)) && Z3_Arena_Array_Rewriter_boolean_map(p.i, 1, 1)) && (p.i.arg0 == p.a.id));
+                                                  }
+                                                  else {
+                                                    return false;
+                                                  }
+                                                }
                                               }
                                             }
                                           }
@@ -320,7 +330,17 @@ uint32_t Z3_Arena_Array_Rewriter_classify(Z3_Arena_Array_Rewriter_request p) {
                                                 return 23;
                                               }
                                               else {
-                                                return 0;
+                                                if (Z3_Arena_Array_Rewriter_applicable(p, 24)) {
+                                                  return 24;
+                                                }
+                                                else {
+                                                  if (Z3_Arena_Array_Rewriter_applicable(p, 25)) {
+                                                    return 25;
+                                                  }
+                                                  else {
+                                                    return 0;
+                                                  }
+                                                }
                                               }
                                             }
                                           }

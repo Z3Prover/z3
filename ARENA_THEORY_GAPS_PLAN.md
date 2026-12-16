@@ -9,6 +9,43 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### Boolean Array OR duplicate/complement producers
+
+Baseline **3430496e4**, evidence `build/arena-producer-array-boolean-or-duals`.
+Twenty-four actual certified declines and the same twenty-four default public
+MISMATCHes become PASS on report rows **567/568**: nested OR duplicate removal
+and OR with its complement, over all three Bool/Int/opaque single indices and
+nine ordered two-index pairs. Six retained AND same-route controls pass before
+and after. All **144 legacy / 36 retained AND** raw files stay exact; public
+OR outputs intentionally improve. Keep the original failed public expectation
+probe rather than concealing or counting it as a new producer failure.
+
+Separate rules **24/25** authenticate canonical OR declarations, Boolean function
+domains/range, array sorts and operand links. Tiny primitive OR/NOT pointwise
+lemmas follow model-free shape decoding, preserving the existing AND contracts.
+Plain OR, unrelated complements, fake named functions, malformed links, arity3
+and three-coordinate cases refuse. The genuine complete **three-source** proof
+closure passes in **65.22s**, generation including it in **97.042s**, at unchanged
+fuel3/ifuel1/rlimit50. The new shape/point/semantic/wrapper costs are
+**3.349s / 12ms / 83ms / 21ms**; no large semantic dispatcher is introduced.
+The node/header ABI and exact retained producer-provenance envelope stay intact.
+
+Incremental native build takes **34.108s**, four workers. Both affected native
+suites pass **442 direct/public Array checks / 208 refusals**, both proof modes
+and rollback, in **0.507s**. All **28 generator regressions** pass in **2.070s**;
+final 78 extractions/comparisons take **26.177s**. Authenticate all **420**
+unchanged production source/checked/tool identities in **33.462s**, without
+replay or reverification. Preserve **945 / 196 / 4**, all 1,145 dictionaries,
+nineteen scoped receipts and 222 exact frames; append producer-only frame
+**223**, rendered in **47.898s**. No new matrix marks or ACCEPTs.
+
+Publish only `origin/arena1`, immediately dispatch and independently verify
+CoZ3/Pages and exact committed/live GIF/SVG/HTML, then actually pull `origin arena`.
+Advance the existing two-minute idle schedule to **accept** only after that
+publication and integration finish. Next milestone requires at least ten
+actual compiled native-DAG PARTIAL-to-ACCEPT0 conversions, not new fixture labels.
+Keep the eight-worker ceiling and preserve the original conflicted checkout.
+
 ### Regex loop concatenation and language algebra acceptance
 
 Baseline **1a97df384**, evidence `build/arena-accept-regex-loop-algebra`.

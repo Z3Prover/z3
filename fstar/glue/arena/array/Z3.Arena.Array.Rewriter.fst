@@ -127,6 +127,34 @@ let lemma_subset (#carrier:eqtype) p av =
                               (av p.a.id j && av p.i.id j) == av p.a.id j) = () in
   FStar.Classical.forall_intro point
 
+let lemma_point_or (#carrier:eqtype) (n:node)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
+  : Lemma (requires boolean_meaning n av /\ n.op = 4ul /\ n.function_op = 3ul)
+          (ensures av n.id j == (av n.arg0 j || av n.arg1 j)) = ()
+let boolean_or_shape (p:request) (r:U.t) =
+  p.source.op = 4ul && p.source.function_op = 3ul &&
+  p.source.arg0 = p.a.id && p.source.arg1 = p.i.id && p.i.op = 4ul &&
+  (if r = 24ul then p.i.function_op = 3ul &&
+     p.i.arg0 = p.other0.id && p.i.arg1 = p.other1.id &&
+     (p.a.id = p.other0.id || p.a.id = p.other1.id)
+   else p.i.function_op = 1ul && p.i.arg0 = p.a.id)
+let lemma_boolean_or_shape (p:request) (r:U.t)
+  : Lemma (requires applicable p r /\ (r = 24ul \/ r = 25ul))
+          (ensures boolean_or_shape p r) =
+  if r = 24ul then () else ()
+let lemma_boolean_or_points (#carrier:eqtype) (p:request) (r:U.t)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
+  : Lemma (requires boolean_or_shape p r /\ (r = 24ul \/ r = 25ul) /\
+                    boolean_meaning p.source av /\ boolean_meaning p.i av)
+          (ensures av p.source.id j == boolean_or_target p r av j) =
+  lemma_point_or p.source av j;
+  if r = 24ul then lemma_point_or p.i av j else lemma_point_not p.i av j
+#push-options "--fuel 0 --ifuel 0"
+let lemma_boolean_or (#carrier:eqtype) p r av j =
+  lemma_boolean_or_shape p r;
+  lemma_boolean_or_points p r av j
+#pop-options
+
 let rec away (#carrier:eqtype) (#b:Type0) (stores:list ((index carrier) & b)) (point:(index carrier)) : GTot prop =
   match stores with
   | [] -> True

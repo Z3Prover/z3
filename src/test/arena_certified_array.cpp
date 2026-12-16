@@ -206,6 +206,32 @@ void tst_arena_certified_array() {
             expr_ref not_named_not(arrays.mk_map(fake_not, 1, fake_args), m);
             check(map_bool(OP_NOT, {not_named_not}), nullptr);
             if (domain == arith.mk_int()) {
+                auto check_or = [&](sort* signature) {
+                    expr_ref oa(m.mk_const("or_a", signature), m);
+                    expr_ref ob(m.mk_const("or_b", signature), m);
+                    expr_ref onot_a(map_bool(OP_NOT, {oa}));
+                    expr_ref onot_b(map_bool(OP_NOT, {ob}));
+                    expr_ref either(map_bool(OP_OR, {oa, ob}));
+                    expr_ref reversed(map_bool(OP_OR, {ob, oa}));
+                    expr_ref full(arrays.mk_const_array(signature, m.mk_true()), m);
+                    check(map_bool(OP_OR, {oa, either}), either);
+                    check(map_bool(OP_OR, {oa, reversed}), reversed);
+                    check(map_bool(OP_OR, {oa, onot_a}), full);
+                    check(map_bool(OP_OR, {oa, onot_b}), nullptr);
+                    sort* domains[] = {m.mk_bool_sort(), m.mk_bool_sort()};
+                    func_decl_ref fake_or(m.mk_func_decl(symbol("or"), 2, domains, m.mk_bool_sort()), m);
+                    expr* operands[] = {oa, ob};
+                    expr_ref named_or(arrays.mk_map(fake_or, 2, operands), m);
+                    check(map_bool(OP_OR, {oa, named_or}), nullptr);
+                };
+                for (sort* left : {m.mk_bool_sort(), arith.mk_int(), opaque.get()}) {
+                    sort_ref signature(arrays.mk_array_sort(left, m.mk_bool_sort()), m);
+                    check_or(signature);
+                    for (sort* right : {m.mk_bool_sort(), arith.mk_int(), opaque.get()}) {
+                        sort_ref pair(arrays.mk_array_sort(left, right, m.mk_bool_sort()), m);
+                        check_or(pair);
+                    }
+                }
                 sort_ref carrier_set_sort(arrays.mk_array_sort(opaque, m.mk_bool_sort()), m);
                 expr_ref carrier_a(m.mk_const("carrier_a", carrier_set_sort), m);
                 expr_ref carrier_b(m.mk_const("carrier_b", carrier_set_sort), m);

@@ -5,6 +5,56 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 Boolean Array OR dual producers: 2026-12-16
+
+Baseline **3430496e4**, evidence `build/arena-producer-array-boolean-or-duals`.
+Twenty-four actual certified declines and twenty-four corresponding default
+public MISMATCHes become PASS, rows **567/568**, across all twelve one/two-index
+Bool/Int/opaque signatures. Six same-route AND controls remain positive.
+No new matrix marks or ACCEPTs: **945 / 196 / 4**, all 1,145 dictionaries,
+nineteen scoped receipts and 222 exact frames stay unchanged; append frame **223**.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Old-binary baseline, 24 declines/24 public mismatches/6 controls, 78 extractions | 23.663 |
+| Complete three-source Array proof closure, four workers | 65.220 |
+| Genuine Array generation including that closure | 97.042 |
+| Incremental native build, four workers | 34.108 |
+| Two affected native suites, two workers | 0.507 |
+| Twenty-eight generator regressions including runner setup | 2.070 |
+| Final 78 extractions and exact retained artifact comparisons | 26.177 |
+| Unchanged 420-source/checked/tool acceptance-cache authentication | 33.462 |
+| Evidence-bound 223-frame progress render | 47.898 |
+
+```mermaid
+pie title Boolean Array OR producer generation command only
+    "Complete affected proof closure" : 65.220
+    "Dependency, staging and C extraction remainder" : 31.822
+```
+
+Only the 97.042s generation command is partitioned. Its proof time is included,
+not additive. Acceptance-cache authentication overlaps generation; generator
+regressions overlap the native build and native suites overlap final extraction.
+The retained 46.585s acceptance stamp is not this round's 33.462s authentication
+time. Keep four proof/build workers and two native-test workers within the
+aggregate eight-worker ceiling. Preserve the initial failed public expectation
+probe separately; its elapsed time was not recorded and is not invented here.
+
+New model-free OR shape decoding takes **3.349s**, primitive pointwise OR
+**12ms**, Boolean semantic composition **83ms**, and the fuel-zero final wrapper
+**21ms**. New classifier/guard test lemmas take at most **290ms**. Keep the
+existing AND contracts separate and unchanged fuel3/ifuel1/rlimit50.
+The remaining minute-long proof gate includes all existing Array tests, not
+a minute-long new semantic lemma. No full checker replay, native full suite,
+unrelated bindings, CLI smokes or excluded rewrite-engine work runs.
+
+Both native suites pass with **442 direct/public Array checks / 208 refusals**
+covering both proof modes and rollback. All 28 generator regressions pass.
+All **144 legacy / 36 retained AND** raw artifacts remain exact. The 24 public
+OR outputs intentionally change: do not claim public artifact identity here.
+Genuine generation changes exactly four of 142 producer file identities,
+preserving the entire retained provenance envelope and node/header ABI.
+
 ## Arena1 regex loop and language algebra acceptance: 2026-12-15
 
 Baseline **1a97df384**, evidence `build/arena-accept-regex-loop-algebra`.

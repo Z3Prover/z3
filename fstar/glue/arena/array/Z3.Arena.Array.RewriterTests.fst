@@ -435,6 +435,41 @@ let lemma_store_equality_guards () : Lemma True =
     a = { paired_store_equality.a with dims = 3ul } } = 0ul)
 
 let paired_absorption = lift carrier_absorption
+let or_absorption = {
+  absorption with source = { absorption.source with function_op = 3ul; function_domain2 = 300ul };
+    i = { absorption.i with function_op = 3ul; function_domain2 = 300ul };
+}
+let or_absorption_right = {
+  or_absorption with i = { or_absorption.i with arg0 = 3ul; arg1 = 1ul };
+    other0 = bool_array 3ul; other1 = bool_array 1ul;
+}
+let or_complement = {
+  contradiction with source = { contradiction.source with function_op = 3ul; function_domain2 = 300ul };
+}
+let lemma_or_positive () : Lemma True =
+  assert_norm (classify or_absorption = 24ul);
+  assert_norm (classify or_absorption_right = 24ul);
+  assert_norm (classify or_complement = 25ul)
+let lemma_or_carrier () : Lemma True =
+  assert_norm (classify (carrier_request or_absorption) = 24ul);
+  assert_norm (classify (carrier_request or_complement) = 25ul);
+  assert_norm (classify (lift (carrier_request or_absorption_right)) = 24ul);
+  assert_norm (classify (opaque_request (lift or_complement)) = 25ul)
+let lemma_or_function_guards () : Lemma True =
+  assert_norm (classify { or_absorption with source = { or_absorption.source with function_op = 0ul } } = 0ul);
+  assert_norm (classify { or_absorption with i = { or_absorption.i with function_op = 2ul } } = 0ul);
+  assert_norm (classify { or_absorption with source = { or_absorption.source with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { or_absorption with i = { or_absorption.i with function_domain2 = 999ul } } = 0ul)
+let lemma_or_link_guards () : Lemma True =
+  assert_norm (classify { or_absorption with i = { or_absorption.i with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { or_complement with i = { or_complement.i with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { or_complement with i = { or_complement.i with function_op = 0ul } } = 0ul)
+let lemma_or_shape_guards () : Lemma True =
+  assert_norm (classify { or_absorption with source = { or_absorption.source with arity = 3ul } } = 0ul);
+  assert_norm (classify { or_absorption with i = { or_absorption.i with parameters = 0ul } } = 0ul);
+  assert_norm (classify { or_complement with source = { or_complement.source with dims = 3ul } } = 0ul);
+  assert_norm (classify { (lift or_complement) with
+    i = { (two or_complement.i) with domain2 = 999ul } } = 0ul)
 let paired_absorption_right = lift carrier_absorption_right
 let paired_contradiction = lift carrier_contradiction
 let paired_nested = lift carrier_nested

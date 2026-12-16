@@ -210,6 +210,16 @@ and `p.other0` its constant value; do not reuse the map-read request's index/
 second-operand fields. Keep unary arity explicit, prove binary constant
 pointwise meaning separately, and refuse mixed nonconstant inputs and arity3.
 
+Boolean Array OR producers (rows 567/568, rules 24/25) authenticate the basic
+declaration, arity, both Boolean function domains/range and nested operand links;
+never recognize operators by name. Keep the existing AND rules/contracts
+separate. Decode declaration shape without semantic models, then instantiate
+tiny primitive OR/NOT pointwise lemmas and compose through a fuel-zero wrapper.
+Baseline both certified and default public paths: an old public MISMATCH that
+becomes PASS is an intentional public gain, not an unchanged-artifact control.
+Retain the failed expectation probe, original raw outputs and same-route AND
+calibration controls; do not relabel existing matrix marks or ACCEPT counts.
+
 Independent structural-regex acceptance uses `--acceptance-family regex-structural`,
 `ArenaRegexStructuralTests`, and controls 33000-33039, retaining the complete
 regex-algebra/closure/membership controls and their explicit fixture roots.

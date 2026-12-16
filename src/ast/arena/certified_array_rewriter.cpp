@@ -69,11 +69,14 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
                     n.function_range = f->get_range()->get_id();
                     if (f->get_family_id() == b.m.get_basic_family_id() &&
                         ((f->get_decl_kind() == OP_NOT && f->get_arity() == 1) ||
-                         (f->get_decl_kind() == OP_AND && f->get_arity() == 2))) {
+                         ((f->get_decl_kind() == OP_AND || f->get_decl_kind() == OP_OR) &&
+                          f->get_arity() == 2))) {
                         bool boolean = b.m.is_bool(f->get_range());
                         for (unsigned i = 0; i < f->get_arity(); ++i)
                             boolean &= b.m.is_bool(f->get_domain(i));
-                        if (boolean) n.function_op = f->get_decl_kind() == OP_NOT ? 1 : 2;
+                        if (boolean)
+                            n.function_op = f->get_decl_kind() == OP_NOT ? 1 :
+                                            f->get_decl_kind() == OP_AND ? 2 : 3;
                     }
                     break;
                 }
@@ -228,9 +231,11 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
         break;
     }
     case 17: result = base; break;
-    case 18: result = i; break;
-    case 19: {
-        auto value = b.boolean(false);
+    case 18:
+    case 24: result = i; break;
+    case 19:
+    case 25: {
+        auto value = b.boolean(code == 25);
         parameter sort(b.a.get_sort(lhs));
         result = b.mk(get_family_id(), OP_CONST_ARRAY, {value}, 1, &sort);
         break;
