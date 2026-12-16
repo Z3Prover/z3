@@ -13,6 +13,7 @@
 | Projection witnesses | 2090 | 2390 | 434 | 4495 |
 | Pre-universal predicate reference | 2093 | 2390 | 433 | 4495 |
 | Universal predicate literals | 2092 | 2390 | 432 | 4495 |
+| Relational equality | 2091 | 2390 | 430 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -268,3 +269,7 @@ in **0.017 s**. Disabling the witness pass restored `GaveUp`. Regressions
 cover non-variable arguments, non-diagonal premises, and arguments that
 depend on the relation. The targeted tests, default native suite, and CLI
 and Python smoke checks passed.
+
+**Full-corpus comparison.** The new 16-worker sweep solved **2,091** of 4,495 problems at 5 s, compared with **2,092** in the preceding published sweep under the same settings. Fast Vampire misses changed **432 -> 430**. The raw comparison had 5 gains and 6 losses. A six-worker paired recheck reproduced 4 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEV121^5.p`, `SYO226^5.p`, `SYO356^5.p`, `SYO361^5.p`.
