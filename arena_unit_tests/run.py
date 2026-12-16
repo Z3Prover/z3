@@ -2243,7 +2243,7 @@ def pulse(args):
                       "--odir", generated, "-o", generated / "ArenaCases.c", source],
             log=output / "extraction.log")
     library = Path(command([args.fstar, "--locate_lib"]).strip()) / "ulib/c"
-    compiler_flags = ["-std=c11", "-O1", "-foptimize-sibling-calls",
+    compiler_flags = ["-std=c11", f"-O{getattr(args, 'c_opt', 1)}", "-foptimize-sibling-calls",
                       "-fPIC", "-shared", "-DCHERRY_DEBUG"]
     command([args.cc, *compiler_flags,
              "-I", library, "-I", generated, generated / "ArenaCases.c", library / "cherry.c",
@@ -3051,6 +3051,8 @@ def main():
     parser.add_argument("--smt", type=Path)
     parser.add_argument("--cache", type=Path)
     parser.add_argument("--cc", default="gcc-15")
+    parser.add_argument("--c-opt", type=int, choices=(0, 1), default=1,
+                        help="C optimization level; 0 reduces validation build time (default: 1)")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
