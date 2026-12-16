@@ -70,7 +70,8 @@ let negative =
         (N.to_int (Var 0 G.string_sort),zero);
         (N.from_bv false 4097 (BV.literal 4097 0),text [48])]))
 let cases = L.append positive negative
-let cases_length () : Lemma (L.length cases==64) = assert_norm (L.length cases==64)
+let cases_length () : Lemma (L.length cases==64 /\ L.length negative==28) =
+  assert_norm (L.length cases==64 /\ L.length negative==28)
 let first_positive () : Lemma True = assert_norm (L.for_all (fun (a,b) -> N.check a b) first)
 let second_positive () : Lemma True = assert_norm (L.for_all (fun (a,b) -> N.check a b) second)
 let edge_positive () : Lemma True = assert_norm (L.for_all (fun (a,b) -> N.check a b) edges)
