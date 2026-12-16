@@ -5,6 +5,8 @@
 | Run | Z3 solved | Vampire solved | Fast Vampire proofs missed by Z3 | Suite size |
 | --- | ---: | ---: | ---: | ---: |
 | baseline | 2078 | 2390 | 447 | 4495 |
+| Pre-witness reference | 2040 | 2390 | 448 | 4495 |
+| Lambda witnesses | 2011 | 2390 | 450 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -122,3 +124,14 @@ The patched solver proved `SYO553^1.p` in **0.030 s** and also proved
 in **0.023-0.037 s**. Disabling the new pass restores the timeout on
 `SYO553^1.p`. The regression cases also check that a repeated-argument
 equation and a self-referential Boolean equation remain counter-satisfiable.
+
+**Full-corpus comparison.** On the same 4,495 cases, the pre-witness
+reference solved **2,040** and the patched solver solved **2,011** at 5 s.
+Fast Vampire proofs missed by Z3: **448 -> 450**.
+The two twelve-worker Z3 sweeps overlapped on the same host; wall-time changes
+near the cutoff can reflect load. The raw comparison had 24 gains and
+53 losses, with no contradictory verdicts or new `BUG` statuses.
+A separate six-worker paired recheck reproduced 11 gains and
+0 losses. The Vampire results were reused unchanged.
+
+Reproduced gains: `NUM798^1.p`, `SYO032^1.p`, `SYO033^1.p`, `SYO229^5.p`, `SYO230^5.p`, `SYO231^5.p`, `SYO234^5.p`, `SYO550^1.p`, `SYO551^1.p`, `SYO552^1.p`, `SYO553^1.p`.

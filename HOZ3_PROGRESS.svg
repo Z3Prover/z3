@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="810" height="313" viewBox="0 0 810 313" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" width="810" height="457" viewBox="0 0 810 457" role="img" aria-labelledby="title">
 <title id="title">Higher-order TPTP: solved benchmarks and fast Vampire proofs missed by Z3</title>
 <rect width="100%" height="100%" fill="white"/>
 <g font-family="sans-serif" fill="#24292f">
@@ -16,16 +16,30 @@
 <text x="499.44" y="106" font-size="12">2390</text>
 <rect x="200" y="111" width="54.69" height="11" fill="#9a6700"/>
 <text x="261.69" y="121" font-size="12">447</text>
-<text x="15" y="180" font-size="14">Focused comparisons (baseline vs. patched Z3)</text>
-<text x="15" y="216" font-size="13">ALG270-289, version 5</text>
-<rect x="200" y="197" width="137.50" height="11" fill="#57606a"/>
-<text x="344.50" y="206" font-size="12">5/20</text>
-<rect x="200" y="212" width="192.50" height="11" fill="#0969da"/>
-<text x="399.50" y="221" font-size="12">7/20</text>
-<text x="15" y="274" font-size="13">SYO lambda witnesses</text>
-<rect x="200" y="255" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="264" font-size="12">0/6</text>
-<rect x="200" y="270" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="279" font-size="12">6/6</text>
+<text x="15" y="175" font-size="13">Pre-witness reference (4495)</text>
+<rect x="200" y="153" width="249.61" height="11" fill="#0969da"/>
+<text x="456.61" y="163" font-size="12">2040</text>
+<rect x="200" y="168" width="292.44" height="11" fill="#1a7f37"/>
+<text x="499.44" y="178" font-size="12">2390</text>
+<rect x="200" y="183" width="54.82" height="11" fill="#9a6700"/>
+<text x="261.82" y="193" font-size="12">448</text>
+<text x="15" y="247" font-size="13">Lambda witnesses (4495)</text>
+<rect x="200" y="225" width="246.06" height="11" fill="#0969da"/>
+<text x="453.06" y="235" font-size="12">2011</text>
+<rect x="200" y="240" width="292.44" height="11" fill="#1a7f37"/>
+<text x="499.44" y="250" font-size="12">2390</text>
+<rect x="200" y="255" width="55.06" height="11" fill="#9a6700"/>
+<text x="262.06" y="265" font-size="12">450</text>
+<text x="15" y="324" font-size="14">Focused comparisons (baseline vs. patched Z3)</text>
+<text x="15" y="360" font-size="13">ALG270-289, version 5</text>
+<rect x="200" y="341" width="137.50" height="11" fill="#57606a"/>
+<text x="344.50" y="350" font-size="12">5/20</text>
+<rect x="200" y="356" width="192.50" height="11" fill="#0969da"/>
+<text x="399.50" y="365" font-size="12">7/20</text>
+<text x="15" y="418" font-size="13">SYO lambda witnesses</text>
+<rect x="200" y="399" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="408" font-size="12">0/6</text>
+<rect x="200" y="414" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="423" font-size="12">6/6</text>
 </g>
 </svg>
