@@ -45399,5 +45399,34 @@
   ],
   "pulse_timestamp": "2026-12-16T10:25:19.538732+00:00",
   "replay_source_sha256": "eaa4d4bc1a102ce7fa59de7c0cb577bfb00662682a177084c0e5fa83e41a4e67",
-  "timing": "median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead"
+  "timing": "median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead",
+  "evidence_retention": {
+    "integration_revision": "ddc7a209ae3379879147deaba69cb8208c99a3dd",
+    "validated_source_revision": "39e97ba9b141db0ffdc4cc55bc3abc83863c1c1c",
+    "retained_from_round": 36,
+    "retained_archive_path": "/root/arena-replay-round36/integration-receipt.json",
+    "retained_archive_sha256": "b6f240490a2af959aa2f145cd0e4038b2956d6cba85c2610f4e30a9b8a72154c",
+    "archive_receipts_reauthenticated": 298,
+    "archive_reauthentication_seconds": 2.6199112999999983,
+    "proof_cache_tool_binary_source_graph_and_control_audit_seconds": 14.210003883999995,
+    "source_diff_only_documentary_paths": [
+      "ARENA_PROFILE.md",
+      "ARENA_THEORY_GAPS_PLAN.md",
+      "ArenaCertified.md",
+      "arena_unit_tests/certification_rounds.json",
+      "arena_unit_tests/results.json",
+      "doc/arena-progress/progress.gif",
+      "doc/arena-progress/progress.svg",
+      "doc/arena-progress/replay.html"
+    ],
+    "all_executable_proof_manifest_and_harness_inputs_unchanged": true,
+    "fresh_builds_proofs_extractions_compilations_or_full_replays": 0,
+    "compiled_control_libraries_retained": 17,
+    "compiled_controls_reexecuted": 6775,
+    "attested_at": "2026-12-16T10:57:12.965128+00:00",
+    "native_evidence_directory": "/root/arena-native-round36",
+    "checker_warm_cache": "/root/arena-replay-round36/dependencies",
+    "producer_warm_cache": "/root/arena-pilot-round37/cache",
+    "interpretation": "Documentary-only integration. All original source revisions, proof limits, checked/tool/binary digests, actual DAG artifacts, extraction/compile results and durations remain original R36 evidence. Current complete source/Git/graph/cache audits pass and all6775 retained compiled controls reexecute. No retained proof/build/compile/replay is called fresh."
+  }
 }

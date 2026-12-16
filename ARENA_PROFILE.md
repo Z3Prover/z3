@@ -5,6 +5,135 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Thirty-seventh documentary integration: 2026-12-16
+
+Merged integration `ddc7a209ae3379879147deaba69cb8208c99a3dd` retains validated executable/
+proof source **`39e97ba9b141db0ffdc4cc55bc3abc83863c1c1c`**. Fixed tips:
+arena `d5630768d7f08683437e9bb19887caaea0fb84f5`, arena1 `5becc3bee51fce6861f997b4f6f0446f85382e25`, arena2 `9e5492e38c6929d34ecc9d7a3760a5a4d57aebfe`, arena3 `36d1ae87d841eed936a276bcc0024f8e1f5fd458`, arena4 `55e02b3d8090527e24c8db4a2e65564ce8953416`.
+Only four documentary/history files changed in the source merge. **No executable,
+F* proof, harness, manifest, producer input or native test changed.**
+
+All **1082 ACCEPT /62 PARTIAL /1 unsupported /0 REJECT**, **4712 tests/1 skip**,
+native18/full164/scope53 (9 platform skips), and the complete production498/
+arithmetic71/private86/private-closure500/supplementary149-root510-source gates
+are **retained R36 results, not newly executed campaigns**. All169 producer
+identities and original138-source proof213f remain. Exact native binaries, actual
+1145-row extraction/Pulse artifacts,42 forced-arena FP DAG bytes, all graph/
+source/Git/tool/resource/checked identities and298 immutable original receipts
+were reauthenticated. All **6775 retained compiled controls in17 libraries
+reexecute**; **no libraries were recompiled**. Global IDs remain3234.
+Original source revisions, proof limits, timestamps and durations remain explicit.
+
+**Frame289 preserves288 exact parent records** and is an integration/retention
+attestation, not a fresh proof or replay measurement. Its integration timestamp
+and original replay timestamp/source are separate fields. All historical/scoped
+ACCEPTs, parent report/profile sections,48 matrix sections and walkthrough remain.
+
+Start **2026-12-16T10:48:21.379000+00:00**, checkpoint **2026-12-16T11:06:52.052622+00:00**:
+**1110.674s elapsed before publication**. Audits/render are
+serial and use at most one validation worker, below the eight-worker budget.
+Unpartitioned integration/reporting time is included in elapsed time, not invented
+as a measured phase. No cold build, fresh kernel proof, fresh full replay or
+current-host before/after speedup ratio is claimed.
+
+### Actual current documentary validation walls
+
+| Phase | Current wall seconds |
+|---|---:|
+| Immutable R36 archive/298 receipts/raw evidence reauthentication | 2.620 |
+| Raw1049 F* Windows/native/Git byte preflight | 28.574 |
+| Complete unchanged138-source/169-hash producer graph/cache audit | 2.021 |
+| Full source/tool/graph/checked/binary/DAG audit and6775 compiled-control reexecution | 14.210 |
+| Single-frame render/transfer | 100.943 |
+
+```mermaid
+xychart-beta
+    title "R37 current identity-audit and rendering walls"
+    x-axis ["Archive", "Raw bytes", "Producer graph", "Gates and controls", "Render"]
+    y-axis "Seconds" 0 --> 101
+    bar [2.620, 28.574, 2.021, 14.210, 100.943]
+```
+
+```mermaid
+pie title R37 measured serial audit and rendering seconds only
+    "Immutable archive receipts" : 2.620
+    "Raw F* bytes" : 28.574
+    "Producer graph and cache" : 2.021
+    "Complete gate identities and compiled controls" : 14.210
+    "Single-frame rendering" : 100.943
+```
+
+These are measured disjoint intervals, not a complete elapsed-time pie.
+
+### Retained original validation: not current build work
+
+| Original R36 phase | Retained original seconds |
+|---|---:|
+| Native Release build | 79.714 |
+| Full164 native tests | 108.462 |
+| Scope53 tests | 165.797 |
+| Complete498-source production gate | 304.277 |
+| All86 private roots | 55.750 |
+| Complete actual Pulse replay | 420.335 |
+| Replay unit tests | 36.503 |
+
+These original overlapping/nested walls are neither current work nor measured
+savings. Full source identity, not a clean diff alone, justifies their retention.
+
+### Hotspots, implemented improvements and opportunities
+
+**Build orchestration:** Documentary-only integration reuses genuine R36 gates
+only after full graph/source/Git/tool/cache/binary/artifact audits. This avoids
+unnecessary identical rebuild/proof/compile campaigns without changing outcomes
+or weakening any checker. Cache copies are not fresh proofs. One deferred render
+produces the new integration frame after its retention metadata is finalized,
+without duplicating a frame or rerendering just to change its timestamp.
+The first post-render parent-section check caught two older R36 historical prose
+blocks omitted by the generic merge. It failed before commit or push, not in a
+proof/build. Both exact blocks were restored from their Git parent and all parent
+headings were then checked explicitly. The initial render and required corrective
+render are separately recorded in the repair receipt; the table includes their
+combined wall. Exactly one new history frame remains, and all old records remain
+byte-equivalent as JSON objects. This metadata failure is preserved, not hidden
+as a passing check or a fresh validation campaign.
+Future authenticated per-module invalidation must retain complete implementation
+closures. Shared generated C object reuse requires full compiler/header/runtime
+identity and matched outcomes before adoption.
+
+**F* source:** No proof source changed and no new proof optimization is claimed.
+The R36 same-contract Decimal decomposition remains, with original current-host
+Boolean0.366s, append_result100.565s and lemma_tests59.463s. Split the remaining
+quantified append/slice shape and semantic facts near consumers, then require
+matched isolated passing normal-kernel measurements at unchanged contracts and
+limits. R33 regex split trial51.626s versus52.464s remains unadopted. Historical
+incoming measurements/failures and all previous optimizations remain dated.
+
+**F* system:** Cheaper dependency discovery, authenticated fine-grained cache
+invalidation and separating read-only checked inputs from writable outputs can
+reduce orchestration overhead. Physical target-body exclusion is mandatory for
+fresh proof experiments. Source-proof tuning cannot remove the separate original
+Cherry/C compilation costs. No NBE expansion, resource raise, assumed equation
+or fabricated checked stamp is used.
+
+### Actual latest completed publication carried forward (R36)
+
+Report **`d5630768d7f08683437e9bb19887caaea0fb84f5`**, publisher **49775291404**:
+workflow **870.000s**, including
+**588.000s** in GitHub's queue behind49775076572.
+Ordinary exact-head Pages **49777151549**: workflow
+**251.000s**, including
+**31.000s** queue. Workflow/job walls may overlap;
+do not sum them as elapsed time or misattribute queue time to F*.
+Own CoZ3 **`333c583e4eefc307458b889c0646384b02113adb`**; all3 live HTTP200/identity/SHA256 bytes
+verified **2026-12-16T10:43:58.4277150+00:00**; publication completed
+**2026-12-16T10:44:01.3376269+00:00**, **2688.502s** elapsed.
+Full archival SQL close **2026-12-16T10:46:27.839Z** controls the60s cooldown.
+The34,352,150-byte/298-file original archive is retained by exact SHA256
+`b6f240490a2af959aa2f145cd0e4038b2956d6cba85c2610f4e30a9b8a72154c`.
+R37 is locally attested at this checkpoint, not yet published; exact publisher/
+Pages/live3 and byte-identical archival remain required before unlock.
+Failed R27 publication remains failed historically.
+
 ## Thirty-sixth full integration: 2026-12-16
 
 Current merged checker/native/replay source: `39e97ba9b141db0ffdc4cc55bc3abc83863c1c1c`.

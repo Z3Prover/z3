@@ -1,3 +1,7 @@
+## Thirty-seventh documentary integration: 2026-12-16
+
+Integrated `ddc7a209ae3379879147deaba69cb8208c99a3dd`; executable/proof source remains `39e97ba9b141db0ffdc4cc55bc3abc83863c1c1c`. Retain R36 full validation: **1082 ACCEPT /62 PARTIAL /1 unsupported /0 REJECT**,4712 tests/1 skip; no code changes or new proof/replay gains. Full source/Git/graph/tool/cache/binary/DAG and298-receipt audits pass;6775 original compiled controls reexecute. No native rebuild, solver proof, extraction or compilation is claimed. Frame289 preserves288 exact records; original source/time bindings, all scoped ACCEPTs and walkthrough remain. See `ARENA_PROFILE.md` for current audit/render timings, original retained gates and actual R36 publication queue.
+
 ## Thirty-sixth full integration: 2026-12-16
 
 Validated `39e97ba9b141db0ffdc4cc55bc3abc83863c1c1c`: **1082 ACCEPT / 62 PARTIAL /1 unsupported /0 REJECT**, 0 gains/no losses; all1082 incoming ACCEPTs retained. All6775 independent controls and4712 tests/1 skip pass. Native rebuild,18 suites/full units, scope/public/builder/binding gates and full current checker/replay are genuine. Only unchanged138-source/169-hash producer evidence retains its original proof. Array-valued privacy/fallback and same-contract decimal decomposition are validated; native signature counts are not automatic replay gains. Frame286 preserves285 exact histories; forced-arena FP42 bytes, proof limits and walkthrough remain. See `ARENA_PROFILE.md` for current timings/charts and explicit cache/failure evidence.
@@ -15655,16 +15659,19 @@ measurements are retained, for 254 frames. No new conversion gains claimed.
 
 <!-- arena-scoped-acceptance-historical-r35-incoming-2:end -->
 
+
+
+
+
+
+
+
 ## Table of contents
 
 - [Proof progress](#proof-progress)
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [Replacement regex-preimage semantic acceptance](#replacement-regex-preimage-semantic-acceptance)
-  - [String/numeric primitive acceptance](#stringnumeric-primitive-acceptance)
-  - [Arena1 concurrent arena integration](#arena1-concurrent-arena-integration)
-  - [Arena1 indexed proof-byte refresh](#arena1-indexed-proof-byte-refresh)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -15798,17 +15805,6 @@ measurements are retained, for 254 frames. No new conversion gains claimed.
   - [Seq-29: certified replacement selection and independent normalization](#seq-29-certified-replacement-selection-and-independent-normalization)
 
 
-
-
-
-
-
-
-  - [Post-Seq-29 arena BV integration](#post-seq-29-arena-bv-integration)
-  - [Seq-30 certified decimal conversions](#seq-30-certified-decimal-conversions)
-
-## Proof progress
-
 <!-- arena-progress:start -->
 ### Progress visualization
 
@@ -15857,7 +15853,7 @@ instead of claiming that proof replay was rerun.
 <!-- arena-unit-tests:start -->
 ### Measured rewrite unit tests
 
-Measured 2026-12-16T09:48:46.889600+00:00 against base revision `ac60c08bdc0c599c8559d5e2dc60d7daaa41ab68` and the source/binary hashes in `arena_unit_tests\results.json`.
+Measured 2026-12-16T10:25:19.538732+00:00 against base revision `39e97ba9b141db0ffdc4cc55bc3abc83863c1c1c` and the source/binary hashes in `arena_unit_tests\results.json`.
 
 Each matrix row has a named `test_rNNNN` in `arena_unit_tests\test_rules.py`. The fixtures cover one representative guarded instance per row, not all branches. Native extraction checks the independently specified target (separately normalized unless an exact retained form is required), native proof structure, and the actual source/result conclusion. Targets allow alpha-renaming and, outside exact mode, associative/commutative ordering. Original native proofs and transported proof fixtures are saved under `build\arena_unit_tests\native`.
 
@@ -15867,23 +15863,23 @@ Semantic leaves use the existing Pulse focused arithmetic/BV entry points, then 
 
 Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual native helper/reducer and wrap its returned equality in a rewrite leaf; those helpers do not themselves return proofs. Their `proof_origin` is recorded separately from ordinary driver-extracted and certified-producer proofs. Such leaves still require semantic checking and are not accepted merely for having a rewrite label.
 
-**Timing:** milliseconds are medians of 5 warmed calls, including fixture construction, Pulse traversal, semantic leaf checks, and Python ctypes overhead; F* verification and C compilation are excluded. This is checker execution latency, not end-to-end solver time or a performance threshold. The generated fixture/control/adapter verification took 204.05 s; dependency verification took 155.75 s. Runtime: `Linux-6.18.64.2-microsoft-standard-WSL2-x86_64-with-glibc2.39`; compiler: `gcc-15 (Ubuntu 15.2.0-14ubuntu1~24~ppa1) 15.2.0`. F*: `F* 2026.12.06`; SMT: `Z3 version 5.5.0 - 64 bit - build hashcode c219e3706f694193067449e5f5ce9836c2ba2f91`. Verification uses strict warnings and an SMT resource-limit factor of 16, without admitting modules or disabling proof obligations.
+**Timing:** milliseconds are medians of 5 warmed calls, including fixture construction, Pulse traversal, semantic leaf checks, and Python ctypes overhead; F* verification and C compilation are excluded. This is checker execution latency, not end-to-end solver time or a performance threshold. The generated fixture/control/adapter verification took 193.68 s; dependency verification took 299.35 s. Runtime: `Linux-6.18.64.2-microsoft-standard-WSL2-x86_64-with-glibc2.39`; compiler: `gcc-15 (Ubuntu 15.2.0-14ubuntu1~24~ppa1) 15.2.0`. F*: `F* 2026.12.06`; SMT: `Z3 version 5.5.0 - 64 bit - build hashcode c219e3706f694193067449e5f5ce9836c2ba2f91`. Verification uses strict warnings and an SMT resource-limit factor of 16, without admitting modules or disabling proof obligations.
 
 | Theory | Rows | Native matches | Proofs replayed | ACCEPT | PARTIAL | No replay | Sum ms |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Basic / Boolean rewrites | 64 | 64 | 64 | 64 | 0 | 0 | 3.958 |
-| Arithmetic / polynomial rewrites | 222 | 221 | 221 | 212 | 9 | 1 | 41.645 |
-| Bit-vector rewrites | 262 | 262 | 262 | 262 | 0 | 0 | 15.330 |
-| Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 5.226 |
-| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 384 | 34 | 0 | 76.837 |
-| Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 8.244 |
-| Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 4.544 |
-| Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.605 |
-| Pseudo-Booleans / cardinality constraints | 21 | 21 | 21 | 21 | 0 | 0 | 1.165 |
-| Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.525 |
-| Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 23.348 |
-| Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.616 |
-| **Total** | 1145 | 1144 | 1144 | 1082 | 62 | 1 | 190.044 |
+| Basic / Boolean rewrites | 64 | 64 | 64 | 64 | 0 | 0 | 4.700 |
+| Arithmetic / polynomial rewrites | 222 | 221 | 221 | 212 | 9 | 1 | 39.960 |
+| Bit-vector rewrites | 262 | 262 | 262 | 262 | 0 | 0 | 15.400 |
+| Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 4.721 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 384 | 34 | 0 | 66.931 |
+| Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 8.452 |
+| Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 4.125 |
+| Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.527 |
+| Pseudo-Booleans / cardinality constraints | 21 | 21 | 21 | 21 | 0 | 0 | 1.207 |
+| Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.890 |
+| Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 23.261 |
+| Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.564 |
+| **Total** | 1145 | 1144 | 1144 | 1082 | 62 | 1 | 178.738 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -16194,8 +16190,15 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arena1-analytic-boundary-regex-algebra | 262 | 0 | 0 | 0 | 1075 | 2 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 164 (+0/-0) |
 | Four-branch integration 2a6f85a4b | 262 | 0 | 0 | 0 | 1071 | 6 | 10 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+2/-0) |
 | arena3-seq-mapi-extract-1 | 262 | 0 | 0 | 0 | 1061 | 1 | 11 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 165 (+0/-1) |
-| Four-branch integration e0ab40007 | 262 | 0 | 0 | 0 | 1081 | 21 | 1 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+1/-0) |
-| Four-branch integration ac60c08bd | 262 | 0 | 0 | 0 | 1082 | 1 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| arena3-integrate-c7af2cf98 | 262 | 0 | 0 | 0 | 1072 | 11 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+1/-0) |
+| Four-branch integration e0ab40007 | 262 | 0 | 0 | 0 | 1081 | 10 | 1 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| arena1-local-r32-integration | 262 | 0 | 0 | 0 | 1079 | 0 | 2 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| arena3-integrate-c3ac94c6f | 262 | 0 | 0 | 0 | 1082 | 3 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| Four-branch integration ac60c08bd | 262 | 0 | 0 | 0 | 1082 | 0 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| arena1-array-equality-eleven | 262 | 0 | 0 | 0 | 1079 | 0 | 3 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| arena3-integrate-029e3c7de | 262 | 0 | 0 | 0 | 1082 | 3 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| Four-branch integration 39e97ba9b | 262 | 0 | 0 | 0 | 1082 | 0 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| Documentary integration ddc7a209a | 262 | 0 | 0 | 0 | 1082 | 0 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -16483,10 +16486,17 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | arena1-analytic-boundary-regex-algebra | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration 2a6f85a4b | 204 | 0 | 8 | 17 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | arena3-seq-mapi-extract-1 | 193 | 0 | 11 | 28 | 1 | 26 (+0/-0) | 0 (+0/-0) |
-| Four-branch integration e0ab40007 | 212 | 19 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-integrate-c7af2cf98 | 204 | 11 | 0 | 17 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration e0ab40007 | 212 | 8 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-local-r32-integration | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-integrate-c3ac94c6f | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration ac60c08bd | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-array-equality-eleven | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-integrate-029e3c7de | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 39e97ba9b | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Documentary integration ddc7a209a | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Thirty-fifth fixed-tip integration of primitive indexed-map extraction with shifted index k+i and clipped extraction semantics. Current complete498-source production/arithmetic,86 private roots and complete supplementary implementation gates pass with genuine audited warm inputs. Unchanged138-source producer closure and169 metadata hashes retain original213f proof/source/tool/checked provenance, not a fresh regeneration claim. Native sources, exporter, configurations, regression inputs and exact binaries remain identical to genuine2a6f gates; no native rebuild is claimed. Current53-test scope gate,17 freshly compiled libraries/6775 controls, full1145 actual native DAG/Pulse and forced-arena FP42 pass. All1082 incoming ACCEPTs and281 exact historical records remain. Native unary-minus intermediates, analytic domain guards and regex expression-bound versus declaration-parameter distinction are preserved. Indexed-map extraction uses offset k+i with primitive clipped sequence semantics and30 new controls in both inheriting runtime libraries. Both replacement engines, proof models/limits and walkthrough remain. Complete actual replay has1 gains/no losses; 4712 tests/1 skip, 6775 independent controls and3234 unique global IDs pass. All281 exact incoming histories remain. Unchanged producer/native gates retain original revisions; current scope and checker gates are fresh. Malformed operators, index/length swaps, wrong maps, open variables and over-budget sequences retain their refusal controls. Validation-only C compilation uses O1 with explicit tail-call optimization; see ARENA_PROFILE.md for measured build/runtime tradeoffs.
+**Latest round:** Thirty-seventh documentary-only fixed-tip integration retains all288 exact parent records and1082 ACCEPTs. All executable/proof/harness/manifest bytes match R36 validated source39e97ba9b. Full1049-source/Git,169-metadata, complete graph/tool/checked/binary/actual-DAG audits and298 original receipt identities pass. All6775 original compiled controls reexecute; no new native build, SMT proof, extraction, compilation or full replay is claimed. Original native18/full164/scope53 and full1145-row1082/62/1 replay/4712 tests retain their exact R36 source revisions, timestamps and durations. Forced-arena FP42 DAG hashes, proof limits, semantic models and walkthrough remain. Documentary-only integration. All original source revisions, proof limits, checked/tool/binary digests, actual DAG artifacts, extraction/compile results and durations remain original R36 evidence. Current complete source/Git/graph/cache audits pass and all6775 retained compiled controls reexecute. No retained proof/build/compile/replay is called fresh.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -16926,6 +16936,9 @@ measurements are retained, for 254 frames. No new conversion gains claimed.
   - [Seq-27: singleton constructors and concrete character classes](#seq-27-singleton-constructors-and-concrete-character-classes)
   - [Seq-28: partial words and certified equality cancellation](#seq-28-partial-words-and-certified-equality-cancellation)
   - [Seq-29: certified replacement selection and independent normalization](#seq-29-certified-replacement-selection-and-independent-normalization)
+- [Current arena3 retained R33/indexed-map union](#current-arena3-retained-r33indexed-map-union)
+- [Historical parent report prose retained across R33](#historical-parent-report-prose-retained-across-r33)
+  - [Retained local parent: Historical arena3 NAND/NOR snapshot](#retained-local-parent-historical-arena3-nandnor-snapshot)
 
 ## Proof progress
 
@@ -25260,3 +25273,27 @@ supplemental badges. Both full replay receipts and the oracle/name-correction
 costs remain recorded in `ARENA_PROFILE.md`. No external replay or arena4 Pages
 deployment is claimed. Conditional terminal matches r0734 and general
 self-global conditionals r0740 remain outside this milestone.
+
+## Current arena3 retained R33/indexed-map union
+
+The required pull of `c7af2cf98` into published `ff9d65c2f` retains **1072 ACCEPT / 72 PARTIAL / 1 unsupported**. All278distinct parent frames remain exact; one zero-gain integration frame makes **279total**. Select the incoming1,144case dictionaries and the exact local row605. The eleven inverse/hyperbolic gains are incoming R33 evidence, not new local proofs. Preserve every prior receipt and both complete report streams. Validate the bounded opaque-equality native producer, authenticated inverse transport, complete changed proof/client cone and scoped preservation, without a fresh full-matrix campaign or producer regeneration.
+
+## Historical parent report prose retained across R33
+
+The following verbatim parent paragraphs/tables retain their original measurement scope and relative wording; they are not current measurements.
+
+### Retained local parent: Historical arena3 NAND/NOR snapshot
+
+The ten native-DAG ACCEPT0 gains are published at `8e843ecb6`.
+The mandatory actual pull obtains `c2af5dc29`, retaining its independent
+opt-in native factor plugin and refreshed native Array tests, not new local gains.
+Keep all 1,145 measured case dictionaries, thirteen scoped receipts and all
+209 distinct exact parent history frames; append union frame 210.
+Counts stay **883 ACCEPT / 258 PARTIAL / 4 unsupported**.
+The complete genuine published 142-identity producer receipt remains unchanged.
+Incoming full-campaign measurements and producer provenance remain in their Git
+parent and original historical records; no synthetic metadata union is used.
+The changed native cone requires its affected build/tests/public fixtures and
+fresh ten-DAG extraction. All 408 proof sources and the replay harness remain
+unchanged; validate successful cache identities rather than recompiling proofs.
+Keep the validated integration local until the next producer milestone.
