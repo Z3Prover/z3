@@ -515,6 +515,10 @@ class SequenceHigherAlgebraScopedAcceptance(ScopedAcceptance):
     family = "sequence-higher-algebra"
     row_numbers = {746, 750, 751, 754, 755, 756, 757, 760, 761, 762}
 
+class RegexReplacePreimageScopedAcceptance(ScopedAcceptance):
+    family = "regex-replace-preimage"
+    row_numbers = {809, 953, 967, 968, 969, 970, 971, 972, 973, 974}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"

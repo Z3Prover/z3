@@ -5,6 +5,67 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 replacement regex-preimage acceptance: 2026-12-16
+
+Baseline **44c077244**, evidence `build/arena-accept-regex-replace-preimage`.
+Rows **809, 953, 967-974** move ten independently compiled native DAGs from
+PARTIAL to ACCEPT0, closing all eighteen pending obligations. Preserve 1,135
+unselected dictionaries, twenty-two scoped receipts, 229 exact history frames,
+39 supplemental badges and all 142 producer identities. Counts become
+**985 / 156 / 4**; append receipt23 and frame **230**.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Current ten-case native extraction and baseline freeze | 0.796 |
+| Independently compiled unchanged checker, all ten PARTIAL | 133.753 |
+| Failed focused attempts 2-4, retained separately | 39.454 / 40.289 / 52.703 |
+| Successful foundational 44-source closure command, four workers | 40.873 |
+| Failed focused bridge attempt7 | 145.946 |
+| Successful complete 54-source focused closure command, four workers | 79.364 |
+| First integrated replay, successful production proof then failed refusal fixture | 175.154 |
+| Complete 432-source production proof command inside that first replay | 83.000 |
+| Successful integrated replay using authenticated production cache | 132.447 |
+| Twelve-root fixture discovery/verification interval inside successful replay | 38.644 |
+| Extraction inside successful replay | 11.499 |
+| GCC inside successful replay | 42.715 |
+| Unpartitioned preparation/runtime remainder inside successful replay | 39.590 |
+| Seven scoped publication regressions, unittest runner only | 3.657 |
+| Evidence-bound 230-frame GIF/SVG/HTML render | 49.646 |
+
+```mermaid
+pie title Successful regex-preimage replay command only
+    "Fixture discovery and verification interval" : 38.644
+    "Extraction" : 11.499
+    "GCC" : 42.715
+    "Preparation and runtime remainder" : 39.590
+```
+
+Do not add nested phases, overlapping fixture workers or separate attempts
+to the successful replay's wall time. The 83.000s production command ran in
+the failed first replay; its scheduler took 80.08s. The successful second
+replay authenticates that unchanged proof cache, not a second production
+reverification. Parser-only focused attempts1/6 have no completed timing receipt.
+All attempts remain separate. The first baseline hash probe is also retained:
+50 historical non-typed artifacts match, while ten stale typed hashes come
+from the already-published tag447 exporter. No transport changes or gains are
+attributed to that inherited drift. All 60 current frozen artifacts remain exact.
+
+Ordinary one-character replacement-as-map and regex inverse images use small
+list/language lemmas: literal 127ms, class equivalence 215ms, concatenation
+74ms, powers 34ms and inverse-image induction 225ms. Expose range decoder
+shape before quantified semantic reasoning: model-free shape, interval
+semantics and primitive model bridge take **43ms / 49ms / 110ms**, reducing
+the failed decoder **105.440s** to **33.965s** focused / **35.544s** production.
+Global fuel3/ifuel1/rlimit50 and all proof contracts remain unchanged.
+
+All **520 compiled controls** pass: 36 bidirectional positives, 20 refusals,
+three root/transitivity/shared-DAG guards and all 461 retained outcomes.
+The failed first fixture mutated a nullary literal's domain to its existing
+empty domain; prepend a domain instead, so the control is genuinely malformed.
+That fixture-only correction reuses authenticated production proofs. No
+native transport/engine changes, producer regeneration, unrelated suites,
+binding/help/model smokes or CoZ3/Pages verification.
+
 ## Arena1 commuted Boolean Array duplicate producers: 2026-12-16
 
 Baseline **fcdb6ba51**, evidence `build/arena-producer-array-commuted-duplicates`.
@@ -50,6 +111,12 @@ The genuine 142-identity receipt changes four Array identities while preserving
 its original parent. Authenticate all 428 unchanged acceptance source/checked/
 tool identities without replay or reverification. No new ACCEPTs, matrix marks,
 excluded rewrite-engine changes, full suites, smokes or CoZ3/Pages verification.
+
+Published **44c077244** to `origin/arena1`; immediately dispatched Bench
+**49712796653** in **2.371s**, without publication verification. Actual post-push
+`origin arena` pull succeeds, already up to date, in **0.615s**. Strict audit:
+**613 source identities / 621 staged-worktree byte checks**. Next idle track:
+**accept**. Keep this handoff local until the next genuine milestone.
 
 ## Arena1 higher-order sequence semantic acceptance: 2026-12-16
 

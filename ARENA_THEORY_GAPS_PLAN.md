@@ -15,6 +15,41 @@ Pages or live assets. Remote publication does not block the idle schedule or
 track advancement. The actual post-push `origin arena` pull remains required.
 This policy supersedes the older verification gates in historical entries below.
 
+### Replacement regex-preimage semantic acceptance
+
+Baseline **44c077244**, evidence `build/arena-accept-regex-replace-preimage`.
+Rows **809, 953, 967-974** now move ten independently compiled native DAGs
+from PARTIAL to ACCEPT0, closing all eighteen pending obligations. Counts
+become **985 / 156 / 4**, with twenty-three scoped receipts and **230 frames**.
+Preserve 1,135 unselected dictionaries, twenty-two receipts, 229 exact prior
+frames, 39 supplemental badges and all 142 producer identities.
+
+Prove one-character replacement-as-map over ordinary finite lists, then
+inverse images for character classes, concatenation, union, star, powers
+and bounded loops. Authenticate native literals, small ranges and allchar.
+The small semantic language representation must also close actual DAG
+union reassociation/reordering and literal-concatenation intermediates.
+No accepted rewrite equations in models or native rewrite-engine changes.
+
+All 520 compiled controls pass, retaining461 outcomes; twelve explicit
+fixture roots and the complete432-source implementation closure pass.
+Model-free range shape, interval semantics and primitive model bridge take
+43ms / 49ms / 110ms. Split them from the decoder: failed105.440s becomes
+33.965s focused / 35.544s production, with unchanged limits.
+Complete54-source focused command79.364s; production proof83.000s inside
+failed first replay175.154s. Correct the no-op nullary-domain refusal mutation,
+then reuse authenticated production proofs for successful replay132.447s.
+Fixture interval38.644s, extraction11.499s, GCC42.715s and unpartitioned
+remainder39.590s are inside that replay, not additional durations.
+Seven publication regressions3.657s, runner only; render49.646s.
+
+Preserve the failed historical-hash probe. All50 non-typed historical
+artifacts match; ten inherited typed-hash differences predate this milestone
+and earn zero gains. All60 current baseline artifacts remain byte-exact.
+No native rebuild, producer regeneration, unrelated tests or publication
+verification. After strict audit and `origin/arena1` push, immediately
+dispatch Bench and actually pull `origin arena`; only then advance to rewrite.
+
 ### Commuted Boolean Array duplicate producers
 
 Baseline **fcdb6ba51**, evidence `build/arena-producer-array-commuted-duplicates`.
@@ -43,6 +78,12 @@ Preserve **975 / 166 / 4**, all 1,145 dictionaries, twenty-two receipts,
 producer receipt's retained parent. Append producer-only frame **229**;
 render **49.511s**. No new matrix marks, ACCEPTs, excluded rewrite-engine
 changes, unrelated tests or publication verification.
+
+Published **44c077244** to `origin/arena1`; immediately dispatched Bench
+**49712796653**, without waiting for or verifying publication. Actual post-push
+`origin arena` pull succeeds, already up to date, in **0.615s**. Strict audit:
+**613 source identities / 621 staged-worktree byte checks**. Advance schedule
+**#5** to **accept**; keep this handoff local until the next genuine milestone.
 
 ### Higher-order sequence semantic acceptance
 

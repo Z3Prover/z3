@@ -3108,7 +3108,7 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [Higher-order sequence semantic acceptance](#higher-order-sequence-semantic-acceptance)
+  - [Replacement regex-preimage semantic acceptance](#replacement-regex-preimage-semantic-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -3300,7 +3300,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Arithmetic / polynomial rewrites | 222 | 221 | 221 | 146 | 75 | 1 | 51.475 |
 | Bit-vector rewrites | 262 | 259 | 259 | 254 | 5 | 3 | 14.366 |
 | Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 3.767 |
-| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 351 | 67 | 0 | 77.457 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 361 | 57 | 0 | 73.293 |
 | Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 7.308 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 3.160 |
 | Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.019 |
@@ -3308,7 +3308,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.584 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 21.702 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.455 |
-| **Total** | 1145 | 1141 | 1141 | 975 | 166 | 4 | 192.745 |
+| **Total** | 1145 | 1141 | 1141 | 985 | 156 | 4 | 188.580 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -3571,6 +3571,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | array-commuted-boolean-complement-producers | 254 | 0 | 0 | 5 | 965 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-higher-algebra-semantic-acceptance | 254 | 0 | 0 | 5 | 975 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-commuted-boolean-duplicate-producers | 254 | 0 | 0 | 5 | 975 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| regex-replace-preimage-semantic-acceptance | 254 | 0 | 0 | 5 | 985 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3807,8 +3808,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | array-commuted-boolean-complement-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-higher-algebra-semantic-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-commuted-boolean-duplicate-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-replace-preimage-semantic-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Twenty-four actual frozen-binary certified Array declines become PASS on report row567, and the same twenty-four default public-path MISMATCHes become PASS: map AND/OR of the same operator over A B, followed by A, returns the original nested map. Cover all twelve one/two-index Bool/Int/opaque signatures for both operators. Rule28 authenticates canonical operators, arities, both Boolean mapped domains/ranges, array sorts and every source/nested/shared-operand link. Preserve the request/node/header ABI. Separate model-free shape, primitive pointwise and fuel-zero wrapper proofs; no accepted rewrite equations enter the model and proof limits remain unchanged. Named forged functions, mixed operators, nonshared operands and malformed metadata refuse. Genuine complete three-source proof/regeneration passes. Both affected native suites pass with634 direct/public checks and472 refusals, both proof modes and rollback; all28 generator regressions pass. All144 legacy and36 retained OR raw artifacts remain exact. The public normal forms intentionally improve. The genuine142-identity receipt changes four Array identities while preserving its original parent. Authenticate all428 unchanged production source/checked/tool identities without replay or reverification. Preserve975/166/4, all1145 case dictionaries, twenty-two scoped receipts,228 exact prior frames and39 supplemental badges. No new matrix marks or ACCEPTs. Native SHA256 55cc829d943be9c2a249948fa82e8833add157bcc4500a3dd4196bd60374c371.
+**Latest round:** Ten actual native DAGs move independently compiled PARTIAL to ACCEPT0. Ordinary one-character replace_all equals a finite-word map; inverse images distribute through concatenation, union, star and bounded powers/loops. Authenticated literals, finite ranges and allchar connect to ordinary languages. A small semantic language representation also closes actual DAG union association/commutation and literal-concatenation intermediates. Keep decoder shape, interval semantics and model bridges separate, without accepted-equation assumptions or increased proof limits. All520 compiled controls pass, retaining461 old outcomes, with twelve explicit fixture roots and the complete432-source implementation closure. All60 current native artifacts remain byte-exact. Fifty historical non-typed artifacts match; ten inherited typed-hash differences predate this milestone and earn zero gains. Preserve1135 unselected dictionaries,22 prior receipts,229 exact history frames,39 supplemental badges and142 producer identities. No native transport/engine edits, producer regeneration or unrelated tests.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3909,6 +3911,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`sequence-higher-algebra-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-higher-algebra); replayed 2026-12-16T03:33:28.889675+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`regex-replace-preimage-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-replace-preimage); replayed 2026-12-16T04:13:51.478650+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3925,33 +3929,32 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-### Higher-order sequence semantic acceptance
+### Replacement regex-preimage semantic acceptance
 
-The `sequence-higher-algebra-semantic-acceptance` receipt converts ten actual
-native DAGs, rows 746, 750-751, 754-757 and 760-762, from independently compiled
-PARTIAL baselines to ACCEPT0. Nine start at PARTIAL1; row754 starts at PARTIAL2
-and must discharge both obligations. Ordinary finite-list induction proves
-map identity/composition, indexed-map identity/concatenation/start-shifting/
-composition, accumulator identity, fold and indexed-fold concatenation, and
-fold/map composition. Primitive de Bruijn evaluation and lambda application
-connect those list operations to the typed AST; accepted rewrite equations
-are not assumptions. Model-free shape and semantic composition are separate.
+The `regex-replace-preimage-semantic-acceptance` receipt converts ten actual
+native DAGs, rows 809, 953 and 967-974, from independently compiled PARTIAL
+baselines to ACCEPT0. Ordinary one-character `replace_all` is a finite-word
+map. Its inverse image distributes through concatenation, union, star,
+powers and bounded loops. Authenticated literals, finite ranges and allchar
+connect the small language representation to ordinary regex semantics.
+The same representation closes actual intermediate union reassociation/
+commutation and literal-concatenation leaves, not just final expressions.
+No accepted rewrite equations are assumptions.
 
-Native tag448 authenticates the real indexed-fold family, zero parameters,
-four arguments, three Int function domains, Int index/accumulator/range and
-Seq Int input. Only row761's typed export changes. The unchanged old checker
-still returns all ten PARTIAL results on repaired transport, earning zero
-acceptance gains. All 51 original other artifacts and all 52 corrected
-baseline artifacts remain byte-identical.
+Separate model-free decoder shape, interval semantics and primitive model
+bridges rather than raise proof limits. All 520 compiled controls pass:
+36 bidirectional positives, 20 refusals, three advertised-root/transitivity/
+shared-DAG guards, and all 461 retained controls. Twelve explicit fixture
+roots and the complete 432-source implementation closure pass.
 
-All 461 compiled controls pass: forty bidirectional positives, 32 refusals,
-three advertised-root/transitivity/shared-DAG guards and 386 retained controls.
-Eleven explicit fixture roots and the complete production implementation closure
-pass. Preserve 142 producer identities, 1,135 unselected dictionaries, twenty-one
-prior receipts, 227 exact historical frames and 39 supplemental badges.
-Counts become 975 ACCEPT / 166 PARTIAL / 4 unsupported; append receipt22 and
-frame228. No native rewrite-engine changes, producer regeneration or unrelated
-tests.
+All 60 current baseline artifacts remain byte-identical. Fifty historical
+non-typed artifacts match; ten inherited typed-hash differences come from
+the already-published tag447 exporter, not this milestone. They earn zero
+transport or acceptance gains. Preserve 1,135 unselected dictionaries,
+22 receipts, 229 exact prior frames, 39 supplemental badges and 142 genuine
+producer identities. Counts become 985 ACCEPT / 156 PARTIAL / 4 unsupported;
+append receipt23 and frame230. No native transport or engine edits,
+producer regeneration, unrelated tests or publication verification.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -6443,7 +6446,7 @@ Compact ground operations are bounded. Reversal rows describe callable
 | `s^n=ε` becomes `n<=0 or s=ε` | ✓ | — | — | ✓ | ACCEPT 0; 0.237 | N/A | — | N/A | — | N/A | — |
 | `at(s,i)=ε` becomes `len(s)<=i or i<0` | ✓ | — | — | ✓ | ACCEPT 0; 0.118 | N/A | — | N/A | — | N/A | — |
 | `s^n=s^k`: empty base, both nonpositive, or equal positive exponents | ✓ | — | — | ✓ | ACCEPT 0; 0.353 | N/A | — | N/A | — | N/A | — |
-| Single-character literal `replace_all` equals literal string: singleton-regex membership obligation | ✓ | — | — | — | PARTIAL 1; 0.524 | N/A | — | N/A | — | N/A | — |
+| Single-character literal `replace_all` equals literal string: singleton-regex membership obligation | ✓ | — | — | ✓ | ACCEPT 0; 0.224 | N/A | — | N/A | — | N/A | — |
 | Cancel identical proper concat prefixes/suffixes from equality | ✓ | — | — | ✓ | ACCEPT 0; 0.108 | N/A | — | N/A | — | N/A | — |
 | Aligned units at concat edges emit element equality obligations and residual equality | ✓ | — | — | ✓ | ACCEPT 0; 0.161 | N/A | — | N/A | — | N/A | — |
 | Distinct aligned unit elements at concat edges give false | ✓ | — | — | ✓ | ACCEPT 0; 0.101 | N/A | — | N/A | — | N/A | — |
@@ -6649,7 +6652,7 @@ rows require a definite decision within those limits, not general symbolic evalu
 | Subject `replace_all(s,p,p)`: membership of `s` through recursive replacement normalization | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.054 | N/A | — | N/A | — | N/A | — |
 | Subject `replace(s,p,p)`: membership of `s` through recursive replacement normalization | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
 | Subject `replace_all(s,ε,q)`: membership of `s` through recursive replacement normalization | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.054 | N/A | — | N/A | — | N/A | — |
-| Distinct concrete singleton replacement characters, ground classical regex, fully supported inverse-image helper: inverse-image membership | ✓ | — | — | — | PARTIAL 2; 0.668 | N/A | — | N/A | — | N/A | — |
+| Distinct concrete singleton replacement characters, ground classical regex, fully supported inverse-image helper: inverse-image membership | ✓ | — | — | ✓ | ACCEPT 0; 0.244 | N/A | — | N/A | — | N/A | — |
 | Concrete-subject union matcher has accepting arm despite unsupported other arm: true | — | ✓ | — | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | N/A | — |
 | Concrete-subject intersection matcher has rejecting arm despite unsupported other arm: false | — | ✓ | — | ✓ | ACCEPT 0; 0.065 | N/A | — | N/A | — | N/A | — |
 | Concrete-subject difference matcher has rejecting left/accepting right despite unknown other side: false | — | ✓ | — | ✓ | ACCEPT 0; 0.095 | N/A | — | N/A | — | N/A | — |
@@ -6676,14 +6679,14 @@ Complement is not a supported recursive transformation branch.
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| Singleton output literal contains replaced-away character: empty inverse language | ✓ | — | — | — | PARTIAL 1; 0.426 | N/A | — | N/A | — | N/A | — |
-| Singleton output literal: replacement character becomes original-or-replacement choice; preserve other characters | ✓ | — | — | — | PARTIAL 1; 0.549 | N/A | — | N/A | — | N/A | — |
-| Range inverse excludes replaced-away character, expands replacement character to two-character choice, preserves other subranges | ✓ | — | — | — | PARTIAL 2; 0.844 | N/A | — | N/A | — | N/A | — |
-| Inverse image distributes over union/intersection | ✓ | — | — | — | PARTIAL 3; 1.156 | N/A | — | N/A | — | N/A | — |
-| Inverse image distributes over concat | ✓ | — | — | — | PARTIAL 2; 0.783 | N/A | — | N/A | — | N/A | — |
-| Inverse image commutes with star/plus/option | ✓ | — | — | — | PARTIAL 2; 0.650 | N/A | — | N/A | — | N/A | — |
-| Inverse image commutes with bounded/unbounded loop | ✓ | — | — | — | PARTIAL 2; 0.649 | N/A | — | N/A | — | N/A | — |
-| Inverse image preserves universal/all-character/empty/epsilon regexes | ✓ | — | — | — | PARTIAL 2; 0.710 | N/A | — | N/A | — | N/A | — |
+| Singleton output literal contains replaced-away character: empty inverse language | ✓ | — | — | ✓ | ACCEPT 0; 0.134 | N/A | — | N/A | — | N/A | — |
+| Singleton output literal: replacement character becomes original-or-replacement choice; preserve other characters | ✓ | — | — | ✓ | ACCEPT 0; 0.192 | N/A | — | N/A | — | N/A | — |
+| Range inverse excludes replaced-away character, expands replacement character to two-character choice, preserves other subranges | ✓ | — | — | ✓ | ACCEPT 0; 0.375 | N/A | — | N/A | — | N/A | — |
+| Inverse image distributes over union/intersection | ✓ | — | — | ✓ | ACCEPT 0; 0.529 | N/A | — | N/A | — | N/A | — |
+| Inverse image distributes over concat | ✓ | — | — | ✓ | ACCEPT 0; 0.283 | N/A | — | N/A | — | N/A | — |
+| Inverse image commutes with star/plus/option | ✓ | — | — | ✓ | ACCEPT 0; 0.277 | N/A | — | N/A | — | N/A | — |
+| Inverse image commutes with bounded/unbounded loop | ✓ | — | — | ✓ | ACCEPT 0; 0.276 | N/A | — | N/A | — | N/A | — |
+| Inverse image preserves universal/all-character/empty/epsilon regexes | ✓ | — | — | ✓ | ACCEPT 0; 0.262 | N/A | — | N/A | — | N/A | — |
 
 </div>
 

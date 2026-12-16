@@ -258,6 +258,19 @@ dispatcher from a failed 379s to a verified 35.7s, with a 13ms equality helper
 and 131ms bridge, without raising limits or assuming rewrite equations.
 Keep captured functions and offsets closed and preserve de Bruijn argument order.
 
+For one-character replacement/regex preimages, prove replacement-as-map and
+language inverse images independently of the AST model. Decode authenticated
+literals, bounded finite ranges, allchar, concatenation, union, star and loops
+into a small semantic representation; include every actual intermediate DAG
+leaf, such as union reassociation/reordering and literal concatenation. Isolate
+range decoding shape, interval semantics and the primitive model bridge:
+these verify in 43ms / 49ms / 110ms and reduce the failed 105s decoder proof
+to 34s without raising limits. Use `--acceptance-family regex-replace-preimage`
+and explicitly retain its twelve fixture roots and prior 461 control outcomes.
+If already-published exporter changes left historical typed hashes stale,
+retain that failed probe, require all other historical hashes to match, and
+freeze/replay current typed bytes exactly. Inherited drift earns no new gains.
+
 For commuted nested Boolean-map duplicates, retain the original nested node
 instead of reconstructing or sorting its operands. Authenticate both mapped
 functions, both Boolean domains, array signatures and the shared-child links;
