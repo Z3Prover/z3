@@ -17,6 +17,7 @@ module SR = Z3.Semantics.Agreement
 module RL = Z3.Arith.Real.Semantics
 module AR = Z3.Arith.Soundness
 module LIN = Z3.Arith.Real.Linear
+module RP = Z3.Arith.Real.Power.Model
 
 (* ---------------------------------------------------------------------- *)
 (* The root Real carrier: the identity on FStar.Real.real                   *)
@@ -30,7 +31,21 @@ let lemma_numeric_agreement (sch:S.checked_schema) (f:func_decl)
   : Lemma (requires RL.real_primitive sch)
           (ensures real_op (RL.classify f) == real_part (TR.numeric (S.signature sch) f)) =
   SR.lemma_int_primitive sch;
-  lemma_real_sorts f.domain
+  lemma_real_sorts f.domain;
+  if f = RP.declaration then ()
+  else match RL.classify f with
+  | RL.Numeral _ _ -> ()
+  | RL.Calculate _ -> ()
+  | RL.Divide -> ()
+  | RL.Power -> ()
+  | RL.ToReal -> ()
+  | RL.ToInt -> ()
+  | RL.IsInt -> ()
+  | RL.Compare _ -> ()
+  | RL.Other ->
+    if f.range = A.real_s then ()
+    else if f.range = A.int_s then ()
+    else ()
 
 let lemma_real_classify (sch:S.checked_schema) (f:func_decl)
   : Lemma (requires RL.real_primitive sch /\ ~(RL.Other? (RL.classify f)))
@@ -108,6 +123,16 @@ let lemma_root_meaning (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp 
        let b = TR.scalar #u #(S.signature sch) A.real_s y in
        if TR.decide (b == 0.0R) then ()
        else (TR.lemma_operator i f [x; y]; lemma_quotient a b)
+     | _ -> ())
+  | RL.Power ->
+    lemma_real_classify sch f;
+    assert (f.domain == [A.real_s; A.real_s]);
+    (match xs with
+     | [x; y] ->
+       lemma_real_value sch x;
+       lemma_real_value sch y;
+       lemma_real_value sch (i.V.application f [x; y]);
+       TR.law_real_power i f x y
      | _ -> ())
   | RL.ToReal ->
     lemma_real_classify sch f;

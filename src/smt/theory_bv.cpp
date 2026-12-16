@@ -811,16 +811,21 @@ namespace smt {
 
     void theory_bv::internalize_sub(app *n) {
         SASSERT(!ctx.e_internalized(n));                      
-        SASSERT(n->get_num_args() == 2);                                                
+        SASSERT(n->get_num_args() > 0);
         process_args(n);                                                               
         enode * e       = mk_enode(n);                                                  
         expr_ref_vector arg1_bits(m), arg2_bits(m), bits(m);                            
         get_arg_bits(e, 0, arg1_bits);                                                  
-        get_arg_bits(e, 1, arg2_bits);                                                  
-        SASSERT(arg1_bits.size() == arg2_bits.size());                                  
-        expr_ref carry(m);
-        m_bb.mk_subtracter(arg1_bits.size(), arg1_bits.data(), arg2_bits.data(), bits, carry);    
-        init_bits(e, bits);                                                                
+        for (unsigned i = 1; i < n->get_num_args(); ++i) {
+            arg2_bits.reset();
+            bits.reset();
+            get_arg_bits(e, i, arg2_bits);
+            SASSERT(arg1_bits.size() == arg2_bits.size());
+            expr_ref carry(m);
+            m_bb.mk_subtracter(arg1_bits.size(), arg1_bits.data(), arg2_bits.data(), bits, carry);
+            arg1_bits.swap(bits);
+        }
+        init_bits(e, arg1_bits);
     }
 
     START_DISABLE_EXTRA_SEMI_WARNING;

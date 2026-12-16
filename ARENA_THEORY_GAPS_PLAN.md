@@ -1,6 +1,95 @@
 # Closing the remaining arena theory gaps
 
-The source-stream instructions below are retained historical branch context, not instructions to change this arena1 checkout, its eight-worker ceiling or its two-minute idle schedule.
+## Active arena1 integration
+
+This session works only in `C:\z3arena-gaps` on `arena1`. The two-minute idle
+schedule skips busy ticks and alternates genuine producer milestones with
+batches of at least ten native-DAG PARTIAL-to-ACCEPT0 conversions. Use at most
+eight aggregate workers, normally four proof/build and two native-test workers.
+These directions override branch, cadence, worker and batch policies in retained
+source-stream history below. Publication is dispatch-only; do not verify Pages.
+
+The required post-push pull of `a6b3653ea` into `3d8e7c2fb` now passes a fresh
+combined native replay: **1,036 ACCEPT /107 PARTIAL /two unsupported**.
+Evidence is `build/arena-integrate-a6b3653ea`. Preserve both parents, all252
+exact incoming frames and23 scoped receipts. Retain the initial integration
+measurement253 and the fresh indexed-proof-byte measurement254.
+Every incoming ACCEPT survives; integration preservation earns no new ten-case
+conversion gains. All3,105 global controls and the independent ten-row/520-control
+preimage family pass, with478 production inputs,79 full/12 scoped fixture roots,
+five affected native suites and60 targeted Python regressions (27 publication,
+28 generator, five registration/ordering).
+
+Split BV modular normalization and the 359.6s membership monolith into small
+verified lemmas without changing public contracts or limits. Account for all
+new helper work (about0.94s /91.6s), not just the final composition steps.
+The full producer closure is genuinely regenerated, but its cold1,857s route
+is avoidable next time: the incoming verified receipt has exact unselected
+hashes and only four selected Array mismatches, so it is a valid retention
+base for `--array-only`. Never patch hashes or retain an unselected mismatch.
+The final byte preflight normalizes exactly seven newly imported checker-only
+arithmetic inputs to their indexed LF form and genuinely refreshes the
+478-source gate/full/scoped replay evidence. Keep the prior measurement;
+producer inputs, all six recorded native inputs and the binary are unchanged,
+so no native rebuild or producer regeneration is warranted.
+
+After strict audit, commit/push only `arena1`, dispatch Bench without checking
+Pages, and actually pull `origin arena` again. Only then advance to the next
+producer milestone. Keep that post-push handoff local and do not publish it
+alone or duplicate completed verification commands.
+
+## Retained arena3 continuation
+
+This checkout stays on `arena3`, with the existing five-minute arena monitor
+and at most 32 shared workers. Push only `arena3`, then immediately pull arena.
+This paragraph and the arena3-specific policies below describe their original
+source stream, not instructions to switch the active arena1 checkout.
+
+The ten indexed-integer/configured-BV gains were validated and pushed as
+`a93b744af`. The required pull integrates `6d4133b29`, retaining an exact union
+of 883 ACCEPT / 258 PARTIAL / 4 unsupported and all parent histories.
+Merged validation passes ten ACCEPT0 DAGs, 35 controls, 412 production proof
+inputs, 64 replay clients and four affected native suites. This adds no gains
+and makes no fresh full-matrix claim. All 584 source hashes and 142 producer
+inputs are exact. Indexed/legacy controls now use 40000/40100 to avoid incoming
+value-ITE controls at 29000; historical receipt IDs remain unchanged.
+
+The user removed the minimum improvement threshold on 2026-12-15. Validate
+and publish coherent individual fixes or small batches; do not wait for ten.
+The native SMOD zero-dividend guard is pushed in `64667a409`. Row 527 now
+passes scoped guarded-DAG ACCEPT 0 with 20 controls, all 414 production
+dependencies and all 64 replay clients; no SMOD0/UREM0 coherence is assumed.
+N-ary NAND/NOR, left-folded XNOR, recursive definition correspondence and
+possibly finite array carriers remain explicit boundaries.
+
+The approved subtraction milestone defines unary `bvsub` as identity and
+nonempty n-ary `bvsub` as the left fold of binary modular subtraction.
+Nullary subtraction is rejected, and subtraction is not associative.
+Genuine native declarations now support rows 288/296. Both actual DAGs pass
+scoped ACCEPT 0 with eight positive and ten refusal controls. The linear
+checker is connected to the constructive fold semantics by a proved value
+lemma. Complete feature closure, replay clients and downstream native
+consumers are validated before publication; only these two retained rows
+may change. Preserve prior unsupported dictionaries in the scoped receipt.
+
+The subsequent required pull adds `017708dfa` locally: a proved left-fold
+n-ary BV subtraction foundation and its renderer badge, not native arity
+support or new replay ACCEPTs. The validated replay implementation is unchanged.
+Its original dated proof remains historical evidence. The current subtraction
+milestone extends that foundation with unary identity and genuine native
+arity support rather than recounting its original semantic badge as a gain.
+
+The next `arena3` update merges `f6a17ee84` (BV equality normalization and
+disjoint-field packing) as `9c8c18cfa`, retaining both source streams and all
+matrix/history evidence. Six native suites, both incoming public snapshots,
+the new priority proofs and renderer tests pass. The subsequent guarded SMOD
+milestone closes row 527 under the already-approved semantics. Current totals
+are **886 ACCEPT / 257 PARTIAL / 2 unsupported**, with 212 frames; BV has
+**261 ACCEPT / 0 PARTIAL / 1 unsupported**. The remaining BV row 340 needs an
+explicit n-ary NAND/NOR semantic/representation decision before implementation.
+Do not silently choose a fold or change the odd-arity XNOR boundary.
+
+## Retained source-stream plan
 
 Baseline: `fc383e092` on `arena`. Follow `.github/copilot-instructions.md`.
 This plan excludes arithmetic, bit-vector, and sequence/regex rewrite rules.
@@ -1884,20 +1973,50 @@ Native `/a` passes all 161 tests, and CLI/Python smoke checks pass.
 All 113 producer hashes remain exact. Push only arena3, immediately pull arena,
 and verify the pinned publication and all three exact live asset bytes.
 
-### Next milestone: remaining BV semantics
+### Validated milestone: indexed integers and configured BV semantics
 
-The retained BV section has 254 ACCEPT, five PARTIAL and three unsupported
-rows. Prioritize 517/520/524/526/527: authenticate native div0/internal
-declarations, model the configured zero-divisor behavior (including unary
-div0 functions), then prove each actual native intermediate rather than
-substituting high-level SMT division semantics. Add wrong-mode, wrong-symbol,
-zero/nonzero divisor and endpoint-budget refusal controls.
+Source investigation after integrating `86627ea88` (retained 774/367/4,
+163 history frames) establishes a semantic decision, not just missing tags:
+`Z3.Bv.Semantics.bvudiv/bvurem` use standard totalized SMT-LIB semantics.
+Native `bv_rewriter.cpp:1210-1213,1250-1255` instead introduces arbitrary unary
+div0 functions when `hi_div0=false`; those constructors previously lacked native
+replay transport tags. The producer's existing
+`Z3.Arena.Bv.CertificateModel.fsti:89-97` already distinguishes these modes
+through a separate `external0` interpretation. Do not silently change the
+standard checker to use that interpretation.
+
+An explicitly separate legacy-div0 checker now covers 517/520/524/526,
+leaving standard replay unchanged and retaining a named semantic contract.
+Row 527 needs separate treatment: native SMOD with zero dividend becomes UREM
+before the zero-divisor case (`bv_rewriter.cpp:1465-1473`). With independent
+arbitrary SMOD0/UREM0 functions, their values at zero need not agree. Merely
+adding legacy tags or assuming this rewrite is sound would not prove it.
+Keep 527 pending unless a source-enforced correspondence is established.
+The user approved the separate legacy profile. Implement the eight-bit,
+value-indexed arbitrary-zero-function contract in `Z3.Bv.LegacyDiv0.model`,
+with no fallback to standard BV division. Pair rows 517/520/524/526 with
+indexed-Int rows 271/272/274/276/277/279, retaining authenticated widths and
+primitive modular bitwise/shift meanings. Prove constructive model witnesses,
+refusal controls and the actual native intermediates before the ten-row
+validation/publication gate. Row 527 remains pending; no new acceptance is
+claimed until genuine native-DAG replay succeeds.
+
+All ten selected native DAGs now replay as ACCEPT 0, with 35 positive,
+refusal, mode, root, disconnected-proof and shared-leaf controls passing.
+The initially empty 60-source feature cone verifies at factor one with fresh
+solvers; all 384 production dependencies and all 56 replay clients verify.
+The native suite passes 161/161 tests; CLI and rebuilt Python smoke tests pass.
+The retained snapshot is 784 ACCEPT / 357 PARTIAL / 4 unsupported, preserving
+all 1,135 unselected dictionaries, 163 prior history frames and old receipts.
+All 525 attested source hashes and 113 producer inputs match staged/worktree
+bytes. Receipts are in `build\arena_indexed_legacy`.
+The BV section now has 258 ACCEPT, one PARTIAL (527) and three unsupported rows.
 
 Rows 288/296/340 are native unsupported-arity obligations, not proved rewrites;
 do not manufacture acceptance by replacing their source operations. Preserve
-the left-folded binary-XNOR boundary for 342. Pair genuine closures of the five
-remaining BV partials with at least five additional source-grounded gains before
-an expensive campaign/publication; no sub-ten batch or recounted incoming gains.
+the left-folded binary-XNOR boundary for 342. Future batches still require ten
+genuine source-grounded gains before an expensive campaign/publication; no
+sub-ten batch, assumed SMOD0/UREM0 coherence or recounted incoming gains.
 Recursive rows 1127-1132 still require definition correspondence, and array 580
 must preserve possibly finite or singleton carriers.
 

@@ -16,6 +16,7 @@ module R = Z3.Proof.Clause
 module D = Z3.Ast.Scope
 module L = FStar.List.Tot
 module F = Z3.Arith.Real.RewriteFloor
+module RP = Z3.Arith.Real.Power.Model
 
 let lemma_classify_numeral (n:int) (d:pos)
   : Lemma (classify (real_numeral_decl n d) == Numeral n d) = ()
@@ -184,6 +185,30 @@ let lemma_real_binary_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolea
                     (o == A.Mul ==> z == x *. y))) =
   lemma_real_binary_value_at s bc model other reals scope rho f a b o;
   lemma_calculate_pair o (real_at s bc model other reals scope rho a) (real_at s bc model other reals scope rho b)
+
+#push-options "--fuel 2 --ifuel 1 --z3rlimit 10"
+let lemma_real_power_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                        (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                        (reals:carrier base) (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                        (f:func_decl) (a b:expr)
+  : Lemma (requires real_laws s bc model other reals /\ D.scoped scope (App f [a; b]) /\
+                    classify f == Power)
+          (ensures D.scoped scope a /\ D.scoped scope b /\ get_sort a == A.real_s /\ get_sort b == A.real_s /\
+                   get_sort (App f [a; b]) == A.real_s /\
+                   real_at s bc model other reals scope rho (App f [a; b]) ==
+                   RP.value (real_at s bc model other reals scope rho a)
+                            (real_at s bc model other reals scope rho b)) =
+  V.lemma_sort_eq (get_sort a) A.real_s;
+  V.lemma_sort_eq (get_sort b) A.real_s;
+  lemma_evaluate_real_at s bc model other scope rho f [a; b];
+  let va = T.evaluate_at s bc model other scope rho a in
+  let vb = T.evaluate_at s bc model other scope rho b in
+  let xs = T.evaluate_arguments_at s bc model other scope rho [a; b] f.domain in
+  assert_norm (T.evaluate_arguments_at s bc model other scope rho [a; b]
+    [A.real_s; A.real_s] == [va; vb]);
+  assert (xs == [va; vb]);
+  assert (real_meaning s bc model.T.integers reals f xs (T.application s bc model other f xs))
+#pop-options
 
 let lemma_real_comparison_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                              (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

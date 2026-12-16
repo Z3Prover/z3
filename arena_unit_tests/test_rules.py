@@ -277,8 +277,9 @@ class GroupedContextReplay(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             cases = [dict(row=i, id=str(i), status="PASS", artifacts_sha256={},
-                          options="fixture_model_values:true" if i == 65 else "")
-                     for i in range(1, 66)]
+                          options="fixture_model_values:true" if i == 65 else
+                          "hi_div0:false" if i == 66 else "hi_div0:true")
+                     for i in range(1, 67)]
             (output / "extracted.json").write_text(json.dumps(dict(cases=cases)))
             fragment = output / "fixture.fst.inc"
             fragment.write_text("")
@@ -297,6 +298,26 @@ class GroupedContextReplay(unittest.TestCase):
             self.assertIn("let p, a, b = fixture_65 ();\n      ArenaContextReplay.check p a b", text)
             self.assertIn("let p, a, b = fixture_1 ();\n      ArenaReplay.check p a b", text)
             self.assertEqual(text.count("ArenaContextReplay.check p a b"), 1)
+            self.assertIn("let p, a, b = fixture_66 ();\n      ArenaLegacyBvReplay.check p a b", text)
+            self.assertEqual(text.count("ArenaLegacyBvReplay.check p a b"), 1)
+
+    def test_incompatible_semantic_profiles_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            case = dict(row=517, id="r0517", status="PASS", artifacts_sha256={},
+                        options="fixture_model_values:true hi_div0:false")
+            (output / "extracted.json").write_text(json.dumps(dict(cases=[case])))
+            fragment = output / "fixture.fst.inc"
+            fragment.write_text("")
+            args = SimpleNamespace(output=output, cache=output / "cache",
+                                   fstar=Path("fstar"), smt=Path("z3"), jobs=2)
+            with patch.object(run.sys, "platform", "linux"), \
+                 patch.dict(sys.modules, checker_scope=SimpleNamespace()), \
+                 patch.object(run, "validate_sources"), \
+                 patch.object(run, "validate_artifact", return_value=fragment), \
+                 patch.object(run, "prepare", return_value=({}, "5.5.0")):
+                with self.assertRaisesRegex(ValueError, "cannot be combined"):
+                    run.pulse(args)
 
 
 class ScopedAcceptance(unittest.TestCase):
@@ -403,11 +424,38 @@ class ScopedAcceptance(unittest.TestCase):
         self.args.rows = self.numbers
         self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
 
-    def test_smaller_batch_requires_explicit_threshold(self):
+    def test_explicit_larger_threshold_is_enforced(self):
         self.select_seven()
+        self.args.minimum_gains = 10
         with self.assertRaisesRegex(ValueError, "at least 10 genuine"):
             self.update()
         self.publish.assert_not_called()
+
+    def test_single_gain_is_sufficient_by_default(self):
+        vars(self.args).pop("minimum_gains", None)
+        self.numbers = {min(self.numbers)}
+        self.args.rows = self.numbers
+        self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
+        self.update()
+        result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["scoped_replays"][-1]["minimum_gains"], 1)
+
+    def test_unsupported_conversion_preserves_original_evidence(self):
+        for item in self.baseline["cases"]:
+            if item["row"] in self.numbers:
+                item.update(status="UNSUPPORTED", reason="previously unavailable arity")
+                item.pop("pulse", None)
+        (self.here / "results.json").write_text(json.dumps(self.baseline), encoding="utf-8")
+        for item in self.data["cases"]:
+            item.pop("reason", None)
+        self.update()
+        result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["scoped_replays"][-1]["previous_cases"],
+                         [c for c in self.baseline["cases"] if c["row"] in self.numbers])
+        for item in result["cases"]:
+            if item["row"] in self.numbers:
+                self.assertEqual(item["pulse"], "ACCEPT")
+                self.assertNotIn("reason", item)
 
     def test_explicit_smaller_batch_records_its_threshold(self):
         self.select_seven()
@@ -422,6 +470,20 @@ class ScopedAcceptance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must be positive"):
             self.update()
         self.publish.assert_not_called()
+
+
+class ArithmeticIndexedScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-indexed"
+    row_numbers = set(range(271, 280))
+
+    def setUp(self):
+        super().setUp()
+        self.args.minimum_gains = len(self.numbers)
+
+
+class ArithmeticRealPowerScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-real-power"
+    row_numbers = {112, 113, 135, *range(225, 230), 234, 235}
 
 
 class ArithmeticPowerScopedAcceptance(ScopedAcceptance):
@@ -555,11 +617,14 @@ class CertificationProgress(unittest.TestCase):
             self.data, "Test: current replay baseline", history=self.history)
 
     def test_round_deltas_and_idempotence(self):
+        added = next(item for item in self.data["cases"]
+                     if 287 <= item["row"] <= 548 and item.get("pulse") == "ACCEPT")
+        added["pulse"] = "PARTIAL"
+        self.history = run.certification_history(
+            self.data, "Test: baseline with an available BV obligation", history=self.history)
         previous = copy.deepcopy(self.history)
         checked = set(previous["rounds"][-1]["bv_checked_rows"])
         removed = next(item for item in self.data["cases"] if item["row"] in checked)
-        added = next(item for item in self.data["cases"]
-                     if 287 <= item["row"] <= 548 and item["status"] == "PASS" and item.get("pulse") == "PARTIAL")
         removed["pulse"], added["pulse"] = "PARTIAL", "ACCEPT"
         result = run.certification_history(self.data, "Test: replacement", "test", previous)
         self.assertEqual(previous, self.history)

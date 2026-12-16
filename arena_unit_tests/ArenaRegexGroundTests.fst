@@ -128,7 +128,7 @@ fn run (index:I.t)
   if (I.v index >= 34000 && I.v index < 34048) {
     cases_length ();
     let a,b = L.index cases (I.v index-34000);
-    ArenaReplay.check (Rewrite a b) a b
+    if (N.check a b) { ArenaReplay.check (Rewrite a b) a b } else { 1ul }
   } else {
     Previous.run index
   }

@@ -47,7 +47,6 @@ module LoopRegex = ArenaRegexLoopTests
 module ClosureRegex = ArenaRegexClosureTests
 module MembershipRegex = ArenaRegexMembershipTests
 module StructuralRegex = ArenaRegexStructuralTests
-module GroundRegex = ArenaRegexGroundTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 module PB = ArenaPbTests
@@ -73,7 +72,34 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 31000 && I.v index < 31300) {
+  if (I.v index >= 40200 && I.v index < 40218) {
+    T.run index
+  } else if (ArenaIndexedLegacyTests.selected (I.v index)) {
+    ArenaIndexedLegacyTests.run index
+  } else if (I.v index >= 38000 && I.v index < 38040) {
+    ArenaSeqWordTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaSeqWordTests.cases (I.v index - 38000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 37000 && I.v index < 37040) {
+    ArenaRegexSingletonClassTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaRegexSingletonClassTests.cases (I.v index - 37000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 36000 && I.v index < 36040) {
+    ArenaRegexRepetitionTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaRegexRepetitionTests.cases (I.v index - 36000);
+    // Refusal controls target this classifier, not the union of sound rules.
+    if (Z3.Regex.RepetitionDispatch.check a b) {
+      ArenaReplay.check (Rewrite a b) a b
+    } else { 1ul }
+  } else if (I.v index >= 35000 && I.v index < 35040) {
+    ArenaRegexRangeEmptinessTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaRegexRangeEmptinessTests.cases (I.v index - 35000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 34000 && I.v index < 34040) {
+    ArenaRegexMembershipStructureTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaRegexMembershipStructureTests.cases (I.v index - 34000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 31000 && I.v index < 31300) {
     ArenaRegexAlgebraTests.run index
   } else if (I.v index >= 30000 && I.v index < 30300) {
     ArenaCharacterTests.run index
@@ -95,8 +121,6 @@ fn run (index:I.t)
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
-  } else if (I.v index >= 34000 && I.v index < 34048) {
-    GroundRegex.run index
   } else if (I.v index >= 33000 && I.v index < 33040) {
     StructuralRegex.run index
   } else if (I.v index >= 32000 && I.v index < 32040) {
@@ -1708,10 +1732,14 @@ fn run (index:I.t)
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 10700 && I.v index < 10722) {
         let a, b = A.power_pair (I.v index - 10700);
-        ArenaReplay.check (Rewrite a b) a b
+        if (Z3.Arith.RewriteDispatch.leaf a b) {
+          ArenaReplay.check (Rewrite a b) a b
+        } else { 1ul }
       } else if (I.v index >= 10800 && I.v index < 10840) {
         let a, b = A.power_choice_pair (I.v index - 10800);
-        ArenaReplay.check (Rewrite a b) a b
+        if (Z3.Arith.Integer.RewritePowerChoice.check a b) {
+          ArenaReplay.check (Rewrite a b) a b
+        } else { 1ul }
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
         let a = code % 256;

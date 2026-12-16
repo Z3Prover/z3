@@ -19,6 +19,9 @@ let lemma_lowering (#n:pos) (x y:S.bv n) (rest:list (S.bv n))
 let lemma_binary (#n:pos) (x y:S.bv n)
   : Lemma (evaluate [x; y] == S.bvsub x y) = ()
 
+let lemma_unary (#n:pos) (x:S.bv n)
+  : Lemma (evaluate [x] == x) = ()
+
 let rec lemma_fold_value (#n:pos) (first:S.bv n) (rest:list (S.bv n))
   : Lemma (fold first rest == (first - sum rest) % pow2 n)
           (decreases rest) =

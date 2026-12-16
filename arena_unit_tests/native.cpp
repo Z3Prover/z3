@@ -25,6 +25,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/arith_rewriter.h"
 #include "ast/rewriter/expr_safe_replace.h"
+#include "math/polynomial/algebraic_numbers.h"
 #include "parsers/smt2/smt2parser.h"
 #include "native_bv.h"
 #include "native_seq.h"
@@ -33,6 +34,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <iostream>
 #include <map>
 #include <set>
 #include <sstream>
@@ -102,8 +104,9 @@ struct exporter {
     datatype_util datatypes;
     datalog::dl_decl_util domains;
     fpa_util floats;
+    expr_ref_vector expanded_literals;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m), domains(m), floats(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m), domains(m), floats(m), expanded_literals(m) {}
 
     bool datatype_shape(sort* s, unsigned& first, int& second) {
         if (!datatypes.is_datatype(s)) return false;
@@ -594,6 +597,15 @@ struct exporter {
             case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
             case OP_ABS: return d->get_num_parameters() == 0 ? 39 : 0;
             case OP_POWER: return d->get_num_parameters() == 0 ? 40 : 0;
+            case OP_ARITH_BAND: case OP_ARITH_SHL: case OP_ARITH_LSHR: case OP_ARITH_ASHR:
+                if (!binary_int || d->get_arity() != 2 || d->get_num_parameters() != 1 ||
+                    !d->get_parameter(0).is_int() || d->get_parameter(0).get_int() < 0)
+                    return 0;
+                for (unsigned i = 0; i < 2; ++i)
+                    if (!arith.is_int(a->get_arg(i)) || d->get_domain(i) != a->get_arg(i)->get_sort())
+                        return 0;
+                params = {std::to_string(d->get_parameter(0).get_int())};
+                return k == OP_ARITH_BAND ? 41 : k == OP_ARITH_SHL ? 42 : k == OP_ARITH_LSHR ? 43 : 44;
             case OP_IDIVIDES:
                 if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_int())
                     return 0;
@@ -674,6 +686,11 @@ struct exporter {
             case OP_BSDIV_I: result = 161; break;
             case OP_BSREM_I: result = 162; break;
             case OP_BSMOD_I: result = 163; break;
+            case OP_BUDIV0: result = 164; break;
+            case OP_BUREM0: result = 165; break;
+            case OP_BSDIV0: result = 166; break;
+            case OP_BSREM0: result = 167; break;
+            case OP_BSMOD0: result = 168; break;
             case OP_SIGN_EXT: result = 120; break;
             case OP_REPEAT: result = 121; break;
             case OP_ROTATE_LEFT: result = 122; break;
@@ -683,6 +700,12 @@ struct exporter {
             default: return 0;
             }
             if (!result) return 0;
+            if (result >= 164 && result <= 168 &&
+                (a->get_num_args() != 1 || d->get_arity() != 1 ||
+                 d->get_num_parameters() != 0 || !bv.is_bv(a) ||
+                 a->get_arg(0)->get_sort() != a->get_sort() ||
+                 d->get_domain(0) != a->get_sort()))
+                return 0;
             if (result == 143 || result == 144) return result;
             if (result == 112) {
                 for (expr* arg : *a) params.push_back(std::to_string(bv.get_bv_size(arg)));
@@ -848,11 +871,37 @@ struct exporter {
         return 0;
     }
 
+    bool quadratic_literal(expr* e, expr_ref& normalized) {
+        if (!arith.is_real(e) || !arith.is_irrational_algebraic_numeral(e)) return false;
+        auto& am = arith.am();
+        auto const& number = arith.to_irrational_algebraic_numeral(e);
+        scoped_mpz_vector coefficients(am.qm());
+        am.get_polynomial(number, coefficients);
+        if (coefficients.size() != 3 || !am.qm().is_one(coefficients[2]) ||
+            !am.qm().is_zero(coefficients[1]) || !am.qm().is_neg(coefficients[0]))
+            return false;
+        rational radicand = -rational(coefficients[0]);
+        if (radicand > rational("18446744073709551616")) return false;
+        unsigned index = am.get_i(number);
+        if (index != 1 && index != 2) return false;
+        expr_ref base(arith.mk_numeral(radicand, false), m);
+        expr_ref exponent(arith.mk_numeral(rational(1, 2), false), m);
+        expr_ref root(arith.mk_power(base, exponent), m);
+        normalized = index == 1 ? arith.mk_uminus(root) : root.get();
+        return true;
+    }
+
     std::string expr_name(expr* e) {
         std::string name = "e" + std::to_string(e->get_id());
         if (!expressions.insert(e->get_id()).second) return name;
         std::ostringstream value;
-        if (is_var(e)) value << "Var " << to_var(e)->get_idx() << ' ' << sort_text(e->get_sort());
+        expr_ref normalized(m);
+        if (quadratic_literal(e, normalized)) {
+            // Keep synthetic AST IDs live for the exporter's expression-name cache.
+            expanded_literals.push_back(normalized);
+            value << expr_name(normalized);
+        }
+        else if (is_var(e)) value << "Var " << to_var(e)->get_idx() << ' ' << sort_text(e->get_sort());
         else if (is_quantifier(e)) {
             auto* q = to_quantifier(e);
             std::string body = expr_name(q->get_expr());
@@ -869,6 +918,10 @@ struct exporter {
             for (expr* arg : *a) args.push_back(expr_name(arg));
             unsigned op = tag(a, params);
             std::string declaration_name = a->get_decl()->get_name().str();
+            if (op >= 41 && op <= 44) {
+                char const* names[] = {"int.band", "int.shl", "int.lshr", "int.ashr"};
+                declaration_name = names[op - 41];
+            }
             if (op == 400) declaration_name = "seq.empty";
             if (op == 417) declaration_name = "seq.power";
             if (op == 422) declaration_name = "String";
@@ -1464,6 +1517,102 @@ void test_regex_membership_transport() {
     }
 }
 
+void test_quadratic_algebraic_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    auto& am = arith.am();
+    expr_ref_vector literals(m);
+    auto check = [&](algebraic_numbers::anum const& value, bool supported, bool negative, int radicand = 0) {
+        expr_ref literal(arith.mk_numeral(am, value, false), m);
+        literals.push_back(literal);
+        std::ostringstream output;
+        exporter e(m, output);
+        e.expr_name(literal);
+        std::string text = output.str();
+        bool power = text.find("interp = Some 40") != std::string::npos;
+        if (power != supported)
+            throw std::runtime_error("quadratic algebraic literal lost its checked root representation");
+        if (supported && (text.find("RootObject") != std::string::npos ||
+                          (text.find("interp = Some 25") != std::string::npos) != negative ||
+                          text.find("int_params = [" + std::to_string(radicand) + "; 1]") == std::string::npos ||
+                          text.find("int_params = [1; 2]") == std::string::npos))
+            throw std::runtime_error("quadratic algebraic root selection was not preserved");
+    };
+    for (int n : {2, 3}) {
+        scoped_anum source(am), root(am);
+        am.set(source, n);
+        am.root(source, 2, root);
+        check(root, true, false, n);
+        am.neg(root);
+        check(root, true, true, n);
+    }
+    scoped_anum source(am), root(am), shifted(am), one(am);
+    am.set(source, 2);
+    am.root(source, 3, root);
+    check(root, false, false);
+    am.root(source, 2, root);
+    am.set(one, 1);
+    am.add(root, one, shifted);
+    check(shifted, false, false);
+    am.set(source, rational("36893488147419103232").to_mpq());
+    am.root(source, 2, root);
+    check(root, false, false);
+    expr_ref named(m.mk_const("RootObject", arith.mk_real()), m);
+    std::ostringstream output;
+    exporter e(m, output);
+    e.expr_name(named);
+    if (output.str().find("interp = Some 40") != std::string::npos)
+        throw std::runtime_error("an opaque algebraic namesake acquired root semantics");
+}
+
+void test_indexed_integer_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    sort* integer = arith.mk_int();
+    sort* domains[] = {integer, integer};
+    expr_ref x(m.mk_const("indexed-x", integer), m), y(m.mk_const("indexed-y", integer), m);
+    expr_ref_vector exported(m);
+    struct sample { decl_kind kind; unsigned tag; char const* name; };
+    for (auto const& s : {sample{OP_ARITH_BAND, 41, "int.band"},
+                          sample{OP_ARITH_SHL, 42, "int.shl"},
+                          sample{OP_ARITH_LSHR, 43, "int.lshr"},
+                          sample{OP_ARITH_ASHR, 44, "int.ashr"}}) {
+        for (unsigned width : {0u, 1u, 8u, 65u, 4096u}) {
+            parameter index(width);
+            func_decl_ref declaration(m.mk_func_decl(arith.get_family_id(), s.kind, 1, &index,
+                                                     2, domains, integer), m);
+            expr_ref term(m.mk_app(declaration.get(), x.get(), y.get()), m);
+            exported.push_back(term);
+            std::vector<std::string> parameters;
+            if (e.tag(to_app(term), parameters) != s.tag ||
+                parameters != std::vector<std::string>{std::to_string(width)})
+                throw std::runtime_error("incorrect indexed integer parameter transport");
+            e.expr_name(term);
+            if (output.str().find(std::string("decl_name = \"") + s.name + "\"") == std::string::npos)
+                throw std::runtime_error("incorrect indexed integer canonical name");
+        }
+        parameter negative_width(-1);
+        func_decl_ref invalid(m.mk_func_decl(arith.get_family_id(), s.kind, 1, &negative_width,
+                                            2, domains, integer), m);
+        expr_ref invalid_term(m.mk_app(invalid.get(), x.get(), y.get()), m);
+        std::vector<std::string> invalid_parameters;
+        if (e.tag(to_app(invalid_term), invalid_parameters) != 0 || !invalid_parameters.empty())
+            throw std::runtime_error("negative indexed width was interpreted");
+        for (char const* name : {s.name, s.name + 4}) {
+            func_decl_ref declaration(m.mk_func_decl(symbol(name), 2, domains, integer), m);
+            expr_ref term(m.mk_app(declaration.get(), x.get(), y.get()), m);
+            std::vector<std::string> parameters;
+            if (e.tag(to_app(term), parameters) != 708 ||
+                parameters != std::vector<std::string>{std::to_string(declaration->get_id())})
+                throw std::runtime_error("uninterpreted name spoofed indexed integer transport");
+        }
+    }
+}
+
 void test_bit_predicate_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -1479,11 +1628,84 @@ void test_bit_predicate_parameters() {
             throw std::runtime_error("incorrect bit predicate parameter transport");
     }
 }
+
+void test_indexed_bitwise_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    expr_ref x(m.mk_const("indexed-x", arith.mk_int()), m);
+    expr_ref y(arith.mk_int(2), m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (unsigned width : {0u, 1u, 8u, 64u}) {
+        parameter p(width);
+        expr* args[] = {x, y};
+        for (auto [kind, tag] : {std::pair{OP_ARITH_BAND, 41u},
+                                 std::pair{OP_ARITH_SHL, 42u},
+                                 std::pair{OP_ARITH_LSHR, 43u},
+                                 std::pair{OP_ARITH_ASHR, 44u}}) {
+            expr_ref term(m.mk_app(arith.get_family_id(), kind, 1, &p, 2, args), m);
+            std::vector<std::string> parameters;
+            if (e.tag(to_app(term), parameters) != tag ||
+                parameters != std::vector<std::string>{std::to_string(width)})
+                throw std::runtime_error("indexed integer bitwise width or identity was lost");
+        }
+    }
+    sort* signature[] = {arith.mk_int(), arith.mk_int()};
+    func_decl_ref named(m.mk_func_decl(symbol("band"), 2, signature, arith.mk_int()), m);
+    expr_ref lookalike(m.mk_app(named, x.get(), y.get()), m);
+    std::vector<std::string> parameters;
+    if (unsigned tag = e.tag(to_app(lookalike), parameters); tag >= 41 && tag <= 44)
+        throw std::runtime_error("uninterpreted indexed bitwise lookalike acquired a builtin tag");
+    for (int width : {-1, -8}) {
+        parameter p(width);
+        func_decl_info info(arith.get_family_id(), OP_ARITH_BAND, 1, &p);
+        func_decl_ref forged(m.mk_func_decl(symbol("band"), 2, signature, arith.mk_int(), info), m);
+        expr_ref term(m.mk_app(forged, x.get(), y.get()), m);
+        parameters.clear();
+        if (e.tag(to_app(term), parameters) != 0 || !parameters.empty())
+            throw std::runtime_error("invalid indexed bitwise width was accepted");
+    }
+}
+
+void test_legacy_div0_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (unsigned width : {1u, 8u, 65u}) {
+        expr_ref x(m.mk_const("legacy-div0-x", bv.mk_sort(width)), m);
+        for (auto [kind, tag] : {std::pair{OP_BUDIV0, 164u}, std::pair{OP_BUREM0, 165u},
+                                 std::pair{OP_BSDIV0, 166u}, std::pair{OP_BSREM0, 167u},
+                                 std::pair{OP_BSMOD0, 168u}}) {
+            expr_ref term(m.mk_app(bv.get_family_id(), kind, x.get()), m);
+            std::vector<std::string> parameters;
+            if (e.tag(to_app(term), parameters) != tag ||
+                parameters != std::vector<std::string>{std::to_string(width)})
+                throw std::runtime_error("legacy bit-vector zero-function identity was lost");
+        }
+        sort* signature[] = {bv.mk_sort(width)};
+        func_decl_ref named(m.mk_func_decl(symbol("bvudiv0"), 1, signature, bv.mk_sort(width)), m);
+        expr_ref lookalike(m.mk_app(named, x.get()), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(lookalike), parameters) != 0)
+            throw std::runtime_error("uninterpreted div0 lookalike acquired a builtin tag");
+    }
+}
 }
 
 void tst_arena_unit_tests(char** argv, int argc, int& i) {
     if (i + 2 >= argc) throw std::runtime_error("arena_unit_tests needs cases.tsv and output-directory");
     test_rotation_parameters();
+    try {
+        test_quadratic_algebraic_transport();
+        test_indexed_integer_transport();
+    }
+    catch (std::exception const& ex) {
+        std::cerr << ex.what() << std::endl;
+        throw;
+    }
     test_bit_predicate_parameters();
     test_regex_membership_transport();
     test_arithmetic_cast_transport();
@@ -1495,6 +1717,8 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     test_integer_array_function_transport();
     test_model_value_transport();
     test_finite_domain_transport();
+    test_indexed_bitwise_transport();
+    test_legacy_div0_transport();
     std::ifstream input(argv[++i]);
     std::filesystem::path directory(argv[++i]);
     if (!input) throw std::runtime_error("cannot open arena cases");
@@ -1619,6 +1843,10 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 if (family == arith_util(m).get_family_id()) plugin = &arithmetic;
                 if (family == bv_util(m).get_family_id()) plugin = &bitvectors;
                 if (family == seq_util(m).get_family_id()) plugin = &sequences;
+                bool sequence_equality = m.is_eq(source) &&
+                    (seq_util(m).is_seq(to_app(source)->get_arg(0)->get_sort()) ||
+                     seq_util(m).is_re(to_app(source)->get_arg(0)->get_sort()));
+                if (sequence_equality) plugin = &sequences;
                 bool finite_set_equality = m.is_eq(source) &&
                     finite_set_util(m).is_finite_set(to_app(source)->get_arg(0)->get_sort());
                 if (family == finite_sets.get_family_id() || finite_set_equality) plugin = &finite_sets;
@@ -1632,7 +1860,8 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 if (!plugin) throw std::runtime_error("no certified producer for fixture family");
                 arena::node_id target;
                 symbol label;
-                auto status = finite_set_equality || floating_point_equality || array_equality ?
+                if (sequence_equality) label = to_app(source)->get_decl()->get_name();
+                auto status = sequence_equality || finite_set_equality || floating_point_equality || array_equality ?
                     plugin->reduce_eq(a.arg(id, 0), a.arg(id, 1), target, label) :
                     plugin->reduce(id, target, label);
                 if (status == BR_FAILED) throw std::runtime_error("certified producer declined fixture");

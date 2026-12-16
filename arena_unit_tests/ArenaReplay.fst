@@ -11,6 +11,7 @@ module U = Z3.Proof.Syntax
 module I = FStar.UInt32
 module A = Z3.Arith.RewriteDispatch
 module ScopedArithmetic = Z3.Arith.Integer.ScopedComparison
+module IndexedBitwise = Z3.Arith.Integer.IndexedBitwise
 module B = Z3.Bv.RewriteDispatch
 module ScopedConcat = Z3.Bv.ScopedConcat
 module BinderGuard = Z3.Proof.BinderGuard
@@ -33,11 +34,17 @@ module LoopRegex = Z3.Regex.LoopDispatch
 module ClosureRegex = Z3.Regex.ClosureDispatch
 module AlgebraRegex = Z3.Regex.AlgebraDispatch
 module MembershipRegex = Z3.Regex.MembershipDispatch
+module StructuralMembershipRegex = Z3.Regex.MembershipStructureDispatch
 module StructuralRegex = Z3.Regex.StructuralDispatch
 module GroundRegex = Z3.Regex.GroundDispatch
 module LanguageRegex = Z3.Regex.LanguageDispatch
 module IntervalWordRegex = Z3.Regex.IntervalWordDispatch
 module LoopAlgebraRegex = Z3.Regex.LoopAlgebraDispatch
+module RangeEmptinessRegex = Z3.Regex.RangeEmptinessDispatch
+module RepetitionRegex = Z3.Regex.RepetitionDispatch
+module SingletonRegex = Z3.Regex.SingletonDispatch
+module CharacterClassRegex = Z3.Regex.CharacterClassDispatch
+module WordSequence = Z3.Seq.WordDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
 module ExtendedSets = Z3.FiniteSet.ExtendedDispatch
 module EqualitySets = Z3.FiniteSet.EqualityDispatch
@@ -56,12 +63,12 @@ module GroundPredicateSequence = Z3.Seq.GroundPredicateDispatch
 module ConditionalSequence = Z3.Seq.ConditionalDispatch
 module ElementSequence = Z3.Seq.ElementDispatch
 module CharacterSequence = Z3.Seq.CharacterDispatch
+module BoundarySequence = Z3.Seq.BoundaryDispatch
+module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
 module NativeCharacter = Z3.Char.NativeDispatch
 module FloatingPoint = Z3.FloatingPoint.RewriteDispatch
 module FloatingPointArithmetic = Z3.FloatingPoint.ArithmeticDispatch
 module FloatingPointConversion = Z3.FloatingPoint.ConversionDispatch
-module BoundarySequence = Z3.Seq.BoundaryDispatch
-module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
 module EqualitySequence = Z3.Seq.EqualityDispatch
 module ReplacementSequence = Z3.Seq.ReplacementDispatch
 module ExtendedSearchSequence = Z3.Seq.SearchExtendedDispatch
@@ -77,6 +84,7 @@ let empty_schema : S.checked_schema =
 
 let leaf_pending_in (scope:list sort) (a b:expr) : nat =
   if ScopedConcat.check scope a b || ScopedArithmetic.check scope a b ||
+     IndexedBitwise.check a b ||
      BinderGuard.check scope a b || BoundedBinders.check a b ||
      Binders.check a b || NativeBinders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
@@ -86,12 +94,16 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      ClosureRegex.check a b ||
      AlgebraRegex.check a b ||
      MembershipRegex.check a b ||
+     StructuralMembershipRegex.check a b ||
      StructuralRegex.check a b ||
      GroundRegex.check a b ||
      LanguageRegex.check a b ||
      IntervalWordRegex.check a b ||
      LoopAlgebraRegex.check a b ||
-     Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
+     RangeEmptinessRegex.check a b ||
+     RepetitionRegex.check a b ||
+     SingletonRegex.check a b || CharacterClassRegex.check a b ||
+     WordSequence.check a b || Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
      ConditionalSequence.check a b || ElementSequence.check a b || CharacterSequence.check a b ||

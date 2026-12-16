@@ -55,7 +55,8 @@ let lemma_relation (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (kind:comparison) (x y:expr)
   : Lemma (requires model v element integer boolean /\
       get_sort x == S.int_sort /\ get_sort y == S.int_sort)
-    (ensures boolean (relation kind x y) ==
+    (ensures get_sort (relation kind x y) == bool_sort /\
+      boolean (relation kind x y) ==
       (match kind with Le -> integer x <= integer y
         | Lt -> integer x < integer y | Ge -> integer x >= integer y)) =
   lemma_models v element integer boolean (relation kind x y);
@@ -65,7 +66,8 @@ let lemma_junction (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (all:bool) (xs:list expr)
   : Lemma (requires model v element integer boolean /\ S.same_sorts bool_sort xs)
-    (ensures boolean (junction all xs) ==
+    (ensures get_sort (junction all xs) == bool_sort /\
+      boolean (junction all xs) ==
       (if all then all_values boolean xs else any_values boolean xs)) =
   lemma_models v element integer boolean (junction all xs)
 
@@ -73,7 +75,8 @@ let lemma_equal (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (x y:expr)
   : Lemma (requires model v element integer boolean /\ get_sort x == get_sort y)
-    (ensures (S.sequence_sort (get_sort x) ==>
+    (ensures get_sort (C.equal x y) == bool_sort /\
+      (S.sequence_sort (get_sort x) ==>
         boolean (C.equal x y) == (v x = v y)) /\
       (get_sort x == S.int_sort ==>
         boolean (C.equal x y) == (integer x = integer y))) =
@@ -250,6 +253,26 @@ let lemma_rewrite_integer (#a:eqtype) (v:expr -> GTot (Q.seq a))
      | _ -> ())
   | _ -> ()
 
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+let lemma_boolean_pair (boolean:expr -> GTot bool) (x y:expr)
+  : Lemma (all_values boolean [x; y] == (boolean x && boolean y) /\
+           any_values boolean [x; y] == (boolean x || boolean y) /\
+           (get_sort x == bool_sort /\ get_sort y == bool_sort ==>
+             S.same_sorts bool_sort [x; y])) =
+  assert (all_values boolean [y] == boolean y);
+  assert (any_values boolean [y] == boolean y);
+  if get_sort x = bool_sort && get_sort y = bool_sort then
+    assert (S.same_sorts bool_sort [y])
+
+let lemma_boolean_triple (boolean:expr -> GTot bool) (x y z:expr)
+  : Lemma (all_values boolean [x; y; z] == (boolean x && boolean y && boolean z) /\
+           any_values boolean [x; y; z] == (boolean x || boolean y || boolean z) /\
+           (get_sort x == bool_sort /\ get_sort y == bool_sort /\
+            get_sort z == bool_sort ==> S.same_sorts bool_sort [x; y; z])) =
+  lemma_boolean_pair boolean y z
+#pop-options
+
+#push-options "--fuel 1 --ifuel 0"
 let lemma_empty_equality (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (x empty out:expr)
@@ -270,17 +293,28 @@ let lemma_empty_equality (#a:eqtype) (v:expr -> GTot (Q.seq a))
     lemma_relation v element integer boolean Le (C.length a) i;
     lemma_or_four v element integer boolean (relation Lt i zero) (C.equal a empty)
       (relation Le n zero) (relation Le (C.length a) i);
+    assert_spinoff (v x == Q.extract (v a) (integer i) (integer n));
+    assert_spinoff (v empty == []);
+    assert_spinoff (boolean out ==
+      (integer i < 0 || v a = [] || integer n <= 0 || Q.len (v a) <= integer i));
+    assert_spinoff (get_sort out == bool_sort);
     B.lemma_extract_empty (v a) (integer i) (integer n)
   | S.At a i ->
     lemma_length v element integer boolean a;
     lemma_relation v element integer boolean Le (C.length a) i;
     lemma_relation v element integer boolean Lt i zero;
+    lemma_boolean_pair boolean (relation Le (C.length a) i) (relation Lt i zero);
     lemma_junction v element integer boolean false
       [relation Le (C.length a) i; relation Lt i zero];
+    assert_spinoff (v x == Q.at (v a) (integer i));
+    assert_spinoff (v empty == []);
+    assert_spinoff (boolean out == (Q.len (v a) <= integer i || integer i < 0));
+    assert_spinoff (get_sort out == bool_sort);
     B.lemma_at_empty (v a) (integer i)
   | S.Power a n ->
     lemma_relation v element integer boolean Le n zero;
     lemma_equal v element integer boolean a empty;
+    lemma_boolean_pair boolean (relation Le n zero) (C.equal a empty);
     lemma_junction v element integer boolean false [relation Le n zero; C.equal a empty];
     B.lemma_power_empty (v a) (integer n)
   | _ -> ()
@@ -297,6 +331,8 @@ let lemma_power_equality (#a:eqtype) (v:expr -> GTot (Q.seq a))
           C.equal n m]])) =
   lemma_models v element integer boolean x;
   lemma_models v element integer boolean y;
+  T.lemma_source_shape x;
+  T.lemma_source_shape y;
   let empty = S.empty_expr (get_sort base) in
   let zero = C.numeral 0 in
   lemma_models v element integer boolean empty;
@@ -307,13 +343,32 @@ let lemma_power_equality (#a:eqtype) (v:expr -> GTot (Q.seq a))
   lemma_relation v element integer boolean Le m zero;
   lemma_relation v element integer boolean Lt zero n;
   lemma_relation v element integer boolean Lt zero m;
+  lemma_boolean_pair boolean (relation Le n zero) (relation Le m zero);
   lemma_junction v element integer boolean true [relation Le n zero; relation Le m zero];
+  assert_spinoff (boolean (junction true [relation Le n zero; relation Le m zero]) ==
+    (integer n <= 0 && integer m <= 0));
+  lemma_boolean_triple boolean (relation Lt zero n) (relation Lt zero m) (C.equal n m);
   lemma_junction v element integer boolean true
     [relation Lt zero n; relation Lt zero m; C.equal n m];
+  assert_spinoff (boolean (junction true
+    [relation Lt zero n; relation Lt zero m; C.equal n m]) ==
+    (integer n > 0 && integer m > 0 && integer n = integer m));
+  lemma_boolean_triple boolean (C.equal base empty)
+    (junction true [relation Le n zero; relation Le m zero])
+    (junction true [relation Lt zero n; relation Lt zero m; C.equal n m]);
   lemma_junction v element integer boolean false [C.equal base empty;
     junction true [relation Le n zero; relation Le m zero];
     junction true [relation Lt zero n; relation Lt zero m; C.equal n m]];
+  assert_spinoff (v x == Q.power (v base) (integer n));
+  assert_spinoff (v y == Q.power (v base) (integer m));
+  assert_spinoff (v empty == []);
+  assert_spinoff (boolean (junction false [C.equal base empty;
+    junction true [relation Le n zero; relation Le m zero];
+    junction true [relation Lt zero n; relation Lt zero m; C.equal n m]]) ==
+    (v base = [] || (integer n <= 0 && integer m <= 0) ||
+      (integer n > 0 && integer m > 0 && integer n = integer m)));
   B.lemma_power_equal (v base) (integer n) (integer m)
+#pop-options
 
 let lemma_rewrite_boolean (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)

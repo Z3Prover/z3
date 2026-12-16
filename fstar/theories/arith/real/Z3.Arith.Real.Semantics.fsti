@@ -16,6 +16,7 @@ module R = Z3.Proof.Clause
 module D = Z3.Ast.Scope
 module L = FStar.List.Tot
 module F = Z3.Arith.Real.RewriteFloor
+module RP = Z3.Arith.Real.Power.Model
 
 noeq
 type carrier (base:sort -> Type0) = {
@@ -33,6 +34,7 @@ type operation =
   | ToReal
   | ToInt
   | IsInt
+  | Power
   | Compare : A.relation -> operation
   | Other
 
@@ -44,6 +46,7 @@ let operation_typed (f:func_decl) (op:operation) : bool =
   | ToReal -> f.domain = [A.int_s] && f.range = A.real_s
   | ToInt -> f.domain = [A.real_s] && f.range = A.int_s
   | IsInt -> f.domain = [A.real_s] && f.range = bool_sort
+  | Power -> f.domain = [A.real_s; A.real_s] && f.range = A.real_s
   | Compare r -> f.domain = [A.real_s; A.real_s] && f.range = bool_sort && r <> A.Eq
   | Other -> true
 
@@ -58,7 +61,7 @@ let classify (f:func_decl) : op:operation{operation_typed f op} =
      | Some A.Mul -> Calculate A.Mul
      | Some A.Sub -> Calculate A.Sub
      | Some A.Div -> if f.domain = [A.real_s; A.real_s] then Divide else Other
-     | _ -> Other)
+     | _ -> if f = RP.declaration then Power else Other)
   else if f.range = A.real_s && f.domain = [A.int_s] then
     (match A.operation_of f (S.dummy_fields f.domain) with Some A.ToReal -> ToReal | _ -> Other)
   else if f.domain = [A.real_s] && f.int_params = [] then
@@ -107,6 +110,10 @@ let real_meaning (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrie
     (match xs with
      | [x; y] -> ~(real_value s reals y == 0.0R) ==>
                  real_value s reals v *. real_value s reals y == real_value s reals x
+     | _ -> True)
+  | Power ->
+    (match xs with
+     | [x; y] -> real_value s reals v == RP.value (real_value s reals x) (real_value s reals y)
      | _ -> True)
   | ToReal ->
     (match xs with
@@ -220,7 +227,8 @@ let theory_tag (f:func_decl) : bool =
   f.interp = Some op_num_rational || f.interp = Some op_arith_add || f.interp = Some op_arith_mul ||
   f.interp = Some op_arith_sub || f.interp = Some op_arith_div || f.interp = Some op_to_real ||
   f.interp = Some op_arith_le || f.interp = Some op_arith_lt || f.interp = Some op_arith_ge ||
-  f.interp = Some op_arith_gt || f.interp = Some op_to_int || f.interp = Some op_is_int
+  f.interp = Some op_arith_gt || f.interp = Some op_to_int || f.interp = Some op_is_int ||
+  f.interp = Some op_power
 
 val lemma_classified_tag (f:func_decl)
   : Lemma (requires ~(Other? (classify f))) (ensures theory_tag f)
@@ -310,6 +318,18 @@ val lemma_real_binary_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolea
                     (o == A.Add ==> z == x +. y) /\
                     (o == A.Sub ==> z == x -. y) /\
                     (o == A.Mul ==> z == x *. y)))
+
+val lemma_real_power_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                        (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                        (reals:carrier base) (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                        (f:func_decl) (a b:expr)
+  : Lemma (requires real_laws s bc model other reals /\ D.scoped scope (App f [a; b]) /\
+                    classify f == Power)
+          (ensures D.scoped scope a /\ D.scoped scope b /\ get_sort a == A.real_s /\ get_sort b == A.real_s /\
+                   get_sort (App f [a; b]) == A.real_s /\
+                   real_at s bc model other reals scope rho (App f [a; b]) ==
+                   RP.value (real_at s bc model other reals scope rho a)
+                            (real_at s bc model other reals scope rho b))
 
 val lemma_real_comparison_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                              (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

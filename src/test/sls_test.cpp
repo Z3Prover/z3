@@ -176,6 +176,36 @@ namespace bv {
 
         random_gen rand;
 
+        void check_subtraction_repair(app* source, expr* desired, unsigned index) {
+            expr_ref_vector es(m);
+            es.push_back(source);
+            es.push_back(desired);
+            my_sat_solver_context solver;
+            sls::context ctx(m, solver);
+            ctx.add_new_term(source);
+            ctx.add_new_term(desired);
+            sls::bv_terms terms(ctx);
+            sls::bv_eval ev(terms, ctx);
+            for (auto e : subterms_postorder::all(es))
+                ev.register_term(e);
+            ev.init();
+            rational expected;
+            VERIFY(bv.is_numeral(desired, expected));
+            for (unsigned attempt = 0; attempt < 32; ++attempt) {
+                ev.set(source, ev.wval(desired));
+                ev.wval(source).commit_eval_ignore_tabu();
+                if (!ev.repair_down(source, index))
+                    continue;
+                auto& result = ev.eval(source);
+                result.commit_eval_ignore_tabu();
+                if (result.get_value() == expected)
+                    return;
+            }
+            std::cerr << "SLS subtraction repair failed: " << mk_pp(source, m)
+                      << " index=" << index << " expected=" << expected << "\n";
+            ENSURE(false);
+        }
+
         void check_repair_idx(expr* e1, expr* e2, unsigned idx, expr* x) {            
             std::function<bool(expr*, unsigned)> value = [&](expr*, unsigned) {
                 return rand() % 2 == 0;
@@ -365,7 +395,33 @@ static void test_restart_base_zero() {
     }
 }
 
+static void test_nary_subtraction() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    bv::sls_test validator(m);
+    for (unsigned width : {1u, 8u, 65u}) {
+        expr_ref x(m.mk_const("subtraction-variable", bv.mk_sort(width)), m);
+        expr_ref zero(bv.mk_numeral(rational(0), width), m);
+        expr_ref one(bv.mk_numeral(rational(1), width), m);
+        for (unsigned count : {1u, 3u, 4u}) {
+            expr_ref_vector args(m);
+            for (unsigned j = 0; j < count; ++j)
+                args.push_back(j == 0 ? zero.get() : one.get());
+            expr_ref source(m.mk_app(bv.get_fid(), OP_BSUB, count, args.data()), m);
+            validator.check_eval(source);
+            for (unsigned index = 0; index < count; ++index) {
+                expr_ref_vector symbolic(args);
+                symbolic[index] = x;
+                source = m.mk_app(bv.get_fid(), OP_BSUB, count, symbolic.data());
+                validator.check_subtraction_repair(to_app(source), one, index);
+            }
+        }
+    }
+}
+
 void tst_sls_test() {
+    test_nary_subtraction();
 #ifndef SINGLE_THREAD
     test_best_phase();
 #endif
