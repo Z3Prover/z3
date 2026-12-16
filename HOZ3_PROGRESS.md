@@ -29,6 +29,7 @@
 | SEV048 compound predicate witness | 0 | 1 | 1 |
 | SYO379 defined lambda witness | 0 | 1 | 1 |
 | SEV260 guarded lambda definition | 0 | 1 | 1 |
+| SYO194 nested projection witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -381,3 +382,27 @@ Disabling the witness pass restored the timeout.
 **Full-corpus comparison.** The new 16-worker sweep solved **2,103** of 4,495 problems at 5 s, compared with **2,103** in the preceding published sweep under the same settings. Fast Vampire misses changed **420 -> 419**. The raw comparison had 3 gains and 3 losses. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEV260^5.p`.
+
+### SYO194^5: try projection witnesses under other quantifiers
+
+Vampire proved `Problems/SYO/SYO194^5.p` in **0.018 s** in the isolated
+proof run. The preceding Z3 solver gave up. The conjecture says that each
+individual has a function that fixes it.
+
+**Informal proof.** For any `x`, choose the identity `F = lambda y. y`.
+Then `F(x)` reduces to `x`. The same function works for every `x`. Vampire
+negated the conjecture, replaced the alleged counterexample with a
+constant (`f4`), and used projection to choose the identity (`f7`).
+Beta/eta normalization reduced the disequality to `x != x`, closing
+the proof (`f8`, `f9`).
+
+**Change.** Z3 now checks existential lambda witnesses while visiting
+quantifiers, rather than only when the entire assertion is a negated
+existential. This lets a closed projection witness an existential under a
+universal binder without capturing variables from that binder. The same
+normalization check and existing search bounds apply.
+
+**Focused comparison.** Z3 went from `GaveUp` in **2.953 s** to `Theorem`
+in **0.023 s**. Disabling the witness pass restored `GaveUp`. The regression
+tests cover a non-variable projection argument under a universal binder
+and a counter-satisfiable formula that no projection can witness.

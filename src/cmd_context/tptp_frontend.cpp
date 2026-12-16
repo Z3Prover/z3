@@ -3084,6 +3084,10 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             return false;
         if (eliminate_defined_lambda(q, body, result))
             return true;
+        if (is_exists(q) && has_witness(q, body)) {
+            result = m.mk_true();
+            return true;
+        }
         if (!is_forall(q) || q->get_num_decls() != 1)
             return false;
         expr *refl, *x, *y;
@@ -3115,18 +3119,13 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         }
         return false;
     }
-};
-
-class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
-    array_util m_array;
-
     var* predicate_head(expr* literal) {
         expr* atom;
         if (!m.is_not(literal, atom))
             atom = literal;
-        if (!m.is_bool(atom) || !m_array.is_select(atom))
+        if (!m.is_bool(atom) || !a.is_select(atom))
             return nullptr;
-        while (m_array.is_select(atom) && to_app(atom)->get_num_args() == 2)
+        while (a.is_select(atom) && to_app(atom)->get_num_args() == 2)
             atom = to_app(atom)->get_arg(0);
         return is_var(atom) ? to_var(atom) : nullptr;
     }
@@ -3145,24 +3144,24 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         return head && head->get_idx() < arity;
     }
 
-    bool has_normalized_witness(quantifier* ex, bool try_projections) {
+    bool has_normalized_witness(quantifier* ex, expr* body, bool try_projections) {
         constexpr unsigned max_arity = 4;
         constexpr unsigned max_body_size = 128;
         ptr_vector<sort> arrays;
         sort* range = ex->get_decl_sort(0);
-        while (m_array.is_array(range)) {
+        while (a.is_array(range)) {
             if (arrays.size() == max_arity || get_array_arity(range) != 1)
                 return false;
             arrays.push_back(range);
             range = get_array_range(range);
         }
-        if ((!try_projections && !m.is_bool(range)) || get_num_exprs(ex->get_expr()) > max_body_size)
+        if ((!try_projections && !m.is_bool(range)) || get_num_exprs(body) > max_body_size)
             return false;
 
         var_subst subst(m);
         th_rewriter rewrite(m);
         auto proves_body = [&](expr* witness) {
-            expr_ref instance = subst(ex->get_expr(), witness);
+            expr_ref instance = subst(body, witness);
             rewrite(instance);
             return m.is_true(instance);
         };
@@ -3170,7 +3169,7 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
             for (expr* constant : {m.mk_false(), m.mk_true()}) {
                 expr_ref witness(constant, m);
                 for (unsigned j = arrays.size(); j-- > 0;)
-                    witness = m_array.mk_const_array(arrays[j], witness);
+                    witness = a.mk_const_array(arrays[j], witness);
                 if (proves_body(witness))
                     return true;
             }
@@ -3193,14 +3192,10 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         return false;
     }
 
-    bool has_witness(expr* f) {
-        expr* e;
-        if (!m.is_not(f, e) || !is_exists(e) || to_quantifier(e)->get_num_decls() != 1)
+    bool has_witness(quantifier* ex, expr* body) {
+        if (ex->get_num_decls() != 1 || !a.is_array(ex->get_decl_sort(0)))
             return false;
-        quantifier* ex = to_quantifier(e);
-        if (!m_array.is_array(ex->get_decl_sort(0)))
-            return false;
-        expr* body = ex->get_expr();
+        expr* original = body;
         quantifier* all = is_forall(body) ? to_quantifier(body) : nullptr;
         unsigned arity = all ? all->get_num_decls() : 0;
         if (all)
@@ -3208,14 +3203,14 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         expr *lhs, *rhs;
         if (!m.is_eq(body, lhs, rhs)) {
             var* head = predicate_head(body);
-            return (head && head->get_idx() == arity) || has_normalized_witness(ex, false);
+            return (head && head->get_idx() == arity) || has_normalized_witness(ex, original, false);
         }
 
         auto matches = [&](expr* lhs, expr* rhs) {
             // Peel F(x1)...(xn) in reverse binder order. Repeated or
             // non-variable arguments do not define this lambda pattern.
             for (unsigned i = 0; i < arity; ++i) {
-                if (!m_array.is_select(lhs) || to_app(lhs)->get_num_args() != 2)
+                if (!a.is_select(lhs) || to_app(lhs)->get_num_args() != 2)
                     return false;
                 expr* arg = to_app(lhs)->get_arg(1);
                 if (!is_var(arg) || to_var(arg)->get_idx() != i)
@@ -3235,12 +3230,14 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
             // itself. Beta reduction of this witness gives exactly rhs.
             return !has_free_vars(witness) && witness->get_sort() == ex->get_decl_sort(0);
         };
-        return matches(lhs, rhs) || matches(rhs, lhs) || has_normalized_witness(ex, true);
+        return matches(lhs, rhs) || matches(rhs, lhs) || has_normalized_witness(ex, original, true);
     }
+};
 
+class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
 public:
     tptp_lambda_witness_simplifier(ast_manager& m, dependent_expr_state& s) :
-        dependent_expr_simplifier(m, s), m_array(m) {}
+        dependent_expr_simplifier(m, s) {}
     char const* name() const override { return "tptp-lambda-witness"; }
     void reduce() override {
         if (proofs_enabled() || m.proofs_enabled())
@@ -3265,7 +3262,7 @@ public:
                     break;
                 f = next;
             }
-            if (has_witness(f) || has_constant_counterexample(f)) {
+            if (cfg.has_constant_counterexample(f)) {
                 expr_ref contradiction(m.mk_false(), m);
                 m_fmls.update(i, dependent_expr(m, contradiction, nullptr, m_fmls[i].dep()));
                 return;
