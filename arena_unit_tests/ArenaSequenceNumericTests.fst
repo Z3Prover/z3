@@ -68,10 +68,11 @@ let negative =
         (N.from_bv false 8 (BV.literal 8 256),text [48]);
         (N.from_int (Var 0 S.int_sort),text [48]);
         (N.to_int (Var 0 G.string_sort),zero);
-        (N.from_bv false 4097 (BV.literal 4097 0),text [48])]))
+        (N.from_bv false 4097 (BV.literal 4097 0),text [48]);
+        (N.to_int (text (zeros 33)),C.numeral 1)]))
 let cases = L.append positive negative
-let cases_length () : Lemma (L.length cases==64 /\ L.length negative==28) =
-  assert_norm (L.length cases==64 /\ L.length negative==28)
+let cases_length () : Lemma (L.length cases==65 /\ L.length negative==29) =
+  assert_norm (L.length cases==65 /\ L.length negative==29)
 let first_positive () : Lemma True = assert_norm (L.for_all (fun (a,b) -> N.check a b) first)
 let second_positive () : Lemma True = assert_norm (L.for_all (fun (a,b) -> N.check a b) second)
 let edge_positive () : Lemma True = assert_norm (L.for_all (fun (a,b) -> N.check a b) edges)
@@ -83,9 +84,25 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index>=41000 && I.v index<41064) {
+  if (I.v index=41058) {
+    cases_length ();
+    let a,b = L.index negative 22;
+    let whole = ArenaReplay.check (Rewrite a b) a b;
+    if (N.check a b) { 0ul } else {
+      if (whole=0ul) { 1ul } else { 0ul }
+    }
+  } else if (I.v index>=41000 && I.v index<41065) {
     cases_length ();
     let a,b = L.index cases (I.v index-41000);
+    let whole = ArenaReplay.check (Rewrite a b) a b;
+    if (N.check a b) {
+      if (whole=0ul) { 0ul } else { 4294967295ul }
+    } else {
+      if (whole=1ul) { 1ul } else { 4294967295ul }
+    }
+  } else if (I.v index=41065) {
+    cases_length ();
+    let a,b = L.index negative 22;
     if (N.check a b) { ArenaReplay.check (Rewrite a b) a b } else { 1ul }
   } else if (I.v index=41069) {
     cases_length ();

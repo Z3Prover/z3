@@ -219,6 +219,7 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         case OP_SEQ_MAP: result.op = 117; break;
         case OP_SEQ_MAPI: result.op = 118; break;
         case OP_SEQ_REPLACE_ALL: result.op = 129; break;
+        case OP_SEQ_REPLACE: result.op = 132; break;
         case OP_STRING_ITOS: result.op = 130; break;
         case OP_STRING_STOI: result.op = 131; break;
         case OP_RE_REVERSE: result.op = 119; break;
@@ -394,6 +395,12 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
         auto right = b.mk(m_finite_set_family, OP_FINITE_SET_IN, {{plan.third}, {plan.second}});
         if (plan.opcode == 124) right = b.negate(right);
         result = b.mk_basic(plan.opcode == 122 ? OP_OR : OP_AND, {left, right});
+    }
+    else if (plan.kind == 315) {
+        if (plan.opcode != 107 && plan.opcode != 108)
+            throw std::invalid_argument("invalid certified sequence boundary tag");
+        result = b.mk(m_seq_family, plan.opcode == 107 ? OP_SEQ_PREFIX : OP_SEQ_SUFFIX,
+                      {{plan.operand}, {plan.second}});
     }
     else if (plan.kind == 311) {
         auto* sort = b.a.get_sort(source);

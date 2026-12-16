@@ -13,6 +13,73 @@ terms in expr_refs while rewriting/extracting their actual proofs.
 
 inline bool arena_theory_fixture(unsigned row, ast_manager& m,
                                  expr_ref& source, expr_ref& expected) {
+    if (65000 <= row && row <= 65010) {
+        datalog::dl_decl_util domains(m);
+        sort_ref carrier(domains.mk_sort(symbol("BasicFiniteDomain"), 17), m);
+        expr_ref x(m.mk_const("domain_basic_x", carrier), m);
+        expr_ref y(m.mk_const("domain_basic_y", carrier), m);
+        expr_ref z(m.mk_const("domain_basic_z", carrier), m);
+        expr_ref p(m.mk_const("domain_basic_p", m.mk_bool_sort()), m);
+        expr_ref xy(m.mk_eq(x, y), m), yz(m.mk_eq(y, z), m), xz(m.mk_eq(x, z), m);
+        expr_ref nxy(m.mk_not(xy), m), nyz(m.mk_not(yz), m), nxz(m.mk_not(xz), m);
+        expr_ref equalities(m.mk_eq(xy, yz), m), different(m.mk_not(equalities), m);
+        expr* duplicate_pair[] = {x, x};
+        expr* duplicate_triple[] = {x, y, x};
+        expr* pair[] = {x, y};
+        expr* triple[] = {x, y, z};
+        switch (row - 65000) {
+        case 0:
+            source = m.mk_distinct(2, duplicate_pair);
+            expected = m.mk_false();
+            break;
+        case 1:
+            source = m.mk_distinct(3, duplicate_triple);
+            expected = m.mk_false();
+            break;
+        case 2:
+            source = m.mk_distinct(2, pair);
+            expected = nxy;
+            break;
+        case 3:
+            source = m.mk_distinct(3, triple);
+            expected = m.mk_and(nxy, nxz, nyz);
+            break;
+        case 4:
+            source = m.mk_eq(nxy, nyz);
+            expected = equalities;
+            break;
+        case 5:
+            source = m.mk_eq(nxy, yz);
+            expected = different;
+            break;
+        case 6: {
+            expr_ref np(m.mk_not(p), m);
+            expr_ref left(m.mk_eq(xy, p), m), right(m.mk_eq(xy, np), m);
+            source = m.mk_eq(left, right);
+            expected = m.mk_false();
+            break;
+        }
+        case 7:
+            source = m.mk_xor(xy, yz);
+            expected = different;
+            break;
+        case 8:
+            source = m.mk_implies(xy, yz);
+            expected = m.mk_or(nxy, yz);
+            break;
+        case 9:
+            source = m.mk_ite(p, xy, nxy);
+            expected = m.mk_eq(p, xy);
+            break;
+        case 10: {
+            expr_ref either(m.mk_or(xy, yz), m);
+            source = m.mk_and(xy, either);
+            expected = xy;
+            break;
+        }
+        }
+        return true;
+    }
     if (row == 1036) {
         // Native OP_FPA_BV2RM(#b001) = roundNearestTiesToAway.
         // The input is exactly three bits, as required by the decl plugin.

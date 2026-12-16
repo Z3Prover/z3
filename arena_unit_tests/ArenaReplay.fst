@@ -16,6 +16,7 @@ module InverseTranscendental = Z3.Arith.Transcendental.InverseDispatch
 module Algebraic = Z3.Arith.Real.AlgebraicDispatch
 module ScopedArithmetic = Z3.Arith.Integer.ScopedComparison
 module IndexedBitwise = Z3.Arith.Integer.IndexedBitwise
+module NaryDivision = Z3.Arith.NaryDivisionDispatch
 module B = Z3.Bv.RewriteDispatch
 module ScopedConcat = Z3.Bv.ScopedConcat
 module BinderGuard = Z3.Proof.BinderGuard
@@ -86,6 +87,7 @@ module ReplaceAllSequence = Z3.Seq.ReplaceAllDispatch
 module HigherAlgebraSequence = Z3.Seq.HigherOrderAlgebra
 module FoldSequence = Z3.Seq.FoldDispatch
 module SequenceRegex = Z3.Regex.SequenceDispatch
+module FoldSummarySequence = Z3.Seq.FoldSummaryDispatch
 module ReplacePreimageRegex = Z3.Regex.ReplacePreimageDispatch
 
 let empty_schema : S.checked_schema =
@@ -95,7 +97,7 @@ let empty_schema : S.checked_schema =
 
 let leaf_pending_in (scope:list sort) (a b:expr) : nat =
   if ScopedConcat.check scope a b || ScopedArithmetic.check scope a b ||
-     IndexedBitwise.check a b ||
+     IndexedBitwise.check a b || NaryDivision.check a b ||
      BinderGuard.check scope a b || BoundedBinders.check a b ||
      Binders.check a b || NativeBinders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
@@ -131,6 +133,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      HigherAlgebraSequence.check a b ||
      FoldSequence.check a b || FoldSequence.check_indexed a b ||
      SequenceRegex.check a b || SequenceRegex.check_parity a b ||
+     FoldSummarySequence.check a b ||
      ReplacePreimageRegex.check a b ||
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||

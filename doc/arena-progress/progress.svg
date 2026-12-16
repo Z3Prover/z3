@@ -4,15 +4,15 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena1-ten-integer-fp-native-dag-accepts: 1126 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped floating-point-integer replay 2026-12-16T17:17:25.946719+00:00; other rows retained from 2026-12-16T06:52:50.803692+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena1-domain-basic-eleven: 1127 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Producer 2026-12-16T18:42:49.795569+00:00; F* replay 2026-12-16T06:52:50.803692+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 269 (+0/-0) full, 166 (+0/-0) partial | Checker ACCEPT: 1126 (+2/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 271 (+0/-0) full, 166 (+0/-0) partial | Checker ACCEPT: 1127 (+0/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
-<text x="387" y="206" font-size="12" fill="#94a3b8">F* 219/222 matching rules checked</text>
+<text x="387" y="206" font-size="12" fill="#94a3b8">F* 220/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
 <text x="752" y="206" font-size="12" fill="#94a3b8">F* 262/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
@@ -1401,11 +1401,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="510.02" cy="263.55" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="196"><title>Row 196: Explicit left-associative lowering of more than two division-kind arguments
-F*: UNAVAILABLE; producer: none; pending: None
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M647.26 308.38a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M647.26 308.38a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="647.26" cy="312.88" r="2.6" fill="#c084fc" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="647.26" cy="312.88" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="197"><title>Row 197: Evaluate algebraic/rational Real division under evaluator option, rational divisor nonzero
 F*: ACCEPT; producer: none; pending: 0
@@ -4916,18 +4916,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="114.46" cy="510.11" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="697"><title>Row 697: `prefix(replace(x,p,x),p) = prefix(x,p)`
-F*: ACCEPT; producer: none; pending: 0
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M270.2 497.96a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M270.2 497.96a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="270.2" cy="502.46" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M270.2 499.26l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="698"><title>Row 698: `suffix(replace(x,p,x),p) = suffix(x,p)`
-F*: ACCEPT; producer: none; pending: 0
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M164.87 558.43a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M164.87 558.43a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="164.87" cy="562.93" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M164.87 559.7299999999999l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="699"><title>Row 699: `prefix(x,replace(x,c,x)) = not(contains(x,c)) or prefix(c,x)`, unit/singleton `c`
 F*: ACCEPT; producer: none; pending: 0

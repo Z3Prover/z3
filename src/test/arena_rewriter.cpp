@@ -25,6 +25,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/reg_decl_plugins.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/datatype_decl_plugin.h"
+#include "ast/dl_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
 #include "ast/ff_decl_plugin.h"
 #include "ast/fpa_decl_plugin.h"
@@ -3172,7 +3173,7 @@ static void check_session_proof(ast_manager& m, proof* p, expr* before, expr* af
 
 static void session_ite_privacy() {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool hash_consing : {false, true})
-    for (bool checking : {false, true}) for (unsigned carrier : {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u}) {
+    for (bool checking : {false, true}) for (unsigned carrier : {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         params_ref params;
@@ -3200,6 +3201,10 @@ static void session_ite_privacy() {
         else if (carrier == 6 || carrier == 7) {
             ff_util fields(m);
             s = fields.mk_sort(rational(carrier == 6 ? 2 : 17));
+        }
+        else if (carrier == 8 || carrier == 9) {
+            datalog::dl_decl_util domains(m);
+            s = domains.mk_sort(symbol("session-ite-domain"), carrier == 8 ? 2 : 17);
         }
         expr_ref c(m.mk_const("session-ite-c", m.mk_bool_sort()), m);
         expr_ref d(m.mk_const("session-ite-d", m.mk_bool_sort()), m);

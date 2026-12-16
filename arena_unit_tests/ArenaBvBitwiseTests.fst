@@ -194,16 +194,18 @@ let nand_nor_cases : list (expr & expr) = [
   (negated_range B.op_nor, nor_target);
   (nary 8 B.op_nand [Var 0 (B.bv_sort 8)], T.unary 8 B.op_not (Var 0 (B.bv_sort 8)));
   (nary 65 B.op_nand (wide_args 65),
-   T.binary 65 B.op_xor (negated_nary 65 B.op_and (wide_args 65)) (T.num 65 (pow2 64)))]
+   T.binary 65 B.op_xor (negated_nary 65 B.op_and (wide_args 65)) (T.num 65 (pow2 64)));
+  (nary 8 B.op_nand [x; y; x], nand_target);
+  (nary 8 B.op_nor [x; y; x], nor_target)]
 
-let nand_nor_cases_length () : Lemma (L.length nand_nor_cases == 20) = assert_norm (L.length nand_nor_cases == 20)
+let nand_nor_cases_length () : Lemma (L.length nand_nor_cases == 22) = assert_norm (L.length nand_nor_cases == 22)
 
 fn run (index:FStar.UInt32.t)
   requires emp
   returns result:FStar.UInt32.t
   ensures emp
 {
-  if (FStar.UInt32.v index >= 40400 && FStar.UInt32.v index < 40420) {
+  if (FStar.UInt32.v index >= 40400 && FStar.UInt32.v index < 40422) {
     nand_nor_cases_length ();
     let a, b = L.index nand_nor_cases (FStar.UInt32.v index - 40400);
     ArenaReplay.check (Z3.Proof.Semantics.Rewrite a b) a b

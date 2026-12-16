@@ -11,6 +11,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/seq_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/datatype_decl_plugin.h"
+#include "ast/dl_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
 #include "ast/fpa_decl_plugin.h"
 #include "ast/ff_decl_plugin.h"
@@ -272,9 +273,15 @@ void tst_arena_certified_expansion() {
             ff_util fields(m);
             sort_ref field_two(fields.mk_sort(rational(2)), m), field_seventeen(fields.mk_sort(rational(17)), m);
             sort_ref field_large(fields.mk_sort(rational(257)), m);
+            datalog::dl_decl_util domains(m);
+            sort_ref domain_one(domains.mk_sort(symbol("basic_domain_one"), 1), m);
+            sort_ref domain_two(domains.mk_sort(symbol("basic_domain_two"), 2), m);
+            sort_ref domain_seventeen(domains.mk_sort(symbol("basic_domain_seventeen"), 17), m);
+            sort_ref domain_large(domains.mk_sort(symbol("basic_domain_large"), 257), m);
             for (sort* carrier : {int_sets.get(), bool_sets.get(), nested_sets.get(),
                                   half.get(), single.get(), double_precision.get(), rounding.get(),
-                                  field_two.get(), field_seventeen.get(), field_large.get()}) {
+                                  field_two.get(), field_seventeen.get(), field_large.get(),
+                                  domain_one.get(), domain_two.get(), domain_seventeen.get(), domain_large.get()}) {
                 expr_ref x(m.mk_const("basic_set_x", carrier), m);
                 expr_ref y(m.mk_const("basic_set_y", carrier), m);
                 expr_ref z(m.mk_const("basic_set_z", carrier), m);

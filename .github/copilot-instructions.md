@@ -527,6 +527,10 @@ would avoid cold verification of unrelated BV certificates. The completed full
 generation cost 1,857s; do not repeat that route merely because the other
 parent's unselected sequence inputs differ.
 
+When adopting an incoming producer receipt, derive its complete identity set
+from that parent's metadata. Authenticate added dependencies as well as changed
+and retained paths; the preceding receipt's file count is not an invariant.
+
 Array generation now uses the same byte-exact native Linux source mirror,
 complete dependency closure and `--jobs` scheduler as finite sets. Split closed
 positive, link, shape, policy and nested refusal goals instead of grouping large
@@ -592,6 +596,9 @@ before normalizing a new input. Do not blanket-normalize retained attestations.
 Run this preflight before expensive verification and extraction, not only at
 publication: post-proof newline conversion invalidates the source receipt.
 Include newly attested unchanged native headers, not only edited files.
+Pin newly attested canonical-LF headers in `.gitattributes` before the first
+build. A late newline-only touch of `dl_decl_plugin.h` invalidates hundreds of
+Ninja dependents; do not hide that cost or repeat the normalization each round.
 
 After a native-only integration, unchanged source/harness identities permit
 reuse of the successful proof cache and compiled replay library. Rebuild only
@@ -735,6 +742,20 @@ exact same-route declines and expected forms: canonical-form mismatches are not
 counted gains. Exercise Int/Bool/nested carriers, bounded refusals and shared-ITE
 privacy. Caller-only carrier admission needs native validation and authentication
 of unchanged proof/producer identities, not F* regeneration or fresh replay.
+
+Native finite-domain equality uses the same opaque relation-atom certificate,
+not cardinality or disequality inferred from AST IDs. Match its admission in
+the shared-ITE privacy guard. `native_theories.h` constructs authentic
+`DL_FINITE_SORT` witnesses through the existing `fixture_native` hook because
+the sort has no registered SMT-LIB constructor; never substitute an opaque
+lookalike. Freeze an unchanged-producer baseline after witness-only exposure,
+then require exact same-route declines becoming PASS. Fixture plumbing is not
+a gain. A fixture-header change requires fresh scoped replay provenance;
+authenticate unchanged production proofs rather than reverifying them.
+The `typed-value` replay family needs exactly ArenaReplay, ArenaContextReplay,
+ArenaModelValueTests, ArenaValueTests and generated ArenaCases as fixture roots.
+Retain the model-value dependency before its client, but do not select the
+unrelated83-module fixture campaign. Its82 compiled controls stay unchanged.
 
 Scalar ITE certificates use `--basic-only`: prove equality of selected leaf IDs,
 then apply the interpretation for an arbitrary scalar carrier. Do not introduce

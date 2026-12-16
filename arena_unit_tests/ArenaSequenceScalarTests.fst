@@ -67,3 +67,24 @@ let lemma_integer () : Lemma True =
   assert_norm (L.for_all (fun p -> C.check (fst p) (snd p)) (cases T.integer_seq))
 let lemma_controls () : Lemma True =
   assert_norm (L.for_all (fun p -> not (C.check (fst p) (snd p))) controls)
+
+let self_replacement_positive (s:sort) : list (expr & expr) =
+  let a = T.atom s "S" in let b = T.atom s "T" in
+  let replace x p r = App (S.decl S.op_seq_replace (S.seq_name s "str.replace" "seq.replace")
+    [s; s; s] s) [x; p; r] in
+  [(C.predicate C.op_prefix (replace a b a) b, C.predicate C.op_prefix a b);
+   (C.predicate C.op_suffix (replace a b a) b, C.predicate C.op_suffix a b)]
+
+let self_replacement_negative : list (expr & expr) =
+  let s = T.string_seq in
+  let a = T.atom s "S" in let b = T.atom s "T" in let c = T.atom s "U" in
+  let replace x p r = App (S.decl S.op_seq_replace "str.replace" [s; s; s] s) [x; p; r] in
+  let prefix = C.predicate C.op_prefix in let suffix = C.predicate C.op_suffix in
+  [(prefix (replace a b c) b, prefix a b);
+   (suffix (replace a b a) c, suffix a c);
+   (prefix (replace a b a) b, suffix a b)]
+
+let lemma_self_replacement () : Lemma True =
+  assert_norm (L.for_all (fun (e,out) -> C.check e out) (self_replacement_positive T.string_seq));
+  assert_norm (L.for_all (fun (e,out) -> C.check e out) (self_replacement_positive T.integer_seq));
+  assert_norm (L.for_all (fun (e,out) -> not (C.check e out)) self_replacement_negative)

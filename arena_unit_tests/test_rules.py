@@ -94,6 +94,18 @@ class ParallelVerification(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Missing fixture dependency rules"):
                 run.verify_fixtures(["fstar"], self.checks(), Path(output), 2)
 
+    def test_unselected_local_fixture_dependency_fails_before_verification(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            (output / "Missing.fst").write_text("module Missing\n")
+            dependencies = self.dependencies.replace(
+                "A.fst.checked: A.fst", "A.fst.checked: A.fst Missing.fst.checked")
+            with patch.object(run, "HERE", output), \
+                 patch.object(run, "command", return_value=dependencies) as command:
+                with self.assertRaisesRegex(RuntimeError, "Unselected fixture dependencies: Missing.fst"):
+                    run.verify_fixtures(["fstar"], self.checks(), output, 2)
+            self.assertEqual(command.call_count, 1)
+
     def test_dependency_scan_uses_only_source_search_options(self):
         common = ["fstar", "--cache_checked_modules", "--cache_dir", "cache", "--include", "sources"]
 
@@ -273,6 +285,55 @@ class ControlRegistration(unittest.TestCase):
 
 
 class GroupedContextReplay(unittest.TestCase):
+    def test_typed_value_keeps_only_its_complete_fixture_closure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            case = dict(row=1124, id="r1124", status="PASS", artifacts_sha256={}, options="")
+            (output / "extracted.json").write_text(json.dumps(dict(cases=[case])))
+            fragment = output / "fixture.fst.inc"
+            fragment.write_text("")
+            args = SimpleNamespace(output=output, cache=output / "cache",
+                                   fstar=Path("fstar"), smt=Path("z3"), jobs=2,
+                                   acceptance_family="typed-value")
+            with patch.object(run.sys, "platform", "linux"), \
+                 patch.dict(sys.modules, checker_scope=SimpleNamespace(include_arguments=lambda _: [])), \
+                 patch.object(run, "validate_sources"), \
+                 patch.object(run, "validate_artifact", return_value=fragment), \
+                 patch.object(run, "prepare", return_value=({}, "5.5.0")), \
+                 patch.object(run, "verify_fixtures", side_effect=RuntimeError("captured")) as verify:
+                with self.assertRaisesRegex(RuntimeError, "^captured$"):
+                    run.pulse(args)
+            names = [path.name for path, _, _ in verify.call_args.args[1]]
+            self.assertEqual(set(names), {"ArenaReplay.fst", "ArenaContextReplay.fst",
+                                         "ArenaModelValueTests.fst", "ArenaValueTests.fst",
+                                         "ArenaCases.fst"})
+            self.assertLess(names.index("ArenaModelValueTests.fst"), names.index("ArenaValueTests.fst"))
+
+    def test_scoped_global_controls_keep_the_full_fixture_closure(self):
+        for family, row in (("bv-nand-nor", 340), ("sequence-replacement-length", 593)):
+            with self.subTest(family=family), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory)
+                case = dict(row=row, id=str(row), status="PASS", artifacts_sha256={}, options="")
+                (output / "extracted.json").write_text(json.dumps(dict(cases=[case])))
+                fragment = output / "fixture.fst.inc"
+                fragment.write_text("")
+                args = SimpleNamespace(output=output, cache=output / "cache",
+                                       fstar=Path("fstar"), smt=Path("z3"), jobs=2,
+                                       acceptance_family=family)
+                with patch.object(run.sys, "platform", "linux"), \
+                     patch.dict(sys.modules, checker_scope=SimpleNamespace(include_arguments=lambda _: [])), \
+                     patch.object(run, "validate_sources"), \
+                     patch.object(run, "validate_artifact", return_value=fragment), \
+                     patch.object(run, "prepare", return_value=({}, "5.5.0")), \
+                     patch.object(run, "verify_fixtures", side_effect=RuntimeError("generated")) as verify:
+                    with self.assertRaisesRegex(RuntimeError, "^generated$"):
+                        run.pulse(args)
+                selected = {path.name for path, _, _ in verify.call_args.args[1]}
+                self.assertTrue({"ArenaControls.fst", "ArenaBvBitwiseTests.fst",
+                                 "ArenaSeqDecimalTests.fst", "ArenaSequenceEqualityTests.fst",
+                                 "ArenaSequenceReplacementTests.fst",
+                                 "ArenaSequenceSearchExtendedTests.fst"} <= selected)
+
     def test_scoped_global_controls_keep_complete_fixture_dependencies(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
@@ -524,6 +585,16 @@ class ArithmeticComplexScopedAcceptance(ScopedAcceptance):
     def setUp(self):
         super().setUp()
         self.args.minimum_gains = len(self.numbers)
+
+
+class ArithmeticNaryDivisionScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-nary-division"
+    row_numbers = {196}
+
+    def setUp(self):
+        super().setUp()
+        for item in self.data["cases"]:
+            item.pop("reason", None)
 
 
 class ArithmeticRealPowerScopedAcceptance(ScopedAcceptance):
