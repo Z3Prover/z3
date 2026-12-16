@@ -12476,3 +12476,68 @@ attested native mirror is a future orchestration opportunity; source hashes,
 complete implementation closure and success-only receipts must remain checked.
 The listed attempts ran sequentially. There is no continuous end-to-end
 milestone clock; nested phases and overlapping worker durations are not summed.
+
+## arena3 retained R29 integration: 2026-12-15
+
+Parents `c36fc166e` and `ae357ba44`; evidence
+`build\arena_integration_ae357ba44`. The union retains **1054 ACCEPT /
+90 PARTIAL / 1 unsupported** and **261 frames**. All 1,145 selected parent
+case dictionaries and all 260 distinct parent frames remain exact. The added
+frame is integration-only, with zero new proof gains. All 163 genuine producer
+inputs match both staged and worktree bytes; the combined fresh validation
+authenticates **699** source identities. Historical receipts are not rewritten.
+
+The intersecting native cone builds `test-z3`, `shell`, `libz3` and Python
+bindings in 70 incremental Ninja actions. Seven suites pass:
+`arena_rewriter`, `arena_theory_plugins`, `arena_certified_expansion`,
+`arena_certified_array`, `arena_certified_complex`, `arena_seq_rewriter` and
+`arith_rewriter`. The 19 selected native fixtures pass extraction:
+240, 249, 270, 271, 273, 275, 278, 280-285, 593, 605, 655, 656, 670 and 687.
+These are native transport checks, not 19 claimed F* acceptances.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Incremental native build | 57.547 | Genuine 163-input producer preflight |
+| Seven affected native suites | 20.473 | Test runner reports 20.1s internally |
+| Production preparation wall | 148.048 | Complete 494-source implementation closure |
+| Production proof subprocess | 72.514 | Nested within preparation |
+| Complete client dependency gate | 33.410 | Same 494-source closure, warm authenticated dependencies |
+| All replay clients | 258.921 | 85 explicitly listed fixture roots |
+| Canonical replacement-length preservation wall | 195.012 | Row 593 ACCEPT0 plus 27 compiled global-route controls |
+| Fixture/adapter verification in preservation | 46.004 | Seven explicit roots, nested |
+| Cherry extraction in preservation | 20.839 | Nested |
+| GCC 15 compilation in preservation | 76.205 | Nested |
+| Focused harness tests | 130.952 | 326 pass, excludes the full-matrix class |
+| Pilot-tool tests | 2.084 | 32 pass |
+| Renderer test command | 1.185 | 19 tests, one optional skip; runner reports 0.481s |
+| Deterministic render A / B | 38.911 / 33.898 | Three byte-identical assets |
+
+```text
+Separate wall phases (one # approximately 20 seconds)
+replay clients      ############# 258.921
+scoped preservation ##########    195.012
+production prepare  #######       148.048
+focused harness     #######       130.952
+native build        ###            57.547
+client dependencies ##             33.410
+native suites       #              20.473
+```
+
+The production gate combines retained warm dependencies with the new R29
+sources; it is not a clean-cache campaign. Scoped preparation reuses its
+authenticated stamp. Its `dependency_verification_seconds=76.435` is a retained
+successful proof duration, not fresh work to add to the 195.012s pipeline.
+Do not sum nested timings or parallel-worker durations as elapsed wall time.
+The row 593 preservation keeps all six native artifact hashes identical to
+the retained milestone and uses the same 27 family controls. Its fresh receipt
+is separate from that historical case dictionary.
+
+Client verification and scoped C compilation remain the largest relevant
+phases. Complete fixture dependency discovery avoids the earlier stale-cache
+failure mode without suppressing warning 241. Family-local transcendental and
+replacement-length control namespaces remain separate. Use one cache writer,
+at most 32 shared workers, existing Ninja outputs and the native Linux
+F*/Z3/GCC15 toolchain; no proof limits or provenance checks are weakened.
+Required CLI/SMT/Python/help smokes pass. The incoming full campaign is retained,
+not repeated or claimed as a fresh merged full-matrix replay. No unmeasured
+solver or orchestration speedup is claimed.

@@ -58,6 +58,22 @@ and CLI/SMT/model/Python/help smokes pass. No independent OCaml bridge gate is c
 
 See `ARENA_PROFILE.md` for measured timing/analysis.
 ## Current arena3 snapshot
+## Current arena3 retained R29 union
+
+The merge of `ae357ba44` into `c36fc166e` retains **1054 ACCEPT / 90 PARTIAL / 1 unsupported**, including the independently proved row 593. All 260 distinct parent frames remain exact; one integration-only, zero-gain frame makes **261 total**. The 1,144 incoming dictionaries and local row 593 are exact parent selections, not a fresh full-matrix replay. The incoming genuine 163-input producer receipt is retained unchanged. Fresh merged-cone validation is recorded separately before publication.
+
+The merged cone passes all **494 production proof dependencies**, **85 replay
+clients**, seven affected native suites and 19 native extractions. Fresh
+canonical replacement-length replay preserves row **593 ACCEPT 0**, all six
+native artifact hashes and all **27 compiled global-route controls**.
+The index/worktree audit authenticates **699 source identities**, including all
+163 genuine producer inputs. All **326 focused harness tests**, **32 pilot-tool
+tests**, 19 renderer tests (one optional skip), required functionality smokes
+and deterministic SVG/GIF/HTML comparison pass. Timings and scope are recorded
+in `ARENA_PROFILE.md`; the fresh receipt is retained separately from parent
+case dictionaries. Row 670 remains PARTIAL 1 and is the next proof milestone.
+
+## Historical arena3 replacement-length snapshot
 
 The retained snapshot is **1008 ACCEPT / 136 PARTIAL / 1 unsupported**,
 with **250 frames**. Bit-vectors remain **262 ACCEPT / 0 PARTIAL /
@@ -101,6 +117,39 @@ controls. All 281 focused harness tests and 18 renderer tests pass (one optional
 renderer skip). The initial stale arithmetic-test dependency refusal is
 preserved separately; the complete client dependency closure passes before
 the successful client run.
+
+## Twenty-ninth full four-branch integration: 2026-12-16
+
+Current checker/replay source: `87ecad97674d70b5940b946f988280c0b4e01186`.
+Native build source: `581e0ace5772631d83fe6940db892d21d43cd3a9`; exact C++ source tree, Protocol and all
+three binary digests are retained across the two-file private-fixture/catalog fix.
+The complete manifest-dependent scope gate reruns at the current source.
+Original producer/private/supplementary proof source: `7851b4c363f3a64fb9ebc73737c46e3b25b8425b`.
+The original85-root private receipt remains immutable;84 roots retain identical
+inputs and one root is genuinely renewed. Fourteen independent compiled libraries
+retain authenticated current-round artifacts; three dependent libraries are
+freshly verified/extracted/compiled. All6309 runtime controls execute again.
+Fixed tips: arena `56a793be69c80c0613fe81e07cf05fd3ddb11e52`, arena1 `3d8e7c2fb65a46c2dbd716b3b537926e68b3f501`, arena2 `d8ffd7ccb29cb14710f5ab45c9b3dc900ea6790d`, arena3 `aee448cc78ce885bb0116c41f06ea1dcc8232aaa`, arena4 `9a05439936f633b49184c6da9d230c5ed6349d5d`.
+
+Actual replay: **1053 ACCEPT /91 PARTIAL
+/1 unsupported /0 REJECT**, **47 gains/no losses**
+against R28; all **1053 incoming ACCEPT rows** remain accepted.
+**4642 tests/1 skip**, **6309 independent controls**
+and **3165 unique global IDs** pass. Only row196 remains unsupported; the native
+n-ary NAND/NOR row340 now passes and is certified. Forced-arena FP42 preserves
+prior accepted outcomes and every actual DAG byte. Frame **258** retains all
+**257** exact incoming historical records, and `ArenaWalkthrough.md` is unchanged.
+
+Complete **132-source producer/163 genuine metadata hashes**, **494-source
+production**, **71-source arithmetic**, **85 private roots/496-source implementation
+closure**, and **134 supplementary roots/500 sources** pass. The two independent
+sequence replacement engines remain separate; native replace_all tag447 is
+authenticated. Complex/transcendental semantics is conditional on the explicit
+standard analytic basis, not assumed accepted rewrite equations. All **18 native
+suites**, the complete **test-z3 /a /j:4** gate, builder/scope/public tactic tests
+and CLI/SMT/model/Python/help smokes pass. No independent OCaml bridge gate is claimed.
+
+See `ARENA_PROFILE.md` for measured timing/analysis.
 
 ## Twenty-eighth full four-branch integration: 2026-12-16
 
@@ -232,9 +281,9 @@ The changed native cone requires its affected build/tests/public fixtures and
 fresh ten-DAG extraction. All 408 proof sources and the replay harness remain
 unchanged; validate successful cache identities rather than recompiling proofs.
 Keep the validated integration local until the next producer milestone.
-## Historical arena3 NAND/NOR snapshot
+## Current arena3 retained union
 
-The pre-merge retained snapshot was **887 ACCEPT / 257 PARTIAL / 1 unsupported**,
+The active retained snapshot is **887 ACCEPT / 257 PARTIAL / 1 unsupported**,
 with 213 historical frames. The ten-gain milestone is `a93b744af`, followed
 by integration of `6d4133b29`. Ten merged native DAGs, all 35 controls,
 412 production proof inputs and 64 replay clients pass. All parent case
@@ -4390,9 +4439,21 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arithmetic-real-power-20261216-algebraic-transport | 254 | 0 | 7 | 5 | 739 | 24 | 171 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-numeric-primitive-acceptance | 254 | 0 | 0 | 5 | 955 | 246 | 30 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-direct-boolean-idempotence-producers | 254 | 0 | 0 | 5 | 955 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
-| arena3-nary-nand-nor-1 | 262 | 8 | 0 | 0 | 887 | 14 | 82 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
-| Four-branch integration 702173d41 | 261 | 0 | 1 | 0 | 1006 | 120 | 1 | 135 (+0/-0) | 266 (+2/-0) | 1 (+0/-0) | 163 (+4/-0) |
-| arena3-integrate-a6b3653ea | 262 | 1 | 0 | 0 | 1007 | 1 | 0 | 135 (+0/-0) | 266 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
+| Seq-29: 15 ACCEPTs + 3 replacement schemas | 254 | 0 | 0 | 5 | 944 | 22 | 33 | 135 (+0/-0) | 269 (+5/-0) | 1 (+0/-0) | 163 (+4/-0) |
+| arena3-nary-nand-nor-1 | 262 | 8 | 0 | 0 | 887 | 14 | 71 | 135 (+0/-0) | 264 (+0/-5) | 1 (+0/-0) | 159 (+0/-4) |
+| arithmetic-complex-six-20261216 | 254 | 0 | 8 | 5 | 745 | 30 | 172 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| sequence-replace-all-semantic-acceptance | 254 | 0 | 0 | 5 | 965 | 256 | 36 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-commuted-boolean-complement-producers | 254 | 0 | 0 | 5 | 965 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arithmetic-transcendental-core-five-20261216 | 254 | 0 | 0 | 5 | 750 | 41 | 256 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arithmetic-transcendental-pi-five-20261216 | 254 | 0 | 0 | 5 | 755 | 5 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| sequence-higher-algebra-semantic-acceptance | 254 | 0 | 0 | 5 | 975 | 266 | 46 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-commuted-boolean-duplicate-producers | 254 | 0 | 0 | 5 | 975 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Four-branch integration 702173d41 | 261 | 7 | 0 | 0 | 1006 | 51 | 20 | 135 (+0/-0) | 266 (+2/-0) | 1 (+0/-0) | 163 (+4/-0) |
+| regex-replace-preimage-semantic-acceptance | 254 | 0 | 7 | 5 | 985 | 30 | 51 | 135 (+0/-0) | 264 (+0/-2) | 1 (+0/-0) | 159 (+0/-4) |
+| arena3-integrate-a6b3653ea | 262 | 8 | 0 | 0 | 1007 | 52 | 30 | 135 (+0/-0) | 266 (+2/-0) | 1 (+0/-0) | 163 (+4/-0) |
+| arena3-seq-replace-length-1 | 262 | 0 | 0 | 0 | 1008 | 1 | 0 | 135 (+0/-0) | 266 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
+| Four-branch integration 87ecad976 | 262 | 0 | 0 | 0 | 1053 | 46 | 1 | 135 (+0/-0) | 269 (+3/-0) | 1 (+0/-0) | 163 (+0/-0) |
+| arena3-integrate-ae357ba44 | 262 | 0 | 0 | 0 | 1054 | 1 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
 
 ##### Arithmetic certification by round
 
@@ -4646,11 +4707,23 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | arithmetic-real-power-20261216-algebraic-transport | 176 | 24 | 0 | 45 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-numeric-primitive-acceptance | 146 | 0 | 30 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-direct-boolean-idempotence-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-29: 15 ACCEPTs + 3 replacement schemas | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | arena3-nary-nand-nor-1 | 152 | 6 | 0 | 69 | 1 | 26 (+0/-0) | 0 (+0/-0) |
-| Four-branch integration 702173d41 | 177 | 25 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
-| arena3-integrate-a6b3653ea | 177 | 0 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arithmetic-complex-six-20261216 | 182 | 30 | 0 | 39 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-replace-all-semantic-acceptance | 146 | 0 | 36 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-commuted-boolean-complement-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arithmetic-transcendental-core-five-20261216 | 187 | 41 | 0 | 34 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arithmetic-transcendental-pi-five-20261216 | 192 | 5 | 0 | 29 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-higher-algebra-semantic-acceptance | 146 | 0 | 46 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-commuted-boolean-duplicate-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 702173d41 | 177 | 31 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-replace-preimage-semantic-acceptance | 146 | 0 | 31 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-integrate-a6b3653ea | 177 | 31 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-seq-replace-length-1 | 177 | 0 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 87ecad976 | 193 | 16 | 0 | 28 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-integrate-ae357ba44 | 193 | 0 | 0 | 28 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Retained evidence union of R28 a6b3653ea and published NAND/NOR aee448cc7. All 1006 incoming ACCEPT rows and the independent row-340 ACCEPT remain; no new proof acceptance or full-matrix replay is claimed. Preserve both parent snapshots/receipts and all 248 distinct parent frames; validate the intersecting native/proof/client cone separately.
+**Latest round:** Retained R29/local replacement-length evidence union: 1054/90/1, preserving every incoming ACCEPT and independently proved row593, 1145 exact parent-selected cases and all260 distinct parent frames. No new acceptance gain or fresh full-matrix replay; validate merged cone separately.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -4712,6 +4785,7 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
   - [Replacement regex-preimage semantic acceptance](#replacement-regex-preimage-semantic-acceptance)
   - [Arena1 concurrent arena integration](#arena1-concurrent-arena-integration)
   - [Arena1 indexed proof-byte refresh](#arena1-indexed-proof-byte-refresh)
+  - [Replacement regex-preimage semantic acceptance](#replacement-regex-preimage-semantic-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -5560,6 +5634,41 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 <!-- arena-scoped-acceptance:start -->
 ### Scoped proof-acceptance milestones
 
+**`arithmetic-int-power-expansion`**: 3 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T08:17:16.343225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-int-power-zero-equality`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T09:11:36.595039+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-int-odd-power-sign`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T20:23:33.009541+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-int-odd-product-sign`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T20:55:10.835239+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-int-common-exponent`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T21:14:34.960225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-int-common-base`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T21:32:13.774772+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`Arithmetic indexed integer normalized rules`**: 9 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-indexed); replayed 2026-12-15T22:47:48.289481+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-real-power-20261216-units-products-reciprocals`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T00:28:55.138900+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-real-power-20261216-composition-exact-roots`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T00:52:23.247313+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-real-power-20261216-algebraic-transport`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T01:11:34.774774+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`regex-ground-membership`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-ground); replayed 2026-12-15T17:34:23.989370+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`regex-language-emptiness-reversal`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-language); replayed 2026-12-15T18:48:48.542393+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`regex-interval-word-languages`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-interval-word); replayed 2026-12-15T20:21:38.948933+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`sequence-equality-cancellation`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-equality); replayed 2026-12-15T21:30:35.575449+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`sequence-first-replacement-and-containment`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-replacement); replayed 2026-12-15T22:23:29.526429+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`sequence-symbolic-and-singleton-search`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-search-extended); replayed 2026-12-15T23:23:10.835115+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`regex-loop-concatenation-and-language-algebra`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-loop-algebra); replayed 2026-12-16T00:18:39.495664+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`sequence-numeric-primitive-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-numeric); replayed 2026-12-16T01:25:30.366752+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 **`arena3: twenty integer PB proof closures`**: 20 native proof checks changed to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`accept-datatype-dt1-11-arena3`**: 11 native proof checks changed to ACCEPT 0 (datatype); replayed 2026-12-14T23:00:01.737145+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
@@ -5589,8 +5698,6 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arithmetic-transcendental-pi-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T03:00:17.029327+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 **`arena3-nary-nand-nor-1`**: 1 native proof checks changed to ACCEPT 0 (bv-nand-nor); replayed 2026-12-16T02:24:58.245224+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arena3-seq-replace-length-1`**: 1 native proof checks changed to ACCEPT 0 (sequence-replacement-length); replayed 2026-12-16T05:13:22.965040+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 

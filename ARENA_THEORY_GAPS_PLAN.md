@@ -45,6 +45,18 @@ and at most 32 shared workers. Push only `arena3`, then immediately pull arena.
 This paragraph and the arena3-specific policies below describe their original
 source stream, not instructions to switch the active arena1 checkout.
 
+The active R29 integration of `ae357ba44` retains **1054 ACCEPT / 90 PARTIAL /
+1 unsupported** and **261 frames**. It selects the incoming 1,144 case
+dictionaries plus the exact local row 593, retaining all 260 distinct parent
+frames and adding only a zero-gain integration frame. The 163 genuine producer
+inputs match both staged and worktree bytes. The affected native build, seven
+native suites, 19 native fixtures and all 494 production proof dependencies
+pass, together with all 85 replay clients and fresh row 593 ACCEPT0 preservation
+with 27 compiled global-route controls. All 699 staged/worktree source identities,
+326 focused harness tests, 32 pilot-tool tests and deterministic renderer checks
+pass. The fresh integration receipt adds no gains or full-matrix claim.
+The next proof milestone is row 670's concrete Int-sequence containment.
+
 The ten indexed-integer/configured-BV gains were validated and pushed as
 `a93b744af`. The required pull integrates `6d4133b29`, retaining an exact union
 of 883 ACCEPT / 258 PARTIAL / 4 unsupported and all parent histories.
@@ -106,7 +118,7 @@ adapters/reducers, all 470 production proof sources, merged replay clients and
 canonical scoped preservation families; do not repeat the incoming full campaign.
 
 The remaining unsupported row is raw n-ary division (196). Remaining PARTIAL
-obligations are arithmetic (44), sequences/strings/regex/characters (73),
+obligations in the R29 union are arithmetic (28), sequences/strings/regex/characters (43),
 uninterpreted-domain store-chain equality (580), floating point (12) and
 recursive functions (1127-1132). These require separate source-grounded
 milestones, not a relabeling of historical results.
