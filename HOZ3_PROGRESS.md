@@ -14,6 +14,7 @@
 | Pre-universal predicate reference | 2093 | 2390 | 433 | 4495 |
 | Universal predicate literals | 2092 | 2390 | 432 | 4495 |
 | Relational equality | 2091 | 2390 | 430 | 4495 |
+| Compound predicate witnesses | 2102 | 2390 | 421 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -302,3 +303,7 @@ Disabling the witness pass restored the timeout. The regression tests
 exercise both constant choices and a counter-satisfiable formula that
 neither constant can witness. Targeted tests, the default native suite,
 and CLI and Python smoke checks passed.
+
+**Full-corpus comparison.** The new 16-worker sweep solved **2,102** of 4,495 problems at 5 s, compared with **2,091** in the preceding published sweep under the same settings. Fast Vampire misses changed **430 -> 421**. The raw comparison had 12 gains and 1 loss. A six-worker paired recheck reproduced 5 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEV048^5.p`, `SEV049^5.p`, `SEV081^5.p`, `SYO296^5.p`, `SYO378^5.p`.
