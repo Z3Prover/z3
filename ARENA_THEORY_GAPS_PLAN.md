@@ -7,7 +7,8 @@ and at most 32 shared workers. Push only `arena3`, then immediately pull arena.
 The arena1-specific branch, worker and schedule directions below are retained
 source-stream history, not instructions to switch this checkout.
 
-The active R29 integration of `ae357ba44` retains **1054 ACCEPT / 90 PARTIAL /
+The validated R29 integration of `ae357ba44`, published as `7eaa168dd`,
+retains **1054 ACCEPT / 90 PARTIAL /
 1 unsupported** and **261 frames**. It selects the incoming 1,144 case
 dictionaries plus the exact local row 593, retaining all 260 distinct parent
 frames and adding only a zero-gain integration frame. The 163 genuine producer
@@ -17,7 +18,15 @@ pass, together with all 85 replay clients and fresh row 593 ACCEPT0 preservation
 with 27 compiled global-route controls. All 699 staged/worktree source identities,
 326 focused harness tests, 32 pilot-tool tests and deterministic renderer checks
 pass. The fresh integration receipt adds no gains or full-matrix claim.
-The next proof milestone is row 670's concrete Int-sequence containment.
+The subsequent `arena3-seq-ground-contains-1` milestone closes row **670**,
+concrete Int-sequence containment, on the same six native artifact hashes as
+its compiled PARTIAL1 baseline. Counts become **1055 ACCEPT / 89 PARTIAL /
+1 unsupported**, with **262 frames**. It reuses the proved prefix checker,
+ground decoding and primitive literal distinctness under the unchanged model.
+Factor-one fresh interface/body proof, the 494-source closure, all 85 clients,
+13 retained/new native DAGs and 124 compiled controls pass. All 1,144 other
+case dictionaries and 261 previous frames remain exact, with 699 staged/worktree
+identities and the genuine 163-input producer receipt unchanged.
 
 The ten indexed-integer/configured-BV gains were validated and pushed as
 `a93b744af`. The required pull integrates `6d4133b29`, retaining an exact union
@@ -80,7 +89,8 @@ adapters/reducers, all 470 production proof sources, merged replay clients and
 canonical scoped preservation families; do not repeat the incoming full campaign.
 
 The remaining unsupported row is raw n-ary division (196). Remaining PARTIAL
-obligations in the R29 union are arithmetic (28), sequences/strings/regex/characters (43),
+obligations after the containment milestone are arithmetic (28),
+sequences/strings/regex/characters (42),
 uninterpreted-domain store-chain equality (580), floating point (12) and
 recursive functions (1127-1132). These require separate source-grounded
 milestones, not a relabeling of historical results.
@@ -99,9 +109,11 @@ and 27 compiled global-route controls pass. Preserve all 1,144 other dictionarie
 249 previous frames and the 152-input producer receipt. Counts become
 **1008 ACCEPT / 136 PARTIAL / 1 unsupported**, with **250 frames**.
 
-For the next update, inspect row 670's concrete Int-sequence containment leaf
-before choosing an extension; primitive literal distinctness must justify
-negative containment, not syntactic inequality of arbitrary elements.
+Next, re-extract rows 672/673 and classify their actual intermediate leaves
+before choosing a prefix/suffix containment-boundary extension. Derive any
+extension from primitive sequence semantics and authenticated element
+distinctness; keep arbitrary-element comparisons pending. Then inspect the
+remaining guarded numeric/character and regex leaves individually.
 Keep arithmetic/algebraic and transcendental interpretation, Array 580's
 uninterpreted carriers, full FP rounding and recursive-definition correspondence
 as separate proof/model work. Raw division, legacy zero-functions and XNOR

@@ -1,4 +1,27 @@
-## Current arena3 retained R29 union
+## Current arena3 finite-word containment milestone
+
+The retained snapshot is **1055 ACCEPT / 89 PARTIAL / 1 unsupported**, with
+**262 frames**. The scoped `arena3-seq-ground-contains-1` milestone closes row
+**670**, `(seq.contains [1,2] [3]) -> false`, from an independently compiled
+old-checker PARTIAL 1 to ACCEPT 0 with all six native artifact hashes identical.
+The theorem reuses proved prefix semantics, ground decoding and primitive
+literal distinctness; the primitive model is unchanged. Unknown element
+comparisons remain pending rather than using syntactic inequality.
+
+Factor-one fresh-solver interface/body proof, the complete 494-source
+implementation closure, all 85 replay clients, 13 canonical equality DAGs and
+124 compiled family controls pass. The 27 new controls include eight positives,
+sixteen refusals and three proof-integrity cases. Only row 670's dictionary
+changes; the other 1,144 dictionaries, prior receipts and 261 historical frames
+remain exact. Its previous PARTIAL dictionary is retained. All 699 staged and
+worktree identities match, including the unchanged genuine 163-input producer
+receipt. All 326 focused harness tests, 19 renderer tests (one optional skip),
+required smokes and deterministic visual checks pass. No fresh full-matrix
+campaign is claimed. Bit-vectors remain **262/0/0**; raw division 196 is still
+unsupported. Measured phases and the retained test-parser retry are documented
+in `ARENA_PROFILE.md`.
+
+## Retained arena3 R29 union
 
 The merge of `ae357ba44` into `c36fc166e` retains **1054 ACCEPT / 90 PARTIAL / 1 unsupported**, including the independently proved row 593. All 260 distinct parent frames remain exact; one integration-only, zero-gain frame makes **261 total**. The 1,144 incoming dictionaries and local row 593 are exact parent selections, not a fresh full-matrix replay. The incoming genuine 163-input producer receipt is retained unchanged. Fresh merged-cone validation is recorded separately before publication.
 
@@ -11,7 +34,7 @@ The index/worktree audit authenticates **699 source identities**, including all
 tests**, 19 renderer tests (one optional skip), required functionality smokes
 and deterministic SVG/GIF/HTML comparison pass. Timings and scope are recorded
 in `ARENA_PROFILE.md`; the fresh receipt is retained separately from parent
-case dictionaries. Row 670 remains PARTIAL 1 and is the next proof milestone.
+case dictionaries. At this retained baseline, row 670 was still PARTIAL 1.
 
 ## Historical arena3 replacement-length snapshot
 
@@ -5552,6 +5575,10 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 **`arithmetic-transcendental-pi-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T03:00:17.029327+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 **`arena3-nary-nand-nor-1`**: 1 native proof checks changed to ACCEPT 0 (bv-nand-nor); replayed 2026-12-16T02:24:58.245224+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arena3-seq-replace-length-1`**: 1 native proof checks changed to ACCEPT 0 (sequence-replacement-length); replayed 2026-12-16T05:13:22.965040+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3-seq-ground-contains-1`**: 1 native proof checks changed to ACCEPT 0 (sequence-equality); replayed 2026-12-16T06:25:11.412461+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -7895,7 +7922,7 @@ rows describe callable helper behavior, not additional dispatch branches.
 | `contains(ε,t) = (t=ε)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
 | Source upper length bound at most one: `(needle=ε) or (source=needle)` | ✓ | — | — | ✓ | ACCEPT 0; 0.099 | N/A | — | N/A | — | N/A | — |
 | Needle concat-unit vector occurs structurally within source vector: true | ✓ | — | partial | ✓ | ACCEPT 0; 0.042 | N/A | — | N/A | — | N/A | — |
-| Both vectors consist of values and no structural matching window exists: false | ✓ | — | — | — | PARTIAL 1; 0.363 | N/A | — | N/A | — | N/A | — |
+| Both vectors consist of values and no structural matching window exists: false | ✓ | — | — | ✓ | ACCEPT 0; 0.116 | N/A | — | N/A | — | N/A | — |
 | Exact source length smaller than needle minimum length: false | ✓ | — | — | ✓ | ACCEPT 0; 0.158 | N/A | — | N/A | — | N/A | — |
 | Boundary pieces fail concrete nonoverlap/distinct-unit checks: remove those pieces | ✓ | — | — | — | PARTIAL 1; 0.514 | N/A | — | N/A | — | N/A | — |
 | Boundary pruning removes every source piece: needle equals empty | ✓ | — | — | — | PARTIAL 1; 0.539 | N/A | — | N/A | — | N/A | — |
