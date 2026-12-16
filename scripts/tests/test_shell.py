@@ -364,6 +364,23 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
                     self.assertIn("(F (Array Bool (Array Bool Bool)))", dump)
 
+    def test_tptp_joint_constant_predicate_witnesses(self):
+        cases = [
+            ("![X:$i,S:$i>$o]: ?[P:$i>$o,Q:$i>$i>$o]: "
+             "(((P @ X) | (S @ X)) & ((P @ X) | ~(S @ X)) & "
+             "(~(Q @ X @ X) | (S @ X)) & (~(Q @ X @ X) | ~(S @ X)))", True),
+            ("?[P:$o>$o,Q:$o>$o]: "
+             "((P @ $true) & (Q @ $true) & ![X:$o]: ((P @ X) => ~(Q @ X)))", False),
+        ]
+        for formula, valid in cases:
+            with self.subTest(formula=formula):
+                (self.root / "joint.p").write_text(f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:5", "tptp.dump_smt2=joint.smt2", "joint.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                dump = (self.root / "joint.smt2").read_text()
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, valid)
+                self.assertEqual("(assert false)" in dump, valid)
+
     def test_tptp_equality_relation_witnesses(self):
         cases = [
             ("?[R:($i>$o)>($i>$o)>$o]: "

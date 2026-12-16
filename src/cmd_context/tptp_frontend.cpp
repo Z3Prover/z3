@@ -3172,18 +3172,63 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return head && head->get_idx() < arity;
     }
 
-    bool has_normalized_witness(quantifier* ex, expr* body, bool try_projections) {
+    static constexpr unsigned max_witness_body_size = 128;
+
+    bool unary_array_layers(sort*& range, ptr_vector<sort>& arrays) {
         constexpr unsigned max_arity = 4;
-        constexpr unsigned max_body_size = 128;
-        ptr_vector<sort> arrays;
-        sort* range = ex->get_decl_sort(0);
         while (a.is_array(range)) {
             if (arrays.size() == max_arity || get_array_arity(range) != 1)
                 return false;
             arrays.push_back(range);
             range = get_array_range(range);
         }
-        if ((!try_projections && !m.is_bool(range)) || get_num_exprs(body) > max_body_size)
+        return true;
+    }
+
+    expr_ref constant_predicate(ptr_vector<sort> const& arrays, expr* constant) {
+        expr_ref witness(constant, m);
+        for (unsigned j = arrays.size(); j-- > 0;)
+            witness = a.mk_const_array(arrays[j], witness);
+        return witness;
+    }
+
+    bool has_joint_constant_witness(quantifier* ex, expr* body) {
+        constexpr unsigned max_predicates = 3;
+        unsigned n = ex->get_num_decls();
+        if (n > max_predicates)
+            return false;
+        ptr_vector<sort> arrays[max_predicates];
+        for (unsigned i = 0; i < n; ++i) {
+            sort* range = ex->get_decl_sort(i);
+            if (!a.is_array(range) || !unary_array_layers(range, arrays[i]) || !m.is_bool(range))
+                return false;
+        }
+        if (get_num_exprs(body) > max_witness_body_size)
+            return false;
+        expr_ref_vector constants(m);
+        for (unsigned i = 0; i < n; ++i) {
+            constants.push_back(constant_predicate(arrays[i], m.mk_false()));
+            constants.push_back(constant_predicate(arrays[i], m.mk_true()));
+        }
+        var_subst subst(m);
+        th_rewriter rewrite(m);
+        expr* args[max_predicates];
+        for (unsigned mask = 1u << n; mask-- > 0;) {
+            for (unsigned i = 0; i < n; ++i)
+                args[i] = constants.data()[2 * i + ((mask >> i) & 1)];
+            expr_ref instance = subst(body, n, args);
+            rewrite(instance);
+            if (m.is_true(instance))
+                return true;
+        }
+        return false;
+    }
+
+    bool has_normalized_witness(quantifier* ex, expr* body, bool try_projections) {
+        ptr_vector<sort> arrays;
+        sort* range = ex->get_decl_sort(0);
+        if (!unary_array_layers(range, arrays) || (!try_projections && !m.is_bool(range)) ||
+            get_num_exprs(body) > max_witness_body_size)
             return false;
 
         var_subst subst(m);
@@ -3202,9 +3247,7 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         };
         if (m.is_bool(range)) {
             for (expr* constant : {m.mk_false(), m.mk_true()}) {
-                expr_ref witness(constant, m);
-                for (unsigned j = arrays.size(); j-- > 0;)
-                    witness = a.mk_const_array(arrays[j], witness);
+                expr_ref witness = constant_predicate(arrays, constant);
                 if (proves_body(witness))
                     return true;
             }
@@ -3268,7 +3311,9 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
     }
 
     bool has_witness(quantifier* ex, expr* body) {
-        if (ex->get_num_decls() != 1 || !a.is_array(ex->get_decl_sort(0)))
+        if (ex->get_num_decls() != 1)
+            return has_joint_constant_witness(ex, body);
+        if (!a.is_array(ex->get_decl_sort(0)))
             return false;
         expr* original = body;
         quantifier* all = is_forall(body) ? to_quantifier(body) : nullptr;

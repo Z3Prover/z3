@@ -41,6 +41,7 @@
 | SYO364 mixed-binder Leibniz equality | 0 | 1 | 1 |
 | NUM419 iteration witness | 0 | 1 | 1 |
 | SEV084 equality relation witness | 0 | 1 | 1 |
+| SYO259 joint constant predicates | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -602,3 +603,32 @@ functions or predicates restored both `CounterSatisfiable` verdicts in
 **Full-corpus comparison.** The corrected 16-worker sweep solved **2,127** of 4,495 problems at 5 s, compared with **2,119** in the preceding published sweep under the same settings. Fast Vampire misses changed **405 -> 396**. The raw comparison had 11 gains and 3 losses. A six-worker paired recheck reproduced 8 gains and no losses. There were no contradictory verdicts or new `BUG` results, and both countermodel cases remained `CounterSatisfiable`. Vampire measurements were reused.
 
 Reproduced gains: `SEV052^5.p`, `SEV058^5.p`, `SEV082^5.p`, `SEV083^5.p`, `SEV084^5.p`, `SEV086^5.p`, `SEV087^5.p`, `SEV158^5.p`.
+
+### SYO259^5: try simultaneous constant predicate witnesses
+
+Vampire proved `Problems/SYO/SYO259^5.p` in **0.021 s** in an isolated
+proof run. The preceding Z3 timed out at five seconds.
+
+**Informal proof.** Choose both existential predicates to be always
+true. Each of the three disjunctions then has a true disjunct,
+regardless of the outer variables or predicate.
+
+**What Vampire did.** It negated the goal and extracted a universal
+clause in which at least one of the proposed predicates must be false
+at a test point (`f11`). It split that clause (`f25`), refuted the
+second branch by instantiating with a complemented predicate and
+resolving (`f52`-`f64`), and closed the first branch by imitating
+`true` (`f83`-`f96`). The propositional refutation combined the two
+contradictions (`f97`).
+
+**Change.** Z3 now tries all combinations of constant true and false
+predicates when two or three predicates share an existential binder.
+The existing bounds on predicate arity and body size still apply.
+Substitution is simultaneous and respects declaration order, and
+the entire instantiated body must normalize to `true`. The tests
+cover different predicate arities, opposite truth values, and an
+incompatible universally quantified conjunct.
+
+**Focused comparison.** Z3 now proves `SYO259^5.p` in **0.017 s**,
+down from a five-second timeout. Disabling `tptp.lambda_witnesses`
+restores the timeout.
