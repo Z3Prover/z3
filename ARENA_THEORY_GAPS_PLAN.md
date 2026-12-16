@@ -263,7 +263,38 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
-### Current handoff: validated ten fold/sequence bridges; publishing acceptance
+### Current handoff: validated eleven finite-set relation signatures; publishing rewrite
+
+Eleven byte-identical frozen native declines now PASS across Basic
+rows17,23,30,44,49,50,51,59,61,64. These are bounded Boolean/distinct signatures
+containing finite-set equality, not finite-set algebra, full-schema marks or
+native-DAG ACCEPT conversions. The native adapter/direct finite-set producer
+route stays unchanged. Three exploratory canonical-form mismatches and one
+remaining decline are retained and explicitly excluded from the eleven gains.
+
+Evidence: `build/arena-producer-finite-set-basic`. All35 retained opaque/array/
+datatype controls pass before/after, and arena_certified_expansion/arena_rewriter
+pass in19.872s with2 workers. New tests cover Int/Bool/nested finite-set carriers,
+conservative refusal and shared-ITE/solve-eqs privacy across existing modes.
+The single4-worker build records27.730s compile/link and9.241s regeneration
+intervals; complete command wall was not captured and must not be invented.
+Authenticate unchanged502 proof/checked digests and169 producer identities
+in8.968s instead of rebuilding F* or regenerating producers.
+
+Preserve301 exact history frames,31 scopes,1145 case dictionaries and complete
+incoming R38 archives; append producer frame302 without changing mixed1103
+ACCEPT /41 PARTIAL /one unsupported. Native binary is8a92be042; retain older
+replay binaries/hashes as historical. The single302-frame render takes62.358s.
+
+Publish onlyorigin/arena1 together with the validated locale661d3453 merge,
+immediately dispatch Bench without publisher/CoZ3/Pages verification, then
+actually pullorigin arena. Remote arena has since advanced tocbe549818 with
+unconstrained elimination/cached parameter views: preserve its history and
+validate only the intersecting native cone after pulling. Keep that next merge
+local until the following genuine milestone. Flip to acceptance only after
+successful publication, dispatch and post-push pull handling.
+
+### Previous handoff: published ten fold/sequence bridges; local suffix merge validated
 
 Rows680,687,699,763,764,765,767,768,966,985 now return actual native-DAG ACCEPT0
 from frozen compiled PARTIAL1 baselines. All54 available artifacts match; six
@@ -284,12 +315,26 @@ verification still run. The final replay pipeline takes459.263s: production
 command204.856s, fixture phase128.435s, Cherry15.240s, GCC51.332s, other59.400s.
 The separate297-frame render takes61.744s. Do not sum overlapping worker times.
 
-Publish onlyorigin/arena1, immediately dispatch Bench witharena_ref=arena1 and
-refresh_nfv=false without publisher/CoZ3/Pages verification, then actually pull
-origin arena. Incoming arena currently includes changed sequence-accessor proofs:
-preserve both histories and validate the intersecting checker cone, not unrelated
-native suites. Keep the resolved merge local until the next genuine rewrite
-milestone. Flip to rewrite only after publication, dispatch and pull handling.
+Published onlyorigin/arena1 as06094f551, immediately dispatched Bench run49801784990
+witharena_ref=arena1 andrefresh_nfv=false, without publisher/CoZ3/Pages verification,
+then actually pulledorigin arena. MERGE_HEAD ise661d3453 (R38 integration).
+Evidence: `build/arena-merge-fold-suffix`. Preserve all300 distinct exact parent
+frames and the complete incoming snapshot/report/profile. Append one integration-only
+frame301, retain all31 local scoped receipts, and import only incoming row652 after
+fresh local ACCEPT0 replay;655/656 remain actual PARTIAL1. Mixed totals are now
+1103 ACCEPT /41 PARTIAL /one unsupported, not a fresh full campaign or local gain.
+
+The incoming sequence-accessor interface intersects the new checker models.
+Twenty-two merge-cone harness tests pass in16.007s. Fresh502-source production
+verification and both compiled routes pass: ten published cases/611 higher-algebra
+controls, plus three incoming cases/87 suffix controls. Sequential4-worker command
+walls are460.156s and334.624s; the suffix route reuses the production stamp but
+needs81 fixture imports throughArenaControls. Its runtime selects only87 controls.
+The separate301-frame render takes59.120s. No native build or unrelated suite.
+
+Next track is rewrite: at least ten genuine allowed native improvements, excluding
+arithmetic, BV and sequence/regex engine development. Keep the resolved merge
+local until that milestone; no handoff-only commit, push or publisher dispatch.
 Keep the two-minute idle schedule active and the eight-worker aggregate ceiling.
 
 ### Previous handoff: published eleven datatype improvements; next track acceptance
