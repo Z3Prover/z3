@@ -20,6 +20,7 @@
 | Nested lambda witnesses | 2108 | 2390 | 414 | 4495 |
 | Leibniz equality | 2110 | 2390 | 411 | 4495 |
 | Boolean truth table witnesses | 2110 | 2390 | 409 | 4495 |
+| Mixed-binder Leibniz equality | 2114 | 2390 | 408 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -522,3 +523,7 @@ dual existential form. Distinct predicate heads are not rewritten.
 Disabling `tptp.lambda_witnesses` restores the timeout. The regression
 tests check elimination in both quantifier kinds without dropping
 ordinary variables, and retain formulas with two distinct predicates.
+
+**Full-corpus comparison.** The new 16-worker sweep solved **2,114** of 4,495 problems at 5 s, compared with **2,110** in the preceding published sweep under the same settings. Fast Vampire misses changed **409 -> 408**. The raw comparison had 5 gains and 1 losses. A six-worker paired recheck reproduced 1 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SYO364^5.p`.
