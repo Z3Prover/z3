@@ -16,6 +16,7 @@
 | Relational equality | 2091 | 2390 | 430 | 4495 |
 | Compound predicate witnesses | 2102 | 2390 | 421 | 4495 |
 | Defined lambda witnesses | 2103 | 2390 | 420 | 4495 |
+| Guarded lambda definitions | 2103 | 2390 | 419 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -376,3 +377,7 @@ vacuous variable. An equality in a positive disjunct is not a guard.
 
 **Focused comparison.** Z3 went from a 5-second timeout to **0.029 s**.
 Disabling the witness pass restored the timeout.
+
+**Full-corpus comparison.** The new 16-worker sweep solved **2,103** of 4,495 problems at 5 s, compared with **2,103** in the preceding published sweep under the same settings. Fast Vampire misses changed **420 -> 419**. The raw comparison had 3 gains and 3 losses. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEV260^5.p`.
