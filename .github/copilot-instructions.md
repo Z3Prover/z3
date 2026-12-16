@@ -145,6 +145,9 @@ normally invoke it directly; run preparation separately only to isolate a gate.
 Never replace its source/tool/checked-file validation with saved metadata.
 Scoped fixture checks must explicitly list imported fixture test modules:
 `verify_fixtures` orders listed roots but does not add missing transitive roots.
+Apply the same rule to the default full campaign: a chain can pass in its
+scoped catalog yet fail there under strict Warning241. Keep equality,
+replacement and extended-search roots ahead of the numeric forwarding chain.
 Scoped Python control catalogs must match the selected Pulse module's actual
 dispatcher. Adding IDs alone does not add forwarding branches: update those
 branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
@@ -270,6 +273,22 @@ and explicitly retain its twelve fixture roots and prior 461 control outcomes.
 If already-published exporter changes left historical typed hashes stale,
 retain that failed probe, require all other historical hashes to match, and
 freeze/replay current typed bytes exactly. Inherited drift earns no new gains.
+
+For modular polynomial proofs, establish product-residue and four-sum-residue
+normalization over arbitrary integers before combining them with ring identities.
+Prove left, right and two-sided distribution separately, then compose their
+contracts. This avoids mixing all nonlinear and modulo obligations in one query:
+the failed 48.767s BV distribution step becomes about 0.94s across its helpers,
+with unchanged fuel and resource limits. Verify the complete focused
+implementation closure before retrying an invalidated production stamp.
+
+For membership dispatch proofs, give each recognizer branch its own semantic
+helper. Decode concatenation/nullable output shapes without a model; then expose
+input membership, language composition and output Boolean projections explicitly.
+Pass the selected nullable body to a pointwise language bridge instead of
+carrying a match-generated forall over every possible branch. The measured
+359.6s monolith becomes a 0.327s composition step plus about 91.6s of helpers;
+retain those helper costs when reporting the improvement.
 
 For commuted nested Boolean-map duplicates, retain the original nested node
 instead of reconstructing or sorting its operands. Authenticate both mapped
@@ -423,6 +442,16 @@ provenance, including finite sets. Switching scopes records the preceding
 complete metadata as the retention parent; repeated generation of the same
 scope keeps that parent stable. Never claim a restricted array signature as
 full row coverage, or loosen sort/link/option guards to match a fixture.
+
+After merging producer streams, compare every verified parent receipt against
+current source/output bytes before choosing regeneration scope. A parent whose
+only mismatches belong to the selected theory can be the retention base for the
+existing scoped builder; its unselected hashes must all match exactly. Do not
+hand-edit hashes or retain any unselected mismatch. For the `a6b3653ea` merge,
+the incoming receipt differed only in four selected Array files: choosing it
+would avoid cold verification of unrelated BV certificates. The completed full
+generation cost 1,857s; do not repeat that route merely because the other
+parent's unselected sequence inputs differ.
 
 Array generation now uses the same byte-exact native Linux source mirror,
 complete dependency closure and `--jobs` scheduler as finite sets. Split closed
@@ -766,6 +795,12 @@ against staged bytes before expensive verification, including unchanged tracked
 dependencies newly entering that closure. Updated attributes do not normalize
 an existing worktree. This index-parity preflight is for publication validation,
 not a requirement to stage unfinished proof development.
+Outside the published proof/runtime hash maps, a declared Git text CRLF checkout
+conversion is normal: check canonical staged bytes separately from unchanged
+native-build raw-input hashes, and record both checkout/index identities.
+Do not normalize already-built native sources just to satisfy a blanket raw-byte
+audit. Attested proof/runtime inputs still require exact staged/worktree parity;
+never apply this checkout allowance to their recorded identities.
 
 Pseudo-Boolean acceptance uses `--acceptance-family pseudo-Boolean`,
 `ArenaPseudoBooleanTests` and rows 1092-1112. The first ten conversions are

@@ -1,11 +1,49 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation
+## Active arena1 integration
+
+This session works only in `C:\z3arena-gaps` on `arena1`. The two-minute idle
+schedule skips busy ticks and alternates genuine producer milestones with
+batches of at least ten native-DAG PARTIAL-to-ACCEPT0 conversions. Use at most
+eight aggregate workers, normally four proof/build and two native-test workers.
+These directions override branch, cadence, worker and batch policies in retained
+source-stream history below. Publication is dispatch-only; do not verify Pages.
+
+The required post-push pull of `a6b3653ea` into `3d8e7c2fb` now passes a fresh
+combined native replay: **1,036 ACCEPT /107 PARTIAL /two unsupported**.
+Evidence is `build/arena-integrate-a6b3653ea`. Preserve both parents, all252
+exact incoming frames and23 scoped receipts. Retain the initial integration
+measurement253 and the fresh indexed-proof-byte measurement254.
+Every incoming ACCEPT survives; integration preservation earns no new ten-case
+conversion gains. All3,105 global controls and the independent ten-row/520-control
+preimage family pass, with478 production inputs,79 full/12 scoped fixture roots,
+five affected native suites and60 targeted Python regressions (27 publication,
+28 generator, five registration/ordering).
+
+Split BV modular normalization and the 359.6s membership monolith into small
+verified lemmas without changing public contracts or limits. Account for all
+new helper work (about0.94s /91.6s), not just the final composition steps.
+The full producer closure is genuinely regenerated, but its cold1,857s route
+is avoidable next time: the incoming verified receipt has exact unselected
+hashes and only four selected Array mismatches, so it is a valid retention
+base for `--array-only`. Never patch hashes or retain an unselected mismatch.
+The final byte preflight normalizes exactly seven newly imported checker-only
+arithmetic inputs to their indexed LF form and genuinely refreshes the
+478-source gate/full/scoped replay evidence. Keep the prior measurement;
+producer inputs, all six recorded native inputs and the binary are unchanged,
+so no native rebuild or producer regeneration is warranted.
+
+After strict audit, commit/push only `arena1`, dispatch Bench without checking
+Pages, and actually pull `origin arena` again. Only then advance to the next
+producer milestone. Keep that post-push handoff local and do not publish it
+alone or duplicate completed verification commands.
+
+## Retained arena3 continuation
 
 This checkout stays on `arena3`, with the existing five-minute arena monitor
 and at most 32 shared workers. Push only `arena3`, then immediately pull arena.
-The arena1-specific branch, worker and schedule directions below are retained
-source-stream history, not instructions to switch this checkout.
+This paragraph and the arena3-specific policies below describe their original
+source stream, not instructions to switch the active arena1 checkout.
 
 The ten indexed-integer/configured-BV gains were validated and pushed as
 `a93b744af`. The required pull integrates `6d4133b29`, retaining an exact union

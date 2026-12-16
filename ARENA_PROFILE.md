@@ -12236,3 +12236,169 @@ successful production-proof duration; they do not represent fresh proofs of
 that duration on every replay. Keep genuine command timing sidecars and exact
 source/checked/tool identities. Reuse authenticated warm dependencies and
 explicitly order fixture imports rather than broadening runtime campaigns.
+
+## Arena1 concurrent integration and proof optimization: 2026-12-16
+
+Combining `3d8e7c2fb` with `a6b3653ea` in `C:\z3arena-gaps`, evidence
+`build/arena-integrate-a6b3653ea`. The 1,036 incoming accepted-row union is
+initially a preservation target, not a measured total. Preserve all 252 exact
+parent frames, their relative order, and all 23 scoped receipts.
+
+The first combined 478-source production attempt failed in 229.959s at BV
+distribution. Its mixed nonlinear/modulo step spent 48.767s before failure.
+Separate product-residue and four-sum normalization from left, right and
+two-sided ring distribution. The new helpers total 0.940s with unchanged
+contracts and limits; the complete 64-source focused check takes 121.231s,
+including an 89.97s scheduler interval. The next combined production command
+passes in 601.818s, including its 561.09s scheduler interval. These are nested
+intervals, not additive times, and this passing stamp is preserved before
+subsequent membership proof optimization.
+
+That measured checker profile identifies membership structure `lemma_rewrite`
+359.566s, singleton `lemma_rewrite` 135.067s, integer-product equality 76.986s
+and linear consequence 69.948s as remaining hotspots. Membership splitting
+preserves its public interface and runtime recognizer. Three focused attempts
+take 180.039s / 183.074s / 161.031s and expose missing narrow concatenation and
+nullable bridges; all failures are retained. The successful fourth attempt
+takes 173.136s, including its 136.11s 26-source scheduler interval.
+The final composition is 0.327s; known/choice/concat cases, model-free shapes,
+pointwise nullable language and nullable Boolean bridge total about 91.6s.
+Do not omit those helper costs when comparing with the 359.566s monolith.
+The unchanged recursive known lemma is 33.702s and simple membership 6.926s.
+Focused checks use factor1, stricter than the unchanged production factor16.
+Final production authentication/reverification remains part of actual replay.
+
+Full genuine producer verification/extraction succeeds in 1,857.470s:
+123 sources, 152 exact provenance identities, scheduler 1,820.63s inside the
+1,821.87s closure command. The new private cache seeds only three Array checked
+files; unrelated producer bodies are cold. The largest completed declarations
+are BV `repeated_value` 870.720s, `constant_sound` 270.192s,
+`extra_distribution_values` 178.943s and `extra_overflow_sound` 166.487s.
+These declaration timings overlap across workers and are not additive walls.
+
+Avoid this cold route in future merges: comparison against the incoming
+verified receipt finds only four mismatched files, all selected Array sources
+or generated C. Every unselected identity matches current bytes. The existing
+`--array-only` builder can retain that parent and regenerate the changed Array
+closure, rather than choosing a parent with changed unselected sequence inputs
+and escalating to all producers. Never hand-edit hashes or retain an unselected
+mismatch. The completed full run is retained; no progressing command was
+cancelled.
+
+All 27 regressions for replacement-all, higher-order and preimage scoped
+publication pass in a 9.289s runner interval (9.792s enclosing command).
+A premature generator-test attempt takes 0.660s and reports 26 JSON errors
+because the protocol is deliberately still conflicted; preserve that attempt
+and rerun after genuine generation. It is not a producer implementation failure.
+That rerun passes all28 tests: runner1.254s, enclosing1.593s.
+The affected `test-z3` build passes in125.068s with four jobs, followed by
+five selected native suites in19.056s enclosing /18.8s runner wall with two jobs.
+They retain634 Array applications/public checks,472 Array fallback controls,
+686 sequence/regex applications and382 sequence/regex fallback controls.
+Full current native extraction takes60.504s:1,143 PASS/two unsupported;
+the ten-row scoped extraction takes1.610s. These extraction commands overlap
+focused proof work and are disjoint from subsequent reused-extraction replay
+timings. The first combined replay command takes405.389s and preserves a
+strict Warning241 failure: its numeric fixture imports three missing default
+fixture roots (equality, replacement and extended search). Add all three to
+the default dependency schedule; do not suppress the warning or reuse stale
+checked files. Five registration/ordering regressions pass in0.018s runner.
+The first independent scoped replay passes ten ACCEPT0 DAGs and520 controls
+in142.665s, using a separately cloned/authenticated production cache.
+The full gate is50.332s enclosing /47.23s scheduler; cached proofs are still
+byte-authenticated. New current-harness extraction/replay follows the root-list
+fix so neither result silently refreshes its source hashes.
+
+The corrected campaign passes **1,036 ACCEPT /107 PARTIAL /two unsupported**,
+retaining every incoming ACCEPT, all3,105 global control outcomes and the
+independently compiled ten-row/520-control family. The full default closure has
+79 explicit fixture roots; the scoped closure has12. Both authenticate the
+same478-source production inputs from separate writable caches.
+
+| Pre-index-parity command/phase (`full-2` / `scoped-2`) | Seconds | Relationship |
+|---|---:|---|
+| Full extraction/preparation/compiled replay | 380.342 | complete earlier command |
+| Full fixture discovery and verification | 158.448 | inside full command |
+| Full Cherry extraction | 29.452 | inside full command |
+| Full GCC compilation | 129.552 | inside full command |
+| Full unpartitioned native extraction/authentication/runtime remainder | 62.890 | inside full command |
+| Scoped extraction/preparation/compiled replay | 140.975 | overlaps full command |
+| Scoped fixture discovery and verification | 42.310 | inside scoped command |
+| Scoped Cherry extraction | 12.850 | inside scoped command |
+| Scoped GCC compilation | 48.367 | inside scoped command |
+| Scoped unpartitioned native extraction/authentication/runtime remainder | 37.447 | inside scoped command |
+
+The52.916s dependency-proof stamp retained in these earlier results is historical
+proof time, not either warm authentication interval. Its gate contains the
+50.332s command/47.23s scheduler above. No new proof limits or semantic
+assumptions are introduced. Historical union preservation earns no new
+ten-conversion milestone gains.
+
+```mermaid
+xychart-beta
+    title "Arena1 indexed-source publication command walls (overlapping, not additive)"
+    x-axis ["Cold producer", "Native build", "Membership focused", "Full replay", "Scoped replay"]
+    y-axis "seconds" 0 --> 1900
+    bar [1857.470, 125.068, 173.136, 1083.063, 205.289]
+```
+
+Initial rendering takes55.611s and produces253 frames. Preserve all252 exact parent
+frames in their original relative orders and all23 historical scoped receipts.
+The mandatory final `integration-audit.json` checks current compiled libraries,
+native artifacts, all producer/runtime/proof source identities, control outcomes,
+exact parent histories, rendered assets and staged/worktree bytes before
+publication. Publication is dispatch-only, followed by the actual arena pull.
+
+The strict audit finds seven newly imported checker-only arithmetic proof
+inputs whose Windows checkout CRLF differs from their indexed LF bytes.
+Normalize exactly those inputs to the index and retain their original bytes,
+hashes and all earlier measurements. Do not relabel old proof receipts.
+Refresh the genuine production gate and full/scoped compiled replays; the
+native binary and all six recorded native inputs are byte-unchanged, as are
+the152 producer identities, so no producer regeneration or native rebuild
+is justified. Non-attested incoming text may retain normal Git CRLF checkout
+conversion: check both identities and the declared Git text attribute.
+Every attested proof/runtime input must instead match its staged blob exactly.
+This refresh genuinely passes the478-source production closure in415.481s,
+including its412.14s scheduler interval, rather than relabeling the earlier
+52.916s stamp. The byte-changed arithmetic interfaces invalidate downstream
+cached checks: the largest rechecked declarations are Real product equality
+89.482s, checker integer-product equality75.501s and linear consequence69.280s.
+Those are future proof-optimization targets, not native rewrite-engine changes.
+
+The final indexed-source campaigns pass again: **1,036 /107 /two**, all3,105
+global controls, and independently ten ACCEPT0 DAGs/all520 family controls.
+Both include fresh native extraction, preserve exact current source identities
+and run from separate writable caches.
+
+| Indexed-source command/phase (`full-3` / `scoped-3`) | Seconds | Relationship |
+|---|---:|---|
+| Complete full extraction/proof/compiled replay | 1,083.063 | complete current command |
+| Production verification command | 415.481 | inside full command; scheduler412.14 |
+| Full fixture discovery and verification | 405.069 | inside full command |
+| Full Cherry extraction | 31.745 | inside full command |
+| Full GCC compilation | 140.453 | inside full command |
+| Full unpartitioned native extraction/preparation/runtime remainder | 90.315 | inside full command |
+| Complete scoped extraction/compiled replay | 205.289 | overlaps full command |
+| Scoped fixture discovery and verification | 80.842 | inside scoped command |
+| Scoped Cherry extraction | 14.828 | inside scoped command |
+| Scoped GCC compilation | 53.058 | inside scoped command |
+| Scoped unpartitioned native extraction/authentication/runtime remainder | 56.560 | inside scoped command |
+
+The current419.050s proof stamp includes its415.481s command plus surrounding
+proof instrumentation/hash work. The scoped cache authenticates that successful
+proof; it does not spend419.050s proving again. Its205.289s replay command
+excludes waiting for and copying the production stamp. Never sum overlapping
+commands or add old extraction/proof-stamp durations to current walls.
+That authenticated478-file cache handoff takes446.476s including its wait,
+overlapping the full command. Final rendering takes57.579s for254 frames:
+252 exact parent frames, initial integration measurement253 and indexed-byte
+refresh254. All23 historical scoped receipts remain exact. The strict final
+audit distinguishes exact attested source bytes from declared Git text checkout
+conversions and separately preserves all six native raw-input hashes.
+It passes674 exact source identities,692 exact staged/worktree byte checks
+and20 declared Git text checkout checks across127 changed files; all39
+supplemental badges remain separate from the1,145 measured matrix rows.
+Four-worker producer/checker pools overlap under the eight-worker ceiling.
+Do not add their wall times or replace current cache authentication by retained
+proof-stamp durations. No unrelated suites or CoZ3/Pages verification.

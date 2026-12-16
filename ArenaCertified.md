@@ -4653,7 +4653,10 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
+  - [String/numeric primitive acceptance](#stringnumeric-primitive-acceptance)
   - [Replacement regex-preimage semantic acceptance](#replacement-regex-preimage-semantic-acceptance)
+  - [Arena1 concurrent arena integration](#arena1-concurrent-arena-integration)
+  - [Arena1 indexed proof-byte refresh](#arena1-indexed-proof-byte-refresh)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -4837,6 +4840,7 @@ instead of claiming that proof replay was rerun.
 ### Measured rewrite unit tests
 
 Measured 2026-12-16T06:07:38.286580+00:00 against base revision `6873dd8dc00b7bcc8d31336d3495568c1b14a4c9` and the source/binary hashes in `arena_unit_tests\results.json`.
+Measured 2026-12-16T05:43:12.551226+00:00 against base revision `3d8e7c2fb65a46c2dbd716b3b537926e68b3f501` and the source/binary hashes in `arena_unit_tests\results.json`.
 
 Each matrix row has a named `test_rNNNN` in `arena_unit_tests\test_rules.py`. The fixtures cover one representative guarded instance per row, not all branches. Native extraction checks the independently specified target (separately normalized unless an exact retained form is required), native proof structure, and the actual source/result conclusion. Targets allow alpha-renaming and, outside exact mode, associative/commutative ordering. Original native proofs and transported proof fixtures are saved under `build\arena_unit_tests\native`.
 
@@ -4863,6 +4867,23 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 30.025 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.568 |
 | **Total** | 1145 | 1144 | 1144 | 1054 | 90 | 1 | 228.681 |
+**Timing:** milliseconds are medians of 5 warmed calls, including fixture construction, Pulse traversal, semantic leaf checks, and Python ctypes overhead; F* verification and C compilation are excluded. This is checker execution latency, not end-to-end solver time or a performance threshold. The generated fixture/control/adapter verification took 405.07 s; dependency verification took 419.05 s. Runtime: `Linux-6.18.64.2-microsoft-standard-WSL2-x86_64-with-glibc2.43`; compiler: `gcc-15 (Ubuntu 15.2.0-16ubuntu1) 15.2.0`. F*: `F* 2026.12.06`; SMT: `Z3 version 5.4.2 - 64 bit - build hashcode abaf5196bdf51f5fbbc0480c0f7ff799a52a7b64`. Verification uses strict warnings and an SMT resource-limit factor of 16, without admitting modules or disabling proof obligations.
+
+| Theory | Rows | Native matches | Proofs replayed | ACCEPT | PARTIAL | No replay | Sum ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Basic / Boolean rewrites | 64 | 64 | 64 | 64 | 0 | 0 | 3.869 |
+| Arithmetic / polynomial rewrites | 222 | 221 | 221 | 177 | 44 | 1 | 47.867 |
+| Bit-vector rewrites | 262 | 261 | 261 | 261 | 0 | 1 | 14.466 |
+| Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 4.786 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 374 | 44 | 0 | 73.627 |
+| Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 8.203 |
+| Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 4.365 |
+| Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 7.956 |
+| Pseudo-Booleans / cardinality constraints | 21 | 21 | 21 | 21 | 0 | 0 | 1.133 |
+| Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.508 |
+| Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 24.373 |
+| Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.520 |
+| **Total** | 1145 | 1143 | 1143 | 1036 | 107 | 2 | 191.672 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -5154,6 +5175,8 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arena3-seq-replace-length-1 | 262 | 0 | 0 | 0 | 1008 | 1 | 0 | 135 (+0/-0) | 266 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
 | Four-branch integration 87ecad976 | 262 | 0 | 0 | 0 | 1053 | 46 | 1 | 135 (+0/-0) | 269 (+3/-0) | 1 (+0/-0) | 163 (+0/-0) |
 | Four-branch integration 6873dd8dc | 262 | 0 | 0 | 0 | 1054 | 1 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
+| arena1-concurrent-a6b3653ea-integration | 261 | 7 | 0 | 0 | 1036 | 51 | 0 | 135 (+0/-0) | 266 (+2/-0) | 1 (+0/-0) | 163 (+4/-0) |
+| arena1-concurrent-a6b3653ea-index-parity | 261 | 0 | 0 | 0 | 1036 | 0 | 0 | 135 (+0/-0) | 266 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -5424,6 +5447,8 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration 6873dd8dc | 193 | 0 | 0 | 28 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** Thirtieth fixed-tip integration of arena3 first-replacement length checking. Current494-source production,71-source arithmetic/all85 private roots and496-source implementation closure,134 supplementary roots/500 sources pass genuine complete verification gates with authenticated warm inputs. Original132-source producer proof at7851b4c36 and163 metadata hashes retain exact graph/source/tool/checked identity; no producer regeneration or fresh producer proof is claimed. Native source tree/Protocol/exporter/configuration and all three binaries match the already validated581e0 native18/full-unit/binding/public gates. A fresh current checker-scope gate,17 freshly compiled libraries/all6336 controls, full1145 actual native-DAG/Pulse and forced-arena FP42 pass. Row593 gains ACCEPT on byte-identical native DAGs through proved equal-length first replacement, with typed closed 512-node/evaluation16 guards and original model/limits unchanged. All1054 incoming ACCEPTs and260 exact historical records remain; independent replacement engines and overlapping length/transcendental control namespaces stay distinct. The 721 CRLF-only Windows sources are normalized to committed LF bytes; all1043 source byte identities are audited. Walkthrough and all historical profiles remain. Actual replay has1 gain/no losses; 4669 tests/1 skip, 6336 independent controls and3192 unique global IDs pass. Original analytic-basis condition, native tag447 and proof/provenance guards remain. Validation-only C compilation uses O1 with explicit tail-call optimization; see ARENA_PROFILE.md for measured build/runtime tradeoffs.
+| arena1-concurrent-a6b3653ea-integration | 177 | 31 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-concurrent-a6b3653ea-index-parity | 177 | 0 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -5528,6 +5553,37 @@ Int-array/function replay authenticates unary/binary uninterpreted Int-function 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
+### String/numeric primitive acceptance
+
+The `sequence-numeric-primitive-acceptance` scoped receipt converts ten actual
+native DAGs, rows 780-781, 783, 785-787, 789, 805 and 816-817, from independently
+compiled PARTIAL1 baselines to ACCEPT0. It covers integer and signed/unsigned
+BV decimal strings, leading-zero parsing, integer/unsigned round trips,
+character-unit parsing, and empty/canonical/noncanonical decimal equality.
+
+The original transport exported all four conversions as opaque declarations.
+New tags 443-446 authenticate the actual native sequence family, unary arity,
+zero parameters, argument/domain/range sorts and BV widths. Names alone never
+admit a declaration. Recompiling the unchanged old checker against these
+corrected typed exports still produces ten PARTIAL1 outcomes: the transport
+repair earns zero acceptance gains. All fifty original raw/graph artifacts
+remain exact; only the ten typed `.fst.inc` exports intentionally change.
+All sixty tagged baseline artifacts remain byte-identical in the final replay.
+
+Independent proofs reuse decimal digit parsing and round trips and compose
+primitive string/Int/BV meanings into typed value equality. Accepted rewrite
+equations are not assumptions. Separate shape, parsing, comparison, conditional
+and semantic composition lemmas keep fuel3/ifuel1/rlimit50 unchanged.
+All 315 compiled controls pass: 36 bidirectional positive checks, 28 refusals,
+three advertised-root/transitivity/shared-DAG guards, and all 248 retained
+sequence controls. Nine explicit fixture roots and the complete production
+implementation closure pass. Preserve 142 genuine producer identities,
+1,135 unselected dictionaries, nineteen prior receipts, 223 exact history
+records and 39 separate supplemental badges. Counts become
+955 ACCEPT / 186 PARTIAL / 4 unsupported; append receipt twenty and frame 224.
+No native rewrite-engine changes, producer regeneration or unrelated tests.
+Datatype replay carries native sort/constructor identity, complete bounded constructor shapes and checked recognizer/accessor/update associations. The checker proves normalization over concrete tagged products with ordinary recognition, field projection, guarded updates and structural equality. It supports one or two constructors with at most two Int fields each and 64 combined AST nodes, in closed scope. Wrong-constructor accessors retain an arbitrary primitive fallback; no unconditional accessor/update law, producer-certification assumption or fresh solver query is used.
+
 ### Replacement regex-preimage semantic acceptance
 
 The `regex-replace-preimage-semantic-acceptance` receipt converts ten actual
@@ -5567,6 +5623,35 @@ transport or acceptance gains. Preserve 1,135 unselected dictionaries,
 producer identities. Counts become 985 ACCEPT / 156 PARTIAL / 4 unsupported;
 append receipt23 and frame230. No native transport or engine edits,
 producer regeneration, unrelated tests or publication verification.
+
+### Arena1 concurrent arena integration
+
+The `arena1-concurrent-a6b3653ea-integration` frame records a fresh full
+native-DAG replay after combining `3d8e7c2fb` with `a6b3653ea`. Every one of
+the 1,036 incoming accepted rows is retained. Historical union preservation
+is not a new ten-case conversion milestone. All 252 exact incoming history
+frames and 23 scoped receipts are retained; the measured integration adds
+one frame. Current sources, generated producer metadata and the rebuilt
+native binary are attested by the new replay.
+
+The independent replacement-preimage replay also preserves its ten ACCEPT0
+DAGs and all 520 compiled controls. Only affected native suites and producer/
+scoped-publication regressions run. BV distribution now composes small
+residue-normalization and directional lemmas with unchanged contracts and
+limits, rather than one expensive mixed nonlinear/modulo query.
+Publication is dispatch-only; Pages verification is not a gate.
+
+### Arena1 indexed proof-byte refresh
+
+The `arena1-concurrent-a6b3653ea-index-parity` frame preserves the preceding
+integration measurement and records fresh genuine production verification
+and compiled full/scoped replays after aligning exactly seven checker-only
+arithmetic proof inputs with their indexed LF bytes. No theorem, recognizer,
+producer input, native binary or proof limit changes. Do not relabel old
+hashes. All 1,036 accepted rows, 3,105 global controls and the independent
+ten-row/520-control family pass again. The 252 exact parent frames and
+23 historical scoped receipts remain untouched; both integration
+measurements are retained, for 254 frames. No new conversion gains claimed.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -6141,7 +6226,7 @@ For Certified ticks, retain these additional producer/checker restrictions:
 | ADD/MUL flattening at the first child, both arities at least two; legacy requires `flat` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.016 | SUCCESS | 84.959 | SUCCESS | 93.137 | N/A | — |
 | ADD/MUL flattening at other operand positions; legacy requires `flat` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.014 | SUCCESS | 87.158 | SUCCESS | 97.726 | N/A | — |
 | Additive numeral accumulation and modular wraparound, including separated/nested constants | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.013 | SUCCESS | 86.008 | SUCCESS | 94.351 | N/A | — |
-| Multiplicative numeral accumulation modulo `2^w` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.015 | FAILURE | 87.684 | SUCCESS | 98.168 | N/A | — |
+| Multiplicative numeral accumulation modulo `2^w` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.025 | FAILURE | 87.684 | SUCCESS | 98.168 | N/A | — |
 | `c×(d×x)` combines the coefficients, including with legacy `flat=false` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | SUCCESS | 88.782 | SUCCESS | 92.559 | N/A | — |
 | Equal monomials combine by adding coefficients modulo `2^w`; zero coefficients disappear | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | FAILURE | 84.032 | SUCCESS | 878.279 | N/A | — |
 | Additive operands are reordered when `bv_sort_ac=true` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | SUCCESS | 83.233 | SUCCESS | 868.827 | N/A | — |
@@ -6387,9 +6472,9 @@ or generated-producer coverage. Signed comparisons are not handled by this path.
 | Signed reflexive strict comparison gives false | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.015 | FAILURE | 80.560 | SUCCESS | 165.081 | N/A | — |
 | Unsigned `MIN<=x` or `x<=MAX` gives true | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.030 | FAILURE | 82.191 | SUCCESS | 169.165 | N/A | — |
 | Signed `MIN<=x` or `x<=MAX` gives true | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | FAILURE | 80.237 | SUCCESS | 161.282 | N/A | — |
-| Unsigned `x<MIN` or `MAX<x` gives false | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.015 | FAILURE | 82.119 | SUCCESS | 154.438 | N/A | — |
-| Signed `x<MIN` or `MAX<x` gives false | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.015 | FAILURE | 86.997 | SUCCESS | 157.537 | N/A | — |
-| Unsigned endpoint comparison `x<=MIN` or `MAX<=x` becomes equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | FAILURE | 94.539 | SUCCESS | 161.157 | N/A | — |
+| Unsigned `x<MIN` or `MAX<x` gives false | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | FAILURE | 82.119 | SUCCESS | 154.438 | N/A | — |
+| Signed `x<MIN` or `MAX<x` gives false | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | FAILURE | 86.997 | SUCCESS | 157.537 | N/A | — |
+| Unsigned endpoint comparison `x<=MIN` or `MAX<=x` becomes equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | FAILURE | 94.539 | SUCCESS | 161.157 | N/A | — |
 | Signed endpoint comparison `x<=MIN` or `MAX<=x` becomes equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | FAILURE | 81.688 | SUCCESS | 174.642 | N/A | — |
 | Unsigned strict comparison normalizes to negated reversed ULE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.020 | FAILURE | 84.374 | SUCCESS | 161.873 | N/A | — |
 | Signed strict comparison normalizes to negated reversed SLE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | FAILURE | 80.567 | SUCCESS | 156.965 | N/A | — |
@@ -6568,10 +6653,10 @@ These rows cover regular and internal total forms where stated. Regular forms us
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
 | Unsigned quotient by one returns the dividend | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 87.682 | SUCCESS | 164.196 | N/A | — |
 | Unsigned remainder by one returns zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | FAILURE | 83.913 | SUCCESS | 161.382 | N/A | — |
-| Signed quotient by positive one returns the dividend, `w>1` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | FAILURE | 87.811 | SUCCESS | 897.971 | N/A | — |
+| Signed quotient by positive one returns the dividend, `w>1` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | FAILURE | 87.811 | SUCCESS | 897.971 | N/A | — |
 | Signed remainder/modulo by positive one returns zero, `w>1` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | FAILURE | 86.070 | SUCCESS | 916.767 | N/A | — |
-| Signed quotient by `ALL` becomes negation, `w>1` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | FAILURE | 84.422 | SUCCESS | 166.774 | N/A | — |
-| Signed quotient by `ALL` at width one uses the minus-one schema; generated result is NEG | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.022 | FAILURE | 84.342 | SUCCESS | 152.648 | N/A | — |
+| Signed quotient by `ALL` becomes negation, `w>1` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | FAILURE | 84.422 | SUCCESS | 166.774 | N/A | — |
+| Signed quotient by `ALL` at width one uses the minus-one schema; generated result is NEG | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.021 | FAILURE | 84.342 | SUCCESS | 152.648 | N/A | — |
 | Signed remainder by `ALL` becomes zero | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | FAILURE | 84.064 | SUCCESS | 170.857 | N/A | — |
 | Signed modulo by `ALL` becomes zero | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.010 | FAILURE | 84.054 | SUCCESS | 160.426 | N/A | — |
 | Unsigned quotient by `2^k`, `0<k<w`, becomes logical right shift or its concat decomposition | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.031 | FAILURE | 85.510 | SUCCESS | 160.449 | N/A | — |
@@ -6589,7 +6674,7 @@ These rows cover regular and internal total forms where stated. Regular forms us
 | `urem(0,x)` with configured div0 semantics becomes `ite(x=0,urem0(0),0)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.005 | N/A | — | N/A | — | N/A | — |
 | `urem(x−1,x)=x−1` under total semantics, with recognized binary ADD of `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.014 | TIMEOUT | — | SUCCESS | 1037.697 | N/A | — |
 | The preceding rule with configured div0 semantics becomes `ite(x=0,urem0(ALL),x−1)` | ✓ | — | — | ✓ | ACCEPT 0; 0.005 | N/A | — | N/A | — | N/A | — |
-| SMOD with numeral-zero dividend lowers to regular UREM before other divisor cases | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — | N/A | — |
+| SMOD with numeral-zero dividend lowers to regular UREM before other divisor cases | ✓ | — | — | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
