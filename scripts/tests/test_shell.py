@@ -348,6 +348,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 dump = (self.root / "leibniz.smt2").read_text()
                 self.assertEqual("(P (Array " in dump, retains_predicate)
 
+    def test_tptp_constant_function_witnesses(self):
+        cases = [
+            ("![V:$i,A:$i,B:$i]: (?[F:$i>$i>$i]: "
+             "(((F @ A @ B) = V) & (V = (F @ B @ A))))", True),
+            ("?[F:$i>$i]: (((F @ c) = c) & (p @ c))", False),
+        ]
+        for formula, proves in cases:
+            with self.subTest(formula=formula):
+                (self.root / "constant.p").write_text(
+                    "thf(c_type,type,c:$i).\nthf(p_type,type,p:$i>$o).\n"
+                    f"thf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=constant.smt2", "constant.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
+                dump = (self.root / "constant.smt2").read_text()
+                self.assertEqual("(assert false)" in dump, proves)
+
     def test_tptp_pointwise_predicate_elimination(self):
         cases = [
             ("![Y:$i]: (?[P:$i>$o]: ![X:$i]: "

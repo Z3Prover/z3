@@ -49,6 +49,7 @@
 | SYO263 pointwise lambda definition | 0 | 1 | 1 |
 | SYO227 predicate separation | 0 | 1 | 1 |
 | SYO266 pointwise predicate | 0 | 1 | 1 |
+| SYO885 constant function | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -746,3 +747,30 @@ binder, and rejection of a call at a different argument.
 **Full-corpus comparison.** The 16-worker sweep solved **2,132** of 4,495 problems at 5 s, compared with **2,132** in the preceding published sweep under the same settings. Fast Vampire misses changed **391 -> 391**. The raw comparison had 7 gains and 7 losses. A six-worker paired recheck reproduced 4 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `ALG247^2.p`, `ALG262^2.p`, `SWX161^1.p`, `SYO266^5.p`.
+
+### SYO885^1.033.003: synthesize constant functions from output equations
+
+Vampire proved `Problems/SYO/SYO885^1.033.003.p` in **0.063 s** in an
+isolated proof run. The preceding Z3 timed out at five seconds.
+
+**Informal proof.** All three applications of `F` must return the same
+term `f(a0, a1, a2)`. Let `F` ignore its arguments and return that term.
+Each required equality then reduces to reflexivity.
+
+**What Vampire did.** Equality resolution (`f6`) imitates the head `f`
+in the negated clause, leaving helper functions for two arguments.
+Further equality resolution (`f12`) makes these helpers constant.
+Beta normalization exposes only reflexive disequalities (`f13`),
+which are deleted to close the refutation (`f14`).
+
+**Change.** Z3 tries a constant function when a small, quantifier-free
+body equates a saturated application of the existential function to a
+non-Boolean output independent of that function. The candidate may
+refer to an enclosing binder. Z3 substitutes it and accepts it only
+when the entire body simplifies to true. Tests cover a curried witness
+depending on an outer variable and a candidate that satisfies only one
+part of the goal.
+
+**Focused comparison.** Z3 now proves the target in **0.021 s**,
+down from a five-second timeout. Disabling `tptp.lambda_witnesses`
+restored the timeout.

@@ -3306,7 +3306,7 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return true;
     }
 
-    expr_ref constant_predicate(ptr_vector<sort> const& arrays, expr* constant) {
+    expr_ref constant_function(ptr_vector<sort> const& arrays, expr* constant) {
         expr_ref witness(constant, m);
         for (unsigned j = arrays.size(); j-- > 0;)
             witness = a.mk_const_array(arrays[j], witness);
@@ -3331,8 +3331,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             return false;
         expr_ref_vector constants(m);
         for (unsigned i = 0; i < n; ++i) {
-            constants.push_back(constant_predicate(arrays[i], m.mk_false()));
-            constants.push_back(constant_predicate(arrays[i], m.mk_true()));
+            constants.push_back(constant_function(arrays[i], m.mk_false()));
+            constants.push_back(constant_function(arrays[i], m.mk_true()));
         }
         var_subst subst(m);
         th_rewriter rewrite(m);
@@ -3351,7 +3351,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
     bool has_normalized_witness(quantifier* ex, expr* body, bool try_projections) {
         ptr_vector<sort> arrays;
         sort* range = ex->get_decl_sort(0);
-        if (!unary_array_layers(range, arrays) || (!try_projections && !m.is_bool(range)) ||
+        if (!unary_array_layers(range, arrays) ||
+            (!try_projections && !m.is_bool(range) && !m.is_and(body)) ||
             get_num_exprs(body) > max_witness_body_size)
             return false;
 
@@ -3371,7 +3372,7 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         };
         if (m.is_bool(range)) {
             for (expr* constant : {m.mk_false(), m.mk_true()}) {
-                expr_ref witness = constant_predicate(arrays, constant);
+                expr_ref witness = constant_function(arrays, constant);
                 if (proves_body(witness))
                     return true;
             }
@@ -3404,6 +3405,36 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
                         return true;
                 }
             }
+        }
+        else if (!has_quantifiers(body)) {
+            auto try_constant = [&](expr* application, expr* value) {
+                if (value->get_sort() != range)
+                    return false;
+                for (unsigned i = 0; i < arrays.size(); ++i) {
+                    if (!a.is_select(application) || to_app(application)->get_num_args() != 2)
+                        return false;
+                    application = to_app(application)->get_arg(0);
+                }
+                if (!is_var(application) || to_var(application)->get_idx() != 0 ||
+                    expr_free_vars(value).contains(0))
+                    return false;
+                expr_ref witness = constant_function(arrays, value);
+                return proves_body(witness);
+            };
+            auto try_equality = [&](expr* e) {
+                expr *lhs, *rhs;
+                return m.is_eq(e, lhs, rhs) && (try_constant(lhs, rhs) || try_constant(rhs, lhs));
+            };
+            if (m.is_and(body)) {
+                constexpr unsigned max_candidates = 8;
+                app* conjunction = to_app(body);
+                if (conjunction->get_num_args() <= max_candidates)
+                    for (expr* e : *conjunction)
+                        if (try_equality(e))
+                            return true;
+            }
+            else if (try_equality(body))
+                return true;
         }
         if (!try_projections)
             return false;
