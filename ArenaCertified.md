@@ -1,3 +1,41 @@
+## Native certified complex producer: 2026-12-16
+
+The existing certified arithmetic plugin now lowers binary Complex addition,
+subtraction, multiplication and division, unary negation, constructor
+projections and Complex equality. This supplies native certified rewrites for
+the signatures exercised by rows280-285; their six existing AST ACCEPTs are
+not counted again. Mixed Real operands and opaque Complex operands are
+supported. Opaque projections and n-ary operations retain fallback.
+
+The private `Z3.Arena.Complex.Rewriter` classifier uses the already proved
+Real-pair theory under `fstar\theories\complex`. Its complete five-source
+implementation/test closure verifies at resource limit10 and extracts through
+Custard C. Exact declaration families, kinds, arities, sorts, argument links
+and constructor fields are reflected before classification. Division preserves
+the same arbitrary Real division-by-zero interpretation in both components.
+No shared Protocol ABI change or second arithmetic-family plugin is needed.
+
+`build_arena_pilot.py --complex-only` verifies the complete implementation
+closure from byte-exact private Linux sources, rejects changed retained inputs
+and supports byte-identical `--check`. The seven new attestations raise the
+total from142 to149. All141 preceding non-generator hashes and all preceding
+generated artifacts are unchanged; only the generator's own identity changes.
+The retention parent is preserved in `Z3_Arena_Protocol.json`.
+
+The distinguishing native regression failed before integration. The final
+`arena_certified_complex`, `arena_theory_plugins` and
+`arena_certified_expansion` selection passes:24 new direct producer/public-path
+applications and six refusal controls cover proof-enabled/disabled execution,
+mixed/opaque operands, zero division, genuine projections, spoofed functions,
+n-ary refusal and rollback. All32 generator tests and real byte-identical
+regeneration pass. Evidence is under `build\arena_complex_producer_*` and
+`build\arena_complex_native_*`; measured phases are in `ARENA_PROFILE.md`.
+
+This is bounded producer validation, not a new whole-matrix campaign, replay
+receipt or report tick. History219 and755 mixed/192 arithmetic ACCEPTs remain
+unchanged. Compatible equality isolation, with proof cases inside the existing
+clusters, is the next queued milestone.
+
 ## Pi/phase transcendental acceptance: 2026-12-16
 
 Rows **247-248,251-252 and255 now ACCEPT0**, bringing the extracted

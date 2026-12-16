@@ -5,6 +5,58 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Native certified complex producer: 2026-12-16
+
+Source: `cbe3a712128ef4f4b552cbabef3d5c634b52712c` plus the private
+Complex kernel/tests, scoped generator, generated C/provenance, existing
+certified arithmetic adapter, native test registration and these reports.
+Reused MSVC/Ninja, native Linux F*2026.12.06 (`0d8280a`), checkout
+SMT5.5.0 (`5b7ff75a`) and private native Linux producer outputs/cache.
+Two workers bound proof/native compilation; the three native suites use
+two test workers. No other producer or full replay campaign is rebuilt.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Thirty-two generator tests | 3.141 | `arena_complex_producer_harness_v1.log`; command wrapper4.452s |
+| Initial five-source development closure | 1.940 | `arena_complex_producer_proof_v1.log`; predecessor snapshot |
+| Cold private producer generation | 46.041 | `arena_complex_producer_generate_v1.log.timing.json`; complete closure3.48s nested, plus staging/extraction/publication |
+| Warm byte-identical regeneration | 24.839 | `arena_complex_producer_check_v1.log.timing.json` |
+| First adapter build | 31.652 | `arena_complex_native_build_v1.log.timing.json`; native equality-normal-form regression then failed |
+| Final incremental native build | 11.565 | `arena_complex_native_build_v3.log.timing.json` |
+| Three selected native suites | 0.527 | `arena_complex_native_test_v3.log.timing.json`; overlapping worker tests are not additive |
+
+```mermaid
+flowchart LR
+    A["32 generator tests:3.141s"] --> B["Cold private generation:46.041s"]
+    B --> C["Warm exact regeneration:24.839s"]
+    C --> D["Final native build:11.565s"]
+    D --> E["3 native suites:0.527s;24 applications;6 refusals"]
+```
+
+The baseline native build/test and intervening diagnostic rebuild/test have
+logs but no measured durations; none are invented. The baseline regression
+failed because the old plugin declined Complex addition. The first fixed
+regression exposed the existing arena/legacy equality-normal-form difference;
+the test now compares normalized expected results without changing that
+separately queued behavior. No continuous end-to-end clock was recorded;
+the table is not an elapsed-time sum. C compilation was included in native
+builds, not measured as a separate phase.
+
+The implemented build improvement scopes regeneration to the five-source
+complete Complex closure, stages sources on native Linux storage and retains
+all other producer artifacts and provenance. Warm regeneration still includes
+source staging/dependency discovery and real extraction; its24.839s wrapper
+dominates the tiny proof and runtime-test costs. More granular staging and
+extraction phase timing would be needed before attributing that overhead.
+The native adapter rejects unrelated scalar operations before reflection,
+avoiding per-node Complex metadata work on ordinary arithmetic.
+
+All149 attested worktree hashes match metadata;141 preceding non-generator
+hashes are retained exactly and the seven new inputs are explicit. Staged-blob
+hashes are checked before publication. Shared ABI, proof contracts, strict
+warnings, resource limits and arbitrary zero-division semantics are unchanged.
+History219 and all existing replay counts remain historical and unchanged.
+
 ## Pi/phase transcendental acceptance: 2026-12-16
 
 Source: `8d9581054f8867d8b353d9bbb9a24040a0787dbc` plus five owned pi
