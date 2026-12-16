@@ -1,3 +1,54 @@
+## Current arena1 handoff: ten exact-one zero-FMA native-DAG accepts
+
+Ten actual compiled PARTIAL1 DAGs become ACCEPT0 across both signs and five
+modes: canonical row1024 plus nine native variants, one matrix-row gain.
+Totals:1129 ACCEPT/16 PARTIAL/zero unsupported. Preserve328 exact frames,
+35 scopes and1144 nonselected dictionaries; append frame329/scope36.
+
+Separate faithful rounding at representable +1 in FP(3,4), retaining the
+original free-rounding profile and all other arbitrary choices. Prove encoding,
+zero-plus-one, guarded FMA and AST composition separately: final bridge96ms,
+largest new lemma147ms, unchanged limits. No accepted rewrite is a premise.
+The finite guard, mode authentication and refusal/root/scope/budget checks stay.
+
+All522 production sources, five fixture roots,329 controls and51 distinct
+harness checks pass. Thirty previous native DAGs stay ACCEPT0 through complete
+five/six-root routes and329/344 controls. Their180 artifacts and all60 selected
+artifacts are unchanged, as are171 producer identities and the native binary.
+Exact623-source baseline archival and two intermediate harness patches retain
+historical reproducibility. Evidence:build/arena-accept-exact-one-fma.
+No native build, producer tick, full matrix, unrelated tests or Pages check.
+
+Publish only origin/arena1, immediately dispatch Bench without checking
+publication, then actually pull --no-commit --no-ff origin arena. Handle
+intersections locally before flipping to at least ten native rewrite gains
+outside arithmetic/BV/sequence-regex. Keep the two-minute idle schedule active.
+
+## Published native Rule-sort milestone: 2026-12-16
+
+Committed and pushedf44af0608 to origin/arena1. Immediately dispatched Bench
+run49886109706 with arena_ref=arena1 and refresh_nfv=false; no publisher,
+CoZ3 or Pages verification was performed. The required actual pull
+--no-commit --no-ff origin arena returned Already up to date.
+
+Eleven genuine same-route native certified declines become exact PASS across
+ten Basic report rows over authenticated DL_RULE_SORT values. Two affected
+native suites,84 retained signatures and504 exact retained artifacts pass.
+Fresh five-fixture typed-value replay preserves three existing FD ACCEPT0
+DAGs,82 controls and18 byte-identical native artifacts. All522 production
+proof/mirror/checked identities and171 producer identities authenticate.
+The final736-attested/745-staged audit preserves1145 case dictionaries,
+35 scopes and327 exact prior frames; append producer-only frame328.
+Totals remain1128 ACCEPT/17 PARTIAL/zero unsupported; no checker gain or tick.
+
+Witness-only baseline build37.013s, final four-action build23.712s, native
+suites18.908s, scoped replay105.466s, separate visual render64.490s.
+No header newline invalidation, new proof verification or unrelated tests.
+
+Next track is at least ten actual valid native-DAG PARTIAL-to-ACCEPT0
+conversions. Keep the two-minute idle schedule active. This publication
+handoff stays local until the next genuine milestone; no handoff-only push.
+
 ## Current arena1 handoff: eleven native Rule-sort equality signatures
 
 Eleven authentic DL_RULE_SORT native signatures change from frozen same-route

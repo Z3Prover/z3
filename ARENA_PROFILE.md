@@ -1,3 +1,62 @@
+Separate329-frame visual render:64.294s.
+
+## Ten exact-one zero-FMA native DAG conversions: 2026-12-16
+
+**Ten DAG gains, one matrix row1024, nine sign/mode variants.** Frozen compiled
+PARTIAL baseline plus immediate623-source archive:
+125.967s.
+Fresh complete production/replay wrapper:166.370s. Different
+cache/gate work: do not infer a speedup or add nested verification durations.
+
+| Successful pipeline partition | Wall seconds |
+|---|---:|
+| Production verification command; four workers | 53.370 |
+| Five-fixture phase; four-worker ceiling | 35.088 |
+| Cherry extraction | 12.564 |
+| GCC15 -O0 compilation | 15.965 |
+| Preparation/authentication/runtime residual | 49.383 |
+
+```text
+One # is approximately5 seconds; non-overlapping pipeline phase walls
+Production verification command; four worker ########### 53.370s
+Five-fixture phase; four-worker ceiling      ####### 35.088s
+Cherry extraction                            ### 12.564s
+GCC15 -O0 compilation                        ### 15.965s
+Preparation/authentication/runtime residual  ########## 49.383s
+```
+
+The complete64-source focused check takes15.891s including
+2.846s source staging. Largest new lemma147ms;
+zero-plus-one23ms, guarded semantic split23ms, target33ms, final bridge96ms.
+Proof limits remain rlimit10/factor16. Separate encoding, primitive arithmetic,
+guard getters and AST composition rather than unfolding the whole interpreter.
+The faithful exact profile fixes primitive rounding only at representable +1;
+the original arbitrary-rounding profile is untouched.
+
+Retain both failed diagnostic receipts:26.321s for a missing implementation
+module alias and15.423s for a missing getter argument. Neither was a hard
+semantic proof or a reason to raise limits. Initial Python run:51 tests in
+52.037s, one combined-row fixture error; correct only its variant filtering,
+then rerun that test in1.628s. All51 distinct checks pass; do not pretend the
+first run passed or repeat the other50 unchanged tests.
+
+Serial warm-cache preservation: twenty algebraic/FP DAGs, five roots and329
+controls in94.310s;
+ten integer-FP DAGs, six roots and344 controls in
+92.433s.
+All180 prior native artifacts remain exact. Final522-source/mirror/checked
+and171-producer authentication:4.925s. Baseline sources were
+archived immediately before edits, not reconstructed later. Two exact harness
+patches againstf44af0608 plus623 hashes retain baseline reproducibility.
+
+Preparation/production verification and fixture checking dominate,
+not the96ms final theorem. Keep a private native-Linux cache, complete explicit
+five/six-root fixture closures, four proof workers, aggregate ceiling eight,
+and validation-only GCC15 -O0. No native build or unrelated tests. Residual
+includes staging/discovery/authentication/runtime, not pure staging.
+Command walls and overlapping Python/diagnostic work are not an end-to-end
+elapsed timeline; that total was not separately instrumented.
+
 Separate328-frame visual render:64.490s.
 
 ## Eleven native Rule-sort equality signatures: 2026-12-16

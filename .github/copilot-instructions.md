@@ -179,6 +179,15 @@ in87ms at unchanged limits. Its ten signed-zero/mode DAGs are one matrix row
 plus nine variants, not ten row gains. The algebraic-FP route needs five fixture
 roots; integer-FP preservation additionally needs FloatingIntegerTests.
 
+The literal-one zero-FMA route uses a separate exact-rounding profile: only
+representable +1 in FP(3,4), with an authenticated one of five modes, is fixed.
+The original free-rounding model/checker and every other rounding choice stay
+unchanged. Prove literal encoding/ratio, zero-plus-one, guarded FMA and final
+AST composition separately; never assume the accepted FMA equation. Preserve
+the finite guard, reject symbolic/forged modes, and retain the original-profile
+refusal control. Rows1024/1025 each have nine mode/sign variants with disjoint
+replay indices; mixed scopes must authenticate each selected row's full recipe.
+
 Measure staging separately from proofs. A diagnostic body-only retry may reuse
 a previously discovered complete closure only when every non-target source and
 its native mirror still match that receipt byte-for-byte; refresh only selected

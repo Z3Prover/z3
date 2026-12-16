@@ -697,6 +697,22 @@ class FloatingZeroFmaScopedAcceptance(FloatingIntegerScopedAcceptance):
             self.update()
 
 
+class FloatingExactOneFmaScopedAcceptance(FloatingZeroFmaScopedAcceptance):
+    row_numbers = {1024}
+    variant_factory = staticmethod(lambda cases: run.fp_zero_fma_variants(cases, 1024))
+
+
+class FloatingCombinedZeroFmaScopedAcceptance(FloatingZeroFmaScopedAcceptance):
+    row_numbers = {1024, 1025}
+    variant_factory = staticmethod(lambda cases: [
+        variant for row in (1024, 1025) for variant in run.fp_zero_fma_variants(cases, row)])
+
+    def test_single_gain_is_sufficient_by_default(self):
+        self.data["native_variants"] = [
+            item for item in self.data["native_variants"] if item["row"] == min(self.numbers)]
+        super().test_single_gain_is_sufficient_by_default()
+
+
 class CharacterScopedAcceptance(ScopedAcceptance):
     family = "character"
     row_numbers = {986, 990, 991, 992, 993, 995, 996, 997, 998, 999}

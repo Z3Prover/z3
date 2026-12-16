@@ -9,6 +9,7 @@ module E = Z3.FloatingPoint.Encoding
 module C = Z3.FloatingPoint.ConversionDispatch
 module R = Z3.Proof.Clause
 module T = Z3.Ast.Tags
+module I = Z3.FloatingPoint.IntegerDispatch
 
 #set-options "--fuel 2 --ifuel 0 --z3rlimit 10 --smtencoding.nl_arith_repr native"
 
@@ -161,3 +162,28 @@ let equivalent (m:interpretation) (a b:expr) : prop =
   else number m a == number m b
 val lemma_check (m:interpretation) (a b:expr)
   : Lemma (requires check a b) (ensures equivalent m a b)
+
+let exact_one : expr =
+  App {decl_name="fp.numeral";domain=[];range=I.format;interp=Some 950;int_params=[24]} []
+let exact_target (y:expr) : expr =
+  App (ite_decl I.format) [finite_guard y;exact_one;nan_literal I.format]
+let exact_directed (a b:expr) : bool =
+  match a with
+  | App f [rm;x;y;z] ->
+    f = fma_decl I.format && get_sort y = I.format && z = exact_one &&
+    Some? (I.mode rm) &&
+    (x = zero_literal I.format false || x = zero_literal I.format true) &&
+    b = exact_target y
+  | _ -> false
+let exact_check (a b:expr) : bool =
+  get_sort a = I.format && get_sort b = I.format &&
+  Some? (arguments_budget 256 [a;b]) && D.scoped [] a && D.scoped [] b &&
+  (exact_directed a b || exact_directed b a)
+
+(* A separate IEEE-exact profile fixes rounding only at representable +1 in
+   format3/4 and valid modes. The original free-rounding interpretation is unchanged. *)
+val exact_number (m:interpretation) (e:expr) : GTot V.value
+let exact_equivalent (m:interpretation) (a b:expr) : prop =
+  exact_number m a == exact_number m b
+val lemma_exact_check (m:interpretation) (a b:expr)
+  : Lemma (requires exact_check a b) (ensures exact_equivalent m a b)

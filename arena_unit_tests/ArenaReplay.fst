@@ -140,7 +140,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||
      BoundedPB.check a b || PseudoBoolean.check a b || FloatingPoint.check a b ||
      FloatingPointArithmetic.check a b || FloatingPointConversion.check a b ||
-     FloatingPointPrimitive.check a b ||
+     FloatingPointPrimitive.check a b || FloatingPointPrimitive.exact_check a b ||
      FloatingPointInteger.check a b ||
      NativeCharacter.check a b || CharacterInterval.check a b then 0
   else

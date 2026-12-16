@@ -12,6 +12,7 @@ module F = Z3.FloatingPoint.PrimitiveDispatch
 module V = Z3.FloatingPoint.Value
 module D = Z3.FloatingPoint.RewriteDispatch
 module N = Z3.Arith.Linear.Syntax
+module J = Z3.FloatingPoint.IntegerDispatch
 
 let atom (name:string) (s:sort) =
   App {decl_name=name; domain=[]; range=s; interp=None; int_params=[]} []
@@ -122,12 +123,66 @@ let guarded_bad : list (expr & expr) = [
   (App (F.fma_decl wide) [rm 0;F.zero_literal wide false;atom "wide-x" wide;atom "wide-y" wide],guarded_b);
   (guarded_a,y)
 ]
+let exact_a = guarded_source (J.mode_expr 0) false x one
+let exact_b = F.exact_target x
+let exact_bad : list (expr & expr) = [
+  (exact_a,one);
+  (exact_a,App (F.ite_decl s) [nonfinite;one;nan]);
+  (exact_a,App (F.ite_decl s) [F.finite_guard x;one;inf]);
+  (exact_a,F.exact_target y);
+  (guarded_source (J.mode_expr 0) false x negative_one,exact_b);
+  (exact_a,App (F.ite_decl s) [F.finite_guard x;negative_one;nan]);
+  (guarded_source (J.mode_expr 0) false x (fp "fp.numeral" 950 [32]),exact_b);
+  (guarded_source (rm 0) false x one,exact_b);
+  (guarded_source (J.mode_expr 5) false x one,exact_b);
+  (guarded_source (atom "exact-symbolic-mode" D.rounding_sort) false x one,exact_b);
+  (App {(F.fma_decl s) with interp=None} [J.mode_expr 0;pzero;x;one],exact_b);
+  (App {(F.fma_decl s) with decl_name="fma"} [J.mode_expr 0;pzero;x;one],exact_b);
+  (App (F.fma_decl s) [J.mode_expr 0;fp "NaN" 903 [];x;one],exact_b);
+  (App (F.fma_decl s) [J.mode_expr 0;pzero;x;fp "+zero" 950 [24]],exact_b);
+  (App (F.fma_decl s) [J.mode_expr 0;pzero;atom "exact-wide" wide;one],exact_b);
+  (exact_a,App {(F.ite_decl s) with decl_name="ite"} [F.finite_guard x;one;nan]);
+  (exact_a,App (F.ite_decl s)
+    [App F.not_decl [App F.or_decl [is_nan x;App {(F.infinite_decl s) with interp=None} [x]]];
+     one;nan]);
+  (App (F.fma_decl s) [J.mode_expr 0;pzero;Var 0 s;one],F.exact_target (Var 0 s));
+  (App {(F.fma_decl s) with int_params=[0]} [J.mode_expr 0;pzero;x;one],exact_b);
+  (exact_a,y)
+]
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 50200 && I.v index < 50220) {
+  if (I.v index >= 50300 && I.v index < 50320) {
+    let offset = I.v index - 50300;
+    let entry = offset / 2;
+    let a = guarded_source (J.mode_expr (entry / 2)) (entry % 2 = 1) x one;
+    let b = F.exact_target x;
+    if (offset % 2 = 0) { ArenaReplay.check (Rewrite a b) a b }
+    else { ArenaReplay.check (Rewrite b a) b a }
+  } else if (I.v index >= 50320 && I.v index < 50340) {
+    match L.nth exact_bad (I.v index - 50320) {
+      Some pair -> { let a,b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index = 50340) {
+    ArenaReplay.check (Rewrite exact_a exact_b) exact_a y
+  } else if (I.v index = 50341) {
+    ArenaReplay.check (Trans (Rewrite exact_a exact_b) (Refl y)) exact_a y
+  } else if (I.v index = 50342) {
+    let bad = Rewrite exact_a one;
+    ArenaReplay.check (Trans bad (Sym bad)) exact_a exact_a
+  } else if (I.v index = 50343) {
+    let a = guarded_source (J.mode_expr 0) false (Var 0 s) one;
+    if (F.exact_check a (F.exact_target (Var 0 s))) { 0ul } else { 1ul }
+  } else if (I.v index = 50344) {
+    let e = deep 80;
+    let a = guarded_source (J.mode_expr 0) false e one;
+    if (F.exact_check a (F.exact_target e)) { 0ul } else { 1ul }
+  } else if (I.v index = 50345) {
+    if (F.check exact_a exact_b) { 0ul } else { 1ul }
+  } else if (I.v index >= 50200 && I.v index < 50220) {
     let offset = I.v index - 50200;
     let entry = offset / 2;
     let negative = entry % 2 = 1;

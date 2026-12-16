@@ -1495,6 +1495,14 @@ FP_ZERO_FMA_CONTROLS = {
     50243: ("fp_zero_fma_unbound_scope", 1),
     50244: ("fp_zero_fma_budget_refusal", 1),
     50245: ("fp_zero_fma_symbolic_rounding", 0),
+    **{50300 + i: (f"fp_exact_one_fma_accept_{i}", 0) for i in range(20)},
+    **{50320 + i: (f"fp_exact_one_fma_refuse_{i}", 1) for i in range(20)},
+    50340: ("fp_exact_one_fma_wrong_root", 4294967295),
+    50341: ("fp_exact_one_fma_disconnected_transitivity", 4294967295),
+    50342: ("fp_exact_one_fma_shared_pending_occurrences", 2),
+    50343: ("fp_exact_one_fma_unbound_scope", 1),
+    50344: ("fp_exact_one_fma_budget_refusal", 1),
+    50345: ("fp_exact_one_fma_original_free_rounding_refusal", 1),
 }
 FP_INTEGER_CONTROLS = {**ALGEBRAIC_FP_PRIMITIVE_CONTROLS}
 FP_INTEGER_CONTROLS.update({
@@ -1510,7 +1518,7 @@ FP_INTEGER_CONTROLS.update({
 })
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "floating-point-integer": {1029, 1030},
-                   "algebraic-fp-primitives": {119, 162, 197, 198, 199, 239, 1018, 1023, 1025, 1026, 1028},
+                   "algebraic-fp-primitives": {119, 162, 197, 198, 199, 239, 1018, 1023, 1024, 1025, 1026, 1028},
                    "sequence-suffix-access": {652, 655, 656},
                    "arithmetic-transcendental": range(240, 271),
                    "arithmetic-nary-division": {196},
@@ -1742,7 +1750,9 @@ def fp_integer_variants(cases):
     return variants
 
 
-def fp_zero_fma_variants(cases):
+def fp_zero_fma_variants(cases, row=1025):
+    if row not in (1024, 1025):
+        raise ValueError("Zero-FMA variants require row 1024 or 1025")
     variants = []
     for mode in ("RNE", "RNA", "RTP", "RTN", "RTZ"):
         for negative in (False, True):
@@ -1750,12 +1760,14 @@ def fp_zero_fma_variants(cases):
                 continue
             zero, opposite = ("-zero", "+zero") if negative else ("+zero", "-zero")
             choice = f"(ite (fp.isNegative fx) (_ {opposite} 3 4) (_ {zero} 3 4))"
-            variants.append(dict(cases[1025],
-                id=f"r1025_{'nzero' if negative else 'pzero'}_{mode.lower()}",
-                row=1025, replay_index=50000 + len(variants), rounding_mode=mode,
-                zero_sign=negative, source=f"(fp.fma {mode} (_ {zero} 3 4) fx fy)",
+            addend = "(fp #b0 #b011 #b000)" if row == 1024 else "fy"
+            target = addend if row == 1024 else f"(fp.add {mode} {choice} fy)"
+            variants.append(dict(cases[row],
+                id=f"r{row}_{'nzero' if negative else 'pzero'}_{mode.lower()}",
+                row=row, replay_index=50000 + 100 * (1025 - row) + len(variants), rounding_mode=mode,
+                zero_sign=negative, source=f"(fp.fma {mode} (_ {zero} 3 4) fx {addend})",
                 expected=f"(ite (not (or (fp.isNaN fx) (fp.isInfinite fx))) "
-                         f"(fp.add {mode} {choice} fy) (_ NaN 3 4))"))
+                         f"{target} (_ NaN 3 4))"))
     return variants
 
 
@@ -1808,10 +1820,9 @@ def extract(args):
         if {item["row"] for item in manifest} != {1029, 1030}:
             raise ValueError("Integer FP mode variants require both selected matrix rows")
         variants = fp_integer_variants(cases)
-    elif getattr(args, "acceptance_family", None) == "algebraic-fp-primitives" and any(
-        item["row"] == 1025 for item in manifest
-    ):
-        variants = fp_zero_fma_variants(cases)
+    elif getattr(args, "acceptance_family", None) == "algebraic-fp-primitives":
+        variants = [variant for row in sorted({item["row"] for item in manifest} & {1024, 1025})
+                    for variant in fp_zero_fma_variants(cases, row)]
     if variants:
         for item in variants:
             item.update(engine="arena", proof_origin="rewriter proof")
@@ -2511,8 +2522,9 @@ def update_scoped(args):
             validate_artifact(args.output, item, suffix)
     variants = data.get("native_variants", [])
     expected = (fp_integer_variants(load_fixtures()[0]) if args.acceptance_family == "floating-point-integer"
-                else fp_zero_fma_variants(load_fixtures()[0])
-                if args.acceptance_family == "algebraic-fp-primitives" and 1025 in selected else None)
+                else [variant for row in sorted(set(selected) & {1024, 1025})
+                      for variant in fp_zero_fma_variants(load_fixtures()[0], row)]
+                if args.acceptance_family == "algebraic-fp-primitives" and {1024, 1025} & selected.keys() else None)
     if variants or expected is not None:
         if expected is None:
             raise ValueError("Native rounding variants require their explicit acceptance family")

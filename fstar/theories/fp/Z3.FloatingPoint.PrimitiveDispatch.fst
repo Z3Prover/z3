@@ -7,6 +7,7 @@ module V = Z3.FloatingPoint.Value
 module C = Z3.FloatingPoint.ConversionDispatch
 module R = Z3.Proof.Clause
 module ID = FStar.IndefiniteDescription
+module I = Z3.FloatingPoint.IntegerDispatch
 
 #set-options "--fuel 2 --ifuel 1 --z3rlimit 10 --smtencoding.nl_arith_repr native"
 
@@ -257,3 +258,61 @@ let lemma_directed (m:interpretation) (a b:expr)
 let lemma_check (m:interpretation) (a b:expr)
   : Lemma (requires check a b) (ensures equivalent m a b) =
   if directed a b then lemma_directed m a b else lemma_directed m b a
+
+let exact_model (m:interpretation) : GTot interpretation =
+  {m with rounded=(fun s rm a ->
+    if ID.strong_excluded_middle
+      (s == I.format /\ 0 <= rm /\ rm <= 4 /\ a == 1.0R)
+    then V.Finite false 24 true else m.rounded s rm a)}
+let exact_number (m:interpretation) (e:expr) : GTot V.value =
+  number (exact_model m) e
+let lemma_one_encoding ()
+  : Lemma (literal exact_one == Some (V.Finite false 24 true) /\
+           C.ratio I.format (V.Finite false 24 true) == Some (1,1)) =
+  assert_norm (literal exact_one == Some (V.Finite false 24 true));
+  assert_norm (C.ratio I.format (V.Finite false 24 true) == Some (1,1))
+let lemma_one_value (m:interpretation)
+  : Lemma (number m exact_one == V.Finite false 24 true /\
+           lift m I.format (V.Finite false 24 true) == PointFinite 1.0R false) =
+  lemma_one_encoding ();
+  lemma_literal m exact_one (V.Finite false 24 true)
+let lemma_exact_rounding (m:interpretation) (rm:int)
+  : Lemma (requires 0 <= rm /\ rm <= 4)
+          (ensures (exact_model m).rounded I.format rm 1.0R == V.Finite false 24 true) = ()
+let lemma_zero_plus_one (m:interpretation) (rm:int) (n:bool)
+  : Lemma (requires m.rounded I.format rm 1.0R == V.Finite false 24 true)
+          (ensures add m I.format rm (V.Zero n) (V.Finite false 24 true) ==
+                   V.Finite false 24 true) =
+  lemma_one_value m
+let lemma_exact_fused (m:interpretation) (rm:int) (n:bool) (y:V.value)
+  : Lemma (requires m.rounded I.format rm 1.0R == V.Finite false 24 true)
+          (ensures fused m I.format rm (V.Zero n) y (V.Finite false 24 true) ==
+            (if V.is_nan y || V.Infinity? y then V.NaN else V.Finite false 24 true)) =
+  lemma_guarded_zero_fused m I.format rm n y (V.Finite false 24 true);
+  lemma_zero_plus_one m rm (n <> V.sign y)
+let lemma_exact_target (m:interpretation) (y:expr)
+  : Lemma (requires get_sort y == I.format)
+          (ensures number m (exact_target y) ==
+            (if V.is_nan (number m y) || V.Infinity? (number m y)
+             then V.NaN else V.Finite false 24 true)) =
+  lemma_one_value m; lemma_nan_literal_value m I.format;
+  lemma_guard_value m y;
+  lemma_ite_value m (finite_guard y) exact_one (nan_literal I.format)
+let lemma_exact_expression (m:interpretation) (a b:expr)
+  : Lemma (requires exact_directed a b) (ensures exact_equivalent m a b) =
+  let em = exact_model m in
+  match a with
+  | App _ [rm;x;y;_] ->
+    (match I.mode rm with
+     | Some r ->
+       let n = x = zero_literal I.format true in
+       lemma_zero_literal_value em I.format n;
+       lemma_one_value em; lemma_exact_rounding m r;
+       lemma_fused_value em rm x y exact_one;
+       lemma_exact_fused em r n (number em y);
+       lemma_exact_target em y
+     | None -> ())
+  | _ -> ()
+let lemma_exact_check (m:interpretation) (a b:expr)
+  : Lemma (requires exact_check a b) (ensures exact_equivalent m a b) =
+  if exact_directed a b then lemma_exact_expression m a b else lemma_exact_expression m b a
