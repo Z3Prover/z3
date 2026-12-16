@@ -310,6 +310,33 @@ class GroupedContextReplay(unittest.TestCase):
                                  "ArenaSequenceReplacementTests.fst",
                                  "ArenaSequenceSearchExtendedTests.fst"} <= selected)
 
+    def test_scoped_global_controls_keep_complete_fixture_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            case = dict(row=593, id="r0593", status="PASS", artifacts_sha256={}, options="")
+            (output / "extracted.json").write_text(json.dumps(dict(cases=[case])))
+            fragment = output / "fixture.fst.inc"
+            fragment.write_text("")
+            args = SimpleNamespace(output=output, cache=output / "cache",
+                                   fstar=Path("fstar"), smt=Path("z3"), jobs=2,
+                                   acceptance_family="sequence-replacement-length")
+            with patch.object(run.sys, "platform", "linux"), \
+                 patch.dict(sys.modules, checker_scope=SimpleNamespace(include_arguments=lambda _: [])), \
+                 patch.object(run, "validate_sources"), \
+                 patch.object(run, "validate_artifact", return_value=fragment), \
+                 patch.object(run, "prepare", return_value=({}, "5.5.0")), \
+                 patch.object(run, "verify_fixtures", side_effect=RuntimeError("captured")) as verify:
+                with self.assertRaisesRegex(RuntimeError, "^captured$"):
+                    run.pulse(args)
+            names = [path.name for path, _, _ in verify.call_args.args[1]]
+            self.assertIn("ArenaControls.fst", names)
+            self.assertIn("ArenaSequenceReplacementTests.fst", names)
+            self.assertIn("ArenaArrayBooleanTests.fst", names)
+            self.assertIn("ArenaBvLinearTests.fst", names)
+            text = (output / "generated" / "ArenaCases.fst").read_text()
+            self.assertIn("fixture_r0593", text)
+            self.assertNotIn("fixture_r0594", text)
+
     def test_contextual_checker_is_retained_across_fixture_groups(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
@@ -586,7 +613,7 @@ class CharacterScopedAcceptance(ScopedAcceptance):
 
 class RegexAlgebraScopedAcceptance(ScopedAcceptance):
     family = "regex-algebra"
-    row_numbers = {832, 834, 835, 838, 839, 840, 841, 849, 888, 900}
+    row_numbers = {832, 834, 835, 838, 839, 840, 841, 849, 857, 888, 900, 915}
 
 class RegexStructuralScopedAcceptance(ScopedAcceptance):
     family = "regex-structural"
@@ -610,7 +637,7 @@ class RegexLoopAlgebraScopedAcceptance(ScopedAcceptance):
 
 class SequenceEqualityScopedAcceptance(ScopedAcceptance):
     family = "sequence-equality"
-    row_numbers = {688, 690, 692, *range(810, 816), 821, 822, 823}
+    row_numbers = {670, 672, 673, 688, 690, 692, *range(810, 816), 821, 822, 823}
 
 class SequenceReplacementScopedAcceptance(ScopedAcceptance):
     family = "sequence-replacement"

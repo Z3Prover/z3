@@ -90,10 +90,12 @@ let negative_cases : list (expr & expr) =
    (from_int (number 2147483648), text [50; 49; 52; 55; 52; 56; 51; 54; 52; 56]);
    (mutate (from_int (number (-4))) "str.itos" (Some 443) [], text []);
    (mutate (from_int (number (-4))) "str.from_int" None [], text []);
-   (mutate (to_int (text [])) "str.to_int" (Some 444) [1], number (-1))]
+   (mutate (to_int (text [])) "str.to_int" (Some 444) [1], number (-1));
+   (mutate (from_int (number (-4))) "str.from_int" (Some 444) [], text []);
+   (mutate (to_int (text [])) "str.to_int" (Some 445) [], number (-1))]
 let cases = L.append positive_cases negative_cases
-let cases_length () : Lemma (L.length cases == 40) =
-  assert_norm (L.length cases == 40)
+let cases_length () : Lemma (L.length cases == 42) =
+  assert_norm (L.length cases == 42)
 let classifier_controls () : Lemma True =
   assert_norm (L.for_all (fun (a, b) -> R.check a b) positive_cases);
   assert_norm (L.for_all (fun (a, b) -> not (R.check a b)) negative_cases)

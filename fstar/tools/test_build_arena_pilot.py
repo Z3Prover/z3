@@ -1,4 +1,5 @@
 import argparse
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -33,6 +34,42 @@ class StagedSourceTests(unittest.TestCase):
 
 
 class IncrementalArenaTests(unittest.TestCase):
+    def test_generated_outputs_are_replaced_only_when_bytes_change(self):
+        with tempfile.TemporaryDirectory(dir=pilot.ROOT) as output:
+            directory = Path(output)
+            destination = directory / "published"
+            destination.mkdir()
+            names = [pilot.output_name(pilot.PB, suffix) for suffix in ("c", "h")]
+            fixtures = {name: (pilot.DESTINATION / name).read_bytes() for name in names}
+            for name in (*names, "Z3_Arena_Protocol.h", "Z3_Arena_Protocol.json"):
+                (destination / name).write_bytes((pilot.DESTINATION / name).read_bytes())
+            timestamp = 1_000_000_000_000_000_000
+            for name in names:
+                os.utime(destination / name, ns=(timestamp, timestamp))
+            args = argparse.Namespace(
+                fstar=directory / "fstar", smt=directory / "z3", build_dir=directory,
+                check=False, finite_set_only=False, pb_only=True)
+
+            def run(command):
+                if command[-1] == "--version":
+                    return "Z3 version 5.4.2" if command[0] == args.smt else "FStar"
+                if "--codegen" in command:
+                    generated = Path(command[command.index("--odir") + 1])
+                    for name, raw in fixtures.items():
+                        (generated / name).write_bytes(raw)
+                return "Verified"
+
+            with patch.object(pilot, "DESTINATION", destination):
+                with patch.object(pilot, "run", side_effect=run):
+                    pilot.build(args)
+                    for name in names:
+                        self.assertEqual((destination / name).stat().st_mtime_ns, timestamp)
+                    fixtures[names[0]] += b"\n"
+                    pilot.build(args)
+            self.assertEqual((destination / names[0]).read_bytes(), fixtures[names[0]])
+            self.assertNotEqual((destination / names[0]).stat().st_mtime_ns, timestamp)
+            self.assertEqual((destination / names[1]).stat().st_mtime_ns, timestamp)
+
     def run_with_changed_digest(self, relative, array=False, datatype=False, finite_field=False, pb=False,
                                 floating_point=False, basic=False, complex=False):
         target = pilot.ROOT / relative

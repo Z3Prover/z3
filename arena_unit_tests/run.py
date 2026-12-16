@@ -862,7 +862,7 @@ add_controls({38020 + i: (f"sequence_word_refuse_{i}", 1) for i in range(20)})
 add_controls({39000 + i: (f"sequence_replacement_accept_{i}", 0) for i in range(20)})
 add_controls({39020 + i: (f"sequence_replacement_refuse_{i}", 1) for i in range(20)})
 add_controls({60000 + i: (f"sequence_decimal_accept_{i}", 0) for i in range(20)})
-add_controls({60020 + i: (f"sequence_decimal_refuse_{i}", 1) for i in range(20)})
+add_controls({60020 + i: (f"sequence_decimal_refuse_{i}", 1) for i in range(22)})
 add_controls({36020 + i: (f"regex_repetition_refuse_{i}", 1) for i in range(20)})
 add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
@@ -1181,9 +1181,14 @@ REGEX_ALGEBRA_CONTROLS = {
     31210: ("regex_algebra_within_budget", 0),
     31211: ("regex_algebra_over_budget", 1),
     31212: ("regex_algebra_open_term", 1),
+    **{31300 + i: (f"regex_normalization_boundary_accept_{i}", 0) for i in range(8)},
+    **{31400 + i: (f"regex_normalization_boundary_refuse_{i}", 1) for i in range(12)},
+    31500: ("regex_normalization_boundary_wrong_root", 4294967295),
+    31501: ("regex_normalization_boundary_disconnected_transitivity", 4294967295),
+    31502: ("regex_normalization_boundary_shared_pending_occurrences", 2),
 }
 add_controls({index: control for index, control in REGEX_ALGEBRA_CONTROLS.items()
-              if 31000 <= index < 32000})
+              if 31000 <= index < 31300})
 REGEX_STRUCTURAL_CONTROLS = {
     **REGEX_ALGEBRA_CONTROLS,
     **{33000 + i: (f"regex_structural_accept_{i}", 0) for i in range(20)},
@@ -1225,6 +1230,16 @@ SEQUENCE_EQUALITY_CONTROLS = {
     37050: ("sequence_equality_wrong_advertised_root", 4294967295),
     37051: ("sequence_equality_disconnected_transitivity", 4294967295),
     37052: ("sequence_equality_shared_pending_occurrences", 2),
+    **{46000 + i: (f"sequence_contains_accept_{i}", 0) for i in range(8)},
+    **{46000 + i: (f"sequence_contains_refuse_{i}", 1) for i in range(8, 24)},
+    46024: ("sequence_contains_wrong_advertised_root", 4294967295),
+    46025: ("sequence_contains_disconnected_transitivity", 4294967295),
+    46026: ("sequence_contains_shared_pending_occurrences", 2),
+    **{46027 + i: (f"sequence_boundary_contains_accept_{i}", 0) for i in range(8)},
+    **{46027 + i: (f"sequence_boundary_contains_refuse_{i}", 1) for i in range(8, 24)},
+    46051: ("sequence_boundary_contains_wrong_advertised_root", 4294967295),
+    46052: ("sequence_boundary_contains_disconnected_transitivity", 4294967295),
+    46053: ("sequence_boundary_contains_shared_pending_occurrences", 2),
 }
 SEQUENCE_REPLACEMENT_CONTROLS = {
     **SEQUENCE_EQUALITY_CONTROLS,
@@ -1286,6 +1301,8 @@ SEQUENCE_NUMERIC_CONTROLS = {
     **{41036 + i: (f"sequence_numeric_refuse_{i}", 1) for i in range(28)},
     41058: ("sequence_numeric_decimal_accepts_beyond_family_literal_bound", 0),
     41064: ("sequence_numeric_long_zero_wrong_result", 1),
+    41065: ("sequence_numeric_refuse_22", 1),
+    41069: ("sequence_numeric_union_accepts_beyond_family_literal_bound", 0),
     41070: ("sequence_numeric_wrong_advertised_root", 4294967295),
     41071: ("sequence_numeric_disconnected_transitivity", 4294967295),
     41072: ("sequence_numeric_shared_pending_occurrences", 2),
@@ -1350,6 +1367,16 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     45202: ("transcendental_shared_pending_occurrences", 2),
     **{45300 + i: (f"transcendental_pi_accept_{i}", 0) for i in range(14)},
     **{45400 + i: (f"transcendental_pi_false_or_unsupported_{i}", 1) for i in range(16)},
+    **{45500 + i: (f"transcendental_inverse_accept_{i}", 0) for i in range(16)},
+    **{45600 + i: (f"transcendental_inverse_false_or_unsupported_{i}", 1) for i in range(24)},
+    45700: ("transcendental_inverse_wrong_advertised_root", 4294967295),
+    45701: ("transcendental_inverse_disconnected_transitivity", 4294967295),
+    45702: ("transcendental_inverse_shared_pending_occurrences", 2),
+    **{45800 + i: (f"transcendental_special_parity_accept_{i}", 0) for i in range(28)},
+    **{45900 + i: (f"transcendental_special_parity_refuse_{i}", 1) for i in range(20)},
+    45920: ("transcendental_special_parity_wrong_root", 4294967295),
+    45921: ("transcendental_special_parity_disconnected_transitivity", 4294967295),
+    45922: ("transcendental_special_parity_shared_pending_occurrences", 2),
 }
 BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
@@ -1383,13 +1410,13 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "binder": {1133, 1134, *range(1137, 1146)},
                    "floating-point": range(1000, 1044),
                    "character": range(986, 1000),
-                   "regex-algebra": {832, 834, 835, 838, 839, 840, 841, 849, 888, 900},
+                   "regex-algebra": {832, 834, 835, 838, 839, 840, 841, 849, 857, 888, 900, 915},
                    "regex-structural": {829, 833, 848, 850, 865, 866, 867, 872, 873, 878},
                    "regex-ground": {917, 918, 939, 940, 941, 954, 955, 956, 958, 959},
                    "regex-language": {931, 932, 933, 976, 977, 978, 980, 982, 983, 984},
                    "regex-interval-word": {830, 859, 862, 863, 876, 935, 943, 946, 947, 948},
                    "regex-loop-algebra": {836, 837, 842, 843, 844, 845, 846, 847, 860, 861},
-                   "sequence-equality": {688, 690, 692, *range(810, 816), 821, 822, 823},
+                   "sequence-equality": {670, 672, 673, 688, 690, 692, *range(810, 816), 821, 822, 823},
                    "sequence-replacement": {676, 677, 678, 724, 729, 731, 732, 733, 735, 736},
                    "sequence-search-extended": {707, 708, 710, 712, 713, 715, 716, 717, 722, 723},
                    "sequence-numeric": {780, 781, 783, 785, 786, 787, 789, 805, 816, 817},

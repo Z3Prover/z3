@@ -20,7 +20,8 @@ let rec value (m:interpretation) (e:expr) : GTot real (decreases (nodes e)) =
     (match e with
      | App f [x] ->
        assert_norm (nodes (App f [x]) == 1 + nodes x);
-       (match operation_of f with
+       if f = negation_decl && get_sort x = A.real_s then 0.0R -. value m x
+       else (match operation_of f with
         | Some o -> if get_sort x = A.real_s then meaning m o (value m x) else m.atom e
         | None -> m.atom e)
      | App f [x; y] ->
@@ -40,7 +41,9 @@ let lemma_number (m:interpretation) (n:int)
 
 let lemma_operation (o:operation)
   : Lemma (operation_of (declaration o) == Some o) =
-  match o with Exp -> () | Log -> () | Sin -> () | Cos -> () | Tan -> ()
+  match o with
+  | Exp | Log | Sin | Cos | Tan | Asin | Acos | Atan
+  | Sinh | Cosh | Tanh | Asinh | Acosh | Atanh -> ()
 let lemma_read (f:func_decl) (o:operation)
   : Lemma (requires operation_of f == Some o) (ensures f == declaration o) = ()
 let lemma_unary (m:interpretation) (o:operation) (x:expr)
@@ -56,6 +59,10 @@ let lemma_binary (m:interpretation) (o:arithmetic) (x y:expr)
   : Lemma (requires get_sort x == A.real_s /\ get_sort y == A.real_s)
           (ensures value m (binary o x y) == arithmetic_meaning o (value m x) (value m y)) =
   match o with Add -> () | Subtract -> () | Multiply -> ()
+let lemma_negate (m:interpretation) (x:expr)
+  : Lemma (requires get_sort x == A.real_s)
+          (ensures value m (negate x) == 0.0R -. value m x) =
+  assert_norm (get_sort (negate x) == A.real_s /\ A.numeral (negate x) == None)
 let lemma_angles (m:interpretation)
   : Lemma (value m pi_term == m.basis.T.pi /\
            value m half_pi == m.basis.T.pi /. 2.0R /\
@@ -91,7 +98,8 @@ let lemma_contract (m:interpretation) (a b:expr) =
            lemma_unary m Sin x;
            lemma_unary m Cos x;
            lemma_division m (unary Sin x) (unary Cos x);
-           T.lemma_tan_expansion m.basis m.quotient (value m x)))
+           T.lemma_tan_expansion m.basis m.quotient (value m x))
+       | _ -> ())
   | _ -> ()
 
 let lemma_angle_contract (m:interpretation) (a b:expr)
@@ -153,13 +161,155 @@ let lemma_phase_contract (m:interpretation) (a b:expr)
      | None -> ())
   | _ -> ()
 
+let lemma_literal_bounds (m:interpretation) (e:expr)
+  : Lemma (requires unit_literal e || open_unit_literal e || acosh_literal e)
+          (ensures
+            (unit_literal e ==> T.unit_interval (value m e)) /\
+            (open_unit_literal e ==> 0.0R -. 1.0R <. value m e /\ value m e <. 1.0R) /\
+            (acosh_literal e ==> value m e >=. 1.0R)) =
+  lemma_number m (-1);
+  lemma_number m 0;
+  lemma_number m 1;
+  lemma_number m 2;
+  assert_norm (get_sort half == A.real_s /\ A.numeral half == Some (1, 2))
+
+let lemma_inverse_contract (m:interpretation) (a b:expr)
+  : Lemma (requires inverse_contract a == Some b) (ensures value m a == value m b) =
+  lemma_number m 0;
+  lemma_number m 1;
+  match a with
+  | App f [x] ->
+    (match operation_of f with
+     | None -> ()
+     | Some o ->
+       lemma_read f o;
+       lemma_unary m o x;
+       match o with
+       | Asin -> T.lemma_inverse_trig_zero m.basis m.principal m.outside_asin
+       | Acos ->
+         lemma_angles m;
+         T.lemma_inverse_trig_zero m.basis m.principal m.outside_acos
+       | Atan -> T.lemma_inverse_trig_zero m.basis m.principal m.outside_asin
+       | Asinh | Acosh -> T.lemma_hyperbolic_zero m.basis m.quotient m.outside_acosh
+       | Atanh -> T.lemma_hyperbolic_zero m.basis m.quotient m.outside_atanh
+       | Sinh | Cosh | Tanh ->
+         if x = number 0 then T.lemma_hyperbolic_zero m.basis m.quotient m.outside_acosh
+         else (match x with
+           | App g [y] ->
+             (match o with
+              | Sinh ->
+                lemma_unary m Asinh y;
+                T.lemma_sinh_asinh m.basis (value m y)
+              | Cosh ->
+                lemma_unary m Acosh y;
+                lemma_literal_bounds m y;
+                T.lemma_cosh_acosh m.basis m.outside_acosh (value m y)
+              | Tanh ->
+                lemma_unary m Atanh y;
+                lemma_literal_bounds m y;
+                T.lemma_tanh_atanh m.basis m.quotient m.outside_atanh (value m y)
+              | _ -> ())
+           | _ -> ())
+       | Sin | Cos | Tan ->
+         (match x with
+          | App g [y] ->
+            (match o with
+             | Sin ->
+               lemma_unary m Asin y;
+               lemma_literal_bounds m y;
+               T.lemma_inverse_trig_compositions m.basis m.principal m.outside_asin (value m y)
+             | Cos ->
+               lemma_unary m Acos y;
+               lemma_literal_bounds m y;
+               T.lemma_inverse_trig_compositions m.basis m.principal m.outside_acos (value m y)
+             | Tan ->
+               lemma_unary m Atan y;
+               T.lemma_tan_atan m.basis m.principal m.quotient (value m y)
+             | _ -> ())
+          | _ -> ())
+       | _ -> ())
+  | _ -> ()
+
+let lemma_fraction (m:interpretation) (n:int) (d:pos)
+  : Lemma (value m (fraction n d) == of_int n /. of_int d) =
+  assert (d > 0);
+  assert (get_sort (fraction n d) == A.real_s /\ A.numeral (fraction n d) == Some (n, d))
+
+let lemma_scaled_pi (m:interpretation) (n:int) (d:pos)
+  : Lemma (value m (scaled_pi n d) == (of_int n /. of_int d) *. m.basis.T.pi) =
+  lemma_angles m;
+  lemma_fraction m n d;
+  lemma_binary m Multiply (fraction n d) pi_term
+
+let lemma_special_contract (m:interpretation) (a b:expr)
+  : Lemma (requires special_contract a == Some b) (ensures value m a == value m b) =
+  lemma_angles m;
+  lemma_number m 1;
+  lemma_number m (-1);
+  lemma_fraction m 1 2;
+  match a with
+  | App f [x] ->
+    (match operation_of f with
+     | Some o ->
+       lemma_read f o;
+       lemma_unary m o x;
+       (match o with
+        | Sin ->
+          lemma_scaled_pi m 1 6;
+          T.lemma_exact_sixths m.basis
+        | Cos ->
+          lemma_scaled_pi m 1 3;
+          T.lemma_exact_sixths m.basis
+        | Asin -> T.lemma_inverse_trig_special m.basis m.principal m.outside_asin
+        | Acos -> T.lemma_inverse_trig_special m.basis m.principal m.outside_acos
+        | Atan ->
+          lemma_scaled_pi m 1 4;
+          T.lemma_inverse_trig_special m.basis m.principal m.outside_asin
+        | _ -> ())
+     | _ -> ())
+  | _ -> ()
+
+let lemma_parity_contract (m:interpretation) (a b:expr)
+  : Lemma (requires parity_contract a == Some b) (ensures value m a == value m b) =
+  match a with
+  | App f [App g [k; y]] ->
+    (match operation_of f with
+     | Some o ->
+       lemma_read f o;
+       lemma_number m (-1);
+       lemma_binary m Multiply k y;
+       lemma_unary m o (App g [k; y]);
+       lemma_unary m o y;
+       lemma_binary m Multiply k (unary o y);
+       (match o with
+        | Asin -> T.lemma_asin_odd m.basis m.principal m.outside_asin (value m y)
+        | Atan -> T.lemma_atan_odd m.basis m.principal (value m y)
+        | Sinh | Cosh | Tanh -> T.lemma_hyperbolic_parity m.basis m.quotient (value m y)
+        | _ -> ())
+     | _ -> ())
+  | _ -> ()
+
+let lemma_unary_parity_contract (m:interpretation) (a b:expr)
+  : Lemma (requires unary_parity_contract a == Some b) (ensures value m a == value m b) =
+  match parity_contract a with
+  | Some (App f [k; y]) ->
+    lemma_parity_contract m a (App f [k; y]);
+    lemma_number m (-1);
+    lemma_binary m Multiply k y;
+    lemma_negate m y
+  | _ -> ()
+
 #push-options "--fuel 0 --ifuel 0"
 let lemma_forward (m:interpretation) (a b:expr)
   : Lemma (requires forward a b) (ensures value m a == value m b) =
   if contract a = Some b then lemma_contract m a b
   else if angle_contract a = Some b then lemma_angle_contract m a b
   else if period_contract a = Some b then lemma_period_contract m a b
-  else lemma_phase_contract m a b
+  else if phase_contract a = Some b then lemma_phase_contract m a b
+  else if inverse_contract a = Some b then lemma_inverse_contract m a b
+  else if special_contract a = Some b then lemma_special_contract m a b
+  else if parity_contract a = Some b then lemma_parity_contract m a b
+  else lemma_unary_parity_contract m a b
 let lemma_check (m:interpretation) (a b:expr) =
   if forward a b then lemma_forward m a b else lemma_forward m b a
 #pop-options

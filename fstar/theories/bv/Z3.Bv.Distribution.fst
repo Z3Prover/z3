@@ -36,6 +36,46 @@ private let lemma_ring (a b c d:int)
            (a + b) * c == a * c + b * c /\ a * (c + d) == a * c + a * d)
   = ()
 
+private let lemma_product_residues (m:pos) (x y:int)
+  : Lemma (((x % m) * (y % m)) % m == (x * y) % m /\
+           ((x % m) * y) % m == (x * y) % m /\
+           (x * (y % m)) % m == (x * y) % m)
+  =
+  M.lemma_mod_twice x m;
+  M.lemma_mod_twice y m;
+  L.lemma_mul_residues m (x % m) (y % m) x y;
+  L.lemma_mul_residues m (x % m) y x y;
+  L.lemma_mul_residues m x (y % m) x y
+
+private let lemma_four_residues (m:pos) (x y z t:int)
+  : Lemma ((x % m + y % m + z % m + t % m) % m == (x + y + z + t) % m)
+  =
+  lemma_reduced_sum m x y;
+  lemma_reduced_sum m z t;
+  BV.lemma_add_residues m (x % m + y % m) (z % m + t % m) (x + y) (z + t)
+
+private let lemma_distribute_left (m:pos) (a b c:int)
+  : Lemma ((((a + b) % m) * c) % m == ((a * c) % m + (b * c) % m) % m)
+  =
+  lemma_product_residues m (a + b) c;
+  lemma_reduced_sum m (a * c) (b * c);
+  lemma_ring a b c 0
+
+private let lemma_distribute_right (m:pos) (a c d:int)
+  : Lemma ((a * ((c + d) % m)) % m == ((a * c) % m + (a * d) % m) % m)
+  =
+  lemma_product_residues m a (c + d);
+  lemma_reduced_sum m (a * c) (a * d);
+  lemma_ring a 0 c d
+
+private let lemma_distribute_both (m:pos) (a b c d:int)
+  : Lemma ((((a + b) % m) * ((c + d) % m)) % m ==
+           ((a * c) % m + (b * c) % m + (a * d) % m + (b * d) % m) % m)
+  =
+  lemma_product_residues m (a + b) (c + d);
+  lemma_four_residues m (a * c) (b * c) (a * d) (b * d);
+  lemma_ring a b c d
+
 private let lemma_distribute (m:pos) (a b c d:int)
   : Lemma (
     (((a + b) % m) * ((c + d) % m)) % m ==
@@ -43,18 +83,9 @@ private let lemma_distribute (m:pos) (a b c d:int)
     (((a + b) % m) * c) % m == ((a * c) % m + (b * c) % m) % m /\
     (a * ((c + d) % m)) % m == ((a * c) % m + (a * d) % m) % m)
   =
-  lemma_ring a b c d;
-  M.lemma_mod_twice (a + b) m;
-  M.lemma_mod_twice (c + d) m;
-  L.lemma_mul_residues m ((a + b) % m) ((c + d) % m) (a + b) (c + d);
-  L.lemma_mul_residues m ((a + b) % m) c (a + b) c;
-  L.lemma_mul_residues m a ((c + d) % m) a (c + d);
-  lemma_reduced_sum m (a * c) (b * c);
-  lemma_reduced_sum m (a * d) (b * d);
-  lemma_reduced_sum m (a * c) (a * d);
-  BV.lemma_add_residues m
-    ((a * c) % m + (b * c) % m) ((a * d) % m + (b * d) % m)
-    (a * c + b * c) (a * d + b * d)
+  lemma_distribute_both m a b c d;
+  lemma_distribute_left m a b c;
+  lemma_distribute_right m a c d
 #pop-options
 
 #push-options "--ifuel 1"

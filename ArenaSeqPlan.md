@@ -1234,6 +1234,48 @@ ownership, history and actual-asset audit passes.
 
 ## Remaining dependency-ordered backlog
 
+### Current c3ac94c6f integration: 35 remaining rows
+
+The source-matching full replay of local `d27ad371b` merged with arena
+`c3ac94c6f` passes at **2026-12-16 10:33:24 UTC** in
+`build/arena-next-post-sync-certified`: **1,081 ACCEPT / 63 PARTIAL /
+one unsupported**, **383/418 Strings**, and **3,236 global controls**.
+The accepted set is the exact parent union. Strings rows
+r0670/r0672/r0673/r0857/r0915 are inherited improvements, not owned
+milestone gains. The 169-input genuine incoming producer receipt is retained
+byte-for-byte; there is no new generation or new producer-schema claim.
+
+All **498 production sources / 81 fixture modules** pass the full gate.
+The separate five-source transcendental test closure and thirteen paired
+public Boolean/ITE fixtures also pass. All four intersecting compiled
+campaigns match the full matrix: algebra **12 ACCEPT / 315 controls**,
+loop algebra **10 ACCEPT / 550 controls**, replacement/preimage
+**10 ACCEPT / 578 controls**, and analytic **29 ACCEPT / two PARTIAL /
+157 controls**. These control catalogs overlap and are not additive
+unique coverage. The actual **281-frame GIF / SVG / HTML** preserve
+all **280 frozen parent histories** and explicitly label **zero owned /
+five inherited Strings gains**. All **4,716 artifact/runtime tests** and
+**94 reporting/provenance tests** pass with one and four expected skips
+respectively. The staged-source, native-input, producer/ABI, ownership,
+parent-prose, frozen-history and actual-asset preservation audit passes.
+This integration remains local until the next qualifying owned milestone.
+
+| Remaining matrix rows | Semantic work |
+|---|---|
+| r0605, r0655-r0656, r0687, r0763-r0768 | Shifted indexed maps, guarded mapped access, concat-edge folds, map/fold decomposition, indexed sums and idempotent updates. Candidate coherent ten-row round after integration validation and cooldown; no owned round has started. |
+| r0652, r0679-r0682, r0697-r0700, r0734 | Guarded suffix access, public contains alternatives, self-replacement prefix/suffix identities and terminal replacement-window ITEs. |
+| r0782, r0799, r0819-r0820, r0824 | Symbolic signed BV conversion, singleton distinctness, length-forced empty pieces, nonoverlapping unit runs and multiset-split equality. |
+| r0892, r0934, r0942, r0949, r0966, r0975 | Nested union/star normalization, derivative delegation, symbolic ranges, membership rejection, bounded `at` singletons and ground bisimulation. |
+| r0985, r0987-r0989 | Eligible ITE lifting, feasible character ranges, trivial character conditions and defining-equality substitution with checked context. |
+
+These are exactly the **35 non-ACCEPT Strings rows** in the fresh full
+replay, not 35 unrestricted producer schemas. Preserve the completed
+milestones, primitive semantics, Lean specifications, independent checker,
+refusal guards and resource limits. The next push still requires at least
+ten genuinely new owned Strings ACCEPTs beyond this merged baseline.
+
+The following 40-row section records the previous, completed integration.
+
 ### Post-Seq-30 merged baseline and remaining 40 rows
 
 The required integration of arena `a095c06b0` into published Seq-30

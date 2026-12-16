@@ -431,7 +431,7 @@ bool Z3_Arena_Bool_Choice_check(Z3_Arena_Bool_Choice_packet p) {
   bool _csc8 = (((((Z3_Arena_Bool_Choice_valid(p.source) && Z3_Arena_Bool_Choice_valid(p.target)) && (p.source.parameters == 0)) && (p.target.parameters == 0)) && (p.source.sort == p.target.sort)) && (p.source.kind == p.target.kind));
   if (_csc8) {
     bool _ct1;
-    if (p.source.kind == 1) {
+    if ((p.source.kind == 1) || (p.source.kind == 2)) {
       _ct1 = ((((((((((p.source.op == 1) && (p.source.arity == 3)) && Z3_Arena_Bool_Choice_valid_id(p.leaf0)) && Z3_Arena_Bool_Choice_valid_id(p.leaf1)) && Z3_Arena_Bool_Choice_valid_id(p.leaf2)) && Z3_Arena_Bool_Choice_valid_id(p.leaf3)) && Z3_Arena_Pb_Rewriter_check(p.first)) && Z3_Arena_Pb_Rewriter_check(p.second)) && Z3_Arena_Pb_Rewriter_check(p.third)) && Z3_Arena_Pb_Rewriter_check(p.fourth));
     }
     else {

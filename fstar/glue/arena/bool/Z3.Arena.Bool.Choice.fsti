@@ -39,7 +39,7 @@ let check (p:packet) =
   valid p.source && valid p.target && p.source.parameters=0ul &&
   p.target.parameters=0ul && p.source.sort=p.target.sort &&
   p.source.kind=p.target.kind &&
-  (if p.source.kind=1ul then
+  (if p.source.kind=1ul || p.source.kind=2ul then
      p.source.op=1ul && p.source.arity=3ul &&
      valid_id p.leaf0 && valid_id p.leaf1 && valid_id p.leaf2 && valid_id p.leaf3 &&
      B.check p.first && B.check p.second && B.check p.third && B.check p.fourth
@@ -55,24 +55,30 @@ let check (p:packet) =
            constant p.target false
          else p.source.arity=2ul && integer_arguments p && reversed_equality p)))
 
-noeq type interpretation = { integer:U.t -> GTot int; boolean:U.t -> GTot bool }
-noeq type observation =
-  | Integer : int -> observation
-  | Boolean : bool -> observation
+noeq type interpretation (a:Type0) = {
+  integer:U.t -> GTot int; boolean:U.t -> GTot bool; scalar:U.t -> GTot a
+}
+noeq type observation (a:Type0) =
+  | Integer : int -> observation a
+  | Boolean : bool -> observation a
+  | Scalar : a -> observation a
 let literal_value (n:node) : GTot int = if n.negative then -(U.v n.magnitude) else U.v n.magnitude
-let integer (m:interpretation) (p:packet) (id:U.t) : GTot int =
+let integer (#a:Type0) (m:interpretation a) (p:packet) (id:U.t) : GTot int =
   if id=p.left.id && p.left.literal then literal_value p.left
   else if id=p.right.id && p.right.literal then literal_value p.right
   else m.integer id
 let selector (p:B.packet) (target:bool) (x y z:bool) : GTot bool =
   (B.meaning p (if target then p.target else p.source) x y z).holds
-let choice (m:interpretation) (p:packet) (target:bool) (x y z:bool) : GTot int =
-  m.integer (if selector p.first target x y z then p.leaf0
-             else if selector p.second target x y z then p.leaf1
-             else if selector p.third target x y z then p.leaf2 else p.leaf3)
+let selected (p:packet) (target:bool) (x y z:bool) : GTot U.t =
+  if selector p.first target x y z then p.leaf0
+  else if selector p.second target x y z then p.leaf1
+  else if selector p.third target x y z then p.leaf2 else p.leaf3
+let choice (#a:Type0) (m:interpretation a) (p:packet) (target:bool) (x y z:bool) : GTot int =
+  m.integer (selected p target x y z)
 let distinct (a b c:int) = a<>b && a<>c && b<>c
-let source_value (m:interpretation) (p:packet) (x y z:bool) : GTot observation =
+let source_value (#a:Type0) (m:interpretation a) (p:packet) (x y z:bool) : GTot (observation a) =
   if p.source.kind=1ul then Integer (choice m p false x y z)
+  else if p.source.kind=2ul then Scalar (m.scalar (selected p false x y z))
   else let a, b, c = p.source.arg0, p.source.arg1, p.source.arg2 in
     Boolean (
       if p.source.op=2ul then integer m p a=integer m p b
@@ -81,11 +87,12 @@ let source_value (m:interpretation) (p:packet) (x y z:bool) : GTot observation =
         a<>b && a<>c && b<>c
       else if p.source.arity=2ul then integer m p a<>integer m p b
       else distinct (integer m p a) (integer m p b) (integer m p c))
-let target_value (m:interpretation) (p:packet) (x y z:bool) : GTot observation =
+let target_value (#a:Type0) (m:interpretation a) (p:packet) (x y z:bool) : GTot (observation a) =
   if p.target.kind=1ul then Integer (choice m p true x y z)
+  else if p.target.kind=2ul then Scalar (m.scalar (selected p true x y z))
   else Boolean (
     if p.target.op=6ul then
       not (integer m p p.inner.arg0=integer m p p.inner.arg1)
     else p.target.op=4ul)
-val lemma_check (m:interpretation) (p:packet) (x y z:bool)
+val lemma_check (#a:Type0) (m:interpretation a) (p:packet) (x y z:bool)
   : Lemma (requires check p) (ensures source_value m p x y z == target_value m p x y z)
