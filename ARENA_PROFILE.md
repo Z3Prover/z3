@@ -404,6 +404,138 @@ The canonical library SHA256 is
 `3f0ff71974b998c9968394598f782b5c9fb2486351655963ef363e2d888a2ef2`.
 Other dated row measurements and the full-campaign baseline remain historical.
 
+## arena3 R41 integration: current measured validation
+
+Published `5e3471d53` plus incoming `54c7647f0`:1104/40/1, exact1,145incoming
+dictionaries, all310parent frames and integration-only frame:311total.
+All earlier dated profiles, failures, retries and original receipts remain.
+One incoming row250gain; no locally authored matrix gain or full-matrix replay.
+
+| Current measured phase | Seconds | Accounting |
+|---|---:|---|
+| native-build | 39.046 | Incremental shell/test-z3/libz3;8workers. |
+| native-tests | 18.852 | Seven affected native suites;4workers. |
+| native-full-tests | 79.250 | Standard165-suite gate;4workers. |
+| native-extraction | 2.189 | 129actual DAGs and native transport self-tests. |
+| pipeline | 341.329 | Complete production/fixture/extraction/compile/replay wrapper;4workers. |
+| complete-clients | 38.714 | All86clients and complete504-source proof closure. |
+| production gate | 55.624 | Nested pipeline component;504sources. |
+| fixture DAG | 188.763 | Nested pipeline component. |
+| Cherry extraction | 18.098 | Nested pipeline component. |
+| C compilation | 24.605 | Nested pipeline component;opt-in-O0. |
+| namespaced transport | 63.813 | Verification/Cherry/GCC/execution wrapper. |
+| transport runtime | 8.643 | Nested transport component;129DAGs/6101calls. |
+| final provenance | 25.639 | Read-only source/tool/checked/client authentication. |
+
+```text
+Current wall times (one # is approximately20seconds)
+native-build          ## 39.046s
+native-full-tests     #### 79.250s
+pipeline              ################# 341.329s
+complete-clients      ## 38.714s
+namespaced transport  ### 63.813s
+```
+
+Budget:8native build workers,4native test workers,4proof workers; one cache
+writer. The native job finishes before replay extraction/proofs. Component walls
+are nested and are not summed as elapsed time. The existing WSL cache and
+compatible CMake/Ninja Release tree are reused, not presented as cold builds.
+The opt-in-O0 C flag reduces validation compilation work without changing proof
+contracts, default-O1, strict cache checks, dependencies or limits. Current O0
+walls are not a controlled speedup comparison against historical O1 runs on
+different sources/load; the incoming paired measurements retain their own scope.
+Production staging/dependency discovery remains part of the full gate.
+
+All1184source identities include all1055F* files and86private clients.
+The504production and504complete-client checked closures,86fixture checked files,
+60native inputs/three freshly built binaries and169unchanged producer identities
+authenticate. No producer regeneration is claimed. Native transport now preserves
+positive rational quadratic radicands with independent numerator/denominator
+bounds. All129native artifact sets match the incoming parent after CRLF/LF
+comparison;39overlaps remain raw-exact our local R40extraction. No artifact or
+generated C is edited. Cherry/GCC and full source staging remain measured costs;
+deterministic object reuse remains an unimplemented candidate.
+
+Current dependency discovery covers all86private roots and their complete504
+implementations, including the additional division test; the production-only
+FiniteContext test is authenticated by its separate gate. The incoming profile's
+506-source measurement remains verbatim in its original scope, not relabelled.
+An initial read-only attester wrongly expected the archived audit-only
+`ArithCharge.fst` in the active production mirror. Preserve the failed helper/
+receipt; authenticate all1055raw F*/Git identities, all1054active mirror sources
+and the one archived fixture explicitly. No proof/runtime gate is rerun or
+weakened, and no uninstrumented failure duration is invented.
+
+### Current R41 documentary closeout
+
+`metadata-tests` passes in3.621s (12tests).
+`focused-tests` passes in28.256s (58tests).
+`checker-scope-tests` passes in3.472s.
+`renderer-tests` passes in0.781s.
+`render-a` passes in44.020s.
+`render-b` passes in44.110s.
+Paired SVG/GIF/HTML are byte-identical. Documentary wall:124.605s;
+components are nested, not additive. Current native SMT/help/local Python smokes pass.
+
+## Historical local parent records retained across R41
+
+## arena3 R40 integration: current measured validation
+
+Source: `76bfc3742` plus incoming `ce364242b`. Preserve all1,145incoming case
+dictionaries, all historical metadata/prose, all305parent frames and the
+integration-only frame:306total. Counts are1103/41/1; ten incoming gains,
+no locally authored matrix gain and no fresh full-matrix replay.
+
+| Measured current phase | Seconds | Accounting |
+|---|---:|---|
+| Current native39DAG extraction |1.185| Existing authenticated native binary; no rebuild. |
+| Complete production/fixture/extraction/compile/replay pipeline |517.818|32workers maximum; subsequent component walls are nested. |
+| Complete502-source production gate |177.193| Fresh gate after actual proof interface/import changes. |
+| Fixture verification DAG |178.907| Nested pipeline component, not added to pipeline wall. |
+| Initial Cherry extraction / GCC |18.167 /78.533| Nested pipeline components, generated C unchanged. |
+| Complete86-client closure/coverage wrapper |35.745| Complete502proof dependencies;76current fixture passes reused,10additional clients verified. |
+| Verified namespaced transport wrapper |116.490| Separately verifies, extracts, compiles and executes the final transport. |
+| Transport proof / Cherry / GCC |4.258 /18.758 /85.368| Nested preceding wall; no generated-C edits. |
+| Final39DAG/5699control execution component |4.669| Included in transport wall;5639distinct namespaced inputs. |
+| Final complete provenance authentication |23.383| Read-only502/502checked closures,86fixture checked/source identities,710source identities. |
+| Native build/165tests/15fixtures | reused | Exact60native/fixture source inputs and all3binaries match published CBE receipts; no new run is claimed. |
+
+```text
+Current wall times (one # is approximately20seconds)
+full pipeline ##########################     517.818s
+production    #########                      177.193s (nested)
+client cone   ##                             35.745s
+transport     ######                         116.490s
+```
+
+Budget: one production-cache writer, at most32aggregate workers; fixture/client
+and transport phases run sequentially. Native source and binary identities are
+authenticated instead of rebuilding unchanged code. All169producer inputs and
+their retained evidence remain unchanged. No altered contract, raised factor,
+solver shortcut or controlled speedup ratio is claimed across different trees.
+Production staging/dependency discovery remains part of the full gate, not a
+body-only diagnostic substitute. Cherry/GCC and orchestration are material
+costs; deterministic object reuse remains an unimplemented candidate.
+
+Retain the initial raw artifact-comparison failure and exact helper snapshot.
+Every one of218artifact comparisons is LF-normalized exact to the parent;19
+overlapping cases are raw-exact our earlier extraction. No artifact is edited.
+Original successful production/client receipts and tool/checked identities are
+not relabelled; the current changed-source gates are separately measured above.
+
+### Current R40 documentary closeout
+
+Metadata:12tests pass in3.659s. Focused family/
+registry/context tests:67pass in33.801s.
+Checker-scope tests pass in3.705s; renderer tests pass in
+0.742s with their recorded platform skips. Independent asset
+renders take38.125s and43.204s and yield byte-identical
+SVG/GIF/HTML. Complete documentary wall:123.583s; component
+times are nested, not additive. Current basic SMT/help/local Python binding
+checks also pass against the authenticated native binaries.
+
+## Historical local parent records retained across R40
+
 ## Arena unconstrained elimination publication: 2026-12-16
 
 Validated source tree: `1822c743e1b91f4a6c1a58f6d5a1be27a4398b36`,

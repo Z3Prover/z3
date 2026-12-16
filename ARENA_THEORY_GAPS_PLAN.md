@@ -1,3 +1,72 @@
+## Current arena3 continuation: R41 checker/native integration
+
+Incoming `54c7647f0` and published `5e3471d53` integrate as1104ACCEPT/40PARTIAL/
+1unsupported, preserving1,145exact incoming cases, all310distinct parent
+frames plus integration-only frame:311total, metadata, receipts and prose.
+The fresh native build/seven targeted suites/165standard tests,129actual DAGs,
+complete504production/504client proof closures, all86clients and6101namespaced
+control calls pass. Keep one cache writer and32aggregate workers maximum;
+this proof phase uses four, native build eight. No full-matrix replay.
+
+Remaining PARTIAL obligations: arithmetic118,119,162,197,198,199,239,253;
+sequence/regex/character655,656,700,766,782,799,819,820,824,934,942,949,987;
+FP1018,1023,1024,1025,1026,1028,1029,1030,1038,1040,1042,1043;
+array580; recursive1127-1132. Raw n-ary division196is unsupported.
+BV remains262/262ACCEPT. Next genuine sequence candidates are700/766:
+inspect their actual leaves and freeze compiled old-checker/native baselines
+before authoring. Preserve domain/undefined-access, legacy div0, odd-arity XNOR,
+FP and recursion boundaries; ask before significant semantics/profile decisions.
+Row580is valid on every nonempty index carrier including singleton domains;
+it needs binder/lambda/extensionality support, never an infinity shortcut.
+
+Publish only to `arena3`, immediately pull `arena`, retain the five-minute
+monitor and resume pending work rather than duplicating jobs. Historical records
+below remain verbatim in their original scopes, not current handoff instructions.
+
+## Historical local parent records retained across R41
+
+Incoming `ce364242b` combines with published `76bfc3742`. All1,145incoming
+cases are exact:1103ACCEPT/41PARTIAL/1unsupported. Preserve all305distinct
+parent frames plus one zero-gain integration frame:306total, every local
+historical metadata/prose record, and both immutable parent datasets.
+
+Fresh complete502-source production and502-source complete-client proof gates,
+all86clients,39actual native DAGs and5699namespaced control calls pass.
+Authenticate710proof/runtime/producer sources and exact native60source/fixture
+inputs/3binaries; no unchanged native build or suite is rerun. Keep the existing
+five-minute monitor and32-worker ceiling; no owned writer remains active.
+
+The remaining13sequence/regex/character PARTIAL rows are655,656,700,766,782,
+799,819,820,824,934,942,949,987. Inspect actual700and766next, with frozen old
+compiled checker/native baselines before authoring a proof change. Keep655/656
+at the defined-accessor boundary. Remaining other PARTIAL areas are9arithmetic,
+12FP,6recursive and1array; raw division196is unsupported. BV stays262/262.
+
+Row580's real quantified array equality is valid on every nonempty index
+carrier, including a singleton. Its gap is arbitrary-index lambda/extensionality
+and binder interpretation support, not an authorized infinity assumption.
+Preserve legacy div0, conflicting odd-arity XNOR, undefined nth access, FP and
+recursive interpretation boundaries. Ask before a significant semantics/profile
+decision. Publish only to `arena3`, immediately pull `arena`, and resume any new
+pending merge without overlapping writers. Historical records below retain
+their original dated scopes.
+
+Publish this genuine11-gain milestone and the already validated local R37 merge
+only toorigin/arena1. Immediately dispatch Bench witharena_ref=arena1 and
+refresh_nfv=false, without publisher/CoZ3/Pages verification. Then actually pull
+origin arena using--no-commit --no-ff and validate only the incoming intersecting
+cone; keep any next merge local. Only then change to acceptance: at least ten
+actual PARTIAL-to-ACCEPT0 native-DAG conversions, without weakened semantics,
+root/refusal guards or provenance. Keep the two-minute idle schedule active.
+
+Publish onlyorigin/arena1, immediately dispatch Bench witharena_ref=arena1 and
+refresh_nfv=false without publisher/CoZ3/Pages verification, then actually pull
+origin arena. Incoming arena currently includes changed sequence-accessor proofs:
+preserve both histories and validate the intersecting checker cone, not unrelated
+native suites. Keep the resolved merge local until the next genuine rewrite
+milestone. Flip to rewrite only after publication, dispatch and pull handling.
+Keep the two-minute idle schedule active and the eight-worker aggregate ceiling.
+
 # Closing the remaining arena theory gaps
 
 ## Current arena3 continuation: native unconstrained integration
