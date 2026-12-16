@@ -194,7 +194,7 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
         break;
     }
     case 6: result = store(base, i, j, v); break;
-    case 7: case 8: case 12: result = a; break;
+    case 7: case 8: case 12: case 28: result = a; break;
     case 9: {
         auto* f = arrays.get_map_func_decl(b.a.get_decl(lhs));
         auto value = p.source.arity == 1 ? b.mk_app(f, {base}) :

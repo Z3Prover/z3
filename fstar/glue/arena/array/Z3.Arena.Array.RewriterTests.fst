@@ -531,6 +531,40 @@ let lemma_commuted_nested_shape_guards () : Lemma True =
   assert_norm (classify { commuted_nested with sv = { commuted_nested.sv with sort = 999ul } } = 0ul);
   assert_norm (classify { commuted_nested with a = { commuted_nested.a with arity = 2ul } } = 0ul);
   assert_norm (classify { commuted_nested with base = { commuted_nested.base with parameters = 0ul } } = 0ul)
+let commuted_duplicate (op:U.t) = {
+  or_absorption with
+    source = { or_absorption.source with function_op = op; arg0 = or_absorption.i.id; arg1 = or_absorption.a.id };
+    a = { or_absorption.i with function_op = op }; i = or_absorption.a;
+    base = or_absorption.other0; si = or_absorption.other1;
+}
+let commuted_duplicate_and = commuted_duplicate 2ul
+let commuted_duplicate_or = commuted_duplicate 3ul
+let commuted_duplicate_right = {
+  commuted_duplicate_and with a = { commuted_duplicate_and.a with arg0 = 3ul; arg1 = 1ul };
+    base = bool_array 3ul; si = bool_array 1ul;
+}
+let lemma_commuted_duplicate_positive () : Lemma True =
+  assert_norm (classify commuted_duplicate_and = 28ul);
+  assert_norm (classify commuted_duplicate_or = 28ul);
+  assert_norm (classify commuted_duplicate_right = 28ul);
+  assert_norm (classify (carrier_request commuted_duplicate_or) = 28ul);
+  assert_norm (classify (opaque_request (lift commuted_duplicate_right)) = 28ul)
+let lemma_commuted_duplicate_function_guards () : Lemma True =
+  assert_norm (classify { commuted_duplicate_and with source = { commuted_duplicate_and.source with function_op = 0ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_and with a = { commuted_duplicate_and.a with function_op = 3ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with a = { commuted_duplicate_or.a with function_domain2 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with source = { commuted_duplicate_or.source with function_domain2 = 999ul } } = 0ul)
+let lemma_commuted_duplicate_link_guards () : Lemma True =
+  assert_norm (classify { commuted_duplicate_and with source = { commuted_duplicate_and.source with arg0 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_and with a = { commuted_duplicate_and.a with arg1 = 999ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with base = { commuted_duplicate_or.base with id = 999ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with source = { commuted_duplicate_or.source with arg1 = 999ul };
+    i = bool_array 999ul } = 0ul)
+let lemma_commuted_duplicate_shape_guards () : Lemma True =
+  assert_norm (classify { commuted_duplicate_and with a = { commuted_duplicate_and.a with arity = 3ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with a = { commuted_duplicate_or.a with parameters = 0ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_or with si = { commuted_duplicate_or.si with sort = 999ul } } = 0ul);
+  assert_norm (classify { commuted_duplicate_and with source = { commuted_duplicate_and.source with dims = 3ul } } = 0ul)
 let paired_nested = lift carrier_nested
 let paired_nested_right = lift carrier_nested_right
 let paired_union = lift carrier_union

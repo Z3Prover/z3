@@ -15,6 +15,35 @@ Pages or live assets. Remote publication does not block the idle schedule or
 track advancement. The actual post-push `origin arena` pull remains required.
 This policy supersedes the older verification gates in historical entries below.
 
+### Commuted Boolean Array duplicate producers
+
+Baseline **fcdb6ba51**, evidence `build/arena-producer-array-commuted-duplicates`.
+Report row **567** gains **24 actual certified decline-to-PASS / 24 default
+public MISMATCH-to-PASS** cases across AND/OR and all twelve one/two-index
+Bool/Int/opaque signatures. Rule **28** returns the existing nested map from
+`(map op (map op A B) A)`, retaining its operand order. Authenticate canonical
+operators, arities, both Boolean domains/range, array sorts and every
+source/nested/shared-child link. Reuse existing views; no ABI changes.
+
+Separate model-free shape, primitive pointwise and fuel-zero wrapper proofs
+cost **276ms / 77ms / 18ms**, at unchanged limits and with no accepted-equation
+assumptions. Complete three-source proof **70.450s**, inside **91.451s** genuine
+generation. Native build **33.546s**, four workers; both native suites
+**0.459s**, two workers, with **634 checks / 472 refusals**, both proof modes,
+proof checking and rollback. Include both nested operand orders, forged
+functions at either level and mixed operators. All 28 generator regressions
+pass in **1.793s** including setup. No retries.
+
+Frozen 78-extraction baseline **24.235s**; final extraction/comparison **26.271s**.
+All **144 legacy / 36 retained-control** raw artifacts remain byte-exact.
+Authenticate all **428 unchanged** acceptance source/checked/tool identities
+in **32.973s**, overlapping generation, without replay or reverification.
+Preserve **975 / 166 / 4**, all 1,145 dictionaries, twenty-two receipts,
+228 exact prior frames, 39 supplemental badges and the genuine 142-identity
+producer receipt's retained parent. Append producer-only frame **229**;
+render **49.511s**. No new matrix marks, ACCEPTs, excluded rewrite-engine
+changes, unrelated tests or publication verification.
+
 ### Higher-order sequence semantic acceptance
 
 Baseline **5e40203d1**, evidence `build/arena-accept-sequence-higher-algebra`.
@@ -49,6 +78,12 @@ GCC. Native exporter build **34.176s**, four workers; seven focused Python
 regressions **3.918s** including setup. All **461 compiled controls** pass,
 retaining 386 earlier controls. Render **49.879s**. No native engine changes,
 producer regeneration, unrelated tests or publication verification.
+
+Published **fcdb6ba51** to `origin/arena1`; immediately dispatched Bench
+**49711335668**, without waiting for or verifying publication. Actual post-push
+`origin arena` pull succeeds, already up to date, in **0.564s**. Strict audit:
+**610 source identities / 619 staged-worktree byte checks**. Advance schedule
+**#5** to **rewrite**; keep this handoff local until the next genuine milestone.
 
 ### Commuted Boolean Array complement producers
 

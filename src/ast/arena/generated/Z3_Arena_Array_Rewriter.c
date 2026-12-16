@@ -217,7 +217,12 @@ static bool Z3_Arena_Array_Rewriter_applicable(Z3_Arena_Array_Rewriter_request p
                                                         return (((((((((((((Z3_Arena_Array_Rewriter_boolean_inputs(p) && Z3_Arena_Array_Rewriter_same_array(p.source, p.a)) && Z3_Arena_Array_Rewriter_boolean_map(p.source, 2, 2)) && (p.source.function_domain2 == p.source.range)) && Z3_Arena_Array_Rewriter_boolean_map(p.a, 1, 1)) && Z3_Arena_Array_Rewriter_same_array(p.a, p.base)) && (p.a.arg0 == p.base.id)) && Z3_Arena_Array_Rewriter_boolean_map(p.base, 2, 2)) && (p.base.function_domain2 == p.base.range)) && Z3_Arena_Array_Rewriter_same_array(p.base, p.si)) && Z3_Arena_Array_Rewriter_same_array(p.base, p.sv)) && (p.base.arg0 == p.si.id)) && (p.base.arg1 == p.sv.id)) && ((p.i.id == p.si.id) || (p.i.id == p.sv.id)));
                                                       }
                                                       else {
-                                                        return false;
+                                                        if (rule == 28) {
+                                                          return ((((((((((Z3_Arena_Array_Rewriter_boolean_inputs(p) && Z3_Arena_Array_Rewriter_same_array(p.source, p.a)) && (Z3_Arena_Array_Rewriter_boolean_map(p.source, 2, 2) || Z3_Arena_Array_Rewriter_boolean_map(p.source, 2, 3))) && (p.source.function_domain2 == p.source.range)) && Z3_Arena_Array_Rewriter_boolean_map(p.a, 2, p.source.function_op)) && (p.a.function_domain2 == p.a.range)) && Z3_Arena_Array_Rewriter_same_array(p.a, p.base)) && Z3_Arena_Array_Rewriter_same_array(p.a, p.si)) && (p.a.arg0 == p.base.id)) && (p.a.arg1 == p.si.id)) && ((p.i.id == p.base.id) || (p.i.id == p.si.id)));
+                                                        }
+                                                        else {
+                                                          return false;
+                                                        }
                                                       }
                                                     }
                                                   }
@@ -356,7 +361,12 @@ uint32_t Z3_Arena_Array_Rewriter_classify(Z3_Arena_Array_Rewriter_request p) {
                                                         return 27;
                                                       }
                                                       else {
-                                                        return 0;
+                                                        if (Z3_Arena_Array_Rewriter_applicable(p, 28)) {
+                                                          return 28;
+                                                        }
+                                                        else {
+                                                          return 0;
+                                                        }
                                                       }
                                                     }
                                                   }

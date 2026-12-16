@@ -236,11 +236,22 @@ void tst_arena_certified_array() {
                     check(map_bool(OP_AND, {fake_negation, oa}), nullptr);
                     for (auto op : {OP_AND, OP_OR}) {
                         check(map_bool(op, {oa, oa}), oa);
+                        expr_ref nested(op == OP_AND ? conjunction : either);
+                        expr_ref nested_reversed(op == OP_AND ? reverse_conjunction : reversed);
+                        check(map_bool(op, {nested, oa}), nested);
+                        check(map_bool(op, {nested_reversed, oa}), nested_reversed);
+                        expr_ref crossed(op == OP_AND ? either : conjunction);
+                        check(map_bool(op, {crossed, oa}), nullptr);
                         func_decl_ref named(m.mk_func_decl(symbol(op == OP_AND ? "and" : "or"),
                                                            2, domains, m.mk_bool_sort()), m);
                         expr* duplicates[] = {oa, oa};
                         expr_ref forged(arrays.mk_map(named, 2, duplicates), m);
                         check(forged, nullptr);
+                        expr_ref forged_nested(arrays.mk_map(named, 2, operands), m);
+                        check(map_bool(op, {forged_nested, oa}), nullptr);
+                        expr* nested_operands[] = {nested, oa};
+                        expr_ref forged_outer(arrays.mk_map(named, 2, nested_operands), m);
+                        check(forged_outer, nullptr);
                         if (op == OP_AND) {
                             expr_ref negated_forged(map_bool(OP_NOT, {forged}));
                             check(map_bool(OP_AND, {negated_forged, oa}), nullptr);

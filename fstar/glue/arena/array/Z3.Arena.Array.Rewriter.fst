@@ -208,6 +208,40 @@ let lemma_commuted_complement (#carrier:eqtype) p av j =
   lemma_commuted_complement_points p av j
 #pop-options
 
+let commuted_duplicate_shape (p:request) =
+  p.source.op = 4ul && p.a.op = 4ul &&
+  (p.source.function_op = 2ul || p.source.function_op = 3ul) &&
+  p.a.function_op = p.source.function_op &&
+  p.source.arg0 = p.a.id && p.source.arg1 = p.i.id &&
+  p.a.arg0 = p.base.id && p.a.arg1 = p.si.id &&
+  (p.i.id = p.base.id || p.i.id = p.si.id)
+let lemma_commuted_duplicate_shape (p:request)
+  : Lemma (requires applicable p 28ul) (ensures commuted_duplicate_shape p) =
+  assert_norm (applicable p 28ul ==
+    (boolean_inputs p && same_array p.source p.a &&
+      (boolean_map p.source 2ul 2ul || boolean_map p.source 2ul 3ul) &&
+      p.source.function_domain2 = p.source.range &&
+      boolean_map p.a 2ul p.source.function_op && p.a.function_domain2 = p.a.range &&
+      same_array p.a p.base && same_array p.a p.si &&
+      p.a.arg0 = p.base.id && p.a.arg1 = p.si.id &&
+      (p.i.id = p.base.id || p.i.id = p.si.id)))
+let lemma_commuted_duplicate_points (#carrier:eqtype) (p:request)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
+  : Lemma (requires commuted_duplicate_shape p /\
+      boolean_meaning p.source av /\ boolean_meaning p.a av)
+    (ensures av p.source.id j == av p.a.id j) =
+  if p.source.function_op = 2ul then (
+    lemma_point_and p.source av j;
+    lemma_point_and p.a av j)
+  else (
+    lemma_point_or p.source av j;
+    lemma_point_or p.a av j)
+#push-options "--fuel 0 --ifuel 0"
+let lemma_commuted_duplicate (#carrier:eqtype) p av j =
+  lemma_commuted_duplicate_shape p;
+  lemma_commuted_duplicate_points p av j
+#pop-options
+
 let rec away (#carrier:eqtype) (#b:Type0) (stores:list ((index carrier) & b)) (point:(index carrier)) : GTot prop =
   match stores with
   | [] -> True

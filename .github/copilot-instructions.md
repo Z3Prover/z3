@@ -258,6 +258,14 @@ dispatcher from a failed 379s to a verified 35.7s, with a 13ms equality helper
 and 131ms bridge, without raising limits or assuming rewrite equations.
 Keep captured functions and offsets closed and preserve de Bruijn argument order.
 
+For commuted nested Boolean-map duplicates, retain the original nested node
+instead of reconstructing or sorting its operands. Authenticate both mapped
+functions, both Boolean domains, array signatures and the shared-child links;
+AND/OR must match. Reuse existing child views and keep the request ABI unchanged.
+Small model-free shape, pointwise and fuel-zero wrapper proofs verify in
+276ms / 77ms / 18ms. Check both nested operand orders and proof modes, forged
+functions at either level and mixed-operator refusals through the native path.
+
 String/numeric acceptance uses `--acceptance-family sequence-numeric` and
 `ArenaSequenceNumericTests`, retaining all 248 earlier sequence controls and
 nine explicit fixture roots. Primitive export tags 443-446 authenticate the

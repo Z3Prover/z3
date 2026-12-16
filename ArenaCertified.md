@@ -1,3 +1,29 @@
+## Arena1 commuted Boolean Array duplicate producers: 2026-12-16
+
+Report row **567** gains **24 actual certified decline-to-PASS / 24 default
+public MISMATCH-to-PASS** cases: `(map op (map op A B) A)` returns the original
+`(map op A B)` for AND/OR over all twelve one/two-index Bool/Int/opaque signatures.
+Rule **28** authenticates both canonical Boolean functions, arities, both
+domains/ranges, array sorts and source/nested/shared-child links. Preserve
+the original nested node and operand order; existing views suffice, with no
+request/node/header ABI changes.
+
+Separate model-free shape, primitive pointwise and fuel-zero wrapper proofs
+cost **276ms / 77ms / 18ms**, at unchanged limits, without accepted-equation
+assumptions. Both affected native suites pass with **634 direct/public checks /
+472 refusals**, both proof modes, proof checking and rollback. Include both
+nested operand orders, forged functions at either level and mixed operators.
+All 28 generator regressions pass. All **144 legacy / 36 retained-control**
+raw artifacts remain byte-exact. The genuine 142-identity receipt changes
+four Array identities while retaining its original parent.
+
+Authenticate all **428 unchanged** acceptance source/checked/tool identities
+without replay or reverification. Preserve **975 ACCEPT / 166 PARTIAL /
+4 unsupported**, all 1,145 dictionaries, twenty-two scoped receipts, 228 exact
+historical frames and 39 supplemental badges. Append producer-only frame
+**229**, not new matrix marks or ACCEPTs. Baseline `fcdb6ba51`;
+evidence `build/arena-producer-array-commuted-duplicates`.
+
 ## Arena1 commuted Boolean Array complement producers: 2026-12-16
 
 Report row **569** gains **24 actual certified decline-to-PASS / 24 default
@@ -3544,6 +3570,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | sequence-replace-all-semantic-acceptance | 254 | 0 | 0 | 5 | 965 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-commuted-boolean-complement-producers | 254 | 0 | 0 | 5 | 965 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-higher-algebra-semantic-acceptance | 254 | 0 | 0 | 5 | 975 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-commuted-boolean-duplicate-producers | 254 | 0 | 0 | 5 | 975 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3779,8 +3806,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | sequence-replace-all-semantic-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-commuted-boolean-complement-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | sequence-higher-algebra-semantic-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-commuted-boolean-duplicate-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten actual native DAGs move independently compiled PARTIAL to ACCEPT0: nine PARTIAL1 and row754 PARTIAL2. Ordinary finite-list map identity/composition, indexed map identity/concatenation/start shift/composition, accumulator identity, fold concatenation, indexed-fold concatenation and fold/map composition. Primitive de Bruijn evaluation and lambda application, not accepted equations, connect list induction to typed AST equality. Separate model-free composition shape from semantic proofs; keep proof limits unchanged. Native tag448 authenticates seq.fold_lefti, zero parameters, four arguments, three Int function domains, Int accumulator/index/range and Seq Int input. The unchanged old checker still returns all ten PARTIAL results on repaired transport, earning zero gains. All461 compiled controls and eleven explicit fixture roots pass, retaining386 old controls. Preserve all52 corrected artifacts,51 original artifacts,142 producer identities,1135 unselected dictionaries,twenty-one receipts and227 exact prior frames. Only row761 typed export changes. No native engine changes, producer regeneration or unrelated tests.
+**Latest round:** Twenty-four actual frozen-binary certified Array declines become PASS on report row567, and the same twenty-four default public-path MISMATCHes become PASS: map AND/OR of the same operator over A B, followed by A, returns the original nested map. Cover all twelve one/two-index Bool/Int/opaque signatures for both operators. Rule28 authenticates canonical operators, arities, both Boolean mapped domains/ranges, array sorts and every source/nested/shared-operand link. Preserve the request/node/header ABI. Separate model-free shape, primitive pointwise and fuel-zero wrapper proofs; no accepted rewrite equations enter the model and proof limits remain unchanged. Named forged functions, mixed operators, nonshared operands and malformed metadata refuse. Genuine complete three-source proof/regeneration passes. Both affected native suites pass with634 direct/public checks and472 refusals, both proof modes and rollback; all28 generator regressions pass. All144 legacy and36 retained OR raw artifacts remain exact. The public normal forms intentionally improve. The genuine142-identity receipt changes four Array identities while preserving its original parent. Authenticate all428 unchanged production source/checked/tool identities without replay or reverification. Preserve975/166/4, all1145 case dictionaries, twenty-two scoped receipts,228 exact prior frames and39 supplemental badges. No new matrix marks or ACCEPTs. Native SHA256 55cc829d943be9c2a249948fa82e8833add157bcc4500a3dd4196bd60374c371.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
