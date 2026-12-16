@@ -698,6 +698,14 @@ baseline and final runs; keep the adapter unchanged and preserve opaque/array
 controls. This caller-only change does not require regeneration or fresh F*
 verification when the complete proof/checked and producer identities are exact.
 
+Finite-set equality inside Basic Boolean certificates uses independent symmetric
+relation atoms, not element membership or disequality inferred from distinct IDs.
+Keep the native adapter's direct finite-set producer route unchanged. Freeze
+exact same-route declines and expected forms: canonical-form mismatches are not
+counted gains. Exercise Int/Bool/nested carriers, bounded refusals and shared-ITE
+privacy. Caller-only carrier admission needs native validation and authentication
+of unchanged proof/producer identities, not F* regeneration or fresh replay.
+
 Scalar ITE certificates use `--basic-only`: prove equality of selected leaf IDs,
 then apply the interpretation for an arbitrary scalar carrier. Do not introduce
 scalar equality computation or constrain opaque leaves to integer meanings.

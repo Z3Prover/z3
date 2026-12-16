@@ -909,11 +909,12 @@ struct exporter {
         auto const& number = arith.to_irrational_algebraic_numeral(e);
         scoped_mpz_vector coefficients(am.qm());
         am.get_polynomial(number, coefficients);
-        if (coefficients.size() != 3 || !am.qm().is_one(coefficients[2]) ||
+        if (coefficients.size() != 3 || !am.qm().is_pos(coefficients[2]) ||
             !am.qm().is_zero(coefficients[1]) || !am.qm().is_neg(coefficients[0]))
             return false;
-        rational radicand = -rational(coefficients[0]);
-        if (radicand > rational("18446744073709551616")) return false;
+        rational radicand = -rational(coefficients[0]) / rational(coefficients[2]);
+        rational bound("18446744073709551616");
+        if (numerator(radicand) > bound || denominator(radicand) > bound) return false;
         unsigned index = am.get_i(number);
         if (index != 1 && index != 2) return false;
         expr_ref base(arith.mk_numeral(radicand, false), m);
@@ -1655,7 +1656,7 @@ void test_quadratic_algebraic_transport() {
     arith_util arith(m);
     auto& am = arith.am();
     expr_ref_vector literals(m);
-    auto check = [&](algebraic_numbers::anum const& value, bool supported, bool negative, int radicand = 0) {
+    auto check = [&](algebraic_numbers::anum const& value, bool supported, bool negative, rational const& radicand = rational(0)) {
         expr_ref literal(arith.mk_numeral(am, value, false), m);
         literals.push_back(literal);
         std::ostringstream output;
@@ -1667,7 +1668,8 @@ void test_quadratic_algebraic_transport() {
             throw std::runtime_error("quadratic algebraic literal lost its checked root representation");
         if (supported && (text.find("RootObject") != std::string::npos ||
                           (text.find("interp = Some 25") != std::string::npos) != negative ||
-                          text.find("int_params = [" + std::to_string(radicand) + "; 1]") == std::string::npos ||
+                          text.find("int_params = [" + numerator(radicand).to_string() + "; " +
+                                    denominator(radicand).to_string() + "]") == std::string::npos ||
                           text.find("int_params = [1; 2]") == std::string::npos))
             throw std::runtime_error("quadratic algebraic root selection was not preserved");
     };
@@ -1675,11 +1677,18 @@ void test_quadratic_algebraic_transport() {
         scoped_anum source(am), root(am);
         am.set(source, n);
         am.root(source, 2, root);
+        check(root, true, false, rational(n));
+        am.neg(root);
+        check(root, true, true, rational(n));
+    }
+    scoped_anum source(am), root(am), shifted(am), one(am);
+    for (rational const& n : {rational(1, 2), rational(3, 2), rational(2, 3)}) {
+        am.set(source, n.to_mpq());
+        am.root(source, 2, root);
         check(root, true, false, n);
         am.neg(root);
         check(root, true, true, n);
     }
-    scoped_anum source(am), root(am), shifted(am), one(am);
     am.set(source, 2);
     am.root(source, 3, root);
     check(root, false, false);
@@ -1688,6 +1697,9 @@ void test_quadratic_algebraic_transport() {
     am.add(root, one, shifted);
     check(shifted, false, false);
     am.set(source, rational("36893488147419103232").to_mpq());
+    am.root(source, 2, root);
+    check(root, false, false);
+    am.set(source, (rational(1) / rational("36893488147419103232")).to_mpq());
     am.root(source, 2, root);
     check(root, false, false);
     expr_ref named(m.mk_const("RootObject", arith.mk_real()), m);
