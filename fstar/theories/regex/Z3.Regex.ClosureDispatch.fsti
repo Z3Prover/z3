@@ -28,6 +28,10 @@ let rewrite (e:expr) : option expr =
          (match S.view a with
           | S.Epsilon -> Some (H.star b)
           | S.Star body | S.Plus body -> Some (H.star (union body b))
+          | S.Union u v ->
+            (match S.view u,S.view b with
+             | S.Star first,S.Plus last -> Some (H.star (union (union first v) last))
+             | _,_ -> None)
           | _ -> None)
        | S.Concat a b ->
          if S.view a = S.Full then Some (union (S.epsilon_expr (get_sort e)) x)

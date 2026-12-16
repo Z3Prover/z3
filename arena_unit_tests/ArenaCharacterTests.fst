@@ -70,12 +70,48 @@ let rec chain (n:nat) : Tot expr (decreases n) =
   App {decl_name="opaque-character"; domain=[C.char_sort]; range=C.char_sort;
        interp=None; int_params=[]} [chain (n-1)]
 
+let boundary_equal = equal x (C.character 97)
+let boundary_conjunction = app 13 "and" bool_sort
+let boundary_not (e:expr) = app 1 "not" bool_sort [e]
+let boundary_range =
+  [le (C.character 97) x;le x (C.character 122)]
+let boundary_first =
+  [(boundary_conjunction (L.append boundary_range
+      [C.truth true;equal x x;boundary_not (equal (C.character 97) (C.character 98));
+       le (C.character 97) (C.character 98);
+       boundary_not (le (C.character 98) (C.character 97))]),
+    boundary_conjunction boundary_range);
+   (conjunction boundary_equal (le x (C.character 122)),boundary_equal);
+   (conjunction boundary_equal
+      (conjunction (equal (C.character 97) (C.character 97))
+        (le (C.character 97) (C.character 122))),boundary_equal)]
+let boundary_positive =
+  L.append boundary_first (L.map (fun (a,b) -> b,a) boundary_first)
+let boundary_negative =
+  [(conjunction (equal x (C.character 123)) (le x (C.character 122)),equal x (C.character 123));
+   (conjunction boundary_equal (le y (C.character 122)),boundary_equal);
+   (conjunction boundary_equal (le x (C.character 96)),boundary_equal);
+   (boundary_not (equal (C.character 97) (C.character 98)),C.truth false);
+   (App {(C.decl 13 "and" [bool_sort;bool_sort] bool_sort) with int_params=[1]}
+      [boundary_equal;C.truth true],boundary_equal);
+   (App {(C.decl 1 "not" [bool_sort] bool_sort) with interp=None}
+      [C.truth false],C.truth true);
+   (conjunction (equal (Var 0 C.char_sort) (C.character 97)) (C.truth true),
+      equal (Var 0 C.char_sort) (C.character 97));
+   (boundary_conjunction boundary_range,C.truth true)]
+let boundary_cases = L.append boundary_positive boundary_negative
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 30000 && I.v index < 30028) {
+  if (I.v index >= 30300 && I.v index < 30314) {
+    match L.nth boundary_cases (I.v index-30300) {
+      Some pair -> { let a,b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index >= 30000 && I.v index < 30028) {
     let offset=I.v index-30000;
     match L.nth positives (offset / 2) {
       Some pair -> {

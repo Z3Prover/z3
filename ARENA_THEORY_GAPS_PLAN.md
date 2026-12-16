@@ -1,6 +1,54 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: R37 integration and retained suffix access
+## Current arena3 continuation: R38 sequence boundary integration
+
+The required post-push pull of `79c8e7804` into `87f19e970` combines the ten
+incoming sequence/regex/character gains with exact published suffix row652.
+The selected evidence union is **1093 ACCEPT /51 PARTIAL /1unsupported**.
+Preserve all1,144incoming dictionaries, exact local652, all297distinct parent
+frames and one zero-gain integration frame:298frames. These are incoming gains,
+not ten newly authored local proofs or a fresh full-matrix campaign.
+
+The completed validation cone selects nineteen actual native DAGs:593,652,655,656,
+679-682,697-700,734,783,817,892,975,988,989. It covers the new recognizers,
+adjacent refusals, suffix preservation, replacement length and numeric forwarding.
+The complete498-source production gate and all86clients with their complete
+dependency closure pass. All19native outcomes,4418control calls and the affected
+12metadata/49focused/19renderer tests pass; paired assets are byte-identical.
+The changed shared checker interfaces justify the existing3234global controls;
+also run the four incoming extended catalogs and87suffix controls in the same
+compiled library. Common control forwarding is the only locally authored source
+change beyond conflict resolution. Native C++ sources and binaries are exact R37
+identities, so authenticate and reuse them rather than rebuilding.
+
+Inherited numeric control IDs are family-local, not a single common namespace.
+Retain the failed initial supplemental dispatch receipt. A small private verified
+Pulse transport assigns disjoint family namespaces, then exercises all19DAGs,
+3234global controls, all five complete catalogs and71common-forwarding checks in
+one final library. Record its additional proof/extraction/compile separately;
+do not modify generated C or silently relabel the first library as the bridge.
+
+Validation used one production-cache writer for `build\arena_r38_preservation`
+and at most32aggregate workers; no owned writer remains active. Both parent
+streams are frozen in `build\arena_integration_79c8e7804`. Measured validation
+and deterministic assets are recorded before publishing only to `arena3`, then
+immediately pulling `arena`.
+Keep the existing five-minute monitor; do not start a duplicate iteration.
+
+| Remaining area | Count | Next work / boundary |
+|---|---:|---|
+| Sequence/regex/character |23 PARTIAL| Inspect actual680,687and699/700leaves next. Retain655/656at their defined-accessor boundary. Remaining rows:655,656,680,687,699,700,763-768,782,799,819,820,824,934,942,949,966,985,987. |
+| Arithmetic |9 PARTIAL|118,119,162,197,198,199,239need guarded algebraic evaluation;250needs its actual root/power leaves;253needs nonzero cosine. |
+| Array |1 PARTIAL|580requires explicit carrier assumptions; do not assume infinite carriers or distinct inhabitants. |
+| Floating point |12 PARTIAL|1018,1023-1026,1028-1030,1038,1040,1042,1043retain rounding, NaN and signed-zero distinctions. |
+| Recursive definitions |6 PARTIAL|1127-1132require definition/interpretation correspondence, not unconstrained unfolding axioms. |
+| Raw n-ary division |1 unsupported|196retains raw arity and legacy div0 boundaries. |
+
+Bit-vectors remain262ACCEPT/0PARTIAL/0unsupported. Do not change conflicting
+odd-arity XNOR, div0, undefined sequence access, FP or recursive semantics to turn
+pending leaves green. Ask before a significant semantic/profile decision.
+
+## Historical arena3 continuation: R37 integration and retained suffix access
 
 The required pull of `d4bfb7acb` into published suffix milestone `0bc0631e7`
 retains **1083 ACCEPT /61 PARTIAL /1unsupported**, with291frames. Keep exact
@@ -215,7 +263,72 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
-### Validated array-valued equality milestone: publication gate
+### Current handoff: ten boundary ACCEPT0 conversions; rewrite follows publication
+
+The acceptance milestone validates rows679,681,682,697,698,734,892,975,988,989:
+ten actual native-DAG PARTIAL1-to-ACCEPT0 conversions, not producer ticks or
+pending-count reductions. All sixty native artifact hashes match frozen
+compiled PARTIAL baselines. Complete498-source production verification and
+four compiled family-local routes pass: equality3/168 controls, replacement3/225,
+regex2/567 and character2/66. Eight focused harness tests pass.
+
+Evidence: `build/arena-accept-boundaries`. Preserve285 exact old history frames,
+26 exact old scopes, every non-gain dictionary and incoming R35 full-campaign
+data. New mixed totals1092 ACCEPT /52 PARTIAL /one unsupported,289 frames and
+30 scopes are not a fresh full campaign. The native binary and169 producer
+identities are unchanged; no native rebuild or unrelated suite is needed.
+
+The final production stamp is54.008s. A physical4.808s cache refresh allows
+replacement then character to overlap regex without shared cache writers:
+259.226s wave, four aggregate workers. The difficult replacement-window bridge
+falls21.322s to1.254s plus small shape/value lemmas at unchanged work limits.
+Retain failed attempts, including the native empty-String epsilon mismatch.
+
+Publish this genuine ten-gain milestone and the already validated local R35
+merge only toorigin/arena1. Immediately dispatch Bench witharena_ref=arena1 and
+refresh_nfv=false, without publisher/CoZ3/Pages verification. Then actually pull
+origin arena using--no-commit --no-ff; validate the intersecting incoming cone
+and preserve that next merge locally. Only then change to the rewrite track,
+with at least ten genuine allowed native improvements and no arithmetic/BV/
+sequence/regex engine development. Keep the two-minute idle schedule active.
+
+### Previous handoff: published producer milestone and validated R35 integration
+
+The eleven array-valued Basic producer improvements are pushed toorigin/arena1
+as `5becc3bee`. Bench dispatch49769483650 was accepted immediately afterward;
+no publisher, CoZ3 commit, Pages or live-visual verification was performed.
+The required actual arena pull obtained `029e3c7de` (R35).
+Keep the resolved R35 merge local, with MERGE_HEAD active, until the next genuine
+acceptance milestone; no handoff-only commit, push or publisher dispatch.
+
+Evidence: `build/arena-merge-array-r35`. Preserve284 exact parent frames and
+append integration-only frame285, all26 old scoped receipts and all1145 incoming
+full-campaign dictionaries. Import only rows605,672,673; mixed1082 ACCEPT /
+62 PARTIAL /one unsupported is not a fresh local campaign or three new local
+conversions. The genuine169-file producer receipt is unchanged.
+
+The complete498-source production gate passes. Three actual compiled
+preservation routes pass24 cases: boundary containment/equality, indexed-map
+higher algebra and inheriting regex preimages. Their complete family catalogs
+retain all earlier controls and execute the new controls through both inheriting
+dispatchers. Eight focused harness tests pass after retaining a failed missing-
+PYTHONPATH invocation. The first pipeline takes262.656s, including its fresh
+112.389s production verification interval; later scopes retain that stamp time.
+The remaining two routes overlap in separate authenticated native-Linux caches,
+two workers each (aggregate four), taking179.006s including the4.006s cache copy.
+Exact published native inputs and binary remain unchanged: no native rebuild,
+producer regeneration, excluded engine work, unrelated suite or full matrix.
+Final provenance/history/report checks are in `audit.json`; refreshed visuals
+use integration-only frame285 and preserve all historical measurements.
+
+Next, freeze at least ten current real PARTIAL native DAGs and convert them to
+ACCEPT0 without weakening models, domains, root/refusal guards or provenance.
+Incoming imports, producer ticks and plumbing do not count toward the ten.
+Validate only the cone, use complete closures and warm private caches, and keep
+the aggregate worker ceiling eight. Publish onlyarena1, immediately dispatch
+Bench without verification, then actually pull arena before changing tracks.
+
+### Published array-valued equality milestone 5becc3bee
 
 Eleven frozen native certified declines now pass across report rows47,52,55,56,
 58,59,61,64. Variables have array sort; independent symmetric relation atoms

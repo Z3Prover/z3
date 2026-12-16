@@ -151,12 +151,56 @@ fn run_length (index:I.t)
   }
 }
 
+let boundary_pref (a b:expr) = Previous.pref a b
+let boundary_suff (a b:expr) =
+  let t = get_sort a in
+  App (S.decl C.op_suffix (S.seq_name t "str.suffixof" "seq.suffixof")
+    [t;t] bool_sort) [a;b]
+let window_source = repl (cat iseq [one;two]) (cat iseq [two;a]) d
+let window_target =
+  Z3.Seq.ConditionalDispatch.choose (C.equal two (cat iseq [two;a]))
+    (cat iseq [one;d]) (cat iseq [one;two])
+let boundary_first =
+  [(boundary_pref (repl s Previous.t s) Previous.t,boundary_pref s Previous.t);
+   (boundary_suff (repl s Previous.t s) Previous.t,boundary_suff s Previous.t);
+   (window_source,window_target);
+   (boundary_pref (repl a b a) b,boundary_pref a b)]
+let boundary_positive =
+  L.append boundary_first (L.map (fun (a,b) -> b,a) boundary_first)
+let boundary_source = fst (L.index boundary_first 0)
+let boundary_target = snd (L.index boundary_first 0)
+let boundary_negative =
+  L.append
+    [(boundary_source,boundary_pref s s);
+     (boundary_suff (repl s Previous.t s) Previous.t,boundary_suff s s);
+     (boundary_pref (repl s Previous.t (text [97])) Previous.t,boundary_target);
+     (window_source,Z3.Seq.ConditionalDispatch.choose (C.equal two (cat iseq [two;a]))
+       (cat iseq [two;d]) (cat iseq [one;two]));
+     (repl (cat iseq [one;unit x]) (cat iseq [unit x;a]) d,window_target);
+     (repl (cat iseq [two;two]) (cat iseq [two;a]) d,window_target);
+     (repl (cat iseq [one;two]) (cat iseq [two;Var 0 iseq]) d,window_target);
+     (window_source,cat iseq [one;d])]
+    (bad boundary_source boundary_target)
+let boundary_cases = L.append boundary_positive boundary_negative
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index>=38000 && I.v index<38048) {
+  if (I.v index>=46200 && I.v index<46220) {
+    match L.nth boundary_cases (I.v index-46200) {
+      Some pair -> { let a,b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index=46220) {
+    ArenaReplay.check (Rewrite boundary_source boundary_target) boundary_source (C.truth false)
+  } else if (I.v index=46221) {
+    ArenaReplay.check (Trans (Rewrite boundary_source boundary_target) (Refl s)) boundary_source s
+  } else if (I.v index=46222) {
+    let p = Rewrite window_source (cat iseq [one;d]);
+    ArenaReplay.check (Trans p (Sym p)) window_source window_source
+  } else if (I.v index>=38000 && I.v index<38048) {
     cases_length ();
     let a,b = L.index cases (I.v index-38000);
     ArenaReplay.check (Rewrite a b) a b
