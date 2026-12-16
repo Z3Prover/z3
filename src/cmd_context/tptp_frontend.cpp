@@ -3209,7 +3209,7 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
                     return true;
             }
             sort* domain = get_array_domain(arrays[0], 0);
-            if (arrays.size() == 2 && !m.is_bool(domain) && get_array_domain(arrays[1], 0) == domain) {
+            if (arrays.size() == 2 && a.is_array(domain) && get_array_domain(arrays[1], 0) == domain) {
                 expr_ref x(m.mk_var(1, domain), m), y(m.mk_var(0, domain), m);
                 expr_ref witness(m.mk_eq(x, y), m);
                 abstract(witness);

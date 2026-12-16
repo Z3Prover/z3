@@ -580,8 +580,8 @@ Argument congruence ruled out equality of the true and false predicates
 remaining case (`f187`-`f191`).
 
 **Change.** Z3 now tries the closed candidate `lambda x y. x = y` for a
-binary predicate with matching argument sorts. Boolean argument sorts
-already have this candidate in the truth-table search. The rewrite
+binary relation on functions or predicates of the same type. Boolean
+argument sorts already have this candidate in the truth-table search. The rewrite
 discharges the existential only if the entire substituted body
 normalizes to `true`. A negative test checks that reflexivity alone
 does not suffice when another conjunct forbids symmetric edges.
@@ -590,3 +590,10 @@ does not suffice when another conjunct forbids symmetric edges.
 Disabling `tptp.lambda_witnesses` restores the timeout. The same
 candidate also proved `SEV087^5.p` in **0.019 s** and `SEV158^5.p`
 in **0.018 s**; both previously timed out.
+
+**Regression and fix.** The first sweep found eight reproducible gains
+and two losses. `SYO340^5.p` gave up and `SYO341^5.p` timed out, despite
+the old and new SMT-LIB dumps being identical. Both problems quantify
+relations on individuals. Restricting the candidate to relations on
+functions or predicates restored both `CounterSatisfiable` verdicts in
+**0.028 s** and retained all eight gains in isolation.

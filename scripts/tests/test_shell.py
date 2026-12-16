@@ -370,9 +370,9 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
              "((![X:$i>$o]: (R @ X @ X)) & "
              "(![X:$i>$o,Y:$i>$o,Z:$i>$o]: (((R @ X @ Y) & (R @ Y @ Z)) => (R @ X @ Z))) & "
              "~(R @ (^ [U:$i]: $true) @ (^ [U:$i]: $false)))", True),
-            ("?[R:$i>$i>$o]: "
-             "((![X:$i]: (R @ X @ X)) & "
-             "(![X:$i,Y:$i]: ((R @ X @ Y) => ~(R @ Y @ X))))", False),
+            ("?[R:($i>$o)>($i>$o)>$o]: "
+             "((![X:$i>$o]: (R @ X @ X)) & "
+             "(![X:$i>$o,Y:$i>$o]: ((R @ X @ Y) => ~(R @ Y @ X))))", False),
         ]
         for formula, valid in cases:
             with self.subTest(formula=formula):
