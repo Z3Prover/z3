@@ -317,6 +317,24 @@ namespace datalog {
 
         
         class column_info {
+            // Column offsets are bit offsets into the record: bit k lives in byte k/8.
+            // The 64-bit window at m_big_offset therefore has to be read and written
+            // as little-endian regardless of the host byte order. Compilers turn these
+            // into a single (byte-reversed on big-endian) load/store.
+            static uint64_t load_le64(const char * p) {
+                const unsigned char * b = reinterpret_cast<const unsigned char *>(p);
+                return  static_cast<uint64_t>(b[0])        | static_cast<uint64_t>(b[1]) << 8  |
+                        static_cast<uint64_t>(b[2]) << 16  | static_cast<uint64_t>(b[3]) << 24 |
+                        static_cast<uint64_t>(b[4]) << 32  | static_cast<uint64_t>(b[5]) << 40 |
+                        static_cast<uint64_t>(b[6]) << 48  | static_cast<uint64_t>(b[7]) << 56;
+            }
+            static void store_le64(char * p, uint64_t v) {
+                unsigned char * b = reinterpret_cast<unsigned char *>(p);
+                b[0] = static_cast<unsigned char>(v);       b[1] = static_cast<unsigned char>(v >> 8);
+                b[2] = static_cast<unsigned char>(v >> 16); b[3] = static_cast<unsigned char>(v >> 24);
+                b[4] = static_cast<unsigned char>(v >> 32); b[5] = static_cast<unsigned char>(v >> 40);
+                b[6] = static_cast<unsigned char>(v >> 48); b[7] = static_cast<unsigned char>(v >> 56);
+            }
             unsigned m_big_offset;
             unsigned m_small_offset;
             uint64_t m_mask;
@@ -337,19 +355,17 @@ namespace datalog {
             }
             table_element get(const char * rec) const {
 
-                uint64_t res;
-                memcpy(&res, rec + m_big_offset, sizeof(res));
+                uint64_t res = load_le64(rec + m_big_offset);
                 res >>= m_small_offset;
                 res &= m_mask;
                 return res;
             }
             void set(char * rec, table_element val) const {
                 SASSERT( (val&~m_mask)==0 ); //the value fits into the column
-                uint64_t cell;
-                memcpy(&cell, rec + m_big_offset, sizeof(cell));
+                uint64_t cell = load_le64(rec + m_big_offset);
                 cell &= m_write_mask;
                 cell |= val << m_small_offset;
-                memcpy(rec + m_big_offset, &cell, sizeof(cell));
+                store_le64(rec + m_big_offset, cell);
             }
             unsigned next_ofs() const { return m_offset+m_length; }
         };
