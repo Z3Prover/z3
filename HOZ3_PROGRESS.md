@@ -17,6 +17,7 @@
 | Compound predicate witnesses | 2102 | 2390 | 421 | 4495 |
 | Defined lambda witnesses | 2103 | 2390 | 420 | 4495 |
 | Guarded lambda definitions | 2103 | 2390 | 419 | 4495 |
+| Nested lambda witnesses | 2108 | 2390 | 414 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -406,3 +407,7 @@ normalization check and existing search bounds apply.
 in **0.023 s**. Disabling the witness pass restored `GaveUp`. The regression
 tests cover a non-variable projection argument under a universal binder
 and a counter-satisfiable formula that no projection can witness.
+
+**Full-corpus comparison.** The new 16-worker sweep solved **2,108** of 4,495 problems at 5 s, compared with **2,103** in the preceding published sweep under the same settings. Fast Vampire misses changed **419 -> 414**. The raw comparison had 7 gains and 2 losses. A six-worker paired recheck reproduced 4 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEV056^5.p`, `SYO194^5.p`, `SYO200^5.p`, `SYO267^5.p`.
