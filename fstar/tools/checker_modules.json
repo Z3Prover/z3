@@ -378,6 +378,8 @@
     "theories/regex/Z3.Regex.ClosureDispatch.fst",
     "theories/regex/Z3.Regex.MembershipDispatch.fsti",
     "theories/regex/Z3.Regex.MembershipDispatch.fst",
+    "theories/seq/Z3.Seq.ReplaceAllDispatch.fsti",
+    "theories/seq/Z3.Seq.ReplaceAllDispatch.fst",
     "theories/regex/Z3.Regex.StructuralDispatch.fsti",
     "theories/regex/Z3.Regex.StructuralDispatch.fst",
     "theories/regex/Z3.Regex.GroundDispatch.fsti",

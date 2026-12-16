@@ -9,6 +9,51 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+Publication is now **dispatch-only** at the user's request: keep triggering the
+Bench workflow after every `arena1` push, but do not wait for or verify CoZ3,
+Pages or live assets. Remote publication does not block the idle schedule or
+track advancement. The actual post-push `origin arena` pull remains required.
+This policy supersedes the older verification gates in historical entries below.
+
+### Replacement-all semantic acceptance
+
+Baseline **cf21663d5**, evidence `build/arena-accept-sequence-replace-all`.
+Rows **737-744, 950, 952** move actual independently compiled native-DAG PARTIAL1
+to ACCEPT0: **965 ACCEPT / 176 PARTIAL / 4 unsupported**, twenty-one scoped
+receipts and **226 frames**. Preserve all 1,135 unselected dictionaries,
+twenty prior receipts, 225 exact frames, 39 supplemental badges and all
+142 genuine producer identities.
+
+Primitive tag **447** authenticates the native sequence family, zero parameters,
+ternary arity and argument/domain/range sorts. Its canonical name is
+`str.replace_all` even for generic sequences. Only ten typed exports change;
+all fifty original raw/graph artifacts stay exact. Recompile the unchanged old
+checker on repaired exports: all ten remain PARTIAL1. Attribute zero gains to
+transport; all sixty corrected-baseline artifacts stay exact in the final replay.
+
+Independent finite-list semantics prove nonoverlapping replacement-all,
+empty-pattern/identity/self laws, literal scans, symbolic replacement and
+generic sequence expansions. Regex membership preserves identity-normalized
+subjects. Accepted rewrite equations are not model assumptions. Split shape
+from composition to reduce normalization **9.291s to 1.088s**, conditional
+composition **3.525s to 138ms**, without raising proof limits.
+
+All **386 compiled controls**, **ten explicit fixture roots** and the complete
+**426-source implementation closure** pass. Retain 315 old controls; add forty
+bidirectional positives, 28 refusals and three root/DAG guards. The final
+native-DAG pipeline takes **183.990s**, including the **46.272s** production
+proof command, **47.940s** fixture discovery/verification, **10.553s** extraction
+and **40.833s** GCC. Native export build **33.452s**, four workers; seven focused
+Python regressions **3.155s** including setup. Preserve the initial proof and
+fixture failures, and both actual old-checker baselines. No native engine changes,
+producer regeneration or unrelated tests.
+The evidence-bound 226-frame GIF/SVG/HTML render takes **49.859s**.
+
+Publish only `origin/arena1`, dispatch the Bench publisher asynchronously,
+then actually pull `origin arena`. No CoZ3/Pages verification gate. Advance the
+two-minute idle schedule to **rewrite** only after validation, push, dispatch
+and the required pull complete.
+
 ### Direct Boolean Array idempotence producers
 
 Baseline **da1418bac**, evidence `build/arena-producer-array-idempotence`.
@@ -44,10 +89,13 @@ Append producer-only frame **225**, not new matrix marks or ACCEPTs. Genuine
 retaining its original parent and node/header ABI. No full native suite,
 unrelated bindings or excluded native rewrite-engine changes.
 
-Publish only `origin/arena1`, immediately dispatch and independently verify
-CoZ3/Pages and committed/live GIF/SVG/HTML, then actually pull `origin arena`.
-Advance the existing two-minute idle schedule to **accept** only after that
-publication and integration gate completes.
+Published **cf21663d5** to `origin/arena1`; immediately dispatched Bench
+**49697055043**. The actual post-push `origin arena` pull succeeds, already up
+to date, in **0.592s**. Stop the local publication watcher at the user's request;
+do not verify or claim CoZ3/Pages/live-asset completion. The validated producer
+milestone is complete under the dispatch-only policy; advance the two-minute
+idle schedule to **accept**. Keep this handoff local until the next genuine
+milestone push.
 
 ### String/numeric primitive acceptance
 

@@ -777,6 +777,13 @@ struct exporter {
             case OP_SEQ_AT: return 416;
             case OP_SEQ_POWER: return 417;
             case OP_SEQ_REPLACE: return 418;
+            case OP_SEQ_REPLACE_ALL:
+                if (d->get_arity() != 3 || a->get_num_args() != 3 || !seq.is_seq(d->get_range()))
+                    return 0;
+                for (unsigned j = 0; j < 3; ++j)
+                    if (d->get_domain(j) != d->get_range() || a->get_arg(j)->get_sort() != d->get_range())
+                        return 0;
+                return 447;
             case OP_SEQ_CONTAINS: return 419;
             case OP_SEQ_PREFIX: return 420;
             case OP_SEQ_SUFFIX: return 421;

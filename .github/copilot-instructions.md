@@ -231,6 +231,17 @@ byte-identical to the already validated build; audit that identity explicitly.
 Capture those input hashes alongside the validated binary before proof-only
 retries, rather than discovering after regeneration that the binding is missing.
 
+Replacement-all acceptance uses `--acceptance-family sequence-replace-all`.
+Native primitive tag 447 has canonical name `str.replace_all` even for generic
+sequences; authenticate zero parameters, ternary arity and all sequence sorts.
+Read actual native exports before constructing controls: a guessed canonical
+spelling can make fixtures pass while real DAGs remain PARTIAL. Recompile the
+unchanged checker on repaired exports and attribute zero gains to transport.
+Use nonoverlapping finite-list semantics, preserve the nullable-source guard
+for self replacement, and leave undecidable matches/fuel exhaustion residual.
+Separate model-free shape facts from semantic composition rather than raising
+proof limits. Retain the numeric controls and all explicit fixture roots.
+
 String/numeric acceptance uses `--acceptance-family sequence-numeric` and
 `ArenaSequenceNumericTests`, retaining all 248 earlier sequence controls and
 nine explicit fixture roots. Primitive export tags 443-446 authenticate the
@@ -795,10 +806,11 @@ Continue the theory-gap/acceptance milestone stream on `arena1`, preserving its
 local work. Commit and push each validated milestone to `origin/arena1`, never
 to `arena`. After every successful push, publish its visuals with
 `gh workflow run update-coz3-pages.yml --repo Z3Prover/bench -f arena_ref=arena1 -f refresh_nfv=false`
-and verify the publisher, Pages deployment and exact live artifacts. The
-publisher retains its global lock through live-byte verification; do not
-release it at the Git push or refresh unrelated NFV history for an arena-only
-milestone.
+asynchronously. Do not wait for or verify CoZ3 commits, publisher completion,
+Pages deployment or live artifacts; these are not milestone or idle-schedule
+gates. Leave the publisher's own locking/validation unchanged and do not claim
+that visuals are live without evidence. This dispatch-only policy supersedes
+older publication-verification requirements in historical plans and handoffs.
 Then pull `origin arena` into `arena1` before beginning the next milestone;
 preserve concurrent changes and revalidate only the intersecting cone. Keep the
 merge local until the next milestone push, and never force-push either branch.

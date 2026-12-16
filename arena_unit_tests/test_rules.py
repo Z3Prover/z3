@@ -507,6 +507,10 @@ class SequenceNumericScopedAcceptance(ScopedAcceptance):
     family = "sequence-numeric"
     row_numbers = {780, 781, 783, 785, 786, 787, 789, 805, 816, 817}
 
+class SequenceReplaceAllScopedAcceptance(ScopedAcceptance):
+    family = "sequence-replace-all"
+    row_numbers = {*range(737, 745), 950, 952}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"
