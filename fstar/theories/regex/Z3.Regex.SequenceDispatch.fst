@@ -18,6 +18,93 @@ module T = Z3.Seq.Semantics
 module W = Z3.Seq.Rewrites
 module V = Z3.Datatype.Value
 
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let rec lemma_literal_length (element:expr -> GTot int) (xs:list expr)
+  : Lemma (T.len (G.denote element xs)==FStar.List.Tot.length xs) =
+  match xs with [] -> () | _::rest -> lemma_literal_length element rest
+
+private let lemma_xor_length (a b:nat) (p q:bool)
+  : Lemma (requires a%2=(if p then 1 else 0) /\ b%2=(if q then 1 else 0))
+    (ensures (a+b)%2=(if p<>q then 1 else 0)) = ()
+
+private let rec lemma_parity (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
+    (boolean:expr -> GTot bool) (fuel:nat) (e:expr) (b:bool)
+  : Lemma (requires G.model word element integer boolean /\ parity fuel e=Some b)
+    (ensures T.len (word e)%2==(if b then 1 else 0)) (decreases %[fuel;0]) =
+  match G.literal e with
+  | Some xs ->
+    G.lemma_evaluate word element integer boolean 16 e xs;
+    lemma_literal_length element xs
+  | None ->
+    assert (word e==Q.meaning (Q.view e) word element integer);
+    (match Q.view e with
+     | Q.Concat xs -> lemma_parity_many word element integer boolean (fuel-1) xs b
+     | _ -> ())
+and lemma_parity_many (word:expr -> GTot (list int)) (element integer:expr -> GTot int)
+    (boolean:expr -> GTot bool) (fuel:nat) (xs:list expr) (b:bool)
+  : Lemma (requires G.model word element integer boolean /\ parity_many fuel xs=Some b)
+    (ensures T.len (Q.concat_values word xs)%2==(if b then 1 else 0))
+    (decreases %[fuel;1;xs]) =
+  match xs with
+  | [] -> ()
+  | x::rest ->
+    W.lemma_len_concat (word x) (Q.concat_values word rest);
+    (match rest with
+     | y::tail ->
+       if x=y then (
+         W.lemma_len_concat (word y) (Q.concat_values word tail);
+         lemma_parity_many word element integer boolean fuel tail b)
+       else (match parity fuel x,parity_many fuel rest with
+         | Some p,Some q ->
+           assert (b=(p<>q));
+           lemma_parity word element integer boolean fuel x p;
+           lemma_parity_many word element integer boolean fuel rest q;
+           lemma_xor_length (T.len (word x)) (T.len (Q.concat_values word rest)) p q
+         | _,_ -> ())
+     | [] ->
+       lemma_parity word element integer boolean fuel x b)
+
+private let rec lemma_even_power (base:list int) (n:nat) (w:list int)
+  : Lemma (requires T.len base%2=0 /\ R.mem w (R.re_pow (R.re_to_re base) n))
+    (ensures T.len w%2=0) (decreases n) =
+  if n>0 then
+    R.elim_concat (R.re_to_re base) (R.re_pow (R.re_to_re base) (n-1)) w (T.len w%2=0)
+      (fun a b ->
+        lemma_even_power base (n-1) b;
+        W.lemma_len_concat a b)
+
+private let lemma_odd_star (base w:list int)
+  : Lemma (requires T.len base%2=0 /\ T.len w%2=1)
+    (ensures not (R.mem w (R.re_star (R.re_to_re base)))) =
+  let impossible (n:nat) : Lemma (not (R.mem w (R.re_pow (R.re_to_re base) n))) =
+    FStar.Classical.move_requires (lemma_even_power base n) w
+  in FStar.Classical.forall_intro impossible
+
+private let lemma_odd_star_values word language element integer boolean predicate e
+  : Lemma (requires N.model word language element integer boolean predicate /\ odd_star e)
+    (ensures boolean e==false) =
+  match M.view e with
+  | M.Member x r ->
+    assert (boolean e==true <==> R.mem (word x) (language r));
+    assert (language r==S.meaning (S.view r) language);
+    (match S.view r with
+     | S.Star child ->
+       (match M.singleton child with
+        | Some base ->
+          assert (language child==R.re_to_re (word base));
+          lemma_parity word element integer boolean 16 x true;
+          lemma_parity word element integer boolean 16 base false;
+          lemma_odd_star (word base) (word x)
+        | _ -> ())
+     | _ -> ())
+  | _ -> ()
+
+let lemma_check_parity_values word language element integer boolean predicate x y =
+  assert (boolean (C.truth false)==false);
+  if odd_star x then lemma_odd_star_values word language element integer boolean predicate x
+  else lemma_odd_star_values word language element integer boolean predicate y
+#pop-options
+
 #push-options "--z3rlimit 10"
 let language_contains (p:list int) = R.re_concat R.re_full (R.re_concat (R.re_to_re p) R.re_full)
 let lemma_prepend_member (x:int) (s p:list int)

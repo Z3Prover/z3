@@ -81,6 +81,9 @@ let either (x y:condition) =
 let element_equal (x y:expr) =
   if x = y then Truth true
   else if different x y then Truth false else ElementEqual x y
+let singleton_gap (before after x y:expr) =
+  both (WordEqual [Atom before] [])
+    (both (WordEqual [Atom after] []) (element_equal x y))
 let rec equality (fuel:nat) (xs ys:list piece) : Tot condition =
   if fuel = 0 then WordEqual xs ys else
   let a,b = trim xs ys in
@@ -90,6 +93,15 @@ let rec equality (fuel:nat) (xs ys:list piece) : Tot condition =
   | Element x::xt,Element y::yt ->
     let head = element_equal x y in
     if head = Truth false then head else both head (equality (fuel-1) xt yt)
+  | [Element x],[Atom before;Element y;Atom after]
+  | [Atom before;Element y;Atom after],[Element x] ->
+    singleton_gap before after x y
+  | [Atom before;Element x;Atom after],[Element y;Element z]
+  | [Element y;Element z],[Atom before;Element x;Atom after] ->
+    if different x y && different x z then Truth false else WordEqual a b
+  | p::q::rest,r::s::tail ->
+    if p=s && q=r then both (WordEqual [p;q] [r;s]) (equality (fuel-1) rest tail)
+    else WordEqual a b
   | _ -> WordEqual a b
 let rec prefix (fuel:nat) (xs ys:list piece) : Tot condition =
   if fuel = 0 then Prefix xs ys else
@@ -236,3 +248,37 @@ val lemma_check (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
       (forall (s:sort) (u v:V.value base sigma s).
         s == bool_sort /\ project s u == project s v ==> u == v))
     (ensures V.evaluate sigma i [] rho x == V.evaluate sigma i [] rho y)
+
+let real_numeral (e:expr) : option (int & pos) =
+  match e with
+  | App f [] ->
+    if f.decl_name<>"Real" || f.domain<>[] || f.range<>SortApp RealSymbol [] ||
+       f.interp<>Some op_num_rational then None
+    else (match f.int_params with [n;d] -> if d>0 then Some (n,d) else None | _ -> None)
+  | _ -> None
+let real_different (x y:expr) =
+  match real_numeral x,real_numeral y with
+  | Some (n,d),Some (m,k) -> n*k<>m*d
+  | _,_ -> false
+let real_units_different (e:expr) =
+  match C.boolean_view e with
+  | C.Equal x y ->
+    (match S.view x,S.view y with S.Unit a,S.Unit b -> real_different a b | _,_ -> false)
+  | _ -> false
+let check_real (x y:expr) =
+  get_sort x=bool_sort && get_sort y=bool_sort &&
+  Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
+  D.scoped [] x && D.scoped [] y &&
+  ((real_units_different x && y=C.truth false) || (real_units_different y && x=C.truth false))
+
+open FStar.Real
+let real_model (#a:eqtype) (sequence:expr -> GTot (Q.seq a)) (element:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (project:a -> GTot real) : GTot prop =
+  model sequence element integer boolean /\
+  (forall (e:expr) (n:int) (d:pos).
+    real_numeral e=Some (n,d) ==> project (element e)==of_int n /. of_int d)
+val lemma_check_real_values (#a:eqtype) (sequence:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (project:a -> GTot real) (x y:expr)
+  : Lemma (requires real_model sequence element integer boolean project /\ check_real x y)
+    (ensures boolean x==boolean y)

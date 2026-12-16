@@ -12,10 +12,116 @@ module G = Z3.Seq.GroundDispatch
 module Q = Z3.Seq.RewriteDispatch
 module C = Z3.Seq.ScalarDispatch
 module J = Z3.Seq.ConditionalDispatch
+module K = Z3.Seq.CharacterDispatch
+module B = Z3.Seq.BoundaryDispatch
+module Character = Z3.Seq.Character
 module R = Z3.Regex.Semantics
 module T = Z3.Seq.Semantics
 module W = Z3.Regex.Rewrites
 module Classical = FStar.Classical
+
+private let lemma_one_length (xs:list int)
+  : Lemma ((T.len xs=1)==(match xs with [_] -> true | _ -> false)) =
+  match xs with [] -> () | [_] -> () | _::_::_ -> ()
+
+private let lemma_range_word (lo hi w:list int)
+  : Lemma ((R.mem w (R.re_range (N.range_test lo hi))) <==>
+      (T.len lo=1 && T.len hi=1 && T.len w=1 &&
+       Character.less_equal lo w && Character.less_equal w hi)) =
+  lemma_one_length lo;
+  lemma_one_length hi;
+  lemma_one_length w;
+  match lo,hi,w with [l],[h],[c] -> () | _,_,_ -> ()
+
+private let lemma_length_one_shape (x:expr)
+  : Lemma (requires get_sort x=G.string_sort)
+    (ensures Q.number (C.length x)=None /\ C.integer_view (C.length x)=C.Length x /\
+      Q.number (C.numeral 1)=Some 1 /\
+      B.boolean_view (length_one x)=B.IntegerEqual (C.length x) (C.numeral 1)) = ()
+
+private let lemma_length_one word element integer boolean x
+  : Lemma (requires B.model word element integer boolean /\ get_sort x=G.string_sort)
+    (ensures boolean (length_one x)==(T.len (word x)=1)) =
+  lemma_length_one_shape x;
+  assert (integer (C.length x)==C.integer_meaning word integer (C.length x));
+  assert (integer (C.numeral 1)==C.integer_meaning word integer (C.numeral 1));
+  assert (boolean (length_one x)==B.boolean_meaning integer boolean (length_one x))
+
+private let lemma_five_booleans (a b c d e:expr)
+  : Lemma (requires get_sort a=bool_sort /\ get_sort b=bool_sort /\ get_sort c=bool_sort /\
+      get_sort d=bool_sort /\ get_sort e=bool_sort)
+    (ensures Q.same_sorts bool_sort [a;b;c;d;e]) =
+  assert (Q.same_sorts bool_sort [e]);
+  assert (Q.same_sorts bool_sort [d;e]);
+  assert (Q.same_sorts bool_sort [c;d;e]);
+  assert (Q.same_sorts bool_sort [b;c;d;e])
+
+private let lemma_range_result_shape (x lo hi:expr)
+  : Lemma (requires get_sort x=G.string_sort /\ get_sort lo=G.string_sort /\ get_sort hi=G.string_sort)
+    (ensures K.view (K.less_equal lo x)=K.LessEqual lo x /\
+      K.view (K.less_equal x hi)=K.LessEqual x hi /\
+      B.boolean_view (range_result x lo hi)=B.Junction true
+        [length_one lo;length_one hi;length_one x;K.less_equal lo x;K.less_equal x hi]) =
+  lemma_five_booleans (length_one lo) (length_one hi) (length_one x)
+    (K.less_equal lo x) (K.less_equal x hi)
+
+private let lemma_five_values (boolean:expr -> GTot bool) (a b c d e:expr)
+  : Lemma (B.all_values boolean [a;b;c;d;e]==
+      (boolean a && boolean b && boolean c && boolean d && boolean e)) =
+  assert (B.all_values boolean [e]==boolean e);
+  assert (B.all_values boolean [d;e]==(boolean d && boolean e));
+  assert (B.all_values boolean [c;d;e]==(boolean c && boolean d && boolean e));
+  assert (B.all_values boolean [b;c;d;e]==(boolean b && boolean c && boolean d && boolean e))
+
+private let lemma_range_result word element integer boolean x lo hi
+  : Lemma (requires K.model word element integer boolean /\ B.model word element integer boolean /\
+      get_sort x=G.string_sort /\ get_sort lo=G.string_sort /\ get_sort hi=G.string_sort)
+    (ensures boolean (range_result x lo hi)==
+      (T.len (word lo)=1 && T.len (word hi)=1 && T.len (word x)=1 &&
+       Character.less_equal (word lo) (word x) && Character.less_equal (word x) (word hi))) =
+  lemma_range_result_shape x lo hi;
+  lemma_length_one word element integer boolean lo;
+  lemma_length_one word element integer boolean hi;
+  lemma_length_one word element integer boolean x;
+  let low=K.less_equal lo x in
+  let high=K.less_equal x hi in
+  assert (boolean low==K.boolean_meaning word boolean low);
+  assert (boolean high==K.boolean_meaning word boolean high);
+  assert (boolean (range_result x lo hi)==B.boolean_meaning integer boolean (range_result x lo hi));
+  lemma_five_values boolean (length_one lo) (length_one hi) (length_one x) low high
+
+private let lemma_member_sort (e x r:expr)
+  : Lemma (requires M.view e=M.Member x r)
+    (ensures get_sort r=SortApp ReSymbol [get_sort x]) =
+  match e with App _ [_;_] -> () | _ -> ()
+
+private let lemma_range_sort (r lo hi:expr)
+  : Lemma (requires N.range_view r=Some (lo,hi))
+    (ensures get_sort r=H.string_regex_sort /\ get_sort lo=G.string_sort /\ get_sort hi=G.string_sort) =
+  match r with App _ [_;_] -> () | _ -> ()
+
+private let lemma_range_membership word language element integer boolean predicate e out
+  : Lemma (requires range_model word language element integer boolean predicate /\
+      range_membership e=Some out)
+    (ensures boolean e==boolean out) =
+  match M.view e with
+  | M.Member x r ->
+    (match N.range_view r with
+     | Some (lo,hi) ->
+       lemma_member_sort e x r;
+       lemma_range_sort r lo hi;
+       assert (get_sort x=G.string_sort);
+       assert (boolean e==true <==> R.mem (word x) (language r));
+       assert (R.equiv (language r) (R.re_range (N.range_test (word lo) (word hi))));
+       lemma_range_word (word lo) (word hi) (word x);
+       lemma_range_result word element integer boolean x lo hi
+     | _ -> ())
+  | _ -> ()
+
+let lemma_check_range_values word language element integer boolean predicate x y =
+  if range_membership x=Some y then
+    lemma_range_membership word language element integer boolean predicate x y
+  else lemma_range_membership word language element integer boolean predicate y x
 
 let interval_language (lo hi:int) = R.re_range (N.range_test [lo] [hi])
 let combined_language (kind:int) (a b:R.lang int) =

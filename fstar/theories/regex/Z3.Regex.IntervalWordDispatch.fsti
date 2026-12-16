@@ -12,6 +12,8 @@ module G = Z3.Seq.GroundDispatch
 module Q = Z3.Seq.RewriteDispatch
 module C = Z3.Seq.ScalarDispatch
 module J = Z3.Seq.ConditionalDispatch
+module K = Z3.Seq.CharacterDispatch
+module B = Z3.Seq.BoundaryDispatch
 module R = Z3.Regex.Semantics
 module T = Z3.Seq.Semantics
 module D = Z3.Ast.Scope
@@ -89,6 +91,31 @@ let check (x y:expr) =
   if not (Some? (expression_budget 512 x)) || not (Some? (expression_budget 512 y)) then false
   else if not (D.scoped [] x) || not (D.scoped [] y) || get_sort x <> get_sort y then false
   else directed x y || directed y x
+
+let length_one (x:expr) = C.equal (C.length x) (C.numeral 1)
+let range_result (x lo hi:expr) =
+  B.junction true [length_one lo;length_one hi;length_one x;
+    K.less_equal lo x;K.less_equal x hi]
+let range_membership (e:expr) =
+  match M.view e with
+  | M.Member x r ->
+    (match N.range_view r with Some (lo,hi) -> Some (range_result x lo hi) | _ -> None)
+  | _ -> None
+let check_range (x y:expr) =
+  get_sort x=bool_sort && get_sort y=bool_sort &&
+  Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
+  D.scoped [] x && D.scoped [] y &&
+  (range_membership x=Some y || range_membership y=Some x)
+let range_model (word:expr -> GTot (list int)) (language:expr -> GTot (R.lang int))
+    (element integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (predicate:expr -> int -> bool) : GTot prop =
+  N.model word language element integer boolean predicate /\
+  K.model word element integer boolean /\ B.model word element integer boolean
+val lemma_check_range_values (word:expr -> GTot (list int))
+    (language:expr -> GTot (R.lang int)) (element integer:expr -> GTot int)
+    (boolean:expr -> GTot bool) (predicate:expr -> int -> bool) (x y:expr)
+  : Lemma (requires range_model word language element integer boolean predicate /\ check_range x y)
+    (ensures boolean x==boolean y)
 
 (* Standard primitive meanings, not any of the accepted rewrite equations. *)
 let model (word:expr -> GTot (list int)) (language:expr -> GTot (R.lang int))

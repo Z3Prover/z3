@@ -20,6 +20,11 @@ module Element = Z3.Seq.ElementDispatch
 module Rep = ArenaSequenceReplacementTests
 module Replacement = Z3.Seq.ReplacementDispatch
 module Eq = ArenaSequenceEqualityTests
+module Numeric = Z3.Seq.NumericDispatch
+module Character = Z3.Char.NativeDispatch
+module CharacterInterval = Z3.Char.IntervalDispatch
+module IntervalRegex = Z3.Regex.IntervalWordDispatch
+module ReverseRegex = Z3.Regex.ReverseDispatch
 
 let atom (name:string) (s:sort) =
   App { decl_name=name; domain=[]; range=s; interp=None; int_params=[] } []
@@ -198,12 +203,109 @@ let gain_cases = L.append gain_positive gain_negative
 let gain_cases_length () : Lemma (L.length gain_cases==61) =
   assert_norm (L.length gain_cases==61)
 
+let fraction (n d:int) =
+  App { (S.decl 22 "Real" [] (SortApp RealSymbol [])) with int_params=[n;d] } []
+let unequal_units (u v:expr) = C.equal (Eq.unit u) (Eq.unit v)
+let char_order (u v:expr) =
+  App (Character.decl 980 "char.<=" [Character.char_sort;Character.char_sort] bool_sort) [u;v]
+let interval_body (lo hi:int) =
+  B.junction true [char_order (Character.character lo) CharacterInterval.bound;
+    char_order CharacterInterval.bound (Character.character hi)]
+let char_interval (lo hi:int) =
+  Quantifier Exists_k [Character.char_sort] bool_sort (interval_body lo hi)
+let suffix_source =
+  App (S.decl C.op_suffix "str.suffixof" [Eq.sseq;Eq.sseq] bool_sort)
+    [Rep.repl Rep.s needle (Rep.text []);Rep.s]
+let suffix_target =
+  B.junction false [Replacement.logical_not (Rep.contains Rep.s needle);Eq.pref needle Rep.s]
+let gap_source = C.equal (H.unit x) (join [a;join [H.unit y;b]])
+let gap_target = B.junction true [C.equal empty a;C.equal empty b;C.equal x y]
+let missing_source = C.equal (join [a;join [H.unit (C.numeral 1);b]])
+  (join [H.unit (C.numeral 2);H.unit (C.numeral 3)])
+let swapped_source = C.equal (join [a;join [b;Eq.d]]) (join [b;join [a;H.unit x]])
+let swapped_target = B.junction true [C.equal (join [a;b]) (join [b;a]);C.equal Eq.d (H.unit x)]
+let lower = Eq.unit Eq.ch
+let upper = Eq.unit (atom "dh" Character.char_sort)
+let range_source = M.member Rep.s (ReverseRegex.range_expr lower upper)
+let parity_source = M.member (S.concat_expr Eq.sseq [needle;S.concat_expr Eq.sseq [Rep.s;Rep.s]])
+  (ReverseRegex.star (M.to_re (Rep.text [97;97])))
+let signed_bits = atom "bv" (SortApp (BvSymbol 8) [])
+let signed_source = Numeric.from_bv true 8 signed_bits
+let indexed_source = N.folding_indexed (F.lambda3 F.indexed_body) x y a
+let boundary_originals =
+  [(suffix_source,suffix_target);
+   (unequal_units (fraction 1 2) (fraction 2 3),C.truth false);
+   (gap_source,gap_target);
+   (missing_source,C.truth false);
+   (swapped_source,swapped_target);
+   (range_source,IntervalRegex.range_result Rep.s lower upper);
+   (parity_source,C.truth false);
+   (char_interval 97 122,C.truth true);
+   (signed_source,Numeric.signed_result 8 signed_bits);
+   (indexed_source,F.indexed_result x y a)]
+let one_bit = atom "bit" (SortApp (BvSymbol 1) [])
+let boundary_edges =
+  [(char_interval 10 9,C.truth false);
+   (char_interval 0 0,C.truth true);
+   (char_interval 0 196607,C.truth true);
+   (char_interval 196607 196607,C.truth true);
+   (Numeric.from_bv true 1 one_bit,Numeric.signed_result 1 one_bit);
+   (N.folding_indexed (F.lambda3 F.indexed_body) minus zero empty,F.indexed_result minus zero empty);
+   (unequal_units (fraction (-1) 2) (fraction 1 2),C.truth false)]
+let boundary_examples = L.append boundary_originals boundary_edges
+let boundary_positive = L.append boundary_examples (L.map (fun (e,out) -> out,e) boundary_examples)
+let boundary_negative =
+  L.append
+    [(suffix_source,B.junction false
+       [Replacement.logical_not (Rep.contains Rep.s needle);Eq.pref (Rep.text [98]) Rep.s]);
+     (unequal_units (fraction 1 2) (fraction 2 4),C.truth false);
+     (unequal_units (fraction 1 0) (fraction 2 3),C.truth false);
+     (gap_source,B.junction true [C.equal empty a;C.equal x y]);
+     (C.equal (join [a;join [H.unit x;b]]) (join [H.unit y;H.unit (C.numeral 3)]),C.truth false);
+     (swapped_source,B.junction true [C.equal (join [a;b]) (join [b;a]);C.equal Eq.d (H.unit y)]);
+     (range_source,IntervalRegex.range_result Eq.t lower upper);
+     (M.member (S.concat_expr Eq.sseq [Rep.s;Rep.s])
+       (ReverseRegex.star (M.to_re (Rep.text [97;97]))),C.truth false);
+     (Quantifier Forall_k [Character.char_sort] bool_sort (interval_body 97 122),C.truth true);
+     (signed_source,Numeric.from_bv false 8 signed_bits);
+     (N.folding_indexed (F.lambda3 (C.sum [N.first;N.element])) x y a,F.indexed_result x y a);
+     (N.folding_indexed (F.lambda3 F.indexed_body) (Var 0 S.int_sort) y a,
+       F.indexed_result (Var 0 S.int_sort) y a)]
+    (L.append (L.flatten (L.map (fun (e,out) -> bad e out) boundary_originals))
+      [(Quantifier Exists_k [Character.char_sort] bool_sort
+          (B.junction true [char_order (Character.character 97) (Var 1 Character.char_sort);
+            char_order (Var 1 Character.char_sort) (Character.character 122)]),C.truth true);
+       (Quantifier Exists_k [S.int_sort] bool_sort (interval_body 97 122),C.truth true);
+       (char_interval (-1) 122,C.truth true);
+       (char_interval 97 196608,C.truth true);
+       (Quantifier Exists_k [Character.char_sort] bool_sort
+          (B.junction true [char_order CharacterInterval.bound (Character.character 122);
+            char_order (Character.character 97) CharacterInterval.bound]),C.truth true);
+       (N.folding_indexed (F.lambda3 F.indexed_body) x y (large_sequence 260),
+         F.indexed_result x y (large_sequence 260));
+       (C.equal (H.unit x) (join [large_sequence 260;join [H.unit y;b]]),gap_target)])
+let boundary_cases = L.append boundary_positive boundary_negative
+let boundary_cases_length () : Lemma (L.length boundary_cases==89) =
+  assert_norm (L.length boundary_cases==89)
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index>=43200 && I.v index<43261) {
+  if (I.v index>=48400 && I.v index<48489) {
+    boundary_cases_length ();
+    let e,out=L.index boundary_cases (I.v index-48400);
+    ArenaReplay.check (Rewrite e out) e out
+  } else if (I.v index=48490) {
+    ArenaReplay.check (Rewrite gap_source gap_target) gap_source (C.truth false)
+  } else if (I.v index=48491) {
+    ArenaReplay.check (Trans (Rewrite gap_source gap_target) (Refl (C.truth false)))
+      gap_source (C.truth false)
+  } else if (I.v index=48492) {
+    let pr=Rewrite gap_source (C.truth false);
+    ArenaReplay.check (Trans pr (Sym pr)) gap_source gap_source
+  } else if (I.v index>=43200 && I.v index<43261) {
     gain_cases_length ();
     let e,out=L.index gain_cases (I.v index-43200);
     ArenaReplay.check (Rewrite e out) e out

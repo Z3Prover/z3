@@ -347,3 +347,205 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
     (boolean_project:(s:sort -> V.value base sigma s -> GTot bool))
     (v:valuation) (x y:expr) =
   lemma_check_values v x y
+
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_half_shift (a n:int)
+  : Lemma ((a+2*n)/2==a/2+n) = ()
+private let lemma_triangle_next (n:nat)
+  : Lemma (((n+1)*n)/2==(n*(n-1))/2+n) =
+  assert ((n+1)*n=n*(n-1)+2*n);
+  lemma_half_shift (n*(n-1)) n
+private let rec lemma_index_fold (f:int -> int -> int -> int) (idx acc:int) (xs:list int)
+  : Lemma (requires forall i a x. f i a x==a+i)
+    (ensures Q.fold_lefti f idx acc xs==
+      acc+Q.len xs*idx+(Q.len xs*(Q.len xs-1))/2)
+    (decreases xs) =
+  match xs with
+  | [] -> ()
+  | x::rest ->
+    lemma_index_fold f (idx+1) (acc+idx) rest;
+    lemma_triangle_next (Q.len rest)
+
+private let lemma_index_binding_shape ()
+  : Lemma (C.integer_view indexed_body==C.Sum [N.first;index_variable] /\
+      not (D.scoped [] indexed_body) /\ not (D.scoped [] N.first) /\
+      not (D.scoped [] index_variable)) = ()
+private let lemma_index_function (v:indexed_valuation) (idx acc el:int)
+  : Lemma (requires indexed_model v)
+    (ensures v.indexed_core.ternary (lambda3 indexed_body) idx acc el==acc+idx) =
+  lemma_index_binding_shape ();
+  assert (v.indexed_bound [el;acc;idx] N.first=acc);
+  assert (v.indexed_bound [el;acc;idx] index_variable=idx);
+  assert (v.indexed_bound [el;acc;idx] indexed_body=
+    indexed_binding v [el;acc;idx] indexed_body)
+private let lemma_index_functions (v:indexed_valuation)
+  : Lemma (requires indexed_model v)
+    (ensures forall (idx acc el:int).
+      v.indexed_core.ternary (lambda3 indexed_body) idx acc el==acc+idx) =
+  Classical.forall_intro (fun (idx:int) ->
+    Classical.forall_intro (fun (acc:int) ->
+      Classical.forall_intro (fun (el:int) -> lemma_index_function v idx acc el)))
+
+private let lemma_index_arithmetic_shape (a b:expr)
+  : Lemma (requires get_sort a=S.int_sort /\ get_sort b=S.int_sort)
+    (ensures S.number (C.sum [a;b])==None /\
+      C.integer_view (C.sum [a;b])==C.Sum [a;b] /\
+      S.number (S.multiply_expr a b)==None /\
+      C.integer_view (S.multiply_expr a b)==C.Product a b /\
+      S.number (C.subtract a b)==None /\
+      C.integer_view (C.subtract a b)==C.Difference a b) = ()
+private let lemma_index_arithmetic (v:N.valuation) (a b:expr)
+  : Lemma (requires N.model v /\ get_sort a=S.int_sort /\ get_sort b=S.int_sort)
+    (ensures v.integer (C.sum [a;b])==v.integer a+v.integer b /\
+      v.integer (S.multiply_expr a b)==v.integer a*v.integer b /\
+      v.integer (C.subtract a b)==v.integer a-v.integer b) =
+  lemma_index_arithmetic_shape a b;
+  assert (v.integer (C.sum [a;b])=C.integer_meaning v.sequence v.integer (C.sum [a;b]));
+  assert (v.integer (S.multiply_expr a b)=C.integer_meaning v.sequence v.integer (S.multiply_expr a b));
+  assert (v.integer (C.subtract a b)=C.integer_meaning v.sequence v.integer (C.subtract a b))
+private let lemma_index_sum (v:N.valuation) (a b:expr)
+  : Lemma (requires N.model v /\ get_sort a=S.int_sort /\ get_sort b=S.int_sort)
+    (ensures v.integer (C.sum [a;b])==v.integer a+v.integer b) =
+  lemma_index_arithmetic v a b
+private let lemma_index_product (v:N.valuation) (a b:expr)
+  : Lemma (requires N.model v /\ get_sort a=S.int_sort /\ get_sort b=S.int_sort)
+    (ensures v.integer (S.multiply_expr a b)==v.integer a*v.integer b) =
+  lemma_index_arithmetic v a b
+private let lemma_index_difference (v:N.valuation) (a b:expr)
+  : Lemma (requires N.model v /\ get_sort a=S.int_sort /\ get_sort b=S.int_sort)
+    (ensures v.integer (C.subtract a b)==v.integer a-v.integer b) =
+  lemma_index_arithmetic v a b
+private let lemma_index_numeral_shape (n:int)
+  : Lemma (S.number (C.numeral n)==Some n) = ()
+private let lemma_index_numeral (v:N.valuation) (n:int)
+  : Lemma (requires N.model v) (ensures v.integer (C.numeral n)==n) =
+  lemma_index_numeral_shape n;
+  assert (v.integer (C.numeral n)=C.integer_meaning v.sequence v.integer (C.numeral n))
+private let lemma_index_length_shape (xs:expr)
+  : Lemma (requires get_sort xs=H.sequence_sort)
+    (ensures S.number (C.length xs)==None /\ C.integer_view (C.length xs)==C.Length xs) = ()
+private let lemma_index_length (v:N.valuation) (xs:expr)
+  : Lemma (requires N.model v /\ get_sort xs=H.sequence_sort)
+    (ensures v.integer (C.length xs)==Q.len (v.sequence xs)) =
+  lemma_index_length_shape xs;
+  assert (v.integer (C.length xs)=C.integer_meaning v.sequence v.integer (C.length xs))
+private let lemma_index_division (v:indexed_valuation) (a b:expr)
+  : Lemma (requires indexed_model v /\ get_sort a=S.int_sort /\ get_sort b=S.int_sort /\
+      v.indexed_core.integer b>0)
+    (ensures v.indexed_core.integer (divide a b)==v.indexed_core.integer a/v.indexed_core.integer b) =
+  assert (v.indexed_core.integer (divide a b)=division_meaning v.indexed_core.integer (divide a b))
+private let lemma_index_triangle (v:indexed_valuation) (n:expr)
+  : Lemma (requires indexed_model v /\ get_sort n=S.int_sort)
+    (ensures v.indexed_core.integer (triangular n)==
+      (v.indexed_core.integer n*(v.indexed_core.integer n-1))/2) =
+  lemma_index_numeral v.indexed_core 1;
+  lemma_index_numeral v.indexed_core 2;
+  lemma_index_difference v.indexed_core n (C.numeral 1);
+  lemma_index_product v.indexed_core n (C.subtract n (C.numeral 1));
+  lemma_index_division v (S.multiply_expr n (C.subtract n (C.numeral 1))) (C.numeral 2)
+private let lemma_index_subtotal (v:indexed_valuation) (start n:expr)
+  : Lemma (requires indexed_model v /\ get_sort start=S.int_sort /\ get_sort n=S.int_sort)
+    (ensures v.indexed_core.integer (C.sum [S.multiply_expr n start;triangular n])==
+      v.indexed_core.integer n*v.indexed_core.integer start+
+      (v.indexed_core.integer n*(v.indexed_core.integer n-1))/2) =
+  let c=v.indexed_core in
+  lemma_index_triangle v n;
+  lemma_index_product c n start;
+  lemma_index_sum c (S.multiply_expr n start) (triangular n)
+private let lemma_index_scale_shape (n subtotal:expr)
+  : Lemma (get_sort (C.numeral 0)==S.int_sort /\ get_sort (C.numeral 1)==S.int_sort /\
+      get_sort (S.multiply_expr n (C.numeral 0))==S.int_sort /\
+      get_sort (S.multiply_expr (C.numeral 1) subtotal)==S.int_sort /\
+      get_sort (C.sum [S.multiply_expr n (C.numeral 0);
+        S.multiply_expr (C.numeral 1) subtotal])==S.int_sort) = ()
+#push-options "--fuel 0 --ifuel 0"
+private let lemma_index_scale (v:N.valuation) (seed n subtotal:expr)
+  : Lemma (requires N.model v /\ get_sort seed=S.int_sort /\
+      get_sort n=S.int_sort /\ get_sort subtotal=S.int_sort)
+    (ensures v.integer (C.sum [seed;C.sum [S.multiply_expr n (C.numeral 0);
+      S.multiply_expr (C.numeral 1) subtotal]])==v.integer seed+v.integer subtotal) =
+  let product=S.multiply_expr (C.numeral 1) subtotal in
+  let rest=C.sum [S.multiply_expr n (C.numeral 0);product] in
+  lemma_index_scale_shape n subtotal;
+  lemma_index_numeral v 0;
+  lemma_index_numeral v 1;
+  lemma_index_product v (C.numeral 1) subtotal;
+  lemma_index_product v n (C.numeral 0);
+  lemma_index_sum v (S.multiply_expr n (C.numeral 0)) product;
+  lemma_index_sum v seed rest
+#pop-options
+private let lemma_index_result_shape (start seed xs:expr)
+  : Lemma (get_sort (C.length xs)==S.int_sort /\
+      get_sort (C.sum [S.multiply_expr (C.length xs) start;triangular (C.length xs)])==S.int_sort /\
+      indexed_result start seed xs==
+        C.sum [seed;C.sum [S.multiply_expr (C.length xs) (C.numeral 0);
+          S.multiply_expr (C.numeral 1)
+            (C.sum [S.multiply_expr (C.length xs) start;triangular (C.length xs)])]]) = ()
+private let lemma_index_core (v:indexed_valuation)
+  : Lemma (requires indexed_model v) (ensures N.model v.indexed_core) = ()
+private let lemma_index_formula (integer:expr -> GTot int) (sequence:expr -> GTot (list int))
+    (start seed xs:expr)
+  : Lemma (requires
+      integer (C.length xs)==Q.len (sequence xs) /\
+      integer (C.sum [S.multiply_expr (C.length xs) start;triangular (C.length xs)])==
+        integer (C.length xs)*integer start+
+        (integer (C.length xs)*(integer (C.length xs)-1))/2 /\
+      integer (indexed_result start seed xs)==integer seed+
+        integer (C.sum [S.multiply_expr (C.length xs) start;triangular (C.length xs)]))
+    (ensures integer (indexed_result start seed xs)==
+      integer seed+Q.len (sequence xs)*integer start+
+      (Q.len (sequence xs)*(Q.len (sequence xs)-1))/2) = ()
+#push-options "--fuel 0 --ifuel 0"
+private let lemma_index_result (v:indexed_valuation) (start seed xs:expr)
+  : Lemma (requires indexed_model v /\ get_sort start=S.int_sort /\
+      get_sort seed=S.int_sort /\ get_sort xs=H.sequence_sort)
+    (ensures v.indexed_core.integer (indexed_result start seed xs)==
+      v.indexed_core.integer seed+Q.len (v.indexed_core.sequence xs)*v.indexed_core.integer start+
+      (Q.len (v.indexed_core.sequence xs)*(Q.len (v.indexed_core.sequence xs)-1))/2) =
+  let n=C.length xs in
+  let subtotal=C.sum [S.multiply_expr n start;triangular n] in
+  lemma_index_result_shape start seed xs;
+  lemma_index_core v;
+  lemma_index_length v.indexed_core xs;
+  lemma_index_subtotal v start n;
+  lemma_index_scale v.indexed_core seed n subtotal;
+  lemma_index_formula v.indexed_core.integer v.indexed_core.sequence start seed xs
+#pop-options
+private let lemma_index_source (e start seed xs:expr)
+  : Lemma (requires indexed_view e=Some (start,seed,xs))
+    (ensures e=N.folding_indexed (lambda3 indexed_body) start seed xs /\
+      get_sort start=S.int_sort /\ get_sort seed=S.int_sort /\ get_sort xs=H.sequence_sort /\
+      get_sort (lambda3 indexed_body)=N.ternary_sort) =
+  match e with App _ [_;_;_;_] -> () | _ -> ()
+private let lemma_index_value (v:indexed_valuation) (e start seed xs:expr)
+  : Lemma (requires indexed_model v /\ indexed_view e=Some (start,seed,xs))
+    (ensures v.indexed_core.integer e==
+      Q.fold_lefti (v.indexed_core.ternary (lambda3 indexed_body))
+        (v.indexed_core.integer start) (v.indexed_core.integer seed) (v.indexed_core.sequence xs)) =
+  lemma_index_source e start seed xs;
+  assert (v.indexed_core.integer e=N.foldi_meaning v.indexed_core e)
+private let lemma_index_rewrite_shape (e out:expr)
+  : Lemma (requires indexed_rewrite e=Some out)
+    (ensures (match indexed_view e with
+      | Some (start,seed,xs) -> out==indexed_result start seed xs
+      | _ -> False)) =
+  match indexed_view e with Some _ -> () | _ -> ()
+#push-options "--fuel 0 --ifuel 0"
+private let lemma_index_rewrite (v:indexed_valuation) (e out:expr)
+  : Lemma (requires indexed_model v /\ indexed_rewrite e=Some out)
+    (ensures v.indexed_core.integer e==v.indexed_core.integer out) =
+  lemma_index_rewrite_shape e out;
+  lemma_index_functions v;
+  match indexed_view e with
+  | Some (start,seed,xs) ->
+    lemma_index_source e start seed xs;
+    lemma_index_value v e start seed xs;
+    lemma_index_result v start seed xs;
+    lemma_index_fold (v.indexed_core.ternary (lambda3 indexed_body))
+      (v.indexed_core.integer start) (v.indexed_core.integer seed) (v.indexed_core.sequence xs)
+  | _ -> ()
+#pop-options
+let lemma_check_indexed_values (v:indexed_valuation) x y =
+  if indexed_rewrite x=Some y then lemma_index_rewrite v x y
+  else lemma_index_rewrite v y x
+#pop-options

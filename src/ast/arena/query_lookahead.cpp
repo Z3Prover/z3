@@ -21,12 +21,11 @@ struct action {
 };
 }
 
-query_lookahead::result query_lookahead::run(rewrite_builder& b, params_ref const& params,
+query_lookahead::result query_lookahead::run(rewrite_builder& b, arena_params const& p,
         std::function<rewriter_plugin*(family_id)> const& plugin,
         std::function<void(std::function<void()> const&)> const& normalize,
         std::function<void()> const& step, unsigned_vector const& frozen) {
     result outcome;
-    arena_params p(params);
     if (!p.query_lookahead()) return outcome;
     outcome.status = completion::complete;
     unsigned max_trials = p.query_lookahead_max_trials();

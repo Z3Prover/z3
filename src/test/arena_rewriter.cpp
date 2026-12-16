@@ -5541,6 +5541,9 @@ static void factor_backend_rules() {
         local(source, restored);
         ENSURE(restored == baseline);
         gparams::reset();
+        global.updt_params(params_ref());
+        global(source, restored);
+        ENSURE(restored == baseline);
 
         for (sort* s : {arith.mk_int(), arith.mk_real()}) {
             expr_ref a(m.mk_var(0, s), m), b(m.mk_var(1, s), m);

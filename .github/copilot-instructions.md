@@ -145,6 +145,12 @@ equations. This reduces the guarded singleton-at composition from16.286s to1.470
 at unchanged limits. Retain arbitrary out-of-range nth values and authenticate
 epsilon, unary OR wrappers and canonical operand orders exactly as emitted.
 
+For indexed folds, export the explicitly quantified ternary-function fact and
+the rewrite-result shape before final fuel0 composition. Do not rely on nested
+quantifier inference or ask the final bridge to rediscover impossible branches.
+Keep scalar arithmetic composition model-free; the resulting indexed-fold
+bridge checks in0.117s at unchanged limits, instead of a stalled diagnostic.
+
 Measure staging separately from proofs. A diagnostic body-only retry may reuse
 a previously discovered complete closure only when every non-target source and
 its native mirror still match that receipt byte-for-byte; refresh only selected
@@ -917,6 +923,11 @@ native-build raw-input hashes, and record both checkout/index identities.
 Do not normalize already-built native sources just to satisfy a blanket raw-byte
 audit. Attested proof/runtime inputs still require exact staged/worktree parity;
 never apply this checkout allowance to their recorded identities.
+
+If `git status` reports native modifications but `git diff --name-only` is empty,
+compare raw bytes with the validated input hashes and indexed blobs. Restage only
+those verified paths to refresh Git's stat/EOL state; do not rewrite sources or
+rebuild merely to clear the status flags.
 
 Pseudo-Boolean acceptance uses `--acceptance-family pseudo-Boolean`,
 `ArenaPseudoBooleanTests` and rows 1092-1112. The first ten conversions are
