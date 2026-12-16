@@ -201,3 +201,87 @@ let lemma_check_values v el integer boolean bits x y =
 let lemma_check #base sigma i rho sequence_project integer_project boolean_project el bits x y =
   lemma_check_values (S.typed_sequence sigma i rho sequence_project) el
     (C.typed_integer sigma i rho integer_project) (C.typed_boolean sigma i rho boolean_project) bits x y
+
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_signed_digits (w:pos) (n:nat{n<pow2 w})
+  : Lemma (signed_decimal (signed w n)==
+      (if signed w n<0 then 45::decimal ((pow2 w-n)%pow2 w) else decimal n)) =
+  if n<pow2 (w-1) then ()
+  else assert ((pow2 w-n)%pow2 w=pow2 w-n)
+
+private let lemma_signed_shape (w:pos) (x:expr)
+  : Lemma (requires width x=Some w)
+    (ensures view (from_bv true w x)=Signed w x /\
+      view (from_bv false w x)=Unsigned w x /\
+      view (from_bv false w (negate_bits w x))=Unsigned w (negate_bits w x) /\
+      S.sequence_sort G.string_sort /\
+      S.same_sorts G.string_sort [minus_word;from_bv false w (negate_bits w x)] /\
+      get_sort (signed_result w x)=G.string_sort /\
+      width (zero_bits w)=Some w /\ BV.numeral (zero_bits w)=Some (w,0) /\
+      H.conditional (signed_result w x)=Some (signed_less w x (zero_bits w),
+        S.concat_expr G.string_sort [minus_word;from_bv false w (negate_bits w x)],
+        from_bv false w x)) =
+  assert_norm (S.sequence_sort G.string_sort);
+  match get_sort x with SortApp (BvSymbol _) [] -> () | _ -> ()
+
+private let lemma_signed_guard v el integer boolean bits (w:pos) x
+  : Lemma (requires signed_model v el integer boolean bits /\ width x=Some w)
+    (ensures boolean (signed_less w x (zero_bits w))==(signed w (bits x)<0) /\
+      bits (negate_bits w x)==(pow2 w-bits x)%pow2 w /\ bits x<pow2 w) =
+  lemma_signed_shape w x;
+  assert (bits (zero_bits w)=0);
+  assert (signed w 0=0)
+
+private let lemma_minus_shape ()
+  : Lemma (G.evaluate 16 minus_word=Some [G.character 45] /\ G.valid_character 45) =
+  assert_norm (G.evaluate 16 minus_word=Some [G.character 45] /\ G.valid_character 45)
+
+private let lemma_minus_word v el integer boolean bits
+  : Lemma (requires model v el integer boolean bits) (ensures v minus_word==[45]) =
+  lemma_minus_shape ();
+  G.lemma_evaluate v el integer boolean 16 minus_word [G.character 45];
+  assert (el (G.character 45)=45)
+
+private let lemma_conversion v el integer boolean bits e
+  : Lemma (requires model v el integer boolean bits)
+    (ensures primitive v integer bits e) = ()
+
+private let lemma_concat_pair (v:expr -> GTot (list int)) (a b:expr)
+  : Lemma (S.concat_values v [a;b]==Z3.Seq.Semantics.concat (v a) (v b)) =
+  Z3.Seq.Rewrites.lemma_concat_empty_r (v b)
+
+private let lemma_signed_branches v el integer boolean bits (w:pos) x
+  : Lemma (requires signed_model v el integer boolean bits /\ width x=Some w)
+    (ensures
+      v (from_bv true w x)==signed_decimal (signed w (bits x)) /\
+      v (from_bv false w x)==decimal (bits x) /\
+      v (S.concat_expr G.string_sort [minus_word;from_bv false w (negate_bits w x)])==
+        45::decimal (bits (negate_bits w x))) =
+  lemma_signed_shape w x;
+  lemma_conversion v el integer boolean bits (from_bv true w x);
+  lemma_conversion v el integer boolean bits (from_bv false w x);
+  lemma_conversion v el integer boolean bits (from_bv false w (negate_bits w x));
+  assert (v (from_bv false w (negate_bits w x))==decimal (bits (negate_bits w x)));
+  lemma_minus_word v el integer boolean bits;
+  S.lemma_concat v el integer G.string_sort [minus_word;from_bv false w (negate_bits w x)];
+  lemma_concat_pair v minus_word (from_bv false w (negate_bits w x))
+
+private let lemma_signed_result v el integer boolean bits (w:pos) x
+  : Lemma (requires signed_model v el integer boolean bits /\ width x=Some w)
+    (ensures v (from_bv true w x)==v (signed_result w x)) =
+  lemma_signed_shape w x;
+  lemma_signed_guard v el integer boolean bits w x;
+  lemma_signed_branches v el integer boolean bits w x;
+  assert (v (signed_result w x)==H.sequence_meaning v boolean (signed_result w x));
+  lemma_signed_digits w (bits x)
+
+private let lemma_signed_rewrite v el integer boolean bits e out
+  : Lemma (requires signed_model v el integer boolean bits /\ signed_rewrite e=Some out)
+    (ensures v e==v out) =
+  lemma_view_shape e;
+  match view e with Signed w x -> lemma_signed_result v el integer boolean bits w x | _ -> ()
+
+let lemma_check_signed_values v el integer boolean bits x y =
+  if signed_rewrite x=Some y then lemma_signed_rewrite v el integer boolean bits x y
+  else lemma_signed_rewrite v el integer boolean bits y x
+#pop-options

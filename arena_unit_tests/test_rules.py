@@ -625,7 +625,8 @@ class SequenceReplaceAllScopedAcceptance(ScopedAcceptance):
 class SequenceHigherAlgebraScopedAcceptance(ScopedAcceptance):
     family = "sequence-higher-algebra"
     row_numbers = {605, 680, 687, 699, 746, 750, 751, 754, 755, 756,
-                   757, 760, 761, 762, 763, 764, 765, 767, 768, 966, 985}
+                   757, 760, 761, 762, 763, 764, 765, 767, 768, 966, 985,
+                   700, 766, 782, 799, 819, 820, 824, 942, 949, 987}
 
 class RegexReplacePreimageScopedAcceptance(ScopedAcceptance):
     family = "regex-replace-preimage"

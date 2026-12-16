@@ -1,3 +1,60 @@
+## Arena1 ten boundary sequence ACCEPT0 conversions: 2026-12-16
+
+Rows700,766,782,799,819,820,824,942,949,987 change from the frozen compiled
+PARTIAL baseline to actual native-DAG ACCEPT0. All703 compiled family controls
+pass, preserving611 old outcomes and adding92 acceptance/refusal/root controls.
+All58 available native artifacts remain byte-identical.
+
+The checker derives suffix deletion, rational singleton separation, singleton
+gaps/missing elements, swapped-prefix cancellation, symbolic range membership,
+odd-word exclusion from even singleton stars, one-character intervals, signed-BV
+decimal expansion and indexed-fold sums from primitive semantics. Separate real,
+signed, range, character-binding and indexed-fold profiles do not strengthen old
+models. Declaration identities, arbitrary out-of-range values and conservative
+root/binder/scope/budget guards remain intact. No native rewrite development,
+producer mark, native rebuild, full matrix or unrelated test is included.
+
+Fresh production verification covers504 complete implementation sources and11
+fixture modules. Twelve targeted harness tests pass. Split model-free arithmetic,
+AST shape, primitive values and quantified-function facts before fuel0 semantic
+composition; the final indexed-fold bridge checks in0.117s at unchanged limits.
+The failed350.377s diagnostic query is retained, not counted as a passing baseline.
+
+Preserve303 exact frames,31 exact scoped receipts and1135 nonselected case
+dictionaries. Append one scope/frame: **304 frames /32 scopes**, mixed totals
+**1,113 ACCEPT /31 PARTIAL /one unsupported**, not a fresh full campaign.
+Evidence: `build/arena-accept-folds/boundary-final` and
+`build/arena-accept-boundary-candidates`; native binary817f3105e and169 producer
+identities are unchanged. Publish onlyarena1, dispatch Bench without checking
+publisher/CoZ3/Pages, then actually pullarena before switching tracks.
+
+## Arena1 finite-set/unconstrained native integration: 2026-12-16
+
+Published eleven finite-set Basic relation signatures as c50c825da on arena1,
+immediately dispatched Bench49809412127 without publisher/CoZ3/Pages checks,
+then actually pulled arena cbe549818. This integration is not a new milestone.
+Keep its resolved merge local until the next genuine acceptance batch.
+
+The incoming cached parameter views, query-delta/unconstrained-elimination APIs
+and shared model trail intersect native code, not the proof closure. One
+four-worker test-z3 build and three two-worker suites pass:
+arena_certified_expansion, arena_rewriter and elim_unconstrained_arena.
+All11 published signatures and35 retained controls pass on the final binary;
+all non-timing native artifacts remain byte-identical to their published run.
+The incremental shell and15 actual public tactic/model fixtures pass, as do
+both source-rooted runner tests. Authenticate502 proof source/mirror/checked
+digests and169 producer identities; no F* reproof, extraction/regeneration,
+bindings, unrelated shell smoke or full matrix campaign.
+
+Preserve302 exact local frames and all299 incoming frames already in that
+union; append integration-only frame303 with no gains or schema ticks.
+All1145 case dictionaries,31 scopes and results.json raw bytes stay unchanged.
+Mixed1103 ACCEPT /41 PARTIAL /one unsupported remains historical-plus-scoped.
+Both parent documents and incoming profile variants are retained.
+Evidence: build/arena-merge-finite-set-native. Next: at least ten genuine
+native-DAG PARTIAL-to-ACCEPT0 conversions; keep the two-minute idle schedule
+and aggregate eight-worker ceiling.
+
 ## Arena1 eleven finite-set relation producer signatures: 2026-12-16
 ## Arena3 native unconstrained-elimination integration
 
@@ -16939,6 +16996,9 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration 734341b6a | 262 | 0 | 0 | 0 | 1093 | 0 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
 | arena1-ten-fold-sequence-bridges | 262 | 0 | 0 | 0 | 1102 | 10 | 1 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
 | Four-branch integration 667cce777 | 262 | 0 | 0 | 0 | 1103 | 1 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| arena1-local-fold-suffix-integration | 262 | 0 | 0 | 0 | 1103 | 1 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| arena1-finite-set-basic-eleven | 262 | 0 | 0 | 0 | 1103 | 0 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| arena1-finite-set-unconstrained-native-integration | 262 | 0 | 0 | 0 | 1103 | 0 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -17251,6 +17311,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration 667cce777 | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** Fortieth fixed-tip integration preserves all302 exact parent records and all1103 incoming ACCEPTs. Ten new fold/mixed sequence/regex bridges have complete502-source production/arithmetic71/all86 private-root implementation verification plus all current supplementary roots. Small list inductions, primitive projection lemmas and fuel-zero composition preserve models, limits and arbitrary out-of-range values. Actual current native incremental Release build18 suites/full164/scope53/public/binding gates pass; native source is unchanged from R39. Full1145-row actual native-DAG/Pulse replay passes on the same immutable validation revision. All7477 independent controls in20 newly compiled libraries execute, including3332 shared controls with all87 suffix controls and71 newly forwarded boundary IDs;3234 global IDs remain unique. Unchanged original138-source producer proof213f/169 metadata identities retain exact source/Git/tool/resource/checked provenance, not regeneration or fresh producer time. Forced-arena FP42 exact prior DAG bytes, all parent headings, complete old profile and walkthrough remain. Actual replay gains against preceding published campaign: [680, 687, 699, 763, 764, 765, 767, 768, 966, 985]; no ACCEPT losses. Warm checked inputs are not cold proofs. Only an identical duplicate suffix catalog from the ordering conflict was removed; new control forwarding is exercised through the actual shared dispatcher, not inferred from family-local catalogs.
+| arena1-local-fold-suffix-integration | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-finite-set-basic-eleven | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-finite-set-unconstrained-native-integration | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -19156,6 +19219,8 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arena3-integrate-cbe549818 | 262 | 0 | 0 | 0 | 1093 | 21 | 1 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+3/-0) |
 | Four-branch integration 6e55680c7 | 262 | 0 | 0 | 0 | 1103 | 10 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
 | Four-branch integration a088b345b | 262 | 0 | 0 | 0 | 1104 | 1 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| arena1-finite-set-unconstrained-native-integration | 262 | 0 | 0 | 0 | 1103 | 0 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
+| arena1-ten-boundary-sequence-accepts | 262 | 0 | 0 | 0 | 1113 | 10 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 166 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -19474,6 +19539,8 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration a088b345b | 213 | 1 | 0 | 8 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** Native/proof/control/supplementary gates retain057a3d809 provenance; the current harness-only --c-opt0 path has fresh complete replay/tests/FP, exact all-other-module AST/source/Git/tool/checked/binary audits and reexecuted20 O1 libraries. Default O1 remains unchanged. Forty-first fixed-tip integration preserves all308 exact parent records and all1104 incoming ACCEPTs. Finite-set Basic certificates use opaque symmetric equality atoms, with Int/Bool/nested carrier/privacy/refusal coverage and unchanged direct native routing. Authenticated inverse/hyperbolic tags and bounded rational-quadratic transport have complete 504-source production/arithmetic71/all86 private-root implementations and163 supplementary roots. The private base-operation helper repair restricts only its two internal arguments; public models, contracts, value interpretation and limits are unchanged. Current native20 selected suites/full165/scope53/public/binding gates pass. Additional legacy finite_set cardinality line420 also fails on rebuilt published R40; preserved separately, never counted as passing. Initial proof/native failures and the complete30-source diagnostic remain explicit. All7493 catalog checks in20 newly compiled libraries execute;173 transcendental IDs additionally execute43 retained parent checks at colliding IDs, preserving both parents' cases and outcomes. Shared3332/global3234 and all87 suffix controls remain. Original138-source producer213f/169 identities retain genuine provenance, not regeneration or fresh producer time. Forced-arena FP42 exact prior DAG bytes, all parent headings, complete preceding profile and walkthrough survive. Actual replay gains against the preceding campaign: [250]; no ACCEPT losses. Warm checked inputs are not cold proofs.
+| arena1-finite-set-unconstrained-native-integration | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-ten-boundary-sequence-accepts | 212 | 0 | 0 | 9 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -19607,6 +19674,8 @@ Binder replay reuses typed capture-avoiding substitution and quantifier semantic
 **`arena1-ten-boundaries-character`**: rows 988,989, 2 actual PARTIAL1-to-ACCEPT0 conversions and 66 compiled controls. Component of one jointly validated ten-gain milestone; not a standalone milestone.
 
 **`arena1-ten-fold-sequence-bridges`**: ten actual PARTIAL1-to-ACCEPT0 conversions, rows 680,687,699,763,764,765,767,768,966,985, with611 compiled family-local controls. All54 available native artifacts match the frozen actual compiled baselines; six lambda cases have no optional proof JSON in either snapshot. No native producer or unrelated row changes.
+
+**`arena1-ten-boundary-sequence-accepts`**: ten actual PARTIAL-to-ACCEPT0 native DAGs, rows 700,766,782,799,819,820,824,942,949,987, with703 compiled family-local controls. All58 available native artifacts and all611 prior control outcomes match the frozen compiled baseline. No native producer or unrelated row changes.
 
 <!-- arena-scoped-acceptance:end -->
 

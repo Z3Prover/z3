@@ -160,6 +160,24 @@ let check_prefix (x y:expr) =
   Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
   D.scoped [] x && D.scoped [] y && get_sort x=bool_sort && get_sort y=bool_sort &&
   (rewrite_prefix x=Some y || rewrite_prefix y=Some x)
+let rewrite_suffix (e:expr) : option expr =
+  match C.boolean_view e with
+  | C.Suffix y x ->
+    (match S.view y with
+     | S.Replace source p r ->
+       if source=x && G.evaluate 16 r=Some [] then
+         (match G.evaluate 16 p with
+          | Some [_] ->
+            Some (B.junction false
+              [logical_not (C.predicate C.op_contains x p); C.predicate C.op_prefix p x])
+          | _ -> None)
+       else None
+     | _ -> None)
+  | _ -> None
+let check_suffix (x y:expr) =
+  Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
+  D.scoped [] x && D.scoped [] y && get_sort x=bool_sort && get_sort y=bool_sort &&
+  (rewrite_suffix x=Some y || rewrite_suffix y=Some x)
 let prefix_model (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
     (integer:expr -> GTot int) (boolean:expr -> GTot bool) : GTot prop =
   model v el integer boolean /\
@@ -256,3 +274,7 @@ val lemma_check_prefix (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
       (forall (u v:V.value base sigma bool_sort).
         boolean_project bool_sort u==boolean_project bool_sort v ==> u==v))
     (ensures V.evaluate sigma i [] rho x==V.evaluate sigma i [] rho y)
+val lemma_check_suffix_values (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (x y:expr)
+  : Lemma (requires prefix_model v el integer boolean /\ check_suffix x y)
+    (ensures boolean x==boolean y)

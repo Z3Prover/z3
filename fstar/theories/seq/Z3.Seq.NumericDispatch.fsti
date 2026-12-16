@@ -208,3 +208,34 @@ val lemma_check (#base:sort -> Type0) (sigma:V.signature)
       (forall (s:sort) (u v:V.value base sigma s).
         s==bool_sort /\ boolean_project s u==boolean_project s v ==> u==v))
     (ensures V.evaluate sigma i [] rho x==V.evaluate sigma i [] rho y)
+
+let zero_bits (w:pos) =
+  App { (S.decl BV.op_numeral "bv" [] (BV.bv_sort w)) with int_params=[w;0] } []
+let negate_bits (w:pos) (x:expr) =
+  App { (S.decl BV.op_neg "bvneg" [BV.bv_sort w] (BV.bv_sort w)) with int_params=[w] } [x]
+let signed_less (w:pos) (x y:expr) =
+  App { (S.decl BV.op_slt "bvslt" [BV.bv_sort w;BV.bv_sort w] bool_sort) with int_params=[w] } [x;y]
+let minus_word =
+  App { (S.decl G.op_string_literal "String" [] G.string_sort) with int_params=[45] } []
+let signed_result (w:pos) (x:expr) =
+  H.choose (signed_less w x (zero_bits w))
+    (S.concat_expr G.string_sort [minus_word;from_bv false w (negate_bits w x)])
+    (from_bv false w x)
+let signed_rewrite (e:expr) =
+  match view e with Signed w x -> Some (signed_result w x) | _ -> None
+let check_signed (x y:expr) =
+  get_sort x=G.string_sort && get_sort y=G.string_sort &&
+  Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
+  D.scoped [] x && D.scoped [] y &&
+  (signed_rewrite x=Some y || signed_rewrite y=Some x)
+let signed_model (v:expr -> GTot (list int)) (el integer:expr -> GTot int)
+    (boolean:expr -> GTot bool) (bits:expr -> GTot nat) : GTot prop =
+  model v el integer boolean bits /\ H.model v el integer boolean /\
+  (forall (w:pos) x. width x=Some w ==>
+    bits (negate_bits w x)==(pow2 w-bits x)%pow2 w) /\
+  (forall (w:pos) x y. width x=Some w /\ width y=Some w ==>
+    boolean (signed_less w x y)==(signed w (bits x)<signed w (bits y)))
+val lemma_check_signed_values (v:expr -> GTot (list int)) (el integer:expr -> GTot int)
+    (boolean:expr -> GTot bool) (bits:expr -> GTot nat) (x y:expr)
+  : Lemma (requires signed_model v el integer boolean bits /\ check_signed x y)
+    (ensures v x==v y)

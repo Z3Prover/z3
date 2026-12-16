@@ -71,6 +71,7 @@ module CharacterSequence = Z3.Seq.CharacterDispatch
 module BoundarySequence = Z3.Seq.BoundaryDispatch
 module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
 module NativeCharacter = Z3.Char.NativeDispatch
+module CharacterInterval = Z3.Char.IntervalDispatch
 module FloatingPoint = Z3.FloatingPoint.RewriteDispatch
 module FloatingPointArithmetic = Z3.FloatingPoint.ArithmeticDispatch
 module FloatingPointConversion = Z3.FloatingPoint.ConversionDispatch
@@ -106,7 +107,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      StructuralRegex.check a b ||
      GroundRegex.check a b ||
      LanguageRegex.check a b ||
-     IntervalWordRegex.check a b ||
+     IntervalWordRegex.check a b || IntervalWordRegex.check_range a b ||
      LoopAlgebraRegex.check a b ||
      RangeEmptinessRegex.check a b ||
      RepetitionRegex.check a b ||
@@ -117,22 +118,23 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
      ConditionalSequence.check a b || ElementSequence.check a b || CharacterSequence.check a b ||
      BoundarySequence.check a b || HigherOrderSequence.check a b ||
-     EqualitySequence.check a b ||
+     EqualitySequence.check a b || EqualitySequence.check_real a b ||
      ReplacementSequence.check a b || ReplacementSequence.check_length a b ||
      ReplacementSequence.check_window a b ||
-     ReplacementSequence.check_prefix a b ||
+     ReplacementSequence.check_prefix a b || ReplacementSequence.check_suffix a b ||
      ExtendedSearchSequence.check a b ||
-     NumericSequence.check a b ||
+     NumericSequence.check a b || NumericSequence.check_signed a b ||
      ReplaceAllSequence.check a b ||
      HigherAlgebraSequence.check a b ||
-     FoldSequence.check a b || SequenceRegex.check a b ||
+     FoldSequence.check a b || FoldSequence.check_indexed a b ||
+     SequenceRegex.check a b || SequenceRegex.check_parity a b ||
      ReplacePreimageRegex.check a b ||
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||
      BoundedPB.check a b || PseudoBoolean.check a b || FloatingPoint.check a b ||
      FloatingPointArithmetic.check a b || FloatingPointConversion.check a b ||
-     NativeCharacter.check a b then 0
+     NativeCharacter.check a b || CharacterInterval.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with

@@ -170,3 +170,60 @@ val lemma_check (#base:sort -> Type0) (sigma:V.signature)
         (s == S.int_sort /\ integer_project s a == integer_project s b ==> a == b) /\
         (s == bool_sort /\ boolean_project s a == boolean_project s b ==> a == b)))
     (ensures V.evaluate sigma i [] rho x == V.evaluate sigma i [] rho y)
+
+let lambda3 (b:expr) =
+  Quantifier Lambda_k [S.int_sort;S.int_sort;S.int_sort] N.ternary_sort b
+let index_variable = Var 2 S.int_sort
+let indexed_body = C.sum [N.first;index_variable]
+let divide (x y:expr) =
+  App (S.decl Z3.Ast.Tags.op_idiv "div" [S.int_sort;S.int_sort] S.int_sort) [x;y]
+let triangular (n:expr) =
+  divide (S.multiply_expr n (C.subtract n (C.numeral 1))) (C.numeral 2)
+let indexed_result (start seed xs:expr) =
+  let n = C.length xs in
+  C.sum [seed;C.sum [S.multiply_expr n (C.numeral 0);
+    S.multiply_expr (C.numeral 1) (C.sum [S.multiply_expr n start;triangular n])]]
+let indexed_view (e:expr) =
+  match e with
+  | App _ [f;start;seed;xs] ->
+    if f=lambda3 indexed_body && get_sort start=S.int_sort && get_sort seed=S.int_sort &&
+       get_sort xs=H.sequence_sort && e=N.folding_indexed f start seed xs
+    then Some (start,seed,xs) else None
+  | _ -> None
+let indexed_rewrite (e:expr) =
+  match indexed_view e with
+  | Some (start,seed,xs) -> Some (indexed_result start seed xs)
+  | _ -> None
+let check_indexed (x y:expr) =
+  get_sort x=S.int_sort && get_sort y=S.int_sort &&
+  Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
+  D.scoped [] x && D.scoped [] y &&
+  (indexed_rewrite x=Some y || indexed_rewrite y=Some x)
+noeq type indexed_valuation = {
+  indexed_core: N.valuation;
+  indexed_bound: list int -> expr -> GTot int;
+}
+let indexed_binding (v:indexed_valuation) (env:list int) (e:expr) : GTot int =
+  if D.scoped [] e then v.indexed_core.integer e
+  else match e,env with
+  | Var 0 s, x::_ | Var 1 s, _::x::_ | Var 2 s, _::_::x::_ ->
+    if s=S.int_sort then x else v.indexed_bound env e
+  | _,_ ->
+    (match C.integer_view e with
+     | C.Sum [a;b] -> v.indexed_bound env a+v.indexed_bound env b
+     | _ -> v.indexed_bound env e)
+let division_meaning (integer:expr -> GTot int) (e:expr) : GTot int =
+  match e with
+  | App _ [x;y] ->
+    if get_sort x=S.int_sort && get_sort y=S.int_sort &&
+       e=divide x y && integer y>0 then integer x / integer y else integer e
+  | _ -> integer e
+let indexed_model (v:indexed_valuation) : GTot prop =
+  N.model v.indexed_core /\
+  (forall env e. v.indexed_bound env e==indexed_binding v env e) /\
+  (forall b idx acc el.
+    v.indexed_core.ternary (lambda3 b) idx acc el==v.indexed_bound [el;acc;idx] b) /\
+  (forall e. v.indexed_core.integer e==division_meaning v.indexed_core.integer e)
+val lemma_check_indexed_values (v:indexed_valuation) (x y:expr)
+  : Lemma (requires indexed_model v /\ check_indexed x y)
+    (ensures v.indexed_core.integer x==v.indexed_core.integer y)
