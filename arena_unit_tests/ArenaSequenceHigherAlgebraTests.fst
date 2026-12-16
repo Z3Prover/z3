@@ -10,6 +10,7 @@ module N = Z3.Seq.HigherOrderAlgebra
 module H = Z3.Seq.HigherOrderDispatch
 module S = Z3.Seq.RewriteDispatch
 module C = Z3.Seq.ScalarDispatch
+module T = Z3.Seq.TraversalDispatch
 
 let atom (name:string) (s:sort) =
   App { decl_name=name; domain=[]; range=s; interp=None; int_params=[] } []
@@ -90,12 +91,56 @@ let edge_positive () : Lemma True = assert_norm (L.for_all (fun (e,out) -> N.che
 let negative_controls () : Lemma True =
   assert_norm (L.for_all (fun (e,out) -> not (N.check e out)) negative)
 
+let extract_pair (k i n:expr) =
+  T.extract (H.indexed fi k a) i n,
+  H.indexed fi (C.sum [k;i]) (T.extract a i n)
+let extract_source, extract_target = extract_pair zero x y
+let extract_examples =
+  [extract_pair zero x y;
+   extract_pair minus x y;
+   extract_pair y (C.numeral (-1)) (C.numeral 3);
+   extract_pair y (C.numeral 2) zero;
+   extract_pair y (C.numeral 2) (C.numeral (-1));
+   extract_pair y (C.numeral 10000000000) (C.numeral 3)]
+let extract_positive =
+  L.append extract_examples (L.map (fun (e,out) -> out,e) extract_examples)
+let rec large_sequence (n:nat) : expr =
+  if n=0 then a else join [empty;large_sequence (n-1)]
+let extract_negative =
+  L.append
+    [(extract_source,H.indexed fi (C.sum [zero;y]) (T.extract a x y));
+     (T.extract (H.indexed fi y a) x y,H.indexed fi x (T.extract a x y));
+     (extract_source,H.indexed fi (C.sum [zero;x]) (T.extract a y x));
+     (extract_source,H.indexed gi (C.sum [zero;x]) (T.extract a x y));
+     (extract_source,H.indexed fi (C.sum [zero;x]) (T.extract b x y));
+     extract_pair zero (Var 0 S.int_sort) y;
+     (T.extract (H.indexed fi zero (large_sequence 260)) x y,
+      H.indexed fi (C.sum [zero;x]) (T.extract (large_sequence 260) x y))]
+    (L.append (bad extract_source extract_target)
+      (L.map (fun (e,_) -> T.extract e x y,extract_target)
+        (bad (H.indexed fi zero a) extract_target)))
+let extract_cases = L.append extract_positive extract_negative
+let extract_cases_length () : Lemma (L.length extract_cases==27) =
+  assert_norm (L.length extract_cases==27)
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index>=43000 && I.v index<43072) {
+  if (I.v index>=43100 && I.v index<43127) {
+    extract_cases_length ();
+    let e,out=L.index extract_cases (I.v index-43100);
+    ArenaReplay.check (Rewrite e out) e out
+  } else if (I.v index=43130) {
+    ArenaReplay.check (Rewrite extract_source extract_target) extract_source b
+  } else if (I.v index=43131) {
+    ArenaReplay.check (Trans (Rewrite extract_source extract_target) (Refl b))
+      extract_source b
+  } else if (I.v index=43132) {
+    let p=Rewrite extract_source b;
+    ArenaReplay.check (Trans p (Sym p)) extract_source extract_source
+  } else if (I.v index>=43000 && I.v index<43072) {
     cases_length ();
     let e,out=L.index cases (I.v index-43000);
     ArenaReplay.check (Rewrite e out) e out

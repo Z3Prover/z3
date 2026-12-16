@@ -1340,6 +1340,11 @@ SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
     43080: ("sequence_higher_algebra_wrong_advertised_root", 4294967295),
     43081: ("sequence_higher_algebra_disconnected_transitivity", 4294967295),
     43082: ("sequence_higher_algebra_shared_pending_occurrences", 2),
+    **{43100 + i: (f"sequence_mapi_extract_accept_{i}", 0) for i in range(12)},
+    **{43100 + i: (f"sequence_mapi_extract_refuse_{i}", 1) for i in range(12, 27)},
+    43130: ("sequence_mapi_extract_wrong_advertised_root", 4294967295),
+    43131: ("sequence_mapi_extract_disconnected_transitivity", 4294967295),
+    43132: ("sequence_mapi_extract_shared_pending_occurrences", 2),
 }
 REGEX_REPLACE_PREIMAGE_CONTROLS = {
     **SEQUENCE_HIGHER_ALGEBRA_CONTROLS,
@@ -1416,7 +1421,7 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "sequence-search-extended": {707, 708, 710, 712, 713, 715, 716, 717, 722, 723},
                    "sequence-numeric": {780, 781, 783, 785, 786, 787, 789, 805, 816, 817},
                    "sequence-replace-all": {*range(737, 745), 950, 952},
-                   "sequence-higher-algebra": {746, 750, 751, 754, 755, 756, 757, 760, 761, 762},
+                   "sequence-higher-algebra": {605, 746, 750, 751, 754, 755, 756, 757, 760, 761, 762},
                    "regex-replace-preimage": {809, 953, 967, 968, 969, 970, 971, 972, 973, 974},
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}

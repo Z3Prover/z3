@@ -1,6 +1,37 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: R31 and containment boundaries
+## Current arena3 continuation: R32 and indexed-map extraction
+
+This checkout remains `C:\z3arenea` on `arena3`. Keep the five-minute monitor,
+one cache writer and32-worker shared ceiling. Push milestones only to `arena3`,
+then immediately pull `arena` again. There is no minimum gain count.
+Branch/cadence policies in retained source-stream sections are historical.
+
+The R32 pull `49e47573a` contributes784/790/791 while preserving local672/673.
+Its exact parent-selected union is1060/84/1 with273distinct parent frames plus
+one zero-gain integration frame. Row **605** then genuinely improves from the
+compiled old checker's PARTIAL1 to ACCEPT0, with unchanged native artifacts:
+**1061 ACCEPT / 83 PARTIAL / 1 unsupported**, **275frames**. All other1,144
+case dictionaries and every preceding frame remain exact. Eleven higher-algebra
+DAGs/547controls, ten downstream DAGs/606controls, all86clients and their complete
+proof/producer dependency cones pass. Incoming169-input metadata remains exact;
+the new finite-list induction is private to the consumer dispatcher.
+
+| Remaining area | Count | Next work / boundary |
+|---|---:|---|
+| Sequence/regex/character |36 PARTIAL| Inspect actual652 guarded access and remaining regex leaves. Keep655/656 pending: their bare `nth_i` inputs lack the in-range hypothesis required by the existing defined-accessor model. Do not add unconditional map/nth equations or change out-of-range meanings. |
+| Arithmetic |28 PARTIAL| Inspect118/119/162 and remaining transcendental leaves against current contracts; preserve every pole/div0 guard. |
+| Array |1 PARTIAL|580: do not assume infinite carriers or distinct inhabitants without an explicit decision. |
+| Floating point |12 PARTIAL| Inspect1018/1023/1024; preserve rounding mode, NaN and signed-zero distinctions. |
+| Recursive definitions |6 PARTIAL|1127-1132 require definition/interpretation correspondence, not unconstrained unfolding axioms. |
+| Raw n-ary division |1 unsupported|196: preserve raw arity and div0 boundaries. |
+
+Bit-vectors remain **262 ACCEPT / 0 PARTIAL / 0 unsupported**. Preserve all
+legacy div0 and conflicting odd-arity XNOR boundaries. Ask before any significant
+semantic/profile choice. Frozen compiled baselines, full parent case/frame/prose
+unions, exact staged input identities and deterministic assets remain required.
+
+## Historical arena3 continuation: R31 and containment boundaries
 
 This checkout is `C:\z3arenea` on `arena3`: retain the five-minute monitor,
 32-worker shared ceiling and single cache writer. Push only `arena3`, immediately

@@ -620,7 +620,7 @@ class SequenceReplaceAllScopedAcceptance(ScopedAcceptance):
 
 class SequenceHigherAlgebraScopedAcceptance(ScopedAcceptance):
     family = "sequence-higher-algebra"
-    row_numbers = {746, 750, 751, 754, 755, 756, 757, 760, 761, 762}
+    row_numbers = {605, 746, 750, 751, 754, 755, 756, 757, 760, 761, 762}
 
 class RegexReplacePreimageScopedAcceptance(ScopedAcceptance):
     family = "regex-replace-preimage"
