@@ -39,7 +39,50 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
-### Current opaque-equality rewrite milestone
+### Validated analytic/regex acceptance milestone
+
+Ten genuine frozen native-DAG PARTIAL rows now replay ACCEPT0:249,256,257,258,
+259,260,264,265,857,915. The eight-row transcendental scope executes157 compiled
+controls; the two-row regex algebra scope executes315. Both scopes pass before
+recording either component; publish them as one ten-gain milestone, not two
+sub-threshold milestones. Preserve268 previous frames,24 old scoped receipts,
+all163 producer identities and every non-gain row dictionary. Append two actual
+component frames/receipts:270 frames,26 receipts,mixed1075/69/1.
+
+Evidence: `build/arena-accept-analytic-boundary`. Keep the first63.587s failed
+generic fraction proof, the162.204s initial passing494-source gate and118.201s
+first scoped replay with5 ACCEPT/3 PARTIAL. The native DAGs exposed unary-minus
+intermediates; add exact primitive unary-minus interpretation and a small parity
+composition lemma, not an assumed rewrite equation. Final analytic replay
+passes in179.946s including a fresh54.819s production verification command;
+the regex replay passes in109.988s using the authenticated warm cache.
+Six final harness regressions pass in2.104s. Do not rebuild native code or run
+unrelated/full-matrix suites. All40 original proof/SMT artifacts match real
+compiled PARTIAL baselines; original source, transport and binary hashes remain
+separate. Refresh visuals once from real receipts and retain failed timings.
+
+No mathematical axiom, rewrite engine, producer metadata, resource limit,
+root/refusal guard or caller-selected outside function is changed. Row253
+still lacks the nonzero-cosine premise for tangent pi-shift; row250 still has
+unproved algebraic power/root leaves. Preserve both concrete blockers.
+Commit/push onlyarena1, immediately dispatch Bench without any publisher/Pages
+verification, then actually pull arena. Advance to the rewrite track only after
+that sequence succeeds; preserve an incoming merge locally until the next real
+milestone and never publish a handoff alone.
+
+### Previous published handoff after 23b7e9c42
+
+The eleven-signature opaque-equality milestone is pushed toorigin/arena1 as
+`23b7e9c42`. Bench dispatch49749624477 was accepted immediately after the push;
+no publisher, CoZ3 commit, Pages or live-asset verification was performed.
+The required actual `git pull --no-commit --no-ff origin arena` then reported
+already up to date. No merge remains in progress.
+The next track is at least ten actual valid native-DAG PARTIAL-to-ACCEPT0
+conversions. Preserve268 historical frames,24 scoped receipts,all163 producer
+identities and mixed1065/79/1. This handoff remains local until the next real
+milestone; do not make a handoff-only publication.
+
+### Published opaque-equality rewrite milestone 23b7e9c42
 
 Eleven frozen certified declines now pass across rows47,52,55,56,58,59,61,64:
 opaque equality reflexivity/orientation, duplicate and pairwise distinctness,

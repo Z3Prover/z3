@@ -528,6 +528,85 @@ at **2026-12-16T06:59:09.4159153+00:00**. R31 completed **2026-12-16T06:59:12.10
 **2456.137s** elapsed. Current publication is verified
 after this push and actual timings carried into the next push; no publication-only loop.
 
+## Arena1 ten analytic/regex ACCEPT0 conversions: 2026-12-16
+
+Parent `23b7e9c42`; evidence `build/arena-accept-analytic-boundary`.
+Scheduled start `2026-12-16T08:07:34.430000+00:00`, recording checkpoint `2026-12-16T08:35:42.523996+00:00`,
+**1688.094s elapsed before publication**. Proof/replay
+commands are sequential in the existing private native-Linux cache. Final
+Python harness tests overlap the updated gate; command walls omit analysis/editing
+time and must not be summed as elapsed.
+Aggregate worker ceiling eight; four proof workers, gcc-15 and explicit native SMT.
+
+| Actual phase | Wall seconds |
+|---|---:|
+| production-1 NOT PASS | 63.587 |
+| production-2 PASS | 162.204 |
+| harness-tests-1-timing | 3.226 |
+| harness-tests-2-timing | 2.767 |
+| analytic-1 NOT PASS | 118.201 |
+| analytic-2: 8 ACCEPT0 /157 controls | 179.946 |
+| regex-1: 2 ACCEPT0 /315 controls | 109.988 |
+| Single270-frame render | 53.304 |
+
+```mermaid
+xychart-beta
+    title "Scoped command walls; production and harness work may overlap"
+    x-axis ["First proof gate", "Initial passing gate", "Final analytic with gate", "Regex scope"]
+    y-axis "Seconds" 0 --> 400
+    bar [63.587, 162.204, 179.946, 109.988]
+```
+
+| Scoped replay | Fresh production gate | Fixture discovery/verification | Cherry | GCC | Other command work |
+|---|---:|---:|---:|---:|---:|
+| analytic-2 | 54.819 | 26.699 | 11.425 | 43.742 | 43.261 |
+| regex-1 | 0.000 | 17.405 | 11.651 | 43.369 | 37.563 |
+
+These are nested command-wall partitions, not sums of concurrent module times.
+The final analytic replay includes complete production reverification after
+adding unary-minus semantics. Other work includes native extraction, source/cache authentication and runtime
+controls. The retained successful production-stamp duration is not fresh proof
+time to add again to each warm scope.
+
+The first gate retains its real failure: assert_norm did not discharge a
+generic positive-denominator numeral guard. Make the denominator fact explicit
+to SMT; keep contracts/fuel/resource limits unchanged. Final small helpers take
+20ms for unary minus,44ms for fractions,143ms for scaled pi,329ms for exact
+angles,3,271ms for parity and1,644ms for unary-parity composition. The existing
+inverse-contract proof takes3,743ms. Exact-angle and parity proofs are small
+AST-correspondence/composition lemmas invoking already-proved mathematical laws,
+not a repeated large quantified trigonometric goal. The first compiled native
+replay is honestly5 ACCEPT/3 PARTIAL with145 controls: three DAGs require a
+unary-minus intermediate, not only the canonical minus-one product. Add exact
+primitive unary-minus interpretation and a small composition lemma, then replay
+against final runner/fixture hashes with157 controls. Retain the failed scoped
+receipt as historical; do not relabel it.
+
+The measured command hotspots are the54.819s fresh production verification,
+43.742s/43.369s GCC commands and53.304s single visual render, not an exceptionally
+long new mathematical lemma. Reuse the authenticated proof cache for the second
+scope and render once; do not raise proof limits or repeat the full matrix.
+
+Preflight checks700 exact staged inputs, normalizes zero files and retains all163
+genuine producer identities. The native binary stays
+`3a0a68f49f76dc42864b333ea29f2f34fc037e77156a265a0771ec3cf253584f`: no native source/transport changes or rebuild.
+Do not regenerate unchanged producers or run unrelated native/full-matrix tests.
+Original SMT/proof bytes for all ten gains match frozen compiled PARTIAL records.
+Every non-gain dictionary,268 historical frames and24 old scoped receipts remains
+exact, with old source/binary identities and timestamps unchanged.
+The final publication audit authenticates709 staged inputs, including those700
+source inputs. Normalize only the generated results ledger's CRLF-equivalent
+checkout to its staged LF bytes; four non-attested document/visual files retain
+documented CRLF-to-LF equivalence. No proof/runtime bytes are normalized.
+
+One publication combines the8-row/157-control analytic scope with the2-row/
+315-control regex scope after both pass. Append two genuine component frames and
+receipts, not two sub-threshold milestone claims. Mixed retained counts1075/69/1
+are not a fresh full campaign. Tangent pi-shift253 remains blocked by its missing
+nonzero-cosine premise; quarter-tangent250 still needs authenticated algebraic
+root/power leaves. Preserve both concrete blockers rather than weakening semantics
+or counting partial reductions. Dispatch Bench only, without Pages verification.
+
 ## Arena1 eleven opaque-equality producer signatures: 2026-12-16
 
 Parent `ea32813df`; evidence `build/arena-producer-opaque-equality`.

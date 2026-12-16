@@ -27,6 +27,11 @@ let natural (e:expr) : option nat =
   | App d [] ->
     (match d.int_params with [n; 1] -> if n >= 0 && e = numeral n then Some n else None | _ -> None)
   | _ -> None
+let negative (e:expr) : bool =
+  match e with
+  | App d [] ->
+    (match d.int_params with [n; 1] -> n < 0 && e = numeral n | _ -> false)
+  | _ -> false
 
 type shape =
   | Bounded : expr -> nat -> nat -> shape
@@ -34,6 +39,7 @@ type shape =
   | Power : expr -> nat -> shape
   | ExpressionBounds : expr -> nat -> nat -> shape
   | ExpressionLower : expr -> nat -> shape
+  | NegativeLower : expr -> shape
   | Reverse : expr -> shape
   | Other
 let view (e:expr) =
@@ -52,7 +58,9 @@ let view (e:expr) =
   | App _ [x; lo] ->
     (match natural lo with
      | Some n -> if S.regex_sort (get_sort x) && e = expression_lower x lo then ExpressionLower x n else Other
-     | _ -> Other)
+     | _ ->
+       if negative lo && S.regex_sort (get_sort x) && e = expression_lower x lo
+       then NegativeLower x else Other)
   | App _ [x; lo; hi] ->
     (match natural lo, natural hi with
      | Some n, Some m ->
@@ -74,6 +82,7 @@ let rewrite (e:expr) : option expr =
   | Unbounded x 0 -> Some (H.star x)
   | ExpressionBounds x lo hi -> Some (bounded x lo hi)
   | ExpressionLower x lo -> Some (unbounded x lo)
+  | NegativeLower x -> Some (S.empty_expr (get_sort x))
   | Power x n -> Some (bounded x n n)
   | Reverse x ->
     (match view x with
@@ -96,6 +105,7 @@ let meaning (#a:eqtype) (v:expr -> GTot (R.lang a)) (e:expr) : GTot (R.lang a) =
   match view e with
   | Bounded x lo hi | ExpressionBounds x lo hi -> R.re_loop (v x) lo hi
   | Unbounded x lo | ExpressionLower x lo -> R.re_loop_lo (v x) lo
+  | NegativeLower _ -> R.re_empty
   | Power x n -> R.re_pow (v x) n
   | Reverse x -> R.re_reverse (v x)
   | Other -> v e

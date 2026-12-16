@@ -62,6 +62,11 @@ let arithmetic_decl (o:arithmetic) : func_decl = {
   int_params = [];
 }
 let binary (o:arithmetic) (x y:expr) : expr = App (arithmetic_decl o) [x; y]
+let negation_decl : func_decl = {
+  decl_name = "-"; domain = [A.real_s]; range = A.real_s;
+  interp = Some op_arith_sub; int_params = [];
+}
+let negate (x:expr) : expr = App negation_decl [x]
 let arithmetic_meaning (o:arithmetic) (x y:real) : real =
   match o with Add -> x +. y | Subtract -> x -. y | Multiply -> x *. y
 let pi_decl : func_decl = {
@@ -155,9 +160,43 @@ let inverse_contract (e:expr) : option expr =
          | _ -> None)
       | _ -> None)
   | _ -> None
+let fraction (n:int) (d:pos) : expr =
+  App { decl_name = "Real"; domain = []; range = A.real_s;
+        interp = Some op_num_rational; int_params = [n; d] } []
+let scaled_pi (n:int) (d:pos) : expr = binary Multiply (fraction n d) pi_term
+let special_contract (e:expr) : option expr =
+  match e with
+  | App f [x] ->
+    (match operation_of f with
+     | Some Sin -> if x = scaled_pi 1 6 then Some half else None
+     | Some Cos -> if x = scaled_pi 1 3 then Some half else None
+     | Some Asin -> if x = number 1 then Some half_pi else None
+     | Some Acos -> if x = number (-1) then Some pi_term else None
+     | Some Atan -> if x = number 1 then Some (scaled_pi 1 4) else None
+     | _ -> None)
+  | _ -> None
+let parity_contract (e:expr) : option expr =
+  match e with
+  | App f [App g [k; y]] ->
+    if g <> arithmetic_decl Multiply || k <> number (-1) || get_sort y <> A.real_s then None
+    else (match operation_of f with
+      | Some Cosh -> Some (unary Cosh y)
+      | Some Asin -> Some (binary Multiply k (unary Asin y))
+      | Some Atan -> Some (binary Multiply k (unary Atan y))
+      | Some Sinh -> Some (binary Multiply k (unary Sinh y))
+      | Some Tanh -> Some (binary Multiply k (unary Tanh y))
+      | _ -> None)
+  | _ -> None
+let unary_parity_contract (e:expr) : option expr =
+  match parity_contract e with
+  | Some (App f [k; y]) ->
+    if f = arithmetic_decl Multiply && k = number (-1) && get_sort y = A.real_s
+    then Some (negate y) else None
+  | _ -> None
 let forward (a b:expr) : bool =
   contract a = Some b || angle_contract a = Some b ||
-  period_contract a = Some b || phase_contract a = Some b || inverse_contract a = Some b
+  period_contract a = Some b || phase_contract a = Some b || inverse_contract a = Some b ||
+  special_contract a = Some b || parity_contract a = Some b || unary_parity_contract a = Some b
 let check (a b:expr) : bool =
   Some? (arguments_budget 128 [a; b]) &&
   D.scoped [] a && D.scoped [] b && get_sort a = A.real_s && get_sort b = A.real_s &&

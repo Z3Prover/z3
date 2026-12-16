@@ -41,6 +41,10 @@ let lemma_node (#a:eqtype) (v:expr -> GTot (R.lang a)) (e:expr)
           (ensures v e == S.meaning (S.view e) v /\
                    (allchar e ==> v e == R.re_allchar)) = ()
 
+let lemma_union_merge (#a:eqtype) (l m n:R.lang a)
+  : Lemma (R.equiv (R.re_union (R.re_union l m) (R.re_union m n))
+                   (R.re_union l (R.re_union m n))) = ()
+
 let lemma_rewrite (#a:eqtype) (v:expr -> GTot (R.lang a)) (e out:expr)
   : Lemma (requires model v /\ rewrite e == Some out)
           (ensures R.equiv (v e) (v out)) =
@@ -73,6 +77,16 @@ let lemma_rewrite (#a:eqtype) (v:expr -> GTot (R.lang a)) (e out:expr)
   | S.Plus x ->
     lemma_node v x;
     (match S.view x with S.Plus y -> W.lemma_re_plus_plus_idem (v y) | _ -> ())
+  | S.Union x y ->
+    lemma_node v x;
+    lemma_node v y;
+    (match S.view x, S.view y with
+     | S.Union a b, S.Union c d ->
+       if b = c then (
+         lemma_node v (union b d);
+         lemma_union_merge (v a) (v b) (v d))
+       else ()
+     | _, _ -> ())
   | _ -> ()
 
 let lemma_check_language (#a:eqtype) (v:expr -> GTot (R.lang a)) (x y:expr)
