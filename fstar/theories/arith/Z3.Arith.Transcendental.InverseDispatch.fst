@@ -66,11 +66,12 @@ let lemma_unary (m:interpretation) (o:operation) (x:expr)
                    value m (unary o x) == meaning m o (value m x)) =
   lemma_operation o;
   assert_norm (get_sort (unary o x) == A.real_s /\ A.numeral (unary o x) == None)
-let lemma_old_operation (o:X.operation)
+let lemma_old_operation (o:X.operation{o == X.Exp \/ o == X.Log \/ o == X.Sin \/ o == X.Cos \/ o == X.Tan})
   : Lemma (operation_of (X.declaration o) == None /\
            X.operation_of (X.declaration o) == Some o) =
   match o with X.Exp -> () | X.Log -> () | X.Sin -> () | X.Cos -> () | X.Tan -> ()
-let lemma_old_unary (m:interpretation) (o:X.operation) (x:expr)
+let lemma_old_unary (m:interpretation)
+  (o:X.operation{o == X.Exp \/ o == X.Log \/ o == X.Sin \/ o == X.Cos \/ o == X.Tan}) (x:expr)
   : Lemma (requires get_sort x == A.real_s)
           (ensures value m (X.unary o x) == X.meaning m.base o (value m x)) =
   lemma_old_operation o;
