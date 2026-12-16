@@ -83,6 +83,11 @@ module ReverseRegex = Z3.Regex.ReverseDispatch
 module LoopRegex = Z3.Regex.LoopDispatch
 module ClosureRegex = Z3.Regex.ClosureDispatch
 module MembershipRegex = Z3.Regex.MembershipDispatch
+module StructuralMembershipRegex = Z3.Regex.MembershipStructureDispatch
+module RangeEmptinessRegex = Z3.Regex.RangeEmptinessDispatch
+module RepetitionRegex = Z3.Regex.RepetitionDispatch
+module SingletonRegex = Z3.Regex.SingletonDispatch
+module CharacterClassRegex = Z3.Regex.CharacterClassDispatch
 module Sequence = Z3.Seq.RewriteDispatch
 module ScalarSequence = Z3.Seq.ScalarDispatch
 module PredicateSequence = Z3.Seq.PredicateDispatch
@@ -96,6 +101,7 @@ module ElementSequence = Z3.Seq.ElementDispatch
 module CharacterSequence = Z3.Seq.CharacterDispatch
 module BoundarySequence = Z3.Seq.BoundaryDispatch
 module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
+module WordSequence = Z3.Seq.WordDispatch
 
 fn check_sequence_rewrite (source target:expr)
   requires emp
@@ -106,13 +112,13 @@ fn check_sequence_rewrite (source target:expr)
                             SearchSequence.check source target || GroundPredicateSequence.check source target ||
                             ConditionalSequence.check source target || ElementSequence.check source target ||
                             CharacterSequence.check source target || BoundarySequence.check source target ||
-                            HigherOrderSequence.check source target))
+                            HigherOrderSequence.check source target || WordSequence.check source target))
 {
   Sequence.check source target || ScalarSequence.check source target || PredicateSequence.check source target ||
   TraversalSequence.check source target || WindowSequence.check source target || GroundSequence.check source target ||
   SearchSequence.check source target || GroundPredicateSequence.check source target ||
   ConditionalSequence.check source target || ElementSequence.check source target || CharacterSequence.check source target ||
-  BoundarySequence.check source target || HigherOrderSequence.check source target
+  BoundarySequence.check source target || HigherOrderSequence.check source target || WordSequence.check source target
 }
 
 fn check_regex_rewrite (source target:expr)
@@ -120,10 +126,17 @@ fn check_regex_rewrite (source target:expr)
   returns accepted:bool
   ensures pure (accepted == (Regex.check source target || ReverseRegex.check source target ||
                             LoopRegex.check source target || ClosureRegex.check source target ||
-                            MembershipRegex.check source target))
+                            MembershipRegex.check source target ||
+                            StructuralMembershipRegex.check source target ||
+                            RangeEmptinessRegex.check source target ||
+                            RepetitionRegex.check source target ||
+                            SingletonRegex.check source target || CharacterClassRegex.check source target))
 {
   Regex.check source target || ReverseRegex.check source target ||
-  LoopRegex.check source target || ClosureRegex.check source target || MembershipRegex.check source target
+  LoopRegex.check source target || ClosureRegex.check source target || MembershipRegex.check source target ||
+  StructuralMembershipRegex.check source target || RangeEmptinessRegex.check source target ||
+  RepetitionRegex.check source target || SingletonRegex.check source target ||
+  CharacterClassRegex.check source target
 }
 
 fn check_basic_rewrite (source target:expr)

@@ -432,6 +432,7 @@ class ScopedAcceptance(unittest.TestCase):
         self.publish.assert_not_called()
 
     def test_single_gain_is_sufficient_by_default(self):
+        vars(self.args).pop("minimum_gains", None)
         self.numbers = {min(self.numbers)}
         self.args.rows = self.numbers
         self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
@@ -469,6 +470,20 @@ class ScopedAcceptance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must be positive"):
             self.update()
         self.publish.assert_not_called()
+
+
+class ArithmeticIndexedScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-indexed"
+    row_numbers = set(range(271, 280))
+
+    def setUp(self):
+        super().setUp()
+        self.args.minimum_gains = len(self.numbers)
+
+
+class ArithmeticRealPowerScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-real-power"
+    row_numbers = {112, 113, 135, *range(225, 230), 234, 235}
 
 
 class ArithmeticPowerScopedAcceptance(ScopedAcceptance):
@@ -521,6 +536,38 @@ class RegexAlgebraScopedAcceptance(ScopedAcceptance):
 class RegexStructuralScopedAcceptance(ScopedAcceptance):
     family = "regex-structural"
     row_numbers = {829, 833, 848, 850, 865, 866, 867, 872, 873, 878}
+
+class RegexGroundScopedAcceptance(ScopedAcceptance):
+    family = "regex-ground"
+    row_numbers = {917, 918, 939, 940, 941, 954, 955, 956, 958, 959}
+
+class RegexLanguageScopedAcceptance(ScopedAcceptance):
+    family = "regex-language"
+    row_numbers = {931, 932, 933, 976, 977, 978, 980, 982, 983, 984}
+
+class RegexIntervalWordScopedAcceptance(ScopedAcceptance):
+    family = "regex-interval-word"
+    row_numbers = {830, 859, 862, 863, 876, 935, 943, 946, 947, 948}
+
+class RegexLoopAlgebraScopedAcceptance(ScopedAcceptance):
+    family = "regex-loop-algebra"
+    row_numbers = {836, 837, 842, 843, 844, 845, 846, 847, 860, 861}
+
+class SequenceEqualityScopedAcceptance(ScopedAcceptance):
+    family = "sequence-equality"
+    row_numbers = {688, 690, 692, *range(810, 816), 821, 822, 823}
+
+class SequenceReplacementScopedAcceptance(ScopedAcceptance):
+    family = "sequence-replacement"
+    row_numbers = {676, 677, 678, 724, 729, 731, 732, 733, 735, 736}
+
+class SequenceSearchExtendedScopedAcceptance(ScopedAcceptance):
+    family = "sequence-search-extended"
+    row_numbers = {707, 708, 710, 712, 713, 715, 716, 717, 722, 723}
+
+class SequenceNumericScopedAcceptance(ScopedAcceptance):
+    family = "sequence-numeric"
+    row_numbers = {780, 781, 783, 785, 786, 787, 789, 805, 816, 817}
 
 
 class BvScopedAcceptance(ScopedAcceptance):

@@ -850,6 +850,16 @@ add_controls({10516 + i: (f"regex_loop_reject_{i}", 1) for i in range(16)})
 add_controls({10600 + i: (f"regex_closure_accept_{i}", 0) for i in range(20)})
 add_controls({32000 + i: (f"regex_membership_accept_{i}", 0) for i in range(20)})
 add_controls({32020 + i: (f"regex_membership_refuse_{i}", 1) for i in range(20)})
+add_controls({34000 + i: (f"regex_structural_membership_accept_{i}", 0) for i in range(20)})
+add_controls({34020 + i: (f"regex_structural_membership_refuse_{i}", 1) for i in range(20)})
+add_controls({35000 + i: (f"regex_range_emptiness_accept_{i}", 0) for i in range(20)})
+add_controls({35020 + i: (f"regex_range_emptiness_refuse_{i}", 1) for i in range(20)})
+add_controls({36000 + i: (f"regex_repetition_accept_{i}", 0) for i in range(20)})
+add_controls({37000 + i: (f"regex_singleton_class_accept_{i}", 0) for i in range(20)})
+add_controls({37020 + i: (f"regex_singleton_class_refuse_{i}", 1) for i in range(20)})
+add_controls({38000 + i: (f"sequence_word_accept_{i}", 0) for i in range(20)})
+add_controls({38020 + i: (f"sequence_word_refuse_{i}", 1) for i in range(20)})
+add_controls({36020 + i: (f"regex_repetition_refuse_{i}", 1) for i in range(20)})
 add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
@@ -1177,12 +1187,102 @@ REGEX_STRUCTURAL_CONTROLS = {
 }
 add_controls({index: control for index, control in REGEX_STRUCTURAL_CONTROLS.items()
               if 33000 <= index < 33040})
+REGEX_GROUND_CONTROLS = {
+    **REGEX_STRUCTURAL_CONTROLS,
+    **{34000 + i: (f"regex_ground_accept_{i}", 0) for i in range(20)},
+    **{34020 + i: (f"regex_ground_refuse_{i}", 1) for i in range(28)},
+}
+REGEX_LANGUAGE_CONTROLS = {
+    **REGEX_GROUND_CONTROLS,
+    **{35000 + i: (f"regex_language_accept_{i}", 0) for i in range(20)},
+    **{35020 + i: (f"regex_language_refuse_{i}", 1) for i in range(28)},
+}
+# These IDs overlap other families; execute them through their scoped libraries.
+REGEX_INTERVAL_WORD_CONTROLS = {
+    **REGEX_LANGUAGE_CONTROLS,
+    **{36000 + i: (f"regex_interval_word_accept_{i}", 0) for i in range(20)},
+    **{36020 + i: (f"regex_interval_word_refuse_{i}", 1) for i in range(28)},
+}
+REGEX_LOOP_ALGEBRA_CONTROLS = {
+    **REGEX_INTERVAL_WORD_CONTROLS,
+    **{40000 + i: (f"regex_loop_algebra_accept_{i}", 0) for i in range(20)},
+    **{40020 + i: (f"regex_loop_algebra_refuse_{i}", 1) for i in range(28)},
+    40050: ("regex_loop_algebra_wrong_advertised_root", 4294967295),
+    40051: ("regex_loop_algebra_disconnected_transitivity", 4294967295),
+    40052: ("regex_loop_algebra_shared_pending_occurrences", 2),
+}
+SEQUENCE_EQUALITY_CONTROLS = {
+    **{6600 + i: (f"sequence_algebra_accept_{i}", 0) for i in range(28)},
+    **{6700 + i: (f"sequence_algebra_reject_{i}", 1) for i in range(16)},
+    **{37000 + i: (f"sequence_equality_accept_{i}", 0) for i in range(20)},
+    **{37020 + i: (f"sequence_equality_refuse_{i}", 1) for i in range(28)},
+    37048: ("sequence_equality_retained_reflexivity", 0),
+    37049: ("sequence_equality_retained_unknown", 1),
+    37050: ("sequence_equality_wrong_advertised_root", 4294967295),
+    37051: ("sequence_equality_disconnected_transitivity", 4294967295),
+    37052: ("sequence_equality_shared_pending_occurrences", 2),
+}
+SEQUENCE_REPLACEMENT_CONTROLS = {
+    **SEQUENCE_EQUALITY_CONTROLS,
+    **{38000 + i: (f"sequence_replacement_accept_{i}", 0) for i in range(20)},
+    **{38020 + i: (f"sequence_replacement_refuse_{i}", 1) for i in range(28)},
+    38050: ("sequence_replacement_wrong_advertised_root", 4294967295),
+    38051: ("sequence_replacement_disconnected_transitivity", 4294967295),
+    38052: ("sequence_replacement_shared_pending_occurrences", 2),
+}
+SEQUENCE_SEARCH_EXTENDED_CONTROLS = {
+    **SEQUENCE_REPLACEMENT_CONTROLS,
+    **{index: CONTROLS[index] for index in range(9800, 9849)},
+    **{39000 + i: (f"sequence_search_extended_accept_{i}", 0) for i in range(20)},
+    **{39020 + i: (f"sequence_search_extended_refuse_{i}", 1) for i in range(28)},
+    39050: ("sequence_search_extended_wrong_advertised_root", 4294967295),
+    39051: ("sequence_search_extended_disconnected_transitivity", 4294967295),
+    39052: ("sequence_search_extended_shared_pending_occurrences", 2),
+}
 ARITHMETIC_POWER_CONTROLS = {
-    **{25000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
-    **{25100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
-    25200: ("power_product_wrong_advertised_root", 4294967295),
-    25201: ("power_product_disconnected_transitivity", 4294967295),
-    25202: ("power_product_shared_pending_occurrences", 2),
+    **{40000 + i: (f"power_product_accept_{i}", 0) for i in range(12)},
+    **{40100 + i: (f"power_product_classifier_reject_{i}", 0) for i in range(14)},
+    40200: ("power_product_wrong_advertised_root", 4294967295),
+    40201: ("power_product_disconnected_transitivity", 4294967295),
+    40202: ("power_product_shared_pending_occurrences", 2),
+    **{40300 + i: (f"power_product_zero_accept_{i}", 0) for i in range(8)},
+    **{40400 + i: (f"power_product_zero_classifier_reject_{i}", 0) for i in range(8)},
+    **{40500 + i: (f"power_odd_sign_accept_{i}", 0) for i in range(6)},
+    **{40600 + i: (f"power_odd_sign_classifier_reject_{i}", 0) for i in range(8)},
+    **{40700 + i: (f"power_odd_product_sign_accept_{i}", 0) for i in range(10)},
+    **{40800 + i: (f"power_odd_product_sign_classifier_reject_{i}", 0) for i in range(12)},
+    **{40900 + i: (f"product_nonnegative_accept_{i}", 0) for i in range(4)},
+    **{41000 + i: (f"product_nonnegative_classifier_reject_{i}", 0) for i in range(6)},
+    **{41100 + i: (f"power_common_exponent_accept_{i}", 0) for i in range(10)},
+    **{41200 + i: (f"power_common_exponent_classifier_reject_{i}", 0) for i in range(12)},
+    **{41300 + i: (f"power_common_base_accept_{i}", 0) for i in range(12)},
+    **{41400 + i: (f"power_common_base_classifier_reject_{i}", 0) for i in range(12)},
+}
+ARITHMETIC_INDEXED_CONTROLS = {
+    **{42000 + i: (f"indexed_integer_unsupported_or_false_{i}", 1) for i in range(14)},
+    42014: ("indexed_integer_wrong_advertised_root", 4294967295),
+    42015: ("indexed_integer_shared_pending_occurrences", 2),
+    **{42100 + i: (f"indexed_integer_accept_{i}", 0) for i in range(30)},
+    **{42200 + i: (f"indexed_integer_false_or_out_of_scope_{i}", 1) for i in range(12)},
+}
+ARITHMETIC_REAL_POWER_CONTROLS = {
+    **{43000 + i: (f"real_power_accept_{i}", 0) for i in range(34)},
+    **{43100 + i: (f"real_power_false_or_unsupported_{i}", 1) for i in range(29)},
+    43200: ("real_power_wrong_advertised_root", 4294967295),
+    43201: ("real_power_disconnected_transitivity", 4294967295),
+    43202: ("real_power_shared_pending_occurrences", 2),
+    **{43300 + i: (f"real_power_composition_accept_{i}", 0) for i in range(18)},
+    **{43400 + i: (f"real_power_composition_false_or_unsupported_{i}", 1) for i in range(18)},
+    **{43500 + i: (f"real_power_algebraic_accept_{i}", 0) for i in range(4)},
+    **{43600 + i: (f"real_power_algebraic_false_or_unsupported_{i}", 1) for i in range(9)},
+}
+SEQUENCE_NUMERIC_CONTROLS = {
+    **SEQUENCE_SEARCH_EXTENDED_CONTROLS,
+    **{41000 + i: (f"sequence_numeric_accept_{i}", 0) for i in range(36)},
+    **{41036 + i: (f"sequence_numeric_refuse_{i}", 1) for i in range(28)},
+    41070: ("sequence_numeric_wrong_advertised_root", 4294967295),
+    41071: ("sequence_numeric_disconnected_transitivity", 4294967295),
+    41072: ("sequence_numeric_shared_pending_occurrences", 2),
 }
 INDEXED_LEGACY_CONTROLS = {
     **{40000 + i: (f"indexed_integer_{i}", 0 if i < 9 else 1) for i in range(14)},
@@ -1211,7 +1311,9 @@ BV_NAND_NOR_CONTROLS = {
 add_controls(BV_NAND_NOR_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bv-nand-nor": {340},
-                    "legacy-smod": {527},
+                   "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
+                   "arithmetic-indexed": range(271, 280),
+                   "legacy-smod": {527},
                    "bv-subtraction": {288, 296},
                    "indexed-legacy": {271, 272, 274, 276, 277, 279, 517, 520, 524, 526},
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
@@ -1223,6 +1325,14 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "character": range(986, 1000),
                    "regex-algebra": {832, 834, 835, 838, 839, 840, 841, 849, 888, 900},
                    "regex-structural": {829, 833, 848, 850, 865, 866, 867, 872, 873, 878},
+                   "regex-ground": {917, 918, 939, 940, 941, 954, 955, 956, 958, 959},
+                   "regex-language": {931, 932, 933, 976, 977, 978, 980, 982, 983, 984},
+                   "regex-interval-word": {830, 859, 862, 863, 876, 935, 943, 946, 947, 948},
+                   "regex-loop-algebra": {836, 837, 842, 843, 844, 845, 846, 847, 860, 861},
+                   "sequence-equality": {688, 690, 692, *range(810, 816), 821, 822, 823},
+                   "sequence-replacement": {676, 677, 678, 724, 729, 731, 732, 733, 735, 736},
+                   "sequence-search-extended": {707, 708, 710, 712, 713, 715, 716, 717, 722, 723},
+                   "sequence-numeric": {780, 781, 783, 785, 786, 787, 789, 805, 816, 817},
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
@@ -1600,11 +1710,25 @@ def prepare(args):
             "theories/seq/Z3.Seq.CharacterDispatch.fst",
             "theories/seq/Z3.Seq.BoundaryDispatch.fst",
             "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
+            "theories/seq/Z3.Seq.EqualityDispatch.fst",
+            "theories/seq/Z3.Seq.ReplacementDispatch.fst",
+            "theories/seq/Z3.Seq.SearchExtendedDispatch.fst",
+            "theories/seq/Z3.Seq.NumericDispatch.fst",
             "theories/regex/Z3.Regex.ReverseDispatch.fst",
             "theories/regex/Z3.Regex.LoopDispatch.fst",
             "theories/regex/Z3.Regex.ClosureDispatch.fst",
             "theories/regex/Z3.Regex.MembershipDispatch.fst",
-            "theories/regex/Z3.Regex.StructuralDispatch.fst"], verification_directory), verification_directory))
+            "theories/regex/Z3.Regex.StructuralDispatch.fst",
+            "theories/regex/Z3.Regex.GroundDispatch.fst",
+            "theories/regex/Z3.Regex.LanguageDispatch.fst",
+            "theories/regex/Z3.Regex.IntervalWordDispatch.fst",
+            "theories/regex/Z3.Regex.LoopAlgebraDispatch.fst",
+            "theories/regex/Z3.Regex.MembershipStructureDispatch.fst",
+            "theories/regex/Z3.Regex.RangeEmptinessDispatch.fst",
+            "theories/regex/Z3.Regex.RepetitionDispatch.fst",
+            "theories/regex/Z3.Regex.SingletonDispatch.fst",
+            "theories/regex/Z3.Regex.CharacterClassDispatch.fst",
+            "theories/seq/Z3.Seq.WordDispatch.fst"], verification_directory), verification_directory))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1724,6 +1848,8 @@ def pulse(args):
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "arithmetic-real-power": "ArenaRealPowerTests",
+                       "arithmetic-indexed": "ArenaIndexedIntegerTests",
                        "arithmetic-power": "ArenaIntegerPowerProductTests",
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
@@ -1741,6 +1867,14 @@ def pulse(args):
                        "character": "ArenaCharacterTests",
                        "regex-algebra": "ArenaRegexAlgebraTests",
                        "regex-structural": "ArenaRegexStructuralTests",
+                       "regex-ground": "ArenaRegexGroundTests",
+                       "regex-language": "ArenaRegexLanguageTests",
+                       "regex-interval-word": "ArenaRegexIntervalWordTests",
+                       "regex-loop-algebra": "ArenaRegexLoopAlgebraTests",
+                       "sequence-equality": "ArenaSequenceEqualityTests",
+                       "sequence-replacement": "ArenaSequenceReplacementTests",
+                       "sequence-search-extended": "ArenaSequenceSearchExtendedTests",
+                       "sequence-numeric": "ArenaSequenceNumericTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     header = ["  requires emp", "  returns result:I.t", "  ensures emp", "{"]
     ordered = sorted(successful, key=lambda item: item["row"])
@@ -1825,7 +1959,17 @@ def pulse(args):
         (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
         (HERE / "ArenaRegexAlgebraTests.fst", "regex-algebra-verification.log", []),
         (HERE / "ArenaRegexStructuralTests.fst", "regex-structural-verification.log", []),
+        (HERE / "ArenaRegexGroundTests.fst", "regex-ground-verification.log", []),
+        (HERE / "ArenaRegexLanguageTests.fst", "regex-language-verification.log", []),
+        (HERE / "ArenaRegexIntervalWordTests.fst", "regex-interval-word-verification.log", []),
+        (HERE / "ArenaRegexLoopAlgebraTests.fst", "regex-loop-algebra-verification.log", []),
+        (HERE / "ArenaSequenceNumericTests.fst", "sequence-numeric-verification.log", []),
         (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
+        (HERE / "ArenaRegexMembershipStructureTests.fst", "regex-membership-structure-verification.log", []),
+        (HERE / "ArenaRegexRangeEmptinessTests.fst", "regex-range-emptiness-verification.log", []),
+        (HERE / "ArenaRegexRepetitionTests.fst", "regex-repetition-verification.log", []),
+        (HERE / "ArenaRegexSingletonClassTests.fst", "regex-singleton-class-verification.log", []),
+        (HERE / "ArenaSeqWordTests.fst", "sequence-word-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1883,7 +2027,22 @@ def pulse(args):
                 (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
                 (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
             ]
-        if family in {"regex-algebra", "regex-structural"}:
+        if family in {"sequence-equality", "sequence-replacement", "sequence-search-extended", "sequence-numeric"}:
+            checks.insert(1, (HERE / "ArenaSequenceAlgebraTests.fst",
+                              "sequence-algebra-verification.log", []))
+        if family in {"sequence-replacement", "sequence-search-extended", "sequence-numeric"}:
+            checks.insert(2, (HERE / "ArenaSequenceEqualityTests.fst",
+                              "sequence-equality-verification.log", []))
+        if family in {"sequence-search-extended", "sequence-numeric"}:
+            checks.insert(3, (HERE / "ArenaSequenceReplacementTests.fst",
+                              "sequence-replacement-verification.log", []))
+            checks.insert(4, (HERE / "ArenaSequenceSearchTests.fst",
+                              "sequence-search-verification.log", []))
+        if family == "sequence-numeric":
+            checks.insert(5, (HERE / "ArenaSequenceSearchExtendedTests.fst",
+                              "sequence-search-extended-verification.log", []))
+        if family in {"regex-algebra", "regex-structural", "regex-ground", "regex-language",
+                      "regex-interval-word", "regex-loop-algebra"}:
             checks[1:1] = [
                 (HERE / "ArenaSeqTests.fst", "regex-base-verification.log", []),
                 (HERE / "ArenaRegexReverseTests.fst", "regex-reverse-verification.log", []),
@@ -1891,9 +2050,22 @@ def pulse(args):
                 (HERE / "ArenaRegexClosureTests.fst", "regex-closure-verification.log", []),
                 (HERE / "ArenaRegexMembershipTests.fst", "regex-membership-verification.log", []),
             ]
-            if family == "regex-structural":
+            if family in {"regex-structural", "regex-ground", "regex-language", "regex-interval-word",
+                          "regex-loop-algebra"}:
                 checks.insert(1, (HERE / "ArenaRegexAlgebraTests.fst",
                                   "regex-algebra-verification.log", []))
+            if family in {"regex-ground", "regex-language", "regex-interval-word", "regex-loop-algebra"}:
+                checks.insert(1, (HERE / "ArenaRegexStructuralTests.fst",
+                                  "regex-structural-verification.log", []))
+            if family in {"regex-language", "regex-interval-word", "regex-loop-algebra"}:
+                checks.insert(1, (HERE / "ArenaRegexGroundTests.fst",
+                                  "regex-ground-verification.log", []))
+            if family in {"regex-interval-word", "regex-loop-algebra"}:
+                checks.insert(1, (HERE / "ArenaRegexLanguageTests.fst",
+                                  "regex-language-verification.log", []))
+            if family == "regex-loop-algebra":
+                checks.insert(1, (HERE / "ArenaRegexIntervalWordTests.fst",
+                                  "regex-interval-word-verification.log", []))
     if scoped and any("hi_div0:false" in item.get("options", "").split() for item in successful):
         checks.insert(1, (HERE / "ArenaLegacyBvReplay.fst", "legacy-bv-replay-verification.log", []))
     verify_fixtures(common, checks, output, args.jobs)
@@ -1911,6 +2083,8 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "arithmetic-real-power": ARITHMETIC_REAL_POWER_CONTROLS,
+                           "arithmetic-indexed": ARITHMETIC_INDEXED_CONTROLS,
                            "arithmetic-power": ARITHMETIC_POWER_CONTROLS,
                            "finite-field": FINITE_FIELD_CONTROLS,
                            "pseudo-boolean": PB_CONTROLS,
@@ -1920,6 +2094,14 @@ def pulse(args):
                            "character": CHARACTER_CONTROLS,
                            "regex-algebra": REGEX_ALGEBRA_CONTROLS,
                            "regex-structural": REGEX_STRUCTURAL_CONTROLS,
+                           "regex-ground": REGEX_GROUND_CONTROLS,
+                           "regex-language": REGEX_LANGUAGE_CONTROLS,
+                           "regex-interval-word": REGEX_INTERVAL_WORD_CONTROLS,
+                           "regex-loop-algebra": REGEX_LOOP_ALGEBRA_CONTROLS,
+                           "sequence-numeric": SEQUENCE_NUMERIC_CONTROLS,
+                           "sequence-equality": SEQUENCE_EQUALITY_CONTROLS,
+                           "sequence-replacement": SEQUENCE_REPLACEMENT_CONTROLS,
+                           "sequence-search-extended": SEQUENCE_SEARCH_EXTENDED_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,

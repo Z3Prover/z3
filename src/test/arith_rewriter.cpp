@@ -97,6 +97,30 @@ static void check_mod_constant_multiple() {
     ENSURE(a.is_zero(result));
 }
 
+static void check_lshr_zero_normalization() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    expr_ref x(m.mk_const("x", a.mk_int()), m);
+    expr_ref zero(a.mk_int(0), m);
+    for (unsigned width : {8u, 1u, 0u, 65u, 256u}) {
+        expr_ref modulus(a.mk_int(rational::power_of_two(width)), m);
+        expr_ref expected(a.mk_mod(x, modulus), m);
+        expr_ref result(a.mk_lshr(width, x, zero), m);
+        rw(expected);
+        rw(result);
+        ENSURE(result == expected);
+    }
+    for (int value : {259, -1, 256}) for (int shift : {0, 256, -256}) {
+        expr_ref operand(a.mk_int(value), m), amount(a.mk_int(shift), m);
+        expr_ref result(a.mk_lshr(8, operand, amount), m);
+        rw(result);
+        rational actual;
+        ENSURE(a.is_numeral(result, actual) && actual == mod(rational(value), rational(256)));
+    }
+}
+
 static void check_ashr_numerals() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -474,6 +498,7 @@ static void tst_inverse_trig_domains() {
 void tst_arith_rewriter() {
     check_arith_ineq_lhs();
     check_mod_constant_multiple();
+    check_lshr_zero_normalization();
     check_ashr_numerals();
     check_integer_power_syntax();
     check_power_declarations();

@@ -37,6 +37,7 @@ struct Z3_Arena_Array_Rewriter_node_s {
   uint32_t function_id;
   uint32_t function_arity;
   uint32_t function_domain;
+  uint32_t function_domain2;
   uint32_t function_range;
   uint32_t function_op;
 };

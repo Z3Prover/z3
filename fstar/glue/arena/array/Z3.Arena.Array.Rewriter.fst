@@ -29,8 +29,10 @@ let lemma_store (#carrier:eqtype) (#b:Type0) (p:request) (r:U.t) (av:U.t -> (ind
   else ()
 let lemma_map (#carrier:eqtype) (#b:Type0) (#c:Type0) (p:request) (av:U.t -> (index carrier) -> GTot b)
               (value:U.t -> GTot b) (f:U.t -> b -> GTot c) (j:(index carrier))
-  : Lemma (requires applicable p 9ul /\ (forall k. av p.a.id k == value p.base.id))
+  : Lemma (requires applicable p 9ul /\ p.source.arity = 1ul /\
+                    (forall k. av p.a.id k == value p.base.id))
           (ensures f p.source.function_id (av p.a.id j) == f p.source.function_id (value p.base.id)) = ()
+let lemma_binary_map (#carrier:eqtype) #b #c #d p left right x y f j = ()
 let lemma_equal_constants (#carrier:eqtype) (#b:Type0) (left right:(index carrier) -> GTot b) (x y:b)
   : Lemma (requires (forall j. left j == x /\ right j == y))
           (ensures (forall j. left j == right j) <==> x == y) =
@@ -58,6 +60,7 @@ let lemma_unary_set (p:request) (value:bool)
   : Lemma (requires applicable p 12ul) (ensures unary_set p.source.op value = value) = ()
 
 let lemma_select_map (#carrier:eqtype) #b #c p base mapped f point = ()
+let lemma_select_binary_map (#carrier:eqtype) #b #c #d p left right mapped f point = ()
 let lemma_select_as_array (#carrier:eqtype) #b p array f point = ()
 let lemma_store_order (#carrier:eqtype) #b p base ix value j =
   lemma_distinct_point p.source p.i p.j p.si p.sj ix;
@@ -123,6 +126,55 @@ let lemma_subset (#carrier:eqtype) p av =
   let point (j:(index carrier)) : Lemma ((av p.a.id j ==> av p.i.id j) <==>
                               (av p.a.id j && av p.i.id j) == av p.a.id j) = () in
   FStar.Classical.forall_intro point
+
+let lemma_point_or (#carrier:eqtype) (n:node)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
+  : Lemma (requires boolean_meaning n av /\ n.op = 4ul /\ n.function_op = 3ul)
+          (ensures av n.id j == (av n.arg0 j || av n.arg1 j)) = ()
+let boolean_or_shape (p:request) (r:U.t) =
+  p.source.op = 4ul && p.source.function_op = 3ul &&
+  p.source.arg0 = p.a.id && p.source.arg1 = p.i.id && p.i.op = 4ul &&
+  (if r = 24ul then p.i.function_op = 3ul &&
+     p.i.arg0 = p.other0.id && p.i.arg1 = p.other1.id &&
+     (p.a.id = p.other0.id || p.a.id = p.other1.id)
+   else p.i.function_op = 1ul && p.i.arg0 = p.a.id)
+let lemma_boolean_or_shape (p:request) (r:U.t)
+  : Lemma (requires applicable p r /\ (r = 24ul \/ r = 25ul))
+          (ensures boolean_or_shape p r) =
+  if r = 24ul then () else ()
+let lemma_boolean_or_points (#carrier:eqtype) (p:request) (r:U.t)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
+  : Lemma (requires boolean_or_shape p r /\ (r = 24ul \/ r = 25ul) /\
+                    boolean_meaning p.source av /\ boolean_meaning p.i av)
+          (ensures av p.source.id j == boolean_or_target p r av j) =
+  lemma_point_or p.source av j;
+  if r = 24ul then lemma_point_or p.i av j else lemma_point_not p.i av j
+#push-options "--fuel 0 --ifuel 0"
+let lemma_boolean_or (#carrier:eqtype) p r av j =
+  lemma_boolean_or_shape p r;
+  lemma_boolean_or_points p r av j
+#pop-options
+
+let lemma_idempotence_shape (p:request)
+  : Lemma (requires applicable p 26ul)
+    (ensures p.source.op = 4ul /\
+      (p.source.function_op = 2ul \/ p.source.function_op = 3ul) /\
+      p.source.arg0 = p.a.id /\ p.source.arg1 = p.a.id) =
+  assert_norm (applicable p 26ul ==
+    (boolean_inputs p && same_array p.source p.a &&
+      (boolean_map p.source 2ul 2ul || boolean_map p.source 2ul 3ul) &&
+      p.source.function_domain2 = p.source.range && p.a.id = p.i.id))
+let lemma_idempotence_point (#carrier:eqtype) (n:node)
+    (av:U.t -> (index carrier) -> GTot bool) (j:(index carrier))
+  : Lemma (requires boolean_meaning n av /\ n.op = 4ul /\
+      (n.function_op = 2ul \/ n.function_op = 3ul) /\ n.arg0 = n.arg1)
+    (ensures av n.id j == av n.arg0 j) =
+  if n.function_op = 2ul then lemma_point_and n av j else lemma_point_or n av j
+#push-options "--fuel 0 --ifuel 0"
+let lemma_boolean_idempotence (#carrier:eqtype) p av j =
+  lemma_idempotence_shape p;
+  lemma_idempotence_point p.source av j
+#pop-options
 
 let rec away (#carrier:eqtype) (#b:Type0) (stores:list ((index carrier) & b)) (point:(index carrier)) : GTot prop =
   match stores with

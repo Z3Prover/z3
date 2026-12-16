@@ -231,7 +231,8 @@ class CarrierDependencyTests(unittest.TestCase):
                        "theories/quantifier/Z3.Lambda.RootTests.fst",
                        "theories/quantifier/Z3.Quantifier.InstantiationRootTests.fst",
                        "glue/proof/Z3.Proof.Observation.Syntax.fst", "glue/proof/Z3.Proof.Observation.Soundness.fst",
-                       "glue/proof/Z3.Proof.Observation.SemanticsTests.fst"):
+                       "glue/proof/Z3.Proof.Observation.SemanticsTests.fst",
+                       "theories/arith/integer/Z3.Arith.Integer.Indexed.fst"):
             with self.subTest(module=module):
                 dependencies = checker_scope.dependency_closure(
                     checker_scope.dependency_command(FSTAR, [module]))

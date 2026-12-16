@@ -1923,8 +1923,8 @@ br_status arith_rewriter::mk_lshr_core(unsigned sz, expr* arg1, expr* arg2, expr
         return BR_DONE;
     }
     if (is_num_y && y == 0) {
-        result = arg1;
-        return BR_DONE;
+        result = m_util.mk_mod(arg1, m_util.mk_int(N));
+        return BR_REWRITE1;
     }
     if (is_num_x && is_num_y) {
         if (y >= sz)

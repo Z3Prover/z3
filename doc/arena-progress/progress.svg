@@ -4,21 +4,21 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena3-nary-nand-nor-1: 887 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped bv-nand-nor replay 2026-12-16T02:24:58.245224+00:00; other rows retained from 2026-12-15T17:06:13.972433+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena3-integrate-a6b3653ea: 1007 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Producer 2026-12-16T04:18:30.229652+00:00; F* replay 2026-12-16T04:02:57.937292+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 264 (+0/-0) full, 159 (+0/-0) partial | Checker ACCEPT: 887 (+1/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 266 (+0/-0) full, 163 (+0/-0) partial | Checker ACCEPT: 1007 (+1/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
-<text x="387" y="206" font-size="12" fill="#94a3b8">F* 152/222 matching rules checked</text>
+<text x="387" y="206" font-size="12" fill="#94a3b8">F* 177/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
 <text x="752" y="206" font-size="12" fill="#94a3b8">F* 262/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 32/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
-<text x="22" y="426" font-size="12" fill="#94a3b8">F* 249/418 matching rules checked</text>
+<text x="22" y="426" font-size="12" fill="#94a3b8">F* 344/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
 <text x="387" y="426" font-size="12" fill="#94a3b8">F* 32/44 matching rules checked</text>
 <text x="752" y="407" font-size="15">Finite sets (not array-backed sets)</text>
@@ -811,40 +811,32 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="511.78" cy="290.14" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="112"><title>Row 112: Compress repeated factors into powers under `mul_to_power`, not `expand_power`; arena additionally excludes `som`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M611.54 293.76l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="616.54" cy="298.76" r="1" fill="#fb923c"/>
 <path d="M611.54 289.26a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M611.54 289.26a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="611.54" cy="293.76" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="611.54" cy="293.76" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="113"><title>Row 113: Combine existing positive integral powers with matching bases during power-product compression
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M532.44 326.39l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="537.44" cy="331.39" r="1" fill="#fb923c"/>
 <path d="M532.44 321.89a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M532.44 321.89a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="532.44" cy="326.39" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="532.44" cy="326.39" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="114"><title>Row 114: Int symbolic common-exponent products: `x**e*y**e=(x*y)**e`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M548.44 274.07l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="553.44" cy="279.07" r="1" fill="#fb923c"/>
 <path d="M548.44 269.57a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M548.44 269.57a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="548.44" cy="274.07" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="548.44" cy="274.07" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="115"><title>Row 115: Int symbolic common-base products, with zero truncation for a nonunit base and either negative exponent
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M605.34 318.71l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="610.34" cy="323.71" r="1" fill="#fb923c"/>
 <path d="M605.34 314.21a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M605.34 314.21a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="605.34" cy="318.71" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="605.34" cy="318.71" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="116"><title>Row 116: Int: hoist common summands out of ITE branches during addition normalization under `hoist_ite`, with uniqueness checks
 F*: ACCEPT; producer: none; pending: 0
@@ -861,7 +853,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="596.75" cy="279.6" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="118"><title>Row 118: Evaluate mixed rational/algebraic sums under `algebraic_number_evaluator`, respecting evaluator degree guards
-F*: PARTIAL; producer: none; pending: 2
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M562.09 331.67l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="567.09" cy="336.67" r="1" fill="#fb923c"/>
@@ -870,7 +862,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="562.09" cy="331.67" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="119"><title>Row 119: Evaluate mixed rational/algebraic products under that option and degree guards
-F*: PARTIAL; producer: none; pending: 3
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M519.45 280.65l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="524.45" cy="285.65" r="1" fill="#fb923c"/>
@@ -984,13 +976,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="519.8" cy="328.66" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="135"><title>Row 135: Use powers with a positive numeral base as nonnegativity facts
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M554.89 268.02l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="559.89" cy="273.02" r="1" fill="#fb923c"/>
 <path d="M554.89 263.52a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M554.89 263.52a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="554.89" cy="268.02" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="554.89" cy="268.02" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="136"><title>Row 136: Int consecutive-factor nonnegativity: `x*(x±1)&gt;=0`
 F*: ACCEPT; producer: none; pending: 0
@@ -1063,31 +1053,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="494.28" cy="289.17" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="146"><title>Row 146: In zero equalities, positive integral powers with exponent greater than one reduce to their bases
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M625.56 288.35l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="630.56" cy="293.35" r="1" fill="#fb923c"/>
 <path d="M625.56 283.85a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M625.56 283.85a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="625.56" cy="288.35" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="625.56" cy="288.35" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="147"><title>Row 147: Bare power against zero in an inequality: positive integral exponent greater than two reduces to base when odd, square when even
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M529.25 335.24l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="534.25" cy="340.24" r="1" fill="#fb923c"/>
 <path d="M529.25 330.74a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M529.25 330.74a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="529.25" cy="335.24" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="529.25" cy="335.24" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="148"><title>Row 148: Apply that inequality degree reduction to powered factors inside a product
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M539.26 266.5l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="544.26" cy="271.5" r="1" fill="#fb923c"/>
 <path d="M539.26 262.0a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M539.26 262.0a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="539.26" cy="266.5" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="539.26" cy="266.5" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="149"><title>Row 149: Factor a common nonlinear factor out of a zero equality into zero alternatives
 F*: ACCEPT; producer: none; pending: 0
@@ -1181,7 +1165,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="522.43" cy="267.21" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="162"><title>Row 162: Evaluate algebraic comparisons/equalities under `algebraic_number_evaluator`
-F*: PARTIAL; producer: none; pending: 2
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M633.39 314.56l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="638.39" cy="319.56" r="1" fill="#fb923c"/>
@@ -1428,7 +1412,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="647.26" cy="312.88" r="2.6" fill="#c084fc" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="197"><title>Row 197: Evaluate algebraic/rational Real division under evaluator option, rational divisor nonzero
-F*: PARTIAL; producer: none; pending: 2
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M481.19 324.64l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="486.19" cy="329.64" r="1" fill="#fb923c"/>
@@ -1437,7 +1421,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="481.19" cy="324.64" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="198"><title>Row 198: Evaluate rational/algebraic Real division under evaluator option
-F*: PARTIAL; producer: none; pending: 2
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M588.74 257.53l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="593.74" cy="262.53" r="1" fill="#fb923c"/>
@@ -1446,7 +1430,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="588.74" cy="257.53" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="199"><title>Row 199: Evaluate algebraic/algebraic Real division under evaluator option, both algebraic degrees within `max_degree`
-F*: PARTIAL; producer: none; pending: 3
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M596.86 345.02l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="601.86" cy="350.02" r="1" fill="#fb923c"/>
@@ -1630,130 +1614,102 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="549.21" cy="251.04" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="225"><title>Row 225: Real `1^e=1`, `x^0=1`, `x^1=x`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M634.55 335.91l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="639.55" cy="340.91" r="1" fill="#fb923c"/>
 <path d="M634.55 331.41a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M634.55 331.41a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="634.55" cy="335.91" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="634.55" cy="335.91" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="226"><title>Row 226: Real `0^e` becomes `ite(e=0,1,0)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M460.57 303.13l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="465.57" cy="308.13" r="1" fill="#fb923c"/>
 <path d="M460.57 298.63a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M460.57 298.63a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="460.57" cy="303.13" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="460.57" cy="303.13" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="227"><title>Row 227: Rational Real-base evaluation for integral exponent with unsigned magnitude at most `max_degree`, nonzero base for reciprocal
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M632.07 266.22l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="637.07" cy="271.22" r="1" fill="#fb923c"/>
 <path d="M632.07 261.72a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M632.07 261.72a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="632.07" cy="266.22" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="632.07" cy="266.22" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="228"><title>Row 228: Numeric reciprocal `c^(-1)=1/c`, nonzero rational `c`, beyond degree cap; arena may reach it through guarded reciprocal rewriting
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M553.43 353.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="558.43" cy="358.8" r="1" fill="#fb923c"/>
 <path d="M553.43 349.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M553.43 349.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="553.43" cy="353.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="553.43" cy="353.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="229"><title>Row 229: Negative rational Real base with rational exponent of even denominator produces zero
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M497.21 261.38l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="502.21" cy="266.38" r="1" fill="#fb923c"/>
 <path d="M497.21 256.88a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M497.21 256.88a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="497.21" cy="261.38" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="497.21" cy="261.38" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="230"><title>Row 230: Negative-base zero rule involving an algebraic base or algebraic exponent
-F*: PARTIAL; producer: none; pending: 3
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M659.5 309.97l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="664.5" cy="314.97" r="1" fill="#fb923c"/>
 <path d="M659.5 305.47a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M659.5 305.47a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="659.5" cy="309.97" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="659.5" cy="309.97" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="231"><title>Row 231: Symbolic Real base and negative numeral exponent become zero-guarded reciprocal/power
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M476.0 331.07l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="481.0" cy="336.07" r="1" fill="#fb923c"/>
 <path d="M476.0 326.57a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M476.0 326.57a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="476.0" cy="331.07" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="476.0" cy="331.07" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="232"><title>Row 232: Direct nested Real-power flattening: positive integral inner exponent and positive integral outer exponent
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M584.15 250.98l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="589.15" cy="255.98" r="1" fill="#fb923c"/>
 <path d="M584.15 246.48a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M584.15 246.48a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="584.15" cy="250.98" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="584.15" cy="250.98" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="233"><title>Row 233: Direct nested Real-power flattening: positive integral inner exponent and negative integral outer exponent
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M608.78 348.23l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="613.78" cy="353.23" r="1" fill="#fb923c"/>
 <path d="M608.78 343.73a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M608.78 343.73a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="608.78" cy="348.23" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="608.78" cy="348.23" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="234"><title>Row 234: Expand Real power under `expand_power`, unsigned exponent greater than one and at most `max_degree`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M463.56 284.96l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="468.56" cy="289.96" r="1" fill="#fb923c"/>
 <path d="M463.56 280.46a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M463.56 280.46a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="463.56" cy="284.96" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="463.56" cy="284.96" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="235"><title>Row 235: Expand eligible arithmetic-family-base Real powers under `som`, same exponent bound
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M653.58 280.71l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="658.58" cy="285.71" r="1" fill="#fb923c"/>
 <path d="M653.58 276.21a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M653.58 276.21a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="653.58" cy="280.71" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="653.58" cy="280.71" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="236"><title>Row 236: Split nonintegral numeral exponent `p/q` when numerator is not one, after earlier cases
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M518.6 350.63l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="523.6" cy="355.63" r="1" fill="#fb923c"/>
 <path d="M518.6 346.13a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M518.6 346.13a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="518.6" cy="350.63" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="518.6" cy="350.63" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="237"><title>Row 237: Exact rational root evaluation with unsigned numerator/denominator at most `max_degree`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M527.11 251.48l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="532.11" cy="256.48" r="1" fill="#fb923c"/>
 <path d="M527.11 246.98a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M527.11 246.98a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="527.11" cy="251.48" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="527.11" cy="251.48" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="238"><title>Row 238: Construct irrational algebraic roots under evaluator option and exponent bounds
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M650.29 327.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="655.29" cy="332.8" r="1" fill="#fb923c"/>
 <path d="M650.29 323.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M650.29 323.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="650.29" cy="327.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="650.29" cy="327.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="239"><title>Row 239: Evaluate powers/roots of algebraic bases under evaluator option, exponent bounds, and base-degree guard
 F*: PARTIAL; producer: none; pending: 1
@@ -2045,65 +2001,59 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 </g>
 <g data-row="271"><title>Row 271: Indexed integer `band`: numeral evaluation after reduction modulo `2^width`
 F*: ACCEPT; producer: none; pending: 0
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M515.34 243.96a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M515.34 243.96a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <circle cx="515.34" cy="248.46" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="272"><title>Row 272: Indexed integer `band`: zero operand annihilation
 F*: ACCEPT; producer: none; pending: 0
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M662.9 321.39a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M662.9 321.39a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <circle cx="662.9" cy="325.89" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="273"><title>Row 273: Indexed integer `band`: low-bit numeral mask becomes modulo mask-plus-one
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M452.77 320.49l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="457.77" cy="325.49" r="1" fill="#fb923c"/>
 <path d="M452.77 315.99a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M452.77 315.99a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="452.77" cy="320.49" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="452.77" cy="320.49" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="274"><title>Row 274: Indexed integer `shl`: numeral evaluation with normalized amount; overshift becomes zero
 F*: ACCEPT; producer: none; pending: 0
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M615.13 246.17a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M615.13 246.17a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <circle cx="615.13" cy="250.67" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="275"><title>Row 275: Indexed integer `shl`: numeral amount below width becomes multiplication modulo `2^width`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M586.25 359.3l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="591.25" cy="364.3" r="1" fill="#fb923c"/>
 <path d="M586.25 354.8a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M586.25 354.8a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="586.25" cy="359.3" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="586.25" cy="359.3" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="276"><title>Row 276: Indexed integer `shl`: normalized zero left operand becomes zero
 F*: ACCEPT; producer: none; pending: 0
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M465.8 264.37a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M465.8 264.37a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <circle cx="465.8" cy="268.87" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="277"><title>Row 277: Indexed integer `lshr`: numeral evaluation and normalized zero-left rule
 F*: ACCEPT; producer: none; pending: 0
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M672.87 288.9a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M672.87 288.9a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <circle cx="672.87" cy="293.4" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="278"><title>Row 278: Indexed integer `lshr`: normalized zero shift amount returns operand
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M487.8 348.0l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="492.8" cy="353.0" r="1" fill="#fb923c"/>
 <path d="M487.8 343.5a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M487.8 343.5a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="487.8" cy="348.0" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="487.8" cy="348.0" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="279"><title>Row 279: Indexed integer `ashr`: numeral evaluation and normalized zero-left rule
 F*: ACCEPT; producer: none; pending: 0
@@ -3785,7 +3735,7 @@ Carcara: TIMEOUT; Lean: SUCCESS; matching artifact: False</title>
 </g>
 <g data-row="517"><title>Row 517: Regular zero-divisor operation with `hi_div0=false` becomes its unary div0 function
 F*: ACCEPT; producer: full; pending: 0
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M996.15 248.14a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M996.15 248.14a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M996.15 249.44l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
@@ -3806,7 +3756,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 </g>
 <g data-row="520"><title>Row 520: Regular operation with a potentially zero divisor and `hi_div0=false` becomes the div0/internal ITE
 F*: ACCEPT; producer: full; pending: 0
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M1044.58 296.75a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1044.58 296.75a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1044.58 298.05l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
@@ -3848,7 +3798,7 @@ Carcara: TIMEOUT; Lean: SUCCESS; matching artifact: False</title>
 </g>
 <g data-row="526"><title>Row 526: The preceding rule with configured div0 semantics becomes `ite(x=0,urem0(ALL),x−1)`
 F*: ACCEPT; producer: none; pending: 0
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M894.97 358.36a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M894.97 358.36a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <circle cx="894.97" cy="362.86" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
@@ -4276,13 +4226,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="178.65" cy="520.5" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="587"><title>Row 587: Coalesce adjacent concrete string pieces when enabled
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M210.49 516.89l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="215.49" cy="521.89" r="1" fill="#fb923c"/>
 <path d="M210.49 512.39a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M210.49 512.39a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="210.49" cy="516.89" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="210.49" cy="516.89" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="588"><title>Row 588: Length of literal, empty sequence, or unit becomes constant
 F*: ACCEPT; producer: partial; pending: 0
@@ -4894,7 +4842,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="141.72" cy="548.97" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="673"><title>Row 673: Boundary pruning removes every source piece: needle equals empty
-F*: PARTIAL; producer: none; pending: 2
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M199.19 483.23l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="204.19" cy="488.23" r="1" fill="#fb923c"/>
@@ -4917,31 +4865,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="120.11" cy="516.39" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="676"><title>Row 676: `contains(replace(s,p,q),c) = contains(s,c)`, concrete singleton `c` absent from concrete `p,q`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M257.87 499.78l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="262.87" cy="504.78" r="1" fill="#fb923c"/>
 <path d="M257.87 495.28a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M257.87 495.28a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="257.87" cy="499.78" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="257.87" cy="499.78" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="677"><title>Row 677: Concrete unit needle differs from both concrete units of source replacement: remove replacement
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M177.49 560.62l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="182.49" cy="565.62" r="1" fill="#fb923c"/>
 <path d="M177.49 556.12a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M177.49 556.12a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="177.49" cy="560.62" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="177.49" cy="560.62" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="678"><title>Row 678: Apply unit-replacement elimination recursively under concat/extract, initial depth four
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M157.43 487.21l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="162.43" cy="492.21" r="1" fill="#fb923c"/>
 <path d="M157.43 482.71a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M157.43 482.71a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="157.43" cy="487.21" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="157.43" cy="487.21" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="679"><title>Row 679: Public `reduce_contains`: known unit/literal chunk emits prefix alternatives at unit/character positions
 F*: PARTIAL; producer: none; pending: 1
@@ -5008,7 +4950,7 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M182.22 477.83l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="687"><title>Row 687: Fold seed is candidate; lambda retains accumulator at corresponding concat edge: true
-F*: PARTIAL; producer: none; pending: 2
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M258.07 547.85l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="263.07" cy="552.85" r="1" fill="#fb923c"/>
@@ -5017,13 +4959,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="258.07" cy="547.85" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="688"><title>Row 688: Compatible leading literals in prefix check: remove matched portion and continue
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M114.45 525.05l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="119.45" cy="530.05" r="1" fill="#fb923c"/>
 <path d="M114.45 520.55a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M114.45 520.55a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="114.45" cy="525.05" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="114.45" cy="525.05" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="689"><title>Row 689: Prefix candidate consumed within source&#x27;s leading literal: true
 F*: ACCEPT; producer: none; pending: 0
@@ -5033,13 +4973,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="250.68" cy="491.38" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="690"><title>Row 690: Required literal conflicts with source literal, or source ends before longer required literal: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M193.81 564.28l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="198.81" cy="569.28" r="1" fill="#fb923c"/>
 <path d="M193.81 559.78a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M193.81 559.78a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="193.81" cy="564.28" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="193.81" cy="564.28" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="691"><title>Row 691: Matching front/back concat pieces cancel
 F*: ACCEPT; producer: none; pending: 0
@@ -5049,13 +4987,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="140.57" cy="490.26" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="692"><title>Row 692: Aligned pieces are `are_distinct`: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M276.84 526.35l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="281.84" cy="531.35" r="1" fill="#fb923c"/>
 <path d="M276.84 521.85a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M276.84 521.85a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="276.84" cy="526.35" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="276.84" cy="526.35" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="693"><title>Row 693: Aligned unequal units accumulate equality obligations
 F*: ACCEPT; producer: none; pending: 0
@@ -5122,13 +5058,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="271.62" cy="541.31" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="701"><title>Row 701: Source maximum length at most candidate minimum length: equality
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M113.01 534.66l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="118.01" cy="539.66" r="1" fill="#fb923c"/>
 <path d="M113.01 530.16a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M113.01 530.16a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="113.01" cy="534.66" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="113.01" cy="534.66" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="702"><title>Row 702: Two-argument first index becomes three-argument index with zero offset
 F*: ACCEPT; producer: none; pending: 0
@@ -5166,22 +5100,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M137.76 553.01l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="707"><title>Row 707: Empty needle, arbitrary offset: `ite(0&lt;=i and i&lt;=len(s),i,-1)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M192.66 476.54l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="197.66" cy="481.54" r="1" fill="#fb923c"/>
 <path d="M192.66 472.04a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M192.66 472.04a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="192.66" cy="476.54" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="192.66" cy="476.54" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="708"><title>Row 708: Empty source: `ite(i=0 and needle=ε,0,-1)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M256.17 554.83l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="261.17" cy="559.83" r="1" fill="#fb923c"/>
 <path d="M256.17 550.33a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M256.17 550.33a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="256.17" cy="554.83" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="256.17" cy="554.83" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="709"><title>Row 709: Identical source/needle, nonzero numeral offset: `-1`
 F*: ACCEPT; producer: partial; pending: 0
@@ -5191,13 +5121,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <rect x="104.2" y="516.61" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="710"><title>Row 710: Identical source/needle, symbolic offset: `ite(i=0,0,-1)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M263.94 493.04l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="268.94" cy="498.04" r="1" fill="#fb923c"/>
 <path d="M263.94 488.54a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M263.94 488.54a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="263.94" cy="493.04" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="263.94" cy="493.04" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="711"><title>Row 711: Source extract&#x27;s numeral requested length below numeral search offset: `-1`
 F*: ACCEPT; producer: none; pending: 0
@@ -5207,22 +5135,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="181.83" cy="567.69" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="712"><title>Row 712: Positive numeral offset consumes leading units: search remainder and restore skipped count only on success
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M145.02 483.55l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="150.02" cy="488.55" r="1" fill="#fb923c"/>
 <path d="M145.02 479.05a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M145.02 479.05a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="145.02" cy="483.55" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="145.02" cy="483.55" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="713"><title>Row 713: Zero offset, leading units distinct from needle&#x27;s first unit: skip them and restore count on success
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M282.26 532.88l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="287.26" cy="537.88" r="1" fill="#fb923c"/>
 <path d="M282.26 528.38a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M282.26 528.38a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="282.26" cy="532.88" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="282.26" cy="532.88" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="714"><title>Row 714: Source classified shorter than needle, zero offset: `-1`
 F*: ACCEPT; producer: none; pending: 0
@@ -5232,31 +5156,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="116.19" cy="544.64" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="715"><title>Row 715: Equal-length operands: guarded source equality and zero-offset result, otherwise `-1`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M223.74 477.53l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="228.74" cy="482.53" r="1" fill="#fb923c"/>
 <path d="M223.74 473.03a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M223.74 473.03a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="223.74" cy="477.53" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="223.74" cy="477.53" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="716"><title>Row 716: Zero offset and unit-headed source: test needle prefix, otherwise recurse on tail with success offset adjustment
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M231.86 565.02l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="236.86" cy="570.02" r="1" fill="#fb923c"/>
 <path d="M231.86 560.52a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M231.86 560.52a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="231.86" cy="565.02" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="231.86" cy="565.02" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="717"><title>Row 717: Concrete unit needle unaffected by bounded recursive replacement elimination: search simplified source
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M111.49 503.12l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="116.49" cy="508.12" r="1" fill="#fb923c"/>
 <path d="M111.49 498.62a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M111.49 498.62a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="111.49" cy="503.12" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="111.49" cy="503.12" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="718"><title>Row 718: Concrete source/needle: evaluated last index
 F*: ACCEPT; producer: none; pending: 0
@@ -5287,31 +5205,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="272.01" cy="548.52" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="722"><title>Row 722: Last-index operands classified equal length: `ite(source=needle,0,-1)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M103.36 529.46l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="108.36" cy="534.46" r="1" fill="#fb923c"/>
 <path d="M103.36 524.96a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M103.36 524.96a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="103.36" cy="529.46" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="103.36" cy="529.46" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="723"><title>Row 723: Last-index source classified longer and suffix-vector comparison succeeds after definite mismatches: preceding-prefix length
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M253.07 484.26l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="258.07" cy="489.26" r="1" fill="#fb923c"/>
 <path d="M253.07 479.76a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M253.07 479.76a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="253.07" cy="484.26" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="253.07" cy="484.26" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="724"><title>Row 724: All-literal first replacement evaluation
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M201.35 570.35l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="206.35" cy="575.35" r="1" fill="#fb923c"/>
 <path d="M201.35 565.85a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M201.35 565.85a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="201.35" cy="570.35" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="201.35" cy="570.35" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="725"><title>Row 725: `replace(s,p,p) = s`
 F*: ACCEPT; producer: none; pending: 0
@@ -5342,13 +5254,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="205.12" cy="473.14" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="729"><title>Row 729: `replace(s,at(s,0),ε) = extract(s,1,len(s))`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M251.35 561.71l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="256.35" cy="566.71" r="1" fill="#fb923c"/>
 <path d="M251.35 557.21a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M251.35 557.21a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="251.35" cy="561.71" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="251.35" cy="561.71" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="730"><title>Row 730: Empty source and needle with positive minimum length: empty source
 F*: ACCEPT; producer: none; pending: 0
@@ -5358,34 +5268,28 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="101.43" cy="512.43" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="731"><title>Row 731: First source concat operand identical to entire needle: replace first operand
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M276.72 496.18l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="281.72" cy="501.18" r="1" fill="#fb923c"/>
 <path d="M276.72 491.68a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M276.72 491.68a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="276.72" cy="496.18" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="276.72" cy="496.18" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="732"><title>Row 732: Leading literal contains literal needle, replacement literal: replace within leading literal
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M168.27 569.83l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="173.27" cy="574.83" r="1" fill="#fb923c"/>
 <path d="M168.27 565.33a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M168.27 565.33a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="168.27" cy="569.83" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="168.27" cy="569.83" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="733"><title>Row 733: First matching concat-unit window after only impossible earlier starts: splice replacement
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M152.28 477.21l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="157.28" cy="482.21" r="1" fill="#fb923c"/>
 <path d="M152.28 472.71a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M152.28 472.71a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="152.28" cy="477.21" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="152.28" cy="477.21" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="734"><title>Row 734: Matching partial terminal window after impossible earlier starts: ITE checking remaining suffix equals whole needle
-F*: PARTIAL; producer: none; pending: 2
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M285.11 540.11l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="290.11" cy="545.11" r="1" fill="#fb923c"/>
@@ -5394,22 +5298,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="285.11" cy="540.11" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="735"><title>Row 735: Leading unit starts provably mismatch: skip them
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M104.67 540.28l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="109.67" cy="545.28" r="1" fill="#fb923c"/>
 <path d="M104.67 535.78a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M104.67 535.78a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="104.67" cy="540.28" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="104.67" cy="540.28" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="736"><title>Row 736: Nonempty skipped prefix before first undecidable start: preserve prefix and recurse on remainder
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M237.94 476.72l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="242.94" cy="481.72" r="1" fill="#fb923c"/>
 <path d="M237.94 472.22a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M237.94 472.22a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="237.94" cy="476.72" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="237.94" cy="476.72" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="737"><title>Row 737: `replace_all(s,ε,q) = s`
 F*: PARTIAL; producer: none; pending: 1
@@ -5761,22 +5661,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="196.86" cy="579.04" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="780"><title>Row 780: Numeral unsigned-BV-to-string gives decimal string
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M119.16 480.49l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="124.16" cy="485.49" r="1" fill="#fb923c"/>
 <path d="M119.16 475.99a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M119.16 475.99a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="119.16" cy="480.49" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="119.16" cy="480.49" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="781"><title>Row 781: Numeral signed-BV-to-string gives decimal string under signed interpretation
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M305.26 526.04l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="310.26" cy="531.04" r="1" fill="#fb923c"/>
 <path d="M305.26 521.54a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M305.26 521.54a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="305.26" cy="526.04" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="305.26" cy="526.04" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="782"><title>Row 782: Symbolic signed-BV-to-string: signedness ITE and optional minus sign plus unsigned conversion of negation
 F*: PARTIAL; producer: none; pending: 1
@@ -5788,13 +5684,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="108.21" cy="557.74" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="783"><title>Row 783: Numeral `itos`: nonnegative gives decimal string; negative gives empty
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M212.49 465.09l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="217.49" cy="470.09" r="1" fill="#fb923c"/>
 <path d="M212.49 460.59a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M212.49 460.59a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="212.49" cy="465.09" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="212.49" cy="465.09" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="784"><title>Row 784: `itos(stoi(s))`, maximum length at most one: `s` if one of ten digit strings, otherwise empty
 F*: PARTIAL; producer: none; pending: 1
@@ -5806,31 +5700,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="256.36" cy="570.21" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="785"><title>Row 785: Concrete `stoi`: nonempty decimal digits give integer; empty/nondigit gives `-1`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M86.71 507.92l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="91.71" cy="512.9200000000001" r="1" fill="#fb923c"/>
 <path d="M86.71 503.42a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M86.71 503.42a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="86.71" cy="507.92" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="86.71" cy="507.92" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="786"><title>Row 786: `stoi(itos(n)) = ite(n&gt;=0,n,-1)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M293.43 494.37l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="298.43" cy="499.37" r="1" fill="#fb923c"/>
 <path d="M293.43 489.87a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M293.43 489.87a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="293.43" cy="494.37" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="293.43" cy="494.37" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="787"><title>Row 787: `stoi(ubv_to_string(x))` gives unsigned BV-to-Int conversion
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M158.31 577.0l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="163.31" cy="582.0" r="1" fill="#fb923c"/>
 <path d="M158.31 572.5a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M158.31 572.5a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="158.31" cy="577.0" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="158.31" cy="577.0" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="788"><title>Row 788: `stoi(ite(c,s,t))` becomes ITE of conversions
 F*: ACCEPT; producer: none; pending: 0
@@ -5840,16 +5728,14 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="150.34" cy="468.46" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="789"><title>Row 789: `stoi` of concrete character unit gives digit value or `-1`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M297.9 545.89l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="302.9" cy="550.89" r="1" fill="#fb923c"/>
 <path d="M297.9 541.39a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M297.9 541.39a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="297.9" cy="545.89" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="297.9" cy="545.89" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="790"><title>Row 790: Final concat-unit piece is unit: guarded decimal accumulation from preceding head and converted final unit
-F*: PARTIAL; producer: none; pending: 5
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M87.77 540.49l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="92.77" cy="545.49" r="1" fill="#fb923c"/>
@@ -5960,13 +5846,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="228.59" cy="464.01" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="805"><title>Row 805: `itos(n)=ε` becomes `n&lt;0`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M245.86 576.66l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="250.86" cy="581.66" r="1" fill="#fb923c"/>
 <path d="M245.86 572.16a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M245.86 572.16a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="245.86" cy="576.66" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="245.86" cy="576.66" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="806"><title>Row 806: `s^n=ε` becomes `n&lt;=0 or s=ε`
 F*: ACCEPT; producer: none; pending: 0
@@ -5999,76 +5883,60 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="162.98" cy="463.06" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="810"><title>Row 810: Cancel identical proper concat prefixes/suffixes from equality
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M295.57 554.31l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="300.57" cy="559.31" r="1" fill="#fb923c"/>
 <path d="M295.57 549.81a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M295.57 549.81a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="295.57" cy="554.31" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="292.96999999999997" y="551.7099999999999" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="811"><title>Row 811: Aligned units at concat edges emit element equality obligations and residual equality
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M78.51 533.44l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="83.51" cy="538.44" r="1" fill="#fb923c"/>
 <path d="M78.51 528.94a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M78.51 528.94a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="78.51" cy="533.44" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="78.51" cy="533.44" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="812"><title>Row 812: Distinct aligned unit elements at concat edges give false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M266.15 472.64l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="271.15" cy="477.64" r="1" fill="#fb923c"/>
 <path d="M266.15 468.14a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M266.15 468.14a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="266.15" cy="472.64" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="266.15" cy="472.64" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="813"><title>Row 813: Symbolic unit aligned with literal edge: character equality and trimmed literal
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M206.84 583.46l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="211.84" cy="588.46" r="1" fill="#fb923c"/>
 <path d="M206.84 578.96a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M206.84 578.96a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="206.84" cy="583.46" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="206.84" cy="583.46" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="814"><title>Row 814: Compatible shared literal prefix/suffix: trim shared part
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M106.05 480.74l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="111.05" cy="485.74" r="1" fill="#fb923c"/>
 <path d="M106.05 476.24a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M106.05 476.24a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="106.05" cy="480.74" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="106.05" cy="480.74" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="815"><title>Row 815: Conflicting aligned literal characters give false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M314.58 521.25l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="319.58" cy="526.25" r="1" fill="#fb923c"/>
 <path d="M314.58 516.75a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M314.58 516.75a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="314.58" cy="521.25" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="314.58" cy="521.25" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="816"><title>Row 816: `itos(n)` equals canonical nonempty decimal literal: `n=literal_integer`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M107.62 564.54l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="112.62" cy="569.54" r="1" fill="#fb923c"/>
 <path d="M107.62 560.04a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M107.62 560.04a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="107.62" cy="564.54" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="107.62" cy="564.54" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="817"><title>Row 817: `itos(n)` equals nondigit or multi-character leading-zero literal: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M204.06 459.88l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="209.06" cy="464.88" r="1" fill="#fb923c"/>
 <path d="M204.06 455.38a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M204.06 455.38a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="204.06" cy="459.88" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="204.06" cy="459.88" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="818"><title>Row 818: Exact length below opposite minimum length: false
 F*: ACCEPT; producer: none; pending: 0
@@ -6096,31 +5964,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="296.19" cy="487.71" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="821"><title>Row 821: After removing identical pieces, unmatched left pieces remain and all unmatched pieces are unit values: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M164.97 582.86l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="169.97" cy="587.86" r="1" fill="#fb923c"/>
 <path d="M164.97 578.36a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M164.97 578.36a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="164.97" cy="582.86" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="164.97" cy="582.86" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="822"><title>Row 822: Shorter operand vector injectively matches longer by identity/unit matching: unmatched longer pieces must be empty
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M137.77 466.48l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="142.77" cy="471.48" r="1" fill="#fb923c"/>
 <path d="M137.77 461.98a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M137.77 461.98a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="137.77" cy="466.48" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="137.77" cy="466.48" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="823"><title>Row 823: Such unmatched piece has positive minimum length: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M309.73 542.93l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="314.73" cy="547.93" r="1" fill="#fb923c"/>
 <path d="M309.73 538.43a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M309.73 538.43a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="309.73" cy="542.93" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="309.73" cy="542.93" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="824"><title>Row 824: Proper prefix/suffix operand multisets match: split equality
 F*: PARTIAL; producer: none; pending: 1
@@ -6132,22 +5994,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="82.92" cy="546.82" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="825"><title>Row 825: Concrete-sequence reversal helper reverses literals/concat order and preserves units/empties
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M245.42 464.3l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="250.42" cy="469.3" r="1" fill="#fb923c"/>
 <path d="M245.42 459.8a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M245.42 459.8a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="245.42" cy="464.3" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="245.42" cy="464.3" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="826"><title>Row 826: Concrete-sequence reversal helper reverses power base and preserves exponent
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M233.03 582.34l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="238.03" cy="587.34" r="1" fill="#fb923c"/>
 <path d="M233.03 577.84a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M233.03 577.84a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="233.03" cy="582.34" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="233.03" cy="582.34" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="827"><title>Row 827: Empty regex concatenated with anything gives empty regex
 F*: ACCEPT; producer: partial; pending: 0
@@ -6171,22 +6029,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="125.41" cy="574.69" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="830"><title>Row 830: `T(s)·T(t) = T(s++t)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M177.67 458.64l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="182.67" cy="463.64" r="1" fill="#fb923c"/>
 <path d="M177.67 454.14a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M177.67 454.14a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="177.67" cy="458.64" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M177.67 455.44l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="831"><title>Row 831: Both factors are ITE trees with singleton leaves: singleton regex of concatenated lifted sequence expressions
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M290.48 562.73l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="295.48" cy="567.73" r="1" fill="#fb923c"/>
 <path d="M290.48 558.23a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M290.48 558.23a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="290.48" cy="562.73" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="290.48" cy="562.73" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="832"><title>Row 832: `Σ*·Σ* = Σ*`
 F*: ACCEPT; producer: none; pending: 0
@@ -6217,22 +6071,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="114.02" cy="472.88" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="836"><title>Row 836: Left universal, right union has arm starting universal: distribute and normalize union
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M318.92 529.86l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="323.92" cy="534.86" r="1" fill="#fb923c"/>
 <path d="M318.92 525.36a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M318.92 525.36a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="318.92" cy="529.86" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="318.92" cy="529.86" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="837"><title>Row 837: Left intersection has every arm ending universal, right universal: intersection unchanged
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M93.19 559.7l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="98.19" cy="564.7" r="1" fill="#fb923c"/>
 <path d="M93.19 555.2a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M93.19 555.2a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="93.19" cy="559.7" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="93.19" cy="559.7" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="838"><title>Row 838: `Σ·Σ*` or `Σ*·Σ` becomes `Σ+`
 F*: ACCEPT; producer: none; pending: 0
@@ -6263,58 +6113,46 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="308.8" cy="493.86" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="842"><title>Row 842: Same-body valid bounded loops: add lower/upper bounds without upper-bound overflow
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M147.65 582.74l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="152.65" cy="587.74" r="1" fill="#fb923c"/>
 <path d="M147.65 578.24a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M147.65 578.24a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="147.65" cy="582.74" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="147.65" cy="582.74" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="843"><title>Row 843: Same-body unbounded loops: add lower bounds without overflow
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M150.74 460.5l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="155.74" cy="465.5" r="1" fill="#fb923c"/>
 <path d="M150.74 456.0a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M150.74 456.0a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="150.74" cy="460.5" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="150.74" cy="460.5" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="844"><title>Row 844: Same-body valid bounded/unbounded loops: unbounded loop with summed lower bounds without overflow
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M307.94 551.9l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="312.94" cy="556.9" r="1" fill="#fb923c"/>
 <path d="M307.94 547.4a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M307.94 547.4a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="307.94" cy="551.9" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="307.94" cy="551.9" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="845"><title>Row 845: Valid bounded loop and same-body star: unbounded loop retaining lower bound
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M72.56 539.56l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="77.56" cy="544.56" r="1" fill="#fb923c"/>
 <path d="M72.56 535.06a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M72.56 535.06a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="72.56" cy="539.56" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="72.56" cy="539.56" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="846"><title>Row 846: Unbounded loop and same-body star: loop unchanged
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M262.54 466.04l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="267.54" cy="471.04" r="1" fill="#fb923c"/>
 <path d="M262.54 461.54a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M262.54 461.54a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="262.54" cy="466.04" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="262.54" cy="466.04" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="847"><title>Row 847: Valid bounded loop and one body occurrence: increment bounds when upper bound below `UINT_MAX`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M218.11 587.05l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="223.11" cy="592.05" r="1" fill="#fb923c"/>
 <path d="M218.11 582.55a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M218.11 582.55a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="218.11" cy="587.05" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="218.11" cy="587.05" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="848"><title>Row 848: ITE in either concat factor: ITE of concatenations
 F*: ACCEPT; producer: none; pending: 0
@@ -6396,58 +6234,46 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <rect x="77.35000000000001" y="550.9399999999999" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="859"><title>Row 859: Bounded subset checker proves `R` subset of `S`: union keeps `S`, intersection keeps `R`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M238.84 458.31l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="243.84" cy="463.31" r="1" fill="#fb923c"/>
 <path d="M238.84 453.81a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M238.84 453.81a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="238.84" cy="458.31" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="238.84" cy="458.31" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="860"><title>Row 860: Union with `Σ+`, other operand positive minimum length: `Σ+`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M245.7 584.44l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="250.7" cy="589.44" r="1" fill="#fb923c"/>
 <path d="M245.7 579.94a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M245.7 579.94a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="245.7" cy="584.44" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="245.7" cy="584.44" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="861"><title>Row 861: Intersection with `Σ+`, other operand positive minimum length: other operand
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M76.1 493.68l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="81.1" cy="498.68" r="1" fill="#fb923c"/>
 <path d="M76.1 489.18a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M76.1 489.18a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="76.1" cy="493.68" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="76.1" cy="493.68" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="862"><title>Row 862: Concrete ranges overlap/are adjacent: union merges endpoints
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M319.78 501.19l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="324.78" cy="506.19" r="1" fill="#fb923c"/>
 <path d="M319.78 496.69a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M319.78 496.69a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="319.78" cy="501.19" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="319.78" cy="501.19" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="863"><title>Row 863: Concrete-range intersection: maximum lower bound and minimum upper bound
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M129.98 581.18l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="134.98" cy="586.18" r="1" fill="#fb923c"/>
 <path d="M129.98 576.68a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M129.98 576.68a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="129.98" cy="581.18" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="129.98" cy="581.18" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="864"><title>Row 864: Both operands recognized by character-range predicate conversion: canonical union/intersection predicate regex
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M165.84 455.46l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="170.84" cy="460.46" r="1" fill="#fb923c"/>
 <path d="M165.84 450.96a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M165.84 450.96a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="165.84" cy="455.46" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="165.84" cy="455.46" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="865"><title>Row 865: `E` intersect known nullable regex gives `E`
 F*: ACCEPT; producer: none; pending: 0
@@ -6527,13 +6353,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M310.84 483.79l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="876"><title>Row 876: Difference operands recognized by range-predicate conversion: canonical predicate difference
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M155.1 588.52l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="160.1" cy="593.52" r="1" fill="#fb923c"/>
 <path d="M155.1 584.02a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M155.1 584.02a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="155.1" cy="588.52" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="155.1" cy="588.52" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="877"><title>Row 877: Other difference gives intersection with complemented right operand
 F*: ACCEPT; producer: full; pending: 0
@@ -6776,22 +6600,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M164.19 590.62l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="911"><title>Row 911: Loop of plus/body followed by star, after invalid/trivial cases: unbounded body loop with outer lower bound
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M124.09 458.15l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="129.09" cy="463.15" r="1" fill="#fb923c"/>
 <path d="M124.09 453.65a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M124.09 453.65a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="124.09" cy="458.15" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="124.09" cy="458.15" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="912"><title>Row 912: Nested unbounded loops multiply lower bounds without overflow, after zero-outer-repetition handling
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M330.64 544.27l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="335.64" cy="549.27" r="1" fill="#fb923c"/>
 <path d="M330.64 539.77a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M330.64 539.77a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="330.64" cy="544.27" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="330.64" cy="544.27" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="913"><title>Row 913: Nested exact loops multiply bounds without overflow
 F*: ACCEPT; producer: none; pending: 0
@@ -6824,31 +6644,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="68.15" cy="487.61" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="917"><title>Row 917: Concrete range endpoints, either nonsingleton or lower above upper: empty regex
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M333.52 502.88l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="338.52" cy="507.88" r="1" fill="#fb923c"/>
 <path d="M333.52 498.38a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M333.52 498.38a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="333.52" cy="502.88" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="333.52" cy="502.88" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="918"><title>Row 918: Equal concrete singleton range endpoints give singleton regex
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M117.64 584.73l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="122.64" cy="589.73" r="1" fill="#fb923c"/>
 <path d="M117.64 580.23a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M117.64 580.23a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="117.64" cy="584.73" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="117.64" cy="584.73" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="919"><title>Row 919: Either endpoint has maximum length zero/minimum length above one, even if nonconcrete: empty regex
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M170.32 448.53l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="175.32" cy="453.53" r="1" fill="#fb923c"/>
 <path d="M170.32 444.03a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M170.32 444.03a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="170.32" cy="448.53" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="170.32" cy="448.53" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="920"><title>Row 920: Reverse of concat reverses factors and their order
 F*: ACCEPT; producer: none; pending: 0
@@ -6928,31 +6742,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <rect x="322.21999999999997" y="484.64" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="931"><title>Row 931: Reverse of singleton literal regex gives singleton regex of reversed literal
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M144.46 593.22l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="149.46" cy="598.22" r="1" fill="#fb923c"/>
 <path d="M144.46 588.72a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M144.46 588.72a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="144.46" cy="593.22" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="144.46" cy="593.22" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="932"><title>Row 932: Reverse of singleton unit regex gives operand
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M139.45 451.67l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="144.45" cy="456.67" r="1" fill="#fb923c"/>
 <path d="M139.45 447.17a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M139.45 447.17a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="139.45" cy="451.67" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M139.45 448.47l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="933"><title>Row 933: Reverse of singleton concat regex reverses singleton factors and their order
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M327.73 554.44l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="332.73" cy="559.44" r="1" fill="#fb923c"/>
 <path d="M327.73 549.94a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M327.73 549.94a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="327.73" cy="554.44" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="327.73" cy="554.44" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="934"><title>Row 934: Explicit derivative gives delegated derivative-engine result
 F*: PARTIAL; producer: none; pending: 1
@@ -6964,13 +6772,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="54.69" cy="544.62" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="935"><title>Row 935: Cached nullability gives delegated derivative-engine result
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M269.1 456.06l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="274.1" cy="461.06" r="1" fill="#fb923c"/>
 <path d="M269.1 451.56a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M269.1 451.56a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="269.1" cy="456.06" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="269.1" cy="456.06" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="936"><title>Row 936: Membership in empty regex gives false
 F*: ACCEPT; producer: full; pending: 0
@@ -6994,31 +6800,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M341.58 509.15000000000003l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="939"><title>Row 939: Concrete membership evaluates supported regex constants/singleton/range/Boolean operations/concat/option/star/plus
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M99.35 580.57l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="104.35" cy="585.57" r="1" fill="#fb923c"/>
 <path d="M99.35 576.07a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M99.35 576.07a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="99.35" cy="580.57" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="99.35" cy="580.57" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="940"><title>Row 940: Concrete membership in retained ground regex loops: derivative evaluation when nullability decides
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M189.26 445.19l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="194.26" cy="450.19" r="1" fill="#fb923c"/>
 <path d="M189.26 440.69a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M189.26 440.69a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="189.26" cy="445.19" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="189.26" cy="445.19" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="941"><title>Row 941: Non-value compact ground sequence membership in ground regex: Boolean when witness acceptance decides
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M299.39 576.7l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="304.39" cy="581.7" r="1" fill="#fb923c"/>
 <path d="M299.39 572.2a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M299.39 572.2a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="299.39" cy="576.7" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="299.39" cy="576.7" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="942"><title>Row 942: Range membership with nonconcrete singleton bounds: length-one constraints and lexicographic bounds
 F*: PARTIAL; producer: none; pending: 1
@@ -7030,58 +6830,46 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="46.59" cy="518.24" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="943"><title>Row 943: Membership in ITE tree with singleton-regex leaves gives equality to lifted sequence ITE
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M309.49 472.7l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="314.49" cy="477.7" r="1" fill="#fb923c"/>
 <path d="M309.49 468.2a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M309.49 468.2a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="309.49" cy="472.7" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="309.49" cy="472.7" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="944"><title>Row 944: Membership in `T(p)·Σ*` gives prefix predicate
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M174.75 598.58l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="179.75" cy="603.58" r="1" fill="#fb923c"/>
 <path d="M174.75 594.08a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M174.75 594.08a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="174.75" cy="598.58" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="174.75" cy="598.58" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="945"><title>Row 945: Membership in `Σ*·T(p)` gives suffix predicate
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M110.1 458.35l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="115.1" cy="463.35" r="1" fill="#fb923c"/>
 <path d="M110.1 453.85a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M110.1 453.85a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="110.1" cy="458.35" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="110.1" cy="458.35" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="946"><title>Row 946: Membership in option regex: empty-subject ITE, otherwise body membership
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M340.68 539.21l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="345.68" cy="544.21" r="1" fill="#fb923c"/>
 <path d="M340.68 534.71a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M340.68 534.71a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="340.68" cy="539.21" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="340.68" cy="539.21" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="947"><title>Row 947: Membership in binary union with exposed epsilon arm: empty-subject ITE, otherwise other-arm membership
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M65.0 560.41l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="70.0" cy="565.41" r="1" fill="#fb923c"/>
 <path d="M65.0 555.91a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M65.0 555.91a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="65.0" cy="560.41" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="65.0" cy="560.41" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="948"><title>Row 948: Empty subject membership gives nullability formula, including symbolic regexes
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M240.9 448.02l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="245.9" cy="453.02" r="1" fill="#fb923c"/>
 <path d="M240.9 443.52a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M240.9 443.52a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="240.9" cy="448.02" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="240.9" cy="448.02" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="949"><title>Row 949: `can_be_member` rejects subject/regex combination: false
 F*: PARTIAL; producer: none; pending: 1
@@ -7127,31 +6915,25 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="156.93" cy="446.29" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="954"><title>Row 954: Concrete-subject union matcher has accepting arm despite unsupported other arm: true
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M321.83 564.55l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="326.83" cy="569.55" r="1" fill="#fb923c"/>
 <path d="M321.83 560.05a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M321.83 560.05a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="321.83" cy="564.55" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="319.22999999999996" y="561.9499999999999" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="955"><title>Row 955: Concrete-subject intersection matcher has rejecting arm despite unsupported other arm: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M45.88 535.09l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="50.88" cy="540.09" r="1" fill="#fb923c"/>
 <path d="M45.88 530.59a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M45.88 530.59a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="45.88" cy="535.09" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="45.88" cy="535.09" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="956"><title>Row 956: Concrete-subject difference matcher has rejecting left/accepting right despite unknown other side: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M288.04 460.01l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="293.04" cy="465.01" r="1" fill="#fb923c"/>
 <path d="M288.04 455.51a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M288.04 455.51a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="288.04" cy="460.01" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="288.04" cy="460.01" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="957"><title>Row 957: Empty concrete subject in option/star gives true without supported body
 F*: ACCEPT; producer: full; pending: 0
@@ -7161,22 +6943,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M207.13 597.2199999999999l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="958"><title>Row 958: Concrete-subject binary concat has accepting split despite unknown other splits: true
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M83.8 468.36l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="88.8" cy="473.36" r="1" fill="#fb923c"/>
 <path d="M83.8 463.86a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M83.8 463.86a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="83.8" cy="468.36" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="83.8" cy="468.36" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="959"><title>Row 959: Concrete-subject star/plus has accepting nonempty segmentation despite unknown alternatives: true
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M347.05 522.59l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="352.05" cy="527.59" r="1" fill="#fb923c"/>
 <path d="M347.05 518.09a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M347.05 518.09a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="347.05" cy="522.59" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="347.05" cy="522.59" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="960"><title>Row 960: Negated membership in complemented regex gives positive body membership
 F*: ACCEPT; producer: none; pending: 0
@@ -7311,85 +7089,67 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="312.96" cy="574.36" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="976"><title>Row 976: Union equals empty regex: both operands equal empty
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M39.65 524.73l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="44.65" cy="529.73" r="1" fill="#fb923c"/>
 <path d="M39.65 520.23a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M39.65 520.23a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="39.65" cy="524.73" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="39.65" cy="524.73" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="977"><title>Row 977: Concat equals empty regex: either operand equals empty
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M306.13 465.48l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="311.13" cy="470.48" r="1" fill="#fb923c"/>
 <path d="M306.13 460.98a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M306.13 460.98a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="306.13" cy="465.48" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="306.13" cy="465.48" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="978"><title>Row 978: Star/singleton/all-character/universal regex equals empty: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M186.64 602.72l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="191.64" cy="607.72" r="1" fill="#fb923c"/>
 <path d="M186.64 598.22a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M186.64 598.22a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="186.64" cy="602.72" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="184.04" y="600.12" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="979"><title>Row 979: Inverted concrete singleton-endpoint range equals empty: true
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M95.93 459.47l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="100.93" cy="464.47" r="1" fill="#fb923c"/>
 <path d="M95.93 454.97a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M95.93 454.97a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="95.93" cy="459.47" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="95.93" cy="459.47" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="980"><title>Row 980: Valid concrete singleton-endpoint range equals empty: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M349.67 533.4l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="354.67" cy="538.4" r="1" fill="#fb923c"/>
 <path d="M349.67 528.9a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M349.67 528.9a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="349.67" cy="533.4" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="349.67" cy="533.4" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="981"><title>Row 981: Range has concrete nonsingleton endpoint: equality with empty is true
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M65.94 567.85l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="70.94" cy="572.85" r="1" fill="#fb923c"/>
 <path d="M65.94 563.35a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M65.94 563.35a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="65.94" cy="567.85" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="65.94" cy="567.85" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="982"><title>Row 982: Normalized parameterized loop with zero lower bound equals empty: false
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M230.51 442.87l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="235.51" cy="447.87" r="1" fill="#fb923c"/>
 <path d="M230.51 438.37a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M230.51 438.37a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="230.51" cy="442.87" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="227.91" y="440.27" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="983"><title>Row 983: Positive-lower-bound unbounded/valid bounded loop equals empty: body equals empty
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M271.95 592.88l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="276.95" cy="597.88" r="1" fill="#fb923c"/>
 <path d="M271.95 588.38a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M271.95 588.38a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="271.95" cy="592.88" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="271.95" cy="592.88" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="984"><title>Row 984: Intersection with exposed union equals empty: distribute intersection into union and retry emptiness
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M45.78 496.67l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="50.78" cy="501.67" r="1" fill="#fb923c"/>
 <path d="M45.78 492.17a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M45.78 492.17a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="45.78" cy="496.67" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="45.78" cy="496.67" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="985"><title>Row 985: Otherwise-failed application with eligible ITE argument and shallow/uniquely referenced branch: lift ITE
 F*: PARTIAL; producer: none; pending: 1
