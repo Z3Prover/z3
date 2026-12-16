@@ -54,6 +54,8 @@ command.
 `src\test\main.cpp` is the selector authority. `/a` omits extra tests such as
 `arena_proofs`, argument-taking `arena_unit_tests`, `finite_set` and
 `finite_set_rewriter`; request those explicitly when relevant.
+For source-rooted `arena_unit_tests.test_rules` selections, set `PYTHONPATH` to
+`arena_unit_tests`: that module imports `run` directly.
 
 ## Incremental native builds and multicore execution
 
@@ -125,6 +127,14 @@ scheduler uses F*'s `--dep full` checked dependency graph, not guessed manifest
 order. An interface change can affect many clients; a proof-body-only change
 usually does not require rechecking unrelated interface clients. Required local
 implementations must still pass before extraction.
+
+Before an expensive replay, run dependency discovery on every changed Pulse
+fixture to catch syntax errors together. Separate model-free AST shape lemmas,
+small list/value facts and quantified semantic composition; measure a real
+uncached body check before claiming a proof speedup. Do not raise limits to hide
+a hard bridge. Authenticate native encodings as emitted: regex epsilon may be
+`str.to_re ""`, not only `str.to_re (seq.empty)`. Prove both from primitive
+ground-word semantics rather than changing the fixture to conceal the mismatch.
 
 Replay preparation mirrors registered proof sources byte-exactly into its
 private native Linux cache before dependency discovery, then verifies the

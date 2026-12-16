@@ -311,10 +311,46 @@ let lemma_empty_argument_values word language element integer boolean predicate 
     assert (language (S.empty_expr H.string_regex_sort) == R.re_empty);
     lemma_equality word language element integer boolean predicate (S.empty_expr H.string_regex_sort) r)
 
+let lemma_epsilon word language element integer boolean predicate r
+  : Lemma (requires model word language element integer boolean predicate /\ epsilon r)
+    (ensures language r == R.re_to_re []) =
+  lemma_models word language element integer boolean predicate r;
+  if S.view r <> S.Epsilon then
+    match M.singleton r with
+    | Some s ->
+      N.lemma_ground word language element integer boolean predicate s [];
+      assert (language r == R.re_to_re (word s))
+    | _ -> ()
+
+let lemma_star_pair word language element integer boolean predicate x y
+  : Lemma (requires model word language element integer boolean predicate /\ star_pair x y)
+    (ensures R.equiv (language x) (language y)) =
+  lemma_models word language element integer boolean predicate x;
+  lemma_models word language element integer boolean predicate y;
+  match S.view x,S.view y with
+  | S.Star r,S.Union z t ->
+    lemma_epsilon word language element integer boolean predicate z;
+    lemma_models word language element integer boolean predicate t;
+    R.lemma_star_unfold (language r)
+  | _,_ -> ()
+
+let lemma_star_equality word language element integer boolean predicate e out
+  : Lemma (requires model word language element integer boolean predicate /\
+      star_equality e /\ out = C.truth true)
+    (ensures boolean e == boolean out) =
+  lemma_models word language element integer boolean predicate out;
+  match e with
+  | App _ [x;y] ->
+    if star_pair x y then lemma_star_pair word language element integer boolean predicate x y
+    else lemma_star_pair word language element integer boolean predicate y x;
+    lemma_equality word language element integer boolean predicate x y
+  | _ -> ()
+
 let lemma_rewrite word language element integer boolean predicate e out
   : Lemma (requires model word language element integer boolean predicate /\ rewrite e == Some out)
     (ensures boolean e == boolean out) =
-  match empty_argument e with
+  if star_equality e then lemma_star_equality word language element integer boolean predicate e out
+  else match empty_argument e with
   | Some r ->
     lemma_empty_argument_shape e r;
     lemma_emptiness word language element integer boolean predicate r out;

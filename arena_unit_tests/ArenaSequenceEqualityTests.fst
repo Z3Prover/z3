@@ -188,12 +188,43 @@ let boundary_positive_controls () : Lemma True =
 let boundary_negative_controls () : Lemma True =
   assert_norm (L.for_all (fun (a,b) -> not (N.check a b)) boundary_negative)
 
+let expansion_first =
+  [(contains ux b,B.junction false [pref b ux;eq b nil]);
+   (contains (cat iseq [ux;a]) b,
+     B.junction false [pref b (cat iseq [ux;a]);contains a b]);
+   (contains (cat iseq [ux;uy]) b,
+     B.junction false [pref b (cat iseq [ux;uy]);pref b uy;eq b nil])]
+let expansion_positive =
+  L.append expansion_first (L.map (fun (a,b) -> b,a) expansion_first)
+let expansion_root = fst (L.index expansion_first 1)
+let expansion_target = snd (L.index expansion_first 1)
+let expansion_negative =
+  L.append
+    [(expansion_root,B.junction false [pref b ux;contains a b]);
+     (expansion_root,B.junction false [pref b (cat iseq [ux;a]);contains d b]);
+     (contains a b,C.truth true);
+     (contains (cat iseq [unit (Var 0 S.int_sort);a]) b,expansion_target)]
+    (bad expansion_root expansion_target)
+let expansion_cases = L.append expansion_positive expansion_negative
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 46027 && I.v index < 46051) {
+  if (I.v index >= 46100 && I.v index < 46114) {
+    match L.nth expansion_cases (I.v index-46100) {
+      Some pair -> { let a,b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index = 46120) {
+    ArenaReplay.check (Rewrite expansion_root expansion_target) expansion_root (C.truth false)
+  } else if (I.v index = 46121) {
+    ArenaReplay.check (Trans (Rewrite expansion_root expansion_target) (Refl s)) expansion_root s
+  } else if (I.v index = 46122) {
+    let p = Rewrite (contains a b) (C.truth true);
+    ArenaReplay.check (Trans p (Sym p)) (contains a b) (contains a b)
+  } else if (I.v index >= 46027 && I.v index < 46051) {
     boundary_cases_length ();
     let a,b = L.index boundary_cases (I.v index-46027);
     ArenaReplay.check (Rewrite a b) a b
