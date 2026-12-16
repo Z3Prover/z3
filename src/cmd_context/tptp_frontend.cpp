@@ -3078,25 +3078,35 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return true;
     }
 
-    bool equality_without_predicate(expr* x, expr* y, expr_ref& result) {
+    bool equality_without_predicate(quantifier* q, unsigned predicate, expr* x, expr* y, expr_ref& result) {
         expr_free_vars vars;
         vars.accumulate(x);
         vars.accumulate(y);
-        if (vars.contains(0))
+        if (vars.contains(predicate))
             return false;
+        if (q->get_num_decls() > 1) {
+            // Leave indices unchanged until the theory rewriter drops the unused binder.
+            expr_ref body(m.mk_eq(x, y), m);
+            if (is_exists(q))
+                body = m.mk_not(body);
+            result = m.update_quantifier(q, 0, nullptr, 0, nullptr, body);
+            return true;
+        }
         inv_var_shifter shift(m);
         expr_ref lhs(m), rhs(m);
         shift(x, 1, lhs);
         shift(y, 1, rhs);
         result = m.mk_eq(lhs, rhs);
+        if (is_exists(q))
+            result = m.mk_not(result);
         return true;
     }
 
-    expr* predicate_arg(expr* e) {
+    expr* predicate_arg(expr* e, expr*& p) {
         if (!a.is_select(e) || to_app(e)->get_num_args() != 2)
             return nullptr;
-        expr* p = to_app(e)->get_arg(0);
-        return is_var(p) && to_var(p)->get_idx() == 0 ? to_app(e)->get_arg(1) : nullptr;
+        p = to_app(e)->get_arg(0);
+        return is_var(p) ? to_app(e)->get_arg(1) : nullptr;
     }
 
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*,
@@ -3109,8 +3119,6 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             result = m.mk_true();
             return true;
         }
-        if (q->get_num_decls() != 1)
-            return false;
         bool universal = is_forall(q);
         expr *refl, *x, *y;
         if (!(universal ? m.is_or(body) : m.is_and(body)) || to_app(body)->get_num_args() != 2)
@@ -3121,14 +3129,11 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
                 continue;
             expr* positive = disj->get_arg(1 - i);
             // The singleton predicate separates x and y exactly when they differ.
-            if ((x = predicate_arg(refl)) && (y = predicate_arg(positive))) {
-                if (!equality_without_predicate(x, y, result))
-                    return false;
-                if (!universal)
-                    result = m.mk_not(result);
-                return true;
-            }
-            if (!universal || !is_forall(refl) ||
+            expr *p, *other;
+            if ((x = predicate_arg(refl, p)) && (y = predicate_arg(positive, other)) &&
+                p == other && to_var(p)->get_idx() < q->get_num_decls())
+                return equality_without_predicate(q, to_var(p)->get_idx(), x, y, result);
+            if (!universal || q->get_num_decls() != 1 || !is_forall(refl) ||
                 to_quantifier(refl)->get_num_decls() != 1 ||
                 !relation_args(positive, 0, x, y))
                 continue;
@@ -3138,7 +3143,7 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
                 continue;
             // Equality is itself a reflexive relation; every reflexive relation
             // also contains (x, y) whenever x = y.
-            return equality_without_predicate(x, y, result);
+            return equality_without_predicate(q, 0, x, y, result);
         }
         return false;
     }

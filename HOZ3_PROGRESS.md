@@ -35,6 +35,7 @@
 | SYO194 nested projection witness | 0 | 1 | 1 |
 | SYO005 Leibniz equality | 0 | 1 | 1 |
 | SYO311 Boolean truth table | 0 | 1 | 1 |
+| SYO364 mixed-binder Leibniz equality | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -490,3 +491,34 @@ changed from `GaveUp` to `Theorem` in **0.018 s**.
 **Full-corpus comparison.** The new 16-worker sweep solved **2,110** of 4,495 problems at 5 s, compared with **2,110** in the preceding published sweep under the same settings. Fast Vampire misses changed **411 -> 409**. The raw comparison had 4 gains and 4 losses. A six-worker paired recheck reproduced 3 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SYO310^5.p`, `SYO311^5.p`, `SYO559^1.p`.
+
+### SYO364^5: eliminate Leibniz predicates inside mixed binders
+
+Vampire proved `Problems/SYO/SYO364^5.p` in **0.089 s** in an isolated
+proof run. The preceding Z3 timed out at five seconds.
+
+**Informal proof.** For any `X` and `Y`, the first premise says no
+predicate distinguishes `f(X)(Y)` from `g(X)(Y)`. Choosing the predicate
+that tests equality to `f(X)(Y)` gives pointwise equality. The second
+premise similarly gives `h(Z) = j(Z)` for every `Z`, so extensionality
+gives `h = j`. The first equality at `X = h`, followed by congruence
+and extensionality, gives `f(h) = g(j)`, as required.
+
+**What Vampire did.** Leibniz equality elimination replaced the two
+predicate implications by pointwise equalities (`f18`, `f37`).
+Negative extensionality and constrained superposition turned a
+purported difference between `f(h)` and `g(j)` into a difference
+between `h` and `j` (`f17`, `f54`, `f55`). Extensionality supplied an
+input at which they must differ, contradicting `f18` (`f56`, `f57`).
+
+**Change.** Z3 now recognizes the same bound predicate in both
+applications even when the quantifier also binds other variables.
+It checks that neither argument depends on the predicate, then
+leaves the remaining variable indices unchanged and lets the theory
+rewriter remove the unused predicate binder. This also handles the
+dual existential form. Distinct predicate heads are not rewritten.
+
+**Focused comparison.** Z3 now proves `SYO364^5.p` in **0.019 s**.
+Disabling `tptp.lambda_witnesses` restores the timeout. The regression
+tests check elimination in both quantifier kinds without dropping
+ordinary variables, and retain formulas with two distinct predicates.
