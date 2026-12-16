@@ -72,7 +72,11 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 37000 && I.v index < 37040) {
+  if (I.v index >= 38000 && I.v index < 38040) {
+    ArenaSeqWordTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaSeqWordTests.cases (I.v index - 38000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 37000 && I.v index < 37040) {
     ArenaRegexSingletonClassTests.cases_length ();
     let a, b = FStar.List.Tot.index ArenaRegexSingletonClassTests.cases (I.v index - 37000);
     ArenaReplay.check (Rewrite a b) a b

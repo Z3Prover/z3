@@ -10,6 +10,7 @@ module N = Z3.Arena.Seq.ClippedLength
 module M = Z3.Arena.Seq.MapLength
 module E = Z3.Arena.Seq.Reverse
 module T = Z3.Arena.Seq.Singletons
+module Y = Z3.Arena.Seq.Cancellation
 module O = Z3.Arena.Seq.Loops
 module K = Z3.Arena.Seq.StarClosures
 module I = FStar.Int32
@@ -38,6 +39,39 @@ let all_left (p:request) = { p with left = { p.left with op = 93ul } }
 let all_right (p:request) = { p with right = { p.right with op = 93ul } }
 let self (p:request) =
   { p with source = { p.source with arg1 = p.left.id }; right = p.left }
+let cancellation_packet (prefix:bool) : request =
+  let a = { leaf with id=4ul; sort_tag=5ul } in
+  let b = { a with id=5ul } in
+  let c = { a with id=6ul } in
+  let p = binary 51ul in
+  { p with source={ p.source with sort_tag=0ul; width=0ul };
+    left={ a with id=1ul; op=90ul; arity=2ul; arg0=a.id; arg1=b.id };
+    right={ a with id=2ul; op=90ul; arity=2ul;
+      arg0=(if prefix then a.id else c.id); arg1=(if prefix then c.id else b.id) };
+    factor=a; atom=b; right0=(if prefix then a else c); right1=(if prefix then c else b) }
+let controls_cancellation () : GTot bool =
+  let p = cancellation_packet true in
+  let q = cancellation_packet false in
+  (S.reduce p).kind = 310ul && (S.reduce p).operand = p.atom.id &&
+  (S.reduce p).second = p.right1.id &&
+  (S.reduce q).kind = 310ul && (S.reduce q).operand = q.factor.id &&
+  (S.reduce q).second = q.right0.id &&
+  not (Y.checked p { (S.reduce p) with second=p.factor.id }) &&
+  not (Y.checked q { (S.reduce q) with operand=q.atom.id }) &&
+  (S.reduce { p with source={ p.source with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with arg1=9ul } }).kind = 0ul &&
+  (S.reduce { p with source={ p.source with width=1ul } }).kind = 0ul &&
+  (S.reduce { p with left={ p.left with arg0=9ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with arg1=9ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with parameters=1ul } }).kind = 0ul &&
+  (S.reduce { p with right={ p.right with width=21ul } }).kind = 0ul &&
+  (S.reduce { p with right0={ p.right0 with width=21ul } }).kind = 0ul &&
+  (S.reduce { p with atom={ p.atom with sort_tag=6ul } }).kind = 0ul &&
+  (S.reduce { p with right1={ p.right1 with id=4294967295ul } }).kind = 0ul &&
+  (S.reduce { p with right0={ p.right0 with id=9ul };
+    right={ p.right with arg0=9ul } }).kind = 0ul
+let lemma_cancellation () : Lemma True =
+  assert_norm (controls_cancellation ())
 let complementary (p:request) =
   { p with left = { p.left with op = 96ul; arity = 1ul; arg0 = p.right.id };
            factor = p.right }

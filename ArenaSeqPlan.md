@@ -31,6 +31,7 @@ discharge a checker leaf.
 | Seq-25: character ranges and structural regex emptiness | 10 | Target r0917-r0919, r0976-r0981 and r0984 from Lean `Regex.L`, character-class predicates and `SeqRewriter.reduceIsEmpty_sound`. Prove concrete/symbolic nonsingleton endpoint rejection, equal/inverted ranges, extensional emptiness of union/concat, explicit nonempty witnesses and distributed intersection. Certify star/singleton nonemptiness producers. Preserve fallback for general inclusion, derivatives and contextual bounds; retain nonempty-alphabet evidence for all-character regexes. | Complete: 269/418 Strings, 893 total ACCEPTs; ten owned gains, two producer schemas and one partial producer row; all matching replay, artifact/report and visual gates pass |
 | Seq-26: loop composition and emptiness | 10 | Target r0842-r0847, r0911-r0912 and r0982-r0983. Prove count-interval convolution from power addition, positive powers of unbounded repetition, bounded repetition of plus, positive-lower nested unbounded loops and zero/positive loop emptiness. Certify zero-minimum bounded/unbounded loop nonemptiness through equality dispatch. Authenticate parameter arities, carriers and shared bodies; retain invalid bounds, zero-outer nested cases and unsigned-overflow fallback. Defer signed expression bounds. | Complete: 279/418 Strings, 903 total ACCEPTs; ten owned gains, two producer schemas and one partial producer row; matching full replay, artifact/report and visual gates pass |
 | Seq-27: singleton constructors and concrete character classes | 12 | Target r0830-r0831, r0859, r0862-r0864, r0876 and r0931-r0933, with additional concrete-reversal gains r0825-r0826. Derive singleton concatenation, conditional singleton lowering and reversal from primitive list/language semantics. Check concrete range Boolean algebra by proved finite-boundary predicate comparison over valid String characters, including non-singleton membership under complement. Certify binary singleton concatenation and reversal of singleton units; retain unsupported literal transport, symbolic range endpoints and budget fallback. | Complete: 291/418 Strings, 915 total ACCEPTs; twelve owned gains, two producer schemas and two full producer rows; matching full replay, artifact/report and visual gates pass |
+| Seq-28: partial word normalization and comparison | 14 | Target r0587, r0688, r0690, r0692 and r0810-r0815; also closes r0701 and r0821-r0823 on their actual native leaves. Expand authenticated literals/units/concats into bounded partial words, prove shared-prefix/suffix cancellation and unit equality/prefix decomposition, and retain unknown word chunks. Normalize comparison obligations without assuming distinct symbolic elements. Certify binary shared-prefix/shared-suffix sequence equality producers with exact carriers/links and existing equality plans. Retain unsupported carriers, unknown comparisons and budget fallback. | Complete: 305/418 Strings, 929 total ACCEPTs; fourteen owned gains, two producer schemas and one additional partial producer row; matching full replay and artifact/report gates pass |
 
 The mandatory post-Seq-21 merge of arena `24ced64a4` into published
 `36b47844d` retains **201/418 Strings ACCEPTs** and **815 total ACCEPTs**.
@@ -1072,6 +1073,53 @@ measured source. The new **213-frame** SVG/GIF/HTML distinguishes twelve
 checker gains from two producer diamonds and preserves 212 frozen histories.
 No new external replay or arena4 Pages deployment is claimed.
 
+## Seq-28: partial words and certified equality cancellation
+
+Complete source-matching compiled replay at **2026-12-16 00:18:19 UTC**
+records **929 ACCEPT / 212 PARTIAL / four unsupported**, **305/418 Strings**.
+Fourteen owned gains over `84abf18d6` are **r0587, r0688, r0690, r0692,
+r0701, r0810-r0815 and r0821-r0823**. The ten planned rows pass; the same
+algorithm also discharges shared-tail cancellation and the actual r0701
+conditional singleton-prefix fixture. This does not certify general
+maximum/minimum-length comparison. No incoming arena gain is counted.
+All previous ACCEPTs and pending counts are preserved, with byte-identical
+source/expected formulas and rewrite options for all 1,145 cases.
+
+`WordLaws` proves generic list prefix/suffix cancellation and prefix
+decomposition at two cons cells, following Lean `NSeq/Word.lean`'s word and
+unit-head equality lemmas. `WordDispatch` expands canonical literals, units
+and concats into bounded partial words containing singleton letters and opaque
+whole-word chunks. It independently normalizes equality and prefix conditions,
+retaining unresolved symbolic-element equalities. Its suffix proof cancels a
+whole final piece; it never reverses the internal content of an opaque chunk.
+Only canonical Char values are range-bounded; integer sequence elements remain
+unbounded. Unsupported carriers, open terms and exhausted budgets refuse.
+
+The separate carrier-generic producer implements binary shared-prefix and
+shared-suffix equality cancellation with exact snapshot, sort, arity, parameter,
+child-link and sentinel guards. It reuses equality plan 310 without an ABI
+change: **111 -> 113 schemas**, **55 full / 31 -> 32 partial Strings producer
+rows**. Row **r0810** uses **engine=certified**. Its producer tick remains
+partial because the report row also includes broader vector cancellation.
+Packet controls and native/public tests cover both orientations, String and
+`Seq Int`, both proof modes and forged metadata.
+
+The complete **26-source dispatcher** and **73-source producer/control**
+closures pass. Genuine full generation verifies **123 producer sources**;
+the **497-file staged-byte preflight**, **426 checker dependencies**,
+**67 fixture modules** and all **3,032 compiled controls** pass. New controls
+**38000-38039** provide 20 positives and 20 refusals, including wrong residual
+words, changed element obligations, invalid characters, malformed declarations
+and unbounded integer values above the character range. Four affected native
+suites and all 140 public fixtures pass. Exact **152/79/426**
+producer/replay/dependency hashes identify the measured source.
+
+All **4,337 artifact/runtime** and **87 reporting/provenance tests** pass,
+with four optional skips each. The **214-frame** SVG/GIF/HTML separates
+fourteen checker gains from two schemas covering one additional partial
+producer row, preserving 213 frozen histories.
+No new external replay or arena4 Pages deployment is claimed.
+
 ## Remaining dependency-ordered backlog
 
 The required post-Seq-24 pull of arena `c2af5dc29` into `97f175c58`
@@ -1096,11 +1144,11 @@ parent-identical generated kernels, SVG/XML/GIF and actual inline HTML JS.
 | Gap | Required semantic work before acceptance |
 |---|---|
 | Length arithmetic and in-bounds element access | Seq-16 adds exact equal-branch conditional lengths, bounded typed `nth`/`nth_i` selection, public guards and conditional congruence. Extend beyond the existing evaluation budgets to symbolic bounds and general vector traversal; keep `nth_u` independent and uninterpreted. |
-| Remaining contains, prefix, suffix and membership | Seq-15 adds bounded ground contains/prefix reflection, known concat-chunk containment and prefix extension past unknown suffixes. Extend the Seq-10 cancellation patterns to general vector traversal, suffix reflection, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
-| Remaining concat normalization and literal folding | Seq-13 adds exact String code-point transport and bounded fully ground folding. Add partial literal coalescing among unknown concat pieces (r0587), general producer literal packets and ordering evidence. |
+| Remaining contains, prefix, suffix and membership | Seq-28 adds partial-word prefix comparison, shared-prefix cancellation and aligned literal/unit decomposition. Extend to general suffix reflection, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
+| Remaining concat normalization and literal folding | Seq-28 checks bounded partial literal coalescing among unknown concat pieces (r0587). Add general certified producer literal packets, larger compact representations and ordering evidence. |
 | Nested slicing, compact powers and concat traversal | Seq-12 adds numeric window composition, bounded leading-unit windows and prefix reassembly. Add signed symbolic suffix/prefix trims, general minimum/maximum bounds and compact powers with overflow-free host-side indices; the full traversal algorithms remain unproved. |
 | Remaining first/last occurrence search | Seq-14 proves primitive first/last recursion, offset clipping, empty/self needles, extraction bounds, length impossibility and bounded canonical-character search. Extend to symbolic concat skipping, contextual occurrence bounds and general element equality; preserve the `-1` failure convention and extremality. |
-| Sequence equality and compact ground utilities | Seq-15 adds bounded compact-power/concat equality and disequality, plus arbitrary-element length disequality and a symmetric empty-versus-unit producer. Add general endpoint cancellation, length-split disjunctions and larger or partially symbolic compact utilities using the checked length/literal foundation. |
+| Sequence equality and compact ground utilities | Seq-28 checks bounded shared-endpoint cancellation, unit/literal alignment and residual-empty conditions, and certifies binary common-prefix/common-suffix producers. Add general vector producers, length-split disjunctions and larger partially symbolic compact utilities using the checked length/literal foundation. |
 | Remaining string/character comparisons and conversions | Seq-17 covers primitive lexicographic self/empty/duality rules, bounded ground order, code-point conversions and singleton ASCII digit tests. Add numeric parsing/printing, remaining character operations and contextual comparison evidence; retain invalid-input conventions and the distinction between characters and arbitrary sequence elements. |
 | Regex loops, ranges and reverse | Seq-27 adds singleton concat/conditional lowering, concrete and structural singleton reversal, and concrete range Boolean algebra; Seq-26 adds interval concatenation and nested repetition. Next prove signed expression bounds, remaining constructor normalization, general symbolic power reversal and symbolic endpoint comparisons; retain complete language semantics and explicit normalization budgets. |
 | Nullability, derivatives, inclusion and ground matching | Seq-26 adds zero/positive-lower loop emptiness to Seq-25's structural emptiness and witnesses. Nullable/derivative recursion, inclusion and ground matching still need certified algorithms and termination/budget evidence, not assumed analysis answers. |

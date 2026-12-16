@@ -5,6 +5,63 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## 2026-12-16 Seq-28: partial words and certified equality cancellation
+
+Validated source: `84abf18d6` plus the recorded Seq-28 source changes.
+Fresh complete replay at **00:18:19 UTC** records **929 ACCEPT / 212 PARTIAL /
+four unsupported**, **305/418 Strings**, fourteen owned gains. The separate
+producer count advances **111 -> 113 schemas**, with **55 full / 32 partial**
+Strings rows. Binary shared-prefix and shared-suffix cancellation cover one
+additional partial matrix row, not two full rows. Inherited gains are excluded.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Partial-word dispatcher | 39.70 | Verifier-reported complete 26-source closure; enclosing command 74.09s |
+| Complete focused command | 227.98 | Complete 73-source producer/control closure; verifier reports 142.72s |
+| Full producer regeneration | 376.56 | Complete 123-source closure, genuine C and 152 provenance hashes |
+| Native test/shell build | 66.22 | Four workers; regenerated producer and native regressions |
+| Native/public regressions | 38.54 | Four suites and all 140 public fixtures |
+| Complete native extraction | 29.06 | 1,141 PASS / four unsupported; r0810 certified |
+| Exact staged-source preflight | 228.10 | Complete 497-file production/producer closure under WSL |
+| Complete strict replay command | 1680.88 | 426 dependencies, 67 fixture modules, 3,032 compiled controls |
+| Report/history/visual update | 34.72 | 214 frames; fourteen checker gains and one new partial producer row |
+| Artifact/runtime regressions | 135.56 | 4,337 tests; runner 134.320s, four optional skips |
+| Reporting/provenance regressions | 9.23 | 87 tests; runner 8.280s, four optional skips |
+
+Nested replay phases, not additional wall time:
+
+```text
+production proof phase  ################################## 854.68s
+fixture/control phase   #############                      336.19s
+GCC compilation         ######                             160.02s
+Cherry C extraction     ##                                  39.08s
+```
+
+One `#` represents about 25 seconds. The production subprocess takes
+**847.39s**, including dependency orchestration; its internal verifier reports
+**423.57s** for 426 sources. Full-command start to subprocess launch is
+**238.76s**, including staging and outer dependency discovery, not an isolated
+discovery benchmark. Fixture dependency discovery takes **12.86s**; the final
+**110.11s** fixture is already included in the **336.19s** fixture/control
+aggregate. Do not sum these nested or overlapping measurements.
+
+This source-changing campaign uses warm caches; the increased replay time
+relative to Seq-27 is not a controlled cold-build comparison or a claimed
+optimization regression/speedup. The implementation uses small generic
+list-cancellation lemmas and separate runtime/typed-reflection proofs.
+No proof limit, contract, provenance gate or refusal condition was weakened;
+no progressing build was cancelled. Pools remained serial with at most four
+workers on the shared host. The completed compilation-optimization project
+is not reopened.
+
+Logs/sidecars remain under `build\seq28-*` and
+`build\arena-seq28-certified`. Publication gates cover exact staged/worktree
+**152/79/426** producer/replay/dependency hashes, both-parent ACCEPT/pending
+preservation, unchanged formulas/options and external columns, and unchanged
+unrelated generated kernels. All **213 histories** remain frozen; actual
+inline JavaScript/data, SVG/XML and the **214-frame GIF** are audited with
+separate supplemental badges. No arena4 Pages deployment is claimed.
+
 ## 2026-12-15 Seq-27: singleton constructors and character-class checking
 
 Validated source: `7237d9d6a` plus the recorded Seq-27 source changes.
