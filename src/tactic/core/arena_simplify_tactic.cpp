@@ -7,6 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/arena_rewriter.h"
 #include "ast/rewriter/rewriter_types.h"
 #include "ast/simplifiers/solve_eqs_arena.h"
+#include "ast/simplifiers/elim_unconstrained_arena.h"
 #include "tactic/dependent_expr_state_tactic.h"
 
 namespace {
@@ -85,5 +86,12 @@ tactic* mk_solve_eqs_arena_tactic(ast_manager& m, params_ref const& p) {
     return alloc(dependent_expr_state_tactic, m, p,
         [](ast_manager& m, params_ref const& p, dependent_expr_state& s) -> dependent_expr_simplifier* {
             return alloc(solve_eqs_arena_simplifier, m, p, s);
+        });
+}
+
+tactic* mk_elim_unconstrained_arena_tactic(ast_manager& m, params_ref const& p) {
+    return alloc(dependent_expr_state_tactic, m, p,
+        [](ast_manager& m, params_ref const& p, dependent_expr_state& s) -> dependent_expr_simplifier* {
+            return alloc(elim_unconstrained_arena, m, p, s);
         });
 }

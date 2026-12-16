@@ -1,0 +1,11 @@
+; expected: sat sat
+(set-option :produce-models true)
+(declare-const s String)
+(declare-const t String)
+(assert (= (str.++ s t) "abc"))
+(echo "legacy")
+(check-sat-using (then elim-uncnstr2 smt))
+(get-value ((= (str.++ s t) "abc")))
+(echo "arena")
+(check-sat-using (then elim-unconstrained-arena smt))
+(get-value ((= (str.++ s t) "abc")))

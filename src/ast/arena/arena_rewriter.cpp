@@ -43,6 +43,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "params/seq_rewriter_params.hpp"
 #include "util/map.h"
 #include "util/scoped_ptr_vector.h"
+#include <optional>
 #include <stdexcept>
 #include <unordered_map>
 
@@ -70,6 +71,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     scoped_ptr_vector<rewriter_plugin> plugins;
     scoped_ptr_vector<certified_rewriter_plugin> certified_plugins;
     params_ref params;
+    std::optional<arena_params> m_arena_params;
     rewrite_arena::statistics counters;
     expr_ref_vector query_roots;
     std::unordered_map<expr*, unsigned> query_uses;
@@ -84,12 +86,13 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     ~imp();
 
     void check_state() const {
-        if (arena_params(params).check() && !arena.check_query_state())
+        if (m_arena_params->check() && !arena.check_query_state())
             throw std::logic_error("arena query reachability or current version mismatch");
     }
 
     imp(rewrite_arena& arena, params_ref const& params, app_rewriter::reducer reduce = {}):
-        arena(arena), manager(arena.manager()), b(arena, params), cross_theory(b), bridge(arena), params(params), query_roots(manager),
+        arena(arena), manager(arena.manager()), b(arena, params), cross_theory(b), bridge(arena), params(params),
+        m_arena_params(std::in_place, this->params), query_roots(manager),
         lookahead(b, this->params), used_dependencies(manager), app_reduce(std::move(reduce)) {
         if (app_reduce) return;
         register_plugin(alloc(basic_rewriter, b, params));
@@ -159,8 +162,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
             if (trace && reason) *reason = pr ? trace->given(pr) : trace->rewrite(n, result, rule);
             return BR_DONE;
         }
-        arena_params p(params);
-        if (p.lookahead() && !p.query_lookahead() &&
+        if (m_arena_params->lookahead() && !m_arena_params->query_lookahead() &&
             arena.get_kind(n) == AST_APP) {
             if (auto* plugin = get_plugin(arena.get_decl(n)->get_family_id())) {
                 unsigned justification = proof_trace::none;
@@ -220,6 +222,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     }
     void updt_params(params_ref const& p) {
         params.append(p);
+        m_arena_params.emplace(params);
         b.updt_params(params);
         for (auto* plugin : plugins) if (plugin) plugin->updt_params(params);
         for (auto* plugin : certified_plugins) if (plugin) plugin->updt_params(params);
@@ -750,7 +753,7 @@ void arena_rewriter::prepare_plugins() { m_imp->prepare_plugins(); }
 void arena_rewriter::check_state() const { m_imp->check_state(); }
 query_lookahead::result arena_rewriter::lookahead_query(std::function<void()> const& step, unsigned_vector const& frozen) {
     check_state();
-    auto result = query_lookahead::run(m_imp->b, m_imp->params,
+    auto result = query_lookahead::run(m_imp->b, *m_imp->m_arena_params,
         [&](family_id family) { return m_imp->get_plugin(family); },
         [&](std::function<void()> const& charge) { normalize_query(charge); }, step, frozen);
     check_state();

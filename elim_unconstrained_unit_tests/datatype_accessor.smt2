@@ -1,0 +1,11 @@
+; expected: sat sat
+(set-option :produce-models true)
+(declare-datatype Pair ((pair (left Int) (right Int))))
+(declare-const p Pair)
+(assert (= (left p) 7))
+(echo "legacy")
+(check-sat-using (then elim-uncnstr2 smt))
+(get-value ((= (left p) 7)))
+(echo "arena")
+(check-sat-using (then elim-unconstrained-arena smt))
+(get-value ((= (left p) 7)))

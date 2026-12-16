@@ -1,0 +1,6 @@
+legacy
+sat
+(((= (select (store a i v) j) 17) true))
+arena
+sat
+(((= (select (store a i v) j) 17) true))

@@ -1,0 +1,6 @@
+legacy
+sat
+(((= ((_ extract 5 2) x) #b1010) true))
+arena
+sat
+(((= ((_ extract 5 2) x) #b1010) true))

@@ -1,0 +1,6 @@
+legacy
+sat
+(((= (str.++ s t) "abc") true))
+arena
+sat
+(((= (str.++ s t) "abc") true))
