@@ -1,3 +1,70 @@
+## Current arena1 handoff: ten opaque-array-relation Choice gains
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Matching array equality/distinct guards now share the existing symmetric
+equality/complement atom map. Share one Boolean/relation three-atom counter
+across both polarities and operand orders. Different AST IDs do not imply disequality; other carriers and
+higher arities remain opaque. No equality distribution or shared-ITE dismantling.
+Preserve32 nodes,depth12, four leaves,64 visited choices and all parameter,
+cancellation, privacy and rollback guards.
+No native arithmetic/BV/sequence-regex, model, kernel, adapter or harness change.
+
+Both affected suites, ten direct/public positives and seven refusal controls pass.
+All156 retained signatures and936 artifacts remain exact. Authenticate524 proof
+source/mirror/checked identities,171 kernels, unchanged harness,463 scoped and
+3347 global controls. No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-array-guard.
+
+Preserve341 exact frames,37 matrix scopes and1145 case dictionaries; append
+only producer frame342. Totals1130 ACCEPT/15 PARTIAL/zero unsupported and
+matrix producer ticks remain unchanged. Push only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena
+before switching to ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active.
+
+## Published eighth-atan tangent acceptance milestone: 2026-12-16
+
+Committed and pushed 7473da4c2 to origin/arena1. Immediately dispatched Bench
+run49933697686 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3, Pages or live-visual verification. The required actual pull --no-commit
+--no-ff origin arena returned Already up to date. HEAD and origin/arena1 match.
+
+Ten genuine eighth-atan native DAGs change from compiled PARTIAL1 to ACCEPT0;
+all60 selected artifacts remain exact. Add exact1/8 to the existing fractional
+recognizer/semantic bridge, keeping1/2 and1/4. The principal-open range contracts
+by eight and proves cosine positive without strengthening primitive models or
+changing arbitrary pole choices. Keep tan(atan(r)/8), unreduced subtraction,
+128-node/root/scope/declaration guards and canonical row253 PARTIAL1.
+No native source changes or native build.
+
+The30-source focused closure passes first attempt in14.851s: cosine17ms,
+fractional shape68ms, semantic97ms, angle-value54ms, final period bridge259ms.
+Unchanged rlimit10/factor16 and three period routes. Fourteen harness tests
+22.719s; fixture parsing3.602s. Frozen baseline125.602s archives625 sources.
+Current production/replay171.265s: required524-source gate53.821s, four-fixture
+verification41.753s, Cherry extraction13.334s, GCC15 -O0 compilation18.350s,
+preparation/authentication/runtime residual44.007s. Preserve forty old guarded
+DAGs/240 artifacts in that replay and thirty older transcendental DAGs/180
+artifacts in88.577s. All463 scoped controls pass; retain416 old controls,
+3347 global controls,522 other proof identities and171 producers.
+Cache authentication9.178s; one341-frame visual render52.507s.
+The734-attested/744-staged audit passes for thirteen owned files.
+Preserve340 exact frames,37 matrix scopes and1145 case dictionaries; append
+native-only frame341. Matrix results are byte-identical at1130 ACCEPT/15
+PARTIAL/zero unsupported. Evidence:build/arena-accept-eighth-tangent.
+Current successful production stamp:
+838c2e10dc8e7e8fdd5a391870ef62344d9a9c9d21066051a4526657d68505ee.
+
+Next track: at least ten genuine report-linked native rewrite improvements
+outside arithmetic/BV/sequence-regex. Preserve156 signatures/936 artifacts,
+strict privacy/resource guards and current native binary981566b7ddc1.
+Matching array-sort relation guards in Choice are a candidate only after
+frozen exact same-route declines; do not assume top-level Boolean equality
+support already covers Choice's separate guard encoder. Keep old unsupported
+Int, independent-pair, shared-choice and budget refusals. Keep the two-minute
+idle schedule active. This publication handoff stays local until the next
+genuine milestone.
+
 ## Current arena1 handoff: ten eighth-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for eighth atan plus odd

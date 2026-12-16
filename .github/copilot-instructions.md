@@ -778,6 +778,16 @@ Keep other carriers and higher arities opaque, the shared three-atom allowance,
 extra Boolean atoms, packet/depth overflow, unsupported carriers and a shared
 choice beneath a UF as refusals. Preserve all earlier equality guard artifacts.
 
+Choice guard relations also admit matching array sorts to that same symmetric
+equality/complement map. Do not infer array disequality from AST IDs, inspect
+stores/selects, distribute equality over ITEs, or add another atom allowance.
+Uninterpreted and array relations share the Boolean three-atom budget. Retain
+old Int refusals and test mixed-carrier/independent pairs, higher-arity array
+distinct, Boolean/packet/depth overflow and a shared ITE beneath an array-valued
+UF. Top-level Boolean equality support does not cover this separate encoder.
+Validate exact direct and semantic public paths plus session privacy; authenticate
+unchanged proof/kernel/harness identities instead of rerunning F*/Pulse.
+
 Opaque equality in the top-level Boolean fallback uses `ast_manager::is_uninterp`,
 which covers both null-family and parsed user-sort identities. Share symmetric relation
 atoms and Boolean guards within the same three-atom budget; different opaque
