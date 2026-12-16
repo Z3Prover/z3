@@ -5,6 +5,7 @@ module S = Z3.Seq.RewriteDispatch
 module C = Z3.Seq.ScalarDispatch
 module T = Z3.Seq.TraversalDispatch
 module H = Z3.Seq.HigherOrderDispatch
+module E = Z3.Seq.ElementDispatch
 module L = FStar.List.Tot
 
 let atom (s:sort) (name:string) =
@@ -74,3 +75,22 @@ let cases_length () : Lemma (L.length cases == 32) =
 let classifier_controls () : Lemma True =
   assert_norm (L.for_all (fun (a, b) -> H.check a b) positive_cases);
   assert_norm (L.for_all (fun (a, b) -> not (H.check a b)) negative_cases)
+
+let indexed_extract_positive =
+  [(T.extract (H.indexed fi y a) x (C.numeral 3),
+    H.indexed fi (C.sum [y; x]) (T.extract a x (C.numeral 3)));
+   (T.extract (H.indexed fi y a) (C.numeral (-1)) x,
+    H.indexed fi (C.sum [y; C.numeral (-1)]) (T.extract a (C.numeral (-1)) x))]
+let indexed_extract_negative =
+  [(T.extract (H.indexed fi y a) x (C.numeral 3),
+    H.indexed fi y (T.extract a x (C.numeral 3)));
+   (T.extract (H.indexed fi y a) x (C.numeral 3),
+    H.indexed fi (C.sum [y; x]) (T.extract b x (C.numeral 3)));
+   (E.nth E.Interpreted (H.mapping f empty) (C.numeral 0),
+    H.selection f [E.nth E.Interpreted empty (C.numeral 0)])]
+let indexed_extract_cases = L.append indexed_extract_positive indexed_extract_negative
+let indexed_extract_cases_length () : Lemma (L.length indexed_extract_cases == 5) =
+  assert_norm (L.length indexed_extract_cases == 5)
+let indexed_extract_controls () : Lemma True =
+  assert_norm (L.for_all (fun (a, b) -> H.check a b) indexed_extract_positive);
+  assert_norm (L.for_all (fun (a, b) -> not (H.check a b)) indexed_extract_negative)

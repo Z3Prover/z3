@@ -843,6 +843,8 @@ add_controls({10200 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(28)
 add_controls({10228 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({10300 + i: (f"sequence_higher_order_accept_{i}", 0) for i in range(16)})
 add_controls({10316 + i: (f"sequence_higher_order_reject_{i}", 1) for i in range(16)})
+add_controls({10332 + i: (f"sequence_indexed_extract_accept_{i}", 0) for i in range(2)})
+add_controls({10334 + i: (f"sequence_indexed_extract_refuse_{i}", 1) for i in range(3)})
 add_controls({10400 + i: (f"regex_reverse_accept_{i}", 0) for i in range(20)})
 add_controls({10420 + i: (f"regex_reverse_reject_{i}", 1) for i in range(20)})
 add_controls({10500 + i: (f"regex_loop_accept_{i}", 0) for i in range(16)})
@@ -863,6 +865,8 @@ add_controls({39000 + i: (f"sequence_replacement_accept_{i}", 0) for i in range(
 add_controls({39020 + i: (f"sequence_replacement_refuse_{i}", 1) for i in range(20)})
 add_controls({46000 + i: (f"sequence_decimal_accept_{i}", 0) for i in range(20)})
 add_controls({46020 + i: (f"sequence_decimal_refuse_{i}", 1) for i in range(22)})
+add_controls({60000 + i: (f"sequence_decimal_accept_{i}", 0) for i in range(20)})
+add_controls({60020 + i: (f"sequence_decimal_refuse_{i}", 1) for i in range(22)})
 add_controls({36020 + i: (f"regex_repetition_refuse_{i}", 1) for i in range(20)})
 add_controls({10620 + i: (f"regex_closure_reject_{i}", 1) for i in range(20)})
 FINITE_SET_CONTROLS = {
@@ -1299,6 +1303,9 @@ SEQUENCE_NUMERIC_CONTROLS = {
     **SEQUENCE_SEARCH_EXTENDED_CONTROLS,
     **{41000 + i: (f"sequence_numeric_accept_{i}", 0) for i in range(36)},
     **{41036 + i: (f"sequence_numeric_refuse_{i}", 1) for i in range(28)},
+    41058: ("sequence_numeric_decimal_accepts_beyond_family_literal_bound", 0),
+    41064: ("sequence_numeric_long_zero_wrong_result", 1),
+    41065: ("sequence_numeric_refuse_22", 1),
     41069: ("sequence_numeric_union_accepts_beyond_family_literal_bound", 0),
     41070: ("sequence_numeric_wrong_advertised_root", 4294967295),
     41071: ("sequence_numeric_disconnected_transitivity", 4294967295),
@@ -1333,6 +1340,13 @@ SEQUENCE_REPLACE_ALL_CONTROLS = {
     42071: ("sequence_replace_all_disconnected_transitivity", 4294967295),
     42072: ("sequence_replace_all_shared_pending_occurrences", 2),
 }
+SEQUENCE_FOLD_SUMMARY_CONTROLS = {
+    **{47000 + i: (f"sequence_typed_fold_summary_accept_{i}", 0) for i in range(8)},
+    **{47008 + i: (f"sequence_typed_fold_summary_refuse_{i}", 1) for i in range(12)},
+    **{47020 + i: (f"sequence_self_replacement_boundary_accept_{i}", 0) for i in range(4)},
+    **{47024 + i: (f"sequence_self_replacement_boundary_refuse_{i}", 1) for i in range(3)},
+}
+# These IDs overlap common suffix controls; retain fold summaries in their family.
 SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
     **SEQUENCE_REPLACE_ALL_CONTROLS,
     **{43000 + i: (f"sequence_higher_algebra_accept_{i}", 0) for i in range(40)},
@@ -1355,6 +1369,7 @@ SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
     48490: ("sequence_boundary_wrong_advertised_root", 4294967295),
     48491: ("sequence_boundary_disconnected_transitivity", 4294967295),
     48492: ("sequence_boundary_shared_pending_occurrences", 2),
+    **SEQUENCE_FOLD_SUMMARY_CONTROLS,
 }
 REGEX_REPLACE_PREIMAGE_CONTROLS = {
     **SEQUENCE_HIGHER_ALGEBRA_CONTROLS,
@@ -1405,6 +1420,8 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
 BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
     **{40400 + i: (f"bv_nand_nor_refuse_{i}", 1) for i in range(8, 20)},
+    40420: ("retained_ternary_nand_idempotence", 0),
+    40421: ("retained_ternary_nor_idempotence", 0),
 }
 add_controls(BV_NAND_NOR_CONTROLS)
 SEQUENCE_REPLACEMENT_LENGTH_CONTROLS = {
@@ -1875,6 +1892,7 @@ def prepare(args):
             "theories/seq/Z3.Seq.HigherOrderDispatch.fst",
             "theories/seq/Z3.Seq.HigherOrderAlgebra.fst",
             "theories/seq/Z3.Seq.FoldDispatch.fst",
+            "theories/seq/Z3.Seq.FoldSummaryDispatch.fst",
             "theories/seq/Z3.Seq.EqualityDispatch.fst",
             "theories/seq/Z3.Seq.ReplacementDispatch.fst",
             "theories/seq/Z3.Seq.SearchExtendedDispatch.fst",
@@ -1969,13 +1987,19 @@ def verify_fixtures(common, checks, output, jobs):
         return Path(token.strip().replace("\\ ", " ").replace("\\", "/")).name.removesuffix(".checked")
 
     graph = {}
+    fixture_sources = {path.name for path in HERE.glob("*.fst")}
+    unselected = set()
     for line in dependencies.replace("\\\n", " ").splitlines():
         target, separator, edges = line.partition(".checked:")
         if separator and name(target) in checks:
-            graph[name(target)] = {name(token) for token in re.findall(r"(?:\\.|[^\s])+", edges)
-                                   if token.endswith(".checked") and name(token) in checks}
+            parents = {name(token) for token in re.findall(r"(?:\\.|[^\s])+", edges)
+                       if token.endswith(".checked")}
+            unselected.update((parents & fixture_sources) - checks.keys())
+            graph[name(target)] = parents & checks.keys()
     if checks.keys() != graph.keys():
         raise RuntimeError("Missing fixture dependency rules: " + ", ".join(sorted(checks.keys() - graph.keys())))
+    if unselected:
+        raise RuntimeError("Unselected fixture dependencies: " + ", ".join(sorted(unselected)))
     sorter = TopologicalSorter(graph)
     sorter.prepare()
     print(f"Verifying {len(checks)} fixture modules with up to {jobs} workers", flush=True)

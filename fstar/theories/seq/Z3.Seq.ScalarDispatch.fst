@@ -6,6 +6,7 @@ open Z3.Ast.Syntax
 module S = Z3.Seq.RewriteDispatch
 module Q = Z3.Seq.Semantics
 module W = Z3.Seq.Rewrites
+module R = Z3.Seq.SelfReplacementLaws
 module L = FStar.List.Tot
 module V = Z3.Datatype.Value
 module D = Z3.Ast.Scope
@@ -109,16 +110,22 @@ let lemma_rewrite_boolean (#a:eqtype) (v:expr -> GTot (Q.seq a))
     Q.lemma_semantic_prefix (v x) (v y);
     if S.view x = S.Empty then W.lemma_prefix_empty (v y)
     else if x = y then W.lemma_prefix_reflexive (v x)
-    else W.lemma_prefix_of_empty (v x)
+    else if S.view y = S.Empty then W.lemma_prefix_of_empty (v x)
+    else (match S.view x with
+      | S.Replace a p _ -> R.lemma_boundaries (v a) (v p)
+      | _ -> ())
   | Suffix x y ->
     assert (v x == S.meaning (S.view x) v element integer);
     assert (v y == S.meaning (S.view y) v element integer);
     Q.lemma_semantic_suffix (v x) (v y);
     if S.view x = S.Empty then W.lemma_suffix_empty (v y)
     else if x = y then lemma_suffix_self (v x)
-    else (
+    else if S.view y = S.Empty then (
       W.lemma_prefix_of_empty (Q.reverse (v x));
       lemma_reverse_empty (v x))
+    else (match S.view x with
+      | S.Replace a p _ -> R.lemma_boundaries (v a) (v p)
+      | _ -> ())
   | _ -> ()
 
 let lemma_rewrite (#a:eqtype) (v:expr -> GTot (Q.seq a))

@@ -25,6 +25,8 @@ module Character = Z3.Char.NativeDispatch
 module CharacterInterval = Z3.Char.IntervalDispatch
 module IntervalRegex = Z3.Regex.IntervalWordDispatch
 module ReverseRegex = Z3.Regex.ReverseDispatch
+module Summary = Z3.Seq.FoldSummaryDispatch
+module P = Z3.Seq.PredicateDispatch
 
 let atom (name:string) (s:sort) =
   App { decl_name=name; domain=[]; range=s; interp=None; int_params=[] } []
@@ -288,12 +290,79 @@ let boundary_cases = L.append boundary_positive boundary_negative
 let boundary_cases_length () : Lemma (L.length boundary_cases==89) =
   assert_norm (L.length boundary_cases==89)
 
+let p = atom "p" bool_sort
+let q = atom "q" bool_sort
+let append_fold (t init s:expr) =
+  Summary.folding H.sequence_sort (Summary.binary_lambda H.sequence_sort (Summary.append_body t)) init s
+let plus_one = C.sum [C.numeral 1; Summary.element]
+let boolean_fold (flipped:bool) (init s:expr) =
+  Summary.folding bool_sort (Summary.binary_lambda bool_sort (Summary.and_body p flipped)) init s
+let boolean_result (init s:expr) =
+  Summary.choose (C.equal s empty) init (Summary.conjunction init p)
+let summary_positive =
+  [(append_fold Summary.element b a, join [b; a]);
+   (append_fold plus_one b a, join [b; H.mapping (N.lambda1 plus_one) a]);
+   (Summary.folding S.int_sort (Summary.binary_lambda S.int_sort (Summary.add_body (C.numeral 3) true)) x a,
+    C.sum [x; S.multiply_expr (C.length a) (C.numeral 3)]);
+   (Summary.indexed (Summary.ternary_lambda (Summary.indexed_body false)) x y a, Summary.indexed_result x y a);
+   (boolean_fold false (C.truth false) a, C.truth false);
+   (boolean_fold false q a, boolean_result q a);
+   (Summary.indexed (Summary.ternary_lambda (Summary.indexed_body true)) minus y a, Summary.indexed_result minus y a);
+   (boolean_fold true q a, boolean_result q a)]
+let summary_negative =
+  L.append (bad (append_fold Summary.element b a) (join [b; a]))
+   [(append_fold Summary.element b a, join [a; b]);
+    (append_fold plus_one b a, join [b; a]);
+    (append_fold (Var 1 S.int_sort) b a, join [b; a]);
+    (Summary.folding S.int_sort (Summary.binary_lambda S.int_sort (C.sum [C.numeral 3; Summary.element])) x a,
+      C.sum [x; S.multiply_expr (C.length a) (C.numeral 3)]);
+    (Summary.indexed (Summary.ternary_lambda (Summary.add_body Summary.element false)) x y a, Summary.indexed_result x y a);
+    (Summary.indexed (Summary.ternary_lambda (Summary.indexed_body false)) x y a, Summary.indexed_result y x a);
+    (boolean_fold false q a, q);
+    (boolean_fold false q a,
+      Summary.choose (C.equal a empty) q (Summary.conjunction q (C.truth true)))]
+let summary_cases = L.append summary_positive summary_negative
+let summary_cases_length () : Lemma (L.length summary_cases == 20) =
+  assert_norm (L.length summary_cases == 20)
+let summary_controls () : Lemma True =
+  assert_norm (L.for_all (fun (e,out) -> Summary.check e out) summary_positive);
+  assert_norm (L.for_all (fun (e,out) -> not (Summary.check e out)) summary_negative)
+
+let boundary_replace (s:sort) (a b c:expr) =
+  App (S.decl S.op_seq_replace (S.seq_name s "str.replace" "seq.replace") [s; s; s] s) [a; b; c]
+let summary_boundary_positive =
+  let strings = SortApp SeqSymbol [SortApp CharSymbol []] in
+  let s = atom "S" strings in let t = atom "T" strings in
+  [(P.prefix (boundary_replace strings s t s) t, P.prefix s t);
+   (P.suffix (boundary_replace strings s t s) t, P.suffix s t);
+   (P.prefix (boundary_replace H.sequence_sort a b a) b, P.prefix a b);
+   (P.suffix (boundary_replace H.sequence_sort a b a) b, P.suffix a b)]
+let summary_boundary_negative =
+  let other = atom "other" H.sequence_sort in
+  [(P.prefix (boundary_replace H.sequence_sort a b empty) b, P.prefix a b);
+   (P.suffix (boundary_replace H.sequence_sort a b a) other, P.suffix a other);
+   (P.prefix (boundary_replace H.sequence_sort a b a) b, P.suffix a b)]
+let summary_boundary_cases = L.append summary_boundary_positive summary_boundary_negative
+let summary_boundary_cases_length () : Lemma (L.length summary_boundary_cases == 7) =
+  assert_norm (L.length summary_boundary_cases == 7)
+let summary_boundary_controls () : Lemma True =
+  assert_norm (L.for_all (fun (e,out) -> C.check e out) summary_boundary_positive);
+  assert_norm (L.for_all (fun (e,out) -> not (C.check e out)) summary_boundary_negative)
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index>=48400 && I.v index<48489) {
+  if (I.v index>=47000 && I.v index<47020) {
+    summary_cases_length ();
+    let e,out=L.index summary_cases (I.v index-47000);
+    ArenaReplay.check (Rewrite e out) e out
+  } else if (I.v index>=47020 && I.v index<47027) {
+    summary_boundary_cases_length ();
+    let e,out=L.index summary_boundary_cases (I.v index-47020);
+    ArenaReplay.check (Rewrite e out) e out
+  } else if (I.v index>=48400 && I.v index<48489) {
     boundary_cases_length ();
     let e,out=L.index boundary_cases (I.v index-48400);
     ArenaReplay.check (Rewrite e out) e out

@@ -99,9 +99,13 @@ fn run (index:I.t)
     ArenaSeqDecimalTests.cases_length ();
     let a, b = FStar.List.Tot.index ArenaSeqDecimalTests.cases (I.v index - 46000);
     ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 60000 && I.v index < 60042) {
+    ArenaSeqDecimalTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaSeqDecimalTests.cases (I.v index - 60000);
+    ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 45000 && I.v index < 45027) {
     ArenaSequenceReplacementTests.run_length index
-  } else if (I.v index >= 40400 && I.v index < 40420) {
+  } else if (I.v index >= 40400 && I.v index < 40422) {
     W.run index
   } else if (I.v index >= 40200 && I.v index < 40218) {
     T.run index
@@ -173,6 +177,10 @@ fn run (index:I.t)
   } else if (I.v index >= 10400 && I.v index < 10440) {
     ReverseRegex.cases_length ();
     let a, b = FStar.List.Tot.index ReverseRegex.cases (I.v index - 10400);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 10332 && I.v index < 10337) {
+    HigherOrderSequence.indexed_extract_cases_length ();
+    let a, b = FStar.List.Tot.index HigherOrderSequence.indexed_extract_cases (I.v index - 10332);
     ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 10300 && I.v index < 10332) {
     HigherOrderSequence.cases_length ();

@@ -75,3 +75,22 @@ let lemma_controls () : Lemma True =
   assert_norm ((P.reduce (predicate 106ul)).kind = 0ul);
   assert_norm ((P.reduce (predicate 107ul)).kind = 0ul);
   assert_norm ((P.reduce (predicate 108ul)).kind = 0ul)
+
+let lemma_self_replacement () : Lemma True =
+  let base = predicate 107ul in
+  let p = { base with left = { base.left with op = 132ul; arity = 3ul;
+      arg0 = 7ul; arg1 = base.right.id; arg2 = 7ul };
+      factor = { base.left with id = 7ul } } in
+  let r = P.reduce p in
+  assert_norm (r.kind = 315ul /\ r.opcode = 107ul /\ r.operand = 7ul /\
+               r.second = p.right.id);
+  let suffix = { p with source = { p.source with op = 108ul } } in
+  assert_norm ((P.reduce suffix).kind = 315ul /\ (P.reduce suffix).opcode = 108ul);
+  assert_norm (not (P.checked p { r with opcode = 108ul }));
+  assert_norm (not (P.checked p { r with operand = p.left.id }));
+  assert_norm ((P.reduce { p with left = { p.left with arg2 = 9ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with left = { p.left with arg1 = 9ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with left = { p.left with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with left = { p.left with arity = 2ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with factor = { p.factor with id = 9ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with factor = { p.factor with width = 11ul } }).kind = 0ul)

@@ -114,7 +114,13 @@ let rewrite_boolean (e:expr) : option expr =
       | _ -> None)
   | Prefix x y | Suffix x y ->
     if S.view x = S.Empty || x = y then Some (truth true)
-    else if S.view y = S.Empty then Some (equal x y) else None
+    else if S.view y = S.Empty then Some (equal x y)
+    else (match S.view x with
+      | S.Replace a p r ->
+        if a = r && p = y then
+          Some (predicate (if Prefix? (boolean_view e) then op_prefix else op_suffix) a y)
+        else None
+      | _ -> None)
   | _ -> None
 
 let rewrite (e:expr) =

@@ -6,6 +6,7 @@ open Z3.Arena.Protocol
 module U = FStar.UInt32
 module Q = Z3.Seq.Semantics
 module P = Z3.Seq.PredicateLaws
+module R = Z3.Seq.SelfReplacementLaws
 
 let rec lemma_prefix_self (#a:Type) (s:list a)
   : Lemma (Q.semantic_prefix s s = true) =
@@ -55,9 +56,11 @@ let lemma_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
     lemma_prefix_self (v p.left.id);
     lemma_prefix_empty (v p.right.id))
   else if p.source.op = 107ul then (
+    if self_replaced p then R.lemma_boundaries (v p.factor.id) (v p.right.id);
     lemma_prefix_self (v p.left.id);
     lemma_prefix_empty (v p.left.id))
   else (
+    if self_replaced p then R.lemma_boundaries (v p.factor.id) (v p.right.id);
     lemma_prefix_self (Q.reverse (v p.left.id));
     lemma_prefix_empty (Q.reverse (v p.left.id));
     lemma_reverse_empty (v p.left.id))

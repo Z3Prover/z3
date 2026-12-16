@@ -11,3 +11,9 @@ val lemma_extract_nat_map (#a #b:eqtype) (f:a -> b) (s:list a) (i n:nat)
            Q.map f (Q.extract_nat s i n))
 val lemma_extract_map (#a #b:eqtype) (f:a -> b) (s:list a) (i n:int)
   : Lemma (Q.extract (Q.map f s) i n == Q.map f (Q.extract s i n))
+val lemma_extract_nat_mapi (#a #b:eqtype) (f:int -> a -> b) (k:int) (s:list a) (i n:nat)
+  : Lemma (Q.extract_nat (Q.mapi f k s) i n ==
+           Q.mapi f (k + i) (Q.extract_nat s i n))
+val lemma_extract_mapi (#a #b:eqtype) (f:int -> a -> b) (k:int) (s:list a) (i n:int)
+  : Lemma (Q.extract (Q.mapi f k s) i n ==
+           Q.mapi f (k + i) (Q.extract s i n))
