@@ -1,3 +1,58 @@
+## Remaining transcendental axiomatization: 2026-12-16
+
+`Z3ArithTranscendentals.fsti` / `.fst` now provide mathematical contracts and
+proved rewrite lemmas for rows **241-246,249-250,253,256-267**. The existing
+`analytic_basis` and extracted dispatcher's model contract are unchanged.
+A separate `principal_basis` exposes four standard assumptions: restricted
+sine and tangent strict order, and their principal-range surjectivity.
+These define inverses by classical choice; no individual rewrite conclusion
+is assumed. Existence of this analytic extension remains explicit, not a
+constructed analytic model. The reference is mathlib4
+`c48396450d36e62dabf46953aa0e1345ad907b0d`,
+`Analysis/SpecialFunctions/Trigonometric/{Inverse,Arctan}`.
+
+| Rows | Mathematical evidence |
+|---|---|
+| 241-242 | Principal inverse values at zero and `acos(1)=0` |
+| 243-246 | Guarded sine/asin, cosine/acos, positive-root sine/acos, and unrestricted tan/atan compositions |
+| 249-250 | Derived sixths, quarters and twelfths; a structurally proved table for every nonnegative integral twelfth, plus exact tangent ratios only at nonzero cosine |
+| 253 | Every integral pi shift, including negative integers, away from poles; optional explicit pole compatibility extends it to all arguments |
+| 256-258 | Exact inverse values at the supported endpoints, halves and units |
+| 259-260 | Odd asin, including caller-selected positive exterior values and their negative reflections; unrestricted odd atan |
+| 261-263 | Sinh/asinh for every Real, cosh/acosh for `x>=1`, tanh/atanh for `-1<x<1` |
+| 264-267 | Hyperbolic parity, direct zero values and inverse zero/one values |
+
+Hyperbolics are defined from the existing exponential and positive-range log,
+using the standard log/square-root inverse formulas. They require no new
+analytic assumptions. Square roots reuse `FStar.Math.Sqrt`, constructed from
+real completeness, rather than a new radical axiom. Exact-angle proofs use
+addition, the unit circle, positivity and root uniqueness. All new local proofs
+retain resource limit10; scalar nonlinear algebra is scoped separately.
+
+Out-of-domain inverse values are not silently clamped to mathlib conventions.
+Acos/acosh/atanh retain independently caller-selected exterior values.
+Asin's positive exterior values remain free, with the negative side defined
+by odd reflection. Row253 does **not** justify an unconditional existing
+native ACCEPT: arbitrary division by zero still permits the retained
+pole-sensitive counterexample. The optional assumption identifies only
+`q(1,0)` and `q(-1,0)`; a concrete constant-seven pole interpretation satisfies
+it without forcing division by zero to be zero.
+
+The complete **25-source** mathematical/test and existing AST-dispatcher
+implementation closure passes strict verification. Every selected source
+matches its staged Git blob. Six new regression proofs exercise inverse
+boundaries and radical signs, exterior freedom, exact-angle quadrants,
+hyperbolic domain refusals, integer offsets and both pole interpretations;
+the three earlier regression proofs are retained. The receipt is
+`build\arena_transcendental_principal_v06.receipt.json`.
+
+This is a mathematical-foundation milestone, **not new native-DAG ACCEPTs**.
+No historical matrix counts, generated producer bytes or replay receipts
+change. Integration still needs checked inverse/hyperbolic declaration
+transport, coherent principal-branch interpretation, a semantic bridge from
+native half-powers to the positive square root, and scoped real-DAG replay.
+The existing arbitrary-quotient model must keep row253 guarded.
+
 ## Arithmetic equation isolation: 2026-12-16
 
 The opt-in `arena_arith_eq_isolate=true` option rewrites
