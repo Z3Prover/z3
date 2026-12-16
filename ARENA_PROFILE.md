@@ -75,6 +75,16 @@ attestations and the measured native binary are unchanged. Ten genuine
 conversions yield mixed733 ACCEPT /170 arithmetic ACCEPT and frame214,
 not a new whole-matrix campaign.
 
+Post-push integration of `origin/arena` at `f6a17ee84` preserves both branches'
+dated profile sections. The incoming BV reducer/fixture work does not change
+the Real replay's attested sources; source-hash validation still passes.
+The shared renderer is in the merge cone:18 tests run (17 pass,one skipped;
+runner3.199s, wrapper3.946s), and merged visuals regenerate in32.134s.
+All214 history records are unchanged. Sidecars:
+`arena_real_power_merge_visual_tests.log.timing.json` and
+`arena_real_power_merge_visuals.log.timing.json`. No unchanged Real proof,
+native build or full-matrix campaign was repeated for this merge.
+
 ## Normalized indexed-integer acceptance milestone: 2026-12-15
 
 Source: `f75d4ce709b9fdc353e8dd0d43c32f4c045833bc` plus fourteen owned
@@ -780,6 +790,92 @@ native/Pulse receipts provide the integration evidence, not that failed
 invocation. Existing large fixture verification remains the principal replay
 cost; the next arithmetic proofs will use small typed readback and
 factor-count lemmas rather than extending monolithic normalization blocks.
+## BV equality and disjoint-field priorities: 2026-12-15
+
+Source: `017708dfa590b52b592c42d3c1c42c336814cfce` plus this commit's
+BV reducer/header, native tests, two public snapshot pairs, registered
+`Z3.Bv.PriorityTests.fst`, inventory/plan and supplemental renderer changes.
+This is a focused native/proof-fixture round, not a full integration or matrix
+replay. Existing 1145 matrix IDs, 207 historical rounds and measured outcomes
+are byte-for-byte unchanged in the rendered data. The graphics add four native
+BV badges: 39 supplemental entries, comprising 37 native and two semantic.
+All 207 GIF frames were audited; historical badges stay UNKNOWN.
+
+### Actual measured phases
+
+All native builds are incremental in the existing Ninja Release tree, using
+MSVC 14.52.37025 Hostx64/ARM64. There is no cold-build measurement.
+
+| Phase / command | Wall seconds | Identity / result |
+|---|---:|---|
+| Initial `cmake --build build --target shell test-z3 --parallel 4` | 39.764 | Existing objects reused; not final source |
+| Native correction rebuild, `test-z3` | 23.228 | `rewrite-priorities-build-6.log.timing.json` |
+| Passing native attempt 6, `/j:2 arena_rewriter arena_theory_plugins` | 10.857 | Both suites pass |
+| Final test-only warning cleanup rebuild, `test-z3 --parallel 4` | 18.550 | Two Ninja tasks; no compiler warnings |
+| Final `/j:2 arena_rewriter arena_theory_plugins` | 10.614 | Both suites pass |
+| Complete selected 109-source F* closure, two workers | 81.158 | Includes dependency discovery/source audit; scheduler verification 56.09 |
+| Renderer unittest selection | 1.762 | 18 tests, one optional Python Playwright skip |
+| `python scripts\arena_progress.py` | 16.522 | SVG/GIF/HTML regenerated |
+| Final graphics/history/proof-source audit | 8.635 | All frames; 109 proof-source hashes and unchanged SMT binary |
+
+Build/test/renderer sidecars are `build\*priorit*.log.timing.json`.
+The 15-case public selection
+`python arena_rewriter_unit_tests\run.py --z3 build\z3.exe --case 'bv_*'`
+passes; its wall time was not recorded. Final native sidecars use
+`rewrite-priorities-clean-{build,native}.log.timing.json`.
+Proof receipts and the artifact audit are under this session's `files` directory:
+`bv-priorities-verification{.json,.log,.log.timing.json}` and
+`bv-priorities-artifact-audit.json`.
+
+```text
+Selected phase walls (1 # approximately 5 seconds; not an elapsed timeline)
+F* closure command   ################  81.158 s
+  verification only ###########       56.090 s (included above)
+final test rebuild  ####              18.550 s
+graphics generation ###               16.522 s
+final native suites ##                10.614 s
+artifact audit      ##                 8.635 s
+```
+
+### Reuse, retries and implemented improvements
+
+F* 2026.12.06 (`0d8280a1334fbb451565ec9936b718e430631d51`) uses the
+existing `build\xnor-windows-cache`; successful warm-cache closure checking
+is not 109 fresh uncached proofs. Compiler SHA-256:
+`5b00206d34ad20cec5f33ea4aa08aa6ca33b916955dd2a4163454b5b2bcea72d`.
+Checkout SMT is `build\z3.exe`, actual version 5.5.0, SHA-256
+`5454af626b7c59cca3ea0acfa9342d4c2383905a6009f835a075954163b21606`.
+The new fixture's verified SHA-256 is
+`55e35146022987c660e6a78fd9eed9fc57dba2e5502de4153b0075700bd9b2c8`.
+All other proof-source bytes match HEAD; the new source is audited against
+its staged Git blob before publication. No producer inputs changed.
+
+The first proof attempt failed after 429.410 seconds command wall time.
+The second was stopped after identifying F* normalization, not SMT, as the
+hotspot (about 206 CPU seconds in F*, 0.03 in its SMT child); its complete wall
+time was not captured. Wide negative tests unnecessarily traversed every
+dispatcher fallback. Closed, focused linear/slice cases now preserve wide
+semantic/refusal coverage while small public-dispatch cases preserve routing
+coverage. No proof contracts, strict warnings or resource limits changed.
+Earlier native attempts exposed expected ordering, integration-counter and
+costed variable-selection interactions. The implementation now preserves
+irredundant equations instead of weakening the planner's existing tests.
+
+Some intermediate builds/tests lack sidecars; their times are unknown.
+Native and proof workers overlapped during earlier attempts, sharing the
+worker budget. Do not sum these phase walls or retry durations into an
+end-to-end total: whole-round elapsed time was not instrumented.
+
+### Hotspots and remaining work
+
+Build orchestration reuses the configured tree and builds only affected
+targets. F* dependency discovery/source auditing remains outside the
+56.09-second scheduler measurement; no unmeasured optimization is claimed.
+The native packer uses bounded support intervals rather than a width-sized
+bitmap, demonstrated by its sparse 131072-bit regression under a 1000-step
+scope. Priorities 3-6 remain staged: retained-wide product alternatives,
+sharing-aware arithmetic forms, held-out SLIA mining and family-specific ports.
+There is no new corpus speedup, producer generation or Pulse ACCEPT claim.
 
 ## Twenty-seventh full integration: 2026-12-15
 

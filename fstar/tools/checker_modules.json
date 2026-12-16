@@ -557,6 +557,7 @@
     "theories/array/Z3.Array.SoundnessTests.fst",
     "theories/bv/Z3.Bv.XnorTests.fst",
     "theories/bv/Z3.Bv.NarySubtractionTests.fst",
+    "theories/bv/Z3.Bv.PriorityTests.fst",
     "theories/bv/Z3.Bv.SoundnessTests.fst",
     "theories/finite_field/Z3.FiniteField.SoundnessTests.fst",
     "glue/proof/Z3.Proof.ClauseSoundnessTests.fst",

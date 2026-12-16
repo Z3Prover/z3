@@ -220,7 +220,7 @@ def supplemental_rows(text):
             continue
         if status is None or all(re.fullmatch(r":?-+:?", field) for field in fields):
             continue
-        if len(fields) != 3 or not re.fullmatch(r"(?:FP-N|FACTOR-N|ARITH-S|BV-S)\d+", fields[0]):
+        if len(fields) != 3 or not re.fullmatch(r"(?:FP-N|FACTOR-N|ARITH-S|BV-[NS])\d+", fields[0]):
             raise ValueError(f"Unexpected supplemental table shape: {line}")
         identifier, rule, evidence = fields
         if identifier in seen:
