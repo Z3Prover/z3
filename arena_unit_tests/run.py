@@ -1379,8 +1379,8 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     45202: ("transcendental_shared_pending_occurrences", 2),
     **{45300 + i: (f"transcendental_pi_accept_{i}", 0) for i in range(14)},
     **{45400 + i: (f"transcendental_pi_false_or_unsupported_{i}", 1) for i in range(16)},
-    **{45500 + i: (f"transcendental_inverse_accept_{i}", 0) for i in range(16)},
-    **{45600 + i: (f"transcendental_inverse_false_or_unsupported_{i}", 1) for i in range(24)},
+    **{45500 + i: (f"transcendental_inverse_accept_{i}", 0) for i in range(26)},
+    **{45600 + i: (f"transcendental_inverse_false_or_unsupported_{i}", 1) for i in range(30)},
     45700: ("transcendental_inverse_wrong_advertised_root", 4294967295),
     45701: ("transcendental_inverse_disconnected_transitivity", 4294967295),
     45702: ("transcendental_inverse_shared_pending_occurrences", 2),
@@ -1813,6 +1813,7 @@ def prepare(args):
             "glue/proof/Z3.Proof.BinderGuard.fst",
             "theories/complex/Z3.Complex.RewriteDispatch.fst",
             "theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fst",
+            "theories/arith/Z3.Arith.Transcendental.InverseDispatch.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
@@ -2249,7 +2250,7 @@ def pulse(args):
                       "--odir", generated, "-o", generated / "ArenaCases.c", source],
             log=output / "extraction.log")
     library = Path(command([args.fstar, "--locate_lib"]).strip()) / "ulib/c"
-    compiler_flags = ["-std=c11", "-O1", "-foptimize-sibling-calls",
+    compiler_flags = ["-std=c11", f"-O{getattr(args, 'c_opt', 1)}", "-foptimize-sibling-calls",
                       "-fPIC", "-shared", "-DCHERRY_DEBUG"]
     command([args.cc, *compiler_flags,
              "-I", library, "-I", generated, generated / "ArenaCases.c", library / "cherry.c",
@@ -3057,6 +3058,8 @@ def main():
     parser.add_argument("--smt", type=Path)
     parser.add_argument("--cache", type=Path)
     parser.add_argument("--cc", default="gcc-15")
+    parser.add_argument("--c-opt", type=int, choices=(0, 1), default=1,
+                        help="C optimization level; 0 reduces validation build time (default: 1)")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")

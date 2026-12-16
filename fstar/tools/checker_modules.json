@@ -10,6 +10,8 @@
     "theories/arith/Z3ArithTranscendentalsTests.fst",
     "theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fsti",
     "theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fst",
+    "theories/arith/Z3.Arith.Transcendental.InverseDispatch.fsti",
+    "theories/arith/Z3.Arith.Transcendental.InverseDispatch.fst",
     "theories/complex/Z3.Complex.Syntax.fsti",
     "theories/complex/Z3.Complex.Syntax.fst",
     "theories/complex/Z3.Complex.Semantics.fsti",

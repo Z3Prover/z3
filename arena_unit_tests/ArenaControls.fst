@@ -87,6 +87,14 @@ fn run (index:I.t)
     let a, b = FStar.List.Tot.index ElementSequence.suffix_negative_cases 0;
     let p = Rewrite a b;
     ArenaReplay.check (Trans p (Sym p)) a a
+  } else if (I.v index >= 46100 && I.v index < 46123) {
+    ArenaSequenceEqualityTests.run index
+  } else if (I.v index >= 46200 && I.v index < 46223) {
+    ArenaSequenceReplacementTests.run index
+  } else if (I.v index >= 46300 && I.v index < 46323) {
+    ArenaRegexLoopAlgebraTests.run index
+  } else if (I.v index >= 30300 && I.v index < 30314) {
+    ArenaCharacterTests.run index
   } else if (I.v index >= 46000 && I.v index < 46042) {
     ArenaSeqDecimalTests.cases_length ();
     let a, b = FStar.List.Tot.index ArenaSeqDecimalTests.cases (I.v index - 46000);

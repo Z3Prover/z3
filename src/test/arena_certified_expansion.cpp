@@ -12,6 +12,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/array_decl_plugin.h"
 #include "ast/datatype_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
+#include "ast/fpa_decl_plugin.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/ast_pp.h"
@@ -264,7 +265,11 @@ void tst_arena_certified_expansion() {
             sort_ref int_sets(sets.mk_finite_set_sort(arith.mk_int()), m);
             sort_ref bool_sets(sets.mk_finite_set_sort(m.mk_bool_sort()), m);
             sort_ref nested_sets(sets.mk_finite_set_sort(int_sets), m);
-            for (sort* carrier : {int_sets.get(), bool_sets.get(), nested_sets.get()}) {
+            fpa_util floats(m);
+            sort_ref half(floats.mk_float_sort(5, 11), m), single(floats.mk_float_sort(8, 24), m);
+            sort_ref double_precision(floats.mk_float_sort(11, 53), m), rounding(floats.mk_rm_sort(), m);
+            for (sort* carrier : {int_sets.get(), bool_sets.get(), nested_sets.get(),
+                                  half.get(), single.get(), double_precision.get(), rounding.get()}) {
                 expr_ref x(m.mk_const("basic_set_x", carrier), m);
                 expr_ref y(m.mk_const("basic_set_y", carrier), m);
                 expr_ref z(m.mk_const("basic_set_z", carrier), m);

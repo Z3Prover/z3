@@ -4,15 +4,15 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena1-ten-boundary-sequence-accepts: 1113 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped sequence-higher-algebra replay 2026-12-16T15:12:12.311057+00:00; other rows retained from 2026-12-16T06:52:50.803692+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena1-floating-basic-eleven: 1114 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Producer 2026-12-16T15:41:44.157254+00:00; F* replay 2026-12-16T06:52:50.803692+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 269 (+0/-0) full, 166 (+0/-0) partial | Checker ACCEPT: 1113 (+10/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 269 (+0/-0) full, 166 (+0/-0) partial | Checker ACCEPT: 1114 (+0/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 64/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
-<text x="387" y="206" font-size="12" fill="#94a3b8">F* 212/222 matching rules checked</text>
+<text x="387" y="206" font-size="12" fill="#94a3b8">F* 213/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
 <text x="752" y="206" font-size="12" fill="#94a3b8">F* 262/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
@@ -1791,13 +1791,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="538.94" cy="356.05" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="250"><title>Row 250: Additional defined tangent values from exact supported sine/cosine angles, cosine nonzero
-F*: PARTIAL; producer: none; pending: 4
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M505.0 254.64l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="510.0" cy="259.64" r="1" fill="#fb923c"/>
 <path d="M505.0 250.14a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M505.0 250.14a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="505.0" cy="254.64" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="505.0" cy="254.64" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="251"><title>Row 251: Remove sine/cosine whole-period offsets, including recognized integral `to_real` multiples
 F*: ACCEPT; producer: none; pending: 0

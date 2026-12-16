@@ -112,6 +112,12 @@ The Cherry backend in F* 2026.12.06 requires GCC 15+ on x86-64/AArch64 for
 guaranteed tail calls. Use `run.py pulse --cc gcc-15` with a compatible installed
 compiler; do not select Clang or disable the runtime's guaranteed-tail-call gate.
 
+For validation-only replay libraries, use `run.py pulse --c-opt 0` to reduce
+generated C compilation time. Keep all proof, provenance and compiled runtime
+checks; this changes C optimization, not verification. The CLI default remains
+`--c-opt 1`. Measure actual runtime again with the intended optimization level
+before making performance claims, and record the selected level in the profile.
+
 For a focused proof round, obtain the complete local closure of changed roots
 and affected test/client roots using `checker_scope.dependency_command` and
 `checker_scope.verification_closure` in `fstar\tools`. The latter also includes
