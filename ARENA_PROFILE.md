@@ -634,6 +634,63 @@ R36 is validated locally here, not yet published. Exact-head publisher, ordinary
 Pages, live3 hashes and byte-identical native/session archive must complete before
 releasing the lock. Failed R27 publication remains failed historically.
 
+## arena3 guarded suffix-access652 milestone: 2026-12-16
+
+Row652 changes from PARTIAL1 to ACCEPT0 using its byte-identical frozen native
+proof DAG. The final compiled scope checks652/655/656 and87controls;
+655/656remain PARTIAL1. Totals become1083/61/1, with286frames. All1,144other
+case dictionaries,285prior frames and historical evidence/prose are retained.
+The one-row publication receipt is an explicit selection from the three-DAG
+replay, not a second run. No full-matrix campaign or producer regeneration ran.
+
+The final element interface/body passes279forced fresh queries at factor1,
+with strict warnings, fresh solvers and both old checked targets excluded.
+All75new helper queries use rlimit10, with peak resource use5.542. Factoring
+scalar, relation and suffix-value facts made the guarded proof tractable.
+Keep the three suffix-length shapes local instead of importing the whole
+boundary dispatcher for its matcher; boundary and decimal sources stay exact.
+This removes an interface dependency, not a claimed measured speedup.
+
+| Measured phase | Seconds | Scope / accounting |
+|---|---:|---|
+| Final forced fresh element pair |58.206| Interface/body;279queries, including75new helper queries. |
+| Production preparation |478.168| Complete498-source gate; verifier-command sidecar469.444s. Existing production factor16 is unchanged. |
+| Fixture verification |175.654|81selected modules, up to31workers; elapsed phase time, not summed worker times. |
+| Cherry extraction |17.838| Final three-DAG compiled replay source. |
+| GCC15 compilation |70.550| Final replay library; native Z3 itself is unchanged and reused. |
+| Complete client dependency audit |14.209|498client proof sources:497authenticated production sources and one additional division-test proof. |
+| Additional client checks |17.039|76current fixture passes authenticated;10additional clients checked, covering all86. |
+| Focused harness / grouped-context drivers |3.443 /0.644|11and3tests respectively; test-runner times2.814s and0.128s. |
+| Certification metadata |2.949|12tests pass. |
+| Independent progress renders |38.932 /38.478| Byte-identical SVG/GIF/HTML;19renderer tests pass with one existing optional skip. |
+| Documentary driver |81.420| Includes metadata/renderer tests, both renders and asset copies; not another proof/runtime gate. |
+| Extraction-to-replay elapsed |790.573|11:27:00.238-11:40:10.810UTC; includes launch/orchestration gaps and overlapping private diagnostics. Do not sum overlapping phases. |
+
+```text
+Final phase timing (one # is approximately20seconds)
+production preparation  ######################## 478.168
+fixture verification    #########                175.654
+GCC compilation         ####                      70.550
+fresh element pair      ###                       58.206
+Cherry extraction       #                         17.838
+additional clients      #                         17.039
+client dependency audit #                         14.209
+```
+
+The earlier466.569s preparation was superseded before a trustworthy runtime
+receipt and is archived under `superseded-boundary-dependency`. Preserve all
+failed/private attempts separately. The stricter factor1 decimal diagnostic
+fails at the same membership query with the published element interface
+(used rlimit50 in both comparisons); this is pre-existing, not a suffix
+regression. Leave decimal code and existing production limits unchanged.
+Its existing high-budget proof remains the production preparation hotspot.
+
+Complete receipts live in `build\arena_suffix_access_authoring`, including
+the final production gate,87controls, client coverage, metadata/renderer gates
+and paired deterministic renders. Authenticate the unchanged native binaries,
+all169producer inputs and Protocol evidence rather than rebuilding unrelated
+C++. Publish only to `arena3`, then immediately pull `arena`.
+
 ## arena3 source-identical R35 integration milestone
 
 Source tree: published `b5409f67b` plus required incoming `029e3c7de`.

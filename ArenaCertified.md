@@ -84,6 +84,25 @@ Integrated `ddc7a209ae3379879147deaba69cb8208c99a3dd`; executable/proof source r
 Validated `39e97ba9b141db0ffdc4cc55bc3abc83863c1c1c`: **1082 ACCEPT / 62 PARTIAL /1 unsupported /0 REJECT**, 0 gains/no losses; all1082 incoming ACCEPTs retained. All6775 independent controls and4712 tests/1 skip pass. Native rebuild,18 suites/full units, scope/public/builder/binding gates and full current checker/replay are genuine. Only unchanged138-source/169-hash producer evidence retains its original proof. Array-valued privacy/fallback and same-contract decimal decomposition are validated; native signature counts are not automatic replay gains. Frame286 preserves285 exact histories; forced-arena FP42 bytes, proof limits and walkthrough remain. See `ARENA_PROFILE.md` for current timings/charts and explicit cache/failure evidence.
 
 ## arena3 R33 integration validation: 2026-12-16
+## Verified guarded suffix access652
+
+The actual native652proof DAG changes from PARTIAL1 to ACCEPT0, retaining its
+frozen baseline proof identity. The compiled652/655/656scope passes87controls;
+655/656stay PARTIAL1 at their unchanged defined-accessor boundary. Totals are
+**1083 ACCEPT / 61 PARTIAL / 1 unsupported**, with **286frames**.
+All1,144other case dictionaries,285prior frames and historical receipts survive.
+The gain receipt selects652 from the complete three-DAG replay; no second run
+or fresh full-matrix campaign is claimed.
+
+Fresh element interface/body verification passes279queries. All75new helper
+queries use rlimit10, peaking at5.542. The complete498-source production gate
+and86-client coverage pass; the client closure additionally verifies the
+division-test dependency outside the production stamp. Positive numeral suffix
+offsets and three canonical length forms are authenticated. Negative/high
+indices and exhausted suffixes preserve their distinct external unknowns.
+Boundary/decimal sources, native Z3, producer flags and169producer inputs remain
+unchanged. See `ARENA_PROFILE.md` and `build\arena_suffix_access_authoring`.
+
 ## Verified R35 documentary integration
 
 All706 validated source identities match published R34. Authenticate and reuse
@@ -13780,6 +13799,10 @@ measurements are retained, for 254 frames. No new conversion gains claimed.
 
 **`arena3-seq-mapi-extract-1`**: 1 native proof checks changed to ACCEPT 0 (sequence-higher-algebra); replayed 2026-12-16T08:46:37.850606+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+
+
+
+**`arena3-sequence-suffix-access-652`**: row652 changes from PARTIAL1 to ACCEPT0 for the actual native guarded suffix-access DAG. The compiled three-DAG scope also preserves655/656 at their unchanged defined-accessor boundary; all87controls pass. The gain receipt selects652 from that exact scope and records its parent receipt/hash; it is not another replay. Negative/high indices retain the external unknown of the original suffix, and an exhausted nonnegative suffix retains the external unknown of empty. The valid branch uses defined original-sequence access. Positive numeral offsets and three canonical suffix-length spellings are authenticated; no unconditional map/nth equation, fallback identification, rewrite-law axiom or producer flag change is introduced.
 
 <!-- arena-scoped-acceptance:end -->
 

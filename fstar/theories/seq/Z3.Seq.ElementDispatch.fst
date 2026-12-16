@@ -7,6 +7,8 @@ module S = Z3.Seq.RewriteDispatch
 module C = Z3.Seq.ScalarDispatch
 module G = Z3.Seq.GroundDispatch
 module H = Z3.Seq.ConditionalDispatch
+module T = Z3.Seq.TraversalDispatch
+module W = Z3.Seq.Rewrites
 module Q = Z3.Seq.Semantics
 module V = Z3.Datatype.Value
 
@@ -155,6 +157,130 @@ let lemma_inside_at_zero (#a:Type) (unknown:sort -> Q.seq a -> int -> GTot a)
   : Lemma (inside unknown s (Q.at xs 0) 0 == inside unknown s xs 0) =
   match xs with [] -> () | _ :: _ -> ()
 
+#push-options "--z3rlimit 10"
+let lemma_suffix_scalars (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (s p i:expr) (k:nat)
+  : Lemma (requires C.model v element integer boolean /\
+      S.sequence_sort (get_sort s) /\ get_sort p == S.int_sort /\
+      get_sort i == S.int_sort /\ S.number p == Some k)
+    (ensures integer p == k /\ integer (C.numeral 0) == 0 /\
+      integer (C.length s) == Q.len (v s) /\
+      integer (C.sum [p; i]) == k + integer i /\
+      integer (C.sum [i; p]) == integer i + k) =
+  assert (integer p == C.integer_meaning v integer p);
+  assert (integer (C.numeral 0) == C.integer_meaning v integer (C.numeral 0));
+  assert (integer (C.length s) == C.integer_meaning v integer (C.length s));
+  assert (integer (C.sum [p; i]) == C.integer_meaning v integer (C.sum [p; i]));
+  assert (integer (C.sum [i; p]) == C.integer_meaning v integer (C.sum [i; p]))
+
+let lemma_suffix_length (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (s p n:expr) (k:nat)
+  : Lemma (requires C.model v element integer boolean /\
+      S.sequence_sort (get_sort s) /\ get_sort p == S.int_sort /\
+      S.number p == Some k /\ suffix_length s p n k)
+    (ensures integer n == Q.len (v s) - k) =
+  assert (integer p == C.integer_meaning v integer p);
+  assert (integer (C.length s) == C.integer_meaning v integer (C.length s));
+  assert (integer (C.numeral (-k)) == C.integer_meaning v integer (C.numeral (-k)));
+  assert (integer n == C.integer_meaning v integer n);
+  if n = C.subtract (C.length s) p then
+    assert (C.integer_view n == C.Difference (C.length s) p)
+  else if n = C.sum [C.numeral (-k); C.length s] then
+    assert (C.integer_view n == C.Sum [C.numeral (-k); C.length s])
+  else
+    assert (C.integer_view n == C.Sum [C.length s; C.numeral (-k)])
+
+let lemma_relations (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (internal_unknown external_unknown:sort -> Q.seq a -> int -> GTot a)
+    (x y:expr)
+  : Lemma (requires model v element integer boolean internal_unknown external_unknown /\
+      get_sort x == S.int_sort /\ get_sort y == S.int_sort)
+    (ensures boolean (less x y) == (integer x < integer y) /\
+      boolean (compare true x y) == (integer x >= integer y)) =
+  assert (boolean_view (less x y) == Lt x y);
+  assert (boolean_view (compare true x y) == Ge x y);
+  assert (boolean (less x y) == boolean_meaning integer boolean (less x y));
+  assert (boolean (compare true x y) == boolean_meaning integer boolean (compare true x y))
+
+let lemma_suffix_value (#a:eqtype)
+    (internal_unknown external_unknown:sort -> Q.seq a -> int -> GTot a)
+    (s:sort) (xs:Q.seq a) (p:nat) (i:int)
+  : Lemma (
+      access_value internal_unknown external_unknown Public s
+        (Q.extract xs p (Q.len xs - p)) i ==
+      (if i < 0 then external_unknown s (Q.extract xs p (Q.len xs - p)) i
+       else if p >= Q.len xs then external_unknown s [] i
+       else if p + i < Q.len xs then
+         inside internal_unknown s xs (i + p)
+       else external_unknown s (Q.extract xs p (Q.len xs - p)) i)) =
+  if p >= Q.len xs then
+    W.lemma_extract_pos_ge_len xs p (Q.len xs - p)
+  else (
+    W.lemma_len_extract_nat xs p (Q.len xs - p);
+    if i >= 0 && p + i < Q.len xs then
+      W.lemma_nth_extract_nat xs p (Q.len xs - p) i)
+
+let lemma_suffix_access (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (internal_unknown external_unknown:sort -> Q.seq a -> int -> GTot a)
+    (x i out:expr)
+  : Lemma (requires model v element integer boolean internal_unknown external_unknown /\
+      S.sequence_sort (get_sort x) /\ get_sort i == S.int_sort /\
+      suffix_access x i == Some out)
+    (ensures element (nth Public x i) == element out /\ get_sort out == S.element_sort (get_sort x)) =
+  lemma_models v element integer boolean internal_unknown external_unknown;
+  T.lemma_source_shape x;
+  match S.view x with
+  | S.Extract a p n ->
+    let k = match S.number p with Some k -> k | _ -> 0 in
+    assert (k > 0 /\ S.number p == Some k /\ suffix_length a p n k);
+    assert (v x == S.meaning (S.view x) v element integer);
+    lemma_suffix_length v element integer boolean a p n k;
+    lemma_suffix_scalars v element integer boolean a p i k;
+    assert (integer n == Q.len (v a) - integer p);
+    let low = less i (C.numeral 0) in
+    let empty = S.empty_expr (get_sort x) in
+    let exhausted = compare true p (C.length a) in
+    let high = less (C.sum [p; i]) (C.length a) in
+    let unknown = nth Uninterpreted x i in
+    let empty_unknown = nth Uninterpreted empty i in
+    let selected = nth Interpreted a (C.sum [i; p]) in
+    assert (out == H.choose low unknown
+      (H.choose exhausted empty_unknown (H.choose high selected unknown)));
+    assert (v empty == S.meaning (S.view empty) v element integer);
+    lemma_relations v element integer boolean internal_unknown external_unknown i (C.numeral 0);
+    lemma_relations v element integer boolean internal_unknown external_unknown p (C.length a);
+    lemma_relations v element integer boolean internal_unknown external_unknown (C.sum [p; i]) (C.length a);
+    assert (boolean low == (integer i < 0));
+    assert (boolean exhausted == (k >= Q.len (v a)));
+    assert (boolean high == (k + integer i < Q.len (v a)));
+    assert (get_sort x == get_sort a /\ v empty == []);
+    assert (integer (C.sum [i; p]) == integer i + k);
+    lemma_access_value v element integer boolean internal_unknown external_unknown Public x i;
+    lemma_access_value v element integer boolean internal_unknown external_unknown Uninterpreted x i;
+    lemma_access_value v element integer boolean internal_unknown external_unknown Uninterpreted empty i;
+    lemma_access_value v element integer boolean internal_unknown external_unknown Interpreted a (C.sum [i; p]);
+    assert (element selected == inside internal_unknown (get_sort x) (v a) (integer i + k));
+    assert (element unknown == external_unknown (get_sort x) (v x) (integer i));
+    assert (element empty_unknown == external_unknown (get_sort x) [] (integer i));
+    lemma_choose_value v element integer boolean internal_unknown external_unknown high selected unknown;
+    lemma_choose_value v element integer boolean internal_unknown external_unknown exhausted empty_unknown
+      (H.choose high selected unknown);
+    lemma_choose_value v element integer boolean internal_unknown external_unknown low unknown
+      (H.choose exhausted empty_unknown (H.choose high selected unknown));
+    assert (element out ==
+      (if integer i < 0 then external_unknown (get_sort x) (v x) (integer i)
+       else if k >= Q.len (v a) then external_unknown (get_sort x) [] (integer i)
+       else if k + integer i < Q.len (v a) then
+         inside internal_unknown (get_sort x) (v a) (integer i + k)
+       else external_unknown (get_sort x) (v x) (integer i)));
+    lemma_suffix_value internal_unknown external_unknown (get_sort x) (v a) k (integer i)
+  | _ -> ()
+#pop-options
+
 let lemma_step (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (internal_unknown external_unknown:sort -> Q.seq a -> int -> GTot a) (e out:expr) =
@@ -178,11 +304,15 @@ let lemma_step (#a:eqtype) (v:expr -> GTot (Q.seq a))
            | _ -> ())
         | None ->
           if kind = Public then (
-            lemma_guard v element integer boolean internal_unknown external_unknown x i;
-            lemma_access_value v element integer boolean internal_unknown external_unknown Interpreted x i;
-            lemma_access_value v element integer boolean internal_unknown external_unknown Uninterpreted x i;
-            lemma_choose_value v element integer boolean internal_unknown external_unknown
-              (guard x i) (nth Interpreted x i) (nth Uninterpreted x i)
+            match suffix_access x i with
+            | Some chosen ->
+              lemma_suffix_access v element integer boolean internal_unknown external_unknown x i chosen
+            | _ ->
+              lemma_guard v element integer boolean internal_unknown external_unknown x i;
+              lemma_access_value v element integer boolean internal_unknown external_unknown Interpreted x i;
+              lemma_access_value v element integer boolean internal_unknown external_unknown Uninterpreted x i;
+              lemma_choose_value v element integer boolean internal_unknown external_unknown
+                (guard x i) (nth Interpreted x i) (nth Uninterpreted x i)
           ) else (
             match S.view x with
             | S.At y j ->

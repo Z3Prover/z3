@@ -1,6 +1,35 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: source-identical R35 evidence integration
+## Current arena3 continuation: guarded suffix access652
+
+The actual native652DAG now changes from PARTIAL1 to ACCEPT0. Totals are
+**1083 ACCEPT / 61 PARTIAL / 1 unsupported**, with **286frames**. Preserve all
+1,144 other case dictionaries, all285 prior frames and every historical receipt
+and report/profile stream. This is one scoped gain, not a full-matrix campaign.
+
+The element checker authenticates positive numeral suffix offsets and three
+canonical length forms. Its three guards preserve distinct external unknowns
+for negative/high indices and exhausted suffixes; only the valid branch uses
+defined original-sequence access. Boundary and decimal sources remain unchanged.
+No unconditional map/nth equation or rewrite-law axiom is added.
+
+The compiled652/655/656scope passes87controls;655/656remain PARTIAL1.
+The complete498-source production gate and86-client coverage pass, including
+the additional integer-division proof-test dependency outside the production
+stamp. Fresh element interface/body verification passes279queries; all75new
+helper queries stay within rlimit10, peaking at5.542. Receipts and timings are
+in `build\arena_suffix_access_authoring`; the single-row gain receipt explicitly
+selects652 from that complete replay without claiming another execution.
+
+Continue on `arena3`, with the existing five-minute monitor, one production-cache
+writer and32-worker aggregate ceiling. Push this verified milestone only to
+`arena3`, immediately pull `arena`, then inspect actual679-682DAGs and the
+remaining sequence/regex leaves. Keep655/656at their defined-accessor boundary.
+Remaining counts are33sequence/regex/character,9arithmetic,1array,12FP and6recursive
+PARTIAL cases, plus unsupported raw division196. Bit-vectors remain262/0/0.
+Preserve the semantic boundaries in the retained plans below.
+
+## Historical arena3 continuation: source-identical R35 evidence integration
 
 The required pull of `029e3c7de` into published `b5409f67b` preserves
 **1082 ACCEPT / 62 PARTIAL / 1 unsupported**. All1,145 incoming case dictionaries
