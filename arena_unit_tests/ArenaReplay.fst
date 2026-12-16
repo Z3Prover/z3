@@ -13,6 +13,7 @@ module A = Z3.Arith.RewriteDispatch
 module Complex = Z3.Complex.RewriteDispatch
 module Transcendental = Z3.Arith.Transcendental.RewriteDispatch
 module InverseTranscendental = Z3.Arith.Transcendental.InverseDispatch
+module Algebraic = Z3.Arith.Real.AlgebraicDispatch
 module ScopedArithmetic = Z3.Arith.Integer.ScopedComparison
 module IndexedBitwise = Z3.Arith.Integer.IndexedBitwise
 module B = Z3.Bv.RewriteDispatch
@@ -75,6 +76,7 @@ module CharacterInterval = Z3.Char.IntervalDispatch
 module FloatingPoint = Z3.FloatingPoint.RewriteDispatch
 module FloatingPointArithmetic = Z3.FloatingPoint.ArithmeticDispatch
 module FloatingPointConversion = Z3.FloatingPoint.ConversionDispatch
+module FloatingPointPrimitive = Z3.FloatingPoint.PrimitiveDispatch
 module EqualitySequence = Z3.Seq.EqualityDispatch
 module ReplacementSequence = Z3.Seq.ReplacementDispatch
 module ExtendedSearchSequence = Z3.Seq.SearchExtendedDispatch
@@ -98,7 +100,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
      Basic.check a b || Distinct.check a b || ValueIte.check a b ||
      FiniteDomain.check a b || Complex.check a b || Transcendental.check a b ||
-     InverseTranscendental.check a b ||
+     InverseTranscendental.check a b || Algebraic.check a b ||
      A.check 64 a b || B.check a b || Regex.check a b || ReverseRegex.check a b || LoopRegex.check a b ||
      ClosureRegex.check a b ||
      AlgebraRegex.check a b ||
@@ -134,6 +136,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||
      BoundedPB.check a b || PseudoBoolean.check a b || FloatingPoint.check a b ||
      FloatingPointArithmetic.check a b || FloatingPointConversion.check a b ||
+     FloatingPointPrimitive.check a b ||
      NativeCharacter.check a b || CharacterInterval.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in

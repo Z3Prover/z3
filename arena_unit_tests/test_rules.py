@@ -570,6 +570,10 @@ class FloatingPointScopedAcceptance(ScopedAcceptance):
     family = "floating-point"
     row_numbers = {1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1021, 1027}
 
+class AlgebraicFpPrimitiveScopedAcceptance(ScopedAcceptance):
+    family = "algebraic-fp-primitives"
+    row_numbers = {119, 162, 197, 198, 199, 239, 1018, 1023, 1026, 1028}
+
 class CharacterScopedAcceptance(ScopedAcceptance):
     family = "character"
     row_numbers = {986, 990, 991, 992, 993, 995, 996, 997, 998, 999}

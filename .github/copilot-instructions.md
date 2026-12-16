@@ -157,6 +157,12 @@ quantifier inference or ask the final bridge to rediscover impossible branches.
 Keep scalar arithmetic composition model-free; the resulting indexed-fold
 bridge checks in0.117s at unchanged limits, instead of a stalled diagnostic.
 
+For real/FP bridges, separate root/field or exact-unrounded-point lemmas from
+one-step AST interpretation getters and final composition. Preserve NaN,
+infinity and signed-zero distinctions. If an old primitive model is too weak,
+use a separate faithful profile; never add the accepted rewrite as a premise
+or canonicalize operand order in the interpretation to manufacture a proof.
+
 Measure staging separately from proofs. A diagnostic body-only retry may reuse
 a previously discovered complete closure only when every non-target source and
 its native mirror still match that receipt byte-for-byte; refresh only selected
@@ -574,6 +580,8 @@ as a fresh proof run.
 Byte preflight accepts raw bytes already equal to staged bytes, including
 deliberately retained CRLF files. Only otherwise compare a CRLF-to-LF view
 before normalizing a new input. Do not blanket-normalize retained attestations.
+Run this preflight before expensive verification and extraction, not only at
+publication: post-proof newline conversion invalidates the source receipt.
 
 After a native-only integration, unchanged source/harness identities permit
 reuse of the successful proof cache and compiled replay library. Rebuild only

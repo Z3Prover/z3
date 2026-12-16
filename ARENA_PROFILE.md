@@ -1,3 +1,65 @@
+Separate314-frame visual render: 64.138s.
+
+## Ten algebraic/FP primitive ACCEPT0 conversions: 2026-12-16
+
+Parent e88f4c945; evidence `build/arena-accept-final-candidates`.
+Ten genuine native-DAG gains,237 compiled controls,510 complete production
+proof sources and five fixture modules pass. Preserve173 old controls,
+all60 native artifacts,313 exact frame dictionaries and32 scopes.
+
+| Final phase | Wall seconds |
+|---|---:|
+| Production proof, four workers | 56.668 |
+| Fixture phase, four-worker ceiling | 37.944 |
+| Cherry extraction | 13.308 |
+| GCC15 -O0 compilation | 17.181 |
+| Preparation/authentication/replay, unpartitioned | 74.904 |
+| End-to-end final Linux pipeline | 200.005 |
+| Frozen compiled PARTIAL baseline; separate | 88.789 |
+| Thirteen focused Python tests; separate command wall | 9.593 |
+| Authenticate production source/mirror/checked identities; separate | 7.567 |
+
+```text
+Sequential phase walls, not an elapsed timeline; one # is about5 seconds
+Production proof, four workers            ########### 56.668s
+Fixture phase, four-worker ceiling        ######## 37.944s
+Cherry extraction                         ### 13.308s
+GCC15 -O0 compilation                     ### 17.181s
+Preparation/authentication/replay, unpart ############### 74.904s
+```
+
+Fixture commands may overlap; never add their individual walls to this table.
+The production verifier command is fresh, not a retained stamp duration.
+The two failed initial diagnostics had structural constructor/termination
+obligations; later failures isolated tuple projection and Boolean composition.
+All focused receipts remain available. The earlier complete replay passed234
+controls and all ten native cases in183.872s; final review then
+tightened exact FP literal-name/tag pairing and added three spoofed-literal
+controls. Its successful receipt is retained, not relabelled as the final run.
+The exact-byte staging audit then detected CRLF-to-LF conversion in the two
+new arithmetic proof sources. Their text was unchanged; normalizing to the
+repository's required LF bytes triggered a fresh authenticated production
+run. The pre-normalization182.769s run and unpublished draft visuals/history
+remain in current-3. Final evidence is current-4; hashes were never weakened.
+The final314-frame visuals are rendered once from the frozen parent report,
+not by repeatedly organizing the prior draft.
+The0.655s failed pipeline attempt
+correctly refused stale extraction provenance; a fresh native extraction then
+confirmed byte-identical artifacts before the final run.
+
+Small generic field lemmas take0.008-0.268s in the successful diagnostic;
+root composition0.567s, natural-square composition1.304s, final arithmetic
+dispatch0.571s. Exact FP add commutativity0.051s, zero-FMA composition0.271s,
+infinity0.096s and real-conversion0.049s. These diagnostic measurements are not
+a before/after speedup claim. Existing rlimit10 and production factor16 remain;
+constructor unfolding is bounded locally instead of raising proof budgets.
+
+Validation uses the warm private native-Linux mirror/cache, at most four proof
+workers and GCC15 -O0. Default CLI optimization remains -O1; no performance
+claim is made for optimized production execution. No native rebuild, unrelated
+test suite, binding smoke test, full matrix or publisher verification ran.
+All169 producer identities and the native binary `911fb36a0ba71e74eed1deba6b82427ba6b98482897cb6be688168823eefdd7d` remain unchanged.
+
 Separate313-frame milestone visual render: 61.950s.
 
 ## Eleven floating-point relation signatures: 2026-12-16

@@ -1,3 +1,24 @@
+## Current arena1 handoff: ten algebraic/FP primitive ACCEPT0 conversions
+
+Rows119,162,197,198,199,239,1018,1023,1026,1028 genuinely change from
+compiled native PARTIAL to ACCEPT0. Full510-source production validation,
+five fixture modules,237 controls and13 focused Python tests pass. Preserve
+all60 byte-identical native artifacts,169 producer identities,
+313 exact frames,32 scopes and1135 nonselected dictionaries. New totals:
+1124 ACCEPT /20 PARTIAL /one unsupported;314 frames/33 scopes.
+
+Separate positive-root/field and exact-point/rounding profiles preserve old
+models and arbitrary div0/unsupported FP/out-of-range choices. Small scalar,
+shape and projection lemmas avoid monolithic proof queries. No native engine
+change, producer mark, rebuild or unrelated test is part of this milestone.
+
+Publish only origin/arena1, immediately dispatch Bench with arena_ref=arena1
+and refresh_nfv=false without publisher/CoZ3/Pages verification, then actually
+pull --no-commit --no-ff origin arena. Validate intersecting incoming changes,
+retain integration locally, and only then flip to native rewrite development
+outside arithmetic/BV/sequence-regex. Keep the two-minute idle schedule and
+eight-worker aggregate ceiling; one writer per proof cache.
+
 ## Current arena1 handoff: eleven floating-point relation signatures
 
 Validated eleven genuine frozen native certified declines becoming exact PASS
@@ -9,13 +30,14 @@ digests and169 producer identities remain unchanged. Preserve all1,145 mixed
 case dictionaries,32 scopes and312 exact frames; append producer frame313.
 Counts remain1114 ACCEPT /30 PARTIAL /one unsupported, with zero new checker gains.
 
-Publish onlyarena1 with the validated retained54c7647f0 merge. Immediately
-dispatch Bench usingarena_ref=arena1 andrefresh_nfv=false, without publisher,
-CoZ3 or Pages verification; then actually pull--no-commit--no-ff originarena.
-Validate only intersecting incoming changes and retain that resolved integration
-until the next genuine milestone. Only then flip to at least ten real native-DAG
-PARTIAL-to-ACCEPT0 conversions. Keep the two-minute idle schedule, one production
-cache writer and eight-worker ceiling.
+Published ase88f4c945 onarena1, including the validated54c7647f0 merge.
+Bench dispatch49836746371 was accepted immediately witharena_ref=arena1 and
+refresh_nfv=false; no publisher, CoZ3 or Pages verification was performed.
+The required actual pull--no-commit--no-ff originarena reports already up to
+date. This handoff update stays local until the next genuine milestone.
+Next track: at least ten real native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule, one production-cache writer and eight-worker
+ceiling; skip busy ticks without advancing.
 
 ## Validated local boundary/inverse integration
 

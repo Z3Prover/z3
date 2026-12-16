@@ -1441,7 +1441,23 @@ SEQUENCE_SUFFIX_ACCESS_CONTROLS = {
     47025: ("sequence_suffix_access_disconnected_transitivity", 4294967295),
     47026: ("sequence_suffix_access_shared_pending_occurrences", 2),
 }
+ALGEBRAIC_FP_PRIMITIVE_CONTROLS = {
+    **FLOATING_POINT_CONTROLS,
+    **{48000 + i: (f"algebraic_fp_primitive_accept_{i}", 0) for i in range(36)},
+    **{48040 + i: (f"algebraic_fp_primitive_refuse_{i}", 1) for i in range(20)},
+    48060: ("algebraic_fp_primitive_wrong_root", 4294967295),
+    48061: ("algebraic_fp_primitive_disconnected_transitivity", 4294967295),
+    48062: ("algebraic_fp_primitive_shared_pending_occurrences", 2),
+    48063: ("algebraic_fp_primitive_unbound_scope", 1),
+    48064: ("algebraic_fp_primitive_budget_refusal", 1),
+    48065: ("algebraic_fp_primitive_zero_with_nan_name_refusal", 1),
+    48066: ("algebraic_fp_primitive_finite_with_zero_name_refusal", 1),
+    48067: ("algebraic_fp_primitive_zero_with_finite_name_refusal", 1),
+}
+add_controls({index: item for index, item in ALGEBRAIC_FP_PRIMITIVE_CONTROLS.items()
+              if index not in FLOATING_POINT_CONTROLS})
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "algebraic-fp-primitives": {119, 162, 197, 198, 199, 239, 1018, 1023, 1026, 1028},
                    "sequence-suffix-access": {652, 655, 656},
                    "arithmetic-transcendental": range(240, 271),
                    "arithmetic-complex": range(280, 286),
@@ -1814,10 +1830,12 @@ def prepare(args):
             "theories/complex/Z3.Complex.RewriteDispatch.fst",
             "theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fst",
             "theories/arith/Z3.Arith.Transcendental.InverseDispatch.fst",
+            "theories/arith/real/Z3.Arith.Real.AlgebraicDispatch.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ConversionDispatch.fst",
+            "theories/fp/Z3.FloatingPoint.PrimitiveDispatch.fst",
             "theories/seq/Z3.Char.NativeDispatch.fst",
             "theories/seq/Z3.Char.IntervalDispatch.fst",
             "theories/regex/Z3.Regex.AlgebraDispatch.fst",
@@ -2000,6 +2018,7 @@ def pulse(args):
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "algebraic-fp-primitives": "ArenaPrimitiveTests",
                        "arithmetic-transcendental": "ArenaTranscendentalTests",
                        "arithmetic-complex": "ArenaComplexTests",
                        "arithmetic-real-power": "ArenaRealPowerTests",
@@ -2092,6 +2111,7 @@ def pulse(args):
         (HERE / "ArenaArrayFunctionTests.fst", "array-function-verification.log", []),
         (HERE / "ArenaBoundedBinderTests.fst", "bounded-binder-verification.log", []),
         (HERE / "ArenaFloatingPointTests.fst", "floating-point-verification.log", []),
+        (HERE / "ArenaPrimitiveTests.fst", "algebraic-fp-primitives-verification.log", []),
         (HERE / "ArenaCharacterTests.fst", "character-verification.log", []),
         (HERE / "ArenaBinderTests.fst", "binder-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
@@ -2173,6 +2193,8 @@ def pulse(args):
             (HERE / (controls_module + ".fst"), family + "-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
+        if family == "algebraic-fp-primitives":
+            checks.insert(2, (HERE / "ArenaFloatingPointTests.fst", "floating-point-verification.log", []))
         if family == "array":
             checks.insert(1, (HERE / "ArenaArrayPrimitiveTests.fst",
                               "array-primitive-verification.log", []))
@@ -2259,6 +2281,7 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "algebraic-fp-primitives": ALGEBRAIC_FP_PRIMITIVE_CONTROLS,
                            "arithmetic-transcendental": ARITHMETIC_TRANSCENDENTAL_CONTROLS,
                            "arithmetic-complex": ARITHMETIC_COMPLEX_CONTROLS,
                            "arithmetic-real-power": ARITHMETIC_REAL_POWER_CONTROLS,
