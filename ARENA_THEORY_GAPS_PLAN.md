@@ -9,7 +9,60 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
-### Scalar-choice producer batch (validated, publication pending)
+### Inverse/hyperbolic acceptance batch (validated, publication pending)
+
+Eleven actual frozen PARTIAL rows now replay ACCEPT0:241-246,261-263,266-267.
+The ten planned cases also close row245 compositionally through acos(0) and
+the existing half-pi sine rule. Authenticate builtin tags1206-1214 and connect
+the existing mathematical inverse/hyperbolic lemmas to native proof DAGs.
+No arithmetic/BV/sequence rewrite engine or certified producer is changed.
+Principal-order/range and analytic-existence assumptions remain explicit;
+outside-domain asin/acos/acosh/atanh functions remain independent.
+
+Evidence: `build/arena-accept-inverse-hyperbolic`. The complete494-source proof
+closure passes in109.694s; native transport build in40.255s. First actual scoped
+replay measures21 ACCEPT /10 PARTIAL with106 controls in125.246s. Retain the
+old native SMT/proof artifacts and all historical receipts; do not relabel old
+opaque transport. The incoming row593 global-route preservation exposed a
+missing fixture dependency list; its runner now preserves the complete global
+fixture closure while still extracting only593 and executing27 controls.
+Fourteen focused harness/publication regressions pass. Final-byte replay checks
+exactly eleven ACCEPT0 gains and106 controls in119.430s; the separate row593
+preservation passes with27 controls in307.668s, including its80-client fixture
+closure. All44 original native SMT/proof artifacts for the gains remain exact.
+Retain all266 parent frames,23 prior scoped receipts and every other case
+dictionary; append measured frame267 and receipt24, with the preservation
+receipt attached separately. Mixed retained totals are1065 ACCEPT /79 PARTIAL /
+one unsupported, not a fresh full campaign. The profile includes all retries,
+proof/extraction/GCC partitions and one final render. Audit and publish only
+toarena1, dispatch Bench without checking Pages, then actually pull arena.
+
+### Current post-push handoff (local, unpublished)
+
+`5646a403a` is pushed to `origin/arena1`; Bench dispatch49739462882 is accepted.
+The required actual pull imports `2427fcc5d` (R31). Conflicts are resolved
+locally, with no handoff-only commit or repeated publisher request. The next
+track is at least ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+
+Evidence and frozen parents: `build/arena-integrate-2427fcc5d`. Preserve all266
+exact parent frames in both parent orders and all23 historical scoped receipts.
+The retained union is1,054 ACCEPT /90 PARTIAL /one unsupported, including the
+incoming row593 proof. This is mixed historical evidence, not fresh combined
+validation and not a new local conversion. Keep the published261-frame graphics
+until the next genuine batch; append no handoff frame.
+
+All163 identities in the published genuine producer receipt match the combined
+worktree exactly. Retain the complete receipt unchanged: no producer generation,
+native rebuild or repeated native suite is warranted by this proof-only pull.
+The new transcendental contracts, replacement theorem, replay fixture and27
+controls need only their proof/replay cone checked with the next ten-gain batch.
+Preserve the optimized Complex/BV/regex proof bodies, scalar-choice producers,
+timestamp-preserving generator and explicit equality/replacement/search roots.
+Do the whole-closure/staged-byte preflight before expensive checks, then validate
+the combined acceptance cone once. Publish only toarena1, dispatch Bench
+without verifying Pages, and actually pull arena again after that milestone.
+
+### Published scalar-choice producer batch 5646a403a
 
 Ten opaque-scalar ITE signatures linked to rows34-40 genuinely decline in the
 frozen baseline (`build/arena-producer-scalar-choice/baseline`,0.507s).
@@ -41,7 +94,7 @@ append genuine frame261. Keep producer rows34-40 partial. Audit and publish only
 toarena1, immediately dispatch Bench without checking Pages, then actually pull
 arena. Only after that handoff, switch to ten PARTIAL-to-ACCEPT0 conversions.
 
-### Current post-push handoff (local, unpublished)
+### Retained pre-scalar handoff
 
 `d37e98ede` is pushed to `origin/arena1`; Bench dispatch49729218053 is accepted.
 The required actual arena pull starts a new merge with `ae357ba44` (round29),
@@ -110,6 +163,18 @@ and at most 32 shared workers. Push only `arena3`, then immediately pull arena.
 This paragraph and the arena3-specific policies below describe their original
 source stream, not instructions to switch the active arena1 checkout.
 
+The active R29 integration of `ae357ba44` retains **1054 ACCEPT / 90 PARTIAL /
+1 unsupported** and **261 frames**. It selects the incoming 1,144 case
+dictionaries plus the exact local row 593, retaining all 260 distinct parent
+frames and adding only a zero-gain integration frame. The 163 genuine producer
+inputs match both staged and worktree bytes. The affected native build, seven
+native suites, 19 native fixtures and all 494 production proof dependencies
+pass, together with all 85 replay clients and fresh row 593 ACCEPT0 preservation
+with 27 compiled global-route controls. All 699 staged/worktree source identities,
+326 focused harness tests, 32 pilot-tool tests and deterministic renderer checks
+pass. The fresh integration receipt adds no gains or full-matrix claim.
+The next proof milestone is row 670's concrete Int-sequence containment.
+
 The ten indexed-integer/configured-BV gains were validated and pushed as
 `a93b744af`. The required pull integrates `6d4133b29`, retaining an exact union
 of 883 ACCEPT / 258 PARTIAL / 4 unsupported and all parent histories.
@@ -159,16 +224,44 @@ and reaches ACCEPT 0 with eight positive and twelve refusal controls.
 All 414 production dependencies, all 64 replay clients, six native suites
 and 191 focused harness tests pass. Preserve all 1,144 other dictionaries,
 212 old frames, prior receipts and the previous unsupported row dictionary.
-Totals are now **887 ACCEPT / 257 PARTIAL / 1 unsupported**, with 213 frames;
+Totals at that milestone were **887 ACCEPT / 257 PARTIAL / 1 unsupported**, with 213 frames;
 BV has **262 ACCEPT / 0 PARTIAL / 0 unsupported**.
 Nullary NAND/NOR, the conflicting odd-arity XNOR boundary and private binary
 producer certificates are unchanged.
 
+The merge of `a6b3653ea` retains **1007 ACCEPT / 137 PARTIAL / 1 unsupported**
+and **249 frames**, preserving both parents' exact evidence and the completed
+NAND/NOR implementation. Its validation cone is the intersecting native
+adapters/reducers, all 470 production proof sources, merged replay clients and
+canonical scoped preservation families; do not repeat the incoming full campaign.
+
 The remaining unsupported row is raw n-ary division (196). Remaining PARTIAL
-obligations are arithmetic (69), sequences/strings/regex/characters (169),
+obligations in the R29 union are arithmetic (28), sequences/strings/regex/characters (43),
 uninterpreted-domain store-chain equality (580), floating point (12) and
 recursive functions (1127-1132). These require separate source-grounded
 milestones, not a relabeling of historical results.
+
+The integration is published as `4498c3fb8`, with exact successful Pages/live
+asset checks. Its required pull retains the documentation-only `56a793be6`
+without repeating unchanged solver/proof checks.
+
+The subsequent `arena3-seq-replace-length-1` milestone closes row **593**,
+length preservation for first replacement of equal-length words. The compiled
+old checker returns PARTIAL 1; the successful global route returns ACCEPT 0
+on the same six native artifact hashes. A structural theorem over recursive
+first-replacement semantics reuses the unchanged primitive model. Factor-one
+fresh verification, the 470-source implementation closure, all 79 replay clients
+and 27 compiled global-route controls pass. Preserve all 1,144 other dictionaries,
+249 previous frames and the 152-input producer receipt. Counts become
+**1008 ACCEPT / 136 PARTIAL / 1 unsupported**, with **250 frames**.
+
+For the next update, inspect row 670's concrete Int-sequence containment leaf
+before choosing an extension; primitive literal distinctness must justify
+negative containment, not syntactic inequality of arbitrary elements.
+Keep arithmetic/algebraic and transcendental interpretation, Array 580's
+uninterpreted carriers, full FP rounding and recursive-definition correspondence
+as separate proof/model work. Raw division, legacy zero-functions and XNOR
+semantics remain explicit boundaries requiring a decision before any change.
 
 ## Retained source-stream plan
 

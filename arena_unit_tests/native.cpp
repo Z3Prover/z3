@@ -602,12 +602,20 @@ struct exporter {
                 return !d->get_num_parameters() && !d->get_arity() && !a->get_num_args() &&
                     arith.is_real(a) ? 1200 : 0;
             case OP_EXP: case OP_LOG: case OP_SIN: case OP_COS: case OP_TAN:
+            case OP_ASIN: case OP_ACOS: case OP_ATAN: case OP_SINH: case OP_COSH:
+            case OP_TANH: case OP_ASINH: case OP_ACOSH: case OP_ATANH:
                 if (d->get_num_parameters() || d->get_arity() != 1 || a->get_num_args() != 1 ||
                     !arith.is_real(a) || !arith.is_real(a->get_arg(0)) ||
                     d->get_domain(0) != a->get_arg(0)->get_sort())
                     return 0;
-                return k == OP_EXP ? 1201 : k == OP_LOG ? 1202 :
-                    k == OP_SIN ? 1203 : k == OP_COS ? 1204 : 1205;
+                switch (k) {
+                case OP_EXP: return 1201; case OP_LOG: return 1202;
+                case OP_SIN: return 1203; case OP_COS: return 1204; case OP_TAN: return 1205;
+                case OP_ASIN: return 1206; case OP_ACOS: return 1207; case OP_ATAN: return 1208;
+                case OP_SINH: return 1209; case OP_COSH: return 1210; case OP_TANH: return 1211;
+                case OP_ASINH: return 1212; case OP_ACOSH: return 1213;
+                case OP_ATANH: return 1214; default: return 0;
+                }
             case OP_COMPLEX: case OP_REAL_PART: case OP_IMAG_PART: {
                 bool constructor = k == OP_COMPLEX;
                 unsigned arity = constructor ? 2 : 1;
@@ -973,8 +981,9 @@ struct exporter {
                 declaration_name = names[op - 1100];
             }
             if (op == 1200) declaration_name = "pi";
-            if (op >= 1201 && op <= 1205) {
-                char const* names[] = {"exp", "log", "sin", "cos", "tan"};
+            if (op >= 1201 && op <= 1214) {
+                char const* names[] = {"exp", "log", "sin", "cos", "tan", "asin", "acos",
+                                      "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh"};
                 declaration_name = names[op - 1201];
             }
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
@@ -1571,7 +1580,17 @@ void test_transcendental_transport() {
     terms.push_back(arith.mk_sin(x));
     terms.push_back(arith.mk_cos(x));
     terms.push_back(arith.mk_tan(x));
-    char const* names[] = {"exp", "log", "sin", "cos", "tan"};
+    terms.push_back(arith.mk_asin(x));
+    terms.push_back(arith.mk_acos(x));
+    terms.push_back(arith.mk_atan(x));
+    terms.push_back(arith.mk_sinh(x));
+    terms.push_back(arith.mk_cosh(x));
+    terms.push_back(arith.mk_tanh(x));
+    terms.push_back(arith.mk_asinh(x));
+    terms.push_back(arith.mk_acosh(x));
+    terms.push_back(arith.mk_atanh(x));
+    char const* names[] = {"exp", "log", "sin", "cos", "tan", "asin", "acos",
+                          "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh"};
     for (unsigned i = 0; i < terms.size(); ++i) {
         expr* term = terms.get(i);
         std::vector<std::string> parameters;

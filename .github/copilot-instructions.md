@@ -152,6 +152,11 @@ Scoped Python control catalogs must match the selected Pulse module's actual
 dispatcher. Adding IDs alone does not add forwarding branches: update those
 branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
 the compiled library rather than counting classifier verification as runtime.
+When a scoped family routes through `ArenaControls`, retain its complete
+default fixture dependency list: selecting a few controls does not remove that
+module's imports. A shared checker-interface change makes otherwise untouched
+fixture caches stale under Warning241. Verify those clients, but still extract
+only the selected rows and run only that family's controls, not a full matrix.
 
 On warm replay, `dependency_verification_seconds` retains the last successful
 production-proof stamp's duration; it is not that run's preparation wall time.
@@ -630,6 +635,19 @@ scalar equality computation or constrain opaque leaves to integer meanings.
 Keep three Boolean atoms, four leaves,32 nodes/program,64 collected value nodes,
 depth12, matching native sorts, effective options and refusal rollback.
 Ten signatures across rows34-40 are not ten full-schema ticks or new ACCEPTs.
+
+Inverse/hyperbolic acceptance belongs in the replay semantic dispatcher, not
+the rewrite engines or certified-producer metadata. Authenticate native builtin
+tags1206-1214 with family, arity, Real sorts and empty parameters; never infer
+semantics from names. Use the existing complex-exponential/principal-order
+models and proved inverse/hyperbolic theorems, with separate caller-selected
+outside-domain interpretations for asin/acos/acosh/atanh. Preserve every domain
+guard; the initial composition signatures use explicit unit/open-unit/acosh
+literals, not unrestricted symbolic domain assumptions. Their106 controls are
+family-local: their45000 namespace overlaps global replacement-length controls.
+Keep old opaque-transport PARTIAL receipts immutable and freshly replay the
+authenticated native DAGs; compare original SMT/proof artifacts and report
+actual ACCEPT0 conversions, not transport changes alone.
 
 Complex distributivity and quotient recomposition should compose small
 real/imaginary polynomial, scaling and cancellation lemmas. Restrict pure

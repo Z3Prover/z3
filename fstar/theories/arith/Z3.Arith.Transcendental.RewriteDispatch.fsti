@@ -10,11 +10,21 @@ module T = Z3ArithTranscendentals
 
 #set-options "--fuel 2 --ifuel 0 --z3rlimit 10"
 
-type operation = | Exp | Log | Sin | Cos | Tan
+type operation =
+  | Exp | Log | Sin | Cos | Tan | Asin | Acos | Atan
+  | Sinh | Cosh | Tanh | Asinh | Acosh | Atanh
 let name (o:operation) : string =
-  match o with Exp -> "exp" | Log -> "log" | Sin -> "sin" | Cos -> "cos" | Tan -> "tan"
+  match o with
+  | Exp -> "exp" | Log -> "log" | Sin -> "sin" | Cos -> "cos" | Tan -> "tan"
+  | Asin -> "asin" | Acos -> "acos" | Atan -> "atan"
+  | Sinh -> "sinh" | Cosh -> "cosh" | Tanh -> "tanh"
+  | Asinh -> "asinh" | Acosh -> "acosh" | Atanh -> "atanh"
 let tag (o:operation) : decl_kind =
-  match o with Exp -> 1201 | Log -> 1202 | Sin -> 1203 | Cos -> 1204 | Tan -> 1205
+  match o with
+  | Exp -> 1201 | Log -> 1202 | Sin -> 1203 | Cos -> 1204 | Tan -> 1205
+  | Asin -> 1206 | Acos -> 1207 | Atan -> 1208
+  | Sinh -> 1209 | Cosh -> 1210 | Tanh -> 1211
+  | Asinh -> 1212 | Acosh -> 1213 | Atanh -> 1214
 let declaration (o:operation) : func_decl = {
   decl_name = name o; domain = [A.real_s]; range = A.real_s;
   interp = Some (tag o); int_params = [];
@@ -25,6 +35,15 @@ let operation_of (f:func_decl) : option operation =
   else if f = declaration Sin then Some Sin
   else if f = declaration Cos then Some Cos
   else if f = declaration Tan then Some Tan
+  else if f = declaration Asin then Some Asin
+  else if f = declaration Acos then Some Acos
+  else if f = declaration Atan then Some Atan
+  else if f = declaration Sinh then Some Sinh
+  else if f = declaration Cosh then Some Cosh
+  else if f = declaration Tanh then Some Tanh
+  else if f = declaration Asinh then Some Asinh
+  else if f = declaration Acosh then Some Acosh
+  else if f = declaration Atanh then Some Atanh
   else None
 let unary (o:operation) (x:expr) : expr = App (declaration o) [x]
 let number (n:int) : expr =
@@ -70,7 +89,7 @@ let contract (e:expr) : option expr =
       | Some Tan ->
         if x = number 0 then Some (number 0)
         else Some (division (unary Sin x) (unary Cos x))
-      | None -> None)
+      | _ -> None)
   | _ -> None
 let angle_contract (e:expr) : option expr =
   match e with
@@ -106,9 +125,39 @@ let phase_contract (e:expr) : option expr =
      | Some Cos -> Some (binary Multiply (number (-1)) (unary Sin (binary Subtract x half_pi)))
      | _ -> None)
   | _ -> None
+let unit_literal (e:expr) : bool =
+  e = number (-1) || e = number 0 || e = number 1 || e = half
+let open_unit_literal (e:expr) : bool = e = number 0 || e = half
+let acosh_literal (e:expr) : bool = e = number 1 || e = number 2
+let inverse_contract (e:expr) : option expr =
+  match e with
+  | App f [x] ->
+    if get_sort x <> A.real_s then None
+    else (match operation_of f with
+      | Some outer ->
+        if x = number 0 then
+          (match outer with
+           | Asin | Atan | Sinh | Tanh | Asinh | Atanh -> Some (number 0)
+           | Acos -> Some half_pi
+           | Cosh -> Some (number 1)
+           | _ -> None)
+        else if x = number 1 && (outer = Acos || outer = Acosh) then Some (number 0)
+        else (match x with
+         | App g [y] ->
+           if get_sort y <> A.real_s then None
+           else if outer = Sin && g = declaration Asin && unit_literal y then Some y
+           else if outer = Cos && g = declaration Acos && unit_literal y then Some y
+           else if outer = Tan && g = declaration Atan then Some y
+           else if outer = Sinh && g = declaration Asinh then Some y
+           else if outer = Cosh && g = declaration Acosh && acosh_literal y then Some y
+           else if outer = Tanh && g = declaration Atanh && open_unit_literal y then Some y
+           else None
+         | _ -> None)
+      | _ -> None)
+  | _ -> None
 let forward (a b:expr) : bool =
   contract a = Some b || angle_contract a = Some b ||
-  period_contract a = Some b || phase_contract a = Some b
+  period_contract a = Some b || phase_contract a = Some b || inverse_contract a = Some b
 let check (a b:expr) : bool =
   Some? (arguments_budget 128 [a; b]) &&
   D.scoped [] a && D.scoped [] b && get_sort a = A.real_s && get_sort b = A.real_s &&
@@ -116,14 +165,27 @@ let check (a b:expr) : bool =
 
 noeq type interpretation = {
   basis:T.analytic_basis;
+  principal:T.principal_basis basis;
   quotient:C.quotient;
   outside_log:real -> GTot real;
+  outside_asin:real -> GTot real;
+  outside_acos:real -> GTot real;
+  outside_acosh:real -> GTot real;
+  outside_atanh:real -> GTot real;
   atom:expr -> GTot real;
 }
 let meaning (m:interpretation) (o:operation) (x:real) : GTot real =
   match o with
   | Exp -> T.exp m.basis x | Log -> T.ln m.basis m.outside_log x
   | Sin -> T.sin m.basis x | Cos -> T.cos m.basis x | Tan -> T.tan m.basis m.quotient x
+  | Asin -> T.asin m.basis m.principal m.outside_asin x
+  | Acos -> T.acos m.basis m.principal m.outside_acos x
+  | Atan -> T.atan m.basis m.principal x
+  | Sinh -> T.sinh m.basis x | Cosh -> T.cosh m.basis x
+  | Tanh -> T.tanh m.basis m.quotient x
+  | Asinh -> T.asinh m.basis x
+  | Acosh -> T.acosh m.basis m.outside_acosh x
+  | Atanh -> T.atanh m.basis m.outside_atanh x
 val value (m:interpretation) (e:expr) : GTot real
 val lemma_contract (m:interpretation) (a b:expr)
   : Lemma (requires contract a == Some b) (ensures value m a == value m b)

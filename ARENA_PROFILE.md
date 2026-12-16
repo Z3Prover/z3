@@ -5,6 +5,710 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 eleven inverse/hyperbolic ACCEPT0 conversions: 2026-12-16
+
+Local merge of `5646a403a` and `2427fcc5d`, plus eleven actual conversions.
+Evidence: `build/arena-accept-inverse-hyperbolic`; all previous profile sections
+are retained. Scheduled start **2026-12-16T07:05:26.493000+00:00**, checkpoint
+**2026-12-16T07:35:44.056194+00:00**, **1817.563s elapsed before publication**.
+Preflight starts at `2026-12-16T07:14:52.159777+00:00` after source
+analysis/editing. Build4 overlaps initial proof4; subsequent proof/replay
+commands are sequential in one warm private native-Linux cache. Never sum
+overlapping walls as elapsed time. Aggregate ceiling eight.
+
+| Actual phase | Wall seconds |
+|---|---:|
+| Native setup quoting error (NOT PASS) | 0.035 |
+| Affected native build, eight Ninja edges | 40.255 |
+| Initial proof gate, unsupported pattern guard (NOT PASS) | 63.730 |
+| Complete494-source proof gate | 109.694 |
+| First31-case/106-control scoped replay, older runner bytes | 125.246 |
+| Initial row593 route, missing fixture closure (NOT PASS) | 98.070 |
+| 14 focused harness/publication regressions | 3.738 |
+| Final row593/27-control global-route preservation | 307.668 |
+| Final11-case/106-control scoped replay | 119.430 |
+| Single267-frame render | 40.551 |
+
+```mermaid
+xychart-beta
+    title "Scoped acceptance phase walls; overlapping, not additive"
+    x-axis ["Native build", "494 proofs", "Old scoped", "593 global route", "Final gains"]
+    y-axis "Seconds" 0 --> 400
+    bar [40.255, 109.694, 125.246, 307.668, 119.430]
+```
+
+| Replay | Fixture discovery/verification | Cherry | GCC | Other command work |
+|---|---:|---:|---:|---:|
+| scoped-1 | 26.258 | 12.239 | 44.195 | 42.554 |
+| replacement-2 | 171.208 | 15.840 | 69.462 | 51.158 |
+| scoped-2 | 16.281 | 12.125 | 43.336 | 47.687 |
+
+These are nested command-wall partitions, not sums of concurrent module times.
+Other work includes native extraction, source/cache authentication and runtime
+controls. The retained production stamp duration is not additional proof work
+on each scoped invocation.
+
+The existing mathematical lemmas verify in milliseconds. Dispatcher timings:
+literal bounds213ms, complete inverse-contract proof4,010ms, forward37ms and
+final check37ms. The inverse proof explicitly applies smaller already-proved
+mathematical and AST-correspondence lemmas; no fuel, SMT limits or resource
+factors are raised. Its principal-order/range and analytic-existence assumptions
+are explicit mathematical model boundaries, not assumed rewrite equations.
+
+The global `ArenaControls` route initially fails strict Warning241 because a
+shared checker-interface change invalidates fixture dependencies omitted by
+its seven-root scoped list. The repaired runner retains the complete80-client
+global fixture closure, but still extracts only row593 and executes only27
+controls. This import fan-out and C compilation, not a slow mathematical lemma,
+are material round costs. Do not mask stale checked files or run a whole matrix.
+The earlier31-case replay remains historical after this harness correction;
+the final eleven gains are freshly extracted/compiled/replayed against the
+final runner bytes, not relabeled.
+
+All163 attested producer inputs remain exact; no generation or unrelated
+native suite is run. Native transport self-checks exercise all14 builtin
+operations and uninterpreted namesakes during extraction. The new executable
+SHA256 is `431618b8c1b8edf296625c636a5b4cd38aea9c75be94c7bbda4f2646ff1cb6b3`. All original native SMT/proof artifacts
+for the eleven gains remain exact; replay representation hashes legitimately
+change with authenticated tags. Final scoped results are11 ACCEPT0 and106
+controls; row593 preservation is one ACCEPT0 and27 controls. Retain266 exact
+parent frames,23 historical scoped receipts and all other row dictionaries.
+Append frame267 and receipt24; mixed retained total1065/79/1 is not a fresh
+full-campaign claim. Only dispatch Bench after pushingarena1; do not poll or
+verify CoZ3, Pages or live assets.
+
+## Thirty-first full integration: 2026-12-16
+
+Current checker/replay source: `c21c032db3c6d997196c3c2dd5c65203520d0bc1`.
+Fixed tips: arena `a095c06b0d8ebecab7d219fd273c4dc9e781e08c`, arena1 `d37e98edee039f372690344fff7e2f3e0fbfc211`, arena2 `9e5492e38c6929d34ecc9d7a3760a5a4d57aebfe`, arena3 `7eaa168dda1486801299ce286eef471d004a7891`, arena4 `9a05439936f633b49184c6da9d230c5ed6349d5d`.
+
+Actual replay: **1054 ACCEPT / 90 PARTIAL /
+1 unsupported / 0 REJECT**, **no gains or losses** against R30.
+All **1054 incoming ACCEPTs** remain, including row593. All **1144 native proofs**,
+**1099 native DAGs** and **42 forced-arena FP DAGs** are byte-identical to R30.
+**4669 tests / 1 skip**, **6336 freshly
+compiled independent controls**, and **3192 unique global IDs** pass.
+Frame **265** preserves all **264 exact incoming historical records**.
+
+Complete 494-source production, 71-source arithmetic, 85 private roots /
+496-source implementation closure and
+135 supplementary roots / 500 sources pass current gates
+with authenticated warm inputs. Original 132-source producer proof at
+`7851b4c363f3a64fb9ebc73737c46e3b25b8425b` and 163 metadata hashes are retained, **not
+regenerated or freshly proved**. Native source tree, Protocol, exporter,
+configuration and binaries retain the validated `581e0ace5772631d83fe6940db892d21d43cd3a9` native18,
+full-unit, binding and public gates. A fresh 53-test real-F* scope gate passes.
+Original models, assumptions required by existing dispatchers, proof limits,
+both replacement engines and separate overlapping scoped control IDs remain.
+`ArenaWalkthrough.md` and prior reports are preserved.
+
+Measured start **2026-12-16T06:18:15.969000+00:00**, checkpoint **2026-12-16T06:54:33.061099+00:00**:
+**2177.092s elapsed before publication**.
+Eight aggregate workers maximum. Production/private4 overlaps scope4;
+supplementary4 starts only after scope completes and the production map seals.
+Controls4 overlapped the incorrectly routed cold-proof attempt described below.
+Corrected replay4 then uses its prepared independent cache; FP42 uses two workers afterward.
+**Overlapping phase walls and nested intervals are not additive elapsed time.**
+This is warm incremental integration, not a cold-build benchmark.
+
+### Actual phase walls
+
+| Phase | Wall seconds |
+|---|---:|
+| Exact 1043-source preflight | 31.345 |
+| Unchanged producer retention audit (not regeneration) | 2.107 |
+| Complete 494-source production gate | 291.199 |
+| Complete 71-source arithmetic gate | 10.997 |
+| All 85 private roots | 267.139 |
+| Complete 135-root/500-source supplementary gate | 127.445 |
+| Fresh 53-test checker-scope gate | 161.072 |
+| Actual 1145-row native extraction | 4.751 |
+| Complete Pulse interval | 315.112 |
+| Fixture/adapter verification DAG (nested) | 125.407 |
+| ArenaCases (nested inside DAG) | 89.010 |
+| Cherry extraction (nested) | 31.421 |
+| Validation C compilation (nested) | 146.776 |
+| Disjoint Pulse remainder | 11.508 |
+| Replay unit tests | 30.517 |
+| Forced-arena FP42 extraction | 0.276 |
+| Forced-arena FP42 Pulse | 73.662 |
+| Strict final attestation/control reexecution | 8.960 |
+| Cache-path guard regression/recovery-evidence audit | 1.518 |
+| Single-frame render/transfer | 42.731 |
+
+```mermaid
+xychart-beta
+    title "R31 major overlapping walls"
+    x-axis ["Producer audit", "Production", "Private", "Supplement", "Scope", "Pulse"]
+    y-axis "Seconds" 0 --> 316
+    bar [2.107, 291.199, 267.139, 127.445, 161.072, 315.112]
+```
+
+```mermaid
+pie title R31 disjoint complete Pulse wall seconds
+    "Fixture and adapter verification DAG" : 125.407
+    "Cherry extraction" : 31.421
+    "Validation C compilation" : 146.776
+    "Cache, source, runtime and orchestration" : 11.508
+```
+
+All 17 libraries are freshly verified, extracted and compiled. Walls overlap:
+
+| Library (controls) | Verification seconds | Cherry seconds | C seconds |
+|---|---:|---:|---:|
+| ArenaControls (3192) | 6.021 | 34.609 | 194.868 |
+| ArenaFiniteFieldTests (25) | 5.376 | 21.666 | 127.819 |
+| ArenaFiniteSetTests (56) | 5.351 | 24.122 | 126.450 |
+| ArenaBvAcceptanceTests (191) | 5.367 | 22.111 | 130.122 |
+| ArenaArrayTests (147) | 6.481 | 25.600 | 110.313 |
+| ArenaPbTests (69) | 5.737 | 25.192 | 118.687 |
+| ArenaPseudoBooleanTests (34) | 6.037 | 25.194 | 107.220 |
+| ArenaIntegerPowerProductTests (137) | 5.657 | 24.439 | 109.657 |
+| ArenaRegexLoopAlgebraTests (527) | 6.568 | 26.058 | 121.805 |
+| ArenaSequenceNumericTests (315) | 6.482 | 24.851 | 112.815 |
+| ArenaIndexedIntegerTests (58) | 5.251 | 27.676 | 111.384 |
+| ArenaRealPowerTests (115) | 7.588 | 27.512 | 110.509 |
+| ArenaSequenceReplaceAllTests (387) | 6.165 | 23.948 | 120.291 |
+| ArenaSequenceHigherAlgebraTests (462) | 5.971 | 28.981 | 115.680 |
+| ArenaRegexReplacePreimageTests (521) | 5.834 | 25.023 | 110.423 |
+| ArenaComplexTests (37) | 5.298 | 23.618 | 90.497 |
+| ArenaTranscendentalTests (63) | 5.084 | 20.978 | 81.181 |
+
+### Implemented changes, cache behavior and measured hotspots
+
+The initial replay coordinator was incorrectly given the worker count as its
+second positional argument, which is actually the cache path. It started an
+unintended cold production build in native-checkout subdirectory `4`, rather
+than using the completed prepared cache. Only this misconfigured duplicate job
+was stopped. Its log and 365 partial checked outputs are preserved separately;
+no incomplete gate or checked stamp is counted as a success or used for recovery.
+The owned directory is moved outside the checkout, no native child is left
+running, and both source worktrees remain clean. Passing extraction and all
+completed production/private/supplementary/scope/control gates are retained.
+Only Pulse/unit gates resume with explicit absolute cache/source arguments.
+The initial attempt wall was not recorded and is not invented: its overhead is
+included in end-to-end elapsed time, not the passing Pulse interval above.
+This orchestration mistake is not an F* system or proof regression.
+The monitor coordinator now rejects a relative cache argument before any
+extraction or verification starts; the mistaken worker-count argument is
+covered by a passing negative regression check.
+
+BV distribution now separates product/four-sum residue normalization and
+left/right/two-sided distribution before composing the same contract. Regex
+membership uses branch-specific semantic helpers and model-free output-shape
+facts instead of a monolithic quantified proof. Both implementations pass the
+complete current closure at unchanged proof limits. Earlier branch failed-query
+comparisons remain failures, not passing baselines or current whole-build
+speedup measurements. No new matched before/after speedup factor is claimed.
+The complete extracted C source is **byte-identical to R30**:
+31673162 bytes, SHA256 `928e906429c70e8b94accf5616527e5d900d6110d35934914b821f234ffd2d3a`.
+No directory/line/comment normalization was needed. Fresh compilation and all
+mandatory control/replay tests still run; C identity does not replace them.
+
+Transcendental additions prove mathematical contracts under explicit principal
+inverse and separately guarded tangent-pole assumptions; these are not new
+native/checker acceptance gains. Default full-campaign fixtures now explicitly
+register equality, replacement and extended search ahead of numeric forwarding,
+avoiding reliance on incidental cached imports under strict Warning241.
+
+Exact byte/tool/dependency/checked audits retain the original producer and native
+receipts. Historical native build 380.869s,
+native18 tests 30.766s and full native unit
+91.080s are **old retained timings**, not
+work charged to R31. Production identity changes still force the full successful
+494-source gate; authenticated warm files are not relabeled cold proof work.
+No CRLF normalization or source-byte workaround was needed this round.
+
+| Current private root | Verification wall seconds |
+|---|---:|
+| `ArenaBvLinearTests` | 174.148 |
+| `ArenaBvBitwiseTests` | 95.887 |
+| `ArenaSequenceReplacementTests` | 54.978 |
+| `ArenaControls` | 36.095 |
+| `ArenaFiniteSetTests` | 27.322 |
+| `ArenaReplay` | 23.307 |
+| `ArenaSequenceEqualityTests` | 17.743 |
+| `ArenaContextReplay` | 16.402 |
+
+Production declaration profiles are measured below. They are nested/potentially
+overlapping, not additive elapsed time. The small final regex composition must
+not hide the costs of its branch and nullable-language helpers.
+
+| Declaration | Profile seconds |
+|---|---:|
+| `Z3.Regex.MembershipStructureDispatch.lemma_nullable_case` | 48.834 |
+| `Z3.Regex.MembershipStructureDispatch.lemma_known` | 42.578 |
+| `Z3.Regex.MembershipStructureDispatch.lemma_concat_case` | 40.781 |
+| `Z3.Regex.MembershipStructureDispatch.lemma_nullable_language` | 30.470 |
+| `Z3.Regex.MembershipStructureDispatch.lemma_choice_case` | 27.178 |
+| `Z3.Regex.MembershipStructureDispatch.lemma_simple_member` | 18.977 |
+| `Z3.Regex.MembershipStructureDispatch.lemma_known_case` | 3.053 |
+| `Z3.Bv.Distribution.lemma_expand` | 2.862 |
+| `Z3.Arith.Transcendental.RewriteDispatch.lemma_angle_contract` | 0.734 |
+| `Z3.Arith.Transcendental.RewriteDispatch.lemma_period_contract` | 0.540 |
+
+**Build orchestration:** validation C costs 146.776s (46.6% of
+Pulse), Cherry 31.421s. Audited producer/native retention and sealed,
+independent caches avoid unnecessary rebuilds and competing writers. An exact
+generated-C/compiler/flags/runtime object cache remains an opportunity, provided
+mandatory provenance and runtime gates remain. Compare whole critical paths,
+not sums of concurrently executed roots.
+
+**F* source:** retain the same-contract proof decomposition above. Target the
+measured expensive roots with small closed shape/semantic lemmas and matched
+passing experiments; retain helper costs, contracts and generated-runtime
+checks. No blanket NBE, raised limits, accepted-equation axioms or speculative
+source-level speedup is introduced. Use the actual declaration profiles above
+to target expensive branch/model bridges rather than only the final composition.
+
+**F* system:** dependency-granular successful proof identities, persistent
+module/SMT contexts and shared Cherry runtime emission may reduce conservative
+reloads and repeated C work. These are upstream opportunities, not implemented
+intrinsic system improvements.
+
+### Actual preceding publication; current publication pending
+
+R30 arena `a095c06b0d8ebecab7d219fd273c4dc9e781e08c`: successful publisher
+[49732774636](https://github.com/Z3Prover/bench/actions/runs/49732774636),
+**204s**, exact ordinary Pages
+[49732825597](https://github.com/Z3Prover/coz3/actions/runs/49732825597),
+**192s**; intervals overlap. Own CoZ3
+`fbd0dc8f0a104f52ac07d94b9d153d436325a7c4`; all three live HTTP200/identity/SHA256 checks passed
+at **2026-12-16T06:16:11.6648223+00:00**. R30 completed **2026-12-16T06:16:15.0268062+00:00**,
+**2037.890s** elapsed. Current publication is verified
+after this push and actual timings carried into the next push; no publication-only loop.
+
+## Thirtieth full integration: 2026-12-16
+
+Current checker/replay source: `6873dd8dc00b7bcc8d31336d3495568c1b14a4c9`.
+Fixed tips: arena `ae357ba4473b6dbb5057f73fd44e464f0b523b08`, arena1 `3d8e7c2fb65a46c2dbd716b3b537926e68b3f501`, arena2 `d8ffd7ccb29cb14710f5ab45c9b3dc900ea6790d`, arena3 `c36fc166e4f8541b6bee21077383dadb5cac1e15`, arena4 `9a05439936f633b49184c6da9d230c5ed6349d5d`.
+
+Actual replay: **1054 ACCEPT /90 PARTIAL
+/1 unsupported /0 REJECT**, **one gain/no losses** against R29.
+Row **593** now certifies equal-length first-replacement length preservation
+on its **byte-identical native DAG**. All1054 incoming ACCEPT rows remain.
+**4669 tests/1 skip**, **6336 freshly compiled
+independent controls**, **3192 unique global IDs**, and forced-arena FP42 pass.
+Frame **261** retains all **260** exact incoming historical records.
+
+Complete494-source production,71-source arithmetic,85 private roots/496-source
+implementation closure and134 supplementary roots/500 sources pass current
+complete gates with authenticated warm inputs. The producer's132-source graph
+and163 metadata hashes are unchanged: original successful source
+`7851b4c363f3a64fb9ebc73737c46e3b25b8425b` and258.047s duration are retained, **not** fresh
+proof/regeneration. Native source tree/Protocol/exporter/configuration and all
+three binary hashes match the validated `581e0ace5772631d83fe6940db892d21d43cd3a9` native18/full-unit/
+binding/public gates; no native rebuild is claimed. A fresh53-test real-F* scope
+gate passes. Both independent replacement engines, overlapping scoped length/
+transcendental IDs, original model/limits and the explicit analytic-basis condition
+remain. `ArenaWalkthrough.md` and prior reports are preserved.
+
+Measured start **2026-12-16T05:42:17.137241+00:00**, checkpoint **2026-12-16T06:10:56.004268+00:00**:
+**1718.867s elapsed before publication**.
+Eight aggregate workers maximum. Production/private4 overlaps scope4;
+supplementary4 overlaps private4 after scope. Controls4 and replay4 use distinct
+caches; FP42 uses two workers only when slots are available.
+**Phase walls overlap and nested intervals must not be summed as elapsed time.**
+This is warm incremental integration, not a cold-build benchmark.
+
+### Actual phase walls
+
+| Phase | Wall seconds |
+|---|---:|
+| Exact1043-source preflight | 17.535 |
+| 721-file CRLF-only canonical normalization | 21.436 |
+| Unchanged producer graph/source/tool/checked retention audit (not regeneration) | 2.131 |
+| Complete494-source production gate (warm) | 131.405 |
+| Complete71-source arithmetic gate | 13.022 |
+| All85 current private roots | 290.673 |
+| Complete134-root/500-source supplementary gate | 124.639 |
+| Fresh current53-test checker-scope gate | 224.007 |
+| Actual1145-row native extraction | 4.908 |
+| Complete Pulse interval | 529.293 |
+| Fixture/adapter verification DAG (nested) | 206.186 |
+| ArenaCases (nested inside DAG) | 143.333 |
+| Cherry extraction (nested) | 60.725 |
+| Validation C compilation (nested) | 248.987 |
+| Disjoint Pulse remainder | 13.395 |
+| Replay unit tests | 35.757 |
+| Forced-arena FP42 extraction | 0.310 |
+| Forced-arena FP42 Pulse | 86.185 |
+| Strict final attestation/control reexecution | 8.516 |
+| Single-frame render/transfer | 43.520 |
+
+```mermaid
+xychart-beta
+    title "R30 current major walls (overlapping, not additive)"
+    x-axis ["Producer audit", "Production", "Private", "Supplement", "Scope", "Pulse"]
+    y-axis "Seconds" 0 --> 530
+    bar [2.131, 131.405, 290.673, 124.639, 224.007, 529.293]
+```
+
+```mermaid
+pie title R30 disjoint complete Pulse wall seconds
+    "Fixture and adapter verification DAG" : 206.186
+    "Cherry extraction" : 60.725
+    "Validation C compilation" : 248.987
+    "Cache, source, runtime and orchestration" : 13.395
+```
+
+All17 libraries are genuinely renewed because the shared checker interface and
+replay change. Their walls overlap:
+
+| Library (controls) | Verification seconds | Cherry seconds | C seconds |
+|---|---:|---:|---:|
+| ArenaControls (3192) | 5.322 | 33.140 | 130.883 |
+| ArenaFiniteFieldTests (25) | 3.969 | 20.228 | 100.316 |
+| ArenaFiniteSetTests (56) | 3.730 | 20.455 | 97.147 |
+| ArenaBvAcceptanceTests (191) | 3.865 | 21.302 | 95.311 |
+| ArenaArrayTests (147) | 3.453 | 16.153 | 75.741 |
+| ArenaPbTests (69) | 3.354 | 16.006 | 75.878 |
+| ArenaPseudoBooleanTests (34) | 3.585 | 15.771 | 77.458 |
+| ArenaIntegerPowerProductTests (137) | 3.988 | 18.554 | 93.702 |
+| ArenaRegexLoopAlgebraTests (527) | 4.718 | 20.817 | 100.378 |
+| ArenaSequenceNumericTests (315) | 4.288 | 21.189 | 98.244 |
+| ArenaIndexedIntegerTests (58) | 4.718 | 21.175 | 101.644 |
+| ArenaRealPowerTests (115) | 4.544 | 22.663 | 94.653 |
+| ArenaSequenceReplaceAllTests (387) | 6.056 | 19.547 | 86.673 |
+| ArenaSequenceHigherAlgebraTests (462) | 4.761 | 19.396 | 84.686 |
+| ArenaRegexReplacePreimageTests (521) | 3.895 | 21.838 | 85.398 |
+| ArenaComplexTests (37) | 4.019 | 18.000 | 67.090 |
+| ArenaTranscendentalTests (63) | 3.955 | 14.219 | 63.092 |
+
+### Failures, cache behavior and implemented improvements
+
+Exact-byte preflight catches721 Windows CRLF-only files despite a clean Git diff.
+Native bytes already match committed LF. Each formatted file is accepted only
+after proving CRLF removal equals canonical Git bytes; all1043 sources are
+re-audited afterward. Existing eol=lf policy is unchanged. The initial failed
+preflight wall was not recorded and is not invented. Full mismatch and formatter
+receipts are archived. No proof cache/source digest is fabricated to bypass this.
+Windows Git initially retains stale modified/stat entries despite equal raw
+object hashes and an empty diff. A scoped `git add --renormalize -- fstar`
+refresh leaves both staged diff and worktree clean; no source commit is created.
+Index-diagnostic overhead is unpartitioned elapsed time, not an invented phase.
+
+Dependency/source/tool/checked audits retain the original producer132 proof and
+all163 metadata hashes. Exact native C++/Protocol/exporter/configuration/binary
+equality retains the original18 suites/full unit/binding/public tests rather
+than rebuilding just to change embedded Git revision. Historical native build
+380.869s, native18 tests30.766s
+and full unit91.080s are **retained old timings**,
+not work charged to this round. Fresh current scope is explicit above.
+Changed production identity still forces a complete494-source successful gate;
+physical warm checked inputs do not become fresh cold proofs.
+
+### Measured hotspots and actionable analysis
+
+| Current private root | Verification wall seconds |
+|---|---:|
+| `ArenaBvLinearTests` | 214.027 |
+| `ArenaSequenceReplacementTests` | 89.282 |
+| `ArenaBvBitwiseTests` | 66.351 |
+| `ArenaControls` | 35.370 |
+| `ArenaFiniteSetTests` | 21.528 |
+| `ArenaReplay` | 17.813 |
+| `ArenaSequenceEqualityTests` | 13.861 |
+| `ArenaRegexLoopAlgebraTests` | 13.518 |
+
+This warm supplementary pass emitted no declaration-level profile timings;
+no declaration ranking is inferred.
+
+**Build orchestration:** validation C costs248.987s
+(47.0% of Pulse), Cherry60.725s. Audited retention avoids
+unnecessary producer regeneration and native recompilation, while keeping
+every affected implementation/client/control gate. No matched whole-build
+speedup is claimed. An authenticated generated-C/compiler/flags/runtime object
+cache remains a possible target; preserve mandatory runtime and provenance checks.
+
+**F* source:** the new length proof composes prefix/drop length, structural
+first-replacement induction and denotation length lemmas without adding accepted
+equations to the model. Typed closed512-node endpoints/evaluation16 and original
+fuel/ifuel/SMT bounds remain. Target measured roots/declarations above for small
+closed shape/semantic helpers and compare identical passing contracts/limits plus
+extracted-runtime equivalence. No blanket NBE, raised limits or speculative
+source-level speedup is introduced.
+
+**F* system:** dependency-granular successful identities, persistent module/SMT
+contexts and shared Cherry runtime emission may reduce conservative reloads and
+duplicate C work. These are upstream opportunities, not implemented intrinsic
+improvements. Prefer scheduler critical-path wall over sums of worker timings.
+
+### Actual preceding publication; current publication pending
+
+R29 arena `ae357ba4473b6dbb5057f73fd44e464f0b523b08`: successful publisher
+[49727769899](https://github.com/Z3Prover/bench/actions/runs/49727769899),
+**201s**, exact ordinary Pages
+[49727812850](https://github.com/Z3Prover/coz3/actions/runs/49727812850),
+**175s**; intervals overlap. Own CoZ3 `5bd2160627aabc7ba6d5b55dbea7bf1daba7b0f0`; all3 live
+HTTP200/identity/SHA256 checks passed at **2026-12-16T05:39:57.7196933+00:00**.
+R29 completed **2026-12-16T05:40:00.8612837+00:00**, **3384.277s**
+integration/publication elapsed. Current publication is verified after this push
+and its actual timings carried into the next push; no publication-only loop.
+
+## arena3 equal-length first-replacement acceptance: 2026-12-15
+
+Baseline `af1c344dd`; evidence `build\arena_replacement_length_baseline`,
+`build\arena_replacement_length_authoring` and
+`build\arena_replacement_length_final`. Row **593** moves from independently
+compiled old-checker **PARTIAL 1** to **ACCEPT 0**, with all six native artifact
+hashes identical. Totals become **1008/136/1**, with 250 frames.
+Only that case dictionary changes; all 1,144 others, 249 previous frames and
+prior receipts remain exact. The previous PARTIAL dictionary is retained.
+
+The proof derives first-replacement length preservation structurally from
+prefix/drop lengths and recursive primitive semantics. Ground decoding proves
+the two operand lengths; the existing primitive model is unchanged. The typed
+value theorem is separate from the bounded classifier. New proof helpers use
+rlimit 10; the complete interface/body also pass at factor one with fresh
+solvers. There are no admissions, accepted-equation assumptions or limit
+increases. An authoring retry only aligns interface declaration order.
+
+| Measured phase | Seconds | Evidence |
+|---|---:|---|
+| Old-checker scoped baseline wall | 166.858 | Actual native DAG, PARTIAL1; no new feature controls yet |
+| Factor-one fresh interface/body proof | 15.170 | Existing dependency profile retained |
+| Production preparation wall | 68.846 | All 470 implementation sources |
+| Production proof subprocess within preparation | 33.583 | Nested, not additional preparation wall |
+| Complete client dependency gate | 27.983 | 470 source/checked dependencies |
+| All replay clients | 153.929 | 79 explicitly listed roots |
+| Final scoped pipeline wall | 152.177 | Actual row and all 27 global-route controls |
+| Fixture/adapter verification within pipeline | 31.288 | Seven explicit roots, nested in pipeline wall |
+| Cherry extraction within pipeline | 16.959 | Nested in pipeline wall |
+| GCC 15 compilation within pipeline | 67.441 | Nested in pipeline wall |
+| Focused harness tests | 89.925 | 281 pass; excludes the full-matrix class |
+| Renderer tests | 0.397 | 18 tests, one optional skip |
+| Deterministic render A / B | 39.055 / 35.531 | Three exact matching assets, separate serial renders |
+
+```text
+Separate wall phases (one # approximately 15 seconds)
+old-checker baseline ########### 166.858
+replay clients      ##########  153.929
+final scoped run    ##########  152.177
+production prepare #####        68.846
+client dependencies ##          27.983
+factor-one proof    #           15.170
+```
+
+The successful runtime uses `ArenaControls`, with explicit forwarding of IDs
+45000-45026 and matching family catalog/dependency roots: eight positives,
+sixteen refusals and three proof-integrity controls. Refusals cover unequal or
+unknown lengths, wrong target, malformed outer/inner declarations, open
+variables and exhausted budget. The integrity cases reject wrong advertised
+roots/disconnected transitivity and preserve two occurrences of a shared
+pending leaf.
+
+GCC and client revalidation remain the largest measured phases. No native
+rebuild is needed for this proof-only extension; reuse is authenticated by the
+unchanged executable and exact actual-DAG artifact hashes, not presumed from
+an unchanged fixture name. The 152 genuine producer inputs/receipt are unchanged.
+Warm scoped preparation retains the 33.583s prior successful proof duration;
+that is not a new proof duration on every replay. Do not add nested pipeline
+times or retry times to successful wall phases. Use one cache writer and at
+most 32 shared workers; no full-matrix campaign is claimed.
+CLI/SMT/Python/help smokes also pass. Future C-compilation reuse must key exact
+generated bytes, compiler and flags. Small semantic/shape lemmas keep the new
+F* proof at low limits; further F* incremental/dependency-discovery improvements
+must preserve complete source/tool/checked identity gates. No unmeasured
+orchestration or solver speedup is claimed.
+## arena3 retained R28/NAND integration: 2026-12-15
+
+Parents `aee448cc7` and `a6b3653ea`; evidence
+`build\arena_integration_a6b3653ea`. The retained union is **1007 ACCEPT /
+137 PARTIAL / 1 unsupported**, BV **262/0/0**. Preserve all 1,145
+parent-selected case dictionaries, both parents' receipts and all 248 distinct
+parent frames; append one integration-only frame, **249 total**, with zero new
+acceptance gains. This is not a new full-matrix campaign.
+
+The intersecting native build completes 24 incremental Ninja actions for
+`test-z3`, `shell`, `libz3` and Python bindings. Its elapsed time was not
+separately measured. Nine affected suites pass, covering the merged Array,
+sequence, arithmetic and BV adapters plus direct NAND/NOR internalization/SLS.
+All 17 selected native fixtures pass extraction; the canonical NAND/NOR,
+indexed/legacy, guarded-SMOD and subtraction scopes preserve **14 ACCEPT0 DAGs /
+93 controls**. Historical case measurements and producer provenance are not
+replaced by these preservation checks.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Production preparation wall | 514.529 | Complete 470-source implementation closure |
+| Production proof subprocess within preparation | 459.195 | Nested in the preceding wall time, not additional |
+| Complete replay-client dependency gate | 27.937 | 470 dependencies, including stale arithmetic test dependencies |
+| All replay clients | 230.602 | 79 explicitly ordered fixture roots |
+| NAND/NOR scoped pipeline | 147.535 | Row 340 and 20 controls through the global route |
+| Indexed/legacy scoped pipeline | 107.700 | Ten rows and 35 controls |
+| Guarded-SMOD scoped pipeline | 123.543 | Row 527 and 20 controls |
+| Subtraction scoped pipeline | 110.620 | Rows 288/296 and 18 controls |
+| Nine native suites | 18.3 | Runner wall time |
+| Focused harness tests | 87.232 | 281 pass; excludes the full-matrix class |
+| Renderer tests | 0.459 | 18 tests, one optional skip |
+
+```text
+Wall time, separate phases (one # approximately 30 seconds)
+production prepare   ################# 514.529
+replay clients       ########          230.602
+NAND/NOR scope       #####             147.535
+guarded SMOD scope   ####              123.543
+subtraction scope    ####              110.620
+indexed/legacy scope ####              107.700
+```
+
+The first client attempt fails closed on warning 241: an arithmetic test's
+checked dependency is stale after the merge. Its original logs remain under
+`client-validation-stale-dependency` and `clients-stale-dependency.log`;
+that attempt takes 188.160s and is not included in the successful client time.
+The corrected gate discovers the complete implementation closure of all
+fixture roots before verifying clients. No cache checks, contracts or resource
+limits are weakened. Production and client verification share one cache writer
+and a maximum of 32 workers.
+
+The cold proof closure and compilation dominate this integration. The NAND/NOR
+pipeline's measured GCC phase is 64.732s and extraction is 16.265s; its 23.119s
+fixture-verification measurement contains nested/overlapping work and is not
+added to the pipeline wall. Warm scoped receipts retain the earlier 459.195s
+successful production-proof duration; they do not represent fresh proofs of
+that duration on every replay. Keep genuine command timing sidecars and exact
+source/checked/tool identities. Reuse authenticated warm dependencies and
+explicitly order fixture imports rather than broadening runtime campaigns.
+
+## Remaining transcendental mathematical contracts: 2026-12-16
+
+Source: `d8ffd7ccb29cb14710f5ab45c9b3dc900ea6790d` plus
+`Z3ArithTranscendentals.fsti`, its implementation and tests, and these two
+reports. The cone is the requested21 row families, their principal-branch,
+root and hyperbolic semantics, and the unchanged AST dispatcher's direct
+implementation clients. No native build, producer regeneration, extraction
+or full replay campaign is required for this mathematical-only extension.
+
+Reused native Linux F*2026.12.06 (`0d8280a`), checkout SMT5.5.0
+(`5b7ff75a`), the private `bound-cache` and two bounded proof workers.
+Each attempt has an immutable native source snapshot and its own log.
+The first attempt has a new interface identity, not a clean toolchain/cache
+build; standard-library cache coldness was not measured. Later attempts reuse
+the cache while verifying changed source identities.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Initial five-source wrapper | 40.789 | v01; inverse oddness scalar query exceeded the unchanged limit |
+| Scalar-helper retry | 25.619 | v02; inverse uniqueness context still exceeded the limit; constant-pole fixture needed an explicit model |
+| Zero-fuel retry | 16.232 | v03; boundary fixtures passed, inverse uniqueness still needed a narrower fact scope |
+| Scoped-fact retry | 25.391 | v04; inverse and exact-angle proofs passed; interface declaration ordering then failed |
+| Complete five-source mathematical wrapper | 15.187 | v05; successful implementation/test closure; scheduler4.56s nested |
+| Final staged-byte25-source wrapper | 31.822 | `arena_transcendental_principal_v06.log.timing.json`; mathematical regressions and existing dispatcher client pass |
+| Native final wrapper | 20.902 | v06 receipt; includes staging, discovery/audit and verification |
+| Complete closure discovery and staged-blob audit | 1.212 | Nested in the native wrapper; all25 inputs match |
+| Verification phase | 10.190 | Nested in the native wrapper; scheduler reports9.53s with two workers |
+
+```mermaid
+flowchart LR
+    A["Initial40.789s failed"] --> B["Helper/zero-fuel retries25.619s and16.232s"]
+    B --> C["Scoped facts25.391s; ordering failure"]
+    C --> D["Five-source closure passes15.187s"]
+    D --> E["25-source staged-byte gate31.822s"]
+    E --> F["Native wrapper20.902s includes verification10.190s"]
+```
+
+The final selected roots are
+`theories/arith/Z3ArithTranscendentalsTests.fst` and
+`theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fst`.
+The wrapper obtains their complete local implementation closure using
+`checker_scope.dependency_command` / `verification_closure`, audits staged
+blobs through `git cat-file --batch`, then calls `verify_checker.verify`
+with that closure, explicit F*/SMT identities and `jobs=2`.
+Actual commands and per-declaration timings are retained in
+`build\arena_transcendental_principal_v01.log` through `v06.log`;
+each Windows wrapper has a `.log.timing.json` sidecar.
+The final immutable snapshot is
+`/home/nbjorner/z3-arith-a462/transcendental-principal-v06`.
+Its canonical receipt is copied byte-exactly to
+`build\arena_transcendental_principal_v06.receipt.json`.
+
+The final interface, implementation and test SHA256 identities are,
+respectively:
+`2a4e971d26ab524ea42cef15ad2fc60510f759e451c16a744d978b52e0ea95d2`,
+`85e6796929ec2b40fb3594b533a9a250d1960d83329c2310d959375f4b1b9040`,
+`22c9f1b7a90dbfbf78b2d8aa4c42cb313a00e9c1089af41eb1c977213fdd01b5`.
+Post-verification source stability checks also pass.
+
+The implemented improvement isolates elementary field identities and limits
+inverse uniqueness/oddness to zero unfolding fuel and relevant facts.
+`lemma_atan_unique` changes from an867ms failed attempt to28ms passing;
+`lemma_atan_odd` passes in62ms without raising resource limits.
+The new inverse-special-values lemma takes292ms, the unbounded integral-twelfth
+induction176ms, and the existing dispatcher angle contract605ms in the final
+run. No new proof query takes two seconds.
+
+Wrapper overhead is visible beside verification, but individual staging and
+Windows/WSL startup durations were not instrumented separately. Reusing an
+attested native mirror is a future orchestration opportunity; source hashes,
+complete implementation closure and success-only receipts must remain checked.
+The listed attempts ran sequentially. There is no continuous end-to-end
+milestone clock; nested phases and overlapping worker durations are not summed.
+
+## arena3 retained R29 integration: 2026-12-15
+
+Parents `c36fc166e` and `ae357ba44`; evidence
+`build\arena_integration_ae357ba44`. The union retains **1054 ACCEPT /
+90 PARTIAL / 1 unsupported** and **261 frames**. All 1,145 selected parent
+case dictionaries and all 260 distinct parent frames remain exact. The added
+frame is integration-only, with zero new proof gains. All 163 genuine producer
+inputs match both staged and worktree bytes; the combined fresh validation
+authenticates **699** source identities. Historical receipts are not rewritten.
+
+The intersecting native cone builds `test-z3`, `shell`, `libz3` and Python
+bindings in 70 incremental Ninja actions. Seven suites pass:
+`arena_rewriter`, `arena_theory_plugins`, `arena_certified_expansion`,
+`arena_certified_array`, `arena_certified_complex`, `arena_seq_rewriter` and
+`arith_rewriter`. The 19 selected native fixtures pass extraction:
+240, 249, 270, 271, 273, 275, 278, 280-285, 593, 605, 655, 656, 670 and 687.
+These are native transport checks, not 19 claimed F* acceptances.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Incremental native build | 57.547 | Genuine 163-input producer preflight |
+| Seven affected native suites | 20.473 | Test runner reports 20.1s internally |
+| Production preparation wall | 148.048 | Complete 494-source implementation closure |
+| Production proof subprocess | 72.514 | Nested within preparation |
+| Complete client dependency gate | 33.410 | Same 494-source closure, warm authenticated dependencies |
+| All replay clients | 258.921 | 85 explicitly listed fixture roots |
+| Canonical replacement-length preservation wall | 195.012 | Row 593 ACCEPT0 plus 27 compiled global-route controls |
+| Fixture/adapter verification in preservation | 46.004 | Seven explicit roots, nested |
+| Cherry extraction in preservation | 20.839 | Nested |
+| GCC 15 compilation in preservation | 76.205 | Nested |
+| Focused harness tests | 130.952 | 326 pass, excludes the full-matrix class |
+| Pilot-tool tests | 2.084 | 32 pass |
+| Renderer test command | 1.185 | 19 tests, one optional skip; runner reports 0.481s |
+| Deterministic render A / B | 38.911 / 33.898 | Three byte-identical assets |
+
+```text
+Separate wall phases (one # approximately 20 seconds)
+replay clients      ############# 258.921
+scoped preservation ##########    195.012
+production prepare  #######       148.048
+focused harness     #######       130.952
+native build        ###            57.547
+client dependencies ##             33.410
+native suites       #              20.473
+```
+
+The production gate combines retained warm dependencies with the new R29
+sources; it is not a clean-cache campaign. Scoped preparation reuses its
+authenticated stamp. Its `dependency_verification_seconds=76.435` is a retained
+successful proof duration, not fresh work to add to the 195.012s pipeline.
+Do not sum nested timings or parallel-worker durations as elapsed wall time.
+The row 593 preservation keeps all six native artifact hashes identical to
+the retained milestone and uses the same 27 family controls. Its fresh receipt
+is separate from that historical case dictionary.
+
+Client verification and scoped C compilation remain the largest relevant
+phases. Complete fixture dependency discovery avoids the earlier stale-cache
+failure mode without suppressing warning 241. Family-local transcendental and
+replacement-length control namespaces remain separate. Use one cache writer,
+at most 32 shared workers, existing Ninja outputs and the native Linux
+F*/Z3/GCC15 toolchain; no proof limits or provenance checks are weakened.
+Required CLI/SMT/Python/help smokes pass. The incoming full campaign is retained,
+not repeated or claimed as a fresh merged full-matrix replay. No unmeasured
+solver or orchestration speedup is claimed.
 ## Arena1 scalar choices, Complex proof splits and round29: 2026-12-16
 
 Active source is the local merge of `d37e98ede` and `ae357ba44`, plus the

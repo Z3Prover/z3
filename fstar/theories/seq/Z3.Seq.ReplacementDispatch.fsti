@@ -108,6 +108,23 @@ and mask_values (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
   | x::rest -> Q.concat (mask_value v el integer c x) (mask_values v el integer c rest)
 let model = E.model
 
+let rewrite_length (e:expr) : option expr =
+  match C.integer_view e with
+  | C.Length x ->
+    (match S.view x with
+     | S.Replace source p r ->
+       (match G.evaluate 16 p, G.evaluate 16 r with
+        | Some ps, Some rs ->
+          if L.length ps = L.length rs then Some (C.length source) else None
+        | _, _ -> None)
+     | _ -> None)
+  | _ -> None
+let check_length (x y:expr) =
+  get_sort x=S.int_sort && get_sort y=S.int_sort &&
+  Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
+  D.scoped [] x && D.scoped [] y &&
+  (rewrite_length x=Some y || rewrite_length y=Some x)
+
 val lemma_normalize (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
     (integer:expr -> GTot int) (boolean:expr -> GTot bool) (fuel:nat) (e:expr)
   : Lemma (requires model v el integer boolean)
@@ -133,4 +150,21 @@ val lemma_check (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
         S.sequence_sort s /\ sequence_project s u==sequence_project s v ==> u==v) /\
       (forall (s:sort) (u v:V.value base sigma s).
         s==bool_sort /\ boolean_project s u==boolean_project s v ==> u==v))
+    (ensures V.evaluate sigma i [] rho x==V.evaluate sigma i [] rho y)
+
+val lemma_check_length_values (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (x y:expr)
+  : Lemma (requires model v el integer boolean /\ check_length x y)
+          (ensures integer x==integer y)
+val lemma_check_length (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
+    (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+    (sequence:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (project:(s:sort -> V.value base sigma s -> GTot int)) (x y:expr)
+  : Lemma (requires check_length x y /\ model sequence el integer boolean /\
+      (forall e. D.scoped [] e /\ get_sort e==S.int_sort ==>
+        integer e==C.typed_integer sigma i rho project e) /\
+      (forall (s:sort) (u v:V.value base sigma s).
+        s==S.int_sort /\ project s u==project s v ==> u==v))
     (ensures V.evaluate sigma i [] rho x==V.evaluate sigma i [] rho y)
