@@ -32,6 +32,7 @@ add_executable(test-z3
   arena_certified_ff.cpp
   arena_certified_fp.cpp
   arena_certified_pb.cpp
+  arena_certified_complex.cpp
   ../../arena_unit_tests/native.cpp
   arith_simplifier_plugin.cpp
   ast.cpp

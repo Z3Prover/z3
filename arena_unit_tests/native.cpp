@@ -126,6 +126,7 @@ struct exporter {
         if (m.is_bool(s)) return "(SortApp BoolSymbol [])";
         if (arith.is_int(s)) return "(SortApp IntSymbol [])";
         if (arith.is_real(s)) return "(SortApp RealSymbol [])";
+        if (arith.is_complex(s)) return "(SortApp (ExtensionSymbol 1100 0) [])";
         if (bv.is_bv_sort(s)) return "(SortApp (BvSymbol " + std::to_string(bv.get_bv_size(s)) + ") [])";
         if (fields.is_ff(s))
             return "(SortApp (FiniteFieldSymbol " + fields.modulus(s).to_string() + ") [])";
@@ -597,6 +598,29 @@ struct exporter {
             case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
             case OP_ABS: return d->get_num_parameters() == 0 ? 39 : 0;
             case OP_POWER: return d->get_num_parameters() == 0 ? 40 : 0;
+            case OP_PI:
+                return !d->get_num_parameters() && !d->get_arity() && !a->get_num_args() &&
+                    arith.is_real(a) ? 1200 : 0;
+            case OP_EXP: case OP_LOG: case OP_SIN: case OP_COS: case OP_TAN:
+                if (d->get_num_parameters() || d->get_arity() != 1 || a->get_num_args() != 1 ||
+                    !arith.is_real(a) || !arith.is_real(a->get_arg(0)) ||
+                    d->get_domain(0) != a->get_arg(0)->get_sort())
+                    return 0;
+                return k == OP_EXP ? 1201 : k == OP_LOG ? 1202 :
+                    k == OP_SIN ? 1203 : k == OP_COS ? 1204 : 1205;
+            case OP_COMPLEX: case OP_REAL_PART: case OP_IMAG_PART: {
+                bool constructor = k == OP_COMPLEX;
+                unsigned arity = constructor ? 2 : 1;
+                if (d->get_num_parameters() || d->get_arity() != arity ||
+                    a->get_num_args() != arity ||
+                    (constructor ? !arith.is_complex(a) : !arith.is_real(a)))
+                    return 0;
+                for (unsigned i = 0; i < arity; ++i)
+                    if (d->get_domain(i) != a->get_arg(i)->get_sort() ||
+                        (constructor ? !arith.is_real(a->get_arg(i)) : !arith.is_complex(a->get_arg(i))))
+                        return 0;
+                return constructor ? 1100 : k == OP_REAL_PART ? 1101 : 1102;
+            }
             case OP_ARITH_BAND: case OP_ARITH_SHL: case OP_ARITH_LSHR: case OP_ARITH_ASHR:
                 if (!binary_int || d->get_arity() != 2 || d->get_num_parameters() != 1 ||
                     !d->get_parameter(0).is_int() || d->get_parameter(0).get_int() < 0)
@@ -944,6 +968,15 @@ struct exporter {
             if (op == 520) declaration_name = "pbge.rational";
             if (op == 521) declaration_name = "pble.rational";
             if (op == 522) declaration_name = "pbeq.rational";
+            if (op >= 1100 && op <= 1102) {
+                char const* names[] = {"complex.make", "complex.real", "complex.imag"};
+                declaration_name = names[op - 1100];
+            }
+            if (op == 1200) declaration_name = "pi";
+            if (op >= 1201 && op <= 1205) {
+                char const* names[] = {"exp", "log", "sin", "cos", "tan"};
+                declaration_name = names[op - 1201];
+            }
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
             value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
             for (unsigned i = 0; i < a->get_num_args(); ++i) {
@@ -1517,6 +1550,86 @@ void test_regex_membership_transport() {
     }
 }
 
+void test_transcendental_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    expr_ref x(m.mk_const("transcendental-x", arith.mk_real()), m);
+    expr_ref pi(arith.mk_pi(), m);
+    std::vector<std::string> pi_parameters;
+    if (e.tag(to_app(pi), pi_parameters) != 1200 || !pi_parameters.empty())
+        throw std::runtime_error("pi lost its checked transport tag");
+    e.expr_name(pi);
+    expr_ref fake_pi(m.mk_const("pi", arith.mk_real()), m);
+    if (e.tag(to_app(fake_pi), pi_parameters))
+        throw std::runtime_error("an uninterpreted pi namesake acquired builtin semantics");
+    expr_ref_vector terms(m);
+    terms.push_back(arith.mk_exp(x));
+    terms.push_back(arith.mk_log(x));
+    terms.push_back(arith.mk_sin(x));
+    terms.push_back(arith.mk_cos(x));
+    terms.push_back(arith.mk_tan(x));
+    char const* names[] = {"exp", "log", "sin", "cos", "tan"};
+    for (unsigned i = 0; i < terms.size(); ++i) {
+        expr* term = terms.get(i);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(term), parameters) != 1201 + i || !parameters.empty())
+            throw std::runtime_error("transcendental declaration lost its checked transport tag");
+        e.expr_name(term);
+        sort* domain[] = {arith.mk_real()};
+        func_decl_ref namesake(m.mk_func_decl(symbol(names[i]), 1, domain, arith.mk_real()), m);
+        expr_ref fake(m.mk_app(namesake, x.get()), m);
+        if (e.tag(to_app(fake), parameters))
+            throw std::runtime_error("an uninterpreted transcendental namesake acquired builtin semantics");
+        if (output.str().find(std::string("decl_name = \"") + names[i] + "\"") == std::string::npos)
+            throw std::runtime_error("transcendental transport lost its canonical declaration name");
+    }
+}
+
+void test_complex_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    sort* real = arith.mk_real();
+    sort* complex = arith.mk_complex();
+    if (e.sort_text(complex) != "(SortApp (ExtensionSymbol 1100 0) [])")
+        throw std::runtime_error("complex sort lost its checked structural descriptor");
+    sort_ref namesake(m.mk_uninterpreted_sort(symbol("Complex")), m);
+    if (e.sort_text(namesake) == e.sort_text(complex))
+        throw std::runtime_error("an uninterpreted complex sort acquired builtin semantics");
+    expr_ref re(m.mk_const("complex-re", real), m);
+    expr_ref im(m.mk_const("complex-im", real), m);
+    expr_ref value(arith.mk_complex(re, im), m);
+    expr_ref projected_re(arith.mk_real_part(value), m);
+    expr_ref projected_im(arith.mk_imag_part(value), m);
+    for (auto [term, expected] : {std::pair{value.get(), 1100u},
+                                 std::pair{projected_re.get(), 1101u},
+                                 std::pair{projected_im.get(), 1102u}}) {
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(term), parameters) != expected || !parameters.empty())
+            throw std::runtime_error("complex declaration lost its checked transport tag");
+        e.expr_name(term);
+    }
+    for (auto const* name : {"complex.make", "complex.real", "complex.imag"}) {
+        bool constructor = std::string(name) == "complex.make";
+        sort* signature[] = {constructor ? real : complex, real};
+        func_decl_ref declaration(m.mk_func_decl(symbol(name), constructor ? 2 : 1,
+                                                signature, constructor ? complex : real), m);
+        expr* args[] = {constructor ? re.get() : value.get(), im.get()};
+        expr_ref term(m.mk_app(declaration.get(), constructor ? 2u : 1u, args), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(term), parameters) != 0)
+            throw std::runtime_error("an uninterpreted complex namesake acquired a builtin tag");
+    }
+    for (auto const* name : {"complex.make", "complex.real", "complex.imag"})
+        if (output.str().find(std::string("decl_name = \"") + name + "\"") == std::string::npos)
+            throw std::runtime_error("complex transport lost a canonical declaration name");
+}
+
 void test_quadratic_algebraic_transport() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -1699,6 +1812,8 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     if (i + 2 >= argc) throw std::runtime_error("arena_unit_tests needs cases.tsv and output-directory");
     test_rotation_parameters();
     try {
+        test_complex_transport();
+        test_transcendental_transport();
         test_quadratic_algebraic_transport();
         test_indexed_integer_transport();
     }

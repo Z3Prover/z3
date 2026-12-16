@@ -12,11 +12,14 @@ namespace arena {
 class certified_arith_rewriter : public certified_rewriter_plugin {
     family_id m_family;
     certified_rewrite_builder m_builder;
+    rewrite_builder& b;
+    br_status reduce_complex(node_id source, node_id rhs, bool equality, node_id& result, symbol& rule);
 public:
     explicit certified_arith_rewriter(rewrite_builder& b, params_ref const& params):
-        certified_rewriter_plugin(params), m_family(b.arith.get_family_id()), m_builder(b) {}
+        certified_rewriter_plugin(params), m_family(b.arith.get_family_id()), m_builder(b), b(b) {}
     family_id get_family_id() const override { return m_family; }
     br_status reduce(node_id n, node_id& result, symbol& rule) override;
+    br_status reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) override;
 };
 
 }

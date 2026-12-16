@@ -1656,6 +1656,266 @@ cone also passes with an initially empty project cache. Native `/a` passes
 161 tests; shell and rebuilt Python smoke checks pass. The active snapshot
 retains old measurements exactly and records merged revalidations separately,
 with zero additional gains. All 113 producer hashes remain exact.
+## Arithmetic equation isolation: 2026-12-16
+
+The opt-in `arena_arith_eq_isolate=true` option rewrites
+`(= (+ (- x) y) 0)` to `(= x y)` in the ordinary arena arithmetic reducer.
+It chooses a structurally stable atomic monomial, isolates any nonzero rational
+Real coefficient and restricts Int pivots to unit coefficients. It neither
+introduces fractional Int terms nor claims variable elimination when a pivot
+also occurs inside another term. `arith_lhs=true` and `eq2ineq=true` take
+precedence; the default remains unchanged. Equality sorting, proof modes,
+hash-consing and repeated normalization are covered.
+
+The relevant legacy path is `arith_rewriter::mk_eq_core` /
+`mk_le_ge_eq_core`: `poly_rewriter::cancel_monomials` cancels and moves terms,
+and `arith_rewriter::is_bound` inverts a single coefficient with appropriate
+integer rounding/refusal. `arith_lhs` controls the all-left convention;
+already isolated variable equalities may be retained by legacy rewriting.
+The exact standalone sum-to-variable-equality shape is not an unconditional
+rule of the current legacy `th_rewriter`. The requested `outs.txt` is no longer
+present, so its original surrounding pipeline cannot be reconstructed here.
+The new arena option implements the recorded equation explicitly without
+calling, including or depending on `rewriter_def.h`.
+
+The native regression failed before implementation. The final
+`arena_theory_plugins`, `arena_certified_complex` and
+`arena_certified_expansion` suites pass, covering the public path and exact
+isolation, Real scaling, nonunit Int fallback, option precedence, idempotence
+and proof-enabled/disabled execution. The existing production F* checker
+accepts all three positive unit proofs below and refuses three changed-result
+controls. Its complete225-source implementation/fixture closure verifies
+against exact staged bytes; one inherited CRLF-only test dependency was
+normalized and the selected closure verified again, retaining both receipts.
+No checker contract or generated producer bytes change.
+
+| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |
+|---|---|---|
+| ARITH-S02 | Isolate a unit-coefficient Int term in `-x + y = 0` | `ArenaArithTests.isolation_pair`, `lemma_equality_isolation`; production `check_node` returns zero pending |
+| ARITH-S03 | Isolate a unit-coefficient Real term in `-x + y = 0` | Same production-checker unit proof at Real sort with native transport tags |
+| ARITH-S04 | Isolate a nonunit Real term: `2*x + 3*y = 3` iff `x = 3/2 - (3/2)*y` | `scaled_isolation_pair`; exact rational coefficients checked by the production kernel |
+| ARITH-S05 | Refuse three incorrect Int/Real isolation conclusions | Unit proofs reject an added constant or a changed coefficient sign |
+
+These nodes are inside the existing Arithmetic cluster in SVG, GIF and the
+interactive viewer, not a separate evidence panel. Existing supplemental
+theory evidence now shares its corresponding cluster as well. Tooltips,
+theory filters and compact hit targets distinguish evidence from matrix cores;
+colors and historical unknown states remain separate from replay ACCEPTs.
+All19 renderer tests pass, including installed-Edge browser selection and
+existing matrix/history invariants. No matrix row is renumbered and no
+historical replay or producer count is increased. History219 still records
+755 mixed/192 arithmetic ACCEPTs.
+
+## Native certified complex producer: 2026-12-16
+
+The existing certified arithmetic plugin now lowers binary Complex addition,
+subtraction, multiplication and division, unary negation, constructor
+projections and Complex equality. This supplies native certified rewrites for
+the signatures exercised by rows280-285; their six existing AST ACCEPTs are
+not counted again. Mixed Real operands and opaque Complex operands are
+supported. Opaque projections and n-ary operations retain fallback.
+
+The private `Z3.Arena.Complex.Rewriter` classifier uses the already proved
+Real-pair theory under `fstar\theories\complex`. Its complete five-source
+implementation/test closure verifies at resource limit10 and extracts through
+Custard C. Exact declaration families, kinds, arities, sorts, argument links
+and constructor fields are reflected before classification. Division preserves
+the same arbitrary Real division-by-zero interpretation in both components.
+No shared Protocol ABI change or second arithmetic-family plugin is needed.
+
+`build_arena_pilot.py --complex-only` verifies the complete implementation
+closure from byte-exact private Linux sources, rejects changed retained inputs
+and supports byte-identical `--check`. The seven new attestations raise the
+total from142 to149. All141 preceding non-generator hashes and all preceding
+generated artifacts are unchanged; only the generator's own identity changes.
+The retention parent is preserved in `Z3_Arena_Protocol.json`.
+
+The distinguishing native regression failed before integration. The final
+`arena_certified_complex`, `arena_theory_plugins` and
+`arena_certified_expansion` selection passes:24 new direct producer/public-path
+applications and six refusal controls cover proof-enabled/disabled execution,
+mixed/opaque operands, zero division, genuine projections, spoofed functions,
+n-ary refusal and rollback. All32 generator tests and real byte-identical
+regeneration pass. Evidence is under `build\arena_complex_producer_*` and
+`build\arena_complex_native_*`; measured phases are in `ARENA_PROFILE.md`.
+
+This is bounded producer validation, not a new whole-matrix campaign, replay
+receipt or report tick. History219 and755 mixed/192 arithmetic ACCEPTs remain
+unchanged. Compatible equality isolation, with proof cases inside the existing
+clusters, is the next queued milestone.
+
+## Pi/phase transcendental acceptance: 2026-12-16
+
+Rows **247-248,251-252 and255 now ACCEPT0**, bringing the extracted
+transcendental total to ten rows. Checked arithmetic-plugin pi transport
+uses tag1200, an exact nullary Real signature and no parameters. Half-pi,
+pi and2pi values, raw2pi subtraction periods and raw half-pi phase leaves
+are proved against the existing analytic basis without new assumptions.
+The AST interpretation now gives binary Real addition/subtraction/multiplication
+their ordinary meanings. Native proof leaves retain subtraction operands
+before separate arithmetic normalization; the checker matches those actual
+intermediates rather than assuming already simplified endpoints.
+
+The complete24-source changed-root closure and436-source canonical-byte
+production gate pass. Four fixture roots, Cherry extraction, GCC15 compilation,
+**ten actual native ACCEPTs and all63 controls** pass. Five ACCEPTs preserve
+the preceding core milestone; only five are new conversions. All33 original
+controls remain, augmented by14 positive and16 false/unsupported pi/phase
+controls. Fourteen scoped harness tests pass, and the native pi-tag regression
+fails before the metadata fix.
+
+The actual odd-pi tangent-offset DAG, row253, deliberately remains
+**PARTIAL1**: the analytic foundation's pole-sensitive quotient counterexample
+rules out certifying its unguarded period leaf under arbitrary Real division
+by zero. Half-pi tangent evaluation, spoofed pi declarations, wrong phase
+signs, malformed signatures and excess/free endpoints remain unsupported.
+No native simplifier behavior or division semantics was changed.
+
+Full receipt: `build\arena_transcendental_pi_v1\results.json`, completed
+`2026-12-16T02:59:04.176771+00:00`. The gain-only receipt under
+`build\arena_transcendental_pi_gain_v1` links that unchanged parent,
+library/source hashes, five preservation cases and the pole countercase.
+It independently reruns all eleven rows and63 controls against the same
+attested library, without reverification, extraction or compilation.
+The515-input staged-byte preflight and final recorded-hash audit pass.
+
+Frame **219** retains all218 preceding history dictionaries, every
+unselected case and142 producer attestations. Mixed results are
+**755 ACCEPT /386 PARTIAL /4 unavailable**, including
+**192 arithmetic ACCEPT /29 PARTIAL /1 unavailable**. The29 remaining
+arithmetic PARTIALs are eight algebraic cases and21 transcendental rows
+241-246,249-250,253,256-267. Unselected published cells retain their dated
+evidence, including row253; its new countercase is in the scoped parent.
+Producer marks remain unchanged; no full-matrix campaign is claimed.
+The requested sin/cos/tan/ln/exp foundation and extracted main-rule checker
+are now in place. Remaining inverse/exact-angle/hyperbolic signatures,
+certified native complex producers and compatible equality isolation inside
+existing clusters remain separately scoped work.
+
+## Extracted transcendental core acceptance: 2026-12-16
+
+Rows **240,254,268-270 now ACCEPT0** through the extracted proof checker:
+sin zero, tangent expansion, exp zero, log one and log(exp(x)). Runtime
+signatures additionally cover cos/tan zero and reversed endpoints. Genuine
+arithmetic-plugin exp/log/sin/cos/tan declarations carry checked tags1201-1205,
+with exact unary Real domains/results, child links and no parameters.
+Uninterpreted namesakes, spoofed names/tags, malformed sorts/arities and
+parameterized operators retain fallback. Both endpoints must be closed Real
+terms with a combined128-node budget.
+
+The standalone AST interpretation supplies the explicit analytic basis below,
+one arbitrary Real quotient, caller-selected nonpositive log values and opaque
+Real atoms. Readback and dispatch proofs establish equality for every such
+interpretation. No shared typed-root model agreement or analytic existence
+proof is claimed. In particular, unrestricted exp(log(x)), log zero/negative
+evaluation, odd-pi tangent shifts at poles and division-by-zero-to-zero remain
+unsupported.
+
+The complete24-source changed-root closure and436-source canonical-byte
+production gate pass. Four fixture roots, Cherry extraction, GCC15 compilation,
+**all five actual native DAGs and33 controls** pass. Controls include10
+positive signatures,20 false/unsupported cases and3 advertised-root/shared-leaf
+guards. The new native metadata regression fails before the fix; fourteen
+scoped harness/publication tests pass. Receipt:
+`build\arena_transcendental_v1\results.json`, completed
+`2026-12-16T02:47:19.105850+00:00`. Every recorded proof/harness hash equals
+its staged Git blob; the preflight checked515 inputs before replay.
+
+Frame **218** preserves all217 prior history dictionaries, unselected cases
+and142 producer attestations. Mixed results are
+**750 ACCEPT /391 PARTIAL /4 unavailable**, including
+**187 arithmetic ACCEPT /34 PARTIAL /1 unavailable**. These five are genuine
+new scoped proof-checker gains, not producer marks or a whole-matrix campaign.
+Remaining arithmetic PARTIALs are eight algebraic cases and26 transcendental
+rows:241-253 and255-267. Next extend checked pi/phase transport and supported
+inverse/hyperbolic laws without hiding pole/domain assumptions. Certified
+native complex producers and equality isolation inside existing clusters
+remain queued.
+
+## Transcendental analytic foundation: 2026-12-16
+
+`fstar\theories\arith\Z3ArithTranscendentals.fsti`/`.fst` now supplies the
+requested self-contained analytic basis and derived laws. The explicit
+`analytic_basis` record assumes complex-exponential addition/conjugation,
+positive real-axis values, strict real-axis order and positive-range
+surjectivity, plus a positive pi calibrated by its exponential and the
+positive upper semicircle. The latter excludes incorrectly selecting a later
+odd multiple of pi. Existence of this standard analytic structure is a
+**stated mathematical assumption**, not a formalized Taylor-series development
+or a constructible witness produced by this milestone. No global admissions
+or rewrite-conclusion axioms are added.
+
+The adaptation follows mathlib4 commit
+`c48396450d36e62dabf46953aa0e1345ad907b0d`:
+[complex/real exponential](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Analysis/Complex/Exponential.html),
+[trigonometric foundations](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Analysis/SpecialFunctions/Trigonometric/Basic.html)
+and [positive-domain logarithm](https://leanprover-community.github.io/mathlib4_docs/Mathlib/Analysis/SpecialFunctions/Log/Basic.html).
+Sin/cos are the imaginary/real parts of exponential on the imaginary axis.
+The positive-range logarithm is constructed by classical choice and proved
+unique; its nonpositive values remain arbitrary, rather than importing
+mathlib's particular totalization.
+
+Proved consequences include exp zero/additivity/positivity/injectivity,
+log one and log(exp(x)), trig zero/parity/addition/circle, pi/half-pi values,
+phase shifts and periods. Tan uses the same arbitrary Real quotient as the
+complex theory, so its expansion and2pi period are unconditional. Its pi
+shift is proved only away from cosine zero. A focused regression proves that
+an allowed pole-sensitive quotient actually refutes the unguarded pi shift;
+the checker must not silently replace arbitrary division by zero with zero.
+Other regressions compose phase/inverse laws and preserve nonpositive logs.
+All five sources in the implementation/test dependency closure pass with
+resource limit10; the largest new law takes135ms.
+
+Next connect checked native metadata and a sound AST dispatcher to these laws,
+then extract/replay selected actual native DAGs with negative/root controls.
+All31 baseline rows240-270 export successfully, but **no new transcendental
+ACCEPT or producer mark is claimed yet**. History217 and the six complex
+ACCEPTs below are unchanged. Certified native complex producers and the queued
+equality-isolation/cluster work remain outstanding.
+
+## Complex AST rewrite acceptance: 2026-12-16
+
+All six requested complex rows **280-285 now ACCEPT0**. Checked native
+metadata identifies the genuine Complex sort, constructor and projections;
+uninterpreted namesakes, spoofed sorts and parameterized declarations do not
+acquire those meanings. The checker supports binary addition, subtraction,
+multiplication and division, unary negation, constructor projections and
+complex equality lowering, including the native intermediate projection
+expressions. It also checks mixed Real operands and either rewrite direction.
+Endpoints must be closed and well typed, with a combined128-node budget.
+Broader n-ary operations and unsupported projection shapes retain fallback.
+
+The standalone joint Real/Complex/Boolean interpretation is constructible.
+Component, projection and equality lemmas establish each accepted rewrite
+under every such interpretation. Division retains the same arbitrary Real
+`0/0` choice in both components at a zero complex divisor; neither a zero
+value nor unrestricted cancellation is assumed. This is standalone semantic
+soundness, not a new shared typed-root model-agreement claim.
+
+The complete28-source changed-root closure passes at resource limit10.
+The extracted Cherry checker passes **all six actual native DAGs and37
+controls**:14 positive,20 negative/unsupported and3 advertised-root/shared-leaf
+guards. The production gate covers432 sources and all four selected fixture
+roots. A distinguishing native regression failed before the metadata fix.
+Canonical-byte receipt: `build\arena_complex_v2\results.json`, completed
+`2026-12-16T02:25:48.507379+00:00`. Every recorded source/dependency hash
+matches its staged Git blob; all142 producer attestations are unchanged.
+
+Frame **217** preserves all216 prior history dictionaries and every
+unselected case. Mixed results are **745 ACCEPT /396 PARTIAL /4 unavailable**,
+including **182 arithmetic ACCEPT /39 PARTIAL /1 unavailable**. These six
+gains are proof-checker ACCEPTs, not new certified native producer marks.
+No whole-arithmetic or full-matrix campaign is claimed.
+
+The remaining39 arithmetic PARTIAL rows are eight algebraic cases
+118-119,162,197-199,238-239 and31 transcendental cases240-270.
+Next implement the requested self-contained
+`Z3ArithTranscendentals.fsti`/`.fst`, using an explicitly sourced analytic
+basis and derived rewrite laws for sin/cos/tan/ln/exp. Preserve unspecified
+nonpositive logarithms and arbitrary Real division by zero; tangent identities
+must respect poles. All31 native baseline DAGs already export successfully.
+Certified native complex producers remain queued, as does compatible equality
+isolation guided by `outs.txt`, with proof cases and nodes in existing clusters.
 
 ## Complex-number mathematical foundation: 2026-12-16
 
@@ -1681,10 +1941,8 @@ The six actual native rows280-285 extract successfully at
 is still opaque. This foundation milestone does **not** change their
 PARTIAL status, producer marks, history216 or the published counts.
 
-Next connect checked native complex declarations to this theory, prove the
-AST rewrite checker and replay rows280-285, then generate certified complex
-rewrites. Afterwards inspect`outs.txt` for compatible equality isolation and
-add its proof cases/rule nodes inside the existing clusters.
+This historical foundation measurement is retained; the later AST acceptance
+milestone above supersedes its transport/status limitation.
 
 ## Exact quadratic algebraic transport and Real-power acceptance: 2026-12-16
 
@@ -4576,6 +4834,11 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 **`sequence-higher-algebra-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-higher-algebra); replayed 2026-12-16T03:33:28.889675+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`regex-replace-preimage-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-replace-preimage); replayed 2026-12-16T04:13:51.478650+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arithmetic-complex-six-20261216`**: 6 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-complex); replayed 2026-12-16T02:25:48.507379+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-transcendental-core-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T02:47:19.105850+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-transcendental-pi-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T03:00:17.029327+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 

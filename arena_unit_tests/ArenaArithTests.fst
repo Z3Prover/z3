@@ -91,6 +91,34 @@ let refusals () : bool =
 
 let lemma_refusals () : Lemma True = assert_norm (refusals ())
 
+let isolation_pair (s:sort) (wrong:bool) : expr & expr =
+  let x, y = atom s "isolate_x", atom s "isolate_y" in
+  let product = app s "*" (if s = A.int_s then op_mul else op_arith_mul)
+    [num s (-1); x] in
+  let sum = app s "+" (if s = A.int_s then op_plus else op_arith_add) [product; y] in
+  R.mk_eq_expr sum (num s 0),
+  R.mk_eq_expr x (if wrong then add s [y; num s 1] else y)
+
+let scaled_isolation_pair (wrong:bool) : expr & expr =
+  let s = A.real_s in
+  let x, y = atom s "isolate_x", atom s "isolate_y" in
+  let fraction : expr =
+    App { decl_name = "num"; domain = []; range = s;
+          interp = Some op_num_rational; int_params = [3; 2] } [] in
+  let negative : expr =
+    App { decl_name = "num"; domain = []; range = s;
+          interp = Some op_num_rational; int_params = [if wrong then 3 else -3; 2] } [] in
+  R.mk_eq_expr (add s [mul s [num s 2; x]; mul s [num s 3; y]]) (num s 3),
+  R.mk_eq_expr x (add s [fraction; mul s [negative; y]])
+
+let lemma_equality_isolation () : Lemma True =
+  assert_norm (let a, b = isolation_pair A.int_s false in checked a b);
+  assert_norm (let a, b = isolation_pair A.real_s false in checked a b);
+  assert_norm (let a, b = scaled_isolation_pair false in checked a b);
+  assert_norm (let a, b = isolation_pair A.int_s true in not (checked a b));
+  assert_norm (let a, b = isolation_pair A.real_s true in not (checked a b));
+  assert_norm (let a, b = scaled_isolation_pair true in not (checked a b))
+
 let bound (s:sort) (tag:decl_kind) (name:string) (x y:expr) : expr =
   app bool_sort name tag [x; y]
 

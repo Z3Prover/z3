@@ -70,6 +70,26 @@ class ArenaProgress(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "supplemental.*shape"):
             progress.supplemental_rows(header + "| FP-N01 | missing evidence |\n")
 
+    def test_supplemental_rules_join_their_existing_theory_cluster(self):
+        rows, history, results, external = self.data(raw=True)
+        theory = "Arithmetic / polynomial rewrites"
+        rows[2]["section"] = theory
+        supplemental = [dict(id="ARITH-S02", rule="Equality isolation", evidence="checker unit proof",
+                             status="SEMANTIC", theory_name=theory)]
+        data = progress.build_data(rows, history, results, external, supplemental=supplemental)
+        item = data["supplemental"][0]
+        group = data["theories"].index(theory)
+        self.assertEqual(item["theory"], group)
+        cx, cy = 195 + group % 4 * 365, 302 + group // 4 * 220
+        self.assertLess(((item["x"] - cx) / 160) ** 2 + ((item["y"] - cy) / 83) ** 2, 1)
+        self.assertNotIn((item["x"], item["y"]), [(n["x"], n["y"]) for n in data["nodes"]])
+        self.assertEqual(data["height"], self.data()["height"])
+        self.assertEqual(data["rounds"][-1]["checked_rows"], [1, 2])
+        svg = progress.render_svg(data)
+        self.assertNotIn("Supplemental rule evidence - separate", svg)
+        self.assertIn('data-evidence="ARITH-S02"', svg)
+        self.assertIn("In-cluster evidence", progress.render_html(data))
+
     def test_bv_semantic_evidence_stays_outside_replay_counts(self):
         supplemental = progress.supplemental_rows(
             "| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |\n"
@@ -317,6 +337,26 @@ class ArenaProgress(unittest.TestCase):
                 page.locator("#previous").click()
                 self.assertIn("not recorded", page.locator("#supplemental-summary").inner_text())
                 self.assertIn("UNKNOWN", page.locator("#details").inner_text())
+                rows, history, results, external = self.data(raw=True)
+                theory = "Arithmetic / polynomial rewrites"
+                rows[2]["section"] = theory
+                supplemental = [dict(id="ARITH-S02", rule="Equality isolation", evidence="checker unit proof",
+                                     status="SEMANTIC", theory_name=theory)]
+                clustered = progress.build_data(rows, history, results, external, supplemental=supplemental)
+                clustered["supplemental"][0].update(x=clustered["nodes"][2]["x"] + 6,
+                                                    y=clustered["nodes"][2]["y"])
+                page.goto("about:blank")
+                page.set_content(progress.render_html(clustered))
+                page.locator("#theory").select_option(str(clustered["theories"].index(theory)))
+                box = page.locator("#cloud").bounding_box()
+                node = clustered["supplemental"][0]
+                page.mouse.click(box["x"] + node["x"] / clustered["width"] * box["width"],
+                                 box["y"] + node["y"] / clustered["height"] * box["height"])
+                self.assertIn("ARITH-S02", page.locator("#details").inner_text())
+                node = clustered["nodes"][2]
+                page.mouse.click(box["x"] + node["x"] / clustered["width"] * box["width"],
+                                 box["y"] + node["y"] / clustered["height"] * box["height"])
+                self.assertIn("Row 3", page.locator("#details").inner_text())
                 self.assertEqual(errors, [])
             finally:
                 browser.close()
