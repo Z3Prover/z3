@@ -754,8 +754,9 @@ choice single-use/privacy checks. Validate direct exact root rewrites and the
 public path. Ternary Boolean `distinct` is false by pigeonhole, but recursively
 encode all three operands before emitting false: never bypass atom, packet-node,
 depth, cancellation, sort or parameter checks because the result is constant.
-Four-argument and non-Boolean distinct guards remain opaque, not generalized
-pigeonhole cases; include their over-budget refusal controls. Keep the existing
+Four-argument Boolean and non-Boolean distinct guards, except the binary
+uninterpreted-sort case below, remain opaque, not generalized pigeonhole cases;
+include their over-budget refusal controls. Keep the existing
 binary signatures and all six exact artifacts per retained native fixture.
 These caller-only gains do not change matrix producer ticks or replay ACCEPTs.
 
@@ -768,6 +769,14 @@ Retain atom/depth/packet-node bounds and inner-choice single-use/privacy checks;
 include different relation pairs, unsupported sorts and a shared ITE beneath
 a UF in refusal controls. The direct exact and public semantic paths both
 need coverage; authenticate unchanged proofs instead of replaying them.
+
+Binary `distinct` over matching uninterpreted sorts negates that same symmetric
+equality atom; do not allocate another atom for reversed operands or the other
+polarity. This follows equality's complement, not disequality from AST IDs.
+Keep other carriers and higher arities opaque, the shared three-atom allowance,
+32-node/depth12 limits and inner-choice privacy. Include independent pairs,
+extra Boolean atoms, packet/depth overflow, unsupported carriers and a shared
+choice beneath a UF as refusals. Preserve all earlier equality guard artifacts.
 
 Opaque equality in the top-level Boolean fallback uses `ast_manager::is_uninterp`,
 which covers both null-family and parsed user-sort identities. Share symmetric relation

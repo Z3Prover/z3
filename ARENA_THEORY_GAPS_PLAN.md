@@ -1,3 +1,66 @@
+## Current arena1 handoff: ten complementary opaque-disequality Choice gains
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Binary distinct over matching uninterpreted sorts negates the symmetric equality
+atom. Share one Boolean/relation three-atom counter across both polarities and
+operand orders. Different AST IDs do not imply disequality; other carriers and
+higher arities remain opaque. No equality distribution or shared-ITE dismantling.
+Preserve32 nodes,depth12, four leaves,64 visited choices and all parameter,
+cancellation, privacy and rollback guards.
+No native arithmetic/BV/sequence-regex, model, kernel, adapter or harness change.
+
+Both affected suites, ten direct/public positives and six refusal controls pass.
+All146 retained signatures and876 artifacts remain exact. Authenticate524 proof
+source/mirror/checked identities,171 kernels, unchanged harness,416 scoped and
+3347 global controls. No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-disequality.
+
+Preserve339 exact frames,37 matrix scopes and1145 case dictionaries; append
+only producer frame340. Totals1130 ACCEPT/15 PARTIAL/zero unsupported and
+matrix producer ticks remain unchanged. Push only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena
+before switching to ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active.
+
+## Published quarter-atan tangent acceptance milestone: 2026-12-16
+
+Committed and pushed 52dd9c042 to origin/arena1. Immediately dispatched Bench
+run49929512291 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3, Pages or live-visual verification. The required actual pull --no-commit
+--no-ff origin arena returned Already up to date. HEAD and origin/arena1 match.
+
+Ten genuine quarter-atan native DAGs change from compiled PARTIAL1 to ACCEPT0;
+all60 selected artifacts are unchanged. Share half/quarter recognizer, shape,
+value and angle helpers instead of adding a fourth period route. Admit exactly
+1/2 and1/4. The quarter principal-open range proves positive cosine without
+changing primitive interpretations or arbitrary pole choices. Keep the actual
+tan(atan(r)/4) endpoint, unreduced subtraction and canonical row253 PARTIAL1.
+No native arithmetic/BV/sequence-regex development or new native build.
+
+The30-source focused closure passes first attempt in19.817s: cosine20ms,
+fractional shape70ms, fractional semantic75ms, angle-value55ms, final bridge266ms.
+Unchanged rlimit10/factor16. Fourteen harness tests21.487s; fixture parsing4.754s.
+Current production/replay175.939s: required524-source gate53.756s, four-fixture
+verification38.577s, Cherry extraction13.110s, GCC15 -O0 compilation18.118s,
+preparation/authentication/runtime residual52.378s. Preserve thirty old guarded
+DAGs/180 artifacts in that replay and thirty older transcendental DAGs/180
+artifacts in86.840s. All416 scoped controls pass; retain369 old controls,
+3347 global controls,522 other proof identities and171 producers.
+Cache authentication9.387s; one339-frame visual render66.716s.
+The734-attested/744-staged audit passes for thirteen owned files.
+Preserve338 exact frames,37 matrix scopes and1145 case dictionaries; append
+native-only frame339. Matrix results are byte-identical at1130 ACCEPT/15
+PARTIAL/zero unsupported. Evidence:build/arena-accept-quarter-tangent.
+Current successful production stamp:
+74c7d8b51b293d0fe9c1f6e181567503b177b6ecd85df059071e17eddd2f161a.
+
+Next track: at least ten genuine report-linked native rewrite improvements
+outside arithmetic/BV/sequence-regex. Preserve146 signatures/876 artifacts,
+strict privacy/resource guards and the current native binary3d466ace2532.
+Freeze exact same-route declines before implementation; plumbing and existing
+accepts do not count. Keep the two-minute idle schedule active. This publication
+handoff stays local until the next genuine milestone.
+
 ## Current arena1 handoff: ten quarter-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 native DAGs become ACCEPT0 for quarter atan plus

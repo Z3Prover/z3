@@ -257,11 +257,12 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         }
                         else out = equivalent(left, right, b.is_basic(id, OP_EQ));
                     }
-                    else if (b.is_basic(id, OP_EQ) && children.size() == 2 &&
+                    else if ((b.is_basic(id, OP_EQ) || b.is_basic(id, OP_DISTINCT)) && children.size() == 2 &&
                              b.m.is_uninterp(b.a.get_sort(children[0])) &&
                              b.a.get_sort(children[0]) == b.a.get_sort(children[1])) {
                         auto x = b.a.find(children[0]), y = b.a.find(children[1]);
-                        out = variable(relations, std::minmax(x.index, y.index));
+                        auto equal = variable(relations, std::minmax(x.index, y.index));
+                        out = b.is_basic(id, OP_DISTINCT) ? emit(3, equal) : equal;
                     }
                     else if (b.is_basic(id, OP_ITE) && children.size() == 3) {
                         auto condition = boolean(children[0], depth + 1);

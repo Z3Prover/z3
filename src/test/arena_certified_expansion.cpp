@@ -387,6 +387,40 @@ void tst_arena_certified_expansion() {
             expr_ref shared_inner(m.mk_ite(p, a_value, b_value), m);
             expr_ref shared_term(m.mk_app(relation_f, shared_inner.get()), m);
             relation_guard(shared_term, relation_z, false);
+            auto disequality_guard = [&](expr* left, expr* right, bool accepted) {
+                expr_ref equal(m.mk_eq(left, right), m);
+                expr* args[] = {right, left};
+                expr_ref different(m.mk_distinct(2, args), m);
+                expr* conjuncts[] = {p, q, equal, different};
+                expr_ref condition(m.mk_and(conjuncts), m);
+                guarded_choice(condition, accepted);
+            };
+            for (unsigned i = 0; i < 10; ++i)
+                disequality_guard(relation_left[i], relation_right[i], true);
+
+            expr* yx_pair[] = {relation_y, relation_x};
+            expr_ref different_yx(m.mk_distinct(2, yx_pair), m);
+            expr* disequality_over_atoms[] = {p, q, r, xy, different_yx};
+            guard = m.mk_and(disequality_over_atoms);
+            guarded_choice(guard, false);
+            expr* zx_pair[] = {relation_z, relation_x};
+            expr_ref different_zx(m.mk_distinct(2, zx_pair), m);
+            expr* independent_disequality[] = {p, q, xy, different_zx};
+            guard = m.mk_and(independent_disequality);
+            guarded_choice(guard, false);
+            expr_ref deep_disequality(different_yx, m);
+            for (unsigned i = 0; i < 13; ++i) deep_disequality = m.mk_not(deep_disequality);
+            expr* disequality_over_depth[] = {p, q, xy, deep_disequality};
+            guard = m.mk_and(disequality_over_depth);
+            guarded_choice(guard, false);
+            expr_ref disequality_forward(m.mk_xor(p, q), m), disequality_backward(m.mk_xor(different_yx, q), m);
+            disequality_forward = m.mk_xor(disequality_forward, xy);
+            disequality_backward = m.mk_xor(disequality_backward, p);
+            expr* disequality_over_nodes[] = {p, q, disequality_forward, disequality_backward};
+            guard = m.mk_and(disequality_over_nodes);
+            guarded_choice(guard, false);
+            disequality_guard(integer_guard, integer_zero, false);
+            disequality_guard(shared_term, relation_z, false);
             boolean_params.reset();
             boolean_params.append(saved_params);
             basic.updt_params(params);
