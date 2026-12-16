@@ -1310,6 +1310,7 @@ SEQUENCE_REPLACE_ALL_CONTROLS = {
     **SEQUENCE_NUMERIC_CONTROLS,
     **{42000 + i: (f"sequence_replace_all_accept_{i}", 0) for i in range(40)},
     **{42040 + i: (f"sequence_replace_all_refuse_{i}", 1) for i in range(28)},
+    42069: ("sequence_replace_all_union_accepts_beyond_family_literal_bound", 0),
     42070: ("sequence_replace_all_wrong_advertised_root", 4294967295),
     42071: ("sequence_replace_all_disconnected_transitivity", 4294967295),
     42072: ("sequence_replace_all_shared_pending_occurrences", 2),
