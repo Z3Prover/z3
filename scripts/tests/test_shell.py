@@ -329,6 +329,27 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 dump = (self.root / "defined.smt2").read_text()
                 self.assertEqual("(Array " in dump, retains_array)
 
+    def test_tptp_guarded_lambda_definitions(self):
+        cases = [
+            ("![C:$i,P:$i>$o]: ((P = (^ [X:$i]: (X = C))) => (P @ C))",
+             "Theorem", False),
+            ("![P:$i>$o,C:$i]: (((P = (^ [X:$i]: (X = C))) & (s @ C)) => ~(P @ C))",
+             "CounterSatisfiable", False),
+            ("![P:$o>$o]: ((P = (^ [X:$o]: X)) | (P @ $true))",
+             "CounterSatisfiable", True),
+        ]
+        for formula, status, retains_array in cases:
+            with self.subTest(formula=formula):
+                (self.root / "guarded.p").write_text(
+                    f"thf(s_type,type,s:$i>$o).\nthf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=guarded.smt2", "guarded.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"% SZS status {status}\n", result.stdout)
+                dump = (self.root / "guarded.smt2").read_text()
+                self.assertEqual("(P (Array " in dump, retains_array)
+
     def test_api_trace_compatibility(self):
         (self.root / "trace.log").write_text('M "trace replayed"\n')
         for arguments in (("trace.log",), ("-log", "trace.log"),

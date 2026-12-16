@@ -27,6 +27,7 @@
 | SEV121 relational equality | 0 | 1 | 1 |
 | SEV048 compound predicate witness | 0 | 1 | 1 |
 | SYO379 defined lambda witness | 0 | 1 | 1 |
+| SEV260 guarded lambda definition | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -348,3 +349,30 @@ a regression test.
 **Full-corpus comparison.** The corrected 16-worker sweep solved **2,103** of 4,495 problems at 5 s, compared with **2,102** in the preceding published sweep under the same settings. Fast Vampire misses changed **421 -> 420**. The raw comparison had 4 gains and 3 losses. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SYO379^5.p`.
+
+### SEV260^5: substitute lambdas in universal equality guards
+
+Vampire proved `Problems/SEV/SEV260^5.p` in **0.017 s** in the corpus
+report. The preceding Z3 solver timed out.
+
+**Informal proof.** Write `S` and `T` for the two families of open sets.
+The relevant premise says that the inverse image under `f` of any set in
+`S` belongs to `T`. If the complement of `X` belongs to `S`, its inverse
+image therefore belongs to `T`. Inverse image commutes with complement
+pointwise: both resulting predicates map `x` to `not X(f(x))`. So the
+complement of the inverse image of `X` belongs to `T`, as required.
+
+**What Vampire did.** Equality resolution substituted the complement
+lambda and the inverse-image lambda into guarded membership statements
+(`f35`, `f36`). It combined those memberships by constrained
+superposition (`f46`); beta/eta normalization exposed the same predicate
+on both sides of the contradiction (`f41`, `f52`, `f53`).
+
+**Change.** Z3 now substitutes nonrecursive lambda definitions from
+universal equality guards, including guards with other conjuncts and
+quantifiers with several declarations. The substitution preserves the
+other guards and binders, and the theory rewriter eliminates the now
+vacuous variable. An equality in a positive disjunct is not a guard.
+
+**Focused comparison.** Z3 went from a 5-second timeout to **0.029 s**.
+Disabling the witness pass restored the timeout.

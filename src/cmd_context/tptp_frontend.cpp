@@ -3018,27 +3018,48 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
     bool rewrite_patterns() const { return false; }
 
     bool eliminate_defined_lambda(quantifier* q, expr* body, expr_ref& result) {
-        if (!a.is_array(q->get_decl_sort(0)) || !m.is_and(body))
+        bool universal = is_forall(q);
+        if (universal ? !m.is_or(body) : !m.is_and(body))
             return false;
-        auto is_bound = [](expr* e) { return is_var(e) && to_var(e)->get_idx() == 0; };
-        for (expr* conjunct : *to_app(body)) {
+        auto is_bound = [&](expr* e) {
+            return is_var(e) && to_var(e)->get_idx() < q->get_num_decls() && a.is_array(e);
+        };
+        auto try_definition = [&](expr* eq) {
             expr *lhs, *rhs;
-            if (!m.is_eq(conjunct, lhs, rhs))
-                continue;
+            if (!m.is_eq(eq, lhs, rhs))
+                return false;
             if (is_bound(rhs))
                 std::swap(lhs, rhs);
             if (!is_bound(lhs) || !is_lambda(rhs))
-                continue;
+                return false;
             expr_free_vars vars;
             vars(rhs);
-            if (vars.contains(0))
-                continue;
-            var_subst subst(m);
-            expr_ref instance = subst(body, rhs);
+            if (vars.contains(to_var(lhs)->get_idx()))
+                return false;
+            expr_safe_replace subst(m);
+            subst.insert(lhs, rhs);
+            expr_ref instance(m);
+            subst(body, instance);
             // Keep the binder until the theory rewriter removes it, preserving
-            // the indices of variables from outer quantifiers in the meantime.
+            // the indices of other variables in the meantime.
             result = m.update_quantifier(q, 0, nullptr, 0, nullptr, instance);
             return true;
+        };
+        for (expr* literal : *to_app(body)) {
+            if (!universal) {
+                if (try_definition(literal))
+                    return true;
+                continue;
+            }
+            expr* guard;
+            if (!m.is_not(literal, guard))
+                continue;
+            if (try_definition(guard))
+                return true;
+            if (m.is_and(guard))
+                for (expr* conjunct : *to_app(guard))
+                    if (try_definition(conjunct))
+                        return true;
         }
         return false;
     }
@@ -3059,10 +3080,12 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
 
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*,
                            expr_ref& result, proof_ref&) {
-        if (q->get_num_decls() != 1 || is_lambda(q))
+        if (is_lambda(q))
             return false;
-        if (is_exists(q))
-            return eliminate_defined_lambda(q, body, result);
+        if (eliminate_defined_lambda(q, body, result))
+            return true;
+        if (!is_forall(q) || q->get_num_decls() != 1)
+            return false;
         expr *refl, *x, *y;
         if (!m.is_or(body) || to_app(body)->get_num_args() != 2)
             return false;
