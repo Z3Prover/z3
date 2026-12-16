@@ -5,6 +5,76 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Opt-in equation isolation and in-cluster evidence: 2026-12-16
+
+Source: `54ea0b6e6973ef2cd73cd5f97c65820edd43c8b2` plus the ordinary
+arithmetic reducer, opt-in arena parameter, native/F* tests, renderer/tests,
+reports and regenerated visuals. Reused the same MSVC/Ninja, native Linux
+F*2026.12.06/checkout SMT5.5.0 and private warm proof cache. The complete
+selected fixture closure contains225 sources; the checked production kernel
+and all149 generated-producer attestations are unchanged.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Distinguishing baseline native build | 37.727 | `arena_equality_isolation_baseline_build.log.timing.json`; regression then failed, test duration unmeasured |
+| Parameter-header rebuild attempt | 108.431 | Build v1 failed on test-only dangling `else` after `ENSURE` macro |
+| Corrected remaining native build | 35.017 | Build v2 sidecar; three native suites passed in0.526s |
+| Final sorting/idempotence test build | 12.961 | `arena_equality_isolation_build_v3.log.timing.json` |
+| Final three native suites | 0.528 | `arena_equality_isolation_native_v3.log.timing.json`; two overlapping test workers |
+| First proof wrapper | 78.979 | Failed because `use_nbe` is a command-line option, not an accepted in-file pragma |
+| Complete225-source proof wrapper | 256.723 | `arena_equality_isolation_proof_v2.log.timing.json`; scheduler/fixture verification242.660s nested |
+| Canonical-byte225-source proof wrapper | 249.796 | `arena_equality_isolation_proof_v3.log.timing.json`; dependency scheduler44.534s and fixture subprocess193.095s nested |
+| Arithmetic fixture subprocess | 193.253 | F* `TOTAL TIME`; includes existing arithmetic regressions, not only new isolation |
+| Six new checker assertions | 3.227 | `lemma_equality_isolation` declaration normalization timing, nested inside fixture |
+| Nineteen renderer/browser tests | 3.358 | Visual tests v3 wrapper; runner2.608s; installed Edge reused, no browser download |
+| Final dense-cluster browser/renderer tests | 3.371 | Visual tests v4 wrapper; all19 tests, runner2.590s; closest-node picking checked six pixels apart |
+| Progress rendering | 27.456 /27.572 | Render v1/final v2;219 existing frames,1145 matrix cores and43 in-cluster evidence badges |
+
+```mermaid
+flowchart LR
+    A["Baseline37.727s; regression fails"] --> B["Header rebuild108.431s failed; retry35.017s"]
+    B --> C["Final build12.961s; native suites0.528s"]
+    C --> D["225-source proof wrapper256.723s"]
+    D --> E["Canonical-byte retry249.796s"]
+    E --> F["19 renderer/browser tests3.371s; final render27.572s"]
+```
+
+The first renderer run passed18 tests and skipped missing bundled Chromium
+(runner2.984s); installed Edge then exercised the browser test. Its first
+attempt exposed test-page global reuse (runner32.506s, including its timeout),
+fixed by navigating to a fresh document before loading the second fixture.
+Those intermediate wrapper durations were not recorded. No continuous
+end-to-end milestone clock exists. Browser work overlapped the long proof
+fixture; nested and overlapping durations must not be summed.
+
+The new option is off by default and existing `arith_lhs`/`eq2ineq` options
+override it, containing the validation cone and preserving dated native
+replay identities. Stable pivot choice and equality ordering make repeated
+normalization idempotent. Exact rational arithmetic needs no new theorem,
+producer regeneration or matrix campaign. Historical replay artifacts retain
+their original identities; no full-matrix freshness is claimed for the rebuilt
+native executable.
+
+The staged-input audit found one CRLF-only dependency,
+`Z3.Arith.Integer.RewriteDivisionTests.fst`. Its Git content was unchanged;
+only its worktree bytes were normalized to the staged form. The successful
+precanonical receipt was retained, then the selected225-source cone was
+verified again. All225 final proof-input hashes and all149 producer
+attestations match staged Git blobs. The fixture SHA256 is
+`bf4099dc114b93790ed24ab3a641e8630779d6dedf74ad917c26ba249157a511`.
+The final receipt is `build\arena_equality_isolation_proof_v3.receipt.json`;
+the earlier phase logs and receipts remain separate.
+
+The dominant observed proof costs are existing fixture normalization:
+`lemma_modular_normalization_cases`44.908s and
+`lemma_modular_congruence_cases`27.427s, versus3.227s for the six new checks.
+A future fixture split can avoid rechecking those unrelated computations
+for isolation-only work; no proof limit or dependency check was weakened.
+The parameter header invalidated56 native compilation steps, illustrating
+the cost of adding shared descriptors. The final test-only build reused
+the completed objects. Rendering uses the original219 historical frames and
+measured counts; new evidence occupies existing theory-cluster positions.
+
 ## Native certified complex producer: 2026-12-16
 
 Source: `cbe3a712128ef4f4b552cbabef3d5c634b52712c` plus the private

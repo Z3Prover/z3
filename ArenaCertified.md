@@ -1,3 +1,53 @@
+## Arithmetic equation isolation: 2026-12-16
+
+The opt-in `arena_arith_eq_isolate=true` option rewrites
+`(= (+ (- x) y) 0)` to `(= x y)` in the ordinary arena arithmetic reducer.
+It chooses a structurally stable atomic monomial, isolates any nonzero rational
+Real coefficient and restricts Int pivots to unit coefficients. It neither
+introduces fractional Int terms nor claims variable elimination when a pivot
+also occurs inside another term. `arith_lhs=true` and `eq2ineq=true` take
+precedence; the default remains unchanged. Equality sorting, proof modes,
+hash-consing and repeated normalization are covered.
+
+The relevant legacy path is `arith_rewriter::mk_eq_core` /
+`mk_le_ge_eq_core`: `poly_rewriter::cancel_monomials` cancels and moves terms,
+and `arith_rewriter::is_bound` inverts a single coefficient with appropriate
+integer rounding/refusal. `arith_lhs` controls the all-left convention;
+already isolated variable equalities may be retained by legacy rewriting.
+The exact standalone sum-to-variable-equality shape is not an unconditional
+rule of the current legacy `th_rewriter`. The requested `outs.txt` is no longer
+present, so its original surrounding pipeline cannot be reconstructed here.
+The new arena option implements the recorded equation explicitly without
+calling, including or depending on `rewriter_def.h`.
+
+The native regression failed before implementation. The final
+`arena_theory_plugins`, `arena_certified_complex` and
+`arena_certified_expansion` suites pass, covering the public path and exact
+isolation, Real scaling, nonunit Int fallback, option precedence, idempotence
+and proof-enabled/disabled execution. The existing production F* checker
+accepts all three positive unit proofs below and refuses three changed-result
+controls. Its complete225-source implementation/fixture closure verifies
+against exact staged bytes; one inherited CRLF-only test dependency was
+normalized and the selected closure verified again, retaining both receipts.
+No checker contract or generated producer bytes change.
+
+| Evidence ID | Guarded rewrite / proof case | F* semantic evidence |
+|---|---|---|
+| ARITH-S02 | Isolate a unit-coefficient Int term in `-x + y = 0` | `ArenaArithTests.isolation_pair`, `lemma_equality_isolation`; production `check_node` returns zero pending |
+| ARITH-S03 | Isolate a unit-coefficient Real term in `-x + y = 0` | Same production-checker unit proof at Real sort with native transport tags |
+| ARITH-S04 | Isolate a nonunit Real term: `2*x + 3*y = 3` iff `x = 3/2 - (3/2)*y` | `scaled_isolation_pair`; exact rational coefficients checked by the production kernel |
+| ARITH-S05 | Refuse three incorrect Int/Real isolation conclusions | Unit proofs reject an added constant or a changed coefficient sign |
+
+These nodes are inside the existing Arithmetic cluster in SVG, GIF and the
+interactive viewer, not a separate evidence panel. Existing supplemental
+theory evidence now shares its corresponding cluster as well. Tooltips,
+theory filters and compact hit targets distinguish evidence from matrix cores;
+colors and historical unknown states remain separate from replay ACCEPTs.
+All19 renderer tests pass, including installed-Edge browser selection and
+existing matrix/history invariants. No matrix row is renumbered and no
+historical replay or producer count is increased. History219 still records
+755 mixed/192 arithmetic ACCEPTs.
+
 ## Native certified complex producer: 2026-12-16
 
 The existing certified arithmetic plugin now lowers binary Complex addition,

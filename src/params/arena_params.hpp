@@ -17,6 +17,7 @@ Abstract:
   BOOL_(dag_aware, "arena_dag_aware", true, "preserve shared associative children; disable for legacy flattening policy") \
   BOOL_(private_store, "arena_private_store", false, "enable private array-store transformations") \
   BOOL_(factor, "arena_factor", false, "split arithmetic comparisons using syntactic common factors and factor signs") \
+  BOOL_(arith_eq_isolate, "arena_arith_eq_isolate", false, "isolate an arithmetic equality term; arith_lhs and eq2ineq take precedence; integer pivots require unit coefficients") \
   UINT_(max_steps, "arena_max_steps", 10000, "maximum committed arena rewrite and substitution steps") \
   UINT_(max_trials, "arena_max_trials", 128, "maximum arena compression candidate trials") \
   BOOL_(lookahead, "arena_lookahead", false, "try bounded result-local arena BV alternatives") \

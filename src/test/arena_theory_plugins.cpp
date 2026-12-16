@@ -11,6 +11,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/datatype_rewriter.h"
 #include "ast/arena/array_rewriter.h"
 #include "ast/arena/basic_rewriter.h"
+#include "ast/arena/arith_rewriter.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/reg_decl_plugins.h"
@@ -109,6 +110,68 @@ void check(ast_manager& m, expr* source, expr* expected, params_ref const& param
     ENSURE(a.check_invariant());
     a.rollback(mark);
     ENSURE(bridge.export_expr(input) == before);
+}
+
+void arithmetic_equality_isolation(ast_manager& m) {
+    arith_util u(m);
+    for (bool integer : {true, false}) {
+        sort* s = integer ? u.mk_int() : u.mk_real();
+        expr_ref x(m.mk_const("isolate_x", s), m), y(m.mk_const("isolate_y", s), m);
+        expr_ref zero(u.mk_numeral(rational(0), integer), m);
+        expr_ref negative(u.mk_uminus(x), m);
+        expr_ref sum(u.mk_add(negative, y), m);
+        expr_ref source(m.mk_eq(sum, zero), m), expected(m.mk_eq(x, y), m);
+        params_ref params;
+        params.set_bool("arena_arith_eq_isolate", true);
+        check<arena::arith_rewriter>(m, source, expected, params);
+        for (bool shared : {false, true}) {
+            params.set_bool("arena_hash_consing", shared);
+            arena::arena_rewriter rewriter(m, params);
+            expr_ref after(m), again(m);
+            proof_ref proof(m);
+            rewriter(source, after, proof);
+            ENSURE(after == expected);
+            if (m.proofs_enabled()) ENSURE(m.get_fact(proof) == m.mk_eq(source, after));
+            rewriter(after, again);
+            ENSURE(after == again);
+        }
+        expr_ref two(u.mk_numeral(rational(2), integer), m);
+        expr_ref three(u.mk_numeral(rational(3), integer), m);
+        expr_ref twice(u.mk_mul(two, x), m), thrice(u.mk_mul(three, y), m);
+        expr_ref scaled(u.mk_add(twice, thrice), m);
+        expr_ref scaled_source(m.mk_eq(scaled, three), m);
+        arena::arena_rewriter isolated(m, params);
+        expr_ref after(m), again(m);
+        isolated(scaled_source, after);
+        isolated(after, again);
+        ENSURE(after == again);
+        ENSURE(m.is_eq(after));
+        if (integer) { ENSURE(u.is_numeral(to_app(after)->get_arg(1))); }
+        else { ENSURE(to_app(after)->get_arg(0) == x); }
+        expr_ref equivalence(m.mk_eq(scaled_source, after), m);
+        valid(m, equivalence, params);
+        params.set_bool("sort_eq", true);
+        arena::arena_rewriter sorted(m, params);
+        sorted(scaled_source, after);
+        sorted(after, again);
+        ENSURE(after == again);
+        params.set_bool("sort_eq", false);
+        params.set_bool("arith_lhs", true);
+        check<arena::arith_rewriter>(m, source, expected, params, false);
+        arena::arena_rewriter lhs(m, params);
+        lhs(source, after);
+        ENSURE(m.is_eq(after) && u.is_numeral(to_app(after)->get_arg(1)));
+        params.set_bool("arith_lhs", false);
+        params.set_bool("eq2ineq", true);
+        arena::arena_rewriter inequalities(m, params);
+        inequalities(source, after);
+        ENSURE(m.is_and(after));
+        params.set_bool("eq2ineq", false);
+        params.set_bool("arena_arith_eq_isolate", false);
+        arena::arena_rewriter unchanged(m, params);
+        unchanged(source, after);
+        ENSURE(m.is_eq(after) && u.is_numeral(to_app(after)->get_arg(1)));
+    }
 }
 
 void fpa_rules(ast_manager& m) {
@@ -857,6 +920,7 @@ void tst_arena_theory_plugins() {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         fpa_rules(m); dl_rules(m); pb_rules(m); ff_rules(m);
+        arithmetic_equality_isolation(m);
         finite_set_rules(m); datatype_rules(m); distinct_values(m); recfun_rules(m); recfun_cache_context(m);
     }
 }
