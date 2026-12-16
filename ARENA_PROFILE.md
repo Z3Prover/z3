@@ -5,6 +5,124 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Walkthrough documentation update: 2026-12-16
+
+Source baseline: `a6b3653eab75b450513781a9f5a105dcd010bd9d`, the published
+R28 integration. [ArenaWalkthrough.md](ArenaWalkthrough.md) explains the
+implemented bidirectional DAG, occurrence-level updates, immutable versions,
+rollback, local/joint lookahead and shared-arena pipelines. It includes
+**11 complete worked examples / 21 generated term-DAG views** and the separately
+executed disabled/budget/depth variants: **14 final public-tactic cases**.
+All **15 negated semantic checks return unsat**. Equation elimination is checked
+with constructive model reconstruction, not an incorrect pointwise-equivalence
+claim for the eliminated variable.
+
+The actual native shell remains the R28 Release build from
+`702173d41b87ccd547a83d69a316decdd40ed7cf`, SHA256
+`cd8d3c0fee742b465ad2dabeec0f4282f641912a66a03b1adbeffeede44f27a2`.
+The source-to-baseline Git diff contains only the seven R28 report/visual files;
+this push adds only the walkthrough and this profile update. Native/F*/generated
+producer inputs are unchanged. **No new build, F* verification, independent
+control campaign or certification frame is claimed.** Keep R28's actual
+1006 ACCEPT /137 PARTIAL /2 unsupported /0 REJECT and frame247 unchanged.
+There is no reason to republish unchanged progress assets for a prose-only push.
+
+Walkthrough work started **2026-12-16T04:11:06.982Z**. The final document-validation
+checkpoint is **2026-12-16T04:31:48.358697Z**, **1241.377s elapsed before commit
+and push**, including research, authoring and review. R28 publication overlapped
+the beginning of that interval; do not add this elapsed interval to the R28
+campaign or treat it as solver CPU time. Example execution used one local
+worker, below the eight-worker ceiling.
+
+### Actual documentation/validation timings
+
+| Phase | Wall seconds | Scope |
+|---|---:|---|
+| Initial exploratory case loop | 14.123 | 14 initial cases /15 semantic checks; retained separately |
+| Final curated case loop | 14.594 | 14 final variants /15 semantic checks; serial, not a cold benchmark |
+| Logged simplification launches, inside final loop | 6.266 | Real `arena-simplify` / `arena-pipeline` through the simplify skill |
+| Direct native CLI/statistics launches, inside final loop | 0.278 | Returned assertions match the skill executions |
+| Logged semantic-check launches, inside final loop | 6.770 | Prove skill checks each negated equivalence/projection condition |
+| Remaining final-loop file/metadata/orchestration | 1.280 | Disjoint residual inside the measured case interval |
+| Final AST-derived diagram-generation body | 0.527 | Actual native Python bindings, no solver build |
+| Final document/diagram/statistic/link-check body | 0.318 | 11 recipes /21 DAG views /14 variants /15 valid proof records |
+
+The generation/check timings measure their Python bodies, not WSL/Python process
+startup. The case-loop timestamps end before final binary hashing/receipt writes.
+Initial exploratory inputs and outputs are not relabeled as the curated run.
+An earlier untimed Boolean skill probe is not included in the numeric loop totals.
+
+Disjoint components of the final **14.594s** case interval:
+
+```mermaid
+pie title Walkthrough curated case-loop wall seconds
+    "Logged simplification launches" : 6.266
+    "Direct CLI and statistics launches" : 0.278
+    "Logged semantic-check launches" : 6.770
+    "File, metadata and orchestration" : 1.280
+```
+
+The skill database records only **0.379s** inside its 14 native simplification
+processes and **0.314s** inside its 15 native semantic-check processes. Most of
+the corresponding 6.266s/6.770s launch intervals is Python/process/database
+overhead, not difficult SMT proof work. Future bulk documentation checks could
+batch launches while retaining individual input/outcome identities; no such
+speedup is implemented or claimed here.
+
+### R28 publication: now verified, not pending
+
+Published source: `a6b3653eab75b450513781a9f5a105dcd010bd9d`.
+The exact [Z3Prover/bench publisher run49716153097](https://github.com/Z3Prover/bench/actions/runs/49716153097)
+and ordinary [Z3Prover/coz3 Pages run49716202675](https://github.com/Z3Prover/coz3/actions/runs/49716202675)
+both succeeded for CoZ3 commit `64f233dea887d75f79a8fac5bb81fe3faa07574a`.
+All three committed asset blob IDs/sizes and live HTTP200/identity/SHA256s matched
+at **2026-12-16T04:14:43.4171605Z**. Clean Windows/native/GitHub source heads and
+all fixed-tip ancestry checks passed before the walkthrough edits.
+
+| Publication interval | Seconds |
+|---|---:|
+| Publisher workflow / publishing job | 178 /171 |
+| Exact-head ordinary Pages workflow | 172 |
+| Pages build /deploy /status-report jobs | 87 /72 /4 |
+| R28 start through verified publication receipt | 7955.531 |
+
+The publisher and Pages intervals overlap, as do some Pages jobs; these are
+**not additive**. The completed R28 receipt is dated
+**2026-12-16T04:14:46.1713206Z**. Identical native/session evidence archives are
+25,850,040 bytes, SHA256
+`adf272096b316fd511cb6d4f86581328f099d23bc3aa71ff8930a1aa3582ec21`.
+This successful R28 publication does not retroactively mark R27's failed
+original publication successful.
+
+### Hotspots, improvements and remaining opportunities
+
+This update improves **observability**, not the proof engine: diagrams are
+generated from the actual terms and `pp.flat_assoc=false` exposes the pipeline's
+shared `(bvadd a b)` instead of hiding it in flattened output. Measurements
+demonstrate local acceptance/refusal, live-user rejection and a joint **16 -> 9**
+gate-estimate reduction. Those are circuit estimates, not measured CNF/runtime
+speedups. No source rule, checker contract, proof limit or cache policy changes.
+
+For **build orchestration**, retain the byte-identical R28 build/proof evidence
+for this documentation-only successor rather than causing another native
+Git-version relink or full proof gate. Future C-compilation reuse must key exact
+generated inputs, compiler and flags; concurrent library walls below cannot be
+summed into an elapsed-time claim.
+
+For **F* sources**, the existing complete supplementary gate remains the largest
+current phase at 1639.852s. Earlier declaration profiles still identify the large
+membership/singleton dispatch proofs and semantic case composition as candidates
+for small model-free shape lemmas and separately proved cases, without changing
+models, guards, fuel or resource limits. No unmeasured proof refactoring is
+smuggled into this walkthrough.
+
+For **F* itself**, better per-obligation/resource telemetry and authenticated
+incremental proof reuse remain opportunities. The rejected normalization
+experiments below consumed roughly 13-15GiB; broad evaluator expansion is not
+a validated optimization. Preserve the actual failed attempts and complete
+closure/source/tool/checked identities rather than hiding them behind a warm
+cache time. The detailed R28 measurements and all historical baselines follow.
+
 ## Twenty-eighth full integration: 2026-12-16
 
 Current checker/replay source: `702173d41b87ccd547a83d69a316decdd40ed7cf`.
