@@ -17,7 +17,7 @@ public:
         unsigned trials = 0, accepted = 0, actions = 0, joint = 0, rejected = 0, over_budget = 0, watch_rebuilds = 0;
         uint64_t gates_before = 0, gates_after = 0, freed = 0, created = 0;
     };
-    static result run(rewrite_builder& b, params_ref const& params,
+    static result run(rewrite_builder& b, arena_params const& params,
                       std::function<rewriter_plugin*(family_id)> const& plugin,
                       std::function<void(std::function<void()> const&)> const& normalize,
                       std::function<void()> const& step, unsigned_vector const& frozen = {});

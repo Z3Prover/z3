@@ -99,12 +99,108 @@ let first_negative () : Lemma True =
 let second_negative () : Lemma True =
   assert_norm (L.for_all (fun (x,y) -> not (N.check x y)) negative_second)
 
+let length_first =
+  [(length (repl s (text [97;98]) (text [99;100])),length s);
+   (length (repl a (unit x) two),length a);
+   (length (repl s (text []) (text [])),length s);
+   (length (repl a (cat iseq [one;unit x]) (cat iseq [two;three])),length a)]
+let length_positive =
+  L.append length_first (L.map (fun (a,b) -> b,a) length_first)
+let length_source = fst (L.index length_first 0)
+let length_target = snd (L.index length_first 0)
+let length_negative =
+  L.append
+    [(length (repl s (text [97;98]) (text [99])),length s);
+     (length (repl s (text []) (text [99])),length s);
+     (length_source,length (Previous.text [97]));
+     (length (repl s s Previous.t),length s)]
+    (L.append (bad length_source length_target)
+      [(match length_source with
+        | App f xs -> App {f with range=bool_sort} xs | _ -> length_source),length_target;
+       (length (mutate (repl s (text [97;98]) (text [99;100])) 0),length s);
+       (length (mutate (repl s (text [97;98]) (text [99;100])) 1),length s);
+       (length (mutate (repl s (text [97;98]) (text [99;100])) 2),length s);
+       (length (mutate (repl s (text [97;98]) (text [99;100])) 3),length s);
+       (length (repl (Var 0 sseq) (text [97]) (text [98])),length (Var 0 sseq));
+       (length (repl a (unit (Var 0 S.int_sort)) two),length a);
+       (length (repl a (cat iseq (S.repeat_expr one 513))
+                           (cat iseq (S.repeat_expr two 513))),length a)])
+let length_cases = L.append length_positive length_negative
+let length_cases_checked () : Lemma (L.length length_cases==24) =
+  assert_norm (L.length length_cases==24);
+  assert_norm (L.for_all (fun (a,b) -> N.check_length a b) length_positive);
+  assert_norm (L.for_all (fun (a,b) -> not (N.check_length a b)) length_negative)
+
+fn run_length (index:I.t)
+  requires emp
+  returns result:I.t
+  ensures emp
+{
+  if (I.v index>=45000 && I.v index<45024) {
+    length_cases_checked ();
+    let a,b = L.index length_cases (I.v index-45000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index=45024) {
+    ArenaReplay.check (Rewrite length_source length_target) length_source (C.numeral 0)
+  } else if (I.v index=45025) {
+    ArenaReplay.check (Trans (Rewrite length_source length_target) (Refl s)) length_source s
+  } else {
+    let a,b = L.index length_negative 0;
+    let p = Rewrite a b;
+    ArenaReplay.check (Trans p (Sym p)) a a
+  }
+}
+
+let boundary_pref (a b:expr) = Previous.pref a b
+let boundary_suff (a b:expr) =
+  let t = get_sort a in
+  App (S.decl C.op_suffix (S.seq_name t "str.suffixof" "seq.suffixof")
+    [t;t] bool_sort) [a;b]
+let window_source = repl (cat iseq [one;two]) (cat iseq [two;a]) d
+let window_target =
+  Z3.Seq.ConditionalDispatch.choose (C.equal two (cat iseq [two;a]))
+    (cat iseq [one;d]) (cat iseq [one;two])
+let boundary_first =
+  [(boundary_pref (repl s Previous.t s) Previous.t,boundary_pref s Previous.t);
+   (boundary_suff (repl s Previous.t s) Previous.t,boundary_suff s Previous.t);
+   (window_source,window_target);
+   (boundary_pref (repl a b a) b,boundary_pref a b)]
+let boundary_positive =
+  L.append boundary_first (L.map (fun (a,b) -> b,a) boundary_first)
+let boundary_source = fst (L.index boundary_first 0)
+let boundary_target = snd (L.index boundary_first 0)
+let boundary_negative =
+  L.append
+    [(boundary_source,boundary_pref s s);
+     (boundary_suff (repl s Previous.t s) Previous.t,boundary_suff s s);
+     (boundary_pref (repl s Previous.t (text [97])) Previous.t,boundary_target);
+     (window_source,Z3.Seq.ConditionalDispatch.choose (C.equal two (cat iseq [two;a]))
+       (cat iseq [two;d]) (cat iseq [one;two]));
+     (repl (cat iseq [one;unit x]) (cat iseq [unit x;a]) d,window_target);
+     (repl (cat iseq [two;two]) (cat iseq [two;a]) d,window_target);
+     (repl (cat iseq [one;two]) (cat iseq [two;Var 0 iseq]) d,window_target);
+     (window_source,cat iseq [one;d])]
+    (bad boundary_source boundary_target)
+let boundary_cases = L.append boundary_positive boundary_negative
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index>=38000 && I.v index<38048) {
+  if (I.v index>=46200 && I.v index<46220) {
+    match L.nth boundary_cases (I.v index-46200) {
+      Some pair -> { let a,b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index=46220) {
+    ArenaReplay.check (Rewrite boundary_source boundary_target) boundary_source (C.truth false)
+  } else if (I.v index=46221) {
+    ArenaReplay.check (Trans (Rewrite boundary_source boundary_target) (Refl s)) boundary_source s
+  } else if (I.v index=46222) {
+    let p = Rewrite window_source (cat iseq [one;d]);
+    ArenaReplay.check (Trans p (Sym p)) window_source window_source
+  } else if (I.v index>=38000 && I.v index<38048) {
     cases_length ();
     let a,b = L.index cases (I.v index-38000);
     ArenaReplay.check (Rewrite a b) a b

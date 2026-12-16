@@ -7,6 +7,7 @@ module S = Z3.Seq.RewriteDispatch
 module C = Z3.Seq.ScalarDispatch
 module G = Z3.Seq.GroundDispatch
 module E = Z3.Seq.EqualityDispatch
+module H = Z3.Seq.ConditionalDispatch
 module Q = Z3.Seq.Semantics
 module W = Z3.Seq.Rewrites
 module P = Z3.Seq.PredicateLaws
@@ -257,9 +258,188 @@ let lemma_containment (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
     lemma_clear v el integer boolean 16 c x;
     lemma_contains_mark (el c) (v x)
   | _ -> ()
+#push-options "--z3rlimit 10"
+private let rec lemma_prefix_length (#a:eqtype) (p s:Q.seq a)
+  : Lemma (requires Q.semantic_prefix p s)
+    (ensures Q.len p <= Q.len s /\ (Q.len p = Q.len s ==> p == s))
+    (decreases p) =
+  match p,s with
+  | _::ps,_::ss -> lemma_prefix_length ps ss
+  | _,_ -> ()
+
+private let rec lemma_reverse_length (#a:eqtype) (s:Q.seq a)
+  : Lemma (Q.len (Q.reverse s) == Q.len s) =
+  match s with
+  | [] -> ()
+  | x::rest ->
+    lemma_reverse_length rest;
+    W.lemma_len_concat (Q.reverse rest) [x]
+
+private let rec lemma_replace_short (#a:eqtype) (s p r:Q.seq a)
+  : Lemma (requires Q.len s < Q.len p)
+    (ensures Q.semantic_replace s p r == s)
+    (decreases s) =
+  if Q.semantic_prefix p s then lemma_prefix_length p s
+  else match s with [] -> () | _::rest -> lemma_replace_short rest p r
+
+private let lemma_replace_long_pattern (#a:eqtype) (s p:Q.seq a)
+  : Lemma (requires Q.len s <= Q.len p)
+    (ensures Q.semantic_replace s p s == s) =
+  if Q.len s < Q.len p then lemma_replace_short s p s
+  else if Q.semantic_prefix p s then (
+    lemma_prefix_length p s;
+    Q.lemma_semantic_replace s p s;
+    W.lemma_replace_eq s s)
+  else match s with [] -> () | _::rest -> lemma_replace_short rest p s
+
+private let rec lemma_replace_growth (#a:eqtype) (s p r:Q.seq a)
+  : Lemma (requires Q.len s <= Q.len r)
+    (ensures Q.len s <= Q.len (Q.semantic_replace s p r))
+    (decreases s) =
+  if Q.semantic_prefix p s then W.lemma_len_concat r (Q.drop s (Q.len p))
+  else match s with [] -> () | _::rest -> lemma_replace_growth rest p r
+
+private let lemma_replace_boundary (#a:eqtype) (s p:Q.seq a)
+  : Lemma (
+      Q.semantic_prefix (Q.semantic_replace s p s) p == Q.semantic_prefix s p /\
+      Q.semantic_suffix (Q.semantic_replace s p s) p == Q.semantic_suffix s p) =
+  if Q.len s <= Q.len p then lemma_replace_long_pattern s p
+  else (
+    lemma_replace_growth s p s;
+    let out = Q.semantic_replace s p s in
+    lemma_reverse_length s;
+    lemma_reverse_length p;
+    lemma_reverse_length out;
+    if Q.semantic_prefix s p then lemma_prefix_length s p;
+    if Q.semantic_prefix out p then lemma_prefix_length out p;
+    if Q.semantic_suffix s p then lemma_prefix_length (Q.reverse s) (Q.reverse p);
+    if Q.semantic_suffix out p then lemma_prefix_length (Q.reverse out) (Q.reverse p))
+
+private let lemma_boundary_shape (e out:expr)
+  : Lemma (requires rewrite_boundary e = Some out)
+    (ensures (match C.boolean_view e with
+      | C.Prefix a b ->
+        (match S.view a with
+         | S.Replace x p r -> x=r /\ p=b /\ C.boolean_view out=C.Prefix x b
+         | _ -> False)
+      | C.Suffix a b ->
+        (match S.view a with
+         | S.Replace x p r -> x=r /\ p=b /\ C.boolean_view out=C.Suffix x b
+         | _ -> False)
+      | _ -> False)) =
+  match C.boolean_view e with
+  | C.Prefix a _ | C.Suffix a _ ->
+    (match S.view a with S.Replace _ _ _ -> () | _ -> ())
+  | _ -> ()
+
+private let lemma_rewrite_boundary (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (e out:expr)
+  : Lemma (requires model v el integer boolean /\ rewrite_boundary e = Some out)
+    (ensures boolean e == boolean out) =
+  lemma_boundary_shape e out;
+  assert (boolean e == C.boolean_meaning v boolean e);
+  assert (boolean out == C.boolean_meaning v boolean out);
+  match C.boolean_view e with
+  | C.Prefix a b ->
+    assert (v a == S.meaning (S.view a) v el integer);
+    (match S.view a with
+     | S.Replace x p _ ->
+       assert (v a == Q.semantic_replace (v x) (v p) (v x));
+       assert (boolean e == Q.semantic_prefix (v a) (v b));
+       assert (boolean out == Q.semantic_prefix (v x) (v b));
+       lemma_replace_boundary (v x) (v p)
+     | _ -> ())
+  | C.Suffix a b ->
+    assert (v a == S.meaning (S.view a) v el integer);
+    (match S.view a with
+     | S.Replace x p _ ->
+       assert (v a == Q.semantic_replace (v x) (v p) (v x));
+       assert (boolean e == Q.semantic_suffix (v a) (v b));
+       assert (boolean out == Q.semantic_suffix (v x) (v b));
+       lemma_replace_boundary (v x) (v p)
+     | _ -> ())
+  | _ -> ()
+
+private let lemma_terminal_window (#a:eqtype) (x y:a) (p r:Q.seq a)
+  : Lemma (requires x <> y)
+    (ensures Q.semantic_replace [x;y] (y::p) r ==
+      (if [y] = y::p then Q.concat [x] r else [x;y])) =
+  assert (not (Q.semantic_prefix (y::p) [x;y]));
+  assert (Q.semantic_replace [x;y] (y::p) r ==
+    x::Q.semantic_replace [y] (y::p) r);
+  match p with
+  | [] -> W.lemma_concat_empty_r r
+  | _::_ ->
+    assert (not (Q.semantic_prefix (y::p) [y]));
+    assert (Q.semantic_replace [] (y::p) r == [])
+
+private let lemma_window_shape (e out:expr)
+  : Lemma (requires rewrite_window e = Some out)
+    (ensures (match S.view e with
+      | S.Replace x p r ->
+        (match S.view x,S.view p with
+         | S.Concat [u;w],S.Concat [z;t] ->
+           (match S.view u,S.view w with
+            | S.Unit a,S.Unit b ->
+              w=z /\ E.different a b /\
+              S.sequence_sort (get_sort out) /\
+              S.view (S.concat_expr (get_sort e) [u;r])=S.Concat [u;r] /\
+              C.boolean_view (C.equal w p)=C.Equal w p /\
+              H.conditional out=Some
+                (C.equal w p,S.concat_expr (get_sort e) [u;r],x)
+            | _,_ -> False)
+         | _,_ -> False)
+      | _ -> False)) =
+  match S.view e with
+  | S.Replace x p _ ->
+    (match S.view x,S.view p with
+     | S.Concat [u;w],S.Concat [_;_] ->
+       (match S.view u,S.view w with S.Unit _,S.Unit _ -> () | _,_ -> ())
+     | _,_ -> ())
+  | _ -> ()
+
+private let lemma_pair_value (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (e x y:expr)
+  : Lemma (requires S.model v el integer /\ S.view e=S.Concat [x;y])
+    (ensures v e==Q.concat (v x) (v y)) =
+  assert (v e==S.meaning (S.view e) v el integer);
+  W.lemma_concat_empty_r (v y)
+
+private let lemma_rewrite_window (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (e out:expr)
+  : Lemma (requires model v el integer boolean /\ H.model v el integer boolean /\
+      rewrite_window e = Some out)
+    (ensures v e == v out) =
+  lemma_window_shape e out;
+  assert (v e == S.meaning (S.view e) v el integer);
+  match S.view e with
+  | S.Replace x p r ->
+    (match S.view x,S.view p with
+     | S.Concat [u;w],S.Concat [z;t] ->
+       (match S.view u,S.view w with
+        | S.Unit a,S.Unit b ->
+          assert (el a <> el b);
+          assert (v u == S.meaning (S.view u) v el integer);
+          assert (v w == S.meaning (S.view w) v el integer);
+          lemma_pair_value v el integer x u w;
+          lemma_pair_value v el integer p w t;
+          let joined = S.concat_expr (get_sort e) [u;r] in
+          lemma_pair_value v el integer joined u r;
+          assert (boolean (C.equal w p) == C.boolean_meaning v boolean (C.equal w p));
+          H.lemma_conditional v el integer boolean out (C.equal w p) joined x;
+          lemma_terminal_window (el a) (el b) (v t) (v r)
+        | _,_ -> ())
+     | _,_ -> ())
+  | _ -> ()
+#pop-options
+
 let lemma_check_values (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
     (integer:expr -> GTot int) (boolean:expr -> GTot bool) (x y:expr) =
-  if S.sequence_sort (get_sort x) then (
+  if rewrite_boundary x=Some y then lemma_rewrite_boundary v el integer boolean x y
+  else if rewrite_boundary y=Some x then lemma_rewrite_boundary v el integer boolean y x
+  else if S.sequence_sort (get_sort x) then (
     lemma_normalize v el integer boolean 16 x;
     lemma_normalize v el integer boolean 16 y)
   else match containment x with
@@ -274,3 +454,77 @@ let lemma_check (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
     (el:expr -> GTot a) (integer:expr -> GTot int) (x y:expr) =
   lemma_check_values (S.typed_sequence sigma i rho sequence_project) el integer
     (C.typed_boolean sigma i rho boolean_project) x y
+
+let lemma_check_window_values (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (x y:expr) =
+  if rewrite_window x=Some y then lemma_rewrite_window v el integer boolean x y
+  else lemma_rewrite_window v el integer boolean y x
+
+let lemma_check_window (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
+    (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+    (sequence_project:(s:sort -> V.value base sigma s -> GTot (Q.seq a)))
+    (boolean:expr -> GTot bool) (el:expr -> GTot a) (integer:expr -> GTot int)
+    (x y:expr) =
+  lemma_check_window_values (S.typed_sequence sigma i rho sequence_project) el integer boolean x y
+
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+let rec lemma_drop_prefix_length (#a:eqtype) (p s:Q.seq a)
+  : Lemma (requires Q.semantic_prefix p s)
+          (ensures Q.len (Q.drop s (Q.len p))+Q.len p==Q.len s)
+          (decreases p) =
+  match p,s with
+  | [],_ -> ()
+  | _::ps,_::ss -> lemma_drop_prefix_length ps ss
+  | _ -> ()
+
+let rec lemma_replace_length (#a:eqtype) (s p r:Q.seq a)
+  : Lemma (requires Q.len p==Q.len r)
+          (ensures Q.len (Q.semantic_replace s p r)==Q.len s)
+          (decreases s) =
+  if Q.semantic_prefix p s then (
+    lemma_drop_prefix_length p s;
+    W.lemma_len_concat r (Q.drop s (Q.len p)))
+  else match s with [] -> () | _::rest -> lemma_replace_length rest p r
+
+let rec lemma_denote_length (#a:eqtype) (el:expr -> GTot a) (xs:list expr)
+  : Lemma (Q.len (G.denote el xs)==L.length xs) =
+  match xs with [] -> () | _::rest -> lemma_denote_length el rest
+
+let lemma_rewrite_length (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (e out:expr)
+  : Lemma (requires model v el integer boolean /\ rewrite_length e==Some out)
+          (ensures integer e==integer out) =
+  assert (integer e==C.integer_meaning v integer e);
+  match C.integer_view e with
+  | C.Length x ->
+    assert (v x==S.meaning (S.view x) v el integer);
+    (match S.view x with
+     | S.Replace source p r ->
+       (match G.evaluate 16 p,G.evaluate 16 r with
+        | Some ps,Some rs ->
+          G.lemma_evaluate v el integer boolean 16 p ps;
+          G.lemma_evaluate v el integer boolean 16 r rs;
+          lemma_denote_length el ps;
+          lemma_denote_length el rs;
+          lemma_replace_length (v source) (v p) (v r);
+          assert (C.integer_view out==C.Length source);
+          assert (integer out==C.integer_meaning v integer out)
+        | _,_ -> ())
+     | _ -> ())
+  | _ -> ()
+
+let lemma_check_length_values (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (x y:expr) =
+  if rewrite_length x=Some y then lemma_rewrite_length v el integer boolean x y
+  else lemma_rewrite_length v el integer boolean y x
+
+let lemma_check_length (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
+    (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+    (sequence:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (project:(s:sort -> V.value base sigma s -> GTot int)) (x y:expr) =
+  lemma_check_length_values sequence el integer boolean x y
+#pop-options

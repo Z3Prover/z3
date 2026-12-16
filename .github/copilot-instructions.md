@@ -54,6 +54,8 @@ command.
 `src\test\main.cpp` is the selector authority. `/a` omits extra tests such as
 `arena_proofs`, argument-taking `arena_unit_tests`, `finite_set` and
 `finite_set_rewriter`; request those explicitly when relevant.
+For source-rooted `arena_unit_tests.test_rules` selections, set `PYTHONPATH` to
+`arena_unit_tests`: that module imports `run` directly.
 
 ## Incremental native builds and multicore execution
 
@@ -126,6 +128,14 @@ order. An interface change can affect many clients; a proof-body-only change
 usually does not require rechecking unrelated interface clients. Required local
 implementations must still pass before extraction.
 
+Before an expensive replay, run dependency discovery on every changed Pulse
+fixture to catch syntax errors together. Separate model-free AST shape lemmas,
+small list/value facts and quantified semantic composition; measure a real
+uncached body check before claiming a proof speedup. Do not raise limits to hide
+a hard bridge. Authenticate native encodings as emitted: regex epsilon may be
+`str.to_re ""`, not only `str.to_re (seq.empty)`. Prove both from primitive
+ground-word semantics rather than changing the fixture to conceal the mismatch.
+
 Replay preparation mirrors registered proof sources byte-exactly into its
 private native Linux cache before dependency discovery, then verifies the
 complete implementation closure there. Keep fixture includes on that mirror:
@@ -145,10 +155,25 @@ normally invoke it directly; run preparation separately only to isolate a gate.
 Never replace its source/tool/checked-file validation with saved metadata.
 Scoped fixture checks must explicitly list imported fixture test modules:
 `verify_fixtures` orders listed roots but does not add missing transitive roots.
+Apply the same rule to the default full campaign: a chain can pass in its
+scoped catalog yet fail there under strict Warning241. Keep equality,
+replacement and extended-search roots ahead of the numeric forwarding chain.
 Scoped Python control catalogs must match the selected Pulse module's actual
 dispatcher. Adding IDs alone does not add forwarding branches: update those
 branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
 the compiled library rather than counting classifier verification as runtime.
+For mixed snapshots, also preserve incoming-only scoped report notes and their
+TOC headings: the scoped updater rebuilds that prose from local receipt entries.
+It can also remove whole incoming-only report sections. Reapply only selected
+row ticks/timings, the progress block and the new scoped note to the frozen parent
+report; audit every other parent report section as well as cases and frames.
+Account for the renderer's canonical organization/TOC in the final comparison.
+
+When a scoped family routes through `ArenaControls`, retain its complete
+default fixture dependency list: selecting a few controls does not remove that
+module's imports. A shared checker-interface change makes otherwise untouched
+fixture caches stale under Warning241. Verify those clients, but still extract
+only the selected rows and run only that family's controls, not a full matrix.
 
 On warm replay, `dependency_verification_seconds` retains the last successful
 production-proof stamp's duration; it is not that run's preparation wall time.
@@ -156,13 +181,20 @@ Use fresh command timing sidecars and distinguish cache authentication, retained
 proof time and unpartitioned pipeline remainder instead of adding them together.
 
 Sequence equality acceptance uses `--acceptance-family sequence-equality`,
-`ArenaSequenceEqualityTests`, 97 compiled controls, five explicit fixture roots
-and the complete 414-source production closure. Keep controls family-local.
+`ArenaSequenceEqualityTests`, 151 compiled controls, five explicit fixture roots
+and the complete 494-source production closure. Keep controls family-local.
 Prove tokenization, concat cancellation, element comparisons and Boolean
 normalization separately; the 32-source proof closure checks in 7.80s at existing
 fuel3/ifuel1/rlimit50. Only canonical primitive meanings/literal distinctness
 belong in its model, never accepted rewrite equations. Keep unknown atoms,
 malformed declarations, open variables and bounded-work refusals conservative.
+Finite-word containment reuses the proved prefix checker and primitive literal
+distinctness; unknown element comparisons remain pending. Its structural helper
+uses rlimit 10, and rows 670/672/673 are included in this canonical family.
+Singleton containment distributes over concatenation: remove only elements
+proved distinct from the queried unit, preserving unknown atoms and comparisons.
+Absence of the known first needle element excludes a nonempty needle. These
+structural helpers use rlimit 10 without strengthening the primitive model.
 
 Sequence replacement acceptance uses `--acceptance-family sequence-replacement`,
 148 compiled controls, six explicit fixture roots and a 416-source production
@@ -270,6 +302,22 @@ and explicitly retain its twelve fixture roots and prior 461 control outcomes.
 If already-published exporter changes left historical typed hashes stale,
 retain that failed probe, require all other historical hashes to match, and
 freeze/replay current typed bytes exactly. Inherited drift earns no new gains.
+
+For modular polynomial proofs, establish product-residue and four-sum-residue
+normalization over arbitrary integers before combining them with ring identities.
+Prove left, right and two-sided distribution separately, then compose their
+contracts. This avoids mixing all nonlinear and modulo obligations in one query:
+the failed 48.767s BV distribution step becomes about 0.94s across its helpers,
+with unchanged fuel and resource limits. Verify the complete focused
+implementation closure before retrying an invalidated production stamp.
+
+For membership dispatch proofs, give each recognizer branch its own semantic
+helper. Decode concatenation/nullable output shapes without a model; then expose
+input membership, language composition and output Boolean projections explicitly.
+Pass the selected nullable body to a pointwise language bridge instead of
+carrying a match-generated forall over every possible branch. The measured
+359.6s monolith becomes a 0.327s composition step plus about 91.6s of helpers;
+retain those helper costs when reporting the improvement.
 
 For commuted nested Boolean-map duplicates, retain the original nested node
 instead of reconstructing or sorting its operands. Authenticate both mapped
@@ -424,6 +472,16 @@ complete metadata as the retention parent; repeated generation of the same
 scope keeps that parent stable. Never claim a restricted array signature as
 full row coverage, or loosen sort/link/option guards to match a fixture.
 
+After merging producer streams, compare every verified parent receipt against
+current source/output bytes before choosing regeneration scope. A parent whose
+only mismatches belong to the selected theory can be the retention base for the
+existing scoped builder; its unselected hashes must all match exactly. Do not
+hand-edit hashes or retain any unselected mismatch. For the `a6b3653ea` merge,
+the incoming receipt differed only in four selected Array files: choosing it
+would avoid cold verification of unrelated BV certificates. The completed full
+generation cost 1,857s; do not repeat that route merely because the other
+parent's unselected sequence inputs differ.
+
 Array generation now uses the same byte-exact native Linux source mirror,
 complete dependency closure and `--jobs` scheduler as finite sets. Split closed
 positive, link, shape, policy and nested refusal goals instead of grouping large
@@ -450,8 +508,9 @@ reads and one-coordinate Boolean maps/union/difference/subset over native
 opaque kind 3. Keep the Bool/Int-only store-equality guard and multidimensional
 Boolean refusal. Its ten signatures cover eight real rows: 567 and 569 each
 have two operand orders, not two extra rows. Count no new matrix marks/ACCEPTs.
-Array equality is not routed to the Array producer by the native fixture
-harness; do not count a basic-producer decline as an Array baseline.
+Array equality fixtures now try the Array producer first, then Basic on refusal,
+matching production. Older harnesses used different routes: freeze unchanged
+classifiers under the corrected route too; never count a routing repair as gains.
 
 Freeze engine-specific normal forms: legacy subset lowers through an empty
 difference, while arena uses an intersection equality. A prior public mismatch
@@ -594,6 +653,66 @@ options to both ordinary and certified candidate reducers. Such caller-only
 C++ changes need their native cone and real certified fixtures, not regeneration
 when all attested kernel/provenance bytes are unchanged. Restricted Boolean
 signatures earn partial producer marks, never new replay ACCEPTs.
+
+Opaque equality in that fallback uses `ast_manager::is_uninterp`, which covers
+both null-family and parsed user-sort identities. Share symmetric relation
+atoms and Boolean guards within the same three-atom budget; different opaque
+AST IDs do not imply disequality. Preserve the existing Int literal checks and
+other-carrier refusals. Before distributing equality over an opaque ITE, require
+`can_flatten` for each inspected choice: dismantling a shared choice can hide
+its defining equation from query-local solve-eqs. Include `arena_rewriter`'s
+`session_ite_privacy` regression, not only direct producer fixtures.
+Native TSV options are whitespace-separated (`fixture_exact:true sort_eq:true`),
+not comma-separated. Freeze and rerun the corrected baseline options too.
+
+Array-valued Basic equality uses the same independent symmetric relation atoms,
+not array disequality inferred from distinct AST IDs. Retain the Array producer's
+first refusal opportunity and the Basic fallback's shared-choice `can_flatten`,
+sort, option, node/depth and atom-budget guards. Exercise shared array definitions
+through `session_ite_privacy`, not just direct Basic fixtures. Stage and compare
+new native test bytes before the final build to avoid a CRLF-only relink/retest.
+
+Datatype-valued Basic equality uses that same opaque relation-atom certificate;
+do not infer constructor disequality or unequal values from different AST IDs.
+Extend the shared-choice privacy guard and `session_ite_privacy` carrier tests
+when admitting datatypes. Its direct native fixture route is Basic in both
+baseline and final runs; keep the adapter unchanged and preserve opaque/array
+controls. This caller-only change does not require regeneration or fresh F*
+verification when the complete proof/checked and producer identities are exact.
+
+Scalar ITE certificates use `--basic-only`: prove equality of selected leaf IDs,
+then apply the interpretation for an arbitrary scalar carrier. Do not introduce
+scalar equality computation or constrain opaque leaves to integer meanings.
+Keep three Boolean atoms, four leaves,32 nodes/program,64 collected value nodes,
+depth12, matching native sorts, effective options and refusal rollback.
+Ten signatures across rows34-40 are not ten full-schema ticks or new ACCEPTs.
+
+Inverse/hyperbolic acceptance belongs in the replay semantic dispatcher, not
+the rewrite engines or certified-producer metadata. Authenticate native builtin
+tags1206-1214 with family, arity, Real sorts and empty parameters; never infer
+semantics from names. Use the existing complex-exponential/principal-order
+models and proved inverse/hyperbolic theorems, with separate caller-selected
+outside-domain interpretations for asin/acos/acosh/atanh. Preserve every domain
+guard; the initial composition signatures use explicit unit/open-unit/acosh
+literals, not unrestricted symbolic domain assumptions. Their106 controls are
+family-local: their45000 namespace overlaps global replacement-length controls.
+Keep old opaque-transport PARTIAL receipts immutable and freshly replay the
+authenticated native DAGs; compare original SMT/proof artifacts and report
+actual ACCEPT0 conversions, not transport changes alone.
+
+Complex distributivity and quotient recomposition should compose small
+real/imaginary polynomial, scaling and cancellation lemmas. Restrict pure
+arithmetic helper/composition facts with `using_facts_from 'Prims FStar.Real'`;
+explicitly apply product-distribution/association facts instead of submitting
+a cubic identity in a large quantified context. Preserve the public interface
+and limits. Regenerate its complete `--complex-only` implementation/test closure
+when the attested mathematical body changes, even if extracted C is identical.
+
+Do not overwrite byte-identical generated C/H files: preserve their timestamps
+to avoid needless compilation/relinking. If a relink does occur, compare binary
+hashes; unchanged source bytes do not imply an identical Windows executable.
+Retain old receipts and refresh native extraction/tests against the final binary,
+rather than changing the binary identity recorded in old measurements.
 
 Start with up to four F* workers, bounded by available cores and memory; increase
 only after observing per-worker memory and useful independent ready modules.
@@ -766,6 +885,12 @@ against staged bytes before expensive verification, including unchanged tracked
 dependencies newly entering that closure. Updated attributes do not normalize
 an existing worktree. This index-parity preflight is for publication validation,
 not a requirement to stage unfinished proof development.
+Outside the published proof/runtime hash maps, a declared Git text CRLF checkout
+conversion is normal: check canonical staged bytes separately from unchanged
+native-build raw-input hashes, and record both checkout/index identities.
+Do not normalize already-built native sources just to satisfy a blanket raw-byte
+audit. Attested proof/runtime inputs still require exact staged/worktree parity;
+never apply this checkout allowance to their recorded identities.
 
 Pseudo-Boolean acceptance uses `--acceptance-family pseudo-Boolean`,
 `ArenaPseudoBooleanTests` and rows 1092-1112. The first ten conversions are
@@ -834,6 +959,34 @@ then uses the existing exhaustive Boolean truth-table theorem. Keep the
 three-atom, four-weighted-argument, depth-four and combined 64-node limits,
 closed scopes, exact declarations, negative controls and scoped preservation
 gate. Rational source row 1101 remains outside this integer-only milestone.
+
+### Analytic and regex boundary acceptance
+
+For exact-angle/inverse/parity changes, replay the original native DAG, not only
+the displayed identity: asin/atan/sinh parity has a unary-minus intermediate
+before multiplication by minus one. Authenticate both declarations and give
+unary minus its primitive scalar meaning; compose the existing parity theorem
+with a small AST correspondence lemma. For generic rational ASTs, state the
+positive-denominator fact to SMT rather than asking symbolic `assert_norm` to
+discharge it. Keep proof limits unchanged.
+
+Use the family-local `arithmetic-transcendental` and `regex-algebra` catalogs.
+Keep new controls out of the default global routing unless forwarding and its
+complete fixture closure are intentionally updated. Regex expression-form
+negative loop bounds and negative declaration parameters are different shapes;
+only the former has the checked empty-language case. Unguarded tangent pi-shift
+needs a nonzero-cosine premise; quarter-tangent's root/power leaves need their own
+proofs. Neither a top-level theorem nor a pending-count reduction closes a DAG.
+For a combined milestone, validate all ten gains before recording component
+scopes, preserve each honest scope threshold, and publish once.
+
+For slow decimal checker proofs, separate pure AST-match facts from the quantified
+semantic model, then compose established semantic lemmas at fuel zero. Move scalar
+substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
+amid interpretation axioms. Keep new view facts near their consumers: introducing
+them earlier can destabilize unrelated arithmetic queries. Measure a real kernel
+check with the target's old checked body excluded, then verify the complete
+implementation closure; do not increase limits or mistake cache reuse for speedup.
 
 ## Cross-machine handoff and safe publication
 

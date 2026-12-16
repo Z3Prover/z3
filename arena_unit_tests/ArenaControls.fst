@@ -72,7 +72,28 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 40400 && I.v index < 40420) {
+  if (I.v index >= 47000 && I.v index < 47024) {
+    ElementSequence.suffix_cases_checked ();
+    let a, b = FStar.List.Tot.index ElementSequence.suffix_cases (I.v index - 47000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index = 47024) {
+    let a, b = FStar.List.Tot.index ElementSequence.suffix_positive_cases 0;
+    ArenaReplay.check (Rewrite a b) a (Z3.Seq.ScalarDispatch.numeral 77)
+  } else if (I.v index = 47025) {
+    let a, b = FStar.List.Tot.index ElementSequence.suffix_positive_cases 0;
+    let unrelated = Z3.Seq.ScalarDispatch.numeral 77;
+    ArenaReplay.check (Trans (Rewrite a b) (Refl unrelated)) a unrelated
+  } else if (I.v index = 47026) {
+    let a, b = FStar.List.Tot.index ElementSequence.suffix_negative_cases 0;
+    let p = Rewrite a b;
+    ArenaReplay.check (Trans p (Sym p)) a a
+  } else if (I.v index >= 46000 && I.v index < 46042) {
+    ArenaSeqDecimalTests.cases_length ();
+    let a, b = FStar.List.Tot.index ArenaSeqDecimalTests.cases (I.v index - 46000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 45000 && I.v index < 45027) {
+    ArenaSequenceReplacementTests.run_length index
+  } else if (I.v index >= 40400 && I.v index < 40420) {
     W.run index
   } else if (I.v index >= 40200 && I.v index < 40218) {
     T.run index

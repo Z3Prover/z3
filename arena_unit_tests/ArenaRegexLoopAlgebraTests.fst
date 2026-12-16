@@ -13,6 +13,7 @@ module K = Z3.Regex.LoopDispatch
 module M = Z3.Regex.MembershipDispatch
 module A = Z3.Regex.AlgebraDispatch
 module G = Z3.Seq.GroundDispatch
+module C = Z3.Seq.ScalarDispatch
 module N = Z3.Regex.LoopAlgebraDispatch
 module Previous = ArenaRegexIntervalWordTests
 
@@ -86,12 +87,48 @@ let positive_controls () : Lemma True =
 let negative_controls () : Lemma True =
   assert_norm (L.for_all (fun (x,y) -> not (N.check x y)) negative)
 
+let boundary_v = atom "V" H.string_regex_sort
+let boundary_nested = H.star (union (union (H.star r) q) (A.plus boundary_v))
+let boundary_flat = H.star (union (union r q) boundary_v)
+let boundary_unfolded (r:expr) =
+  union (M.to_re (text [])) (concat r (H.star r))
+let boundary_equal = C.equal (H.star r) (boundary_unfolded r)
+let boundary_first =
+  [(boundary_nested,boundary_flat);
+   (boundary_equal,C.truth true);
+   (C.equal (H.star abc) (boundary_unfolded abc),C.truth true)]
+let boundary_positive =
+  L.append boundary_first (L.map (fun (a,b) -> b,a) boundary_first)
+let boundary_negative =
+  [(boundary_nested,H.star (union r boundary_v));
+   (H.star (union (union r q) boundary_v),union (union r q) boundary_v);
+   (C.equal (H.star r) (union (M.to_re (text [])) (concat q (H.star r))),C.truth true);
+   (boundary_equal,C.truth false);
+   (mutate boundary_nested "re.*" None [],boundary_flat);
+   (mutate boundary_nested "re.*" (Some op_re_star) [1],boundary_flat);
+   (C.equal (H.star (Var 0 H.string_regex_sort))
+      (boundary_unfolded (Var 0 H.string_regex_sort)),C.truth true);
+   (wrong_domain boundary_equal,C.truth true)]
+let boundary_cases = L.append boundary_positive boundary_negative
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index>=40000 && I.v index<40048) {
+  if (I.v index>=46300 && I.v index<46314) {
+    match L.nth boundary_cases (I.v index-46300) {
+      Some pair -> { let a,b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index=46320) {
+    ArenaReplay.check (Rewrite boundary_nested boundary_flat) boundary_nested r
+  } else if (I.v index=46321) {
+    ArenaReplay.check (Trans (Rewrite boundary_nested boundary_flat) (Refl r)) boundary_nested r
+  } else if (I.v index=46322) {
+    let p = Rewrite r q;
+    ArenaReplay.check (Trans p (Sym p)) r r
+  } else if (I.v index>=40000 && I.v index<40048) {
     cases_length ();
     let a,b = L.index cases (I.v index-40000);
     ArenaReplay.check (Rewrite a b) a b

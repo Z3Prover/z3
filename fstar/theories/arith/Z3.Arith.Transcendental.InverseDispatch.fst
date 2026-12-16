@@ -67,11 +67,13 @@ let lemma_unary (m:interpretation) (o:operation) (x:expr)
   lemma_operation o;
   assert_norm (get_sort (unary o x) == A.real_s /\ A.numeral (unary o x) == None)
 let lemma_old_operation (o:X.operation)
-  : Lemma (operation_of (X.declaration o) == None /\
-           X.operation_of (X.declaration o) == Some o) =
-  match o with X.Exp -> () | X.Log -> () | X.Sin -> () | X.Cos -> () | X.Tan -> ()
+  : Lemma (requires o == X.Exp \/ o == X.Log \/ o == X.Sin \/ o == X.Cos \/ o == X.Tan)
+          (ensures operation_of (X.declaration o) == None /\
+                   X.operation_of (X.declaration o) == Some o) =
+  match o with X.Exp -> () | X.Log -> () | X.Sin -> () | X.Cos -> () | X.Tan -> () | _ -> ()
 let lemma_old_unary (m:interpretation) (o:X.operation) (x:expr)
-  : Lemma (requires get_sort x == A.real_s)
+  : Lemma (requires get_sort x == A.real_s /\
+             (o == X.Exp \/ o == X.Log \/ o == X.Sin \/ o == X.Cos \/ o == X.Tan))
           (ensures value m (X.unary o x) == X.meaning m.base o (value m x)) =
   lemma_old_operation o;
   assert_norm (get_sort (X.unary o x) == A.real_s /\ A.numeral (X.unary o x) == None)
@@ -198,12 +200,12 @@ let lemma_inverse_constants (m:interpretation) (o:operation) (x b:expr)
   lemma_pi_multiple m 1 4; lemma_pi_multiple m (-1) 4;
   lemma_pi m;
   (match o with
-   | Asin -> T.lemma_inverse_trig_zero m.base.X.basis m.principal m.outside_asin;
-             T.lemma_inverse_trig_special m.base.X.basis m.principal m.outside_asin
-   | Acos -> T.lemma_inverse_trig_zero m.base.X.basis m.principal m.outside_acos;
-             T.lemma_inverse_trig_special m.base.X.basis m.principal m.outside_acos
-   | Atan -> T.lemma_inverse_trig_zero m.base.X.basis m.principal m.outside_asin;
-             T.lemma_inverse_trig_special m.base.X.basis m.principal m.outside_asin
+   | Asin -> T.lemma_inverse_trig_zero m.base.X.basis m.base.X.principal m.base.X.outside_asin;
+             T.lemma_inverse_trig_special m.base.X.basis m.base.X.principal m.base.X.outside_asin
+   | Acos -> T.lemma_inverse_trig_zero m.base.X.basis m.base.X.principal m.base.X.outside_acos;
+             T.lemma_inverse_trig_special m.base.X.basis m.base.X.principal m.base.X.outside_acos
+   | Atan -> T.lemma_inverse_trig_zero m.base.X.basis m.base.X.principal m.base.X.outside_asin;
+             T.lemma_inverse_trig_special m.base.X.basis m.base.X.principal m.base.X.outside_asin
    | _ -> ())
 #pop-options
 
@@ -217,8 +219,8 @@ let lemma_parity (m:interpretation) (o:operation) (x y:expr)
   lemma_unary m o y;
   lemma_negate m (unary o y);
   match o with
-  | Asin -> T.lemma_asin_odd m.base.X.basis m.principal m.outside_asin (value m y)
-  | Atan -> T.lemma_atan_odd m.base.X.basis m.principal (value m y)
+  | Asin -> T.lemma_asin_odd m.base.X.basis m.base.X.principal m.base.X.outside_asin (value m y)
+  | Atan -> T.lemma_atan_odd m.base.X.basis m.base.X.principal (value m y)
   | _ -> T.lemma_hyperbolic_parity m.base.X.basis m.base.X.quotient (value m y)
 
 let lemma_contract (m:interpretation) (a b:expr) =
@@ -237,11 +239,11 @@ let lemma_contract (m:interpretation) (a b:expr) =
           else (match negative_argument x with Some y -> lemma_parity m o x y | _ -> ())
         | Sinh | Cosh | Tanh ->
           if x = X.number 0
-          then T.lemma_hyperbolic_zero m.base.X.basis m.base.X.quotient m.outside_acosh
+          then T.lemma_hyperbolic_zero m.base.X.basis m.base.X.quotient m.base.X.outside_acosh
           else (match negative_argument x with Some y -> lemma_parity m o x y | _ -> ())
         | Asinh | Acosh | Atanh ->
-          T.lemma_hyperbolic_zero m.base.X.basis m.base.X.quotient m.outside_acosh;
-          T.lemma_hyperbolic_zero m.base.X.basis m.base.X.quotient m.outside_atanh)
+          T.lemma_hyperbolic_zero m.base.X.basis m.base.X.quotient m.base.X.outside_acosh;
+          T.lemma_hyperbolic_zero m.base.X.basis m.base.X.quotient m.base.X.outside_atanh)
      | _ -> ())
   | _ -> ()
 
@@ -257,7 +259,7 @@ let lemma_sin_acos_candidate (m:interpretation) (y:expr)
   lemma_binary m X.Subtract (X.number 1) (X.binary X.Multiply y y);
   lemma_unit_square (value m y);
   lemma_square_root m (X.binary X.Subtract (X.number 1) (X.binary X.Multiply y y));
-  T.lemma_sin_acos m.base.X.basis m.principal m.outside_acos (value m y)
+  T.lemma_sin_acos m.base.X.basis m.base.X.principal m.base.X.outside_acos (value m y)
 #pop-options
 
 #push-options "--fuel 0 --ifuel 0"
@@ -268,26 +270,26 @@ let lemma_composition (m:interpretation) (a b:expr) =
     if f = X.declaration X.Sin && g = declaration Asin then (
       lemma_unary m Asin y;
       lemma_old_unary m X.Sin (unary Asin y);
-      T.lemma_inverse_trig_compositions m.base.X.basis m.principal m.outside_asin (value m y))
+      T.lemma_inverse_trig_compositions m.base.X.basis m.base.X.principal m.base.X.outside_asin (value m y))
     else if f = X.declaration X.Cos && g = declaration Acos then (
       lemma_unary m Acos y;
       lemma_old_unary m X.Cos (unary Acos y);
-      T.lemma_inverse_trig_compositions m.base.X.basis m.principal m.outside_acos (value m y))
+      T.lemma_inverse_trig_compositions m.base.X.basis m.base.X.principal m.base.X.outside_acos (value m y))
     else if f = X.declaration X.Sin && g = declaration Acos then
       lemma_sin_acos_candidate m y
     else if f = X.declaration X.Tan then (
       lemma_unary m Atan y;
       lemma_old_unary m X.Tan (unary Atan y);
-      T.lemma_tan_atan m.base.X.basis m.principal m.base.X.quotient (value m y))
+      T.lemma_tan_atan m.base.X.basis m.base.X.principal m.base.X.quotient (value m y))
     else if f = declaration Sinh then (
       lemma_unary m Asinh y; lemma_unary m Sinh (unary Asinh y);
       T.lemma_sinh_asinh m.base.X.basis (value m y))
     else if f = declaration Cosh then (
       lemma_unary m Acosh y; lemma_unary m Cosh (unary Acosh y);
-      T.lemma_cosh_acosh m.base.X.basis m.outside_acosh (value m y))
+      T.lemma_cosh_acosh m.base.X.basis m.base.X.outside_acosh (value m y))
     else (
       lemma_unary m Atanh y; lemma_unary m Tanh (unary Atanh y);
-      T.lemma_tanh_atanh m.base.X.basis m.base.X.quotient m.outside_atanh (value m y))
+      T.lemma_tanh_atanh m.base.X.basis m.base.X.quotient m.base.X.outside_atanh (value m y))
   | _ -> ()
 #pop-options
 

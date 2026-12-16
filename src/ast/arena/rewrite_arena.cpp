@@ -1335,6 +1335,23 @@ vector<rewrite_arena::node_id> const& rewrite_arena::query_nodes() const {
     return m_imp->reachable;
 }
 
+void rewrite_arena::query_changes(checkpoint const& since, vector<node_id>& changes) const {
+    m_imp->validate(since);
+    changes.reset();
+    for (unsigned i = since.m_position; i < m_imp->journal.size(); ++i) {
+        if (!manager().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto const& entry = m_imp->journal[i];
+        if (entry.tag == imp::update_record::tag_t::query)
+            changes.push_back({entry.query_value.node_index});
+    }
+}
+
+void rewrite_arena::eliminate(node_id from, node_id to) {
+    if (manager().proofs_enabled() || m_imp->admission_enabled)
+        throw std::invalid_argument("arena elimination does not produce equality proofs");
+    replace_core(from, to, symbol("arena.elim-unconstrained"), proof_record::no_premise);
+}
+
 void rewrite_arena::replace(node_id from, node_id to, symbol const& rule) {
     replace_core(from, to, rule, proof_record::no_premise);
 }

@@ -147,6 +147,8 @@ public:
 
     void translate(model_reconstruction_trail const& src, ast_translation& tr);
 
+    void push(generic_model_converter const& mc, vector<dependent_expr> const& removed);
+
     /**
     * add a new substitution to the trail
     */

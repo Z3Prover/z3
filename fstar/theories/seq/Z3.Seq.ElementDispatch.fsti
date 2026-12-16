@@ -38,6 +38,8 @@ let conjunction (x y:expr) =
 let compare (ge:bool) (x y:expr) =
   App (S.decl (if ge then op_arith_ge else op_arith_le)
               (if ge then ">=" else "<=") [S.int_sort; S.int_sort] bool_sort) [x; y]
+let less (x y:expr) =
+  App (S.decl op_arith_lt "<" [S.int_sort; S.int_sort] bool_sort) [x; y]
 let guard (x i:expr) =
   conjunction (compare true i (C.numeral 0)) (negation (compare false (C.length x) i))
 type boolean_shape =
@@ -45,6 +47,7 @@ type boolean_shape =
   | And : expr -> expr -> boolean_shape
   | Ge : expr -> expr -> boolean_shape
   | Le : expr -> expr -> boolean_shape
+  | Lt : expr -> expr -> boolean_shape
   | BooleanOther
 let boolean_view (e:expr) : boolean_shape =
   match e with
@@ -55,7 +58,8 @@ let boolean_view (e:expr) : boolean_shape =
     then And x y
     else if get_sort x = S.int_sort && get_sort y = S.int_sort then
       if e = compare true x y then Ge x y
-      else if e = compare false x y then Le x y else BooleanOther
+      else if e = compare false x y then Le x y
+      else if e = less x y then Lt x y else BooleanOther
     else BooleanOther
   | _ -> BooleanOther
 
@@ -89,6 +93,26 @@ and select_many (fuel:nat) (xs:list expr) (index:nat)
         | Some n -> if n <= index then select_many fuel rest (index - n) else None
         | _ -> None))
 
+let suffix_length (a p n:expr) (k:int) =
+  n = C.subtract (C.length a) p ||
+  n = C.sum [C.numeral (-k); C.length a] ||
+  n = C.sum [C.length a; C.numeral (-k)]
+
+let suffix_access (x i:expr) : option expr =
+  match S.view x with
+  | S.Extract a p n ->
+    (match S.number p with
+     | Some k ->
+       if k <= 0 || not (suffix_length a p n k) then None else
+       let unknown = nth Uninterpreted x i in
+       Some (H.choose (less i (C.numeral 0)) unknown
+         (H.choose (compare true p (C.length a))
+           (nth Uninterpreted (S.empty_expr (get_sort x)) i)
+           (H.choose (less (C.sum [p; i]) (C.length a))
+             (nth Interpreted a (C.sum [i; p])) unknown)))
+     | _ -> None)
+  | _ -> None
+
 let rewrite_access (kind:accessor) (x i:expr) : option expr =
   if kind = Uninterpreted then
     (match H.conditional x with
@@ -103,7 +127,9 @@ let rewrite_access (kind:accessor) (x i:expr) : option expr =
     | Some out -> Some out
     | None ->
       if kind = Public then
-        Some (H.choose (guard x i) (nth Interpreted x i) (nth Uninterpreted x i))
+        (match suffix_access x i with
+         | Some out -> Some out
+         | _ -> Some (H.choose (guard x i) (nth Interpreted x i) (nth Uninterpreted x i)))
       else
         match S.view x with
         | S.At y j ->
@@ -141,6 +167,7 @@ let boolean_meaning (integer:expr -> GTot int) (boolean:expr -> GTot bool) (e:ex
   | And x y -> boolean x && boolean y
   | Ge x y -> integer x >= integer y
   | Le x y -> integer x <= integer y
+  | Lt x y -> integer x < integer y
   | BooleanOther -> boolean e
 let access_value (#a:Type) (internal_unknown external_unknown:sort -> Q.seq a -> int -> GTot a)
     (kind:accessor) (s:sort) (xs:Q.seq a) (index:int) : GTot a =

@@ -23,6 +23,23 @@ let lemma_full_star (#a:eqtype) (v:expr -> GTot (R.lang a)) (boolean:expr -> GTo
   if H.view e = H.AllChar then W.lemma_re_star_allchar #a
   else W.lemma_re_star_full #a
 
+let lemma_nested_star_union (#a:eqtype) (l k m:R.lang a)
+  : Lemma (R.equiv
+      (R.re_star (R.re_union (R.re_union (R.re_star l) k) (R.re_plus m)))
+      (R.re_star (R.re_union (R.re_union l k) m))) =
+  let start = R.re_union (R.re_union (R.re_star l) k) (R.re_plus m) in
+  let regrouped = R.re_union (R.re_star l) (R.re_union k (R.re_plus m)) in
+  assert (R.equiv start regrouped);
+  N.lemma_star_congr start regrouped;
+  W.lemma_re_star_union_star_absorb l (R.re_union k (R.re_plus m));
+  let middle = R.re_union l (R.re_union k (R.re_plus m)) in
+  let swapped = R.re_union (R.re_plus m) (R.re_union l k) in
+  assert (R.equiv middle swapped);
+  N.lemma_star_congr middle swapped;
+  N.lemma_star_union_plus m (R.re_union l k);
+  R.lemma_union_comm m (R.re_union l k);
+  N.lemma_star_congr (R.re_union m (R.re_union l k)) (R.re_union (R.re_union l k) m)
+
 let lemma_rewrite (#a:eqtype) (v:expr -> GTot (R.lang a)) (boolean:expr -> GTot bool)
     (predicate:expr -> a -> bool) (e out:expr) =
   lemma_models v boolean predicate e;
@@ -56,6 +73,15 @@ let lemma_rewrite (#a:eqtype) (v:expr -> GTot (R.lang a)) (boolean:expr -> GTot 
           | S.Plus body ->
             lemma_models v boolean predicate (union body b);
             N.lemma_star_union_plus (v body) (v b)
+          | S.Union u q ->
+            lemma_models v boolean predicate u;
+            lemma_models v boolean predicate q;
+            (match S.view u,S.view b with
+             | S.Star first,S.Plus last ->
+               lemma_models v boolean predicate (union first q);
+               lemma_models v boolean predicate (union (union first q) last);
+               lemma_nested_star_union (v first) (v q) (v last)
+             | _,_ -> ())
           | _ -> ())
        | S.Concat a b ->
          lemma_models v boolean predicate a;

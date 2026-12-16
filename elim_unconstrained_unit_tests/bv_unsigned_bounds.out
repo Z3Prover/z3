@@ -1,0 +1,6 @@
+arena
+sat
+(((bvule x hi) true)
+ ((= hi #xff) true)
+ ((bvule lo y) true)
+ ((= lo #x00) true))

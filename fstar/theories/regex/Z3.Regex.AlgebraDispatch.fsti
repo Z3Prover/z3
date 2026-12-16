@@ -14,6 +14,7 @@ let allchar (e:expr) =
   e = App (S.decl 439 "re.allchar" [] (get_sort e)) []
 let concat (x y:expr) = S.binary_expr (get_sort x) op_re_concat "re.++" x y
 let plus (x:expr) = S.unary_expr (get_sort x) op_re_plus "re.+" x
+let union (x y:expr) = S.binary_expr (get_sort x) op_re_union "re.union" x y
 
 let rewrite (e:expr) : option expr =
   match S.view e with
@@ -35,6 +36,11 @@ let rewrite (e:expr) : option expr =
       | _, _ -> None)
   | S.Star x -> if allchar x then Some (S.full_expr (get_sort e)) else None
   | S.Plus x -> (match S.view x with S.Plus _ -> Some x | _ -> None)
+  | S.Union x y ->
+    (match S.view x, S.view y with
+     | S.Union a b, S.Union c d ->
+       if b = c then Some (union a (union b d)) else Some (union y x)
+     | _, _ -> Some (union y x))
   | _ -> None
 
 let check (a b:expr) =

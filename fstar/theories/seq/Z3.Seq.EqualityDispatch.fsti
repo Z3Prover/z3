@@ -61,7 +61,10 @@ type condition =
   | ElementEqual : expr -> expr -> condition
   | WordEqual : list piece -> list piece -> condition
   | Prefix : list piece -> list piece -> condition
+  | Member : expr -> list piece -> condition
+  | Contains : list piece -> list piece -> condition
   | Both : condition -> condition -> condition
+  | Either : condition -> condition -> condition
   | Opaque : expr -> condition
 let both (x y:condition) =
   match x,y with
@@ -69,6 +72,12 @@ let both (x y:condition) =
   | Truth true,_ -> y
   | _,Truth true -> x
   | _ -> Both x y
+let either (x y:condition) =
+  match x,y with
+  | Truth true,_ | _,Truth true -> Truth true
+  | Truth false,_ -> y
+  | _,Truth false -> x
+  | _ -> Either x y
 let element_equal (x y:expr) =
   if x = y then Truth true
   else if different x y then Truth false else ElementEqual x y
@@ -93,6 +102,38 @@ let rec prefix (fuel:nat) (xs ys:list piece) : Tot condition =
     if head = Truth false then head else both head (prefix (fuel-1) xt yt)
   | _ -> Prefix a b
 
+let rec contains (fuel:nat) (xs ys:list expr) : Tot (option bool) =
+  if fuel = 0 then None else
+  match prefix 32 (elements ys) (elements xs) with
+  | Truth true -> Some true
+  | Truth false ->
+    (match xs with [] -> Some false | _::rest -> contains (fuel-1) rest ys)
+  | _ -> None
+
+let rec prune (xs:list piece) (needle:expr) : Tot (list piece) =
+  match xs with
+  | [] -> []
+  | Element x::rest ->
+    if different x needle then prune rest needle else Element x::prune rest needle
+  | Atom x::rest -> Atom x::prune rest needle
+let member (xs:list piece) (needle:expr) =
+  let rest = prune xs needle in
+  if rest = [] then Truth false else Member needle rest
+let rec contains_parts (fuel:nat) (xs ys:list piece) : Tot condition =
+  if fuel = 0 then Contains xs ys else
+  match xs with
+  | [] -> equality 32 ys []
+  | Element _::rest ->
+    either (prefix 32 ys xs) (contains_parts (fuel-1) rest ys)
+  | _ -> Contains xs ys
+let contains_condition (xs ys:list piece) (e:expr) =
+  match ys with
+  | [] -> Truth true
+  | Element needle::rest ->
+    let out = member xs needle in
+    if rest = [] || out = Truth false then out else Opaque e
+  | _ -> contains_parts 32 xs ys
+
 let element_equality (e:expr) : option (expr & expr) =
   match e with
   | App _ [x;y] ->
@@ -105,12 +146,18 @@ let rec normalize (fuel:nat) (e:expr) : Tot condition (decreases %[fuel; 0]) =
   | C.Constant b -> Truth b
   | C.Equal x y -> equality 32 (pieces 32 x) (pieces 32 y)
   | C.Prefix x y -> prefix 32 (pieces 32 x) (pieces 32 y)
+  | C.Contains x y ->
+    (match G.evaluate 16 x, G.evaluate 16 y with
+     | Some xs,Some ys ->
+       (match contains 512 xs ys with Some b -> Truth b | _ -> Opaque e)
+     | _ -> contains_condition (pieces 32 x) (pieces 32 y) e)
   | _ ->
     (match element_equality e with
      | Some (x,y) -> element_equal x y
      | None ->
        (match B.boolean_view e with
         | B.Junction true xs -> normalize_many (fuel-1) xs
+        | B.Junction false xs -> normalize_any (fuel-1) xs
         | _ -> Opaque e))
 and normalize_many (fuel:nat) (xs:list expr) : Tot condition (decreases %[fuel; 1; xs]) =
   match xs with
@@ -118,13 +165,22 @@ and normalize_many (fuel:nat) (xs:list expr) : Tot condition (decreases %[fuel; 
   | x::rest ->
     let head = normalize fuel x in
     if head = Truth false then head else both head (normalize_many fuel rest)
+and normalize_any (fuel:nat) (xs:list expr) : Tot condition (decreases %[fuel; 1; xs]) =
+  match xs with
+  | [] -> Truth false
+  | x::rest ->
+    let head = normalize fuel x in
+    if head = Truth true then head else either head (normalize_any fuel rest)
 let rec same (x y:condition) : Tot bool (decreases x) =
   match x,y with
   | Truth a,Truth b -> a = b
   | ElementEqual a b,ElementEqual c d -> (a=c && b=d) || (a=d && b=c)
   | WordEqual a b,WordEqual c d -> (a=c && b=d) || (a=d && b=c)
   | Prefix a b,Prefix c d -> a=c && b=d
+  | Member a b,Member c d -> a=c && b=d
+  | Contains a b,Contains c d -> a=c && b=d
   | Both a b,Both c d -> same a c && same b d
+  | Either a b,Either c d -> same a c && same b d
   | Opaque a,Opaque b -> a=b
   | _ -> false
 let check (x y:expr) =
@@ -146,7 +202,10 @@ let rec meaning (#a:eqtype) (sequence:expr -> GTot (Q.seq a)) (element:expr -> G
   | ElementEqual x y -> element x = element y
   | WordEqual xs ys -> word sequence element xs = word sequence element ys
   | Prefix xs ys -> Q.semantic_prefix (word sequence element xs) (word sequence element ys)
+  | Member x xs -> Q.semantic_contains (word sequence element xs) [element x]
+  | Contains xs ys -> Q.semantic_contains (word sequence element xs) (word sequence element ys)
   | Both x y -> meaning sequence element boolean x && meaning sequence element boolean y
+  | Either x y -> meaning sequence element boolean x || meaning sequence element boolean y
   | Opaque e -> boolean e
 let model (#a:eqtype) (sequence:expr -> GTot (Q.seq a)) (element:expr -> GTot a)
     (integer:expr -> GTot int) (boolean:expr -> GTot bool) : GTot prop =

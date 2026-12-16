@@ -176,23 +176,18 @@ let check (a b:expr) : bool =
 // Extend, rather than strengthen, the preceding dispatcher's interpretation.
 noeq type interpretation = {
   base:X.interpretation;
-  principal:T.principal_basis base.X.basis;
   power_classifier:P.classifier;
-  outside_asin:real -> GTot real;
-  outside_acos:real -> GTot real;
-  outside_acosh:real -> GTot real;
-  outside_atanh:real -> GTot real;
 }
 let meaning (m:interpretation) (o:operation) (x:real) : GTot real =
   match o with
-  | Asin -> T.asin m.base.X.basis m.principal m.outside_asin x
-  | Acos -> T.acos m.base.X.basis m.principal m.outside_acos x
-  | Atan -> T.atan m.base.X.basis m.principal x
+  | Asin -> T.asin m.base.X.basis m.base.X.principal m.base.X.outside_asin x
+  | Acos -> T.acos m.base.X.basis m.base.X.principal m.base.X.outside_acos x
+  | Atan -> T.atan m.base.X.basis m.base.X.principal x
   | Sinh -> T.sinh m.base.X.basis x | Cosh -> T.cosh m.base.X.basis x
   | Tanh -> T.tanh m.base.X.basis m.base.X.quotient x
   | Asinh -> T.asinh m.base.X.basis x
-  | Acosh -> T.acosh m.base.X.basis m.outside_acosh x
-  | Atanh -> T.atanh m.base.X.basis m.outside_atanh x
+  | Acosh -> T.acosh m.base.X.basis m.base.X.outside_acosh x
+  | Atanh -> T.atanh m.base.X.basis m.base.X.outside_atanh x
 val value (m:interpretation) (e:expr) : GTot real
 val lemma_contract (m:interpretation) (a b:expr)
   : Lemma (requires contract a == Some b) (ensures value m a == value m b)

@@ -28,13 +28,13 @@ public:
 
 rewrite_session::rewrite_session(ast_manager& m, params_ref const& p):
     m_owned_arena(alloc(rewrite_arena, m)), m_arena(*m_owned_arena), m_builder(m_arena, p),
-    m_bridge(m_arena), m_inputs(m), m_rewriter(m_arena, p), m_params(p) {
+    m_bridge(m_arena), m_inputs(m), m_rewriter(m_arena, p), m_params(p), m_arena_params(m_params) {
     m_arena.set_statistics(&m_statistics);
 }
 
 rewrite_session::rewrite_session(rewrite_arena& arena, params_ref const& p):
     m_arena(arena), m_builder(arena, p), m_bridge(arena), m_inputs(m_builder.m),
-    m_rewriter(arena, p), m_params(p) {}
+    m_rewriter(arena, p), m_params(p), m_arena_params(m_params) {}
 
 unsigned rewrite_session::add_root(expr* term) {
     if (!term || !is_ground(term) || has_quantifiers(term))
@@ -59,7 +59,7 @@ proof_ref rewrite_session::proof(unsigned slot) {
 }
 
 void rewrite_session::step() {
-    if (m_steps >= arena_params(m_params).max_steps())
+    if (m_steps >= m_arena_params.max_steps())
         throw rewriter_exception(Z3_MAX_STEPS_MSG);
     ++m_steps;
 }
@@ -100,7 +100,7 @@ void rewrite_session::rewrite() {
     m_rewriter.prepare_plugins();
     m_steps = 0;
     m_rewriter.normalize_query([&] { step(); }, [&](node_id n) {
-        return arena_params(m_params).private_store() && private_store(n);
+        return m_arena_params.private_store() && private_store(n);
     });
     session.commit();
 }
@@ -154,7 +154,7 @@ rewrite_session::compression_status rewrite_session::compress_bv() {
     trial session(m_arena);
     m_steps = m_trials = 0;
     struct pair { node_id x, y; func_decl* decl; };
-    unsigned max_trials = arena_params(m_params).max_trials();
+    unsigned max_trials = m_arena_params.max_trials();
     auto status = compression_status::trial_limit;
     while (m_trials < max_trials) {
         cost best_cost = measure();

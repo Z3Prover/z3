@@ -10,6 +10,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_array_rewriter.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/datatype_decl_plugin.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/ast_pp.h"
@@ -321,6 +322,112 @@ void tst_arena_certified_expansion() {
             basic.updt_params(params);
             check(basic, m.mk_eq(one_two, int_one), p);
         }
+        auto check_scalar = [&](sort* scalar) {
+            expr_ref x(m.mk_const(symbol("choice_scalar_x"), scalar), m);
+            expr_ref y(m.mk_const(symbol("choice_scalar_y"), scalar), m);
+            expr_ref z(m.mk_const(symbol("choice_scalar_z"), scalar), m);
+            boolean_check(m.mk_ite(t, x, y), x);
+            boolean_check(m.mk_ite(p, x, x), x);
+            expr_ref reversed(m.mk_ite(p, y, x), m);
+            boolean_check(m.mk_ite(not_p, x, y), reversed);
+            expr_ref same(m.mk_ite(p, x, y), m), repeated(m.mk_ite(p, x, z), m);
+            boolean_check(m.mk_ite(p, same, z), repeated);
+            expr_ref else_choice(m.mk_ite(p, y, z), m);
+            boolean_check(m.mk_ite(p, x, else_choice), repeated);
+            expr_ref selected(m.mk_ite(q, x, y), m);
+            expr_ref merged_then(m.mk_ite(p_or_q, x, y), m);
+            boolean_check(m.mk_ite(p, x, selected), merged_then);
+            expr_ref merged_else(m.mk_ite(pq, x, y), m);
+            boolean_check(m.mk_ite(p, selected, y), merged_else);
+            expr_ref opposite_condition(m.mk_and(p, not_q), m);
+            expr_ref opposite(m.mk_ite(opposite_condition, y, x), m);
+            boolean_check(m.mk_ite(p, selected, x), opposite);
+            expr_ref other(m.mk_ite(r, x, y), m);
+            expr_ref left(m.mk_and(p, q), m), right(m.mk_and(not_p, r), m);
+            expr_ref condition(m.mk_or(left, right), m);
+            expr_ref merged(m.mk_ite(condition, x, y), m);
+            boolean_check(m.mk_ite(p, selected, other), merged);
+            expr_ref exchanged(m.mk_ite(r, y, x), m), not_r(m.mk_not(r), m);
+            expr_ref negative_right(m.mk_and(not_p, not_r), m);
+            expr_ref exchanged_condition(m.mk_or(left, negative_right), m);
+            expr_ref exchanged_target(m.mk_ite(exchanged_condition, x, y), m);
+            check(basic, m.mk_ite(p, selected, exchanged), exchanged_target);
+
+            boolean_check(m.mk_eq(x, x), t);
+            expr* repeated_pair[] = {x, x};
+            expr* repeated_triple[] = {x, y, x};
+            boolean_check(m.mk_distinct(2, repeated_pair), f);
+            boolean_check(m.mk_distinct(3, repeated_triple), f);
+            expr_ref xy(m.mk_eq(x, y), m), yx(m.mk_eq(y, x), m);
+            expr_ref xz(m.mk_eq(x, z), m), yz(m.mk_eq(y, z), m);
+            expr* pair[] = {x, y};
+            boolean_check(m.mk_distinct(2, pair), m.mk_not(xy), true);
+            boolean_check(m.mk_eq(same, x), m.mk_or(p, yx), true);
+            boolean_check(m.mk_eq(same, y), m.mk_or(not_p, xy), true);
+            expr_ref unresolved(m.mk_ite(p, xz, yz), m);
+            boolean_check(m.mk_eq(same, z), unresolved, true);
+            expr_ref same_then(m.mk_or(q, yx), m), same_else(m.mk_or(not_q, xy), m);
+            expr_ref paired(m.mk_ite(p, same_then, same_else), m);
+            boolean_check(m.mk_eq(same, selected), paired, true);
+            expr_ref reversed_q(m.mk_ite(q, y, x), m);
+            expr_ref exchanged_then(m.mk_or(not_q, yx), m), exchanged_else(m.mk_or(q, xy), m);
+            expr_ref paired_exchanged(m.mk_ite(p, exchanged_then, exchanged_else), m);
+            boolean_check(m.mk_eq(same, reversed_q), paired_exchanged, true);
+            boolean_params.set_bool("sort_eq", true);
+            basic.updt_params(boolean_params);
+            boolean_check(yx, xy, true);
+            boolean_params.set_bool("sort_eq", false);
+            basic.updt_params(boolean_params);
+            check(basic, yx, nullptr);
+            expr* triple[] = {x, y, z};
+            check(basic, m.mk_distinct(3, triple), nullptr);
+            boolean_params.set_bool("blast_distinct", true);
+            basic.updt_params(boolean_params);
+            expr_ref nxy(m.mk_not(xy), m), nxz(m.mk_not(xz), m), nyz(m.mk_not(yz), m);
+            expr* differences[] = {nxy, nxz, nyz};
+            boolean_check(m.mk_distinct(3, triple), m.mk_and(differences), true);
+            boolean_params.set_bool("blast_distinct", false);
+            basic.updt_params(boolean_params);
+            check(basic, m.mk_distinct(3, triple), nullptr);
+            expr_ref guarded(m.mk_ite(pq, x, y), m);
+            check(basic, m.mk_eq(guarded, z), nullptr);
+            expr_ref nested(m.mk_ite(q, same, z), m);
+            check(basic, m.mk_eq(nested, x), nullptr);
+            expr* four_values[] = {x, y, z, x};
+            check(basic, m.mk_distinct(4, four_values), nullptr);
+            params_ref no_elim;
+            no_elim.set_bool("elim_ite", false);
+            basic.updt_params(no_elim);
+            check(basic, m.mk_eq(same, z), nullptr);
+            basic.updt_params(params);
+            check(basic, m.mk_eq(same, z), unresolved);
+
+            expr* four_conditions[] = {p, q, r, fourth};
+            expr_ref conjunction(m.mk_and(four_conditions), m);
+            expr_ref negative_condition(m.mk_not(conjunction), m);
+            check(basic, m.mk_ite(negative_condition, x, y), nullptr);
+            expr_ref w(m.mk_const(symbol("choice_scalar_w"), scalar), m);
+            expr_ref v(m.mk_const(symbol("choice_scalar_v"), scalar), m);
+            expr_ref tail(m.mk_ite(p, w, v), m), branch(m.mk_ite(r, z, tail), m);
+            expr_ref tree(m.mk_ite(q, y, branch), m);
+            check(basic, m.mk_ite(not_p, x, tree), nullptr);
+            params_ref disabled;
+            disabled.set_bool("ite_extra_rules", false);
+            basic.updt_params(disabled);
+            check(basic, m.mk_ite(p, selected, x), nullptr);
+            check(basic, m.mk_eq(same, z), nullptr);
+            basic.updt_params(params);
+        };
+        sort_ref scalar(m.mk_uninterpreted_sort(symbol("choice_scalar")), m);
+        check_scalar(scalar);
+        array_util scalar_arrays(m);
+        sort_ref array_scalar(scalar_arrays.mk_array_sort(scalar, arith.mk_int()), m);
+        check_scalar(array_scalar);
+        datatype_util datatypes(m);
+        func_decl_ref first(m), second(m), pair(m);
+        sort_ref datatype_scalar = datatypes.mk_pair_datatype(
+            arith.mk_int(), m.mk_bool_sort(), first, second, pair);
+        check_scalar(datatype_scalar);
         expr_ref real_atom(m.mk_const(symbol("choice_real_refusal"), arith.mk_real()), m);
         check(basic, m.mk_eq(real_atom, real_atom), nullptr);
         check(basic, m.mk_eq(integer_atom, integer_y), nullptr);
@@ -841,6 +948,27 @@ void tst_arena_certified_expansion() {
                 check(sequences, seq.str.mk_concat(literal, x), x);
                 check(sequences, seq.str.mk_concat(x, literal), x);
                 check(sequences, seq.str.mk_length(literal), zero);
+                check(sequences, seq.str.mk_itos(negative), literal);
+                expr_ref negated_positive(arith.mk_uminus(three), m);
+                check(sequences, seq.str.mk_itos(negated_positive), literal);
+                check(sequences, seq.str.mk_stoi(literal), negative);
+                check(sequences, seq.str.mk_stoi(empty), negative);
+                check(sequences, seq.str.mk_itos(zero), nullptr);
+                check(sequences, seq.str.mk_itos(three), nullptr);
+                check(sequences, seq.str.mk_itos(huge_negative), nullptr);
+                check(sequences, seq.str.mk_itos(offset), nullptr);
+                check(sequences, seq.str.mk_stoi(x), nullptr);
+                expr_ref digits(seq.str.mk_string("0123"), m);
+                check(sequences, seq.str.mk_stoi(digits), nullptr);
+                sort* print_domain[] = {offset->get_sort()};
+                func_decl_ref print_namesake(m.mk_func_decl(symbol("str.from_int"), 1, print_domain, s), m);
+                expr_ref opaque_print(m.mk_app(print_namesake, negative.get()), m);
+                check(sequences, opaque_print, nullptr);
+                sort* parse_domain[] = {s};
+                func_decl_ref parse_namesake(m.mk_func_decl(symbol("str.to_int"), 1, parse_domain,
+                                                            offset->get_sort()), m);
+                expr_ref opaque_parse(m.mk_app(parse_namesake, literal.get()), m);
+                check(sequences, opaque_parse, nullptr);
             }
             auto* re_sort = seq.re.mk_re(s);
             expr_ref r(m.mk_const(symbol("certified_re_r"), re_sort), m);
