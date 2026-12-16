@@ -1,0 +1,179 @@
+module Z3.Seq.EqualityDispatch
+
+#set-options "--fuel 3 --ifuel 1 --z3rlimit 50"
+
+open Z3.Ast.Syntax
+open Z3.Ast.Tags
+module S = Z3.Seq.RewriteDispatch
+module C = Z3.Seq.ScalarDispatch
+module G = Z3.Seq.GroundDispatch
+module B = Z3.Seq.BoundaryDispatch
+module Q = Z3.Seq.Semantics
+module D = Z3.Ast.Scope
+module V = Z3.Datatype.Value
+module L = FStar.List.Tot
+
+type piece = | Atom : expr -> piece | Element : expr -> piece
+let rec elements (xs:list expr) : Tot (list piece) =
+  match xs with [] -> [] | x::rest -> Element x :: elements rest
+let rec pieces (fuel:nat) (e:expr) : Tot (list piece) (decreases %[fuel; 0]) =
+  if fuel = 0 then [Atom e] else
+  match G.literal e with
+  | Some xs -> elements xs
+  | None ->
+    (match S.view e with
+     | S.Empty -> []
+     | S.Unit x -> [Element x]
+     | S.Concat xs ->
+       let out = pieces_many (fuel-1) xs in
+       if L.length out <= 512 then out else [Atom e]
+     | _ -> [Atom e])
+and pieces_many (fuel:nat) (xs:list expr)
+  : Tot (list piece) (decreases %[fuel; 1; xs]) =
+  match xs with [] -> [] | x::rest -> L.append (pieces fuel x) (pieces_many fuel rest)
+
+let rec strip (xs ys:list piece) : Tot (list piece & list piece) (decreases xs) =
+  match xs, ys with
+  | x::xt, y::yt -> if x = y then strip xt yt else xs,ys
+  | _ -> xs,ys
+let trim (xs ys:list piece) =
+  let a,b = strip xs ys in
+  let c,d = strip (L.rev a) (L.rev b) in
+  L.rev c,L.rev d
+let literal_key (e:expr) : option (int & int) =
+  match S.number e with
+  | Some n -> Some (0,n)
+  | None ->
+    (match e with
+     | App f [] ->
+       (match f.int_params with
+        | [n] -> if G.valid_character n && e = G.character n then Some (1,n) else None
+        | _ -> None)
+     | _ -> None)
+let different (x y:expr) =
+  get_sort x = get_sort y &&
+  (match literal_key x, literal_key y with
+   | Some (k,n), Some (j,m) -> k = j && n <> m
+   | _ -> false)
+
+type condition =
+  | Truth : bool -> condition
+  | ElementEqual : expr -> expr -> condition
+  | WordEqual : list piece -> list piece -> condition
+  | Prefix : list piece -> list piece -> condition
+  | Both : condition -> condition -> condition
+  | Opaque : expr -> condition
+let both (x y:condition) =
+  match x,y with
+  | Truth false,_ | _,Truth false -> Truth false
+  | Truth true,_ -> y
+  | _,Truth true -> x
+  | _ -> Both x y
+let element_equal (x y:expr) =
+  if x = y then Truth true
+  else if different x y then Truth false else ElementEqual x y
+let rec equality (fuel:nat) (xs ys:list piece) : Tot condition =
+  if fuel = 0 then WordEqual xs ys else
+  let a,b = trim xs ys in
+  match a,b with
+  | [],[] -> Truth true
+  | Element _::_,[] | [],Element _::_ -> Truth false
+  | Element x::xt,Element y::yt ->
+    let head = element_equal x y in
+    if head = Truth false then head else both head (equality (fuel-1) xt yt)
+  | _ -> WordEqual a b
+let rec prefix (fuel:nat) (xs ys:list piece) : Tot condition =
+  if fuel = 0 then Prefix xs ys else
+  let a,b = strip xs ys in
+  match a,b with
+  | [],_ -> Truth true
+  | _,[] -> equality fuel a []
+  | Element x::xt,Element y::yt ->
+    let head = element_equal x y in
+    if head = Truth false then head else both head (prefix (fuel-1) xt yt)
+  | _ -> Prefix a b
+
+let element_equality (e:expr) : option (expr & expr) =
+  match e with
+  | App _ [x;y] ->
+    if get_sort x = get_sort y && (get_sort x = S.int_sort || get_sort x = G.char_sort) &&
+       e = C.equal x y then Some (x,y) else None
+  | _ -> None
+let rec normalize (fuel:nat) (e:expr) : Tot condition (decreases %[fuel; 0]) =
+  if fuel = 0 then Opaque e else
+  match C.boolean_view e with
+  | C.Constant b -> Truth b
+  | C.Equal x y -> equality 32 (pieces 32 x) (pieces 32 y)
+  | C.Prefix x y -> prefix 32 (pieces 32 x) (pieces 32 y)
+  | _ ->
+    (match element_equality e with
+     | Some (x,y) -> element_equal x y
+     | None ->
+       (match B.boolean_view e with
+        | B.Junction true xs -> normalize_many (fuel-1) xs
+        | _ -> Opaque e))
+and normalize_many (fuel:nat) (xs:list expr) : Tot condition (decreases %[fuel; 1; xs]) =
+  match xs with
+  | [] -> Truth true
+  | x::rest ->
+    let head = normalize fuel x in
+    if head = Truth false then head else both head (normalize_many fuel rest)
+let rec same (x y:condition) : Tot bool (decreases x) =
+  match x,y with
+  | Truth a,Truth b -> a = b
+  | ElementEqual a b,ElementEqual c d -> (a=c && b=d) || (a=d && b=c)
+  | WordEqual a b,WordEqual c d -> (a=c && b=d) || (a=d && b=c)
+  | Prefix a b,Prefix c d -> a=c && b=d
+  | Both a b,Both c d -> same a c && same b d
+  | Opaque a,Opaque b -> a=b
+  | _ -> false
+let check (x y:expr) =
+  Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
+  D.scoped [] x && D.scoped [] y &&
+  get_sort x = bool_sort && get_sort y = bool_sort &&
+  same (normalize 16 x) (normalize 16 y)
+
+let value (#a:Type) (sequence:expr -> GTot (Q.seq a)) (element:expr -> GTot a) (p:piece)
+  : GTot (Q.seq a) =
+  match p with Atom e -> sequence e | Element e -> [element e]
+let rec word (#a:Type) (sequence:expr -> GTot (Q.seq a)) (element:expr -> GTot a)
+    (xs:list piece) : GTot (Q.seq a) =
+  match xs with [] -> [] | x::rest -> Q.concat (value sequence element x) (word sequence element rest)
+let rec meaning (#a:eqtype) (sequence:expr -> GTot (Q.seq a)) (element:expr -> GTot a)
+    (boolean:expr -> GTot bool) (c:condition) : GTot bool =
+  match c with
+  | Truth b -> b
+  | ElementEqual x y -> element x = element y
+  | WordEqual xs ys -> word sequence element xs = word sequence element ys
+  | Prefix xs ys -> Q.semantic_prefix (word sequence element xs) (word sequence element ys)
+  | Both x y -> meaning sequence element boolean x && meaning sequence element boolean y
+  | Opaque e -> boolean e
+let model (#a:eqtype) (sequence:expr -> GTot (Q.seq a)) (element:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) : GTot prop =
+  G.model sequence element integer boolean /\
+  (forall e. boolean e == B.boolean_meaning integer boolean e) /\
+  (forall e x y. element_equality e == Some (x,y) ==>
+    boolean e == (element x = element y)) /\
+  (forall x y. different x y ==> element x <> element y)
+
+val lemma_normalize (#a:eqtype) (sequence:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (fuel:nat) (e:expr)
+  : Lemma (requires model sequence element integer boolean)
+          (ensures meaning sequence element boolean (normalize fuel e) == boolean e)
+val lemma_check_values (#a:eqtype) (sequence:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (x y:expr)
+  : Lemma (requires model sequence element integer boolean /\ check x y)
+          (ensures boolean x == boolean y)
+val lemma_check (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
+    (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+    (sequence:expr -> GTot (Q.seq a)) (element:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (project:(s:sort -> V.value base sigma s -> GTot bool)) (x y:expr)
+  : Lemma (requires check x y /\ model sequence element integer boolean /\
+      (forall e. D.scoped [] e /\ get_sort e == bool_sort ==>
+        boolean e == C.typed_boolean sigma i rho project e) /\
+      (forall (s:sort) (u v:V.value base sigma s).
+        s == bool_sort /\ project s u == project s v ==> u == v))
+    (ensures V.evaluate sigma i [] rho x == V.evaluate sigma i [] rho y)

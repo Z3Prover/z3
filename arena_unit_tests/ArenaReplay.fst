@@ -34,6 +34,10 @@ module ClosureRegex = Z3.Regex.ClosureDispatch
 module AlgebraRegex = Z3.Regex.AlgebraDispatch
 module MembershipRegex = Z3.Regex.MembershipDispatch
 module StructuralRegex = Z3.Regex.StructuralDispatch
+module GroundRegex = Z3.Regex.GroundDispatch
+module LanguageRegex = Z3.Regex.LanguageDispatch
+module IntervalWordRegex = Z3.Regex.IntervalWordDispatch
+module LoopAlgebraRegex = Z3.Regex.LoopAlgebraDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
 module ExtendedSets = Z3.FiniteSet.ExtendedDispatch
 module EqualitySets = Z3.FiniteSet.EqualityDispatch
@@ -58,6 +62,10 @@ module FloatingPointArithmetic = Z3.FloatingPoint.ArithmeticDispatch
 module FloatingPointConversion = Z3.FloatingPoint.ConversionDispatch
 module BoundarySequence = Z3.Seq.BoundaryDispatch
 module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
+module EqualitySequence = Z3.Seq.EqualityDispatch
+module ReplacementSequence = Z3.Seq.ReplacementDispatch
+module ExtendedSearchSequence = Z3.Seq.SearchExtendedDispatch
+module NumericSequence = Z3.Seq.NumericDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -76,11 +84,19 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      AlgebraRegex.check a b ||
      MembershipRegex.check a b ||
      StructuralRegex.check a b ||
+     GroundRegex.check a b ||
+     LanguageRegex.check a b ||
+     IntervalWordRegex.check a b ||
+     LoopAlgebraRegex.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
      ConditionalSequence.check a b || ElementSequence.check a b || CharacterSequence.check a b ||
      BoundarySequence.check a b || HigherOrderSequence.check a b ||
+     EqualitySequence.check a b ||
+     ReplacementSequence.check a b ||
+     ExtendedSearchSequence.check a b ||
+     NumericSequence.check a b ||
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||

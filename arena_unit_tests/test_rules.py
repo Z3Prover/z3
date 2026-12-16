@@ -475,6 +475,38 @@ class RegexStructuralScopedAcceptance(ScopedAcceptance):
     family = "regex-structural"
     row_numbers = {829, 833, 848, 850, 865, 866, 867, 872, 873, 878}
 
+class RegexGroundScopedAcceptance(ScopedAcceptance):
+    family = "regex-ground"
+    row_numbers = {917, 918, 939, 940, 941, 954, 955, 956, 958, 959}
+
+class RegexLanguageScopedAcceptance(ScopedAcceptance):
+    family = "regex-language"
+    row_numbers = {931, 932, 933, 976, 977, 978, 980, 982, 983, 984}
+
+class RegexIntervalWordScopedAcceptance(ScopedAcceptance):
+    family = "regex-interval-word"
+    row_numbers = {830, 859, 862, 863, 876, 935, 943, 946, 947, 948}
+
+class RegexLoopAlgebraScopedAcceptance(ScopedAcceptance):
+    family = "regex-loop-algebra"
+    row_numbers = {836, 837, 842, 843, 844, 845, 846, 847, 860, 861}
+
+class SequenceEqualityScopedAcceptance(ScopedAcceptance):
+    family = "sequence-equality"
+    row_numbers = {688, 690, 692, *range(810, 816), 821, 822, 823}
+
+class SequenceReplacementScopedAcceptance(ScopedAcceptance):
+    family = "sequence-replacement"
+    row_numbers = {676, 677, 678, 724, 729, 731, 732, 733, 735, 736}
+
+class SequenceSearchExtendedScopedAcceptance(ScopedAcceptance):
+    family = "sequence-search-extended"
+    row_numbers = {707, 708, 710, 712, 713, 715, 716, 717, 722, 723}
+
+class SequenceNumericScopedAcceptance(ScopedAcceptance):
+    family = "sequence-numeric"
+    row_numbers = {780, 781, 783, 785, 786, 787, 789, 805, 816, 817}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"
