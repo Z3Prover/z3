@@ -7,6 +7,16 @@ and at most 32 shared workers. Push only `arena3`, then immediately pull arena.
 The arena1-specific branch, worker and schedule directions below are retained
 source-stream history, not instructions to switch this checkout.
 
+The required post-`bca635e1c` pull integrates R30 `a095c06b0` without losing
+row 670: **1055 ACCEPT / 89 PARTIAL / 1 unsupported**, **264 frames**.
+All 263 distinct parent frames, incoming 1,144 dictionaries, exact local row 670
+and both scoped-narrative streams are preserved. The implementation is
+byte-identical to the validated containment milestone: all 699 source
+identities and all 494 proof-source/checked/tool identities match, with the
+163 genuine producer inputs unchanged. Reuse its native/proof/client/harness
+gates; fresh metadata audits, 19 renderer tests and two deterministic renders
+pass. This integration adds zero proof gains and no fresh full-matrix claim.
+
 The validated R29 integration of `ae357ba44`, published as `7eaa168dd`,
 retains **1054 ACCEPT / 90 PARTIAL /
 1 unsupported** and **261 frames**. It selects the incoming 1,144 case
