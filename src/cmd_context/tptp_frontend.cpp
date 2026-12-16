@@ -3078,6 +3078,27 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return true;
     }
 
+    bool equality_without_predicate(expr* x, expr* y, expr_ref& result) {
+        expr_free_vars vars;
+        vars.accumulate(x);
+        vars.accumulate(y);
+        if (vars.contains(0))
+            return false;
+        inv_var_shifter shift(m);
+        expr_ref lhs(m), rhs(m);
+        shift(x, 1, lhs);
+        shift(y, 1, rhs);
+        result = m.mk_eq(lhs, rhs);
+        return true;
+    }
+
+    expr* predicate_arg(expr* e) {
+        if (!a.is_select(e) || to_app(e)->get_num_args() != 2)
+            return nullptr;
+        expr* p = to_app(e)->get_arg(0);
+        return is_var(p) && to_var(p)->get_idx() == 0 ? to_app(e)->get_arg(1) : nullptr;
+    }
+
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*,
                            expr_ref& result, proof_ref&) {
         if (is_lambda(q))
@@ -3095,27 +3116,23 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             return false;
         app* disj = to_app(body);
         for (unsigned i = 0; i < 2; ++i) {
-            if (!m.is_not(disj->get_arg(i), refl) || !is_forall(refl) ||
+            if (!m.is_not(disj->get_arg(i), refl))
+                continue;
+            expr* positive = disj->get_arg(1 - i);
+            // If x != y, the predicate z |-> (z = x) falsifies P(x) => P(y).
+            if ((x = predicate_arg(refl)) && (y = predicate_arg(positive)))
+                return equality_without_predicate(x, y, result);
+            if (!is_forall(refl) ||
                 to_quantifier(refl)->get_num_decls() != 1 ||
-                !relation_args(disj->get_arg(1 - i), 0, x, y))
+                !relation_args(positive, 0, x, y))
                 continue;
             expr *u, *v;
             if (!relation_args(to_quantifier(refl)->get_expr(), 1, u, v) ||
                 u != v || !is_var(u) || to_var(u)->get_idx() != 0)
                 continue;
-            expr_free_vars vars;
-            vars.accumulate(x);
-            vars.accumulate(y);
-            if (vars.contains(0))
-                return false;
             // Equality is itself a reflexive relation; every reflexive relation
             // also contains (x, y) whenever x = y.
-            inv_var_shifter shift(m);
-            expr_ref lhs(m), rhs(m);
-            shift(x, 1, lhs);
-            shift(y, 1, rhs);
-            result = m.mk_eq(lhs, rhs);
-            return true;
+            return equality_without_predicate(x, y, result);
         }
         return false;
     }

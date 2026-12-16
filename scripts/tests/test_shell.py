@@ -309,6 +309,26 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 relation_sorts = ("(Array U (Array U Bool))", "(Array Bool (Array Bool Bool))")
                 self.assertEqual(any(sort in dump for sort in relation_sorts), retains_relation)
 
+    def test_tptp_leibniz_equality(self):
+        cases = [
+            ("![F:$i>$i,G:$i>$i]: "
+             "((![P:($i>$i)>$o]: ((P @ F) => (P @ G))) => "
+             "![X:$i]: (F @ X) = (G @ X))", "Theorem", False),
+            ("![X:$i,Y:$i]: ((X = Y) <=> "
+             "![P:$i>$o]: ((P @ Y) | ~(P @ X)))", "Theorem", False),
+            ("~(![P:$o>$o]: ((P @ (P @ $true)) => (P @ $true)))",
+             "Theorem", True),
+        ]
+        for formula, status, retains_predicate in cases:
+            with self.subTest(formula=formula):
+                (self.root / "leibniz.p").write_text(f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=leibniz.smt2", "leibniz.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"% SZS status {status}\n", result.stdout)
+                dump = (self.root / "leibniz.smt2").read_text()
+                self.assertEqual("(P (Array " in dump, retains_predicate)
+
     def test_tptp_defined_lambda_witnesses(self):
         cases = [
             ("![C:$i]: ?[P:$i>$o]: ((P = (^ [X:$i]: (X = C))) & ?[Y:$i]: (P @ Y))",

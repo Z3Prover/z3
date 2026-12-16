@@ -31,6 +31,7 @@
 | SYO379 defined lambda witness | 0 | 1 | 1 |
 | SEV260 guarded lambda definition | 0 | 1 | 1 |
 | SYO194 nested projection witness | 0 | 1 | 1 |
+| SYO005 Leibniz equality | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -411,3 +412,30 @@ and a counter-satisfiable formula that no projection can witness.
 **Full-corpus comparison.** The new 16-worker sweep solved **2,108** of 4,495 problems at 5 s, compared with **2,103** in the preceding published sweep under the same settings. Fast Vampire misses changed **419 -> 414**. The raw comparison had 7 gains and 2 losses. A six-worker paired recheck reproduced 4 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEV056^5.p`, `SYO194^5.p`, `SYO200^5.p`, `SYO267^5.p`.
+
+### SYO005^1: reduce Leibniz equality before instantiation
+
+Vampire proved `Problems/SYO/SYO005^1.p` in **0.013 s** in an isolated
+proof run. The preceding Z3 timed out at five seconds.
+
+**Informal proof.** If every predicate true of `F` is true of `G`, choose
+the predicate `H |-> (H = F)`. It holds at `F`, so it holds at `G`, giving
+`F = G`. Hence `F(x) = G(x)` for every `x`, and no predicate on those
+results can distinguish them.
+
+**What Vampire did.** It unfolded the definitions (`f20`, `f21`) and
+turned the universal predicate implication (`f25`) into `F = G` via
+Leibniz equality elimination (`f32`). Argument congruence (`f42`) and
+superposition (`f44`) made the allegedly distinguishing predicate true
+and false of the same term (`f45`, `f46`).
+
+**Change.** Z3 rewrites `forall P. P(s) => P(t)` to `s = t` when neither
+argument depends on `P`. Equality implies the original formula by
+substitutivity; the predicate `z |-> (z = s)` proves the reverse. The
+rewriter shifts references to enclosing variables when removing `P`.
+
+**Focused comparison.** Z3 went from `Timeout` to `Theorem` in **0.017 s**.
+Disabling `tptp.lambda_witnesses` restored the timeout. The tests cover
+function arguments, reversed disjunct order, and a predicate-dependent
+argument that must not be rewritten. `SYO035^1.p` also went from timeout
+to `Theorem` in **0.025 s** in isolation.
