@@ -3011,6 +3011,31 @@ namespace {
 class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
     array_util m_array;
 
+    var* predicate_head(expr* literal) {
+        expr* atom;
+        if (!m.is_not(literal, atom))
+            atom = literal;
+        if (!m.is_bool(atom) || !m_array.is_select(atom))
+            return nullptr;
+        while (m_array.is_select(atom) && to_app(atom)->get_num_args() == 2)
+            atom = to_app(atom)->get_arg(0);
+        return is_var(atom) ? to_var(atom) : nullptr;
+    }
+
+    bool has_constant_counterexample(expr* f) {
+        unsigned arity = 0;
+        while (is_forall(f)) {
+            quantifier* all = to_quantifier(f);
+            arity += all->get_num_decls();
+            f = all->get_expr();
+        }
+        if (!arity)
+            return false;
+        var* head = predicate_head(f);
+        // The opposite constant predicate falsifies the literal at every tuple.
+        return head && head->get_idx() < arity;
+    }
+
     bool has_projection(quantifier* ex) {
         constexpr unsigned max_arity = 4;
         constexpr unsigned max_body_size = 128;
@@ -3056,16 +3081,8 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
             body = all->get_expr();
         expr *lhs, *rhs;
         if (!m.is_eq(body, lhs, rhs)) {
-            expr* atom = body;
-            if (m.is_not(body, lhs))
-                atom = lhs;
-            if (!m.is_bool(atom) || !m_array.is_select(atom))
-                return false;
-            while (m_array.is_select(atom) && to_app(atom)->get_num_args() == 2)
-                atom = to_app(atom)->get_arg(0);
-            // A predicate that is constantly true or false makes the literal
-            // hold regardless of the arguments at which it is applied.
-            return is_var(atom) && to_var(atom)->get_idx() == arity;
+            var* head = predicate_head(body);
+            return head && head->get_idx() == arity;
         }
 
         auto matches = [&](expr* lhs, expr* rhs) {
@@ -3103,7 +3120,7 @@ public:
         if (proofs_enabled() || m.proofs_enabled())
             return;
         for (unsigned i : indices())
-            if (has_witness(m_fmls[i].fml())) {
+            if (has_witness(m_fmls[i].fml()) || has_constant_counterexample(m_fmls[i].fml())) {
                 expr_ref contradiction(m.mk_false(), m);
                 m_fmls.update(i, dependent_expr(m, contradiction, nullptr, m_fmls[i].dep()));
                 return;

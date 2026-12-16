@@ -18,6 +18,7 @@
 | SYO lambda witnesses | 0 | 6 | 6 |
 | SEV383 predicate witness | 0 | 1 | 1 |
 | NUM418 projection witness | 0 | 1 | 1 |
+| SYN991 universal predicate | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -201,3 +202,30 @@ The targeted tests, default native suite, and CLI and Python smoke checks passed
 **Full-corpus comparison.** The sequential 16-worker sweeps solved **2,088 -> 2,090** of 4,495 problems at 5 s; fast Vampire misses changed **434 -> 434**. The raw comparison had 5 gains and 3 losses. A six-worker paired recheck reproduced 1 gains and 0 losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `NUM418^1.p`.
+
+### SYN991^1: refute universal predicate literals by constant instantiation
+
+Vampire refuted `Problems/SYN/SYN991^1.p` in **0.018 s** in the corpus
+report. The preceding Z3 solver gave up. The axioms define reflexivity and
+assert that every binary relation is reflexive.
+
+**Informal proof.** Take the empty relation `R = lambda x. lambda y. false`.
+The universal axiom states that `R(x,x)` holds for every individual `x`.
+But `R(x,x)` reduces to `false`, so the axioms are inconsistent.
+
+**What Vampire did.** It unfolded `refl` and extracted `R(x,x)` (`f11` to `f14`).
+Primitive instantiation chose disequality for `R` (`f16`), a different
+relation that is also false on the diagonal. After beta/eta normalization
+and clausification, the resulting `x != x` closes the proof (`f22` to `f25`).
+
+**Change.** Under the existing `tptp.lambda_witnesses` option, Z3 now
+refutes a universally quantified positive or negative predicate literal
+when the predicate head is bound by the universal prefix. Instantiating
+that binder with the opposite constant predicate falsifies the literal
+regardless of its arguments. The check allows multiple universal binders
+but does not cross an existential or apply to a fixed predicate head.
+
+**Focused comparison.** Z3 went from `GaveUp` in **0.928 s** to
+`Unsatisfiable` in **0.018 s**. Disabling the witness pass restored
+`GaveUp`. The targeted tests, default native suite, and CLI and Python
+smoke checks passed.

@@ -243,6 +243,26 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 dump = (self.root / "projection.smt2").read_text()
                 self.assertEqual("(assert false)" in dump, status == "Theorem")
 
+    def test_tptp_constant_predicate_counterexamples(self):
+        cases = [
+            ("![P:$i>$i>$o,X:$i]: (P @ X @ X)", "Unsatisfiable"),
+            ("![X:$i]: ![P:$i>$o]: ~(P @ X)", "Unsatisfiable"),
+            ("![X:$i]: ?[P:$i>$o]: (P @ X)", "Satisfiable"),
+            ("![P:$i>$o,X:$i]: (fixed @ P @ X)", "Satisfiable"),
+        ]
+        for formula, status in cases:
+            with self.subTest(formula=formula):
+                (self.root / "universal.p").write_text(
+                    f"thf(fixed_type,type,fixed:($i>$o)>$i>$o).\n"
+                    f"thf(ax,axiom,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=universal.smt2", "universal.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"% SZS status {status}\n", result.stdout)
+                dump = (self.root / "universal.smt2").read_text()
+                self.assertEqual("(assert false)" in dump, status == "Unsatisfiable")
+
     def test_api_trace_compatibility(self):
         (self.root / "trace.log").write_text('M "trace replayed"\n')
         for arguments in (("trace.log",), ("-log", "trace.log"),
