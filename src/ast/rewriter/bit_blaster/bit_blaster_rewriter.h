@@ -34,6 +34,9 @@ public:
     void cleanup();
     void start_rewrite();
     void end_rewrite(obj_map<func_decl, expr*>& const2bits, ptr_vector<func_decl> & newbits);
+    // Return to the state at the last start_rewrite, after a rewrite that was interrupted.
+    // There must be no push or pop in between.
+    void undo_rewrite();
     void get_translation(obj_map<func_decl, expr*>& const2bits, ptr_vector<func_decl> & newbits);
     void operator()(expr * e, expr_ref & result, proof_ref & result_proof);
     void push();
