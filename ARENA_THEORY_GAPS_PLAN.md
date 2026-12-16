@@ -1,6 +1,65 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: retained R33 and indexed-map union
+## Current arena3 continuation: source-identical R35 evidence integration
+
+The required pull of `029e3c7de` into published `b5409f67b` preserves
+**1082 ACCEPT / 62 PARTIAL / 1 unsupported**. All1,145 incoming case dictionaries
+are retained exactly, alongside all284 distinct parent frames and one zero-gain
+integration frame: **285frames**. Preserve all prior scoped/integration receipts
+and complete historical report/profile streams.
+
+All706 validated proof/runtime/native/producer sources match published R34.
+Reuse its exact authenticated proof,54-DAG/1,569-control runtime,86-client and
+native evidence rather than repeating unchanged gates. The affected documentary
+cone passes12metadata tests and19renderer tests (one existing optional skip);
+two independent renders produce byte-identical SVG/GIF/HTML.
+This is not a new proof gain or fresh full-matrix campaign.
+
+Continue on `arena3` with the five-minute monitor, one production-cache writer
+and32-worker aggregate ceiling. Push verified milestones only to `arena3`, then
+immediately pull `arena`. Next inspect actual652 guarded-access leaves; all
+remaining theory boundaries in the retained R34 plan below remain unchanged.
+
+## Historical arena3 continuation: retained R34 and indexed-map union
+
+This checkout stays `C:\z3arenea` on `arena3`, with the five-minute monitor,
+one production-cache writer and32-worker aggregate ceiling. Push verified
+milestones only to `arena3`, immediately pull `arena` and continue without a
+gain threshold. Other branch/cadence policies in retained streams are historical.
+
+The required post-push pull of `c3ac94c6f` into `b14e2291e` contributes eight
+analytic and two regex gains while retaining exact local605:
+**1082 ACCEPT / 62 PARTIAL / 1 unsupported**, **283frames**. Preserve all282
+distinct parent frames, all1,145 selected parent dictionaries, every published
+scoped/integration receipt and both complete report streams. This integration
+adds no local proof gain, full-matrix campaign or producer regeneration.
+Both Protocol receipts and all169 producer inputs remain byte-identical.
+
+The validation cone selects31transcendental DAGs/157controls,
+12regex-algebra DAGs/315controls, ten downstream regex-loop-algebra DAGs/
+550inherited controls, and605/547controls. Include complete proof/client
+dependencies, all86clients and forced fresh interface/body checks for the three
+changed dispatchers. Native sources and the R33 binary are unchanged; audit their
+exact identities rather than rebuilding unrelated targets.
+All selected runtime gates,426forced fresh queries,86clients,327harness tests,
+deterministic assets and706exact staged/raw source identities pass. Publish this
+verified integration before starting the next actual sequence/regex proof.
+
+| Remaining area | Count | Next work / boundary |
+|---|---:|---|
+| Sequence/regex/character |34 PARTIAL| Inspect actual652 guarded access and remaining regex leaves. Keep655/656 at their defined-accessor boundary; do not introduce unconditional map/nth equations or change out-of-range meanings. |
+| Arithmetic |9 PARTIAL| Algebraic evaluator118/119/162/197/198/199/239 must preserve option/degree/exponent and divisor guards. Tangent250needs its actual root/power leaves;253needs the nonzero-cosine premise. A top-level identity or lower pending count does not close either DAG. |
+| Array |1 PARTIAL|580: do not assume infinite carriers or distinct inhabitants without an explicit decision. |
+| Floating point |12 PARTIAL| Inspect1018/1023/1024; preserve rounding mode, NaN and signed-zero distinctions. |
+| Recursive definitions |6 PARTIAL|1127-1132 require definition/interpretation correspondence, not unconstrained unfolding axioms. |
+| Raw n-ary division |1 unsupported|196: preserve raw arity and div0 boundaries. |
+
+Bit-vectors remain **262 ACCEPT / 0 PARTIAL / 0 unsupported**. Preserve legacy
+div0 and conflicting odd-arity XNOR. Negative expression-form regex loop bounds
+and negative declaration parameters are distinct shapes; only the former gets
+the checked empty-language case. Ask before a significant semantic/profile choice.
+
+## Historical arena3 continuation: retained R33 and indexed-map union
 
 This checkout remains `C:\z3arenea` on `arena3`. Retain the five-minute monitor,
 one cache writer and32-worker aggregate ceiling. Push verified milestones only
