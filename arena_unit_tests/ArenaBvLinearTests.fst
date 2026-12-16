@@ -33,8 +33,51 @@ let linear_cases (w:pos) : bool =
   C.check (add w nonlinear nonlinear) (twice nonlinear)
 
 let malformed : expr =
-  App { decl_name = "bad-sub"; domain = [BV.bv_sort 4]; range = BV.bv_sort 4;
+  App { decl_name = "bad-sub"; domain = []; range = BV.bv_sort 4;
         interp = Some BV.op_sub; int_params = [4] } [x]
+
+let subtraction_cases : list (expr & expr) =
+  let sub w args = T.nary w BV.op_sub args in
+  let z = variable 4 "z" in
+  let source = sub 4 [x; y; z] in
+  let decl = App?.decl source in
+  let lowered = add 4 x (add 4 (unary 4 BV.op_neg y) (unary 4 BV.op_neg z)) in
+  let wide = variable 65 "wide" in
+  [(sub 4 [x], x);
+   (sub 4 [x; y], binary 4 BV.op_sub x y);
+   (source, binary 4 BV.op_sub (binary 4 BV.op_sub x y) z);
+   (source, lowered);
+   (sub 4 [x; y; z; y], sub 4 [binary 4 BV.op_sub x y; z; y]);
+   (sub 8 [num 8 1; num 8 2; num 8 3], num 8 252);
+   (sub 65 [wide], wide);
+   (sub 65 [wide; num 65 1; num 65 2], binary 65 BV.op_sub wide (num 65 3));
+   (source, binary 4 BV.op_sub x (binary 4 BV.op_sub y z));
+   (source, binary 4 BV.op_sub x y);
+   (source, sub 4 [y; x; z]);
+   (sub 4 [], num 4 0);
+   (App { decl with domain = [BV.bv_sort 4] } [x; y; z], lowered);
+   (App { decl with range = BV.bv_sort 8 } [x; y; z], lowered);
+   (App { decl with interp = None } [x; y; z], lowered);
+   (App { decl with int_params = [4; 0] } [x; y; z], lowered);
+   (sub 4 [x; y; num 8 0], binary 4 BV.op_sub x y);
+   (sub 4 [Var 0 (BV.bv_sort 4)], Var 0 (BV.bv_sort 4))]
+
+let subtraction_cases_length () : Lemma (FStar.List.Tot.length subtraction_cases == 18) =
+  assert_norm (FStar.List.Tot.length subtraction_cases == 18)
+
+fn run (index:FStar.UInt32.t)
+  requires emp
+  returns result:FStar.UInt32.t
+  ensures emp
+{
+  if (FStar.UInt32.v index >= 40200 && FStar.UInt32.v index < 40218) {
+    subtraction_cases_length ();
+    let a, b = FStar.List.Tot.index subtraction_cases (FStar.UInt32.v index - 40200);
+    ArenaReplay.check (Z3.Proof.Semantics.Rewrite a b) a b
+  } else {
+    FStar.UInt32.uint_to_t 4294967295
+  }
+}
 
 let lemma_linear_cases () : Lemma (
   linear_cases 1 /\ linear_cases 8 /\ linear_cases 65 /\ linear_cases 256 /\

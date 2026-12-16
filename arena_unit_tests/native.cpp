@@ -686,6 +686,11 @@ struct exporter {
             case OP_BSDIV_I: result = 161; break;
             case OP_BSREM_I: result = 162; break;
             case OP_BSMOD_I: result = 163; break;
+            case OP_BUDIV0: result = 164; break;
+            case OP_BUREM0: result = 165; break;
+            case OP_BSDIV0: result = 166; break;
+            case OP_BSREM0: result = 167; break;
+            case OP_BSMOD0: result = 168; break;
             case OP_SIGN_EXT: result = 120; break;
             case OP_REPEAT: result = 121; break;
             case OP_ROTATE_LEFT: result = 122; break;
@@ -695,6 +700,12 @@ struct exporter {
             default: return 0;
             }
             if (!result) return 0;
+            if (result >= 164 && result <= 168 &&
+                (a->get_num_args() != 1 || d->get_arity() != 1 ||
+                 d->get_num_parameters() != 0 || !bv.is_bv(a) ||
+                 a->get_arg(0)->get_sort() != a->get_sort() ||
+                 d->get_domain(0) != a->get_sort()))
+                return 0;
             if (result == 143 || result == 144) return result;
             if (result == 112) {
                 for (expr* arg : *a) params.push_back(std::to_string(bv.get_bv_size(arg)));
@@ -1595,6 +1606,71 @@ void test_bit_predicate_parameters() {
             throw std::runtime_error("incorrect bit predicate parameter transport");
     }
 }
+
+void test_indexed_bitwise_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    expr_ref x(m.mk_const("indexed-x", arith.mk_int()), m);
+    expr_ref y(arith.mk_int(2), m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (unsigned width : {1u, 8u, 64u}) {
+        parameter p(width);
+        expr* args[] = {x, y};
+        for (auto [kind, tag] : {std::pair{OP_ARITH_BAND, 41u},
+                                 std::pair{OP_ARITH_SHL, 42u},
+                                 std::pair{OP_ARITH_LSHR, 43u},
+                                 std::pair{OP_ARITH_ASHR, 44u}}) {
+            expr_ref term(m.mk_app(arith.get_family_id(), kind, 1, &p, 2, args), m);
+            std::vector<std::string> parameters;
+            if (e.tag(to_app(term), parameters) != tag ||
+                parameters != std::vector<std::string>{std::to_string(width)})
+                throw std::runtime_error("indexed integer bitwise width or identity was lost");
+        }
+    }
+    sort* signature[] = {arith.mk_int(), arith.mk_int()};
+    func_decl_ref named(m.mk_func_decl(symbol("band"), 2, signature, arith.mk_int()), m);
+    expr_ref lookalike(m.mk_app(named, x.get(), y.get()), m);
+    std::vector<std::string> parameters;
+    if (unsigned tag = e.tag(to_app(lookalike), parameters); tag >= 41 && tag <= 44)
+        throw std::runtime_error("uninterpreted indexed bitwise lookalike acquired a builtin tag");
+    for (int width : {0, -1}) {
+        parameter p(width);
+        func_decl_info info(arith.get_family_id(), OP_ARITH_BAND, 1, &p);
+        func_decl_ref forged(m.mk_func_decl(symbol("band"), 2, signature, arith.mk_int(), info), m);
+        expr_ref term(m.mk_app(forged, x.get(), y.get()), m);
+        parameters.clear();
+        if (e.tag(to_app(term), parameters) != 0 || !parameters.empty())
+            throw std::runtime_error("invalid indexed bitwise width was accepted");
+    }
+}
+
+void test_legacy_div0_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (unsigned width : {1u, 8u, 65u}) {
+        expr_ref x(m.mk_const("legacy-div0-x", bv.mk_sort(width)), m);
+        for (auto [kind, tag] : {std::pair{OP_BUDIV0, 164u}, std::pair{OP_BUREM0, 165u},
+                                 std::pair{OP_BSDIV0, 166u}, std::pair{OP_BSREM0, 167u},
+                                 std::pair{OP_BSMOD0, 168u}}) {
+            expr_ref term(m.mk_app(bv.get_family_id(), kind, x.get()), m);
+            std::vector<std::string> parameters;
+            if (e.tag(to_app(term), parameters) != tag ||
+                parameters != std::vector<std::string>{std::to_string(width)})
+                throw std::runtime_error("legacy bit-vector zero-function identity was lost");
+        }
+        sort* signature[] = {bv.mk_sort(width)};
+        func_decl_ref named(m.mk_func_decl(symbol("bvudiv0"), 1, signature, bv.mk_sort(width)), m);
+        expr_ref lookalike(m.mk_app(named, x.get()), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(lookalike), parameters) != 0)
+            throw std::runtime_error("uninterpreted div0 lookalike acquired a builtin tag");
+    }
+}
 }
 
 void tst_arena_unit_tests(char** argv, int argc, int& i) {
@@ -1619,6 +1695,8 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     test_integer_array_function_transport();
     test_model_value_transport();
     test_finite_domain_transport();
+    test_indexed_bitwise_transport();
+    test_legacy_div0_transport();
     std::ifstream input(argv[++i]);
     std::filesystem::path directory(argv[++i]);
     if (!input) throw std::runtime_error("cannot open arena cases");

@@ -11,6 +11,7 @@ module U = Z3.Proof.Syntax
 module I = FStar.UInt32
 module A = Z3.Arith.RewriteDispatch
 module ScopedArithmetic = Z3.Arith.Integer.ScopedComparison
+module IndexedBitwise = Z3.Arith.Integer.IndexedBitwise
 module B = Z3.Bv.RewriteDispatch
 module ScopedConcat = Z3.Bv.ScopedConcat
 module BinderGuard = Z3.Proof.BinderGuard
@@ -74,6 +75,7 @@ let empty_schema : S.checked_schema =
 
 let leaf_pending_in (scope:list sort) (a b:expr) : nat =
   if ScopedConcat.check scope a b || ScopedArithmetic.check scope a b ||
+     IndexedBitwise.check a b ||
      BinderGuard.check scope a b || BoundedBinders.check a b ||
      Binders.check a b || NativeBinders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||

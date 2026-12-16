@@ -12,6 +12,16 @@ module L = FStar.List.Tot
 module M = FStar.Math.Lemmas
 module P = Z3.Arith.Linear.Semantics
 module R = Z3.Proof.Clause
+module N = Z3.Bv.NarySubtraction
+
+let rec lemma_subtraction_sum (w:pos) (xs:list (FStar.UInt.uint_t w))
+  : Lemma (isum (word_integers w xs) == N.sum xs) (decreases xs) =
+  match xs with [] -> () | _ :: rest -> lemma_subtraction_sum w rest
+
+let lemma_subtraction_value (w:pos) (xs:list (FStar.UInt.uint_t w){Cons? xs})
+  : Lemma (calculate Sub (word_integers w xs) % pow2 w == N.evaluate xs) =
+  match xs with
+  | x :: rest -> lemma_subtraction_sum w rest; N.lemma_fold_value x rest
 
 let lemma_application (number:expr -> GTot int) (f:func_decl) (args:list expr) (w:pos) (op:operation)
   : Lemma (requires model number /\ D.scoped [] (App f args) /\ classify f args == Some (w, op))
@@ -74,7 +84,10 @@ let lemma_combine (op:operation) (ps:list form) (p:form) (number:expr -> GTot in
   | Mul, _ -> lemma_product ps p number
   | Neg, [q] -> lemma_scaled (-1) q number
   | Complement, [q] -> lemma_scaled (-1) q number; lemma_add (scale (-1) q) (constant (-1)) number
-  | Sub, [q; r] -> lemma_scaled (-1) r number; lemma_add q (scale (-1) r) number
+  | Sub, q :: rest ->
+    lemma_sum rest number;
+    lemma_scaled (-1) (sum rest) number;
+    lemma_add q (scale (-1) (sum rest)) number
   | _, _ -> ()
 
 let lemma_mul_residues (m:pos) (a b x y:int)
@@ -113,9 +126,10 @@ let lemma_calculate_residues (m:pos) (op:operation) (xs ys:list int)
   | Complement, [x], [y] ->
     lemma_mul_residues m (-1) x (-1) y;
     BV.lemma_add_residues m (-x) (-1) (-y) (-1)
-  | Sub, [x; y], [a; b] ->
-    lemma_mul_residues m (-1) y (-1) b;
-    BV.lemma_add_residues m x (-y) a (-b)
+  | Sub, x :: rest, a :: tail ->
+    lemma_sum_residues m rest tail;
+    lemma_mul_residues m (-1) (isum rest) (-1) (isum tail);
+    BV.lemma_add_residues m x (-isum rest) a (-isum tail)
   | _, _, _ -> ()
 
 let lemma_projection (number:expr -> GTot int) (truth:expr -> GTot bool)

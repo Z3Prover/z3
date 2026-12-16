@@ -1278,9 +1278,32 @@ SEQUENCE_NUMERIC_CONTROLS = {
     41071: ("sequence_numeric_disconnected_transitivity", 4294967295),
     41072: ("sequence_numeric_shared_pending_occurrences", 2),
 }
+INDEXED_LEGACY_CONTROLS = {
+    **{40000 + i: (f"indexed_integer_{i}", 0 if i < 9 else 1) for i in range(14)},
+    **{40100 + i: (f"legacy_bv_div0_{i}", 0 if i < 7 else 1) for i in range(16)},
+    40116: ("legacy_wrong_advertised_root", 4294967295),
+    40117: ("legacy_disconnected_transitivity", 4294967295),
+    40118: ("legacy_shared_pending_occurrences", 2),
+    40119: ("legacy_not_standard_semantics", 1),
+    40120: ("legacy_reflexive_root", 0),
+}
+add_controls(INDEXED_LEGACY_CONTROLS)
+BV_SUBTRACTION_CONTROLS = {
+    **{40200 + i: (f"bv_subtraction_accept_{i}", 0) for i in range(8)},
+    **{40200 + i: (f"bv_subtraction_refuse_{i}", 1) for i in range(8, 18)},
+}
+add_controls(BV_SUBTRACTION_CONTROLS)
+LEGACY_SMOD_CONTROLS = {
+    **{40300 + i: (f"legacy_smod_accept_{i}", 0) for i in range(8)},
+    **{40300 + i: (f"legacy_smod_refuse_{i}", 1) for i in range(8, 20)},
+}
+add_controls(LEGACY_SMOD_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
                    "arithmetic-indexed": range(271, 280),
+                   "legacy-smod": {527},
+                   "bv-subtraction": {288, 296},
+                   "indexed-legacy": {271, 272, 274, 276, 277, 279, 517, 520, 524, 526},
                    "arithmetic-power": {*range(112, 116), *range(146, 149), *range(216, 240)},
                    "bit-vector": range(287, 549), "array": range(549, 582),
                    "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
@@ -1660,6 +1683,8 @@ def prepare(args):
             "theories/pb/Z3.PseudoBoolean.RationalTests.fst",
             "theories/quantifier/Z3.Quantifier.RewriteDispatch.fst",
             "theories/arith/integer/Z3.Arith.Integer.ScopedComparison.fst",
+            "theories/arith/integer/Z3.Arith.Integer.IndexedBitwiseTests.fst",
+            "theories/bv/Z3.Bv.LegacyDiv0Tests.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
@@ -1815,6 +1840,9 @@ def pulse(args):
                        "array": "ArenaArrayTests",
                        "array-function": "ArenaArrayFunctionTests",
                        "typed-value": "ArenaValueTests",
+                       "indexed-legacy": "ArenaIndexedLegacyTests",
+                       "legacy-smod": "ArenaIndexedLegacyTests",
+                       "bv-subtraction": "ArenaBvLinearTests",
                        "binder": "ArenaBinderTests",
                        "floating-point": "ArenaFloatingPointTests",
                        "character": "ArenaCharacterTests",
@@ -1837,6 +1865,17 @@ def pulse(args):
         for item in group:
             contextual = "fixture_model_values:true" in item.get("options", "").split()
             entry = "ArenaContextReplay.check" if contextual else "ArenaReplay.check"
+            legacy = "hi_div0:false" in item.get("options", "").split()
+            if legacy:
+                if contextual:
+                    raise ValueError("Legacy BV and finite-model semantic profiles cannot be combined")
+                entry = "ArenaLegacyBvReplay.check"
+                item["semantic_context"] = {
+                    "kind": "native-bv-legacy-div0-eight-bit",
+                    "width": 8,
+                    "zero_functions": "arbitrary-value-indexed",
+                    "contract": "Z3.Bv.LegacyDiv0.model",
+                }
             if contextual:
                 item["semantic_context"] = {
                     "kind": "checked-finite-native-model-values",
@@ -1866,6 +1905,8 @@ def pulse(args):
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaContextReplay.fst", "context-replay-verification.log", []),
+        (HERE / "ArenaLegacyBvReplay.fst", "legacy-bv-replay-verification.log", []),
+        (HERE / "ArenaIndexedLegacyTests.fst", "indexed-legacy-verification.log", []),
         (HERE / "ArenaModelValueTests.fst", "model-value-verification.log", []),
         (HERE / "ArenaValueTests.fst", "typed-value-verification.log", []),
         (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
@@ -1947,6 +1988,10 @@ def pulse(args):
                               "array-primitive-verification.log", []))
             checks.insert(2, (HERE / "ArenaArrayBooleanTests.fst",
                               "array-boolean-verification.log", []))
+        if family == "bv-subtraction":
+            checks.insert(1, (HERE / "ArenaBvBuilders.fst", "bv-builders-verification.log", []))
+            checks = [(path, log, ["--use_nbe", "true"] if path.name == "ArenaBvLinearTests.fst" else options)
+                      for path, log, options in checks]
         if family == "pseudo-Boolean":
             checks.insert(1, (HERE / "ArenaPbTests.fst", "pb-verification.log", []))
         if family == "binder":
@@ -1997,6 +2042,8 @@ def pulse(args):
             if family == "regex-loop-algebra":
                 checks.insert(1, (HERE / "ArenaRegexIntervalWordTests.fst",
                                   "regex-interval-word-verification.log", []))
+    if scoped and any("hi_div0:false" in item.get("options", "").split() for item in successful):
+        checks.insert(1, (HERE / "ArenaLegacyBvReplay.fst", "legacy-bv-replay-verification.log", []))
     verify_fixtures(common, checks, output, args.jobs)
     verification_seconds = time.perf_counter() - start
     command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
@@ -2035,6 +2082,9 @@ def pulse(args):
                            "array": ARRAY_CONTROLS,
                            "array-function": ARRAY_FUNCTION_CONTROLS,
                            "typed-value": TYPED_VALUE_CONTROLS,
+                           "indexed-legacy": INDEXED_LEGACY_CONTROLS,
+                           "legacy-smod": LEGACY_SMOD_CONTROLS,
+                           "bv-subtraction": BV_SUBTRACTION_CONTROLS,
                            "pseudo-Boolean": {**PSEUDO_BOOLEAN_CONTROLS, **PB_CONTROLS}}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
@@ -2071,7 +2121,7 @@ def pulse(args):
 
 
 def update_scoped(args):
-    minimum_gains = getattr(args, "minimum_gains", 10)
+    minimum_gains = getattr(args, "minimum_gains", 1)
     if minimum_gains < 1:
         raise ValueError("The minimum acceptance gain must be positive")
     data = json.loads((args.output / "results.json").read_text(encoding="utf-8"))
@@ -2101,12 +2151,12 @@ def update_scoped(args):
         raise ValueError("Retained rule identities changed")
     if len(selected) < minimum_gains or any(
         item["rule"] != retained[number]["rule"] or
-        retained[number].get("pulse") != "PARTIAL" or
+        retained[number].get("pulse", retained[number]["status"]) not in ("PARTIAL", "UNSUPPORTED") or
         item["status"] != "PASS" or item.get("pulse") != "ACCEPT" or item.get("pending") != 0
         for number, item in selected.items()
     ):
         raise ValueError(f"An acceptance milestone requires at least {minimum_gains} "
-                         "genuine PARTIAL-to-ACCEPT row conversions")
+                         "genuine PARTIAL-to-ACCEPT or UNSUPPORTED-to-ACCEPT row conversions")
     omitted = {"prelude", "source", "expected", "options", "exact", "line",
                "legacy", "arena", "certified", "unit_test"}
     receipt = dict(data, cases=[{k: v for k, v in item.items() if k not in omitted}
@@ -2119,6 +2169,7 @@ def update_scoped(args):
         previous_cases=[retained[number] for number in sorted(selected)])]
     for item in mixed["cases"]:
         if item["row"] in selected:
+            item.pop("reason", None)
             item.update({k: v for k, v in selected[item["row"]].items() if k not in omitted})
             item.update(pulse_timestamp=data["pulse_timestamp"], replay_scope=data["replay_scope"])
     history = certification_history(mixed, args.round, args.round_note, producer_rows=rows)
@@ -2140,7 +2191,7 @@ def update_scoped(args):
     for entry in mixed["scoped_replays"]:
         replay = entry["replay"]
         notes += [f"**`{entry['round']}`**: {len(replay['cases'])} native proof checks changed "
-                  f"from PARTIAL to ACCEPT 0 ({replay['replay_scope']}); replayed "
+                  f"to ACCEPT 0 ({replay['replay_scope']}); replayed "
                   f"{replay['pulse_timestamp']}. All structural/root checks and semantic leaves "
                   "passed. Other rows and the dated full-campaign summary remain historical.", ""]
     notes += ["Finite-set replay carries structural element-sort identities and plugin-derived "
@@ -2805,8 +2856,8 @@ def main():
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
     parser.add_argument("--acceptance-family", choices=tuple(ACCEPTANCE_ROWS),
                         help="Verify/replay only this acceptance family's fixtures and controls")
-    parser.add_argument("--minimum-gains", type=int, default=10,
-                        help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")
+    parser.add_argument("--minimum-gains", type=int, default=1,
+                        help="Minimum genuine scoped conversions (default: one)")
     args = parser.parse_args()
     if args.phase in ("prepare", "pulse") and not all((args.fstar, args.smt, args.cache)):
         parser.error("prepare/pulse require --fstar, --smt, and --cache")

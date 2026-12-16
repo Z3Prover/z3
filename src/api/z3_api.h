@@ -282,7 +282,7 @@ typedef enum
 
    - Z3_OP_BADD Binary addition.
 
-   - Z3_OP_BSUB Binary subtraction.
+   - Z3_OP_BSUB Left-associated subtraction; a unary application is the identity.
 
    - Z3_OP_BMUL Binary multiplication.
 

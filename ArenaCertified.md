@@ -38,6 +38,49 @@ The changed native cone requires its affected build/tests/public fixtures and
 fresh ten-DAG extraction. All 408 proof sources and the replay harness remain
 unchanged; validate successful cache identities rather than recompiling proofs.
 Keep the validated integration local until the next producer milestone.
+## Current arena3 retained union
+
+The active retained snapshot is **886 ACCEPT / 257 PARTIAL / 2 unsupported**,
+with 212 historical frames. The ten-gain milestone is `a93b744af`, followed
+by integration of `6d4133b29`. Ten merged native DAGs, all 35 controls,
+412 production proof inputs and 64 replay clients pass. All parent case
+dictionaries and history records are retained; this is not a new full-matrix run.
+
+The scoped `arena3-bv-subtraction-2` milestone closes rows **288/296** from
+UNSUPPORTED to **ACCEPT 0**. Unary `bvsub` is identity; nonempty n-ary `bvsub`
+is left-folded binary modular subtraction. Nullary subtraction remains invalid;
+subtraction is not marked associative. Both native declaration paths, arena
+equation inversion, SMT bit-blasting and SLS evaluation/repair support the
+definition. The proved linear checker uses `(head - sum(tail)) % 2^width`,
+with an explicit theorem connecting it to the constructive fold.
+The 61-source feature closure passes at factor one with fresh solvers;
+414 production dependencies, all 64 replay clients and 18 runtime controls pass.
+All 1,143 unselected case dictionaries, 210 previous frames and previous scoped
+receipts are unchanged. The old unsupported dictionaries remain in this
+milestone's `previous_cases`, rather than being rewritten as historical gains.
+At that milestone BV coverage was **260 ACCEPT / 1 PARTIAL / 1 unsupported**.
+
+The scoped `arena3-guarded-smod-zero-1` milestone closes row **527** from
+PARTIAL to **ACCEPT 0** using the guarded native rewrite from `64667a409`.
+Its actual proof separately checks SMOD expansion, zero-UREM reduction and
+repeated-guard ITE absorption. The final result is
+`ite(y = 0, bvsmod0(0), 0)`. Eight positive and twelve refusal controls pass,
+including rejection of the old unguarded SMOD-to-UREM rewrite. The eight-bit
+profile uses the existing signed-modulo primitive away from zero and independent
+value-indexed zero-functions; a proved nonvacuous model distinguishes SMOD0(0)
+from UREM0(0). All 414 production dependencies and 64 replay clients pass.
+All 1,144 other dictionaries, previous scoped receipts and 211 old frames remain
+exact, as do the six prior BV native artifact sets re-extracted after the merge.
+Current BV coverage is **261 ACCEPT / 0 PARTIAL / 1 unsupported**; row 340's
+n-ary NAND/NOR remains an explicit native arity boundary.
+
+Rows 517/520/524/526 use the explicitly separate eight-bit
+`Z3.Bv.LegacyDiv0.model` profile, with arbitrary value-indexed zero-functions.
+Standard SMT-LIB division semantics are unchanged. Row 527 now uses that
+separate profile too; SMOD0/UREM0 coherence is not assumed.
+Indexed/legacy controls use 40000/40100 and guarded-SMOD controls use 40300,
+without changing historical receipt IDs. The dated full-campaign measurements
+below remain evidence only for their named sources.
 
 ## Twenty-seventh full four-branch integration: 2026-12-15
 
@@ -292,6 +335,21 @@ All 406 production proof inputs and native/runtime/producer sources are unchange
 validate current bytes and the genuine successful cache, rather than staging,
 rebuilding, replaying or running unrelated tests. Keep this integration local
 until the next ACCEPT milestone.
+## arena3 integration of 6d4133b29
+
+The retained union is **883 ACCEPT / 258 PARTIAL / 4 unsupported**.
+All incoming case dictionaries remain exact except the ten indexed-integer and
+configured-BV rows, whose exact arena3 ACCEPT0 dictionaries remain. Both complete
+histories, old scoped/integration receipts and parent hashes remain unchanged.
+Incoming gains are not counted as new arena3 improvements.
+
+The ten-gain validation at a93b744af remains historical, not a fresh full-matrix
+claim for this merge. The separate eight-bit legacy-div0 profile and row 527's
+pending semantic boundary remain intact. Current indexed/legacy controls move
+to 40000/40100 because incoming value-ITE controls use 29000; old receipt IDs
+are immutable. The changed native transport and ten-row replay cone now pass
+merged validation, recorded as zero-gain integration evidence. No unrelated
+full-matrix campaign was rerun.
 
 ## Twenty-sixth full four-branch integration: 2026-12-15
 
@@ -2144,7 +2202,10 @@ publication.
 |---|---|---|
 | ARITH-S01 | Left-associative Int `div` and Real `/` for at least two operands, preserving binary zero-divisor choices | `Z3.Arith.NaryDivision` and `Z3.Arith.NaryDivisionTests`; complete three-source closure verified; production model/checker unchanged |
 
-### N-ary bit-vector subtraction semantic foundation
+### Historical n-ary bit-vector subtraction semantic foundation
+
+This dated foundation predates the approved unary/native extension described
+in the current arena3 banner; its original measurements are retained below.
 
 `fstar\theories\bv\Z3.Bv.NarySubtraction.{fsti,fst}` defines subtraction on
 lists of at least two equal-width bit-vectors by left-folding the existing
@@ -3788,6 +3849,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 
 **Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2928 controls are executed by the generated Pulse entry point and by the Python unit suite.
 **Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2058 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 2867 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -4020,6 +4082,9 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | array-boolean-or-dual-producers | 254 | 0 | 0 | 5 | 945 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-numeric-primitive-acceptance | 254 | 0 | 0 | 5 | 955 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-direct-boolean-idempotence-producers | 254 | 0 | 0 | 5 | 955 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arena3: retained integration 86627ea88 | 254 | 0 | 0 | 5 | 774 | 0 | 99 | 135 (+0/-0) | 255 (+0/-9) | 1 (+0/-0) | 108 (+0/-51) |
+| accept-indexed-legacy-10 | 258 | 4 | 0 | 1 | 784 | 10 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 108 (+0/-0) |
+| arena3: retained integration 6d4133b29 | 258 | 0 | 0 | 1 | 883 | 99 | 0 | 135 (+0/-0) | 264 (+9/-0) | 1 (+0/-0) | 159 (+51/-0) |
 
 ###### Arithmetic certification by round
 
@@ -4242,6 +4307,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 **Latest round:** Twenty-four actual frozen-binary certified Array declines become PASS on report row567, and the same twenty-four default public-path MISMATCHes become PASS: direct map AND/OR duplicate operands reduce to their array across all three Bool/Int/opaque single indices and nine ordered two-index pairs. Six retained OR nested-duplicate/complement controls pass before and after. Rule26 authenticates canonical basic AND/OR, arity, both Boolean domains/range, array sorts, source links and identical operands. Small model-free shape and primitive pointwise idempotence lemmas preserve existing contracts; no accepted equations enter the model. Fake named functions, malformed links/domains, ternary maps and three-coordinate arrays refuse. Genuine complete three-source proof/regeneration passes at unchanged limits; node/header ABI and retained provenance remain exact. Both affected native suites pass with490 Array direct/public checks and256 refusals; all28 generator regressions pass. All144 legacy and36 retained OR raw files remain exact. The public normal forms intentionally improve. The genuine142-identity receipt changes four Array identities while preserving its original parent. Authenticate all424 unchanged production source/checked/tool identities without replay or reverification. No new matrix marks or ACCEPTs: preserve955/186/4, all1145 case dictionaries, twenty scoped receipts and224 exact historical frames. Native SHA256 d94112c1fe9327d04352493b50ca03ba33f7f7b8afcda13935242bdb6ce91dd6.
 
 **Incoming branch round:** LF publication of the verified Int-unit producer: canonical 84-source gate 216.26s; all 107 hashes match staged bytes. Two newline-only Swine dependencies canonicalized; generated C/headers unchanged. Exact rebuilt native binary passes three suites and 134 public fixtures. Initial producer frame retained, no further coverage gain; dated 706/143 Pulse replay retained.
+| arena3: retained integration 86627ea88 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| accept-indexed-legacy-10 | 152 | 6 | 0 | 69 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3: retained integration 6d4133b29 | 152 | 0 | 0 | 69 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -4333,12 +4401,27 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 **`regex-loop-concatenation-and-language-algebra`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-loop-algebra); replayed 2026-12-16T00:18:39.495664+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`sequence-numeric-primitive-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-numeric); replayed 2026-12-16T01:25:30.366752+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3: twenty integer PB proof closures`**: 20 native proof checks changed to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`accept-datatype-dt1-11-arena3`**: 11 native proof checks changed to ACCEPT 0 (datatype); replayed 2026-12-14T23:00:01.737145+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3-array-boolean-10-2026-12-15`**: 10 native proof checks changed to ACCEPT 0 (array); replayed 2026-12-15T00:55:06.150516+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3-array-function-10-2026-12-15`**: 10 native proof checks changed to ACCEPT 0 (array-function); replayed 2026-12-15T02:12:32.601514+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3-binder-11-2026-12-15`**: 11 native proof checks changed to ACCEPT 0 (binder); replayed 2026-12-15T04:08:01.235262+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`accept-typed-value-10`**: 10 native proof checks changed to ACCEPT 0 (typed-value); replayed 2026-12-15T09:06:29.621584+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`accept-indexed-legacy-10`**: 10 native proof checks changed to ACCEPT 0 (indexed-legacy); replayed 2026-12-15T17:37:48.768625+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3-bv-subtraction-2`**: 2 native proof checks changed to ACCEPT 0 (bv-subtraction); replayed 2026-12-16T00:12:55.531570+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3-guarded-smod-zero-1`**: 1 native proof checks changed to ACCEPT 0 (legacy-smod); replayed 2026-12-16T00:56:41.445567+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
-
-Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
 
 The retained Int-array replay engines cover one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker has a combined 512-node budget and a 64-store shadow-search bound. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
 
@@ -4346,7 +4429,9 @@ The additional primitive array engine checks one-dimensional Int-indexed, Int-va
 
 Boolean-array replay interprets authenticated native Boolean map/set declarations pointwise over Int indices and Bool elements. Exhaustive truth-table soundness covers every valuation of at most three opaque array atoms, with 128 combined AST nodes; subset and array equality quantify over every Int index. Boolean literal constants, NOT, AND, OR, union and difference have concrete primitive meanings, not assumed rewrite laws or sampled indices. Opaque mapped functions, other carriers and binder/default-array laws remain outside this engine.
 
-Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact integer bounds and coefficients, including implicit unit cardinality weights. The checker proves equality of signed mathematical sum predicates for every valuation of at most three Boolean atoms, independently checks atom coverage, and preserves native proof-DAG structural/root checks. Each endpoint has at most 128 nodes, each constraint at most eight terms, and coefficients/bounds have magnitude at most 128. Unsupported signatures, nonintegral transport and malformed parameters remain pending. This is exhaustive semantics, not sampled PB predicates, rewrite-law axioms or fresh SMT solving.
+Pseudo-Boolean replay interprets genuine integer threshold/coefficient parameters and cardinalities, with exact declarations and Boolean signatures. A proved Shannon compiler reduces weighted sums to the existing exhaustive Boolean truth-table checker, not a fresh solver query. Scope is closed Boolean formulas with at most three atoms, four arguments per weighted constraint, depth four and 64 combined AST nodes. Nonintegral native parameters and larger signatures remain pending.
+
+Int-array/function replay authenticates unary/binary uninterpreted Int-function declaration identities and signatures in maps, as-array and scalar calls. A proved symbolic pointwise normalizer interprets reads, stores, constants, Int lambdas and universal scalar equalities over every Int index, not samples. Opaque terms must be closed; source occurrences, conditional distribution and normal-form output are bounded independently. Other index carriers and broader function signatures remain outside this scope.
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
@@ -4379,6 +4464,7 @@ implementation closure pass. Preserve 142 genuine producer identities,
 records and 39 separate supplemental badges. Counts become
 955 ACCEPT / 186 PARTIAL / 4 unsupported; append receipt twenty and frame 224.
 No native rewrite-engine changes, producer regeneration or unrelated tests.
+Datatype replay carries native sort/constructor identity, complete bounded constructor shapes and checked recognizer/accessor/update associations. The checker proves normalization over concrete tagged products with ordinary recognition, field projection, guarded updates and structural equality. It supports one or two constructors with at most two Int fields each and 64 combined AST nodes, in closed scope. Wrong-constructor accessors retain an arbitrary primitive fallback; no unconditional accessor/update law, producer-certification assumption or fresh solver query is used.
 
 <!-- arena-scoped-acceptance:end -->
 

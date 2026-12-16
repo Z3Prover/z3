@@ -9895,3 +9895,177 @@ should split those obligations rather than raise limits or grow NBE blocks.
 The next arithmetic leaf is exactly
 `(= (* x x x x x) 0) -> (= x 0)` in row 146; its preceding power expansion
 already passes.
+
+## arena3 guarded SMOD zero-dividend acceptance: 2026-12-15
+
+Source baseline `9c8c18cfa` plus the exact attested sources in
+`build\arena_smod_zero_final\results.json`. Native behavior is the already-pushed
+`64667a409` guard; this round supplies the actual proof/replay. Row 527 changes
+from PARTIAL to ACCEPT 0. Totals are **886/257/2**, BV **261/0/1**, with 212
+frames. All 1,144 other dictionaries, all 211 previous frames and previous
+scoped receipts remain exact. Seven selected native fixtures match; the six
+previously accepted native artifact sets (36 files) are byte-identical.
+
+The profile keeps arbitrary independent SMOD0 and UREM0 functions and uses
+the existing signed-modulo primitive away from zero. The three actual native
+leaves prove guarded SMOD expansion, guarded zero-UREM and repeated-guard ITE
+absorption. Eight positive and twelve refusal controls pass, including the old
+unguarded rewrite. A constructive model/counterexample proves zero-function
+independence. Standard division semantics and the original profile width are
+unchanged; no new axioms, admissions or resource-limit increases are used.
+
+| Measured phase | Seconds | Evidence |
+|---|---:|---|
+| Three-source feature proof | 2.718 | Factor one/fresh-solver commands; unchanged dependencies retain their existing verified profile |
+| Complete 414-source production gate | 18.338 | Exact source/checked stamp; reused unchanged for final harness-only recertification |
+| Final fixture/adapter verification | 17.453 | Five explicit fixture roots |
+| Cherry extraction | 11.490 | Actual native DAG and 20 controls |
+| GCC 15.2 replay compilation | 36.921 | Final shared library |
+| All 64 replay clients | 49.006 | Complete client-root revalidation |
+| Focused harness/history tests | 57.777 | All 191 pass; no default full-matrix replay |
+| Renderer tests | 0.409 | 18 tests, one optional skip |
+
+The initial feature implementation verified, but its nonvacuity test tried
+to normalize an opaque evaluator; the corrected witness uses the public
+primitive model contracts. Closing the last PARTIAL BV row exposed a history
+test that selected an existing partial row. It now constructs its own synthetic
+baseline. The unpublished provisional receipt is archived intact in
+`build\arena_smod_zero_provisional_before_history_test_fix`; fresh extraction,
+verification and replay attest the corrected test source. Both compiled replay
+libraries have the same SHA256; no provisional frame is counted as another gain.
+CLI/Python/help smokes and deterministic committed/live visuals are checked
+separately. There is no new full-matrix or corpus-speedup claim.
+## arena3 integration of BV priorities: 2026-12-15
+
+The merge of `f6a17ee84` retains both native test groups, all dated profiles,
+all 1,145 measured case dictionaries and all 211 historical frames unchanged.
+Regenerated visuals retain subtraction and incoming priority badges separately.
+All six intersecting native suites pass (18.1s wall); all 18 renderer tests
+complete with one optional skip. The new priority proof tests pass with fresh
+factor-one solvers after auditing the exact sources and checked artifacts of
+all 414 existing production dependencies. Their established factor-16 profile
+is unchanged. An additional clean-project-cache factor-one attempt failed in
+unchanged Signed/Division proofs at their existing resource limits; retain its
+111-source failed receipt rather than claiming a complete fresh proof campaign.
+Receipts are in `build\arena_priority_merge`. No new ACCEPT is claimed here.
+## arena3 unary/left-fold BV subtraction: 2026-12-15
+
+Source baseline `64667a409` plus the exact attested worktree sources in
+`build\arena_nary_subtraction_final\results.json`. Rows 288/296 move from
+UNSUPPORTED to ACCEPT 0. Retained totals are **885/258/2**, with 211 frames;
+BV totals are **260/1/1**. Preserve all 1,143 unselected dictionaries, every
+previous frame/scoped receipt and the two old unsupported dictionaries.
+The user removed the ten-improvement threshold; this is an approved two-row
+milestone, not a new full-matrix campaign.
+
+| Measured phase | Seconds | Relative elapsed |
+|---|---:|---|
+| First fresh 61-source attempt, failed explicit list projection | 98.510 | `##########` |
+| Second fresh attempt, failed map type inference | 99.917 | `##########` |
+| Complete 61-source cone, dependency-cache reuse, factor 1/fresh solvers | 32.073 | `###` |
+| Exact-source 414-input production preparation, retained on final warm replay | 37.400 | `####` |
+| Final five-module fixture verification | 17.207 | `##` |
+| Cherry extraction | 11.688 | `#` |
+| GCC 15.2 compilation, unchanged O1/tail-call/debug flags | 35.642 | `####` |
+| Complete 64-client interface-consumer revalidation | 214.436 | `#####################` |
+| Downstream native build attempt, failed test argument conversion | 28.884 | `###` |
+| Native retry build | 18.264 | `##` |
+| Five passing native suites in the six-suite consumer run | 17.400 wall for run | `##` |
+| SLS regression after test-context/target-commit repair | 0.030 | `<1` |
+
+Builds and proof/cache writers were sequential, with at most 32 shared workers.
+Do not sum overlapping worker durations. Earlier native authoring builds were
+not individually timed. Failed proof/replay logs are retained separately in
+`build\arena_nary_subtraction`; final scoped artifacts and successful client
+receipts are in `build\arena_nary_subtraction_final`.
+
+The first native regression exposed the separate expression constructor's
+binary-only declaration path; both constructor overloads are now covered.
+The SLS authoring test initially omitted context term registration and committed
+target valuations; the final regression checks evaluation and repair of every
+argument position for arities 1/3/4 at widths 1/8/65. Native equation-inversion
+tests cover every operand position, with proof modes and sharing variants.
+Both SMT internalizers use actual left folds. Standard binary behavior and
+zero-function independence are preserved.
+
+The initial WSL dashboard refresh failed because its Python lacks Pillow.
+Evidence update had already completed; the existing Windows renderer generates
+the SVG/GIF/HTML instead. This is not a proof failure or an extra gain.
+All 191 focused harness tests and 17 renderer tests pass (one optional renderer
+skip); two consecutive generations produce identical SVG/GIF/HTML bytes.
+Dependency discovery and whole-client revalidation remain the largest measured
+costs; native Linux proof-source mirrors and exact-source cache reuse avoid
+unnecessary mounted-filesystem scans. No proof limits were raised.
+## arena3 local follow-up pull of 017708dfa
+
+After pushing `4fe6969e2`, the required immediate pull adds the standalone
+left-fold BV subtraction module/tests/manifest and supplemental renderer support.
+It changes neither replay dispatch nor any active case dictionary/history frame.
+The 412-source replay cone and its 64 clients remain byte-identical.
+Retain the incoming dated five-source proof evidence; do not claim a new local
+proof run or recount semantic foundation badges as ACCEPT gains.
+Only the intersecting renderer tests, deterministic assets and source-preservation
+checks are rerun. Keep this zero-gain integration local for the next milestone;
+publish the already validated, pushed full commit
+`4fe6969e2337fe202e63ef3e97178e707213d805`.
+## arena3 validated integration of 6d4133b29
+
+The ten-gain source is `a93b744af`; the incoming parent is `6d4133b29`.
+The merged scoped validation passes all ten native DAGs with ACCEPT 0, all
+35 controls and all 64 replay clients. The retained union remains
+**883 ACCEPT / 258 PARTIAL / 4 unsupported**, with 210 historical frames.
+These are zero-gain integration checks, not a fresh full-matrix campaign.
+All 1,145 active dictionaries are exact copies from the appropriate parent;
+all old histories and scoped receipts remain exact. All 584 attested sources
+and 142 producer inputs match staged/worktree bytes.
+
+| Measured merged phase | Seconds | Relative elapsed |
+|---|---:|---|
+| Complete 412-source production verification, reused cache | 37.145 | `#######` |
+| Five scoped fixture modules | 26.895 | `#####` |
+| Complete 64-client dispatcher cone | 51.224 | `##########` |
+| Four affected native suites | 18.6 | `####` |
+
+These phases ran sequentially, with at most 32 workers and one cache writer.
+The native build completed 67 steps; its elapsed time was not separately
+recorded. The original 60-source, initially empty feature proof took 34.734s
+at factor one with fresh solvers; every input is still byte-identical.
+Earlier authoring failures and the initially misclassified transport control
+are retries, not additional gains or final evidence. No limits were raised.
+No repeat of the unrelated native `/a`, binding smoke or full matrix was
+needed after this merge. Receipts are in `build\arena_indexed_legacy_integrated`.
+The dependency/client gates and extraction dominate the selected cone; reuse
+exact cache identities and preflight namespaces/bytes rather than weakening
+proofs or launching overlapping campaigns.
+## arena3 integration of 6d4133b29
+
+The retained union is **883 ACCEPT / 258 PARTIAL / 4 unsupported**.
+All incoming case dictionaries remain exact except the ten indexed-integer and
+configured-BV rows, whose exact arena3 ACCEPT0 dictionaries remain. Both complete
+histories, old scoped/integration receipts and parent hashes remain unchanged.
+Incoming gains are not counted as new arena3 improvements.
+
+The ten-gain validation at a93b744af remains historical, not a fresh full-matrix
+claim for this merge. The separate eight-bit legacy-div0 profile and row 527's
+pending semantic boundary remain intact. Current indexed/legacy controls move
+to 40000/40100 because incoming value-ITE controls use 29000; old receipt IDs
+are immutable. Revalidate the changed native transport and ten-row replay cone,
+not an unrelated full-matrix campaign, before publishing this integration.
+## Retained historical arena3-only profile sections
+
+The following exact sections are historical evidence from a93b744af, not current merged verification.
+## arena3 retained integration of 86627ea88
+
+Current branch: arena3. Incoming bounded integer-power progress contributes
+three retained gains, not new arena3 improvements. Keep all incoming active
+case dictionaries except the ten locally accepted typed-value rows, whose
+exact local dictionaries remain. The union is **774 ACCEPT / 367 PARTIAL /
+4 unsupported**. Both complete histories, scoped receipts, integration checks
+and parent commit/results/history hashes are retained unchanged.
+
+The prior published arena3 validation at 96ad52f88 remains historical evidence,
+not verification of this new merged implementation. Only focused retention,
+source-byte and harness checks run at this integration checkpoint. Expensive
+proof/client/native replay and publication remain deferred until at least ten
+new genuine improvements. Resume the pending configured-BV-div0 milestone;
+preserve the unsupported-arity and folded-XNOR semantic boundaries.

@@ -165,8 +165,13 @@ public:
             if (b.is_bv(lhs, OP_BNEG)) rhs = b.mk_bv(OP_BNEG, {rhs});
             else if (b.is_bv(lhs, OP_BNOT)) rhs = b.mk_bv(OP_BNOT, {rhs});
             else if (b.is_bv(lhs, OP_BSUB)) {
-                auto other = b.a.arg(lhs, 1 - i);
-                rhs = i == 0 ? b.mk_bv(OP_BADD, {rhs, other}) : b.mk_bv(OP_BSUB, {other, rhs});
+                if (i != 0)
+                    rhs = b.mk_bv(OP_BSUB, {b.a.arg(lhs, 0), rhs});
+                for (unsigned j = 1; j < b.a.num_args(lhs); ++j) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    if (i != j)
+                        rhs = b.mk_bv(i == 0 ? OP_BADD : OP_BSUB, {rhs, b.a.arg(lhs, j)});
+                }
             }
             else if (b.is_bv(lhs, OP_BMUL)) {
                 rational coefficient(1), r, inverse;

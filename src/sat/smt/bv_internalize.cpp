@@ -746,14 +746,19 @@ namespace bv {
     }
 
     void solver::internalize_sub(app* n) {
-        SASSERT(n->get_num_args() == 2);
+        SASSERT(n->get_num_args() > 0);
         expr_ref_vector arg1_bits(m), arg2_bits(m), bits(m);
         get_arg_bits(n, 0, arg1_bits);
-        get_arg_bits(n, 1, arg2_bits);
-        SASSERT(arg1_bits.size() == arg2_bits.size());
-        expr_ref carry(m);
-        m_bb.mk_subtracter(arg1_bits.size(), arg1_bits.data(), arg2_bits.data(), bits, carry);
-        init_bits(n, bits);
+        for (unsigned i = 1; i < n->get_num_args(); ++i) {
+            arg2_bits.reset();
+            bits.reset();
+            get_arg_bits(n, i, arg2_bits);
+            SASSERT(arg1_bits.size() == arg2_bits.size());
+            expr_ref carry(m);
+            m_bb.mk_subtracter(arg1_bits.size(), arg1_bits.data(), arg2_bits.data(), bits, carry);
+            arg1_bits.swap(bits);
+        }
+        init_bits(n, arg1_bits);
     }
 
     void solver::internalize_extract(app* e) {
