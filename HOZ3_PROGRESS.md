@@ -18,6 +18,7 @@
 | Defined lambda witnesses | 2103 | 2390 | 420 | 4495 |
 | Guarded lambda definitions | 2103 | 2390 | 419 | 4495 |
 | Nested lambda witnesses | 2108 | 2390 | 414 | 4495 |
+| Leibniz equality | 2110 | 2390 | 411 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -451,3 +452,7 @@ witness for distinct terms; identical terms cannot be distinguished.
 With both rewrites, Z3 proved `SYO324^5.p` in **0.021 s** and retained
 the `SYO005^1.p` gain. The regression tests cover the existential
 form as well as the universal form.
+
+**Full-corpus comparison.** The corrected 16-worker sweep solved **2,110** of 4,495 problems at 5 s, compared with **2,108** in the preceding published sweep under the same settings. Fast Vampire misses changed **414 -> 411**. The raw comparison had 5 gains and 3 losses. A six-worker paired recheck reproduced 4 gains and no losses. There were no contradictory verdicts or new `BUG` results; `SYO324^5.p` remained a theorem. Vampire measurements were reused.
+
+Reproduced gains: `SYO005^1.p`, `SYO035^1.p`, `SYO236^5.p`, `SYO277^5.p`.
