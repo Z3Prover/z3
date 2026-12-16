@@ -53,7 +53,7 @@ let test_typed_indexed_values () : Lemma (
   IX.value 8 IX.ArithmeticRight (-2) 1 == 255 /\
   IX.value 8 IX.ArithmeticRight (-2) 8 == 255 /\
   IX.value 8 IX.ShiftLeft 3 256 == 3) =
-  assert_norm (
+  assert (
     IX.value 0 IX.BitAnd (-1) 3 == 0 /\
     IX.value 0 IX.ShiftLeft 3 1 == 0 /\
     IX.value 0 IX.LogicalRight 3 1 == 0 /\
@@ -63,4 +63,5 @@ let test_typed_indexed_values () : Lemma (
     IX.value 8 IX.LogicalRight (-2) 1 == 127 /\
     IX.value 8 IX.ArithmeticRight (-2) 1 == 255 /\
     IX.value 8 IX.ArithmeticRight (-2) 8 == 255 /\
-    IX.value 8 IX.ShiftLeft 3 256 == 3)
+    IX.value 8 IX.ShiftLeft 3 256 == 3) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
