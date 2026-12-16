@@ -3225,15 +3225,23 @@ public:
         tptp_lambda_rewriter_cfg cfg(m);
         rewriter_tpl<tptp_lambda_rewriter_cfg> lambda_rw(m, false, cfg);
         th_rewriter rewrite(m);
-        expr_ref f(m);
+        expr_ref f(m), next(m);
         proof_ref pr(m);
         for (unsigned i : indices()) {
             expr* original = m_fmls[i].fml();
             if (!has_quantifiers(original))
                 continue;
-            lambda_rw(original, f, pr);
-            if (f != original)
-                rewrite(f);
+            f = original;
+            // Beta reduction can expose another existential lambda definition.
+            for (unsigned round = 0; round < 4; ++round) {
+                lambda_rw(f, next, pr);
+                if (f == next)
+                    break;
+                rewrite(next);
+                if (f == next)
+                    break;
+                f = next;
+            }
             if (has_witness(f) || has_constant_counterexample(f)) {
                 expr_ref contradiction(m.mk_false(), m);
                 m_fmls.update(i, dependent_expr(m, contradiction, nullptr, m_fmls[i].dep()));

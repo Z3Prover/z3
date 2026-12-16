@@ -336,3 +336,10 @@ in **0.020 s**. Disabling the witness pass restored `GaveUp`. Regressions
 cover a lambda referring to an outer binder, an empty predicate, and a
 self-reference that must not be substituted. Targeted tests, the default
 native suite, and CLI and Python smoke checks passed.
+
+The first corpus sweep caught a regression on `SYO378^5.p`: beta
+reduction exposed a second lambda definition after the rewrite had
+already visited the formula. Z3 now repeats rewriting and beta reduction
+for up to four rounds, restoring the proof of `SYO378^5.p` in **0.017 s**
+while preserving the gain on `SYO379^5.p`. The nested form is covered by
+a regression test.

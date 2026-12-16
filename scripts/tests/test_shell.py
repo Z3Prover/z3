@@ -311,6 +311,9 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         cases = [
             ("![C:$i]: ?[P:$i>$o]: ((P = (^ [X:$i]: (X = C))) & ?[Y:$i]: (P @ Y))",
              "Theorem", False),
+            ("![C:$i]: ?[Q:($i>$o)>$o]: "
+             "((Q = (^ [P:$i>$o]: ((P = (^ [X:$i]: (X = C))) & ?[Y:$i]: (P @ Y)))) "
+             "& ?[R:$i>$o]: (Q @ R))", "Theorem", False),
             ("?[P:$i>$o]: (((^ [X:$i]: (X != X)) = P) & ?[Y:$i]: (P @ Y))",
              "CounterSatisfiable", False),
             ("?[P:$o>$o]: ((P = (^ [X:$o]: ~(P @ X))) & (P @ $true))",
