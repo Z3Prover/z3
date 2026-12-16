@@ -21,6 +21,7 @@
 | SEV383 predicate witness | 0 | 1 | 1 |
 | NUM418 projection witness | 0 | 1 | 1 |
 | SYN991 universal predicate | 0 | 1 | 1 |
+| SEV121 relational equality | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -235,3 +236,35 @@ smoke checks passed.
 **Full-corpus comparison.** The sequential 16-worker sweeps solved **2,093 -> 2,092** of 4,495 problems at 5 s; fast Vampire misses changed **433 -> 432**. The raw comparison had 3 gains and 4 losses. A six-worker paired recheck reproduced 2 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SYN991^1.p`, `SYO286^5.p`.
+
+### SEV121^5: recover equality from all reflexive relations
+
+Vampire proved `Problems/SEV/SEV121^5.p` in **0.015 s** in the corpus
+report. The preceding Z3 solver gave up. The conjecture equates the
+equality predicate with membership in every reflexive binary relation.
+
+**Informal proof.** If `x = y`, every reflexive relation contains `(x,y)`
+because this pair is on the diagonal. Conversely, if every reflexive
+relation contains `(x,y)`, choose equality as that relation. Its membership
+test on `(x,y)` is exactly `x = y`.
+
+**What Vampire did.** Negative extensionality reduced the function
+disequality to a disagreement at two individuals (`f10` to `f14`).
+When the individuals differ, primitive instantiation chose equality
+as the reflexive relation (`f47`), contradicting that all reflexive
+relations contain the pair (`f55`, `f67`). When the individuals agree,
+superposition and demodulation use the alleged counterexample relation's
+diagonal facts to rule it out (`f68` to `f71`).
+
+**Change.** Z3 rewrites the normalized quantification over reflexive
+relations to an equality between the two tested arguments. It requires
+the antecedent to quantify over the full diagonal of the same relation,
+and both arguments must be independent of that relation's binder.
+The rewrite handles nested occurrences under other binders and is
+controlled by `tptp.lambda_witnesses`.
+
+**Focused comparison.** Z3 went from `GaveUp` in **0.026 s** to `Theorem`
+in **0.017 s**. Disabling the witness pass restored `GaveUp`. Regressions
+cover non-variable arguments, non-diagonal premises, and arguments that
+depend on the relation. The targeted tests, default native suite, and CLI
+and Python smoke checks passed.

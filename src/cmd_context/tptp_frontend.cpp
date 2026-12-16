@@ -25,6 +25,7 @@
 #include "ast/polymorphism_util.h"
 #include "ast/well_sorted.h"
 #include "ast/rewriter/expr_safe_replace.h"
+#include "ast/rewriter/rewriter_def.h"
 #include "ast/rewriter/var_subst.h"
 #include "ast/simplifiers/then_simplifier.h"
 #include "ast/simplifiers/rewriter_simplifier.h"
@@ -3008,6 +3009,63 @@ static void report_szs_status(char const* produced, std::string const& expected)
 }
 
 namespace {
+struct tptp_relational_equality_cfg : public default_rewriter_cfg {
+    ast_manager& m;
+    array_util a;
+
+    explicit tptp_relational_equality_cfg(ast_manager& m) : m(m), a(m) {}
+    bool pre_visit(expr* e) { return has_quantifiers(e); }
+    bool rewrite_patterns() const { return false; }
+
+    bool relation_args(expr* e, unsigned head, expr*& x, expr*& y) {
+        if (!a.is_select(e) || to_app(e)->get_num_args() != 2)
+            return false;
+        expr* partial = to_app(e)->get_arg(0);
+        if (!a.is_select(partial) || to_app(partial)->get_num_args() != 2)
+            return false;
+        expr* r = to_app(partial)->get_arg(0);
+        if (!is_var(r) || to_var(r)->get_idx() != head)
+            return false;
+        x = to_app(partial)->get_arg(1);
+        y = to_app(e)->get_arg(1);
+        return true;
+    }
+
+    bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*,
+                           expr_ref& result, proof_ref&) {
+        if (!is_forall(q) || q->get_num_decls() != 1)
+            return false;
+        expr *refl, *x, *y;
+        if (!m.is_or(body) || to_app(body)->get_num_args() != 2)
+            return false;
+        app* disj = to_app(body);
+        for (unsigned i = 0; i < 2; ++i) {
+            if (!m.is_not(disj->get_arg(i), refl) || !is_forall(refl) ||
+                to_quantifier(refl)->get_num_decls() != 1 ||
+                !relation_args(disj->get_arg(1 - i), 0, x, y))
+                continue;
+            expr *u, *v;
+            if (!relation_args(to_quantifier(refl)->get_expr(), 1, u, v) ||
+                u != v || !is_var(u) || to_var(u)->get_idx() != 0)
+                continue;
+            expr_free_vars vars;
+            vars.accumulate(x);
+            vars.accumulate(y);
+            if (vars.contains(0))
+                return false;
+            // Equality is itself a reflexive relation; every reflexive relation
+            // also contains (x, y) whenever x = y.
+            inv_var_shifter shift(m);
+            expr_ref lhs(m), rhs(m);
+            shift(x, 1, lhs);
+            shift(y, 1, rhs);
+            result = m.mk_eq(lhs, rhs);
+            return true;
+        }
+        return false;
+    }
+};
+
 class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
     array_util m_array;
 
@@ -3119,12 +3177,26 @@ public:
     void reduce() override {
         if (proofs_enabled() || m.proofs_enabled())
             return;
-        for (unsigned i : indices())
-            if (has_witness(m_fmls[i].fml()) || has_constant_counterexample(m_fmls[i].fml())) {
+        tptp_relational_equality_cfg cfg(m);
+        rewriter_tpl<tptp_relational_equality_cfg> equality(m, false, cfg);
+        th_rewriter rewrite(m);
+        expr_ref f(m);
+        proof_ref pr(m);
+        for (unsigned i : indices()) {
+            expr* original = m_fmls[i].fml();
+            if (!has_quantifiers(original))
+                continue;
+            equality(original, f, pr);
+            if (f != original)
+                rewrite(f);
+            if (has_witness(f) || has_constant_counterexample(f)) {
                 expr_ref contradiction(m.mk_false(), m);
                 m_fmls.update(i, dependent_expr(m, contradiction, nullptr, m_fmls[i].dep()));
                 return;
             }
+            if (f != original)
+                m_fmls.update(i, dependent_expr(m, f, nullptr, m_fmls[i].dep()));
+        }
     }
 };
 

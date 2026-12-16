@@ -263,6 +263,33 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 dump = (self.root / "universal.smt2").read_text()
                 self.assertEqual("(assert false)" in dump, status == "Unsatisfiable")
 
+    def test_tptp_relational_equality(self):
+        cases = [
+            ("![X:$i,Y:$i]: ((X = Y) <=> "
+             "![P:$i>$i>$o]: ((![Z:$i]: (P @ Z @ Z)) => (P @ X @ Y)))",
+             "Theorem", False),
+            ("![X:$i,Y:$i]: ((X = Y) <=> "
+             "![P:$i>$i>$o]: ((P @ (h @ X) @ (h @ Y)) | ~(![Z:$i]: (P @ Z @ Z))))",
+             None, False),
+            ("~(![P:$o>$o>$o]: ((![Z:$o]: (P @ Z @ $false)) => (P @ $true @ $false)))",
+             "CounterSatisfiable", True),
+            ("~(![P:$o>$o>$o]: ((![Z:$o]: (P @ Z @ Z)) => (P @ (P @ $true @ $true) @ $false)))",
+             None, True),
+        ]
+        for formula, status, retains_relation in cases:
+            with self.subTest(formula=formula):
+                (self.root / "relation.p").write_text(
+                    f"thf(h_type,type,h:$i>$i).\nthf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=relation.smt2", "relation.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if status:
+                    self.assertIn(f"% SZS status {status}\n", result.stdout)
+                dump = (self.root / "relation.smt2").read_text()
+                relation_sorts = ("(Array U (Array U Bool))", "(Array Bool (Array Bool Bool))")
+                self.assertEqual(any(sort in dump for sort in relation_sorts), retains_relation)
+
     def test_api_trace_compatibility(self):
         (self.root / "trace.log").write_text('M "trace replayed"\n')
         for arguments in (("trace.log",), ("-log", "trace.log"),
