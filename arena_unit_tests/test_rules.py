@@ -432,6 +432,7 @@ class ScopedAcceptance(unittest.TestCase):
         self.publish.assert_not_called()
 
     def test_single_gain_is_sufficient_by_default(self):
+        vars(self.args).pop("minimum_gains", None)
         self.numbers = {min(self.numbers)}
         self.args.rows = self.numbers
         self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
