@@ -1192,16 +1192,12 @@ REGEX_GROUND_CONTROLS = {
     **{34000 + i: (f"regex_ground_accept_{i}", 0) for i in range(20)},
     **{34020 + i: (f"regex_ground_refuse_{i}", 1) for i in range(28)},
 }
-add_controls({index: control for index, control in REGEX_GROUND_CONTROLS.items()
-              if 34000 <= index < 34048})
 REGEX_LANGUAGE_CONTROLS = {
     **REGEX_GROUND_CONTROLS,
     **{35000 + i: (f"regex_language_accept_{i}", 0) for i in range(20)},
     **{35020 + i: (f"regex_language_refuse_{i}", 1) for i in range(28)},
 }
-add_controls({index: control for index, control in REGEX_LANGUAGE_CONTROLS.items()
-              if 35000 <= index < 35048})
-# Keep new controls family-local, as with ARITHMETIC_POWER_CONTROLS below.
+# These IDs overlap other families; execute them through their scoped libraries.
 REGEX_INTERVAL_WORD_CONTROLS = {
     **REGEX_LANGUAGE_CONTROLS,
     **{36000 + i: (f"regex_interval_word_accept_{i}", 0) for i in range(20)},
