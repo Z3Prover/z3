@@ -1649,6 +1649,37 @@ manifest entries and supplemental visualization support in this publication.
 |---|---|---|
 | BV-S01 | Left-fold subtraction of at least two positive, equal-width bit-vectors, with modular head-minus-tail-sum semantics | `Z3.Bv.NarySubtraction` and `Z3.Bv.NarySubtractionTests`; complete five-source closure verified; production model/checker unchanged |
 
+### BV priority native proof-rule detail
+
+The first two priorities in `ArenaRewritePlan.md` now have default native
+implementations. Shared modular collection cancels common terms and moves
+constant offsets across BV equality without dividing non-unit coefficients.
+Already irredundant equations without offsets retain their shape so local
+normalization does not preempt costed equation planning.
+
+OR/XOR packing derives support intervals from concat fields, numeral
+leading/trailing zeros and literal AND masks. It only merges disjoint
+intervals, respects shared concat frontiers and stops at 4096 visits;
+there is no width-sized bitmap. Overlaps and signed fills are not presumed
+zero. Native regressions exhaust small widths with proofs on/off and check
+partial masks, sorting controls, rollback and a sparse 131072-bit result
+under a 1000-step resource scope.
+
+The new registered `Z3.Bv.PriorityTests.fst` passes its complete 109-source
+verification closure: 56.09 seconds verification with two workers, 81.16
+seconds command wall time including dependency discovery and source auditing.
+Wide cases use the production linear/slice checkers; small closed public
+dispatcher cases retain positive and negative routing coverage. These are not generated
+producer changes or a native-DAG/Pulse campaign. The 1145 measured matrix
+identities and all recorded replay outcomes/timings remain unchanged.
+
+| Evidence ID | Guarded rewrite / proof case | Native evidence |
+|---|---|---|
+| BV-N01 | Collect modular equality offsets and isolate a unit-sign term without gratuitously reshaping irredundant equations | `prioritized_bv_gaps`; paired `bv_equality_modular_collection` snapshot; F* `equality_cases` |
+| BV-N02 | Cancel common linear/nonlinear BV terms and retain noninvertible even coefficients | `prioritized_bv_gaps`; costed equation-planning and immutable-prefix controls; F* even-coefficient refusal |
+| BV-N03 | Pack disjoint zero-padded or literal-masked OR fields into concat, retaining overlap/sign-fill fallback | `prioritized_bv_gaps`; paired `bv_disjoint_field_packing` snapshot; F* packing and malformed-declaration controls |
+| BV-N04 | Pack disjoint XOR fields into concat without parity changes or overlapping-field assumptions | `prioritized_bv_gaps` with AC sorting on/off; paired public snapshot; F* XOR packing and field-order controls |
+
 ### FP native proof-rule detail
 
 Names beginning `fp_` in the table refer to saved examples in

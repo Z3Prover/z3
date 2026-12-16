@@ -221,47 +221,107 @@ node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
         }
     bool identity = kind == OP_BAND ? constant == all : constant.is_zero();
     if (!identity || symbolic.empty()) symbolic.push_back(b.bv_number(constant, w));
+    if ((kind == OP_BOR || kind == OP_BXOR) && symbolic.size() > 1)
+        if (auto packed = pack_fields(symbolic, w); packed != node_id{})
+            return packed;
     if (bv_rewriter_params(*m_params).bv_sort_ac())
         std::sort(symbolic.begin(), symbolic.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
     return symbolic.size() == 1 ? symbolic[0] : b.mk_bv(kind, symbolic);
 }
 
-node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) {
+node_id bv_rewriter::pack_fields(argument_view args, unsigned w) {
+    struct field { node_id n; unsigned offset, low, size; };
+    vector<field> todo, fields;
+    for (auto arg : args) todo.push_back({arg, 0, 0, w});
+    unsigned visits = 0;
+    while (!todo.empty()) {
+        if (++visits > 4096) return {};
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto current = todo.back(); todo.pop_back();
+        if (b.is_bv(current.n, OP_CONCAT) && b.can_flatten(current.n)) {
+            unsigned offset = current.offset + current.size;
+            for (auto child : b.args_view(current.n)) {
+                unsigned size = width(child);
+                offset -= size;
+                todo.push_back({child, offset, 0, size});
+            }
+            continue;
+        }
+        rational mask;
+        bool known = b.bv_numeral(current.n, mask);
+        if (!known && b.is_bv(current.n, OP_BAND))
+            for (auto child : b.args_view(current.n)) {
+                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                rational value;
+                if (!b.bv_numeral(child, value)) continue;
+                mask = known ? bitwise_and(mask, value) : value;
+                known = true;
+            }
+        if (known) {
+            if (mask.is_zero()) continue;
+            current.low = mask.trailing_zeros();
+            current.size = mask.get_num_bits() - current.low;
+            current.offset += current.low;
+        }
+        fields.push_back(current);
+    }
+    if (fields.size() < 2) return {};
+    std::sort(fields.begin(), fields.end(), [](field const& x, field const& y) { return x.offset < y.offset; });
+    for (unsigned i = 1; i < fields.size(); ++i)
+        if (fields[i - 1].offset + fields[i - 1].size > fields[i].offset)
+            return {};
+    vector<node_id> pieces;
+    unsigned offset = w;
+    for (unsigned i = fields.size(); i > 0; --i) {
+        auto const& part = fields[i - 1];
+        unsigned end = part.offset + part.size;
+        if (offset > end) pieces.push_back(b.bv_number(rational(0), offset - end));
+        pieces.push_back(extract(part.low + part.size - 1, part.low, part.n));
+        offset = part.offset;
+    }
+    if (offset) pieces.push_back(b.bv_number(rational(0), offset));
+    return concat(pieces);
+}
+
+node_id bv_rewriter::render(monomial const& term, unsigned w) {
     rational modulus = rational::power_of_two(w);
-    auto render = [&](monomial const& term) {
-        rational coefficient = mod(term.coefficient, modulus);
-        if (coefficient.is_zero() || term.factors.empty()) return b.bv_number(coefficient, w);
-        node_id body = term.factors.size() == 1 ? term.factors[0] : b.mk_bv(OP_BMUL, term.factors);
-        if (coefficient.is_one()) return body;
-        if (coefficient + rational(1) == modulus) return b.mk_bv(OP_BNEG, {body});
-        unsigned shift;
-        if (bv_rewriter_params(*m_params).mul2concat() && coefficient.is_power_of_two(shift)) {
-            auto low = extract(w - shift - 1, 0, body);
-            return concat({low, b.bv_number(rational(0), shift)});
-        }
-        return b.mk_bv(OP_BMUL, {b.bv_number(coefficient, w), body});
-    };
-    auto monomial_of = [&](argument_view args, rational coefficient) {
-        sbuffer<node_id, 3> factors;
-        for (auto arg : args) factors.push_back(arg);
-        monomial result; result.coefficient = coefficient;
-        while (!factors.empty()) {
-            auto n = factors.back(); factors.pop_back();
-            rational value;
-            if (b.bv_numeral(n, value)) result.coefficient *= value;
-            else if (b.is_bv(n, OP_BMUL) && b.can_flatten(n)) for (auto child : b.args_view(n)) factors.push_back(child);
-            else if (b.is_bv(n, OP_BNEG)) { result.coefficient.neg(); factors.push_back(b.a.arg(n, 0)); }
-            else result.factors.push_back(n);
-        }
-        result.coefficient = mod(result.coefficient, modulus);
-        std::sort(result.factors.begin(), result.factors.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
-        return result;
-    };
-    if (kind == OP_BMUL) return render(monomial_of(args, rational(1)));
+    rational coefficient = mod(term.coefficient, modulus);
+    if (coefficient.is_zero() || term.factors.empty()) return b.bv_number(coefficient, w);
+    node_id body = term.factors.size() == 1 ? term.factors[0] : b.mk_bv(OP_BMUL, term.factors);
+    if (coefficient.is_one()) return body;
+    if (coefficient + rational(1) == modulus) return b.mk_bv(OP_BNEG, {body});
+    unsigned shift;
+    if (bv_rewriter_params(*m_params).mul2concat() && coefficient.is_power_of_two(shift)) {
+        auto low = extract(w - shift - 1, 0, body);
+        return concat({low, b.bv_number(rational(0), shift)});
+    }
+    return b.mk_bv(OP_BMUL, {b.bv_number(coefficient, w), body});
+}
+
+bv_rewriter::monomial bv_rewriter::monomial_of(argument_view args, rational coefficient, unsigned w) {
+    sbuffer<node_id, 3> factors;
+    for (auto arg : args) factors.push_back(arg);
+    monomial result; result.coefficient = coefficient;
+    while (!factors.empty()) {
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto n = factors.back(); factors.pop_back();
+        rational value;
+        if (b.bv_numeral(n, value)) result.coefficient *= value;
+        else if (b.is_bv(n, OP_BMUL) && b.can_flatten(n)) for (auto child : b.args_view(n)) factors.push_back(child);
+        else if (b.is_bv(n, OP_BNEG)) { result.coefficient.neg(); factors.push_back(b.a.arg(n, 0)); }
+        else result.factors.push_back(n);
+    }
+    result.coefficient = mod2k(result.coefficient, w);
+    std::sort(result.factors.begin(), result.factors.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
+    return result;
+}
+
+bool bv_rewriter::collect(argument_view args, decl_kind kind, unsigned w, vector<monomial>& terms) {
+    rational modulus = rational::power_of_two(w);
+    bool combined = false;
     struct item { node_id n; rational coefficient; };
     vector<item> todo;
     for (unsigned i = args.size(); i > 0; --i) todo.push_back({args[i - 1], rational(kind == OP_BNEG || (kind == OP_BSUB && i > 1) ? -1 : 1)});
-    vector<monomial> terms;
     structural_index index(b);
     std::unordered_map<uint64_t, vector<unsigned>> buckets;
     while (!todo.empty()) {
@@ -274,7 +334,7 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
             continue;
         }
         if (b.is_bv(current.n, OP_BNEG)) { todo.push_back({b.a.arg(current.n, 0), -current.coefficient}); continue; }
-        auto term = monomial_of({current.n}, current.coefficient);
+        auto term = monomial_of({current.n}, current.coefficient, w);
         bool merged = false;
         uint64_t hash = term.factors.size();
         for (auto factor : term.factors) hash = hash * UINT64_C(1099511628211) ^ index.hash(factor);
@@ -284,18 +344,89 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
             if (prior.factors.size() != term.factors.size()) continue;
             bool same = true;
             for (unsigned i = 0; i < term.factors.size(); ++i) same &= b.equal(prior.factors[i], term.factors[i]);
-            if (same) { prior.coefficient = mod(prior.coefficient + term.coefficient, modulus); merged = true; break; }
+            if (same) {
+                prior.coefficient = mod(prior.coefficient + term.coefficient, modulus);
+                merged = combined = true;
+                break;
+            }
         }
         if (!merged) {
             candidates.push_back(terms.size());
             terms.push_back(std::move(term));
         }
     }
+    return combined;
+}
+
+node_id bv_rewriter::render(vector<monomial> const& terms, unsigned w) {
     vector<node_id> result;
-    for (auto const& term : terms) if (!term.coefficient.is_zero()) result.push_back(render(term));
+    for (auto const& term : terms) if (!term.coefficient.is_zero()) result.push_back(render(term, w));
     if (result.empty()) return b.bv_number(rational(0), w);
     if (bv_rewriter_params(*m_params).bv_sort_ac()) std::sort(result.begin(), result.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
     return result.size() == 1 ? result[0] : b.mk_bv(OP_BADD, result);
+}
+
+node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) {
+    if (kind == OP_BMUL) return render(monomial_of(args, rational(1), w), w);
+    vector<monomial> terms;
+    collect(args, kind, w, terms);
+    return render(terms, w);
+}
+
+br_status bv_rewriter::normalize_eq(node_id lhs, node_id rhs, node_id& result) {
+    auto additive = [&](node_id n) {
+        return b.is_bv(n, OP_BADD) || b.is_bv(n, OP_BSUB) || b.is_bv(n, OP_BNEG);
+    };
+    if (!additive(lhs) && !additive(rhs)) return BR_FAILED;
+    unsigned w = width(lhs);
+    rational modulus = rational::power_of_two(w);
+    vector<monomial> terms;
+    bool combined = collect({lhs, rhs}, OP_BSUB, w, terms);
+    bool offset = false;
+    for (auto const& term : terms)
+        offset |= term.factors.empty() && !term.coefficient.is_zero();
+    // Leave irredundant equations available to query-aware variable selection.
+    if (!combined && !offset) return BR_FAILED;
+    unsigned scores[] = {0, 0};
+    for (auto const& term : terms) {
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (term.factors.empty() || term.coefficient.is_zero()) continue;
+        scores[0] += term.coefficient + rational(1) != modulus;
+        scores[1] += !term.coefficient.is_one();
+    }
+    unsigned chosen = terms.size(), score = UINT_MAX;
+    for (unsigned i = 0; i < terms.size(); ++i) {
+        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto const& term = terms[i];
+        if (term.factors.empty() || term.coefficient.is_zero()) continue;
+        bool positive = term.coefficient.is_one();
+        if (!positive && term.coefficient + rational(1) != modulus) continue;
+        unsigned cost = scores[positive ? 0 : 1] - (w > 1);
+        if (cost < score || (cost == score && std::lexicographical_compare(
+                term.factors.begin(), term.factors.end(), terms[chosen].factors.begin(), terms[chosen].factors.end(),
+                [&](node_id x, node_id y) { return b.compare(x, y) < 0; }))) {
+            chosen = i;
+            score = cost;
+        }
+    }
+    node_id left, right;
+    if (chosen < terms.size()) {
+        auto term = terms[chosen];
+        rational scale = term.coefficient.is_one() ? rational(-1) : rational(1);
+        terms[chosen].coefficient = rational(0);
+        term.coefficient = rational(1);
+        left = render(term, w);
+        for (auto& other : terms) other.coefficient = mod(other.coefficient * scale, modulus);
+        right = render(terms, w);
+    }
+    else {
+        left = render(terms, w);
+        right = b.bv_number(rational(0), w);
+    }
+    if ((b.equal(lhs, left) && b.equal(rhs, right)) ||
+        (b.equal(lhs, right) && b.equal(rhs, left))) return BR_FAILED;
+    result = b.mk_basic(OP_EQ, {left, right});
+    return BR_REWRITE_FULL;
 }
 
 br_status bv_rewriter::divide(decl_kind kind, node_id lhs, node_id rhs, node_id& result) {
@@ -504,7 +635,7 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
         result = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), b.a.arg(rhs, 0)});
         return BR_REWRITE_FULL;
     }
-    return BR_FAILED;
+    return normalize_eq(lhs, rhs, result);
 }
 
 void bv_rewriter::get_candidates(node_id n, candidate_ids& candidates) const {

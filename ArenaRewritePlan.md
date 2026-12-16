@@ -150,17 +150,24 @@ of result caches.
 z3.With(z3.Tactic('arena-simplify'), arena_lookahead=True)(goal)
 ```
 
-### Stage 2: query-aware alternatives and scheduling
+### Stage 2: query-aware alternatives and scheduling (implemented, opt-in)
 
-Use the persistent `rewrite_session` root set, current reachable-query uses and
-joint cost deltas before considering parent-user chains. Dormant arena edges
-are not query fanout, and a single subtree's size is not a shared-query delta.
-Use explicit root registration for any AST-call query costing. Add undo-aware
-fanout/frontier watchers and committed-event wake-ups; never treat the existing
-content cache as a policy-dependency cache. Keep this policy out of ordinary
-context-keyed memoization until roots/use-count dependencies are represented or
-the policy-sensitive entries are disabled. Rejected trials must restore roots,
-use lists, signature indexes, watchers, queues, proof recipes and cache inserts.
+The current checkout already has `query_lookahead.h/.cpp`, `query_view` and
+the `arena_query_lookahead` session/pipeline option. It costs registered,
+reachable query roots and guards replay with current use/root counts,
+structural shape and the joint query cost. Bounded multi-action trials
+rebuild their site watches after each committed state; rejected trials use
+arena rollback. Frozen assertion prefixes are represented explicitly.
+This infrastructure was delivered after the original pilot below, not by
+the default-rule changes in this round.
+
+This is not a calibrated bit-blast cost model or an explicit rule `enables`
+graph. In particular, having the scheduler does not restore wide products
+already lost during ordinary normalization. Priority 3 still needs
+benchmark-derived retention/reconstruction candidates and joint-cost
+validation. Dormant physical edges remain distinct from query fanout;
+ordinary content-cache entries must not acquire untracked query-policy
+dependencies.
 
 ### Lookahead validation
 
@@ -243,11 +250,15 @@ command scanning, incremental-input rejection and failure on solver `unknown`.
 
 ### Remaining priorities
 
+The pilot measurements below are historical. The implementation status was
+re-audited on 2026-12-15 against `017708dfa` plus this round's changes; they
+are not new corpus measurements.
+
 | Priority / module | Evidence and missing behavior | Implementation and acceptance |
 |---|---|---|
-| 1. BV equality normalization | Buchwald `...Mulh_u32.0005.smt2`: arena 474, legacy-after-arena 427. E.g. `3 + c == 1 + a + b` still becomes `c == (2^w-2) + a + b` only in legacy | Collect modular additive constants/common terms across equality, orient deterministically, and preserve noninvertible even coefficients. Exhaust small widths; do not divide by an even coefficient without the necessary congruence guards |
-| 2. Disjoint BV field packing | Byte-add input: arena 47, legacy-after-arena 42. Four OR-ed zero-padded byte fields can become one concat | Derive bounded known-zero intervals and merge only disjoint fields. Test overlaps, signed fills, partial fields and huge widths; avoid constructing width-sized bitmaps |
-| 3. BV extraction/multiplication alternatives | Calypto `problem_14.smt2` changed from arena 15 / legacy-after-arena 1 to 20 / 20 after low extraction propagation | This is a normal-form regression, not a solved gap: narrowing products separately prevents later coalescing of slices from equivalent products of different widths. Use the planned trial/replay machinery to compare retained wide products, narrowed products and concat reconstruction using joint cost; do not count disappearance of a cross-pipeline gap as proof of improvement |
+| 1. BV equality normalization | Native implementation added in this round; historical Buchwald measurements remain 474 / 427 until remeasured | Shared modular monomial collection cancels common terms and combines offsets. Unit-sign isolation minimizes extra coefficient operations with structural tie-breaking; even coefficients are never divided. Irredundant equations without cancellation/offsets retain their shape for costed equation planning |
+| 2. Disjoint BV field packing | Native implementation added in this round; historical byte-add measurements remain 47 / 42 until remeasured | OR/XOR packing uses bounded support intervals through concat, numerals and literal AND masks. Overlaps, unsupported/shared concat frontiers and the 4096-visit cap retain ordinary rewriting. Small-width exhaustive checks cover proofs on/off; partial masks, signed-fill controls and a 131072-bit allocation-bounded case are included |
+| 3. BV extraction/multiplication alternatives | Calypto `problem_14.smt2` changed from arena 15 / legacy-after-arena 1 to 20 / 20 after low extraction propagation; joint query scheduling now exists | Still open: narrowing products separately prevents coalescing slices from equivalent products of different widths. Add retained-wide/narrowed/concat reconstruction candidates to the existing trial/replay machinery and measure joint cost; do not count disappearance of a cross-pipeline gap as proof of improvement |
 | 4. Arithmetic equality shape | SLIA seed remains arena 19 versus legacy 17, although legacy-after-arena stays 19. Arena uses `len(s)-n=-4` and `ite(...)-n=0`; legacy uses isolated equalities | Compare zero-RHS polynomial and isolated-term forms with sharing-aware cost. Preserve useful monomial normalization; make direction/parameter policy explicit rather than introducing a rewrite cycle |
 | 5. Symbolic string/regex coverage | The small public sample has no remaining positive cross-pipeline size gap, not full parity | Add loops/powers and bounded derivatives, symbolic length/contains cancellation and conversion bounds, then maps/folds and regex replacement. Keep Unicode/undefined-operation and evaluation-budget guards; mine substantially larger held-out SLIA inputs first |
 | 6. Other theory families and certificates | Initial native coverage is deliberately partial | Follow each family row in `ArenaPorting.md`; add native semantic/allocation/undo tests first, then independent F* source/plan checks and universal soundness proofs before claiming new certified coverage |
@@ -255,6 +266,37 @@ command scanning, incremental-input rejection and failure on solver `unknown`.
 The two positive final gaps total 52 nodes, but neither that sum nor the smaller
 aggregate arena DAG establishes broad parity. The Calypto example and SLIA seed
 show why direct comparison, both cross-pipelines and non-size metrics are needed.
+
+#### Current implementation and validation cone
+
+`src\test\arena_rewriter.cpp::prioritized_bv_gaps` covers the new default
+rules, exact normal forms, exhaustive widths 2-4, noninvertible coefficients,
+nonlinear common terms, contradictory offsets, OR/XOR packing, disabled AC
+sorting, overlap/sign-fill controls, literal masks and wide sparse fields.
+The existing costed equation-planning tests remain intact: no arbitrary
+isolation may preempt custom variable-selection costs. The current-goal
+integration expectation now reflects cheap cancellation while preserving its
+immutable prefix.
+
+`fstar\theories\bv\Z3.Bv.PriorityTests.fst` exercises the production checker
+on the new equality and field-packing shapes, wrong offsets/field order,
+even-coefficient cancellation refusal and malformed declarations. Wide cases
+exercise the production `Linear.check_equality` and `Slice.check` engines;
+small closed cases exercise the public dispatcher, including refusals.
+Its complete 109-source verification closure passes with two workers
+(56.09 seconds verification; 81.16 seconds command wall time with dependency
+discovery and source auditing), using the existing Windows F* cache. The two
+new paired public fixtures and `.out` files live in
+`arena_rewriter_unit_tests`; their 15-case BV selection is the public-path
+regression cone. Native validation selects `arena_rewriter` and
+`arena_theory_plugins`, not all solver/theory tests.
+
+The report/graphics track these as separate `BV-N` native evidence, not new
+matrix IDs or measured Pulse ACCEPTs. Priorities 3-6 remain staged work:
+retained-wide product alternatives, sharing-aware arithmetic shape policy,
+held-out-driven symbolic sequence
+expansion, and family-specific native/proof ports. No corpus speedup or
+whole-family parity is inferred from this focused round.
 
 ### Additional arena-derived opportunities
 

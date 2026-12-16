@@ -18,7 +18,13 @@ class bv_rewriter : public rewriter_plugin {
     node_id extension(bool sign, unsigned count, node_id n);
     node_id bit(node_id n, unsigned index);
     node_id bitwise(decl_kind kind, argument_view args, unsigned w);
+    node_id pack_fields(argument_view args, unsigned w);
+    monomial monomial_of(argument_view args, rational coefficient, unsigned w);
+    bool collect(argument_view args, decl_kind kind, unsigned w, vector<monomial>& terms);
+    node_id render(monomial const& term, unsigned w);
+    node_id render(vector<monomial> const& terms, unsigned w);
     node_id polynomial(decl_kind kind, argument_view args, unsigned w);
+    br_status normalize_eq(node_id lhs, node_id rhs, node_id& result);
     br_status divide(decl_kind kind, node_id lhs, node_id rhs, node_id& result);
     br_status compare(decl_kind kind, node_id lhs, node_id rhs, node_id& result);
     node_id rotate(bool left, unsigned amount, node_id n);

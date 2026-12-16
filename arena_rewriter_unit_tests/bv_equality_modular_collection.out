@@ -1,0 +1,16 @@
+simplify
+(goals
+(goal
+  (= x (bvadd #xfe y))
+  (= (bvmul #x02 x) #x00)
+  (= x y)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= x (bvadd y #xfe))
+  (= (bvmul #x02 x) #x00)
+  (= x y)
+  :precision precise :depth 1)
+)

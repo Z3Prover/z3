@@ -46,6 +46,28 @@ publication and integration finish. Next milestone requires at least ten
 actual compiled native-DAG PARTIAL-to-ACCEPT0 conversions, not new fixture labels.
 Keep the eight-worker ceiling and preserve the original conflicted checkout.
 
+Published **bf1bc91fd** to `origin/arena1`. Bench **49685783588**, CoZ3
+**9fa39a59baf2** and Pages **49685843253** pass independent exact
+source/committed/live GIF/SVG/HTML verification at **00:45:22Z on 2026-12-16**.
+The strict producer audit passes **602 source identities / 610 staged-byte
+checks**. The actual post-push arena pull obtains **f6a17ee84** in **1.907s**
+and requires profile/generated-asset conflict resolution, not another gain.
+Retain its BV priority implementation/tests, private fixture registration,
+public snapshots and four separate supplemental native badges. Both profile
+sections survive; regenerate assets from the unchanged 223-frame history.
+
+The incoming native cone builds in **34.766s**; all three affected native
+suites pass in **20.047s**, all fifteen BV public snapshots in **1.459s**.
+The complete **109-source** fixture proof closure passes in **67.429s** command
+wall / **32.53s** scheduler time using a seeded private Linux cache. All eighteen
+renderer tests pass with one optional skip, **1.214s**; rendering takes **49.230s**.
+Preserve all 1,145 measured dictionaries, nineteen scoped receipts, 223 exact
+history records and the genuine 142-identity producer receipt. Supplemental
+badges become **39**, separate from measured outcomes. No new ACCEPT, producer
+milestone or history frame is attributed to this integration.
+Keep this validated merge/publication handoff local until the next genuine
+milestone; the existing two-minute idle schedule advances to **accept**.
+
 ### Regex loop concatenation and language algebra acceptance
 
 Baseline **1a97df384**, evidence `build/arena-accept-regex-loop-algebra`.
