@@ -1,3 +1,60 @@
+Separate327-frame visual render:49.839s.
+
+## Ten guarded zero-FMA native DAG conversions: 2026-12-16
+
+**Ten DAG gains, one matrix row, nine native signed-zero/mode variants.**
+Frozen compiled PARTIAL baseline:99.120s.
+Successful complete production/replay wrapper:168.968s.
+These command walls have different cache/gate work; do not infer a speedup.
+
+| Successful pipeline partition | Wall seconds |
+|---|---:|
+| Production verification command; four workers | 53.653 |
+| Five-fixture phase; four-worker ceiling | 34.872 |
+| Cherry extraction | 12.254 |
+| GCC15 -O0 compilation | 15.893 |
+| Preparation/authentication/runtime residual | 52.296 |
+
+```text
+One # is approximately5 seconds; non-overlapping pipeline phase walls
+Production verification command; four worker ########### 53.653s
+Five-fixture phase; four-worker ceiling      ####### 34.872s
+Cherry extraction                            ## 12.254s
+GCC15 -O0 compilation                        ### 15.893s
+Preparation/authentication/runtime residual  ########## 52.296s
+```
+
+The nested preparation verification duration56.449s
+is not another phase to add. The residual includes staging, dependency discovery,
+authentication and runtime work; it is not a pure staging measurement.
+The native Linux cache authenticates all522 source/mirror/checked identities
+and171 unchanged producer inputs afterward in5.140s.
+
+Fresh discovery and complete62-source diagnostic:18.809s;
+the verifier itself reports8.11s with four workers. New semantic split48ms,
+guard getter21ms, selected-zero projection171ms, target composition44ms and
+final bridge87ms; no new lemma exceeds171ms. Limits remain rlimit10/factor16.
+This is measured first verification of the new bodies, not an isolated
+before/after speedup. No failed proof retry was needed.
+The first report-recording attempt stopped on duplicated historical headings
+before rendering; resume preserves frozen parent prose and the single appended
+scope/frame. Its command wall was not separately measured. No proof rerun.
+
+Preservation replays use the same warm cache serially: ten prior algebraic/FP
+DAGs, five roots and283 controls in85.471s;
+ten prior integer-FP DAGs, six roots and344 controls in91.571s.
+Thirty-six targeted Python tests take runner-reported33.221s concurrently
+with the main production gate; do not add overlapping walls. Baseline-source
+archival takes9.274s and authenticates all623 source files byte-for-byte.
+Two intermediate harness patches against f45a6725e preserve
+baseline reproducibility; unchanged sources are identified by that Git parent.
+
+Production verification and preparation/authentication dominate, not the
+small FMA theorem. Keep warm native-Linux caches, explicit five/six-root
+fixture closures, four proof workers and validation-only GCC15 -O0.
+No native rebuild, unrelated solver/binding smoke suite or publisher check.
+All60 selected native artifacts and the frozen native binary are unchanged.
+
 Separate326-frame visual render: 64.035s.
 
 ## Eleven native finite-domain equality signatures: 2026-12-16

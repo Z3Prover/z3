@@ -91,12 +91,78 @@ let negatives : list (expr & expr) = [
 ]
 let rec deep (n:nat) : Tot expr (decreases n) =
   if n = 0 then x else add (rm 0) x (deep (n - 1))
+let guarded_source (mode:expr) (negative:bool) (factor addend:expr) =
+  App (F.fma_decl s) [mode;F.zero_literal s negative;factor;addend]
+let guarded_a = guarded_source (rm 0) false x y
+let guarded_b = F.guarded_target false (rm 0) x y
+let guarded_choice = F.selected_zero false x
+let guarded_sum = add (rm 0) guarded_choice y
+let nonfinite = App F.or_decl [is_nan x;App (F.infinite_decl s) [x]]
+let guarded_bad : list (expr & expr) = [
+  (guarded_a,guarded_sum);
+  (guarded_a,App (F.ite_decl s) [nonfinite;guarded_sum;nan]);
+  (guarded_a,App (F.ite_decl s) [F.finite_guard x;guarded_sum;inf]);
+  (guarded_a,F.guarded_target true (rm 0) x y);
+  (guarded_a,F.guarded_target false (rm 1) x y);
+  (guarded_a,F.guarded_target false (rm 0) y x);
+  (guarded_a,F.guarded_target false (rm 0) x z);
+  (guarded_a,App (F.ite_decl s) [F.finite_guard x;add (rm 0) y guarded_choice;nan]);
+  (App {(F.fma_decl s) with interp=None} [rm 0;pzero;x;y],guarded_b);
+  (guarded_source (num 0) false x y,guarded_b);
+  (guarded_source (rm 0) false (atom "wide-factor" wide) y,guarded_b);
+  (guarded_source (rm 0) false x (atom "wide-addend" wide),guarded_b);
+  (App (F.fma_decl s) [rm 0;fp "NaN" 903 [];x;y],guarded_b);
+  (App (F.fma_decl s) [rm 0;App {(App?.decl pzero) with interp=None} [];x;y],guarded_b);
+  (guarded_a,App (F.ite_decl s)
+    [App F.not_decl [App F.or_decl [is_nan x;App {(F.infinite_decl s) with interp=None} [x]]];
+     guarded_sum;nan]);
+  (guarded_source (rm 0) false (Var 0 s) y,F.guarded_target false (rm 0) (Var 0 s) y);
+  (guarded_a,App {(F.ite_decl s) with decl_name="ite"} [F.finite_guard x;guarded_sum;nan]);
+  (App {(F.fma_decl s) with int_params=[0]} [rm 0;pzero;x;y],guarded_b);
+  (App (F.fma_decl wide) [rm 0;F.zero_literal wide false;atom "wide-x" wide;atom "wide-y" wide],guarded_b);
+  (guarded_a,y)
+]
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 48000 && I.v index < 48036) {
+  if (I.v index >= 50200 && I.v index < 50220) {
+    let offset = I.v index - 50200;
+    let entry = offset / 2;
+    let negative = entry % 2 = 1;
+    let mode = rm (entry / 2);
+    let a = guarded_source mode negative x y;
+    let b = F.guarded_target negative mode x y;
+    if (offset % 2 = 0) { ArenaReplay.check (Rewrite a b) a b }
+    else { ArenaReplay.check (Rewrite b a) b a }
+  } else if (I.v index >= 50220 && I.v index < 50240) {
+    match L.nth guarded_bad (I.v index - 50220) {
+      Some pair -> { let a,b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index = 50240) {
+    ArenaReplay.check (Rewrite guarded_a guarded_b) guarded_a y
+  } else if (I.v index = 50241) {
+    ArenaReplay.check (Trans (Rewrite guarded_a guarded_b) (Refl y)) guarded_a y
+  } else if (I.v index = 50242) {
+    let bad = Rewrite guarded_a guarded_sum;
+    ArenaReplay.check (Trans bad (Sym bad)) guarded_a guarded_a
+  } else if (I.v index = 50243) {
+    let a = guarded_source (rm 0) false (Var 0 s) y;
+    let b = F.guarded_target false (rm 0) (Var 0 s) y;
+    if (F.check a b) { 0ul } else { 1ul }
+  } else if (I.v index = 50244) {
+    let e = deep 80;
+    let a = guarded_source (rm 0) false e y;
+    let b = F.guarded_target false (rm 0) e y;
+    if (F.check a b) { 0ul } else { 1ul }
+  } else if (I.v index = 50245) {
+    let mode = atom "guarded-symbolic-mode" D.rounding_sort;
+    let a = guarded_source mode false x y;
+    let b = F.guarded_target false mode x y;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 48000 && I.v index < 48036) {
     let offset = I.v index - 48000;
     match L.nth positives (offset / 2) {
       Some pair -> {

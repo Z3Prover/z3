@@ -172,6 +172,13 @@ Retain the complete FloatingPointTests/PrimitiveTests/FloatingIntegerTests
 fixture chain, directed overflow saturation, signed infinity and arbitrary
 unsupported/unspecified conversions.
 
+For symbolic zero-factor FMA, preserve the native finite guard and signed-zero
+selection. Split finite multiplication from NaN/infinity, then compose primitive
+predicate/ITE getters; keep finite rounding arbitrary. The guarded bridge checks
+in87ms at unchanged limits. Its ten signed-zero/mode DAGs are one matrix row
+plus nine variants, not ten row gains. The algebraic-FP route needs five fixture
+roots; integer-FP preservation additionally needs FloatingIntegerTests.
+
 Measure staging separately from proofs. A diagnostic body-only retry may reuse
 a previously discovered complete closure only when every non-target source and
 its native mirror still match that receipt byte-for-byte; refresh only selected

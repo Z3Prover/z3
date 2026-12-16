@@ -1485,6 +1485,17 @@ ALGEBRAIC_FP_PRIMITIVE_CONTROLS = {
 }
 add_controls({index: item for index, item in ALGEBRAIC_FP_PRIMITIVE_CONTROLS.items()
               if index not in FLOATING_POINT_CONTROLS})
+FP_ZERO_FMA_CONTROLS = {
+    **ALGEBRAIC_FP_PRIMITIVE_CONTROLS,
+    **{50200 + i: (f"fp_zero_fma_accept_{i}", 0) for i in range(20)},
+    **{50220 + i: (f"fp_zero_fma_refuse_{i}", 1) for i in range(20)},
+    50240: ("fp_zero_fma_wrong_root", 4294967295),
+    50241: ("fp_zero_fma_disconnected_transitivity", 4294967295),
+    50242: ("fp_zero_fma_shared_pending_occurrences", 2),
+    50243: ("fp_zero_fma_unbound_scope", 1),
+    50244: ("fp_zero_fma_budget_refusal", 1),
+    50245: ("fp_zero_fma_symbolic_rounding", 0),
+}
 FP_INTEGER_CONTROLS = {**ALGEBRAIC_FP_PRIMITIVE_CONTROLS}
 FP_INTEGER_CONTROLS.update({
     **{49040 + i: (f"fp_integer_predicate_accept_{i}", 0) for i in range(20)},
@@ -1499,7 +1510,7 @@ FP_INTEGER_CONTROLS.update({
 })
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "floating-point-integer": {1029, 1030},
-                   "algebraic-fp-primitives": {119, 162, 197, 198, 199, 239, 1018, 1023, 1026, 1028},
+                   "algebraic-fp-primitives": {119, 162, 197, 198, 199, 239, 1018, 1023, 1025, 1026, 1028},
                    "sequence-suffix-access": {652, 655, 656},
                    "arithmetic-transcendental": range(240, 271),
                    "arithmetic-nary-division": {196},
@@ -1731,6 +1742,23 @@ def fp_integer_variants(cases):
     return variants
 
 
+def fp_zero_fma_variants(cases):
+    variants = []
+    for mode in ("RNE", "RNA", "RTP", "RTN", "RTZ"):
+        for negative in (False, True):
+            if mode == "RNE" and not negative:
+                continue
+            zero, opposite = ("-zero", "+zero") if negative else ("+zero", "-zero")
+            choice = f"(ite (fp.isNegative fx) (_ {opposite} 3 4) (_ {zero} 3 4))"
+            variants.append(dict(cases[1025],
+                id=f"r1025_{'nzero' if negative else 'pzero'}_{mode.lower()}",
+                row=1025, replay_index=50000 + len(variants), rounding_mode=mode,
+                zero_sign=negative, source=f"(fp.fma {mode} (_ {zero} 3 4) fx fy)",
+                expected=f"(ite (not (or (fp.isNaN fx) (fp.isInfinite fx))) "
+                         f"(fp.add {mode} {choice} fy) (_ NaN 3 4))"))
+    return variants
+
+
 def extract(args):
     cases, unsupported = load_fixtures()
     rows = matrix_rows(REPORT.read_text(encoding="utf-8"))
@@ -1780,6 +1808,11 @@ def extract(args):
         if {item["row"] for item in manifest} != {1029, 1030}:
             raise ValueError("Integer FP mode variants require both selected matrix rows")
         variants = fp_integer_variants(cases)
+    elif getattr(args, "acceptance_family", None) == "algebraic-fp-primitives" and any(
+        item["row"] == 1025 for item in manifest
+    ):
+        variants = fp_zero_fma_variants(cases)
+    if variants:
         for item in variants:
             item.update(engine="arena", proof_origin="rewriter proof")
             fields = (item["id"], item["engine"], item["options"],
@@ -2086,7 +2119,7 @@ def pulse(args):
     family = getattr(args, "acceptance_family", None)
     scoped = family is not None
     replay_cases = [*data["cases"], *data.get("native_variants", [])]
-    if data.get("native_variants") and family != "floating-point-integer":
+    if data.get("native_variants") and family not in {"floating-point-integer", "algebraic-fp-primitives"}:
         raise ValueError("Native rounding variants require their explicit acceptance family")
     indices = [item.get("replay_index", item["row"]) for item in replay_cases]
     if len(set(indices)) != len(indices) or any(
@@ -2383,7 +2416,7 @@ def pulse(args):
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
                            "floating-point-integer": FP_INTEGER_CONTROLS,
-                           "algebraic-fp-primitives": ALGEBRAIC_FP_PRIMITIVE_CONTROLS,
+                           "algebraic-fp-primitives": FP_ZERO_FMA_CONTROLS,
                            "arithmetic-nary-division": ARITHMETIC_NARY_DIVISION_CONTROLS,
                            "arithmetic-transcendental": ARITHMETIC_TRANSCENDENTAL_CONTROLS,
                            "arithmetic-complex": ARITHMETIC_COMPLEX_CONTROLS,
@@ -2477,17 +2510,21 @@ def update_scoped(args):
         for suffix in item["artifacts_sha256"]:
             validate_artifact(args.output, item, suffix)
     variants = data.get("native_variants", [])
-    if variants or args.acceptance_family == "floating-point-integer":
-        if args.acceptance_family != "floating-point-integer":
+    expected = (fp_integer_variants(load_fixtures()[0]) if args.acceptance_family == "floating-point-integer"
+                else fp_zero_fma_variants(load_fixtures()[0])
+                if args.acceptance_family == "algebraic-fp-primitives" and 1025 in selected else None)
+    if variants or expected is not None:
+        if expected is None:
             raise ValueError("Native rounding variants require their explicit acceptance family")
-        expected = fp_integer_variants(load_fixtures()[0])
         keys = ("id", "row", "replay_index", "rounding_mode", "source", "expected", "prelude")
+        if args.acceptance_family == "algebraic-fp-primitives":
+            keys += ("zero_sign",)
         if len(variants) != len(expected) or any(
             any(item.get(k) != original[k] for k in keys) or
             item.get("status") != "PASS" or item.get("pulse") != "ACCEPT" or item.get("pending") != 0
             for item, original in zip(variants, expected)
         ):
-            raise ValueError("All eight distinct native mode variants must ACCEPT with zero pending")
+            raise ValueError(f"All {len(expected)} distinct native mode variants must ACCEPT with zero pending")
         for item in variants:
             if not {".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"} <= item.get("artifacts_sha256", {}).keys():
                 raise ValueError("Native mode variant lacks its proof artifacts")

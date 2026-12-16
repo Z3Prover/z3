@@ -36,6 +36,38 @@ let and_decl : func_decl = {
   decl_name="and"; domain=[bool_sort;bool_sort]; range=bool_sort;
   interp=Some T.op_and; int_params=[];
 }
+let or_decl : func_decl = {
+  decl_name="or"; domain=[bool_sort;bool_sort]; range=bool_sort;
+  interp=Some T.op_or; int_params=[];
+}
+let infinite_decl (s:sort) : func_decl = {
+  decl_name="fp.isInfinite"; domain=[s]; range=bool_sort;
+  interp=Some 913; int_params=[];
+}
+let negative_decl (s:sort) : func_decl = {
+  decl_name="fp.isNegative"; domain=[s]; range=bool_sort;
+  interp=Some 917; int_params=[];
+}
+let ite_decl (s:sort) : func_decl = {
+  decl_name="if"; domain=[bool_sort;s;s]; range=s;
+  interp=Some T.op_ite; int_params=[];
+}
+let zero_literal (s:sort) (negative:bool) : expr =
+  App {decl_name=(if negative then "-zero" else "+zero");domain=[];range=s;
+       interp=Some (if negative then 904 else 903);int_params=[]} []
+let nan_literal (s:sort) : expr =
+  App {decl_name="NaN";domain=[];range=s;interp=Some 900;int_params=[]} []
+let finite_guard (y:expr) : expr =
+  App not_decl [App or_decl
+    [App (nan_decl (get_sort y)) [y];App (infinite_decl (get_sort y)) [y]]]
+let selected_zero (negative:bool) (y:expr) : expr =
+  App (ite_decl (get_sort y))
+    [App (negative_decl (get_sort y)) [y];
+     zero_literal (get_sort y) (not negative);zero_literal (get_sort y) negative]
+let guarded_target (negative:bool) (rm y z:expr) : expr =
+  let s = get_sort y in
+  App (ite_decl s)
+    [finite_guard y;App (add_decl s) [rm;selected_zero negative y;z];nan_literal s]
 let negative_equality (x y:expr) : expr =
   App not_decl [App (R.eq_decl (get_sort x)) [x;y]]
 let literal (e:expr) : option V.value =
@@ -92,8 +124,19 @@ let conversion_nan (a b:expr) : bool =
   | App f [App g [rm;x]] ->
     f = nan_decl g.range && from_real g rm x && b = R.false_expr
   | _ -> false
+let guarded_zero_fma (a b:expr) : bool =
+  match a with
+  | App f [rm;x;y;z] ->
+    let s = get_sort y in
+    F.floating_sort s && get_sort x = s && get_sort z = s &&
+    get_sort rm = F.rounding_sort && f = fma_decl s &&
+    (match literal x with
+     | Some (V.Zero negative) -> b = guarded_target negative rm y z
+     | _ -> false)
+  | _ -> false
 let directed (a b:expr) : bool =
-  swapped_add a b || zero_fma a b || infinity_comparison a b || conversion_nan a b
+  swapped_add a b || zero_fma a b || infinity_comparison a b || conversion_nan a b ||
+  guarded_zero_fma a b
 let check (a b:expr) : bool =
   get_sort a = get_sort b && (F.floating_sort (get_sort a) || get_sort a = bool_sort) &&
   Some? (arguments_budget 256 [a;b]) && D.scoped [] a && D.scoped [] b &&

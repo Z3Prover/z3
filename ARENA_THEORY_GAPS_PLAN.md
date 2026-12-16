@@ -1,3 +1,51 @@
+## Current arena1 handoff: ten guarded zero-FMA native-DAG accepts
+
+Ten actual compiled PARTIAL1 DAGs become ACCEPT0 across both zero signs and
+all five rounding modes: canonical matrix row1025 plus nine native variants.
+This is one matrix-row gain, not ten. Totals:1128 ACCEPT/17 PARTIAL/zero
+unsupported. Preserve1144 nonselected dictionaries,326 exact prior frames
+and34 scopes; append frame327/scope35.
+
+All522 production sources, five fixture roots,283 controls and36 focused
+Python tests pass. Twenty affected previous native DAGs remain ACCEPT0,
+including integer-FP clients through their complete six-root/344-control
+route. All60 selected native artifacts,171 producer identities and the
+native binary remain unchanged. Exact623-source baseline archival and its
+two intermediate harness patches retain reproducible historical evidence.
+
+The guarded proof splits finite zero products from NaN/infinity, then uses
+primitive predicate/ITE getters: final bridge87ms, largest new lemma171ms.
+Keep arbitrary finite rounding, all refusal/root/scope/budget guards and
+row1024 pending. No native engine changes, producer tick or unrelated tests.
+Evidence:build/arena-accept-zero-fma.
+
+Publish only origin/arena1, immediately dispatch Bench without checking
+publication, then actually pull --no-commit --no-ff origin arena. Resolve and
+validate intersections locally before flipping to native rewrites outside
+arithmetic/BV/sequence-regex. Keep the two-minute idle schedule active.
+
+## Published native finite-domain milestone: 2026-12-16
+
+Committed and pushed f45a6725e to origin/arena1, including the validated R42
+merge. Immediately dispatched Bench run49875659246 with arena_ref=arena1 and
+refresh_nfv=false; no publisher, CoZ3 or Pages verification was performed.
+The required actual pull --no-commit --no-ff origin arena returned Already up
+to date. Final740-input/753-staged audit passes; eleven exact native gains,
+73 retained signatures, two native suites and14 harness tests pass.
+
+The corrected typed-value route uses five fixture modules instead of83,
+preserving all three existing finite-domain ACCEPT0 DAGs and82 controls.
+Its measured command wall is109.029s; retain the initial173.451s/83-fixture
+receipt separately, without treating this warm comparison as an isolated
+benchmark. All522 production/cache identities and171 producer identities
+authenticate. New totals stay1127 ACCEPT /18 PARTIAL /zero unsupported,
+326 exact frames and34 scopes; no new checker acceptance gain is claimed.
+
+Next track is at least ten actual valid native-DAG PARTIAL-to-ACCEPT0
+conversions. Keep the two-minute idle schedule active. This publication
+handoff stays local until the next genuine milestone; no handoff-only push.
+The original conflicted checkout and stashes remain untouched.
+
 ## Current arena1 handoff: eleven native finite-domain equality signatures
 
 Eleven authentic native DL_FINITE_SORT17 signatures change from frozen

@@ -648,11 +648,12 @@ class AlgebraicFpPrimitiveScopedAcceptance(ScopedAcceptance):
 class FloatingIntegerScopedAcceptance(ScopedAcceptance):
     family = "floating-point-integer"
     row_numbers = {1029, 1030}
+    variant_factory = staticmethod(run.fp_integer_variants)
 
     def setUp(self):
         super().setUp()
         self.data["native_variants"] = []
-        for variant in run.fp_integer_variants(FIXTURES):
+        for variant in self.variant_factory(FIXTURES):
             item = dict(variant, status="PASS", pulse="ACCEPT", pending=0,
                         artifacts_sha256={})
             for suffix in (".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"):
@@ -684,6 +685,17 @@ class FloatingIntegerScopedAcceptance(ScopedAcceptance):
         (self.output / "native" / (item["id"] + ".fst.inc")).write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "Changed proof artifact"):
             self.update()
+
+class FloatingZeroFmaScopedAcceptance(FloatingIntegerScopedAcceptance):
+    family = "algebraic-fp-primitives"
+    row_numbers = {1025}
+    variant_factory = staticmethod(run.fp_zero_fma_variants)
+
+    def test_changed_native_zero_sign_is_rejected(self):
+        self.data["native_variants"][0]["zero_sign"] = False
+        with self.assertRaisesRegex(ValueError, "distinct native mode variants"):
+            self.update()
+
 
 class CharacterScopedAcceptance(ScopedAcceptance):
     family = "character"
