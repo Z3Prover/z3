@@ -4,6 +4,7 @@
 
 | Run | Z3 solved | Vampire solved | Fast Vampire proofs missed by Z3 | Suite size |
 | --- | ---: | ---: | ---: | ---: |
+| baseline | 2078 | 2390 | 447 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -38,6 +39,9 @@ The benchmark runner caches measurements next to the corpus, keyed by solver
 binary, command, revision (Z3), and worker count. Use a new progress label after
 a validated change. Compare solved sets as well as totals and investigate any
 new `BUG` result or previously solved problem lost.
+
+The baseline used two six-worker batches in parallel: one per solver until
+Vampire finished, then two disjoint Z3 batches for the remaining cases.
 
 Vampire can reject higher-order inputs that require built-in theory reasoning
 (for example, `ANA046^1.p`). A run that exits without an SZS status is recorded

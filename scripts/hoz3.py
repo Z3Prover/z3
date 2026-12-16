@@ -133,9 +133,10 @@ def render(problems, excluded, results, commands, corpus, workers, revision):
         "",
         f"Corpus: `{corpus.name}`. Selected {len(problems)} filenames containing `^`;",
         f"excluded {len(excluded)} modal problems, including legacy shallow embeddings.",
-        f"Each process gets 5 seconds of wall time, with {workers} concurrent problems",
-        "per solver and one Vampire portfolio worker per problem. Times include process startup.",
-        "A timeout is reported as 5.000 s; `BUG` and missing statuses do not count as solves.",
+        f"Each process gets 5 seconds of wall time, with up to {workers} concurrent problems",
+        "per measurement batch and one Vampire portfolio worker per problem. Times include process startup.",
+        "Outer timeouts are recorded as 5.000 s; solver-reported timeouts keep their measured time.",
+        "`BUG` and missing statuses do not count as solves.",
         "",
         f"Z3 checkout revision: `{revision}`.",
     ]
