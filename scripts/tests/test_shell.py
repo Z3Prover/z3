@@ -348,6 +348,28 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 dump = (self.root / "leibniz.smt2").read_text()
                 self.assertEqual("(P (Array " in dump, retains_predicate)
 
+    def test_tptp_pointwise_predicate_elimination(self):
+        cases = [
+            ("![Y:$i]: (?[P:$i>$o]: ![X:$i]: "
+             "(((P @ X) | (X = Y)) & (~(P @ X) | (X != Y))))", True),
+            ("(![P:$i>$o]: ?[X:$i]: (((P @ X) & (q @ X)) | "
+             "(~(P @ X) & (r @ X)))) <=> ?[X:$i]: ((q @ X) & (r @ X))", True),
+            ("~(?[P:$i>$o]: ![X:$i]: ((P @ X) & ~(P @ c)))", False),
+        ]
+        for formula, eliminates in cases:
+            with self.subTest(formula=formula):
+                (self.root / "pointwise.p").write_text(
+                    "thf(q_type,type,q:$i>$o).\nthf(r_type,type,r:$i>$o).\n"
+                    "thf(c_type,type,c:$i).\n"
+                    f"thf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=pointwise.smt2", "pointwise.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("% SZS status Theorem\n", result.stdout)
+                dump = (self.root / "pointwise.smt2").read_text()
+                self.assertEqual("(P (Array " not in dump, eliminates)
+
     def test_tptp_boolean_table_witnesses(self):
         cases = [
             ("?[F:$o>$o]: ((F @ $false) & ~(F @ $true))", "Theorem"),

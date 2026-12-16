@@ -47,6 +47,7 @@
 | SYO259 joint constant predicates | 0 | 1 | 1 |
 | SYO263 pointwise lambda definition | 0 | 1 | 1 |
 | SYO227 predicate separation | 0 | 1 | 1 |
+| SYO266 pointwise predicate | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -713,3 +714,30 @@ in **4.319 s** to `Theorem` in **0.023 s**. Disabling
 **Full-corpus comparison.** The 16-worker sweep solved **2,132** of 4,495 problems at 5 s, compared with **2,131** in the preceding published sweep under the same settings. Fast Vampire misses changed **392 -> 391**. The raw comparison had 6 gains and 5 losses. A six-worker paired recheck reproduced 2 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SYO227^5.p`, `SYO302^5.p`.
+
+### SYO266^5: eliminate a pointwise Boolean predicate
+
+Vampire proved `Problems/SYO/SYO266^5.p` in **0.056 s** in an isolated
+proof run. The preceding Z3 returned `GaveUp` in **0.086 s**.
+
+**Informal proof.** If `P(x) or Q(x)` holds everywhere, choose the
+witness `S = Q`. Then `S(x) or P(x)` holds, and `not S(x) or Q(x)`
+is a tautology. Conversely, if both clauses hold for some `S`, resolve
+them on `S(x)` to obtain `P(x) or Q(x)` at every point.
+
+**What Vampire did.** Constrained superposition resolved the two
+clauses for a Skolem predicate (`f56`, `f57`). In the other direction,
+equality factoring instantiated the universal predicate with `Q`
+(`f72`); the resulting clauses contradicted each other (`f85`-`f88`).
+The propositional refutation combined the branches (`f89`).
+
+**Change.** When every occurrence of `S` is `S(x)`, Z3 rewrites
+`exists S. forall x. B(S(x), x)` to `forall x. B(true, x) or B(false, x)`.
+The reverse implication uses the lambda `S(x) = B(true, x)`. The dual
+rewrite uses conjunction. Calls at another argument or uses of `S`
+as a value prevent elimination. Tests cover both polarities, an outer
+binder, and rejection of a call at a different argument.
+
+**Focused comparison.** Z3 went from `GaveUp` in **0.035 s** to
+`Theorem` in **0.025 s**. Disabling `tptp.lambda_witnesses` restored
+`GaveUp` in **0.029 s**.

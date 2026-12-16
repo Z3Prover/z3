@@ -3188,11 +3188,49 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return true;
     }
 
+    bool eliminate_pointwise_predicate(quantifier* q, expr* body, expr_ref& result) {
+        bool universal = is_forall(q);
+        if (q->get_num_decls() != 1 || !(universal ? is_exists(body) : is_forall(body)))
+            return false;
+        auto* point = to_quantifier(body);
+        if (point->get_num_decls() != 1)
+            return false;
+        sort* predicate = q->get_decl_sort(0);
+        if (!a.is_array(predicate) || get_array_arity(predicate) != 1 ||
+            !m.is_bool(get_array_range(predicate)) ||
+            get_array_domain(predicate, 0) != point->get_decl_sort(0))
+            return false;
+        expr* condition = point->get_expr();
+        if (has_quantifiers(condition) || get_num_exprs(condition) > max_witness_body_size ||
+            !expr_free_vars(condition).contains(1))
+            return false;
+
+        expr_ref pred(m.mk_var(1, predicate), m);
+        expr_ref arg(m.mk_var(0, point->get_decl_sort(0)), m);
+        expr_ref atom(a.mk_select(pred, arg), m);
+        expr_ref yes(condition, m), no(condition, m);
+        expr_safe_replace subst(m);
+        subst.apply_substitution(atom, m.mk_true(), yes);
+        if (expr_free_vars(yes).contains(1))
+            return false;
+        subst.apply_substitution(atom, m.mk_false(), no);
+
+        // For each point, the truth value of the predicate can be chosen
+        // independently by abstracting the corresponding Boolean cofactor.
+        expr_ref combined(universal ? m.mk_and(yes, no) : m.mk_or(yes, no), m);
+        expr_ref quantified(m.update_quantifier(point, 0, nullptr, 0, nullptr, combined), m);
+        inv_var_shifter shift(m);
+        shift(quantified, 1, result);
+        return true;
+    }
+
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*,
                            expr_ref& result, proof_ref&) {
         if (is_lambda(q))
             return false;
         if (eliminate_defined_lambda(q, body, result))
+            return true;
+        if (eliminate_pointwise_predicate(q, body, result))
             return true;
         if (is_exists(q) && has_witness(q, body)) {
             result = m.mk_true();
