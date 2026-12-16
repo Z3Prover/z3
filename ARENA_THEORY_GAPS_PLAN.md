@@ -1,3 +1,58 @@
+## Current arena1 handoff: ten half-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 native DAGs become ACCEPT0 for half atan plus
+odd integral pi. Preserve the final native tan(atan(r)/2), exact one-half
+multiplication and unreduced subtraction intermediate. Halving atan's open
+principal range proves positive cosine without changing arbitrary pole choices
+or primitive interpretations. Canonical row253 stays PARTIAL1. Other rational
+scalings remain unsupported. Ten native-only gains, zero matrix gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+369 scoped controls and14 harness tests pass. Retain twenty guarded accepts/
+120 artifacts, thirty older transcendental accepts/180 artifacts,522 other proof
+identities,171 producers and3347 global controls. New helpers18-63ms and
+final bridge261ms; no raised limits or failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-half-tangent.
+
+Preserve336 exact frames,37 matrix scopes and1145 case dictionaries; append
+native-only receipt/frame337. Matrix results remain byte-identical at1130
+ACCEPT/15 PARTIAL/zero unsupported. Publish only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena before
+switching to ten native rewrite gains outside arithmetic/BV/sequence-regex.
+Keep the two-minute idle schedule active.
+
+## Published ternary-distinct Choice milestone: 2026-12-16
+
+Committed and pushed cb04ca6a9 to origin/arena1. Immediately dispatched Bench
+run49921009234 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3, Pages or live-visual verification. The required actual pull --no-commit
+--no-ff origin arena returned Already up to date.
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Six C++ lines add ternary Boolean-distinct guards to Choice after recursively
+validating all operands. Preserve atom/node/depth/cancellation/parameter
+checks, privacy and rollback. Four-argument and non-Boolean guards remain
+opaque. No native arithmetic/BV/sequence-regex or model/kernel change.
+
+Both affected suites and ten direct/public positives plus focused refusals
+pass. All126 retained signatures and756 artifacts are exact. Authenticate
+524 proof source/mirror/checked identities,171 kernels, unchanged replay
+harness and3347 global controls. No unnecessary F* verification or replay.
+The four-worker incremental build takes39.356s, two-worker native suites
+20.796s, cache authentication18.777s and one visual render65.702s. No failed
+build/proof retry. The736-attested/746-staged audit passes for ten owned files.
+Preserve335 exact frames,37 matrix scopes and1145 case dictionaries; append
+producer frame336. Matrix results remain byte-identical at1130 ACCEPT/
+15 PARTIAL/zero unsupported. Evidence:build/arena-producer-ternary-choice.
+
+Next track: at least ten genuine compiled native-DAG PARTIAL-to-ACCEPT0
+conversions. Freeze actual baselines before implementation; do not count
+already accepted positive/negative atan period variants. Investigate guarded
+scaled atan angles only if the actual native DAGs decline and principal-open
+cosine positivity follows without strengthening primitive interpretations.
+Keep canonical unguarded row253 PARTIAL and the two-minute idle schedule
+active. This publication handoff stays local until the next real milestone.
+
 ## Current arena1 handoff: ten ternary-distinct Choice native gains
 
 Ten genuine same-route certified declines become exact native PASS on row39.

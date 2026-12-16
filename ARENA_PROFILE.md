@@ -1,3 +1,50 @@
+Separate337-frame visual render:66.641s.
+
+## Ten half-atan tangent native-only gains: 2026-12-16
+
+Ten genuine PARTIAL1-to-ACCEPT0 native DAGs; zero matrix-row gains.
+Frozen unchanged-checker baseline:123.408s.
+Archive625 exact sources before semantic edits. New cosine18ms, shape63ms,
+half-atan value/cosine55ms, angle-value55ms and final period bridge261ms.
+Complete30-source focused closure:14.831s. No failed proof
+retries or raised limits; retain rlimit10/factor16. Separate shape facts from
+semantic composition and export offset-value equality into the final bridge.
+Parse changed Pulse dependencies before replay:
+3.581s.
+
+Current wrapper:160.323s including the fresh524-source gate.
+Four fixture roots and369 scoped controls pass; the47 additions stay family
+local, preserving322 scoped and3347 global controls.
+
+| Non-overlapping pipeline phase | Wall seconds |
+|---|---:|
+| Production verification | 53.952 |
+| Four-fixture verification | 34.991 |
+| Cherry extraction | 12.750 |
+| GCC15 -O0 compilation | 17.365 |
+| Preparation/authentication/runtime residual | 41.266 |
+
+```text
+One # is approximately2 seconds; current replay command wall partition
+Production verification                      ########################### 53.952s
+Four-fixture verification                    ################# 34.991s
+Cherry extraction                            ###### 12.750s
+GCC15 -O0 compilation                        ######### 17.365s
+Preparation/authentication/runtime residual  ##################### 41.266s
+```
+
+Twenty old guarded DAGs retain120 artifacts and ACCEPT0 in the same replay.
+Thirty older transcendental DAGs retain180 artifacts and ACCEPT0 in the
+85.277s warm production-cache
+preservation replay. Fourteen harness tests, including recipe mutations in
+all three atan families:18.093s. Source/mirror/checked and
+171-producer authentication:8.896s.
+Four proof/build workers; no overlapping cache writers. Native extraction
+and fixture dependency parsing overlap harness tests before replay.
+No native build, unrelated tests, full campaign or publisher verification.
+Do not sum overlapping command walls as elapsed task time; end-to-end wall
+was not separately instrumented. Cache reuse is not fresh verification.
+
 Separate336-frame visual render:65.702s.
 
 ## Ten ternary-distinct Choice signatures: 2026-12-16

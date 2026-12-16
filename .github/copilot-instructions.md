@@ -1143,10 +1143,20 @@ For negative-atan offsets, authenticate the emitted Real multiplication
 `-1*atan(x)` exactly. Prove cosine positive using the principal-open atan range
 and cosine evenness; do not assume tangent oddness or pole compatibility.
 Preserve the actual native endpoint `tan(-atan(x))` and the unreduced
-subtraction leaf. Other multipliers and malformed declarations remain pending.
+subtraction leaf. Unsupported multipliers and malformed declarations remain pending.
 Keep the old positive-atan variants in the same compiled replay, authenticate
 their old artifacts, and add new controls only to the scoped catalog. Small
 shape/cosine/value/period lemmas verify in51-198ms at unchanged limits.
+
+For half-atan offsets, authenticate Real multiplication with numeral `(1,2)`,
+not arbitrary rational scaling. Halving atan's open principal range, then using
+phase and upper-semicircle facts, proves positive cosine without changing
+quotient values at poles. Preserve the actual `tan(atan(x)/2)` endpoint and
+the unreduced subtraction intermediate. Keep the two existing guarded
+families/artifacts and canonical row253's PARTIAL result. Include both Add
+orientations, malformed coefficients/declarations, scope/node-budget and root
+controls only in the family-local catalog. Four small helpers verify in18-63ms,
+and the final three-route period bridge in261ms, at unchanged limits.
 
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
