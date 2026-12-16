@@ -346,8 +346,10 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
             [&](node_id x, node_id y, unsigned depth) -> unsigned {
                 if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 x = b.a.find(x); y = b.a.find(y);
+                auto* sort = b.a.get_sort(x);
                 if (!valid || depth > 12 || ++equality_steps > 64 ||
-                    !b.arith.is_int(b.a.get_sort(x)) || b.a.get_sort(x) != b.a.get_sort(y)) {
+                    (!b.arith.is_int(sort) && !b.m.is_uninterp(sort)) ||
+                    sort != b.a.get_sort(y)) {
                     valid = false; return 0;
                 }
                 if (x == y) return emit(1);
@@ -371,6 +373,7 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                     auto no = equality(b.a.arg(x, 2), y, depth + 1);
                     return conditional(condition, yes, no);
                 }
+                // Independent symmetric relation atoms overapproximate opaque equality.
                 return variable(relations, std::minmax(x.index, y.index));
             };
         encode = [&](node_id id, unsigned depth) -> unsigned {
@@ -500,6 +503,10 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                     if (!valid) return;
                     if (++inspected > 64) { valid = false; return; }
                     if (b.is_basic(id, OP_ITE)) {
+                        // Keep shared opaque choices available to query-local equation extraction.
+                        if (b.m.is_uninterp(b.a.get_sort(id)) && !b.can_flatten(id)) {
+                            valid = false; return;
+                        }
                         nested |= depth > 0;
                         inspect(b.a.arg(id, 1), depth + 1);
                         inspect(b.a.arg(id, 2), depth + 1);

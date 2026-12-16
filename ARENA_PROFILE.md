@@ -5,6 +5,79 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 eleven opaque-equality producer signatures: 2026-12-16
+
+Parent `ea32813df`; evidence `build/arena-producer-opaque-equality`.
+Scheduled start `2026-12-16T07:47:39.096000+00:00`, recording checkpoint
+`2026-12-16T08:01:49.506932+00:00`, **850.411s elapsed before publication**.
+Commands below run sequentially; only the internal native build/test workers
+overlap. Four build workers and two native-test workers, never more than eight
+aggregate. Keep analysis/editing and first preflight assertion time in elapsed
+wall rather than inventing a measured command duration.
+
+| Actual phase | Wall seconds |
+|---|---:|
+| First frozen fixture run; options later corrected | 0.472 |
+| First700-input byte preflight; C++ test LF normalization | 0.803 |
+| First four-worker native build | 36.072 |
+| Wrong sort-family guard; NOT PASS | 0.424 |
+| Second700-input byte preflight | 0.793 |
+| Corrected sort-guard native build | 11.875 |
+| Incorrect fixture option separators;9/11, NOT PASS | 0.465 |
+| Correct frozen eleven-decline baseline | 0.169 |
+| Pre-sharing-fix exact eleven fixtures | 0.195 |
+| Integration regression; one of two suites fails, NOT PASS | 17.795 |
+| Frozen published integration comparison, PASS | 18.191 |
+| Final700-input exact byte preflight | 0.835 |
+| Final shared-choice-guard native build | 11.946 |
+| Final exact eleven-fixture PASS | 0.469 |
+| Final two affected native suites, PASS | 18.546 |
+| Single268-frame render | 53.010 |
+
+```mermaid
+xychart-beta
+    title "Native cone walls; build4 and test2 are separate phases"
+    x-axis ["First build", "Sort fix", "Sharing fix", "Baseline integration", "Final tests"]
+    y-axis "Seconds" 0 --> 40
+    bar [36.072, 11.875, 11.946, 18.191, 18.546]
+```
+
+The first native build reconfigures CMake and compiles version-dependent objects
+after the previous commit; later builds touch only the adapter and link edge.
+The nonfatal existing vswhere warning remains. No unrelated shell, bindings,
+full unit suite, native matrix or F* campaign runs.
+
+The first byte preflight assertion detects only the changed C++ test's checkout
+CRLF/index LF conversion. The measured retry records both hashes and normalizes
+only that file. All700 selected inputs then match staged blobs exactly; all163
+genuine producer identities remain unchanged. The two later preflights normalize
+zero inputs. No proof/runtime source or receipt is rewritten.
+
+The first guard wrongly tests only null-family sorts; parsed SMT-LIB user sorts
+need `ast_manager::is_uninterp`. The next fixture receipt exposes an independent
+session-script error: native options are whitespace-separated, not comma-
+separated. Keep both receipts, then rerun the corrected eleven-case baseline
+against the frozen old binary rather than changing historical results.
+
+All eleven fixtures pass before integration, but session_ite_privacy fails:
+distributing opaque equality dismantles a live shared choice and changes the
+definition retained by solve-eqs. Its frozen published baseline passes. Require
+the existing DAG can_flatten guard before splitting opaque choices; final
+fixtures and both affected suites pass without changing equation extraction,
+native test expectations, proof contracts or any work limit.
+
+The final native SHA256 is `3a0a68f49f76dc42864b333ea29f2f34fc037e77156a265a0771ec3cf253584f`; the frozen baseline is
+`431618b8c1b8edf296625c636a5b4cd38aea9c75be94c7bbda4f2646ff1cb6b3`. Distinct intermediate binary identities remain
+in each receipt. Caller-only C++ changes reuse unchanged proved Boolean kernels:
+authenticate exact sources rather than regenerating or reverifying unrelated
+implementations. Preserve all24 old replay receipts and the results file byte-
+exactly, including their real older binary identities; do not relabel them.
+Producer frame268 carries eleven signature measurements, not new replay ACCEPTs
+or eleven full-schema marks. Mixed retained totals remain1065/79/1.
+Only row52 gains a partial producer marker. Render the progress assets once
+from268 frames, retaining old replay timestamps. Dispatch Bench after pushing
+arena1, without waiting for or verifying publication.
+
 ## Arena1 eleven inverse/hyperbolic ACCEPT0 conversions: 2026-12-16
 
 Local merge of `5646a403a` and `2427fcc5d`, plus eleven actual conversions.

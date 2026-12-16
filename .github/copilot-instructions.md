@@ -629,6 +629,17 @@ C++ changes need their native cone and real certified fixtures, not regeneration
 when all attested kernel/provenance bytes are unchanged. Restricted Boolean
 signatures earn partial producer marks, never new replay ACCEPTs.
 
+Opaque equality in that fallback uses `ast_manager::is_uninterp`, which covers
+both null-family and parsed user-sort identities. Share symmetric relation
+atoms and Boolean guards within the same three-atom budget; different opaque
+AST IDs do not imply disequality. Preserve the existing Int literal checks and
+other-carrier refusals. Before distributing equality over an opaque ITE, require
+`can_flatten` for each inspected choice: dismantling a shared choice can hide
+its defining equation from query-local solve-eqs. Include `arena_rewriter`'s
+`session_ite_privacy` regression, not only direct producer fixtures.
+Native TSV options are whitespace-separated (`fixture_exact:true sort_eq:true`),
+not comma-separated. Freeze and rerun the corrected baseline options too.
+
 Scalar ITE certificates use `--basic-only`: prove equality of selected leaf IDs,
 then apply the interpretation for an arbitrary scalar carrier. Do not introduce
 scalar equality computation or constrain opaque leaves to integer meanings.
