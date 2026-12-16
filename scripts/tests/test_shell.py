@@ -331,6 +331,29 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 dump = (self.root / "leibniz.smt2").read_text()
                 self.assertEqual("(P (Array " in dump, retains_predicate)
 
+    def test_tptp_boolean_table_witnesses(self):
+        cases = [
+            ("?[F:$o>$o]: ((F @ $false) & ~(F @ $true))", "Theorem"),
+            ("?[F:$o>$o>$o]: ((F @ $false @ $true) & ~(F @ $true @ $false) & "
+             "~(F @ $false @ $false) & ~(F @ $true @ $true))", "Theorem"),
+            ("?[F:$o>$o>$o]: ((F @ $false @ $true) & ~(F @ $true @ $false) & "
+             "![X:$o,Y:$o]: ((F @ X @ Y) => (F @ Y @ X)))",
+             None),
+        ]
+        for formula, status in cases:
+            with self.subTest(formula=formula):
+                (self.root / "truth_table.p").write_text(f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=truth_table.smt2", "truth_table.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                dump = (self.root / "truth_table.smt2").read_text()
+                if status:
+                    self.assertIn(f"% SZS status {status}\n", result.stdout)
+                    self.assertIn("(assert false)", dump)
+                else:
+                    self.assertNotIn("% SZS status Theorem\n", result.stdout)
+                    self.assertIn("(F (Array Bool (Array Bool Bool)))", dump)
+
     def test_tptp_defined_lambda_witnesses(self):
         cases = [
             ("![C:$i]: ?[P:$i>$o]: ((P = (^ [X:$i]: (X = C))) & ?[Y:$i]: (P @ Y))",

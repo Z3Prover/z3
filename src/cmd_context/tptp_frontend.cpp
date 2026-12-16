@@ -3188,6 +3188,13 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             rewrite(instance);
             return m.is_true(instance);
         };
+        symbol name("witness");
+        auto abstract = [&](expr_ref& witness) {
+            for (unsigned j = arrays.size(); j-- > 0;) {
+                sort* domain = get_array_domain(arrays[j], 0);
+                witness = m.mk_lambda(1, &domain, &name, witness);
+            }
+        };
         if (m.is_bool(range)) {
             for (expr* constant : {m.mk_false(), m.mk_true()}) {
                 expr_ref witness(constant, m);
@@ -3196,19 +3203,36 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
                 if (proves_body(witness))
                     return true;
             }
+            if (arrays.size() <= 2 &&
+                std::all_of(arrays.begin(), arrays.end(),
+                            [&](sort* s) { return m.is_bool(get_array_domain(s, 0)); })) {
+                expr_ref x(m.mk_var(0, range), m), y(m.mk_var(1, range), m);
+                auto row = [&](unsigned bits) {
+                    return m.mk_ite(x, bits & 2 ? m.mk_true() : m.mk_false(),
+                                    bits & 1 ? m.mk_true() : m.mk_false());
+                };
+                // Try all nonconstant truth tables for Bool and Bool x Bool.
+                unsigned tables = arrays.size() == 1 ? 4 : 16;
+                for (unsigned bits = 1; bits + 1 < tables; ++bits) {
+                    expr_ref witness(row(bits), m);
+                    if (arrays.size() == 2) {
+                        expr_ref hi(row(bits >> 2), m);
+                        witness = m.mk_ite(y, hi, witness);
+                    }
+                    abstract(witness);
+                    if (proves_body(witness))
+                        return true;
+                }
+            }
         }
         if (!try_projections)
             return false;
 
-        symbol name("projection");
         for (unsigned i = 0; i < arrays.size(); ++i) {
             if (get_array_domain(arrays[i], 0) != range)
                 continue;
             expr_ref witness(m.mk_var(arrays.size() - i - 1, range), m);
-            for (unsigned j = arrays.size(); j-- > 0;) {
-                sort* domain = get_array_domain(arrays[j], 0);
-                witness = m.mk_lambda(1, &domain, &name, witness);
-            }
+            abstract(witness);
             if (proves_body(witness))
                 return true;
         }

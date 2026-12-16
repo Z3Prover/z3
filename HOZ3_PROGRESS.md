@@ -33,6 +33,7 @@
 | SEV260 guarded lambda definition | 0 | 1 | 1 |
 | SYO194 nested projection witness | 0 | 1 | 1 |
 | SYO005 Leibniz equality | 0 | 1 | 1 |
+| SYO311 Boolean truth table | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -456,3 +457,31 @@ form as well as the universal form.
 **Full-corpus comparison.** The corrected 16-worker sweep solved **2,110** of 4,495 problems at 5 s, compared with **2,108** in the preceding published sweep under the same settings. Fast Vampire misses changed **414 -> 411**. The raw comparison had 5 gains and 3 losses. A six-worker paired recheck reproduced 4 gains and no losses. There were no contradictory verdicts or new `BUG` results; `SYO324^5.p` remained a theorem. Vampire measurements were reused.
 
 Reproduced gains: `SYO005^1.p`, `SYO035^1.p`, `SYO236^5.p`, `SYO277^5.p`.
+
+### SYO311^5: try complete small Boolean truth tables as witnesses
+
+Vampire proved `Problems/SYO/SYO311^5.p` in **0.073 s** in an isolated
+proof run. The preceding Z3 returned `GaveUp` in **2.703 s**.
+
+**Informal proof.** Choose `F(x,y) = x and y`. Its only true row is
+`(true,true)`, as required. The other conjunct compares the value of
+an arbitrary predicate at `true` and at `true => true`; these arguments
+are the same Boolean value.
+
+**What Vampire did.** After negation and splitting, primitive instantiation
+substituted the conjunction lambda (`f36`). Beta/eta normalization (`f88`)
+and Boolean simplification closed the branch (`f117`). The remaining
+propositional clauses were inconsistent (`s8`, `f123`).
+
+**Change.** Z3's bounded witness search now tries all Boolean truth tables
+for one or two Boolean inputs, represented as closed lambdas. The two
+constant tables are already covered by the existing search. Only a
+witness whose substitution and normalization turn the *entire* body into
+`true` discharges the existential. Tests cover unary negation, an
+asymmetric binary table, and a table whose required rows conflict with
+a quantified symmetry constraint.
+
+**Focused comparison.** Z3 now proves `SYO311^5.p` in **0.017 s**.
+Disabling `tptp.lambda_witnesses` restores `GaveUp`. `SYO310^5.p`,
+whose witness is Boolean equivalence rather than conjunction, also
+changed from `GaveUp` to `Theorem` in **0.018 s**.
