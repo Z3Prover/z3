@@ -5,6 +5,97 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## 2026-12-16 Seq-29: first/global replacement and native authentication
+
+Validated source: `a0f54faa5` plus the recorded Seq-29 changes.
+Final complete replay at **02:05:39 UTC** records **944 ACCEPT / 197 PARTIAL /
+four unsupported**, **320/418 Strings**, fifteen owned gains.
+Separate producer coverage advances **113 -> 116 schemas**, with
+**58 full / 32 partial** Strings rows. Incoming gains are excluded.
+
+| Measured phase | Seconds | Scope |
+|---|---:|---|
+| Corrected primitive-law command | 12.29 | Complete six-source closure; internal verifier 3.94s |
+| Initial dispatcher command | 68.49 | Complete 30-source closure; internal verifier 31.85s |
+| Initial producer/control closure | 206.86 | Complete 79-source closure; internal verifier 139.84s, before producer narrowing |
+| Guarded full producer regeneration | 404.50 | Complete 127-source closure, genuine C and 156 provenance hashes |
+| Guarded native test/shell build | 46.15 | Four workers; regenerated producer and native guard regressions |
+| Guarded native/public regressions | 36.82 | Four suites and all 140 public fixtures |
+| Final native-declaration regression | 78.57 | Complete 30-source closure plus independent native-shaped controls; verifier 37.51s |
+| Final native extraction | 26.40 | 1,141 PASS / four unsupported; all artifacts identical to first Seq-29 extraction |
+| Final staged-source preflight | 189.98 | Complete 503-file production/producer closure |
+| Final complete strict replay | 1369.52 | 430 dependencies, 68 fixture modules and 3,072 compiled controls |
+| Report/history/visual update | 34.86 | 215 frames; fifteen checker gains and three new full producer rows |
+| Artifact/runtime regressions | 133.01 | 4,377 tests; runner 131.760s, four optional skips |
+| Reporting/provenance regressions | 10.04 | 87 tests; runner 9.055s, four optional skips |
+
+Retained retries and superseded measurements are additional real work:
+
+| Earlier attempt | Seconds | Outcome |
+|---|---:|---|
+| Initial primitive-law command | 12.94 | Strict error 328: unused `rec`; corrected without weakening checks |
+| Initial full producer regeneration | 315.96 | Passed before narrowing the empty-source producer |
+| Initial native build | 72.85 | Passed before producer-guard correction |
+| Initial native tests | 22.35 | Failed equivalence oracle for empty source with arbitrary symbolic replacement |
+| Initial native extraction | 61.00 | Passed; final extraction retains identical native artifacts |
+| Initial staged preflight | 189.07 | Passed; repeated after changing checker authentication |
+| First complete strict replay | 1379.51 | Passed 943 ACCEPT / 198 PARTIAL / four unsupported, fourteen owned gains |
+
+The failed oracle query returns **UNKNOWN, incomplete theory nseq**, not SAT
+or a counterexample. The producer is narrowed to empty source **and empty
+replacement**, with an explicit refusal for the broader case. Its primitive
+mathematical/checker law is retained. The corrected producer is genuinely
+regenerated and rebuilt; no oracle or proof gate is bypassed.
+
+The first successful full replay leaves generic-sequence r0744 PARTIAL.
+Inspection of its native leaf finds `str.replace_all` even for `Seq Int`,
+where the helper-built checker fixtures had mirrored an incorrect
+`seq.replace_all` spelling. The final controls construct native declarations
+independently and reject the forged alias. The final full replay adds r0744
+and preserves every result of the first replay. This checker-only correction
+does not touch any of the 127 producer proof inputs, so it does not repeat
+producer regeneration or the unchanged native build/tests.
+
+Nested final replay phases, not additional wall time:
+
+```text
+production proof phase  ########################### 676.58s
+fixture/control phase   ############                287.86s
+GCC compilation         ######                      156.24s
+Cherry C extraction     ##                           39.46s
+```
+
+One `#` represents about 25 seconds. The production subprocess takes
+**670.80s**; its internal verifier reports **333.93s** for 430 sources.
+Command start to that subprocess is **165.86s**, including staging and
+outer dependency discovery, not an isolated discovery benchmark.
+Fixture discovery takes **9.80s**; the final **106.52s** fixture is already
+included in the **287.86s** fixture/control aggregate. Do not sum these
+nested or overlapping measurements.
+
+The first recorded proof attempt at **00:36:28 UTC** through reporting-test
+completion at **02:10:51 UTC** spans **94m23s**, including edits, both full
+replays, retained retries, reporting and orchestration. It is not a controlled
+cold-build benchmark or a sum of verifier CPU times. Both complete campaigns
+use warm caches with changed sources. Production verification/orchestration,
+the second full replay required by the native-declaration fix and fresh C
+compilation dominate; no new build speedup is claimed. Small prefix/drop
+lemmas and separate normalization/reflection proofs retain existing contracts,
+budgets, source stability, NBE/BV-facade isolation and provenance gates.
+The completed compilation-optimization project is not reopened.
+
+Logs/sidecars remain under `build\seq29-*`, the retained first
+`build\arena-seq29-certified` and final
+`build\arena-seq29-authenticated-certified`. Pools remain serial with at most
+four workers; no progressing build is cancelled. Publication checks cover
+exact staged/worktree **156/80/430** producer/replay/dependency hashes,
+both-parent ACCEPT/pending preservation, all 1,145 unchanged formulas/options,
+unchanged external columns and unrelated generated kernels. The new transport
+opcode intentionally changes affected DAG declarations relative to Seq-28.
+All **214 histories** remain frozen; actual inline JavaScript/data, SVG/XML
+and the **215-frame GIF** are audited with separate supplemental badges.
+No new external replay or arena4 Pages deployment is claimed.
+
 ## 2026-12-16 Seq-28: partial words and certified equality cancellation
 
 Validated source: `84abf18d6` plus the recorded Seq-28 source changes.

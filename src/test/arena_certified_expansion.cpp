@@ -797,6 +797,15 @@ void tst_arena_certified_expansion() {
             check(sequences, seq.str.mk_contains(x, extract(x, negative, count)), t);
             check(sequences, seq.str.mk_contains(x, other_slice), nullptr);
             expr_ref z(m.mk_const(symbol("certified_seq_z"), s), m);
+            auto replace_all = [&](expr* source, expr* needle, expr* replacement) {
+                expr* args[] = {source, needle, replacement};
+                return expr_ref(m.mk_app(seq.get_family_id(), OP_SEQ_REPLACE_ALL, 3, args), m);
+            };
+            check(sequences, replace_all(x, empty, y), x);
+            check(sequences, replace_all(x, y, y), x);
+            check(sequences, replace_all(empty, x, empty), empty);
+            check(sequences, replace_all(empty, x, y), nullptr);
+            check(sequences, replace_all(x, y, z), nullptr);
             expr_ref common_left(seq.str.mk_concat(x, y), m);
             expr_ref common_right(seq.str.mk_concat(x, z), m);
             expr_ref cancelled(m.mk_eq(y, z), m);
