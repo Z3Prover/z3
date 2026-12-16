@@ -23,6 +23,7 @@
 | NUM418 projection witness | 0 | 1 | 1 |
 | SYN991 universal predicate | 0 | 1 | 1 |
 | SEV121 relational equality | 0 | 1 | 1 |
+| SEV048 compound predicate witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -273,3 +274,31 @@ and Python smoke checks passed.
 **Full-corpus comparison.** The new 16-worker sweep solved **2,091** of 4,495 problems at 5 s, compared with **2,092** in the preceding published sweep under the same settings. Fast Vampire misses changed **432 -> 430**. The raw comparison had 5 gains and 6 losses. A six-worker paired recheck reproduced 4 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEV121^5.p`, `SYO226^5.p`, `SYO356^5.p`, `SYO361^5.p`.
+
+### SEV048^5: try constant predicates in compound formulas
+
+Vampire proved `Problems/SEV/SEV048^5.p` in **0.016 s** in the corpus
+report. The preceding Z3 solver timed out. The conjecture asks for a
+transitive binary relation on predicates.
+
+**Informal proof.** Choose the full relation: `R = lambda x. lambda y. true`.
+For every triple `x,y,z`, `R(x,z)` is true, so the transitivity implication
+holds regardless of its premises.
+
+**What Vampire did.** It negated the goal and introduced a counterexample
+triple for each `R` (`f5` to `f7`). The alleged counterexample needs
+`R(x,z)` to be false (`f8`). Imitation chose the constantly true relation
+(`f18`); beta/eta normalization reduced the literal to `true != true`
+and closed the refutation (`f23`, `f24`).
+
+**Change.** Z3 now tries both constant predicates for small negated
+existential goals with compound bodies. It constructs a closed curried
+constant array of the binder's sort, substitutes it, and only discharges
+the assertion if the entire instantiated formula rewrites to `true`.
+The search shares the existing projection witness size and arity bounds.
+
+**Focused comparison.** Z3 went from a 5-second timeout to **0.018 s**.
+Disabling the witness pass restored the timeout. The regression tests
+exercise both constant choices and a counter-satisfiable formula that
+neither constant can witness. Targeted tests, the default native suite,
+and CLI and Python smoke checks passed.

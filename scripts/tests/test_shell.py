@@ -222,6 +222,23 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(f"% SZS status {status}\n", result.stdout)
 
+    def test_tptp_compound_predicate_witnesses(self):
+        cases = [
+            ("?[R:($i>$o)>($i>$o)>$o]: ![X:$i>$o,Y:$i>$o]: ((R @ X @ Y) & (R @ Y @ X))",
+             "Theorem"),
+            ("?[P:$i>$o]: ![X:$i,Y:$i]: ~((P @ X) | (P @ Y))", "Theorem"),
+            ("?[P:$o>$o]: ![X:$o]: ((P @ $true) <=> X)", "CounterSatisfiable"),
+        ]
+        for formula, status in cases:
+            with self.subTest(formula=formula):
+                (self.root / "compound.p").write_text(f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=compound.smt2", "compound.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"% SZS status {status}\n", result.stdout)
+                dump = (self.root / "compound.smt2").read_text()
+                self.assertEqual("(assert false)" in dump, status == "Theorem")
+
     def test_tptp_projection_witnesses(self):
         cases = [
             ("?[F:($i>$i)>$i>$i]: ![H:$i>$i,X:$i]: (F @ H @ (H @ X)) = (H @ X)",

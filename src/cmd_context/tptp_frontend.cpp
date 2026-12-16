@@ -3094,32 +3094,49 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         return head && head->get_idx() < arity;
     }
 
-    bool has_projection(quantifier* ex) {
+    bool has_normalized_witness(quantifier* ex, bool try_projections) {
         constexpr unsigned max_arity = 4;
         constexpr unsigned max_body_size = 128;
-        ptr_vector<sort> domains;
+        ptr_vector<sort> arrays;
         sort* range = ex->get_decl_sort(0);
         while (m_array.is_array(range)) {
-            if (domains.size() == max_arity || get_array_arity(range) != 1)
+            if (arrays.size() == max_arity || get_array_arity(range) != 1)
                 return false;
-            domains.push_back(get_array_domain(range, 0));
+            arrays.push_back(range);
             range = get_array_range(range);
         }
-        if (!domains.contains(range) || get_num_exprs(ex->get_expr()) > max_body_size)
+        if ((!try_projections && !m.is_bool(range)) || get_num_exprs(ex->get_expr()) > max_body_size)
             return false;
 
         var_subst subst(m);
         th_rewriter rewrite(m);
-        symbol name("projection");
-        for (unsigned i = 0; i < domains.size(); ++i) {
-            if (domains[i] != range)
-                continue;
-            expr_ref witness(m.mk_var(domains.size() - i - 1, range), m);
-            for (unsigned j = domains.size(); j-- > 0;)
-                witness = m.mk_lambda(1, &domains[j], &name, witness);
+        auto proves_body = [&](expr* witness) {
             expr_ref instance = subst(ex->get_expr(), witness);
             rewrite(instance);
-            if (m.is_true(instance))
+            return m.is_true(instance);
+        };
+        if (m.is_bool(range)) {
+            for (expr* constant : {m.mk_false(), m.mk_true()}) {
+                expr_ref witness(constant, m);
+                for (unsigned j = arrays.size(); j-- > 0;)
+                    witness = m_array.mk_const_array(arrays[j], witness);
+                if (proves_body(witness))
+                    return true;
+            }
+        }
+        if (!try_projections)
+            return false;
+
+        symbol name("projection");
+        for (unsigned i = 0; i < arrays.size(); ++i) {
+            if (get_array_domain(arrays[i], 0) != range)
+                continue;
+            expr_ref witness(m.mk_var(arrays.size() - i - 1, range), m);
+            for (unsigned j = arrays.size(); j-- > 0;) {
+                sort* domain = get_array_domain(arrays[j], 0);
+                witness = m.mk_lambda(1, &domain, &name, witness);
+            }
+            if (proves_body(witness))
                 return true;
         }
         return false;
@@ -3140,7 +3157,7 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         expr *lhs, *rhs;
         if (!m.is_eq(body, lhs, rhs)) {
             var* head = predicate_head(body);
-            return head && head->get_idx() == arity;
+            return (head && head->get_idx() == arity) || has_normalized_witness(ex, false);
         }
 
         auto matches = [&](expr* lhs, expr* rhs) {
@@ -3167,7 +3184,7 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
             // itself. Beta reduction of this witness gives exactly rhs.
             return !has_free_vars(witness) && witness->get_sort() == ex->get_decl_sort(0);
         };
-        return matches(lhs, rhs) || matches(rhs, lhs) || has_projection(ex);
+        return matches(lhs, rhs) || matches(rhs, lhs) || has_normalized_witness(ex, true);
     }
 
 public:
