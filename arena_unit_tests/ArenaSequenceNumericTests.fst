@@ -84,10 +84,22 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index>=41000 && I.v index<41065) {
+  if (I.v index=41058) {
+    cases_length ();
+    let a,b = L.index negative 22;
+    let whole = ArenaReplay.check (Rewrite a b) a b;
+    if (N.check a b) { 0ul } else {
+      if (whole=0ul) { 1ul } else { 0ul }
+    }
+  } else if (I.v index>=41000 && I.v index<41065) {
     cases_length ();
     let a,b = L.index cases (I.v index-41000);
-    ArenaReplay.check (Rewrite a b) a b
+    let whole = ArenaReplay.check (Rewrite a b) a b;
+    if (N.check a b) {
+      if (whole=0ul) { 0ul } else { 4294967295ul }
+    } else {
+      if (whole=1ul) { 1ul } else { 4294967295ul }
+    }
   } else if (I.v index=41065) {
     cases_length ();
     let a,b = L.index negative 22;

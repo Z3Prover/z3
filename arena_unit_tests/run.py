@@ -1303,7 +1303,7 @@ SEQUENCE_NUMERIC_CONTROLS = {
     **SEQUENCE_SEARCH_EXTENDED_CONTROLS,
     **{41000 + i: (f"sequence_numeric_accept_{i}", 0) for i in range(36)},
     **{41036 + i: (f"sequence_numeric_refuse_{i}", 1) for i in range(28)},
-    41058: ("sequence_numeric_decimal_accepts_beyond_family_literal_bound", 0),
+    # Keep the family refusal at41058 distinct from whole-checker acceptance41069.
     41064: ("sequence_numeric_long_zero_wrong_result", 1),
     41065: ("sequence_numeric_refuse_22", 1),
     41069: ("sequence_numeric_union_accepts_beyond_family_literal_bound", 0),
