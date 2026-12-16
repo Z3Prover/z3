@@ -1615,7 +1615,7 @@ void test_indexed_bitwise_transport() {
     expr_ref y(arith.mk_int(2), m);
     std::ostringstream output;
     exporter e(m, output);
-    for (unsigned width : {1u, 8u, 64u}) {
+    for (unsigned width : {0u, 1u, 8u, 64u}) {
         parameter p(width);
         expr* args[] = {x, y};
         for (auto [kind, tag] : {std::pair{OP_ARITH_BAND, 41u},
@@ -1635,7 +1635,7 @@ void test_indexed_bitwise_transport() {
     std::vector<std::string> parameters;
     if (unsigned tag = e.tag(to_app(lookalike), parameters); tag >= 41 && tag <= 44)
         throw std::runtime_error("uninterpreted indexed bitwise lookalike acquired a builtin tag");
-    for (int width : {0, -1}) {
+    for (int width : {-1, -8}) {
         parameter p(width);
         func_decl_info info(arith.get_family_id(), OP_ARITH_BAND, 1, &p);
         func_decl_ref forged(m.mk_func_decl(symbol("band"), 2, signature, arith.mk_int(), info), m);
