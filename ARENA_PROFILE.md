@@ -71,6 +71,14 @@ language-binding/CLI smoke tests run. Remaining pipeline cost is mostly
 dependency/source authentication, retained fixture verification and C
 compilation, not hard semantic proof steps.
 
+Published source **f8db6b66f**. Bench **49682518682**, CoZ3 **372e74ca7422**
+and Pages **49682586395** pass independent exact source/committed/live
+GIF/SVG/HTML verification at **00:24:57Z on 2026-12-16**. The actual
+post-push arena pull is already up to date at **017708dfa**, **0.612s**.
+The strict audit passes **599 attested identities / 608 staged-worktree
+byte checks**. Retain this documentation-only handoff locally until the
+next genuine producer/rewrite milestone; do not rerun or push it alone.
+
 ## Arena1 binary constant-array map producers: 2026-12-15
 
 Baseline **80b5d84c5**, evidence `build/arena-producer-array-binary-constant-map`.

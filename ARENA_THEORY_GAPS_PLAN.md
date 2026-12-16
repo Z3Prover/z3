@@ -47,6 +47,18 @@ publication and integration complete. Next work requires at least ten genuine
 report-linked producer/rewrite gains outside arithmetic/BV/sequence/regex,
 not another acceptance or history-only tick. Keep the eight-worker ceiling.
 
+Published **f8db6b66f** to `origin/arena1`. Bench **49682518682**, CoZ3
+**372e74ca7422** and Pages **49682586395** pass independent exact
+source/committed/live GIF, SVG and HTML verification at **00:24:57Z on
+2026-12-16**. The actual post-push `git pull --no-commit --no-ff origin arena`
+is already up to date at **017708dfa**, **0.612s**. The strict audit binds
+**599 source identities / 608 staged-worktree byte checks**. Retain the
+publication/pull receipts and this documentation-only handoff locally until
+the next genuine milestone. The existing two-minute idle schedule advances
+to **rewrite**; do not repeat unchanged proofs, tests, rendering or publication.
+The latest authenticated 420-source acceptance cache is
+`arena-accept-regex-loop-algebra-bb11b4ed` on the native Linux filesystem.
+
 ### Binary constant-array map producers
 
 Baseline **80b5d84c5**, evidence `build/arena-producer-array-binary-constant-map`.
