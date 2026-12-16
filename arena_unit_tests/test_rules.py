@@ -596,15 +596,15 @@ class RegexIntervalWordScopedAcceptance(ScopedAcceptance):
 
 class RegexLoopAlgebraScopedAcceptance(ScopedAcceptance):
     family = "regex-loop-algebra"
-    row_numbers = {836, 837, 842, 843, 844, 845, 846, 847, 860, 861}
+    row_numbers = {836, 837, 842, 843, 844, 845, 846, 847, 860, 861, 892, 975}
 
 class SequenceEqualityScopedAcceptance(ScopedAcceptance):
     family = "sequence-equality"
-    row_numbers = {670, 688, 690, 692, *range(810, 816), 821, 822, 823}
+    row_numbers = {670, 672, 673, 679, 681, 682, 688, 690, 692, *range(810, 816), 821, 822, 823}
 
 class SequenceReplacementScopedAcceptance(ScopedAcceptance):
     family = "sequence-replacement"
-    row_numbers = {676, 677, 678, 724, 729, 731, 732, 733, 735, 736}
+    row_numbers = {676, 677, 678, 697, 698, 724, 729, 731, 732, 733, 734, 735, 736}
 
 class SequenceSearchExtendedScopedAcceptance(ScopedAcceptance):
     family = "sequence-search-extended"
@@ -620,7 +620,7 @@ class SequenceReplaceAllScopedAcceptance(ScopedAcceptance):
 
 class SequenceHigherAlgebraScopedAcceptance(ScopedAcceptance):
     family = "sequence-higher-algebra"
-    row_numbers = {746, 750, 751, 754, 755, 756, 757, 760, 761, 762}
+    row_numbers = {605, 746, 750, 751, 754, 755, 756, 757, 760, 761, 762}
 
 class RegexReplacePreimageScopedAcceptance(ScopedAcceptance):
     family = "regex-replace-preimage"

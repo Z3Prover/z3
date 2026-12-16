@@ -49,8 +49,24 @@ let emptiness (r:expr) =
            | Some [l], Some [h] -> if l <= h then Some (C.truth false) else None
            | _, _ -> None)
         | _ -> None))
+let epsilon (r:expr) =
+  S.view r = S.Epsilon ||
+  (match M.singleton r with Some s -> N.ground s = Some [] | _ -> false)
+let star_pair (x y:expr) =
+  match S.view x,S.view y with
+  | S.Star r,S.Union z t ->
+    epsilon z &&
+    (match S.view t with S.Concat a b -> a = r && b = x | _ -> false)
+  | _,_ -> false
+let star_equality (e:expr) =
+  match e with
+  | App _ [x;y] ->
+    get_sort x = H.string_regex_sort && get_sort y = H.string_regex_sort &&
+    e = C.equal x y && (star_pair x y || star_pair y x)
+  | _ -> false
 let rewrite (e:expr) =
-  match empty_argument e with Some r -> emptiness r | _ -> None
+  if star_equality e then Some (C.truth true)
+  else match empty_argument e with Some r -> emptiness r | _ -> None
 let reverse_concat (a b:expr) =
   H.binary op_re_concat "re.++" (H.reverse_expr (M.to_re b)) (H.reverse_expr (M.to_re a))
 let singleton_reverse (x y:expr) =

@@ -1,5 +1,66 @@
 # Closing the remaining arena theory gaps
 
+## Current arena3 continuation: R32 and indexed-map extraction
+
+This checkout remains `C:\z3arenea` on `arena3`. Keep the five-minute monitor,
+one cache writer and32-worker shared ceiling. Push milestones only to `arena3`,
+then immediately pull `arena` again. There is no minimum gain count.
+Branch/cadence policies in retained source-stream sections are historical.
+
+The R32 pull `49e47573a` contributes784/790/791 while preserving local672/673.
+Its exact parent-selected union is1060/84/1 with273distinct parent frames plus
+one zero-gain integration frame. Row **605** then genuinely improves from the
+compiled old checker's PARTIAL1 to ACCEPT0, with unchanged native artifacts:
+**1061 ACCEPT / 83 PARTIAL / 1 unsupported**, **275frames**. All other1,144
+case dictionaries and every preceding frame remain exact. Eleven higher-algebra
+DAGs/547controls, ten downstream DAGs/606controls, all86clients and their complete
+proof/producer dependency cones pass. Incoming169-input metadata remains exact;
+the new finite-list induction is private to the consumer dispatcher.
+
+| Remaining area | Count | Next work / boundary |
+|---|---:|---|
+| Sequence/regex/character |36 PARTIAL| Inspect actual652 guarded access and remaining regex leaves. Keep655/656 pending: their bare `nth_i` inputs lack the in-range hypothesis required by the existing defined-accessor model. Do not add unconditional map/nth equations or change out-of-range meanings. |
+| Arithmetic |28 PARTIAL| Inspect118/119/162 and remaining transcendental leaves against current contracts; preserve every pole/div0 guard. |
+| Array |1 PARTIAL|580: do not assume infinite carriers or distinct inhabitants without an explicit decision. |
+| Floating point |12 PARTIAL| Inspect1018/1023/1024; preserve rounding mode, NaN and signed-zero distinctions. |
+| Recursive definitions |6 PARTIAL|1127-1132 require definition/interpretation correspondence, not unconstrained unfolding axioms. |
+| Raw n-ary division |1 unsupported|196: preserve raw arity and div0 boundaries. |
+
+Bit-vectors remain **262 ACCEPT / 0 PARTIAL / 0 unsupported**. Preserve all
+legacy div0 and conflicting odd-arity XNOR boundaries. Ask before any significant
+semantic/profile choice. Frozen compiled baselines, full parent case/frame/prose
+unions, exact staged input identities and deterministic assets remain required.
+
+## Historical arena3 continuation: R31 and containment boundaries
+
+This checkout is `C:\z3arenea` on `arena3`: retain the five-minute monitor,
+32-worker shared ceiling and single cache writer. Push only `arena3`, immediately
+pull `arena` afterward, and publish coherent individual gains without a minimum
+batch size. Retained source-stream branch/cadence policies below are historical.
+
+The required R31 pull `2427fcc5d` preserves all 267 distinct parent frames and
+adds one zero-gain integration frame. Rows **672/673** then genuinely improve
+from the compiled old checker's PARTIAL 1 to ACCEPT 0 with unchanged native DAGs.
+Current union: **1057 ACCEPT / 87 PARTIAL / 1 unsupported**, **269 frames**.
+All 15 equality-family DAGs, 151 compiled controls, 85 replay clients and the
+10-DAG/575-control downstream forwarding chain pass. The primitive model is
+unchanged; four structural helpers use rlimit 10 and pass factor-one fresh solvers.
+All other 1,143 case dictionaries and every preceding frame remain exact.
+
+| Remaining area | Count | Next concrete work and boundary |
+|---|---:|---|
+| Sequence/regex/character | 40 PARTIAL | Inspect 605, then 655/656 actual intermediate DAG leaves; freeze baseline before extending replacement/window semantics. |
+| Arithmetic | 28 PARTIAL | Inspect 118/119/162 and the transcendental leaves against R31 contracts; retain all pole/div0 guards. |
+| Array | 1 PARTIAL | Inspect 580; do not assume infinite carriers or distinct inhabitants without an explicit decision. |
+| Floating point | 12 PARTIAL | Inspect conversion leaves 1018/1023/1024; preserve rounding mode, NaN and signed-zero distinctions. |
+| Recursive definitions | 6 PARTIAL | Establish definition/interpretation correspondence for 1127-1132 before recursive rewrite proofs. |
+| Raw n-ary division | 1 unsupported | Preserve 196 and raw arity; do not invent binary-fold or div0 semantics. |
+
+Bit-vectors remain **262 ACCEPT / 0 PARTIAL / 0 unsupported**. SQL todos retain
+the complete remaining row lists. Preserve legacy div0, conflicting odd-arity
+XNOR and all other explicit semantic/profile boundaries; ask before changing them.
+Keep all historical receipts, scoped prose/TOCs and deterministic dashboard assets.
+
 ## Active arena1 integration
 
 This session works only in `C:\z3arena-gaps` on `arena1`. The two-minute idle
@@ -9,7 +70,72 @@ eight aggregate workers, normally four proof/build and two native-test workers.
 These directions override branch, cadence, worker and batch policies in retained
 source-stream history below. Publication is dispatch-only; do not verify Pages.
 
-### Validated array-valued equality milestone: publication gate
+### Current handoff: ten boundary ACCEPT0 conversions; rewrite follows publication
+
+The acceptance milestone validates rows679,681,682,697,698,734,892,975,988,989:
+ten actual native-DAG PARTIAL1-to-ACCEPT0 conversions, not producer ticks or
+pending-count reductions. All sixty native artifact hashes match frozen
+compiled PARTIAL baselines. Complete498-source production verification and
+four compiled family-local routes pass: equality3/168 controls, replacement3/225,
+regex2/567 and character2/66. Eight focused harness tests pass.
+
+Evidence: `build/arena-accept-boundaries`. Preserve285 exact old history frames,
+26 exact old scopes, every non-gain dictionary and incoming R35 full-campaign
+data. New mixed totals1092 ACCEPT /52 PARTIAL /one unsupported,289 frames and
+30 scopes are not a fresh full campaign. The native binary and169 producer
+identities are unchanged; no native rebuild or unrelated suite is needed.
+
+The final production stamp is54.008s. A physical4.808s cache refresh allows
+replacement then character to overlap regex without shared cache writers:
+259.226s wave, four aggregate workers. The difficult replacement-window bridge
+falls21.322s to1.254s plus small shape/value lemmas at unchanged work limits.
+Retain failed attempts, including the native empty-String epsilon mismatch.
+
+Publish this genuine ten-gain milestone and the already validated local R35
+merge only toorigin/arena1. Immediately dispatch Bench witharena_ref=arena1 and
+refresh_nfv=false, without publisher/CoZ3/Pages verification. Then actually pull
+origin arena using--no-commit --no-ff; validate the intersecting incoming cone
+and preserve that next merge locally. Only then change to the rewrite track,
+with at least ten genuine allowed native improvements and no arithmetic/BV/
+sequence/regex engine development. Keep the two-minute idle schedule active.
+
+### Previous handoff: published producer milestone and validated R35 integration
+
+The eleven array-valued Basic producer improvements are pushed toorigin/arena1
+as `5becc3bee`. Bench dispatch49769483650 was accepted immediately afterward;
+no publisher, CoZ3 commit, Pages or live-visual verification was performed.
+The required actual arena pull obtained `029e3c7de` (R35).
+Keep the resolved R35 merge local, with MERGE_HEAD active, until the next genuine
+acceptance milestone; no handoff-only commit, push or publisher dispatch.
+
+Evidence: `build/arena-merge-array-r35`. Preserve284 exact parent frames and
+append integration-only frame285, all26 old scoped receipts and all1145 incoming
+full-campaign dictionaries. Import only rows605,672,673; mixed1082 ACCEPT /
+62 PARTIAL /one unsupported is not a fresh local campaign or three new local
+conversions. The genuine169-file producer receipt is unchanged.
+
+The complete498-source production gate passes. Three actual compiled
+preservation routes pass24 cases: boundary containment/equality, indexed-map
+higher algebra and inheriting regex preimages. Their complete family catalogs
+retain all earlier controls and execute the new controls through both inheriting
+dispatchers. Eight focused harness tests pass after retaining a failed missing-
+PYTHONPATH invocation. The first pipeline takes262.656s, including its fresh
+112.389s production verification interval; later scopes retain that stamp time.
+The remaining two routes overlap in separate authenticated native-Linux caches,
+two workers each (aggregate four), taking179.006s including the4.006s cache copy.
+Exact published native inputs and binary remain unchanged: no native rebuild,
+producer regeneration, excluded engine work, unrelated suite or full matrix.
+Final provenance/history/report checks are in `audit.json`; refreshed visuals
+use integration-only frame285 and preserve all historical measurements.
+
+Next, freeze at least ten current real PARTIAL native DAGs and convert them to
+ACCEPT0 without weakening models, domains, root/refusal guards or provenance.
+Incoming imports, producer ticks and plumbing do not count toward the ten.
+Validate only the cone, use complete closures and warm private caches, and keep
+the aggregate worker ceiling eight. Publish onlyarena1, immediately dispatch
+Bench without verification, then actually pull arena before changing tracks.
+
+### Published array-valued equality milestone 5becc3bee
 
 Eleven frozen native certified declines now pass across report rows47,52,55,56,
 58,59,61,64. Variables have array sort; independent symmetric relation atoms

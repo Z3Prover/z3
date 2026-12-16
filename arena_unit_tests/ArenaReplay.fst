@@ -115,6 +115,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      BoundarySequence.check a b || HigherOrderSequence.check a b ||
      EqualitySequence.check a b ||
      ReplacementSequence.check a b || ReplacementSequence.check_length a b ||
+     ReplacementSequence.check_window a b ||
      ExtendedSearchSequence.check a b ||
      NumericSequence.check a b ||
      ReplaceAllSequence.check a b ||
