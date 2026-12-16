@@ -120,6 +120,290 @@ Append only integration frame303; mixed1103/41/1 stays unchanged. Retain both
 parent profiles and every incoming variant, including old differing sections.
 Evidence: build/arena-merge-finite-set-native.
 
+## N-ary division construction milestone: 2026-12-16
+
+Source: `c87c700b8` plus the owned11-file constructor, dispatcher, transport,
+control and test change, followed by these measured reports/visuals.
+The public arithmetic builder lowers Int/Real n-ary division transactionally;
+the arena core's fixed-arity invariants remain unchanged. The new checker proves
+the fold for an arbitrary binary algebra, preserving numerator-dependent zero
+choices without associativity, new axioms or raised proof limits.
+
+Only row196 gains acceptance, from unavailable to ACCEPT0. The mixed snapshot is
+1095 ACCEPT/50 PARTIAL/0 unavailable; arithmetic is214/8/0, not a new full-matrix
+measurement. All301 parent history records remain unchanged. The native AST
+cross-check remains explicitly NO_REWRITE; PASS describes the actual raw-list
+constructor's lowering, and the transported raw-source rewrite is independently
+checked. No producer regeneration is needed.
+
+| Phase | Measured seconds | Scope and cache interpretation |
+|---|---:|---|
+| Pre-fix regression build / failing test |35.505 /0.364|Eight incremental Ninja steps; distinguishing assertion exits114 before the fix |
+| Failed focused proof wrappers v01-v03 |20.343 /23.457 /20.082|Retained failures: non-equality model annotation, then explicit binary/list-length facts |
+| Successful focused wrapper v04 |29.213|Complete ten-source closure; actual two-worker verification1.99s, including warm imports |
+| Native regression/harness build |17.267|Three incremental steps; not a fresh full build |
+| Six native suites |19.355|Two test workers, all pass |
+| Staged-byte preflight |34.401|504 production sources and606 proof/runtime/tool inputs; native Linux measurement |
+| Initial scoped replay v3 |221.613|504-source gate and four fixture roots; row ACCEPT0 and33 controls pass |
+| Production verification phase /subprocess |96.061 /93.219|Nested in v3, warm cache plus four newly selected proof sources |
+| v3 fixture verification /Cherry /GCC15 |28.375 /12.636 /43.857|Nested in the first replay |
+| Reporting-only native rebuild /extraction |17.172 /1.106|Constructor PASS separated from native_ast_status=NO_REWRITE; all proof artifacts byte-identical to v3 |
+| Final scoped replay v4 |126.150|Reuses the successful production stamp; its metadata retains the historical96.061s, not another gate execution |
+| v4 fixture verification /Cherry /GCC15 |19.373 /13.488 /43.331|Four roots; all33 controls and the raw row196 witness pass |
+| Scoped publication and rendering |41.725|One measured gain; retained cells and all prior history records preserved |
+| Final recorded-input audit |9.257|606 attested inputs exactly match worktree/index; supplemental native source identities recorded separately |
+
+```mermaid
+flowchart LR
+  F["10-source proof:1.99s"] --> P["606-input preflight:34.40s"]
+  N["Native build:17.27s"] --> T["Six suites:19.35s"]
+  P --> R["First replay:221.61s; production gate nested"]
+  T --> R
+  R --> C["Reporting rebuild:17.17s; same proof bytes"]
+  C --> W["Warm replay:126.15s; stamp reused"]
+  W --> V["Publication/visuals:41.72s"]
+  V --> A["Final audit:9.26s"]
+```
+
+These are individual phase/wrapper timings, not summed end-to-end elapsed time.
+The diagram expresses dependencies, not overlapping worker durations. No
+whole-round timer was collected. An early post-fix core rebuild/test passed
+without a timing sidecar and is intentionally not assigned a duration.
+The first extraction refusal, three focused proof failures and publication's
+NO_REWRITE refusal remain in separate logs; neither proof gates nor the
+publication gain threshold were loosened. The corrected receipt explicitly
+distinguishes the native AST cross-check from the non-reflexive raw witness.
+
+The new proof's largest declaration is the binary bridge at0.165s; the complete
+focused scheduler takes1.99s. Production preparation, dependency discovery,
+snapshot/staged-byte work and GCC compilation dominate this small theorem.
+Implemented choices are small complete roots during proof development,
+explicit one-step/length lemmas with fuel2/ifuel1/rlimit10 and a zero-fuel final
+wrapper, native Linux staging/cache reuse, and reuse of the production stamp
+for the reporting-only retry. Further orchestration work could measure and
+reduce repeated dependency discovery/snapshot overhead or cache extracted
+libraries by their complete attested inputs; neither was bypassed here.
+F* startup/import costs need separate measurements before changing its scheduler.
+
+Native selectors are `rewrite_arena arena_rewriter arena_bv_sharing
+arena_seq_rewriter arena_theory_plugins arena_certified_expansion`, `/j:2`.
+Build command: `cmake --build build --target test-z3 --parallel 2`.
+The nine Python checks use `PYTHONPATH=C:\z3arena\arena_unit_tests` and
+`python -m unittest test_rules.ArithmeticNaryDivisionScopedAcceptance`.
+Real extraction/replay selects `--rows 196 --acceptance-family
+arithmetic-nary-division --cc gcc-15 --jobs 2 --repeat 5`.
+The four fixture roots are ArenaReplay, ArenaContextReplay,
+ArenaNaryDivisionTests and generated ArenaCases.
+
+Tools remain MSVC18/Ninja Release, F*2026.12.06
+(`0d8280a1334fbb451565ec9936b718e430631d51`), checkout Linux Z35.5.0
+(`5b7ff75a075667444aac8538cd84f7d77255f9c8`) and GCC15.2.
+Source and binary identities, commands and phase receipts are retained under
+`build\arena_nary_division_*`, including v3 and final v4, and the native Linux
+`nary-division-v01` through`v04` proof snapshots.
+Final library SHA256:
+`03fd920228e380f17fd7f2308e402a1753f1e7b4859ce815b0801be749abd7e3`.
+The audit records compiled CRLF bytes and LF index hashes separately for
+`rewrite_builder.cpp` (Git blob`ce67c5244b4a1f3372a0f614b0b34df2a2ef0a97`)
+and its native regression (blob`58de3f98d4aa58914b409cf0ffced7fcd8849b0f`);
+only their line endings differ. This is not a relaxation of the606 attested
+proof/runtime/tool byte checks. Remaining arithmetic work is the eight partial
+rows118-119,162,197-199,239,253; row253 remains pole-sensitive.
+
+## Arena2 R39 merge validation: 2026-12-16
+
+Source: pushed arena2 `3287be757` merged with arena
+`cbe5498189387f2ac03c57b6c83534b78e1caee5`, plus the owned inverse-model,
+control-namespace and evidence resolutions. Both checker engines remain.
+The power/root extension now reuses the expanded base interpretation's principal
+basis and exterior values. Its private old-operator helpers explicitly cover
+only the five original operators; public soundness contracts are unchanged.
+Incoming controls keep45000-45922; the59 extension controls use previously
+unused47100-47302. All216 family controls pass.
+
+The retained mixed snapshot is **1094 ACCEPT /50 PARTIAL /1 unavailable**;
+arithmetic is **213 /8 /1**. All300 exact parent round records are retained,
+followed by a separately labelled retention snapshot. The parents are different
+branch snapshots, not a linear regression series. Incoming R39 already accepted
+19 of the20 arena2 gain rows; only250 adds retained acceptance against that
+parent. No new whole-matrix campaign or twenty additional conversions is claimed.
+The following section records the earlier3287be757 milestone unchanged.
+
+| Phase | Measured seconds | Scope and cache interpretation |
+|---|---:|---|
+| Initial proof preflight refusal |33.740| Registry CRLF differed from the staged blob; no verification was bypassed |
+| Corrected focused proof wrapper |36.546| Complete30-source implementation closure; scheduler18.43s, warm checked imports |
+| Production/runtime index preflight |33.013|500 production sources and601 total inputs; native Linux measurement |
+| Incremental native build |1025.479|401 affected Ninja steps, existing MSVC Release configuration, two workers; not a clean full build |
+| Production preparation wrapper |853.325|500-source gate, one proof worker; overlaps native build |
+| Production verification phase |806.157|Nested in preparation; verifier subprocess796.315s; renewed success-only stamp, warm imports |
+| Native integration tests |19.582|Six selected suites, two workers |
+| Native extraction |2.726|Thirty selected DAGs, all native results match |
+| Scoped-publication Python tests |5.513|Nine source-rooted tests; runner time |
+| Scoped replay wrapper |139.753|Reuses the successful production stamp; not another806s verification |
+| Fixture verification |33.281|Four roots, up to two workers; nested in replay |
+| Cherry extraction /GCC15 compilation |13.648 /44.554|New extracted library, guaranteed-tail-call flags retained |
+| Progress rendering |38.985|Overlaps native/proof work; no replay measurements changed |
+| Final recorded-input audit |1.229|All601 recorded inputs match both worktree and staged blobs |
+
+```mermaid
+flowchart LR
+  P["601-input preflight:33.01s"] --> N["Native rebuild:1025.48s"]
+  P --> F["Production preparation:853.32s"]
+  N --> T["Six native suites:19.58s"]
+  T --> E["Thirty DAGs:2.73s"]
+  F --> R["Scoped replay:139.75s"]
+  E --> R
+  R --> A["601-input final audit:1.23s"]
+```
+
+Native compilation, production verification and rendering overlap; nested phase
+durations must not be added to their wrappers. No whole-round end-to-end timer
+was collected. Preparation/extraction use separate output directories and only
+one writer uses the proof cache. The601-input preflight caught the merged
+registry's checkout conversion before expensive verification. Only that attested
+JSON was formatted to its exact staged LF bytes, with no Git content change;
+the failed snapshot/log and canonicalization receipt remain separate.
+
+The dominant observed costs are the401-object native rebuild and the renewed
+production gate. Its largest measured declarations are inherited
+`DecimalDispatch.lemma_append_result`73.659s,
+`ReplacePreimageDispatch.lemma_decode`48.935s and
+`HigherOrderAlgebra.lemma_rewrite`39.748s. The focused run's largest declaration
+in the extension is `lemma_old_operation`0.916s; the expanded base's inverse and
+parity declarations take3.629s and2.744s. No unrelated proof was changed.
+Implemented orchestration improvements are exact staged-byte preflight,
+independent native/proof overlap and success-stamp reuse before scoped replay.
+Future source work should split those inherited scalar/AST proof obligations;
+F* startup/import costs need separate measurements before proposing scheduler
+changes. None justifies weakening closures, provenance, fuel or solver limits.
+
+Native selectors: `rewrite_arena arena_rewriter arena_bv_sharing
+arena_seq_rewriter arena_theory_plugins arena_certified_expansion`, `/j:2`.
+Build command: `cmake --build build --target test-z3 --parallel 2`.
+The source-rooted Python command is
+`python -m unittest test_rules.ArithmeticTranscendentalScopedAcceptance`
+with `PYTHONPATH=C:\z3arena\arena_unit_tests`.
+The real checker uses `arena_unit_tests\run.py prepare --jobs 1` followed by
+`pulse --acceptance-family arithmetic-transcendental --cc gcc-15 --jobs 2
+--repeat 5`; the phase timing sidecars retain full executed verification,
+extraction and compiler argument lists.
+Fresh replay rows: **240-252,254-270**, family
+`arithmetic-transcendental`; all30 ACCEPT with216 controls. Tool identities remain
+the pinned F*2026.12.06/`0d8280a1334fbb451565ec9936b718e430631d51`,
+checkout Linux Z35.5.0/`5b7ff75a075667444aac8538cd84f7d77255f9c8`,
+GCC15.2 and the existing MSVC18/Ninja build. No producer regeneration is needed.
+Library SHA256:
+`a4fe4a1ccf4a6b54f0fc5ebae2420d7653a22ed5e4ed5c49990dd25e9aa69688`.
+Receipts/logs: `build\arena_transcendental_inverse_r39_*`,
+`build\arena_transcendental_inverse_r39_v1` (production preparation) and
+`build\arena_transcendental_inverse_r39_v2` (native extraction/replay).
+Next task is the genuine construction/proof path for196, not a parser-folded
+reflexivity proxy. Row253 remains pole-sensitive. No owned process remains active.
+
+## Inverse and hyperbolic native-DAG integration: 2026-12-16
+
+Source: `57b9cfa08` plus the new
+`Z3.Arith.Transcendental.InverseDispatch.fsti` / `.fst`, authenticated native
+transport, replay registration and controls, the scoped-publication test cohort,
+and these reports. The selected gain rows are **241-246,249-250,256-267**;
+preservation rows are **240,247-248,251-252,254-255,268-270**. Row253 remains
+outside the unconditional checker. These are selected native-DAG measurements,
+not a new full-matrix campaign or a claim of unrestricted operator coverage.
+
+The existing analytic checker/model is unchanged. Its extension explicitly
+requires the already-proved principal inverse basis, retains independent
+out-of-domain values, and uses the existing Real-power classifier. Native
+half-powers agree with the positive square root by `FStar.Math.Pow.pow_half`,
+including a separately checked zero-base case. Non-monic pure quadratic
+algebraic literals now preserve the radicand's numerator, denominator and root
+sign; both magnitudes remain bounded by the existing64-bit-sized limit.
+No producer regeneration or proof-limit increase is involved.
+
+Reused MSVC18/Ninja `build`, native Linux F*2026.12.06 (`0d8280a`), checkout
+SMT5.5.0 (`5b7ff75a`), GCC15.2.0, `bound-cache` for focused verification and
+`ninth-power-cache` for real replay. Native and proof pools have two workers
+each; the failed first rational-root build overlapped proof attemptv03.
+Do not sum overlapping worker durations or nested phase measurements.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Distinguishing native regression build | 214.490 | 96-step incremental build; missing declaration tags then fail as intended |
+| Transport fix build | 18.144 | Two Ninja steps; all30 selected native extractions pass |
+| First rational-root build | 6.679 | Failed: explicit `rational` constructor required in the retained tests |
+| Rational-root build retry | 17.573 | Successful; both signs, fractional radicands and oversized-denominator refusals pass |
+| Final30-row native extraction, pre-canonical replay | 1.241 | `arena_transcendental_inverse_extract_v3.log.timing.json` |
+| Focused30-source native Linux wrapper | 18.431 | v18 receipt; staging/discovery/audit included, Windows/WSL startup not measured |
+| Focused verification, nested | 10.609 | Scheduler9.99s; every selected proof input matches its staged blob |
+| Nine source-rooted publication tests | 5.904 | unittest runner duration; all pass |
+| First real30-row replay wrapper | 1295.944 | All30 ACCEPT and122 controls pass; retained as pre-canonical evidence |
+| Production dependency verification, nested | 1162.729 |496-source gate; subprocess sidecar1159.762s |
+| Four fixture verifications, nested | 32.683 | Two workers; individual worker durations overlap |
+| Cherry extraction, nested | 13.121 | `extraction.log.timing.json` |
+| GCC compilation, nested | 44.652 | `compile.log.timing.json`; guaranteed tail calls retained |
+| Canonical30-row replay wrapper | 238.034 | v4; all30 ACCEPT and122 controls pass against publishable bytes |
+| Canonical496-source gate, nested | 107.360 | Warm-import revalidation; subprocess104.632s |
+| Canonical four fixtures, nested | 31.754 | Two workers; individual worker durations overlap |
+| Canonical extraction / C compilation, nested | 13.222 /43.511 | Fresh Cherry output and library, not borrowed timing |
+| Independent20-gain/122-control replay | 2.791 | Existing attested v4 library; no proof recompilation |
+| Scoped publication and rendering | 36.540 | Twenty genuine gains; unrelated historical evidence retained |
+
+```mermaid
+flowchart LR
+    A["Native regression214.490s"] --> B["Transport18.144s; root retry17.573s"]
+    B --> C["30-source wrapper18.431s; verification10.609s nested"]
+    C --> D["First real replay1295.944s"]
+    D --> E["496 dependencies1162.729s nested"]
+    D --> F["Fixtures32.683s / extraction13.121s / C44.652s nested"]
+    F --> G["Staged-byte audit detects two imported CRLF inputs"]
+    G --> H["Canonical replay238.034s; gate107.360s nested"]
+    H --> I["20-gain /122-control independent recheck2.791s"]
+```
+
+Attemptsv01-v16 retain their failed logs and immutable native snapshots;
+v02 fails dependency parsing before a native phase receipt exists. Attemptv17
+passes the complete30-source closure, and v18 tightens composition without
+changing contracts. Their `.log.timing.json` sidecars report the actual native
+wrapper measurements, not unmeasured Windows command durations. The successful
+v18 receipt, checked/source identities and separate standard-library Pow/Sqrt
+hashes are retained under `build\arena_transcendental_inverse_*`.
+
+The implemented improvement separates AST shape, numeric-domain bounds,
+elementary field algebra, radical semantics and dispatcher selection. The
+composition declaration changes from5712ms inv17 to687ms inv18; the complete
+warm-import scheduler changes from15.03s to9.99s. Every new declaration in the
+final focused run is below one second: contract998ms, old-operator
+recognition930ms, exact-angle table136ms and angle dispatch96ms. These are
+changed-module/warm-import observations, not cold-build speedups.
+
+The dominant first replay cost is renewing the complete merged production
+closure, not the changed transcendental proof family. Future orchestration
+work can investigate startup-saving batches of dependency-ready modules and
+better progress reporting while retaining the complete closure, strict
+warnings, source/checked hashes and success-only production stamp. Further
+F* work should preserve the narrow fact scopes and zero-fuel composition;
+the failed scalar/radical attempts are evidence against broader unfolding.
+
+The post-replay staged-blob audit found exactly two inherited byte mismatches:
+`Z3.Seq.StringToInt.fst` and `.fsti`. Their worktree bytes were CRLF while
+their staged blobs were LF. Both are normalized only after proving byte
+equivalence modulo CRLF; no Git content change is introduced. Original bytes
+and the first successful receipt remain preserved. The fresh canonical replay
+passes in `build\arena_transcendental_inverse_v4`, including the entire
+496-source gate. All593 recorded replay/dependency inputs match staged
+Git blobs. The30-row v3 receipt is not silently rewritten.
+
+The gain-only receipt under `build\arena_transcendental_inverse_gain_v2`
+links the unchanged30-row v4 result, generated-source and library hashes.
+It independently invokes that library for the20 selected rows and all122
+controls before `update-scoped --minimum-gains 20`. A first private subset
+attempt found the generated source under `generated\ArenaCases.fst`, rather
+than the output root; its partial output/log remains separate. It does not
+recompile unchanged proofs merely to filter the publication cohort.
+The canonical library SHA256 is
+`3f0ff71974b998c9968394598f782b5c9fb2486351655963ef363e2d888a2ef2`.
+Other dated row measurements and the full-campaign baseline remain historical.
+
 ## Arena unconstrained elimination publication: 2026-12-16
 
 Validated source tree: `1822c743e1b91f4a6c1a58f6d5a1be27a4398b36`,
