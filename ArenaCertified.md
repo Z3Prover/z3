@@ -37,6 +37,56 @@ public tactic fixtures and CLI/SMT/Python/help smokes pass.
 No independent OCaml bridge gate is claimed.
 
 See `ARENA_PROFILE.md` for measured timings and analysis.
+## Arena1 commuted Boolean Array duplicate producers: 2026-12-16
+
+Report row **567** gains **24 actual certified decline-to-PASS / 24 default
+public MISMATCH-to-PASS** cases: `(map op (map op A B) A)` returns the original
+`(map op A B)` for AND/OR over all twelve one/two-index Bool/Int/opaque signatures.
+Rule **28** authenticates both canonical Boolean functions, arities, both
+domains/ranges, array sorts and source/nested/shared-child links. Preserve
+the original nested node and operand order; existing views suffice, with no
+request/node/header ABI changes.
+
+Separate model-free shape, primitive pointwise and fuel-zero wrapper proofs
+cost **276ms / 77ms / 18ms**, at unchanged limits, without accepted-equation
+assumptions. Both affected native suites pass with **634 direct/public checks /
+472 refusals**, both proof modes, proof checking and rollback. Include both
+nested operand orders, forged functions at either level and mixed operators.
+All 28 generator regressions pass. All **144 legacy / 36 retained-control**
+raw artifacts remain byte-exact. The genuine 142-identity receipt changes
+four Array identities while retaining its original parent.
+
+Authenticate all **428 unchanged** acceptance source/checked/tool identities
+without replay or reverification. Preserve **975 ACCEPT / 166 PARTIAL /
+4 unsupported**, all 1,145 dictionaries, twenty-two scoped receipts, 228 exact
+historical frames and 39 supplemental badges. Append producer-only frame
+**229**, not new matrix marks or ACCEPTs. Baseline `fcdb6ba51`;
+evidence `build/arena-producer-array-commuted-duplicates`.
+
+## Arena1 commuted Boolean Array complement producers: 2026-12-16
+
+Report row **569** gains **24 actual certified decline-to-PASS / 24 default
+public MISMATCH-to-PASS** cases: `(map and (map not (map and A B)) A)` becomes
+`(map and A (map not B))`, including reversed nested operands across twelve
+one/two-index Bool/Int/opaque signatures. All **144 legacy / 36 retained OR**
+raw artifacts stay byte-identical.
+
+Rule **27** authenticates canonical operators, arities, both Boolean mapped
+domains/ranges, array sorts and every nested/shared-operand link. Separate
+model-free shape, primitive pointwise and fuel-zero wrapper proofs introduce
+no accepted-equation assumptions and cost **362ms / 85ms / 19ms** at unchanged
+limits. Fake named NOT/AND, nonshared operands and malformed metadata refuse.
+The complete three-source proof/regeneration passes; node/header ABI and the
+142-identity receipt's retained provenance remain unchanged.
+
+Both affected native suites pass with **538 direct/public Array checks /
+328 refusals**, both proof modes and rollback; all 28 generator regressions pass.
+Authenticate all **426 unchanged** acceptance source/checked/tool identities
+without replay or reverification. Preserve **965 ACCEPT / 176 PARTIAL /
+4 unsupported**, all 1,145 dictionaries, twenty-one scoped receipts, 226 exact
+prior frames and 39 supplemental badges. Append producer-only frame **227**,
+not new matrix marks or ACCEPTs. Baseline `fa64eb5ba`;
+evidence `build/arena-producer-array-commuted-complement`.
 
 ## Arena1 direct Boolean Array idempotence producers: 2026-12-16
 
@@ -3659,7 +3709,7 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [String/numeric primitive acceptance](#stringnumeric-primitive-acceptance)
+  - [Replacement regex-preimage semantic acceptance](#replacement-regex-preimage-semantic-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -4146,6 +4196,11 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | sequence-numeric-primitive-acceptance | 254 | 0 | 0 | 5 | 955 | 246 | 30 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-direct-boolean-idempotence-producers | 254 | 0 | 0 | 5 | 955 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | Four-branch integration 702173d41 | 261 | 7 | 0 | 0 | 1006 | 51 | 0 | 135 (+0/-0) | 266 (+2/-0) | 1 (+0/-0) | 163 (+4/-0) |
+| sequence-replace-all-semantic-acceptance | 254 | 0 | 0 | 5 | 965 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-commuted-boolean-complement-producers | 254 | 0 | 0 | 5 | 965 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| sequence-higher-algebra-semantic-acceptance | 254 | 0 | 0 | 5 | 975 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-commuted-boolean-duplicate-producers | 254 | 0 | 0 | 5 | 975 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| regex-replace-preimage-semantic-acceptance | 254 | 0 | 0 | 5 | 985 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -4402,6 +4457,11 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration 702173d41 | 177 | 31 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** Twenty-eighth fixed-tip integration combines Array, Boolean, sequence/regex, indexed arithmetic and integer/Real power, complex/n-ary foundations, BV semantics and native factor/SLS/euf changes from all four branches. Full 123-source producer verification and genuine 152-hash regeneration pass. All current 79 private roots and their complete 472-source implementation closure are covered; 105 supplementary roots include every changed Fstar source in a complete 472-source gate. All 4779 freshly compiled independent controls and 3105 unique global IDs pass. Ground/language regex control IDs remain separate from unrelated overlapping scoped namespaces. Full actual native-DAG/Pulse replay measures 133 gains and no losses, preserving the union of incoming branch ACCEPTs and all 246 exact historical records. Native Release build, 17 selected suites, exact retained scope checks, public fixtures and CLI/SMT/Python/help smokes pass; forced-arena FP42 actual DAGs and accepted outcomes remain. Initial duplicate-ID import and isolated default-threshold harness failures are preserved with their corrections. Indexed foundations use identical UInt primitives without legacy BV dependencies. Classic/NBE added-value-test memory failures are rejected and archived. Family-specific refusal controls retain IDs/fixtures/expectations while positives still pass full replay. The zero-width native transport regression is corrected and native gates renewed; Git-version metadata explains the new binary hashes. Two formerly unsupported BV subtraction rows now run, leaving two expected skips. Warm inputs are authenticated reuse, not fresh cold proofs. Historical measured build improvements and all contracts, limits and provenance remain unchanged. Validation-only C compilation uses O1 with explicit tail-call optimization; see ARENA_PROFILE.md for measured build/runtime tradeoffs.
+| sequence-replace-all-semantic-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-commuted-boolean-complement-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-higher-algebra-semantic-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-commuted-boolean-duplicate-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-replace-preimage-semantic-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -4511,6 +4571,12 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arena3-guarded-smod-zero-1`**: 1 native proof checks changed to ACCEPT 0 (legacy-smod); replayed 2026-12-16T00:56:41.445567+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`sequence-replace-all-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-replace-all); replayed 2026-12-16T02:28:50.736735+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`sequence-higher-algebra-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-higher-algebra); replayed 2026-12-16T03:33:28.889675+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`regex-replace-preimage-semantic-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-replace-preimage); replayed 2026-12-16T04:13:51.478650+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -4527,22 +4593,23 @@ Int-array/function replay authenticates unary/binary uninterpreted Int-function 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-### String/numeric primitive acceptance
+### Replacement regex-preimage semantic acceptance
 
-The `sequence-numeric-primitive-acceptance` scoped receipt converts ten actual
-native DAGs, rows 780-781, 783, 785-787, 789, 805 and 816-817, from independently
-compiled PARTIAL1 baselines to ACCEPT0. It covers integer and signed/unsigned
-BV decimal strings, leading-zero parsing, integer/unsigned round trips,
-character-unit parsing, and empty/canonical/noncanonical decimal equality.
+The `regex-replace-preimage-semantic-acceptance` receipt converts ten actual
+native DAGs, rows 809, 953 and 967-974, from independently compiled PARTIAL
+baselines to ACCEPT0. Ordinary one-character `replace_all` is a finite-word
+map. Its inverse image distributes through concatenation, union, star,
+powers and bounded loops. Authenticated literals, finite ranges and allchar
+connect the small language representation to ordinary regex semantics.
+The same representation closes actual intermediate union reassociation/
+commutation and literal-concatenation leaves, not just final expressions.
+No accepted rewrite equations are assumptions.
 
-The original transport exported all four conversions as opaque declarations.
-New tags 443-446 authenticate the actual native sequence family, unary arity,
-zero parameters, argument/domain/range sorts and BV widths. Names alone never
-admit a declaration. Recompiling the unchanged old checker against these
-corrected typed exports still produces ten PARTIAL1 outcomes: the transport
-repair earns zero acceptance gains. All fifty original raw/graph artifacts
-remain exact; only the ten typed `.fst.inc` exports intentionally change.
-All sixty tagged baseline artifacts remain byte-identical in the final replay.
+Separate model-free decoder shape, interval semantics and primitive model
+bridges rather than raise proof limits. All 520 compiled controls pass:
+36 bidirectional positives, 20 refusals, three advertised-root/transitivity/
+shared-DAG guards, and all 461 retained controls. Twelve explicit fixture
+roots and the complete 432-source implementation closure pass.
 
 Independent proofs reuse decimal digit parsing and round trips and compose
 primitive string/Int/BV meanings into typed value equality. Accepted rewrite
@@ -4557,6 +4624,14 @@ records and 39 separate supplemental badges. Counts become
 955 ACCEPT / 186 PARTIAL / 4 unsupported; append receipt twenty and frame 224.
 No native rewrite-engine changes, producer regeneration or unrelated tests.
 Datatype replay carries native sort/constructor identity, complete bounded constructor shapes and checked recognizer/accessor/update associations. The checker proves normalization over concrete tagged products with ordinary recognition, field projection, guarded updates and structural equality. It supports one or two constructors with at most two Int fields each and 64 combined AST nodes, in closed scope. Wrong-constructor accessors retain an arbitrary primitive fallback; no unconditional accessor/update law, producer-certification assumption or fresh solver query is used.
+All 60 current baseline artifacts remain byte-identical. Fifty historical
+non-typed artifacts match; ten inherited typed-hash differences come from
+the already-published tag447 exporter, not this milestone. They earn zero
+transport or acceptance gains. Preserve 1,135 unselected dictionaries,
+22 receipts, 229 exact prior frames, 39 supplemental badges and 142 genuine
+producer identities. Counts become 985 ACCEPT / 156 PARTIAL / 4 unsupported;
+append receipt23 and frame230. No native transport or engine edits,
+producer regeneration, unrelated tests or publication verification.
 
 <!-- arena-scoped-acceptance:end -->
 
