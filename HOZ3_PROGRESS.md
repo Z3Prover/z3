@@ -15,6 +15,7 @@
 | Universal predicate literals | 2092 | 2390 | 432 | 4495 |
 | Relational equality | 2091 | 2390 | 430 | 4495 |
 | Compound predicate witnesses | 2102 | 2390 | 421 | 4495 |
+| Defined lambda witnesses | 2103 | 2390 | 420 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -343,3 +344,7 @@ already visited the formula. Z3 now repeats rewriting and beta reduction
 for up to four rounds, restoring the proof of `SYO378^5.p` in **0.017 s**
 while preserving the gain on `SYO379^5.p`. The nested form is covered by
 a regression test.
+
+**Full-corpus comparison.** The corrected 16-worker sweep solved **2,103** of 4,495 problems at 5 s, compared with **2,102** in the preceding published sweep under the same settings. Fast Vampire misses changed **421 -> 420**. The raw comparison had 4 gains and 3 losses. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SYO379^5.p`.
