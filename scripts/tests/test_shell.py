@@ -193,6 +193,20 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn(f"% SZS status {status}\n", result.stdout)
 
+    def test_tptp_lambda_witnesses(self):
+        cases = [
+            ("?[F:$i>$i>$i]: ![X:$i,Y:$i]: (F @ X @ Y) = Y", "Theorem"),
+            ("?[F:($i>$i)>$i>$i]: ![X:$i>$i]: X = (F @ X)", "Theorem"),
+            ("?[F:$o>$o>$o]: ![X:$o,Y:$o]: (F @ X @ X) = Y", "CounterSatisfiable"),
+            ("?[F:$o>$o]: ![X:$o]: (F @ X) = ~(F @ X)", "CounterSatisfiable"),
+        ]
+        for formula, status in cases:
+            with self.subTest(formula=formula):
+                (self.root / "witness.p").write_text(f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:5", "witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"% SZS status {status}\n", result.stdout)
+
     def test_api_trace_compatibility(self):
         (self.root / "trace.log").write_text('M "trace replayed"\n')
         for arguments in (("trace.log",), ("-log", "trace.log"),

@@ -127,14 +127,15 @@ def run(db, corpus, problems, solver, command, workers, revision):
     return {path.as_posix(): cached[path.as_posix()] for path in problems}, digest
 
 
-def render(problems, excluded, results, commands, corpus, workers, revision):
+def render(problems, excluded, results, commands, corpus, workers, revision, vampire_workers=None):
     out = [
         "# Higher-order TPTP benchmark results",
         "",
         f"Corpus: `{corpus.name}`. Selected {len(problems)} filenames containing `^`;",
         f"excluded {len(excluded)} modal problems, including legacy shallow embeddings.",
-        f"Each process gets 5 seconds of wall time, with up to {workers} concurrent problems",
-        "per measurement batch and one Vampire portfolio worker per problem. Times include process startup.",
+        "Each process gets 5 seconds of wall time and Vampire uses one portfolio worker per",
+        "problem. The worker counts below are concurrent problems per measurement batch.",
+        "Times include process startup.",
         "Outer timeouts are recorded as 5.000 s; solver-reported timeouts keep their measured time.",
         "`BUG` and missing statuses do not count as solves.",
         "",
@@ -142,8 +143,9 @@ def render(problems, excluded, results, commands, corpus, workers, revision):
     ]
     for solver, (values, digest) in results.items():
         solved = sum(status in SOLVED for _, status in values.values())
+        batch = (vampire_workers or workers) if solver == "Vampire" else workers
         out.append(f"- {solver}: **{solved}/{len(problems)} solved**. "
-                   f"`{' '.join(commands[solver])}`; binary SHA-256 `{digest}`.")
+                   f"`{' '.join(commands[solver])}`; binary SHA-256 `{digest}`; {batch} workers.")
     out.extend(["", "| Benchmark | Vampire time / result | Z3 time / result |", "| --- | --- | --- |"])
     for path in problems:
         row = [f"`{path.as_posix()}`"]
@@ -239,13 +241,14 @@ def main():
     parser.add_argument("--z3", help="Z3 executable path")
     parser.add_argument("--revision", default="unspecified", help="Z3 source revision for the report")
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--vampire-workers", type=int, help="override Vampire batch size to reuse its cache")
     parser.add_argument("--output", type=Path, default=Path("HOZ3.md"))
     parser.add_argument("--progress", metavar="LABEL", help="append a snapshot and update the progress graphic")
     args = parser.parse_args()
     if args.progress and not (args.z3 and args.vampire):
         parser.error("--progress requires both solvers")
-    if args.workers < 1:
-        parser.error("--workers must be positive")
+    if args.workers < 1 or (args.vampire_workers is not None and args.vampire_workers < 1):
+        parser.error("worker counts must be positive")
     corpus = args.corpus.resolve()
     problems, excluded = select(corpus)
     print(f"{len(problems)} selected; {len(excluded)} excluded as modal", flush=True)
@@ -277,13 +280,15 @@ def main():
             config TEXT, problem TEXT, elapsed REAL, status TEXT, PRIMARY KEY (config, problem)
         )""")
         results = {
-            solver: run(db, corpus, problems, solver, command, args.workers,
+            solver: run(db, corpus, problems, solver, command,
+                        (args.vampire_workers or args.workers) if solver == "Vampire" else args.workers,
                         args.revision if solver == "Z3" else "")
             for solver, command in commands.items()
         }
     if len(commands) == 2:
         args.output.write_text(
-            render(problems, excluded, results, commands, corpus, args.workers, args.revision),
+            render(problems, excluded, results, commands, corpus, args.workers, args.revision,
+                   args.vampire_workers),
             encoding="utf-8",
         )
         candidates = sorted(fast_misses(problems, results))

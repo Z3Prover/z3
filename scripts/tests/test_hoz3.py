@@ -68,8 +68,10 @@ class HigherOrderBenchmarks(unittest.TestCase):
             name = case.as_posix()
             results = {"Vampire": ({name: (0.25, "Theorem")}, "a"), "Z3": ({name: (5, "Timeout")}, "b")}
             commands = {"Vampire": ["vampire"], "Z3": ["z3"]}
-            table = render([case], [], results, commands, Path("TPTP"), 6, "revision")
+            table = render([case], [], results, commands, Path("TPTP"), 12, "revision", 6)
             self.assertIn(f"| `{name}` | 0.250 s / Theorem | 5.000 s / Timeout |", table)
+            self.assertIn("SHA-256 `a`; 6 workers.", table)
+            self.assertIn("SHA-256 `b`; 12 workers.", table)
             progress("baseline", results, 1, 1)
             results["Z3"][0][name] = (0.1, "Theorem")
             progress("fixed & tested", results, 1, 0)

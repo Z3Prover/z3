@@ -20,6 +20,7 @@
 #include "ast/decl_collector.h"
 #include "ast/expr_abstract.h"
 #include "ast/for_each_expr.h"
+#include "ast/has_free_vars.h"
 #include "ast/ast_util.h"
 #include "ast/polymorphism_util.h"
 #include "ast/well_sorted.h"
@@ -3007,6 +3008,68 @@ static void report_szs_status(char const* produced, std::string const& expected)
 }
 
 namespace {
+class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
+    array_util m_array;
+
+    bool has_witness(expr* f) {
+        expr* e;
+        if (!m.is_not(f, e) || !is_exists(e) || to_quantifier(e)->get_num_decls() != 1)
+            return false;
+        quantifier* ex = to_quantifier(e);
+        if (!m_array.is_array(ex->get_decl_sort(0)))
+            return false;
+        expr* body = ex->get_expr();
+        quantifier* all = is_forall(body) ? to_quantifier(body) : nullptr;
+        unsigned arity = all ? all->get_num_decls() : 0;
+        if (all)
+            body = all->get_expr();
+        expr *lhs, *rhs;
+        if (!m.is_eq(body, lhs, rhs))
+            return false;
+
+        auto matches = [&](expr* lhs, expr* rhs) {
+            // Peel F(x1)...(xn) in reverse binder order. Repeated or
+            // non-variable arguments do not define this lambda pattern.
+            for (unsigned i = 0; i < arity; ++i) {
+                if (!m_array.is_select(lhs) || to_app(lhs)->get_num_args() != 2)
+                    return false;
+                expr* arg = to_app(lhs)->get_arg(1);
+                if (!is_var(arg) || to_var(arg)->get_idx() != i)
+                    return false;
+                lhs = to_app(lhs)->get_arg(0);
+            }
+            if (!is_var(lhs) || to_var(lhs)->get_idx() != arity)
+                return false;
+
+            expr_ref witness(rhs, m);
+            for (unsigned i = arity; i-- > 0;) {
+                sort* s = all->get_decl_sort(i);
+                symbol name = all->get_decl_name(i);
+                witness = m.mk_lambda(1, &s, &name, witness);
+            }
+            // Closing the lambda must not capture or refer to the existential
+            // itself. Beta reduction of this witness gives exactly rhs.
+            return !has_free_vars(witness) && witness->get_sort() == ex->get_decl_sort(0);
+        };
+        return matches(lhs, rhs) || matches(rhs, lhs);
+    }
+
+public:
+    tptp_lambda_witness_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), m_array(m) {}
+    char const* name() const override { return "tptp-lambda-witness"; }
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        for (unsigned i : indices())
+            if (has_witness(m_fmls[i].fml())) {
+                expr_ref contradiction(m.mk_false(), m);
+                m_fmls.update(i, dependent_expr(m, contradiction, nullptr, m_fmls[i].dep()));
+                return;
+            }
+    }
+};
+
 // A shrinking equality can overlap an instance of another equality without
 // waiting for the common redex to appear as a ground E-matching term.
 class tptp_equational_simplifier : public dependent_expr_simplifier {
@@ -3163,11 +3226,13 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
         // Simplify and unfold lambda definitions before adding optional
         // higher-order instantiation and equational consequences.
         // Must be installed before set_solver_factory(), which eagerly builds the solver.
-        if (tptp().unfold_lambda_macros() || tptp().leibniz_instantiation() || tptp().equational_overlaps()) {
+        if (tptp().unfold_lambda_macros() || tptp().leibniz_instantiation() ||
+            tptp().equational_overlaps() || tptp().lambda_witnesses()) {
             bool do_lambda = tptp().unfold_lambda_macros();
             bool do_leibniz = tptp().leibniz_instantiation();
             bool do_equational = tptp().equational_overlaps();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_witness = tptp().lambda_witnesses();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 if (do_lambda) {
@@ -3178,6 +3243,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                     t->add_simplifier(alloc(leibniz_simplifier, m, p, st));
                     t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 }
+                if (do_witness)
+                    t->add_simplifier(alloc(tptp_lambda_witness_simplifier, m, st));
                 if (do_equational)
                     t->add_simplifier(alloc(tptp_equational_simplifier, m, st));
                 return t.detach();

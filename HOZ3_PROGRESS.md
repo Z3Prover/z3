@@ -9,6 +9,7 @@
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
 | ALG270-289, version 5 | 5 | 7 | 20 |
+| SYO lambda witnesses | 0 | 6 | 6 |
 
 ## Reproduce the comparison
 
@@ -92,3 +93,32 @@ remains counter-satisfiable. `test-z3 /a` passed all 153 tests. The separate
 original shell and the patched shell with overlaps disabled reproduce it.
 The shell suite's `.log` diagnostic test also fails identically on the
 original and patched binaries.
+
+### SYO553^1: synthesize a lambda witness for a function equation
+
+Vampire proved `Problems/SYO/SYO553^1.p` in **0.017 s** in the baseline;
+Z3 with the preceding overlap improvement still timed out. The conjecture
+asks for a binary function that always returns its second argument.
+
+**Informal proof.** Take `F = lambda x. lambda y. y`. For arbitrary `x`
+and `y`, applying `F` to both arguments beta-reduces to `y`, as required.
+Vampire negates the conjecture and introduces a counterexample pair for
+each `F`. Its `projection` inference (`f8`) chooses this lambda for `F`.
+Beta/eta normalization (`f10`) then turns the alleged counterexample
+into a disequality between identical terms, which closes the proof (`f11`).
+
+**Change.** Z3 recognizes a negated existential whose body defines one
+function by equality on all of its arguments. The preprocessor builds the
+curried lambda from the other side and requires it to be closed and have the
+existential's sort before discharging the assertion. This avoids quantifier
+search for this pattern without assuming that arbitrary function equations
+have solutions. Repeated arguments and self-reference do not qualify. The
+pass does not run with proof tracking and can be disabled with
+`tptp.lambda_witnesses=false`.
+
+**Focused comparison.** The previous Z3 timed out on all six cases at 5 s.
+The patched solver proved `SYO553^1.p` in **0.030 s** and also proved
+`SYO550^1.p`, `SYO551^1.p`, `SYO552^1.p`, `SYO032^1.p`, and `SYO033^1.p`
+in **0.023-0.037 s**. Disabling the new pass restores the timeout on
+`SYO553^1.p`. The regression cases also check that a repeated-argument
+equation and a self-referential Boolean equation remain counter-satisfiable.
