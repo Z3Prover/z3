@@ -1235,7 +1235,47 @@ ownership, history and actual-asset audit passes.
 
 ## Remaining dependency-ordered backlog
 
-### Post-Seq-31 arena integration: 12 remaining rows
+### R42 integration replay: three remaining rows
+
+The source-matching full replay in `build/arena4-r42-integration-full`
+passes at **2026-12-16 18:12:44 UTC**: **1,115 ACCEPT / 30 PARTIAL /
+zero unsupported**, including **415/418 Strings** and **3,310 global
+controls**. Every ACCEPT and pending-count bound from local `e10039ba5`
+and incoming arena `3aec4db16` is preserved. The nine inherited Strings
+gains are **r0700, r0782, r0799, r0819-r0820, r0824, r0942, r0949 and
+r0987**; r0196 and r0250 are inherited non-Strings gains. There are
+**zero new owned gains**, so this integration does not qualify for a push.
+
+| Remaining matrix rows | Next semantic work |
+|---|---|
+| r0655-r0656 | Keep PARTIAL without authenticated in-bounds premises. Arbitrary primitive out-of-range `nth_i` values refute unconditional map/mapi commutation. Do not alter the fixture meaning or constrain those values to force ACCEPT. |
+| r0934 | Authenticate delegated regex derivative semantics and its exact native transport from primitive language meanings. An opaque declaration name is not a derivative certificate. |
+
+Producer coverage remains **120 schemas / 60 full / 34 partial Strings
+rows**. All **171 producer file contracts** are unchanged; the genuine
+incoming generation/tool receipt is retained, not relabeled as fresh
+generation. The complete **516-source production closure / 81 fixture
+modules** passes. All nine affected scoped campaigns pass serially,
+with at most four workers: **131 overlapping row invocations / 2,414
+overlapping controls**, matching the full replay's sources, outcomes,
+pending bounds and native artifact hashes. The dated baselines below are
+historical, not the current backlog.
+
+Final source-rooted validation passes **4,461 compiled runtime tests**
+without skips, **129 reporting/routing/history/external-adapter tests**
+with two expected skips, and **19 renderer tests** with one expected skip.
+The history preserves **320 exact frozen parent records** plus one
+measured integration frame; actual SVG/GIF/HTML are regenerated for
+**321 rounds**. These checks do not create owned ACCEPT or producer gains.
+
+Only one remaining row is a normal unguarded semantic/transport gap.
+Ten genuinely new owned Strings conversions cannot be obtained from this
+three-row backlog under the existing semantics. Do not count inherited
+improvements, supplemental controls or producer signatures toward that
+threshold. Finish the required integration locally and honor its cooldown
+before new work; do not push an integration-only commit.
+
+### Historical post-Seq-31 arena integration: 12 remaining rows
 
 The current-source full replay in
 `build/arena-seq31-integration-certified3` records **1,104 ACCEPT /

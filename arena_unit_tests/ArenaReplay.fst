@@ -12,8 +12,10 @@ module I = FStar.UInt32
 module A = Z3.Arith.RewriteDispatch
 module Complex = Z3.Complex.RewriteDispatch
 module Transcendental = Z3.Arith.Transcendental.RewriteDispatch
+module InverseTranscendental = Z3.Arith.Transcendental.InverseDispatch
 module ScopedArithmetic = Z3.Arith.Integer.ScopedComparison
 module IndexedBitwise = Z3.Arith.Integer.IndexedBitwise
+module NaryDivision = Z3.Arith.NaryDivisionDispatch
 module B = Z3.Bv.RewriteDispatch
 module ScopedConcat = Z3.Bv.ScopedConcat
 module BinderGuard = Z3.Proof.BinderGuard
@@ -70,6 +72,7 @@ module CharacterSequence = Z3.Seq.CharacterDispatch
 module BoundarySequence = Z3.Seq.BoundaryDispatch
 module HigherOrderSequence = Z3.Seq.HigherOrderDispatch
 module NativeCharacter = Z3.Char.NativeDispatch
+module CharacterInterval = Z3.Char.IntervalDispatch
 module FloatingPoint = Z3.FloatingPoint.RewriteDispatch
 module FloatingPointArithmetic = Z3.FloatingPoint.ArithmeticDispatch
 module FloatingPointConversion = Z3.FloatingPoint.ConversionDispatch
@@ -91,12 +94,13 @@ let empty_schema : S.checked_schema =
 
 let leaf_pending_in (scope:list sort) (a b:expr) : nat =
   if ScopedConcat.check scope a b || ScopedArithmetic.check scope a b ||
-     IndexedBitwise.check a b ||
+     IndexedBitwise.check a b || NaryDivision.check a b ||
      BinderGuard.check scope a b || BoundedBinders.check a b ||
      Binders.check a b || NativeBinders.check a b ||
      Arrays.check a b || PB.check a b || Datatypes.check a b ||
      Basic.check a b || Distinct.check a b || ValueIte.check a b ||
      FiniteDomain.check a b || Complex.check a b || Transcendental.check a b ||
+     InverseTranscendental.check a b ||
      A.check 64 a b || B.check a b || Regex.check a b || ReverseRegex.check a b || LoopRegex.check a b ||
      ClosureRegex.check a b ||
      AlgebraRegex.check a b ||
@@ -105,7 +109,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      StructuralRegex.check a b ||
      GroundRegex.check a b ||
      LanguageRegex.check a b ||
-     IntervalWordRegex.check a b ||
+     IntervalWordRegex.check a b || IntervalWordRegex.check_range a b ||
      LoopAlgebraRegex.check a b ||
      RangeEmptinessRegex.check a b ||
      RepetitionRegex.check a b ||
@@ -116,23 +120,24 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      SearchSequence.check a b || GroundPredicateSequence.check a b ||
      ConditionalSequence.check a b || ElementSequence.check a b || CharacterSequence.check a b ||
      BoundarySequence.check a b || HigherOrderSequence.check a b ||
-     EqualitySequence.check a b ||
+     EqualitySequence.check a b || EqualitySequence.check_real a b ||
      ReplacementSequence.check a b || ReplacementSequence.check_length a b ||
      ReplacementSequence.check_window a b ||
-     ReplacementSequence.check_prefix a b ||
+     ReplacementSequence.check_prefix a b || ReplacementSequence.check_suffix a b ||
      ExtendedSearchSequence.check a b ||
-     NumericSequence.check a b ||
+     NumericSequence.check a b || NumericSequence.check_signed a b ||
      ReplaceAllSequence.check a b ||
      HigherAlgebraSequence.check a b ||
      FoldSummarySequence.check a b ||
-     FoldSequence.check a b || SequenceRegex.check a b ||
+     FoldSequence.check a b || FoldSequence.check_indexed a b ||
+     SequenceRegex.check a b || SequenceRegex.check_parity a b ||
      ReplacePreimageRegex.check a b ||
      Sets.check a b || ExtendedSets.check a b || EqualitySets.check a b ||
      Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b || BooleanArrays.check a b || FunctionArrays.check a b ||
      BoundedPB.check a b || PseudoBoolean.check a b || FloatingPoint.check a b ||
      FloatingPointArithmetic.check a b || FloatingPointConversion.check a b ||
-     NativeCharacter.check a b then 0
+     NativeCharacter.check a b || CharacterInterval.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with

@@ -1,6 +1,6 @@
 {
-  "fstar_version": "F* 2026.12.06\nplatform=Windows_x64\nsystem=Win32\ncompiler=OCaml 5.3.0\ndate=2026-12-06 20:33:06 +0000\ncommit=0d8280a1334fbb451565ec9936b718e430631d51",
-  "solver_version": "Z3 version 5.5.0 - 64 bit - build hashcode d27ad371b545a8d2068814e731a92cad950f8d11",
+  "fstar_version": "F* 2026.12.06\nplatform=Linux_x86_64\nsystem=Unix\ncompiler=OCaml 5.3.0\ndate=2026-12-06 20:33:06 +0000\ncommit=0d8280a1334fbb451565ec9936b718e430631d51",
+  "solver_version": "Z3 version 5.5.0 - 64 bit - build hashcode c219e3706f694193067449e5f5ce9836c2ba2f91",
   "files": {
     "fstar/ast/Z3.Ast.Operators.fst": "95b1a9d9db100e2b5951c1f352283b784067243b941a803221af0e3798d46e2e",
     "fstar/ast/Z3.Ast.Operators.fsti": "eaf83d93a6ae66a6b92b069c688281838249872ad95d979b34fa7c13501f9c76",

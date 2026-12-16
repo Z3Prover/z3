@@ -628,3 +628,110 @@ let lemma_check_prefix (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
     (boolean_project:(s:sort -> V.value base sigma s -> GTot bool)) (x y:expr) =
   lemma_check_prefix_values sequence el integer (C.typed_boolean sigma i rho boolean_project) x y
 #pop-options
+
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let rec first_split (#a:eqtype) (s:list a) (c:a) : option (list a & list a) =
+  match s with
+  | [] -> None
+  | x::rest ->
+    if x=c then Some ([],rest)
+    else match first_split rest c with
+    | Some (before,after) -> Some (x::before,after)
+    | None -> None
+
+private let rec lemma_first_split (#a:eqtype) (s:list a) (c:a)
+  : Lemma (match first_split s c with
+    | None ->
+      not (Q.semantic_contains s [c]) /\ Q.semantic_replace s [c] []==s
+    | Some (before,after) ->
+      s==Q.concat before (c::after) /\
+      Q.semantic_replace s [c] []==Q.concat before after /\
+      Q.semantic_contains s [c] /\
+      not (Q.semantic_contains before [c]) /\
+      (Q.semantic_prefix [c] s==(before=[]))) =
+  match s with
+  | [] -> ()
+  | x::rest ->
+    if x<>c then (
+      lemma_first_split rest c;
+      match first_split rest c with
+      | None -> assert (first_split s c=None)
+      | Some (before,after) -> assert (first_split s c=Some (x::before,after)))
+
+private let rec lemma_reverse_absent (#a:eqtype) (s:list a) (c:a)
+  : Lemma (requires not (Q.semantic_contains s [c]))
+    (ensures not (Q.semantic_contains (Q.reverse s) [c]) /\
+      (Q.reverse s=[] <==> s=[])) =
+  match s with
+  | [] -> ()
+  | x::rest ->
+    lemma_reverse_absent rest c;
+    P.lemma_contains_singleton_concat (Q.reverse rest) [x] c;
+    (match Q.reverse rest with [] -> () | _::_ -> ())
+
+private let lemma_suffix_absent (#a:eqtype) (s:list a) (c:a)
+  : Lemma (requires not (Q.semantic_contains s [c]))
+    (ensures Q.semantic_suffix s (Q.concat s [c])==(s=[])) =
+  lemma_reverse_absent s c;
+  W.lemma_reverse_concat s [c];
+  W.lemma_reverse_unit c;
+  match Q.reverse s with [] -> () | _::_ -> ()
+
+private let lemma_delete_suffix (#a:eqtype) (s:list a) (c:a)
+  : Lemma (Q.semantic_suffix (Q.semantic_replace s [c] []) s==
+    (not (Q.semantic_contains s [c]) || Q.semantic_prefix [c] s)) =
+  lemma_first_split s c;
+  match first_split s c with
+  | None ->
+    P.lemma_prefix_append (Q.reverse s) [];
+    W.lemma_concat_empty_r (Q.reverse s)
+  | Some (before,after) ->
+    W.lemma_concat_assoc before [c] after;
+    P.lemma_suffix_common before (Q.concat before [c]) after;
+    lemma_suffix_absent before c
+
+private let lemma_suffix_shape (e out:expr)
+  : Lemma (requires rewrite_suffix e=Some out)
+    (ensures (match C.boolean_view e with
+      | C.Suffix y x ->
+        (match S.view y with
+         | S.Replace source p r ->
+           source==x /\ G.evaluate 16 r==Some [] /\
+           (exists c. G.evaluate 16 p==Some [c]) /\
+           out==B.junction false
+             [logical_not (C.predicate C.op_contains x p); C.predicate C.op_prefix p x]
+         | _ -> False)
+      | _ -> False)) =
+  match C.boolean_view e with
+  | C.Suffix y _ ->
+    (match S.view y with
+     | S.Replace _ p _ -> (match G.evaluate 16 p with Some [_] -> () | _ -> ())
+     | _ -> ())
+  | _ -> ()
+
+private let lemma_rewrite_suffix (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (e out:expr)
+  : Lemma (requires prefix_model v el integer boolean /\ rewrite_suffix e=Some out)
+    (ensures boolean e==boolean out) =
+  lemma_suffix_shape e out;
+  assert (boolean e==C.boolean_meaning v boolean e);
+  match C.boolean_view e with
+  | C.Suffix y x ->
+    assert (v y==S.meaning (S.view y) v el integer);
+    (match S.view y with
+     | S.Replace _ p r ->
+       G.lemma_evaluate v el integer boolean 16 r [];
+       (match G.evaluate 16 p with
+        | Some [c] ->
+          G.lemma_evaluate v el integer boolean 16 p [c];
+          lemma_delete_suffix (v x) (el c);
+          lemma_prefix_output v el integer boolean x p
+        | _ -> ())
+     | _ -> ())
+  | _ -> ()
+
+let lemma_check_suffix_values (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (x y:expr) =
+  if rewrite_suffix x=Some y then lemma_rewrite_suffix v el integer boolean x y
+  else lemma_rewrite_suffix v el integer boolean y x
+#pop-options

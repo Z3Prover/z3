@@ -1303,7 +1303,7 @@ SEQUENCE_NUMERIC_CONTROLS = {
     **SEQUENCE_SEARCH_EXTENDED_CONTROLS,
     **{41000 + i: (f"sequence_numeric_accept_{i}", 0) for i in range(36)},
     **{41036 + i: (f"sequence_numeric_refuse_{i}", 1) for i in range(28)},
-    41058: ("sequence_numeric_decimal_accepts_beyond_family_literal_bound", 0),
+    # Keep the family refusal at41058 distinct from whole-checker acceptance41069.
     41064: ("sequence_numeric_long_zero_wrong_result", 1),
     41065: ("sequence_numeric_refuse_22", 1),
     41069: ("sequence_numeric_union_accepts_beyond_family_literal_bound", 0),
@@ -1354,7 +1354,6 @@ SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
     43080: ("sequence_higher_algebra_wrong_advertised_root", 4294967295),
     43081: ("sequence_higher_algebra_disconnected_transitivity", 4294967295),
     43082: ("sequence_higher_algebra_shared_pending_occurrences", 2),
-    **SEQUENCE_FOLD_SUMMARY_CONTROLS,
     **{43100 + i: (f"sequence_mapi_extract_accept_{i}", 0) for i in range(12)},
     **{43100 + i: (f"sequence_mapi_extract_refuse_{i}", 1) for i in range(12, 27)},
     43130: ("sequence_mapi_extract_wrong_advertised_root", 4294967295),
@@ -1365,6 +1364,12 @@ SEQUENCE_HIGHER_ALGEBRA_CONTROLS = {
     43280: ("sequence_fold_bridge_wrong_advertised_root", 4294967295),
     43281: ("sequence_fold_bridge_disconnected_transitivity", 4294967295),
     43282: ("sequence_fold_bridge_shared_pending_occurrences", 2),
+    **{48400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(34)},
+    **{48400 + i: (f"sequence_boundary_refuse_{i}", 1) for i in range(34, 89)},
+    48490: ("sequence_boundary_wrong_advertised_root", 4294967295),
+    48491: ("sequence_boundary_disconnected_transitivity", 4294967295),
+    48492: ("sequence_boundary_shared_pending_occurrences", 2),
+    **SEQUENCE_FOLD_SUMMARY_CONTROLS,
 }
 REGEX_REPLACE_PREIMAGE_CONTROLS = {
     **SEQUENCE_HIGHER_ALGEBRA_CONTROLS,
@@ -1381,6 +1386,13 @@ ARITHMETIC_COMPLEX_CONTROLS = {
     44201: ("complex_disconnected_transitivity", 4294967295),
     44202: ("complex_shared_pending_occurrences", 2),
 }
+ARITHMETIC_NARY_DIVISION_CONTROLS = {
+    **{48000 + i: (f"nary_division_accept_{i}", 0) for i in range(10)},
+    **{48100 + i: (f"nary_division_refuse_{i}", 1) for i in range(20)},
+    48200: ("nary_division_wrong_advertised_root", 4294967295),
+    48201: ("nary_division_disconnected_transitivity", 4294967295),
+    48202: ("nary_division_shared_pending_occurrences", 2),
+}
 ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     **{45000 + i: (f"transcendental_accept_{i}", 0) for i in range(10)},
     **{45100 + i: (f"transcendental_false_or_unsupported_{i}", 1) for i in range(20)},
@@ -1389,8 +1401,8 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     45202: ("transcendental_shared_pending_occurrences", 2),
     **{45300 + i: (f"transcendental_pi_accept_{i}", 0) for i in range(14)},
     **{45400 + i: (f"transcendental_pi_false_or_unsupported_{i}", 1) for i in range(16)},
-    **{45500 + i: (f"transcendental_inverse_accept_{i}", 0) for i in range(16)},
-    **{45600 + i: (f"transcendental_inverse_false_or_unsupported_{i}", 1) for i in range(24)},
+    **{45500 + i: (f"transcendental_inverse_accept_{i}", 0) for i in range(26)},
+    **{45600 + i: (f"transcendental_inverse_false_or_unsupported_{i}", 1) for i in range(30)},
     45700: ("transcendental_inverse_wrong_advertised_root", 4294967295),
     45701: ("transcendental_inverse_disconnected_transitivity", 4294967295),
     45702: ("transcendental_inverse_shared_pending_occurrences", 2),
@@ -1399,6 +1411,11 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     45920: ("transcendental_special_parity_wrong_root", 4294967295),
     45921: ("transcendental_special_parity_disconnected_transitivity", 4294967295),
     45922: ("transcendental_special_parity_shared_pending_occurrences", 2),
+    **{47100 + i: (f"transcendental_extension_accept_{i}", 0) for i in range(26)},
+    **{47200 + i: (f"transcendental_extension_false_or_unsupported_{i}", 1) for i in range(30)},
+    47300: ("transcendental_extension_wrong_advertised_root", 4294967295),
+    47301: ("transcendental_extension_disconnected_transitivity", 4294967295),
+    47302: ("transcendental_extension_shared_pending_occurrences", 2),
 }
 BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
@@ -1456,6 +1473,7 @@ SEQUENCE_SUFFIX_ACCESS_CONTROLS = {
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "sequence-suffix-access": {652, 655, 656},
                    "arithmetic-transcendental": range(240, 271),
+                   "arithmetic-nary-division": {196},
                    "arithmetic-complex": range(280, 286),
                    "sequence-replacement-length": {593},
                    "arithmetic-real-power": {112, 113, 135, *range(225, 238)},
@@ -1483,7 +1501,8 @@ ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 
                    "sequence-numeric": {780, 781, 783, 785, 786, 787, 789, 805, 816, 817},
                    "sequence-replace-all": {*range(737, 745), 950, 952},
                    "sequence-higher-algebra": {605, 680, 687, 699, 746, 750, 751, 754, 755, 756,
-                                              757, 760, 761, 762, 763, 764, 765, 767, 768, 966, 985},
+                                              757, 760, 761, 762, 763, 764, 765, 767, 768, 966, 985,
+                                              700, 766, 782, 799, 819, 820, 824, 942, 949, 987},
                    "regex-replace-preimage": {809, 953, 967, 968, 969, 970, 971, 972, 973, 974},
                    "array-function": {555, 556, 563, 564, 565, 578, 579, 581, 1135, 1136},
                    "typed-value": {54, 58, 59, 62, 63, 64, 1101, 1124, 1125, 1126}}
@@ -1692,7 +1711,11 @@ def extract(args):
             item.update(fixture)
             engine = fixture["engine"] or ("arena" if row["arena"] == "\u2713" else "legacy")
             item["engine"] = engine
-            item["proof_origin"] = ("helper/local rewrite leaf wrapper" if
+            if engine == "arena-construction":
+                item["native_ast_status"] = "NO_REWRITE"
+            item["proof_origin"] = ("raw n-ary arena constructor witness; native AST proof is only a lowering cross-check"
+                                    if engine == "arena-construction" else
+                                    "helper/local rewrite leaf wrapper" if
                                     engine in ("native-helper", "legacy-local", "legacy-arith-local")
                                     else "certified producer" if engine == "certified"
                                     else "rewriter proof")
@@ -1824,11 +1847,14 @@ def prepare(args):
             "glue/proof/Z3.Proof.BinderGuard.fst",
             "theories/complex/Z3.Complex.RewriteDispatch.fst",
             "theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fst",
+            "theories/arith/Z3.Arith.Transcendental.InverseDispatch.fst",
+            "theories/arith/Z3.Arith.NaryDivisionDispatch.fst",
             "theories/quantifier/Z3.Quantifier.BoundedDispatch.fst",
             "theories/fp/Z3.FloatingPoint.RewriteDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ArithmeticDispatch.fst",
             "theories/fp/Z3.FloatingPoint.ConversionDispatch.fst",
             "theories/seq/Z3.Char.NativeDispatch.fst",
+            "theories/seq/Z3.Char.IntervalDispatch.fst",
             "theories/regex/Z3.Regex.AlgebraDispatch.fst",
             "theories/quantifier/Z3.Quantifier.NativeRewriteDispatch.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
@@ -2016,6 +2042,7 @@ def pulse(args):
     with ThreadPoolExecutor(max_workers=args.jobs) as workers:
         text.extend(workers.map(fixture_source, successful))
     controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "arithmetic-nary-division": "ArenaNaryDivisionTests",
                        "arithmetic-transcendental": "ArenaTranscendentalTests",
                        "arithmetic-complex": "ArenaComplexTests",
                        "arithmetic-real-power": "ArenaRealPowerTests",
@@ -2267,7 +2294,7 @@ def pulse(args):
                       "--odir", generated, "-o", generated / "ArenaCases.c", source],
             log=output / "extraction.log")
     library = Path(command([args.fstar, "--locate_lib"]).strip()) / "ulib/c"
-    compiler_flags = ["-std=c11", "-O1", "-foptimize-sibling-calls",
+    compiler_flags = ["-std=c11", f"-O{getattr(args, 'c_opt', 1)}", "-foptimize-sibling-calls",
                       "-fPIC", "-shared", "-DCHERRY_DEBUG"]
     command([args.cc, *compiler_flags,
              "-I", library, "-I", generated, generated / "ArenaCases.c", library / "cherry.c",
@@ -2276,6 +2303,7 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "arithmetic-nary-division": ARITHMETIC_NARY_DIVISION_CONTROLS,
                            "arithmetic-transcendental": ARITHMETIC_TRANSCENDENTAL_CONTROLS,
                            "arithmetic-complex": ARITHMETIC_COMPLEX_CONTROLS,
                            "arithmetic-real-power": ARITHMETIC_REAL_POWER_CONTROLS,
@@ -2959,6 +2987,7 @@ def progress_report(history):
 
 def measurement_report(data, history):
     local_count = sum(item.get("engine") in ("legacy-local", "legacy-arith-local") for item in data["cases"])
+    constructor_count = sum(item.get("engine") == "arena-construction" for item in data["cases"])
     lines = ["<!-- arena-unit-tests:start -->", "## Measured rewrite unit tests", "",
              f"Measured {data['pulse_timestamp']} against base revision `{data['revision']}` "
              "and the source/binary hashes in `arena_unit_tests\\results.json`.", "",
@@ -2992,6 +3021,10 @@ def measurement_report(data, history):
              "separately from ordinary driver-extracted and certified-producer proofs. Such "
              "leaves still require semantic checking and are not accepted merely for having "
              "a rewrite label.", "",
+             f"{constructor_count} arithmetic-construction rows preserve raw n-ary operands in "
+             "the transported rewrite leaf and check the actual arena builder result. Their "
+             "native AST proofs are only left-folding cross-checks: parser-normalized "
+             "reflexivity is not the construction certificate.", "",
              f"**Timing:** milliseconds are medians of {data['repeat']} warmed calls, including "
              "fixture construction, Pulse traversal, semantic leaf checks, and Python ctypes "
              "overhead; F* verification and C compilation are excluded. This is checker "
@@ -3075,6 +3108,8 @@ def main():
     parser.add_argument("--smt", type=Path)
     parser.add_argument("--cache", type=Path)
     parser.add_argument("--cc", default="gcc-15")
+    parser.add_argument("--c-opt", type=int, choices=(0, 1), default=1,
+                        help="C optimization level; 0 reduces validation build time (default: 1)")
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")

@@ -241,6 +241,19 @@ node_id rewrite_builder::mk_shared(family_id family, decl_kind kind, argument_vi
 node_id rewrite_builder::mk_core(bool shared, family_id family, decl_kind kind, argument_view args,
                                 unsigned num_params, parameter const* params, sort* range) {
     if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    if (family == arith.get_family_id() && (kind == OP_DIV || kind == OP_IDIV) && args.size() > 2) {
+        auto mark = a.mark();
+        try {
+            auto result = args[0];
+            for (unsigned i = 1; i < args.size(); ++i)
+                result = mk_core(shared, family, kind, {result, args[i]}, num_params, params, range);
+            return result;
+        }
+        catch (...) {
+            a.rollback(mark);
+            throw;
+        }
+    }
     ptr_buffer<sort, 3> domain;
     sbuffer<node_id, 3> children;
     for (auto arg : args)

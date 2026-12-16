@@ -551,7 +551,7 @@ class ArithmeticIndexedScopedAcceptance(ScopedAcceptance):
 
 class ArithmeticTranscendentalScopedAcceptance(ScopedAcceptance):
     family = "arithmetic-transcendental"
-    row_numbers = {240, 254, 268, 269, 270}
+    row_numbers = {*range(241, 247), 249, 250, *range(256, 268)}
 
     def setUp(self):
         super().setUp()
@@ -565,6 +565,16 @@ class ArithmeticComplexScopedAcceptance(ScopedAcceptance):
     def setUp(self):
         super().setUp()
         self.args.minimum_gains = len(self.numbers)
+
+
+class ArithmeticNaryDivisionScopedAcceptance(ScopedAcceptance):
+    family = "arithmetic-nary-division"
+    row_numbers = {196}
+
+    def setUp(self):
+        super().setUp()
+        for item in self.data["cases"]:
+            item.pop("reason", None)
 
 
 class ArithmeticRealPowerScopedAcceptance(ScopedAcceptance):
@@ -666,7 +676,8 @@ class SequenceReplaceAllScopedAcceptance(ScopedAcceptance):
 class SequenceHigherAlgebraScopedAcceptance(ScopedAcceptance):
     family = "sequence-higher-algebra"
     row_numbers = {605, 680, 687, 699, 746, 750, 751, 754, 755, 756,
-                   757, 760, 761, 762, 763, 764, 765, 767, 768, 966, 985}
+                   757, 760, 761, 762, 763, 764, 765, 767, 768, 966, 985,
+                   700, 766, 782, 799, 819, 820, 824, 942, 949, 987}
 
 class RegexReplacePreimageScopedAcceptance(ScopedAcceptance):
     family = "regex-replace-preimage"

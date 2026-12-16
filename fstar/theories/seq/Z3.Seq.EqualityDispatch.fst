@@ -133,6 +133,64 @@ let lemma_either (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
   | Truth _,_ | _,Truth _ -> ()
   | _ -> ()
 
+private let lemma_empty_length (#a:eqtype) (xs:list a)
+  : Lemma ((Q.len xs=0) == (xs=[])) =
+  match xs with [] -> () | _::_ -> ()
+
+private let lemma_singleton_gap_values (#a:eqtype) (before after:list a) (x y:a)
+  : Lemma (([x]=Q.concat before (y::after)) ==
+      (before=[] && after=[] && x=y)) =
+  W.lemma_len_concat before (y::after);
+  lemma_empty_length before;
+  lemma_empty_length after;
+  if [x]=Q.concat before (y::after) then (
+    assert (Q.len before=0 /\ Q.len after=0);
+    assert (before=[] /\ after=[]))
+
+private let lemma_singleton_gap (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (before after x y:expr)
+  : Lemma (requires model v el integer boolean)
+    (ensures meaning v el boolean (singleton_gap before after x y) ==
+      (word v el [Element x] = word v el [Atom before;Element y;Atom after])) =
+  W.lemma_concat_empty_r (v before);
+  W.lemma_concat_empty_r (v after);
+  lemma_singleton_gap_values (v before) (v after) (el x) (el y);
+  lemma_element_equal v el integer boolean x y;
+  lemma_both v el boolean (WordEqual [Atom after] []) (element_equal x y);
+  lemma_both v el boolean (WordEqual [Atom before] [])
+    (both (WordEqual [Atom after] []) (element_equal x y))
+
+private let rec lemma_missing_element (#a:eqtype) (before after target:list a) (x:a)
+  : Lemma (requires not (L.mem x target))
+    (ensures Q.concat before (x::after) <> target)
+    (decreases before) =
+  match before,target with
+  | _::rest,y::tail -> lemma_missing_element rest after tail x
+  | _,_ -> ()
+
+private let rec lemma_equal_length_split (#a:eqtype) (left rest right tail:list a)
+  : Lemma (requires Q.len left=Q.len right)
+    (ensures (Q.concat left rest=Q.concat right tail) ==
+      (left=right && rest=tail))
+    (decreases left) =
+  match left,right with
+  | _::xs,_::ys -> lemma_equal_length_split xs rest ys tail
+  | _,_ -> ()
+
+private let lemma_swapped_prefix (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (p q:piece) (rest tail:list piece)
+  : Lemma ((word v el (p::q::rest)=word v el (q::p::tail)) ==
+      (word v el [p;q]=word v el [q;p] && word v el rest=word v el tail)) =
+  W.lemma_concat_empty_r (value v el p);
+  W.lemma_concat_empty_r (value v el q);
+  W.lemma_len_concat (value v el p) (value v el q);
+  W.lemma_len_concat (value v el q) (value v el p);
+  lemma_word_append v el [p;q] rest;
+  lemma_word_append v el [q;p] tail;
+  lemma_equal_length_split (word v el [p;q]) (word v el rest)
+    (word v el [q;p]) (word v el tail)
+
 let rec lemma_equality (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
     (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (fuel:nat) (xs ys:list piece)
@@ -147,6 +205,20 @@ let rec lemma_equality (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a
       if element_equal x y <> Truth false then (
         lemma_equality v el integer boolean (fuel-1) xt yt;
         lemma_both v el boolean (element_equal x y) (equality (fuel-1) xt yt))
+    | [Element x],[Atom before;Element y;Atom after]
+    | [Atom before;Element y;Atom after],[Element x] ->
+      lemma_singleton_gap v el integer boolean before after x y
+    | [Atom before;Element x;Atom after],[Element y;Element z]
+    | [Element y;Element z],[Atom before;Element x;Atom after] ->
+      if different x y && different x z then (
+        assert (el x<>el y /\ el x<>el z);
+        W.lemma_concat_empty_r (v after);
+        lemma_missing_element (v before) (v after) [el y;el z] (el x))
+    | p::q::rest,r::s::tail ->
+      if p=s && q=r then (
+        lemma_equality v el integer boolean (fuel-1) rest tail;
+        lemma_swapped_prefix v el p q rest tail;
+        lemma_both v el boolean (WordEqual [p;q] [r;s]) (equality (fuel-1) rest tail))
     | _ -> ())
 
 let rec lemma_prefix (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
@@ -339,3 +411,60 @@ let lemma_check (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
     (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (project:(s:sort -> V.value base sigma s -> GTot bool)) (x y:expr) =
   lemma_check_values sequence element integer boolean x y
+
+open FStar.Real
+#push-options "--fuel 0 --ifuel 0 --z3rlimit 10 --smtencoding.nl_arith_repr native"
+private let lemma_integer_real_product (a b:int)
+  : Lemma (of_int (a*b)==of_int a *. of_int b) = ()
+
+private let lemma_equal_fraction_products (a u:real) (b v:real)
+  : Lemma (requires b =!= zero /\ v =!= zero /\ a /. b==u /. v)
+    (ensures a *. v==u *. b) =
+  assert ((a /. b) *. b==a);
+  assert ((u /. v) *. v==u);
+  assert ((a /. b) *. (b *. v)==a *. v);
+  assert ((u /. v) *. (b *. v)==u *. b)
+
+private let lemma_different_fractions (n m:int) (d k:pos)
+  : Lemma (requires n*k<>m*d)
+    (ensures of_int n /. of_int d =!= of_int m /. of_int k) =
+  lemma_integer_real_product n k;
+  lemma_integer_real_product m d;
+  let impossible () : Lemma
+    (requires of_int n /. of_int d==of_int m /. of_int k) (ensures False) =
+    lemma_equal_fraction_products (of_int n) (of_int m) (of_int d) (of_int k)
+  in FStar.Classical.move_requires impossible ()
+#pop-options
+
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_real_different (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (project:a -> GTot real) (x y:expr)
+  : Lemma (requires real_model v el integer boolean project /\ real_different x y)
+    (ensures el x<>el y) =
+  match real_numeral x,real_numeral y with
+  | Some (n,d),Some (m,k) ->
+    assert (project (el x)==of_int n /. of_int d);
+    assert (project (el y)==of_int m /. of_int k);
+    lemma_different_fractions n m d k
+  | _,_ -> ()
+
+private let lemma_real_units (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (project:a -> GTot real) (e:expr)
+  : Lemma (requires real_model v el integer boolean project /\ real_units_different e)
+    (ensures boolean e==false) =
+  assert (boolean e==C.boolean_meaning v boolean e);
+  match C.boolean_view e with
+  | C.Equal x y ->
+    assert (v x==S.meaning (S.view x) v el integer);
+    assert (v y==S.meaning (S.view y) v el integer);
+    (match S.view x,S.view y with
+     | S.Unit a,S.Unit b -> lemma_real_different v el integer boolean project a b
+     | _,_ -> ())
+  | _ -> ()
+
+let lemma_check_real_values (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool) (project:a -> GTot real) (x y:expr) =
+  assert (boolean (C.truth false)==false);
+  if real_units_different x then lemma_real_units v el integer boolean project x
+  else lemma_real_units v el integer boolean project y
+#pop-options

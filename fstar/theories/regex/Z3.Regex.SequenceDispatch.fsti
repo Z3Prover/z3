@@ -48,6 +48,44 @@ let check (x y:expr) =
   (get_sort x = bool_sort || get_sort x = H.string_regex_sort) &&
   (directed x y || directed y x)
 
+let xor_parity (a b:option bool) =
+  match a,b with Some x,Some y -> Some (x<>y) | _,_ -> None
+let rec parity (fuel:nat) (e:expr) : Tot (option bool) (decreases %[fuel;0]) =
+  if fuel=0 then None else
+  match G.literal e with
+  | Some xs -> Some (FStar.List.Tot.length xs % 2=1)
+  | None ->
+    (match Q.view e with
+     | Q.Empty -> Some false
+     | Q.Unit _ -> Some true
+     | Q.Concat xs -> parity_many (fuel-1) xs
+     | _ -> None)
+and parity_many (fuel:nat) (xs:list expr)
+  : Tot (option bool) (decreases %[fuel;1;xs]) =
+  match xs with
+  | [] -> Some false
+  | x::rest ->
+    (match rest with
+     | y::tail ->
+       if x=y then parity_many fuel tail
+       else xor_parity (parity fuel x) (parity_many fuel rest)
+     | [] -> parity fuel x)
+let odd_star (e:expr) =
+  match M.view e with
+  | M.Member x r ->
+    (match S.view r with
+     | S.Star child ->
+       (match M.singleton child with
+        | Some base -> parity 16 x=Some true && parity 16 base=Some false
+        | _ -> false)
+     | _ -> false)
+  | _ -> false
+let check_parity (x y:expr) =
+  get_sort x=bool_sort && get_sort y=bool_sort &&
+  Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
+  D.scoped [] x && D.scoped [] y &&
+  ((odd_star x && y=C.truth false) || (odd_star y && x=C.truth false))
+
 let model (word:expr -> GTot (list int)) (language:expr -> GTot (R.lang int))
     (element:expr -> GTot int) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (predicate:expr -> int -> bool)
@@ -55,6 +93,12 @@ let model (word:expr -> GTot (list int)) (language:expr -> GTot (R.lang int))
   N.model word language element integer boolean predicate /\
   E.model word element integer boolean internal_unknown external_unknown /\
   (forall e. boolean e == B.boolean_meaning integer boolean e)
+
+val lemma_check_parity_values (word:expr -> GTot (list int))
+    (language:expr -> GTot (R.lang int)) (element integer:expr -> GTot int)
+    (boolean:expr -> GTot bool) (predicate:expr -> int -> bool) (x y:expr)
+  : Lemma (requires N.model word language element integer boolean predicate /\ check_parity x y)
+    (ensures boolean x==boolean y)
 
 val lemma_check_values (word:expr -> GTot (list int)) (language:expr -> GTot (R.lang int))
     (element:expr -> GTot int) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
