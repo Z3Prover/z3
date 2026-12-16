@@ -17,6 +17,7 @@ public:
         certified_rewriter_plugin(params), m_family(b.m.get_family_id("seq")), m_builder(b) {}
     family_id get_family_id() const override { return m_family; }
     br_status reduce(node_id n, node_id& result, symbol& rule) override;
+    br_status reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) override;
 };
 
 }

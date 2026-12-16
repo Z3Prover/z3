@@ -150,6 +150,151 @@ dispatcher. Adding IDs alone does not add forwarding branches: update those
 branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
 the compiled library rather than counting classifier verification as runtime.
 
+On warm replay, `dependency_verification_seconds` retains the last successful
+production-proof stamp's duration; it is not that run's preparation wall time.
+Use fresh command timing sidecars and distinguish cache authentication, retained
+proof time and unpartitioned pipeline remainder instead of adding them together.
+
+Sequence equality acceptance uses `--acceptance-family sequence-equality`,
+`ArenaSequenceEqualityTests`, 97 compiled controls, five explicit fixture roots
+and the complete 414-source production closure. Keep controls family-local.
+Prove tokenization, concat cancellation, element comparisons and Boolean
+normalization separately; the 32-source proof closure checks in 7.80s at existing
+fuel3/ifuel1/rlimit50. Only canonical primitive meanings/literal distinctness
+belong in its model, never accepted rewrite equations. Keep unknown atoms,
+malformed declarations, open variables and bounded-work refusals conservative.
+
+Sequence replacement acceptance uses `--acceptance-family sequence-replacement`,
+148 compiled controls, six explicit fixture roots and a 416-source production
+closure. Use per-position singleton-membership markers before eliminating a
+replacement under extraction: both single-unit endpoints must be provably
+different from the queried unit. Split containment decoding from its semantic
+model; a separate shape lemma reduces the bridge from timeout to 503ms at
+unchanged limits. Current `replace_all` exports have `interp=None`; never
+authenticate their semantics by declaration name.
+
+Extended sequence search uses `--acceptance-family sequence-search-extended`,
+248 compiled controls, eight explicit fixture roots and a 418-source production
+closure. Freeze actual intermediate ITE/sequence-equality/length leaves, not
+just final normal forms. Separate declaration-shape, primitive Boolean-meaning
+and semantic-case lemmas: this reduces the large dispatcher from 53.615s to
+692ms and the complete 40-source focused check from 64.94s to 21.13s at unchanged
+fuel3/ifuel1/rlimit50. Explicitly apply concat right-identity before unit-head
+reasoning; pattern-match singleton/list witnesses instead of using nonexistent
+`FStar.Classical.choose`. Never add accepted equations to the primitive model.
+
+For certified equality fixtures, authenticate the selected theory dispatcher:
+Array equality must call the Array producer's `reduce_eq`, not Basic `reduce`.
+Before counting new declines, run retained positive controls through that same
+route. If routing changes, compile an authenticated old-classifier baseline
+with the corrected route too; never count a dispatcher repair as producer gains.
+Keep all original calibration receipts and historical replay source bindings.
+
+Two-coordinate `as-array` reads require the attested node's
+`function_domain2`, not just the array's second index sort. Rule 14 authenticates
+function arity against dimensions, both function-domain identities, both select
+indices and the result sort before emitting `f(i,j)`. Regenerate the C/header
+together after ABI changes; keep unary reads and three-coordinate refusal.
+
+Binary `map` reads (report row 555, rule 13) authenticate both input arrays'
+index domains and each mapped-function domain against that operand's **range**.
+Here `function_domain2` is the second operand's value sort, not the second
+index sort used by `as-array`. Keep unary arity explicit in its semantic lemma,
+prove binary pointwise reads separately, and retain ternary-map/three-index
+refusals. Seed producer checked files from its `cache` subdirectory, not the
+parent build directory; changed sources still require complete verification.
+
+Binary constant-array maps (row 563, rule 9) also authenticate both constant
+constructors and value-sort links. In this request, `p.i` is the second array
+and `p.other0` its constant value; do not reuse the map-read request's index/
+second-operand fields. Keep unary arity explicit, prove binary constant
+pointwise meaning separately, and refuse mixed nonconstant inputs and arity3.
+
+Boolean Array OR producers (rows 567/568, rules 24/25) authenticate the basic
+declaration, arity, both Boolean function domains/range and nested operand links;
+never recognize operators by name. Keep the existing AND rules/contracts
+separate. Decode declaration shape without semantic models, then instantiate
+tiny primitive OR/NOT pointwise lemmas and compose through a fuel-zero wrapper.
+Baseline both certified and default public paths: an old public MISMATCH that
+becomes PASS is an intentional public gain, not an unchanged-artifact control.
+Retain the failed expectation probe, original raw outputs and same-route AND
+calibration controls; do not relabel existing matrix marks or ACCEPT counts.
+
+For commuted nested Boolean complements (row 569, rule 27), retain the actual
+source operand order in exported metadata. Hydrate unused child views rather
+than swapping request/source links to reuse another rule: the primitive model
+must describe the real AST. Separate shape, pointwise composition and a
+fuel-zero wrapper; these obligations verify in 362ms/85ms/19ms at existing limits.
+
+Direct Boolean Array idempotence (row 567, rule 26) authenticates both mapped
+Boolean domains/range, canonical AND/OR, arity, array sorts and identical operand
+links. Keep it separate from nested-duplicate rules. Use concrete global fixture
+values in `assert_norm`: local record aliases left 20-44s SMT obligations where
+direct normalization discharges the same refusal checks in under 300ms.
+Proof-body-only changes still require genuine regeneration, but do not rebuild
+or rerun native tests when the generated C/header and all native inputs are
+byte-identical to the already validated build; audit that identity explicitly.
+Capture those input hashes alongside the validated binary before proof-only
+retries, rather than discovering after regeneration that the binding is missing.
+
+Replacement-all acceptance uses `--acceptance-family sequence-replace-all`.
+Native primitive tag 447 has canonical name `str.replace_all` even for generic
+sequences; authenticate zero parameters, ternary arity and all sequence sorts.
+Read actual native exports before constructing controls: a guessed canonical
+spelling can make fixtures pass while real DAGs remain PARTIAL. Recompile the
+unchanged checker on repaired exports and attribute zero gains to transport.
+Use nonoverlapping finite-list semantics, preserve the nullable-source guard
+for self replacement, and leave undecidable matches/fuel exhaustion residual.
+Separate model-free shape facts from semantic composition rather than raising
+proof limits. Retain the numeric controls and all explicit fixture roots.
+
+For higher-order sequence proofs, separate model-free output views and sorts
+from primitive projection lemmas and list induction. A shape predicate alone
+may still leave expensive unfolding in a quantified dispatcher: expose its
+branch-specific consequences in small lemmas before semantic reasoning.
+Compose the final list equalities in a model-free, fuel-zero helper, then
+return the AST equality through a narrow bridge. This reduces the higher-order
+dispatcher from a failed 379s to a verified 35.7s, with a 13ms equality helper
+and 131ms bridge, without raising limits or assuming rewrite equations.
+Keep captured functions and offsets closed and preserve de Bruijn argument order.
+
+For one-character replacement/regex preimages, prove replacement-as-map and
+language inverse images independently of the AST model. Decode authenticated
+literals, bounded finite ranges, allchar, concatenation, union, star and loops
+into a small semantic representation; include every actual intermediate DAG
+leaf, such as union reassociation/reordering and literal concatenation. Isolate
+range decoding shape, interval semantics and the primitive model bridge:
+these verify in 43ms / 49ms / 110ms and reduce the failed 105s decoder proof
+to 34s without raising limits. Use `--acceptance-family regex-replace-preimage`
+and explicitly retain its twelve fixture roots and prior 461 control outcomes.
+If already-published exporter changes left historical typed hashes stale,
+retain that failed probe, require all other historical hashes to match, and
+freeze/replay current typed bytes exactly. Inherited drift earns no new gains.
+
+For commuted nested Boolean-map duplicates, retain the original nested node
+instead of reconstructing or sorting its operands. Authenticate both mapped
+functions, both Boolean domains, array signatures and the shared-child links;
+AND/OR must match. Reuse existing child views and keep the request ABI unchanged.
+Small model-free shape, pointwise and fuel-zero wrapper proofs verify in
+276ms / 77ms / 18ms. Check both nested operand orders and proof modes, forged
+functions at either level and mixed-operator refusals through the native path.
+
+String/numeric acceptance uses `--acceptance-family sequence-numeric` and
+`ArenaSequenceNumericTests`, retaining all 248 earlier sequence controls and
+nine explicit fixture roots. Primitive export tags 443-446 authenticate the
+native sequence family, unary arity, zero parameters, sorts and BV widths;
+names alone are insufficient. If transport changes, independently compile
+the unchanged old checker against the corrected exports before counting gains.
+Keep original raw/graph bytes separate from intentionally changed typed exports.
+Reuse `Z3.Seq.StringToInt` digit/round-trip proofs; split model-free declaration
+and conditional shape facts from primitive meanings and typed composition.
+Fixture-only fixes reuse the authenticated production cache, not a native rebuild.
+Before proving a newly reached existing dependency, compare its checkout bytes
+with Git. Resolve CRLF-only differences before verification when it is outside
+producer attestations; otherwise preserve the genuine producer byte contract.
+Never silently normalize an already attested source or relabel its receipt:
+changed proof bytes require fresh verification and replay against those bytes.
+
 Independent structural-regex acceptance uses `--acceptance-family regex-structural`,
 `ArenaRegexStructuralTests`, and controls 33000-33039, retaining the complete
 regex-algebra/closure/membership controls and their explicit fixture roots.
@@ -159,6 +304,84 @@ rewrite equations. Split empty-word, equality and conditional shape facts from
 language lemmas instead of increasing fuel or resource limits. Freeze actual
 baseline DAGs and confirm byte-identical new extraction; checker-only acceptance
 does not require a native rebuild or producer regeneration.
+
+Ground-regex acceptance uses `--acceptance-family regex-ground`,
+`ArenaRegexGroundTests` and IDs 34000-34047, retaining all 332 earlier regex
+controls and eleven explicit fixture roots. Inspect the actual native DAG:
+difference can rewrite to intersection/complement before its membership leaf;
+a passing direct source fixture does not establish that leaf's acceptance.
+Preserve raw Windows artifacts separately from historical Linux LF evidence,
+and compare both exact fresh before/after bytes and historical canonical hashes.
+
+In executable F* normalization, guard expensive recursive calls with explicit
+`if`, not `&&` arguments that can evaluate eagerly. Keep semantic Boolean helper
+lemmas separate from witness recursion. Bound search shapes as well as fuel:
+flat concatenation operands and fixed-positive-width repetition witnesses
+avoid combinatorial splits; unsupported/failed searches must remain unknown.
+Ground words cap at 32 characters, endpoints at 512 nodes and loop upper
+bounds at eight. Split closed fixture groups and keep resource limits unchanged.
+The complete 48-control ground fixture checks in 4.735s after the eager-search
+failure; retain the failed and nine-ACCEPT provisional receipts honestly.
+
+Regex language acceptance uses `--acceptance-family regex-language`,
+`ArenaRegexLanguageTests`, IDs 35000-35047, all 380 retained regex controls and
+twelve explicit fixture roots. Register a new semantic implementation in both
+`checker_modules.json` and `run.py prepare`'s production roots; confirm its
+interface/body hashes occur in the actual replay receipt, not merely a warm
+cache. The complete closure is 410 sources. Keep accepted-sort/closed-scope,
+constructor-shape and primitive-value lemmas separate from semantic proofs.
+An explicit accepted-sort theorem reduced the typed bridge from timeout to
+524ms at unchanged limits. Use semantic `Z3.Seq.Semantics.reverse` directly for
+bounded concrete words: it is not definitionally `FStar.List.Tot.rev`.
+After fixture failures, isolate that fixture against verified dependencies
+before extraction/C compilation; retain failed receipts and refresh native
+extraction's harness-source binding after any fixture edit.
+
+Regex interval/word acceptance uses `--acceptance-family regex-interval-word`,
+`ArenaRegexIntervalWordTests`, IDs 36000-36047, all 428 earlier regex controls,
+thirteen explicit fixture roots and the complete 412-source production gate.
+Replay the current checker on the selected actual DAGs before implementation:
+the ten compiled PARTIAL1 baselines distinguish new acceptance from stale
+historical labels. Keep native artifacts and producer identities exact.
+An opaque exported derivative with `interp=None` is not authenticated by its
+name; leave that transport outside a checker-only batch.
+
+Separate language-congruence transfer from interval arithmetic. Pass only the
+needed primitive model to constructor/member/equality helpers, rather than
+instantiating every regex, word and Boolean meaning at unrelated expressions.
+This reduces interval transfer from timeout to 150ms, conditional membership
+from 7.818s to 480ms and the 38-source focused closure from 31.25s to 21.00s,
+without changing proof limits. Preserve standard integer equality and Boolean/
+sequence conditional meanings; never assume the accepted membership equations.
+The first 174.475s pipeline includes fresh 412-source verification, unlike a
+warm-cache-only replay; compare phase receipts, not misleading total ratios.
+Keep new interval/word controls family-local, following arithmetic-power:
+do not add them to the global `CONTROLS` catalog without adding corresponding
+`ArenaControls.run` routes. No global dispatcher change is needed for a
+family-local gate. Verify the thirteen scoped fixture checked artifacts
+exist; a zero exit status alone is not a cache-completeness check.
+
+Regex loop/algebra acceptance uses `--acceptance-family regex-loop-algebra`,
+527 family-local compiled controls, fourteen explicit fixture roots and a
+420-source production gate. Retain all 476 interval/word-era controls and the
+unchanged global catalog. Derive loop concatenation from power addition using
+explicit repetition-count witnesses and arithmetic count splitting; keep
+bounded, lower-bounded, star and single-repetition meanings separate.
+Decode declaration shapes without the semantic model, then transfer language
+equivalence. This reduces the nonempty-word bridge from 36.156s to 276ms,
+the suffix-intersection bridge from 8.294s to 637ms and the complete 36-source
+focused closure from 51.89s to 10.00s at unchanged fuel3/ifuel1/rlimit50.
+The extra shape lemmas take 636ms/781ms; no final lemma exceeds 1.856s.
+When wrapping `FStar.Classical.exists_elim`, pass an explicit witness lambda:
+its callback receives a witness refined by the existential predicate.
+Only primitive meanings belong in the model, never accepted rewrite equations.
+
+An exploratory global import pulled in unrelated legacy fixture normalization;
+do not widen this scoped milestone to that graph. Blanket `--use_nbe true`
+failed on a sequence fixture: never apply it globally without per-root proof.
+The configured `--warn_error +241` still emitted warnings 241/247 and returned
+zero for an uncached dependency. Inspect logs and actual checked artifacts,
+not the flag's name, before claiming complete cached verification.
 
 Finite-set-only producer edits can use `build_arena_pilot.py --finite-set-only`
 with the same explicit compiler, SMT backend, and warm build directory. This
@@ -210,7 +433,8 @@ expansion and sorting guards. A-4 parameterizes the semantic index carrier:
 one/two-coordinate indexed scalar rules also accept opaque native kind 3.
 Distinct AST IDs never prove opaque values unequal; require a known-distinct
 literal coordinate or retain the equality ITE. Three-dimensional scalar rules
-still decline, and Boolean-map `single` guards remain Bool/Int-only.
+still decline. A-4 leaves Boolean-map `single` guards Bool/Int-only;
+A-5 separately broadens the one-coordinate Boolean/as-array signatures below.
 Store order is declaration-ID structural order, not numeric
 literal order: create fixture numerals in an explicit order and preserve the
 same input in frozen-binary before/after comparisons.
@@ -221,9 +445,55 @@ into its own lemma. A local record alias made one Array control fail after
 Capture `CalledProcessError.stdout` and `.stderr` in private build wrappers;
 a traceback alone hides the actual verifier failure. Preserve failed receipts.
 
+A-5 reuses the already generic equality-carrier proofs for unary as-array
+reads and one-coordinate Boolean maps/union/difference/subset over native
+opaque kind 3. Keep the Bool/Int-only store-equality guard and multidimensional
+Boolean refusal. Its ten signatures cover eight real rows: 567 and 569 each
+have two operand orders, not two extra rows. Count no new matrix marks/ACCEPTs.
+Array equality is not routed to the Array producer by the native fixture
+harness; do not count a basic-producer decline as an Array baseline.
+
+Freeze engine-specific normal forms: legacy subset lowers through an empty
+difference, while arena uses an intersection equality. A prior public mismatch
+is a real normalization gain, not an unchanged DAG. Compare all legacy raw
+artifacts, and separately retain already-passing public artifacts.
+Run generator regressions after generation, not concurrently: they consume
+the current provenance and correctly reject pending unselected source edits.
+
+A-6 broadens Boolean maps/union/difference/subset to the existing one/two-
+coordinate `indexed` predicate, superseding A-5's multidimensional Boolean
+refusal. Reuse unchanged generic pointwise proofs and the native adapter;
+keep all same-array/domain/operator guards, three-coordinate fallback,
+Bool/Int store equality and unary as-array restrictions. Its ten frozen
+declines cover seven existing rows, including two nested operand orders and
+one additional mixed-index signature, not ten new rows or replay ACCEPTs.
+The native suite exercises opaque/opaque, opaque/Bool and Int/opaque tuples
+in both proof modes. Root newly constructed sorts before further AST
+allocation; do not put multiple allocating sort constructors in a range's
+initializer list. Authenticate unchanged production proofs without rebuilding
+the compiled checker for a producer-only change.
+
+For a metadata/history-only merge, first establish that every published proof,
+native, runtime and harness input is unchanged, including proof-root definitions.
+Then validate the existing successful stamp's complete source/checked digests,
+tools and resource identity directly; do not restage all sources or rediscover
+an unchanged closure. The 406-source empty-cone check takes 8.662s versus
+34.507s with staging/discovery. Changed sources, roots or tool identities still
+require the normal complete-closure path; never relabel retained verification
+as a fresh proof run.
+
 Byte preflight accepts raw bytes already equal to staged bytes, including
 deliberately retained CRLF files. Only otherwise compare a CRLF-to-LF view
 before normalizing a new input. Do not blanket-normalize retained attestations.
+
+After a native-only integration, unchanged source/harness identities permit
+reuse of the successful proof cache and compiled replay library. Rebuild only
+affected native targets, freshly extract the selected DAGs, compare every raw
+artifact byte, then reexecute the exact authenticated library and controls.
+Do not claim new proof/extraction/compilation work for retained evidence.
+If tracked public fixtures appear missing, check this worktree's sparse
+patterns before inventing a runner; materialize their directory and select
+only affected cases with `arena_rewriter_unit_tests/run.py --case`.
 
 A-2 extends that private Array ABI with unary read/map/as-array, literal store
 ordering, one intervening shadowed store and binary Boolean map/set laws.
@@ -573,10 +843,11 @@ Continue the theory-gap/acceptance milestone stream on `arena1`, preserving its
 local work. Commit and push each validated milestone to `origin/arena1`, never
 to `arena`. After every successful push, publish its visuals with
 `gh workflow run update-coz3-pages.yml --repo Z3Prover/bench -f arena_ref=arena1 -f refresh_nfv=false`
-and verify the publisher, Pages deployment and exact live artifacts. The
-publisher retains its global lock through live-byte verification; do not
-release it at the Git push or refresh unrelated NFV history for an arena-only
-milestone.
+asynchronously. Do not wait for or verify CoZ3 commits, publisher completion,
+Pages deployment or live artifacts; these are not milestone or idle-schedule
+gates. Leave the publisher's own locking/validation unchanged and do not claim
+that visuals are live without evidence. This dispatch-only policy supersedes
+older publication-verification requirements in historical plans and handoffs.
 Then pull `origin arena` into `arena1` before beginning the next milestone;
 preserve concurrent changes and revalidate only the intersecting cone. Keep the
 merge local until the next milestone push, and never force-push either branch.

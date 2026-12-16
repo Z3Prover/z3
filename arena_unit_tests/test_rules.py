@@ -277,8 +277,9 @@ class GroupedContextReplay(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             cases = [dict(row=i, id=str(i), status="PASS", artifacts_sha256={},
-                          options="fixture_model_values:true" if i == 65 else "")
-                     for i in range(1, 66)]
+                          options="fixture_model_values:true" if i == 65 else
+                          "hi_div0:false" if i == 66 else "hi_div0:true")
+                     for i in range(1, 67)]
             (output / "extracted.json").write_text(json.dumps(dict(cases=cases)))
             fragment = output / "fixture.fst.inc"
             fragment.write_text("")
@@ -297,6 +298,26 @@ class GroupedContextReplay(unittest.TestCase):
             self.assertIn("let p, a, b = fixture_65 ();\n      ArenaContextReplay.check p a b", text)
             self.assertIn("let p, a, b = fixture_1 ();\n      ArenaReplay.check p a b", text)
             self.assertEqual(text.count("ArenaContextReplay.check p a b"), 1)
+            self.assertIn("let p, a, b = fixture_66 ();\n      ArenaLegacyBvReplay.check p a b", text)
+            self.assertEqual(text.count("ArenaLegacyBvReplay.check p a b"), 1)
+
+    def test_incompatible_semantic_profiles_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            case = dict(row=517, id="r0517", status="PASS", artifacts_sha256={},
+                        options="fixture_model_values:true hi_div0:false")
+            (output / "extracted.json").write_text(json.dumps(dict(cases=[case])))
+            fragment = output / "fixture.fst.inc"
+            fragment.write_text("")
+            args = SimpleNamespace(output=output, cache=output / "cache",
+                                   fstar=Path("fstar"), smt=Path("z3"), jobs=2)
+            with patch.object(run.sys, "platform", "linux"), \
+                 patch.dict(sys.modules, checker_scope=SimpleNamespace()), \
+                 patch.object(run, "validate_sources"), \
+                 patch.object(run, "validate_artifact", return_value=fragment), \
+                 patch.object(run, "prepare", return_value=({}, "5.5.0")):
+                with self.assertRaisesRegex(ValueError, "cannot be combined"):
+                    run.pulse(args)
 
 
 class ScopedAcceptance(unittest.TestCase):
@@ -403,12 +424,38 @@ class ScopedAcceptance(unittest.TestCase):
         self.args.rows = self.numbers
         self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
 
-    def test_smaller_batch_requires_explicit_threshold(self):
-        vars(self.args).pop("minimum_gains", None)
+    def test_explicit_larger_threshold_is_enforced(self):
         self.select_seven()
+        self.args.minimum_gains = 10
         with self.assertRaisesRegex(ValueError, "at least 10 genuine"):
             self.update()
         self.publish.assert_not_called()
+
+    def test_single_gain_is_sufficient_by_default(self):
+        vars(self.args).pop("minimum_gains", None)
+        self.numbers = {min(self.numbers)}
+        self.args.rows = self.numbers
+        self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
+        self.update()
+        result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["scoped_replays"][-1]["minimum_gains"], 1)
+
+    def test_unsupported_conversion_preserves_original_evidence(self):
+        for item in self.baseline["cases"]:
+            if item["row"] in self.numbers:
+                item.update(status="UNSUPPORTED", reason="previously unavailable arity")
+                item.pop("pulse", None)
+        (self.here / "results.json").write_text(json.dumps(self.baseline), encoding="utf-8")
+        for item in self.data["cases"]:
+            item.pop("reason", None)
+        self.update()
+        result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["scoped_replays"][-1]["previous_cases"],
+                         [c for c in self.baseline["cases"] if c["row"] in self.numbers])
+        for item in result["cases"]:
+            if item["row"] in self.numbers:
+                self.assertEqual(item["pulse"], "ACCEPT")
+                self.assertNotIn("reason", item)
 
     def test_explicit_smaller_batch_records_its_threshold(self):
         self.select_seven()
@@ -508,6 +555,50 @@ class RegexStructuralScopedAcceptance(ScopedAcceptance):
     family = "regex-structural"
     row_numbers = {829, 833, 848, 850, 865, 866, 867, 872, 873, 878}
 
+class RegexGroundScopedAcceptance(ScopedAcceptance):
+    family = "regex-ground"
+    row_numbers = {917, 918, 939, 940, 941, 954, 955, 956, 958, 959}
+
+class RegexLanguageScopedAcceptance(ScopedAcceptance):
+    family = "regex-language"
+    row_numbers = {931, 932, 933, 976, 977, 978, 980, 982, 983, 984}
+
+class RegexIntervalWordScopedAcceptance(ScopedAcceptance):
+    family = "regex-interval-word"
+    row_numbers = {830, 859, 862, 863, 876, 935, 943, 946, 947, 948}
+
+class RegexLoopAlgebraScopedAcceptance(ScopedAcceptance):
+    family = "regex-loop-algebra"
+    row_numbers = {836, 837, 842, 843, 844, 845, 846, 847, 860, 861}
+
+class SequenceEqualityScopedAcceptance(ScopedAcceptance):
+    family = "sequence-equality"
+    row_numbers = {688, 690, 692, *range(810, 816), 821, 822, 823}
+
+class SequenceReplacementScopedAcceptance(ScopedAcceptance):
+    family = "sequence-replacement"
+    row_numbers = {676, 677, 678, 724, 729, 731, 732, 733, 735, 736}
+
+class SequenceSearchExtendedScopedAcceptance(ScopedAcceptance):
+    family = "sequence-search-extended"
+    row_numbers = {707, 708, 710, 712, 713, 715, 716, 717, 722, 723}
+
+class SequenceNumericScopedAcceptance(ScopedAcceptance):
+    family = "sequence-numeric"
+    row_numbers = {780, 781, 783, 785, 786, 787, 789, 805, 816, 817}
+
+class SequenceReplaceAllScopedAcceptance(ScopedAcceptance):
+    family = "sequence-replace-all"
+    row_numbers = {*range(737, 745), 950, 952}
+
+class SequenceHigherAlgebraScopedAcceptance(ScopedAcceptance):
+    family = "sequence-higher-algebra"
+    row_numbers = {746, 750, 751, 754, 755, 756, 757, 760, 761, 762}
+
+class RegexReplacePreimageScopedAcceptance(ScopedAcceptance):
+    family = "regex-replace-preimage"
+    row_numbers = {809, 953, 967, 968, 969, 970, 971, 972, 973, 974}
+
 
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"
@@ -544,11 +635,14 @@ class CertificationProgress(unittest.TestCase):
             self.data, "Test: current replay baseline", history=self.history)
 
     def test_round_deltas_and_idempotence(self):
+        added = next(item for item in self.data["cases"]
+                     if 287 <= item["row"] <= 548 and item.get("pulse") == "ACCEPT")
+        added["pulse"] = "PARTIAL"
+        self.history = run.certification_history(
+            self.data, "Test: baseline with an available BV obligation", history=self.history)
         previous = copy.deepcopy(self.history)
         checked = set(previous["rounds"][-1]["bv_checked_rows"])
         removed = next(item for item in self.data["cases"] if item["row"] in checked)
-        added = next(item for item in self.data["cases"]
-                     if 287 <= item["row"] <= 548 and item["status"] == "PASS" and item.get("pulse") == "PARTIAL")
         removed["pulse"], added["pulse"] = "PARTIAL", "ACCEPT"
         result = run.certification_history(self.data, "Test: replacement", "test", previous)
         self.assertEqual(previous, self.history)

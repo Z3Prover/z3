@@ -65,14 +65,18 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
                     n.function_id = f->get_id();
                     n.function_arity = f->get_arity();
                     if (f->get_arity()) n.function_domain = f->get_domain(0)->get_id();
+                    if (f->get_arity() > 1) n.function_domain2 = f->get_domain(1)->get_id();
                     n.function_range = f->get_range()->get_id();
                     if (f->get_family_id() == b.m.get_basic_family_id() &&
                         ((f->get_decl_kind() == OP_NOT && f->get_arity() == 1) ||
-                         (f->get_decl_kind() == OP_AND && f->get_arity() == 2))) {
+                         ((f->get_decl_kind() == OP_AND || f->get_decl_kind() == OP_OR) &&
+                          f->get_arity() == 2))) {
                         bool boolean = b.m.is_bool(f->get_range());
                         for (unsigned i = 0; i < f->get_arity(); ++i)
                             boolean &= b.m.is_bool(f->get_domain(i));
-                        if (boolean) n.function_op = f->get_decl_kind() == OP_NOT ? 1 : 2;
+                        if (boolean)
+                            n.function_op = f->get_decl_kind() == OP_NOT ? 1 :
+                                            f->get_decl_kind() == OP_AND ? 2 : 3;
                     }
                     break;
                 }
@@ -108,6 +112,11 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     p.base = view(child(p.a, 0));
     p.si = view(child(p.a, 1));
     p.sv = view(child(p.a, p.a.arity ? p.a.arity - 1 : node_id::null_index));
+    if (p.source.op == 4 && p.source.arity == 2 &&
+        p.a.op == 4 && p.a.function_op == 1 && p.a.arity == 1) {
+        p.si = view(child(p.base, 0));
+        p.sv = view(child(p.base, 1));
+    }
     p.other0 = view(child(equality ? p.i : p.v, 0));
     p.other1 = view(child(p.v, 1));
     auto deep = p.source.op == 4 && p.source.arity == 2 ? p.other0 : p.base;
@@ -185,10 +194,11 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
         break;
     }
     case 6: result = store(base, i, j, v); break;
-    case 7: case 8: case 12: result = a; break;
+    case 7: case 8: case 12: case 28: result = a; break;
     case 9: {
         auto* f = arrays.get_map_func_decl(b.a.get_decl(lhs));
-        auto value = b.mk_app(f, {base});
+        auto value = p.source.arity == 1 ? b.mk_app(f, {base}) :
+                                         b.mk_app(f, {base, {p.other0.id}});
         parameter sort(b.a.get_sort(lhs));
         result = b.mk(get_family_id(), OP_CONST_ARRAY, {value}, 1, &sort);
         break;
@@ -202,12 +212,17 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     case 13: {
         auto selected = select(base, i, j);
         auto* f = arrays.get_map_func_decl(b.a.get_decl(a));
-        result = b.mk_app(f, {selected});
+        if (p.a.arity == 1)
+            result = b.mk_app(f, {selected});
+        else {
+            auto other = select(si, i, j);
+            result = b.mk_app(f, {selected, other});
+        }
         break;
     }
     case 14: {
         auto* f = arrays.get_as_array_func_decl(b.a.get_decl(a));
-        result = b.mk_app(f, {i});
+        result = p.a.dims == 1 ? b.mk_app(f, {i}) : b.mk_app(f, {i, j});
         break;
     }
     case 15: {
@@ -221,9 +236,12 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
         break;
     }
     case 17: result = base; break;
-    case 18: result = i; break;
-    case 19: {
-        auto value = b.boolean(false);
+    case 18:
+    case 24: result = i; break;
+    case 26: result = a; break;
+    case 19:
+    case 25: {
+        auto value = b.boolean(code == 25);
         parameter sort(b.a.get_sort(lhs));
         result = b.mk(get_family_id(), OP_CONST_ARRAY, {value}, 1, &sort);
         break;
@@ -232,6 +250,12 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
         node_id other{p.a.id == p.deep0.id ? p.deep1.id : p.deep0.id};
         auto complement = boolean_map(OP_NOT, {other});
         result = boolean_map(OP_AND, {a, complement});
+        break;
+    }
+    case 27: {
+        node_id other{p.i.id == p.si.id ? p.sv.id : p.si.id};
+        auto complement = boolean_map(OP_NOT, {other});
+        result = boolean_map(OP_AND, {i, complement});
         break;
     }
     case 21: result = boolean_map(OP_OR, {a, i}); break;

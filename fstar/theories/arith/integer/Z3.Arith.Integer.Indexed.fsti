@@ -4,7 +4,7 @@ module Z3.Arith.Integer.Indexed
 
 open Z3.Ast.Syntax
 module A = Z3.Arith.Linear.Syntax
-module BV = Z3.Bv.Semantics
+module U = FStar.UInt
 
 type operation =
   | BitAnd
@@ -44,15 +44,16 @@ let classify (f:func_decl) : option (nat & operation) =
 let value (width:nat) (op:operation) (x y:int) : int =
   if width = 0 then 0
   else
-    let a:BV.bv width = BV.bv_of_int x in
-    let b:BV.bv width = BV.bv_of_int y in
+    let a:U.uint_t width = U.to_uint_t width x in
+    let b:U.uint_t width = U.to_uint_t width y in
     match op with
-    | BitAnd -> BV.bvand a b
-    | ShiftLeft -> if b >= width then 0 else BV.bvshl a b
-    | LogicalRight -> if b >= width then 0 else BV.bvlshr a b
+    | BitAnd -> U.logand a b
+    | ShiftLeft -> if b >= width then 0 else U.shift_left a b
+    | LogicalRight -> if b >= width then 0 else U.shift_right a b
     | ArithmeticRight ->
-      if b >= width then (if BV.msb a then pow2 width - 1 else 0)
-      else BV.bvashr a b
+      if b >= width then (if a >= pow2 (width - 1) then pow2 width - 1 else 0)
+      else if a >= pow2 (width - 1) then U.lognot (U.shift_right (U.lognot a) b)
+      else U.shift_right a b
 
 val lemma_zero_width (op:operation) (x y:int)
   : Lemma (value 0 op x y == 0)

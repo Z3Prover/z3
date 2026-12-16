@@ -165,6 +165,7 @@ namespace bv {
 #define internalize_bin(F) bin = [&](unsigned sz, expr* const* xs, expr* const* ys, expr_ref_vector& bits) { m_bb.F(sz, xs, ys, bits); }; internalize_binary(a, bin);
 #define internalize_un(F) un = [&](unsigned sz, expr* const* xs, expr_ref_vector& bits) { m_bb.F(sz, xs, bits);}; internalize_unary(a, un);
 #define internalize_ac(F) bin = [&](unsigned sz, expr* const* xs, expr* const* ys, expr_ref_vector& bits) { m_bb.F(sz, xs, ys, bits); }; internalize_binary(a, bin);
+#define internalize_negated_ac(F) bin = [&](unsigned sz, expr* const* xs, expr* const* ys, expr_ref_vector& bits) { m_bb.F(sz, xs, ys, bits); }; internalize_binary(a, bin, true);
 #define internalize_pun(F) pun = [&](unsigned sz, expr* const* xs, unsigned p, expr_ref_vector& bits) { m_bb.F(sz, xs, p, bits);}; internalize_par_unary(a, pun);
 #define internalize_nfl(F) ebin = [&](unsigned sz, expr* const* xs, expr* const* ys, expr_ref& out) { m_bb.F(sz, xs, ys, out);}; internalize_novfl(a, ebin);
 #define internalize_int(B, U) ibin = [&](expr* x, expr* y) { return B(x, y); }; iun = [&](expr* x) { return U(x); }; internalize_interp(a, ibin, iun);
@@ -191,8 +192,8 @@ namespace bv {
         case OP_BAND:             internalize_ac(mk_and); break;
         case OP_BOR:              internalize_ac(mk_or); break;
         case OP_BXOR:             internalize_ac(mk_xor); break;
-        case OP_BNAND:            if_unary(mk_not); internalize_bin(mk_nand); break;
-        case OP_BNOR:             if_unary(mk_not); internalize_bin(mk_nor); break;
+        case OP_BNAND:            internalize_negated_ac(mk_and); break;
+        case OP_BNOR:             internalize_negated_ac(mk_or); break;
         case OP_BXNOR:            if_unary(mk_not); internalize_bin(mk_xnor); break;
         case OP_BCOMP:            internalize_bin(mk_comp); break;        
         case OP_SIGN_EXT:         internalize_pun(mk_sign_extend); break;
@@ -598,7 +599,7 @@ namespace bv {
         init_bits(n, bits);
     }
 
-    void solver::internalize_binary(app* e, std::function<void(unsigned, expr* const*, expr* const*, expr_ref_vector&)>& fn) {
+    void solver::internalize_binary(app* e, std::function<void(unsigned, expr* const*, expr* const*, expr_ref_vector&)>& fn, bool complement) {
         SASSERT(e->get_num_args() >= 1);
         expr_ref_vector bits(m), new_bits(m), arg_bits(m);        
         get_arg_bits(e, 0, bits);
@@ -610,6 +611,11 @@ namespace bv {
             fn(bits.size(), bits.data(), arg_bits.data(), new_bits);
             bits.swap(new_bits);
         }        
+        if (complement) {
+            new_bits.reset();
+            m_bb.mk_not(bits.size(), bits.data(), new_bits);
+            bits.swap(new_bits);
+        }
         init_bits(e, bits);
         TRACE(bv_verbose, tout << arg_bits << " " << bits << " " << new_bits << "\n";);
     }
@@ -746,14 +752,19 @@ namespace bv {
     }
 
     void solver::internalize_sub(app* n) {
-        SASSERT(n->get_num_args() == 2);
+        SASSERT(n->get_num_args() > 0);
         expr_ref_vector arg1_bits(m), arg2_bits(m), bits(m);
         get_arg_bits(n, 0, arg1_bits);
-        get_arg_bits(n, 1, arg2_bits);
-        SASSERT(arg1_bits.size() == arg2_bits.size());
-        expr_ref carry(m);
-        m_bb.mk_subtracter(arg1_bits.size(), arg1_bits.data(), arg2_bits.data(), bits, carry);
-        init_bits(n, bits);
+        for (unsigned i = 1; i < n->get_num_args(); ++i) {
+            arg2_bits.reset();
+            bits.reset();
+            get_arg_bits(n, i, arg2_bits);
+            SASSERT(arg1_bits.size() == arg2_bits.size());
+            expr_ref carry(m);
+            m_bb.mk_subtracter(arg1_bits.size(), arg1_bits.data(), arg2_bits.data(), bits, carry);
+            arg1_bits.swap(bits);
+        }
+        init_bits(n, arg1_bits);
     }
 
     void solver::internalize_extract(app* e) {

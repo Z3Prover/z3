@@ -31,6 +31,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/ast_smt2_pp.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "ast/rewriter/bv_rewriter.h"
 #include "ast/rewriter/der.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "ast/rewriter/var_subst.h"
@@ -42,6 +43,9 @@ Copyright (c) 2026 Microsoft Corporation
 #include "model/model.h"
 #include "solver/solver.h"
 #include "smt/smt_solver.h"
+#include "smt/smt_context.h"
+#include "sat/sat_solver.h"
+#include "sat/tactic/goal2sat.h"
 #include <iostream>
 #include <filesystem>
 #include <fstream>
@@ -1011,6 +1015,158 @@ static void mined_bv_gaps() {
                 mask = factor;
                 masked = bv.mk_bv_and(multiplied, mask);
                 check(m, masked, nullptr, params_ref(), &finite);
+            }
+        }
+    }
+}
+
+static void bv_nary_subtraction() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    for (unsigned width : {1u, 8u, 65u}) {
+        expr_ref x(m.mk_const(symbol("sub_x"), bv.mk_sort(width)), m);
+        expr_ref y(m.mk_const(symbol("sub_y"), bv.mk_sort(width)), m);
+        expr_ref z(m.mk_const(symbol("sub_z"), bv.mk_sort(width)), m);
+        expr_ref_vector args(m);
+        expr_ref folded(x, m);
+        for (expr* operand : {x.get(), y.get(), z.get(), y.get()}) {
+            if (!args.empty())
+                folded = bv.mk_bv_sub(folded, operand);
+            args.push_back(operand);
+            expr_ref source(m.mk_app(bv.get_family_id(), OP_BSUB, args.size(), args.data()), m);
+            ENSURE(to_app(source)->get_num_args() == args.size());
+            ENSURE(!to_app(source)->get_decl()->is_associative());
+            valid(m, m.mk_eq(source, folded));
+            check(m, source);
+        }
+        bool rejected = false;
+        try {
+            expr_ref invalid(m.mk_app(bv.get_family_id(), OP_BSUB, 0, static_cast<expr* const*>(nullptr)), m);
+        }
+        catch (default_exception const&) { rejected = true; }
+        ENSURE(rejected);
+        expr_ref wrong_width(bv.mk_numeral(rational(0), width + 1), m);
+        expr* mixed[] = {x, y, wrong_width};
+        rejected = false;
+        try {
+            expr_ref invalid(m.mk_app(bv.get_family_id(), OP_BSUB, 3, mixed), m);
+        }
+        catch (default_exception const&) { rejected = true; }
+        ENSURE(rejected);
+    }
+}
+
+static void bv_nary_nand_nor() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    scoped_rlimit limit(m.limit(), 10000000);
+    for (unsigned width : {1u, 8u, 65u}) {
+        expr_ref x(m.mk_const("nand_x", bv.mk_sort(width)), m);
+        expr_ref y(m.mk_const("nand_y", bv.mk_sort(width)), m);
+        expr_ref z(m.mk_const("nand_z", bv.mk_sort(width)), m);
+        for (auto op : {OP_BNAND, OP_BNOR}) {
+            expr_ref_vector args(m);
+            for (expr* operand : {x.get(), y.get(), z.get(), y.get()}) {
+                args.push_back(operand);
+                expr_ref source(m.mk_app(bv.get_family_id(), op, args.size(), args.data()), m);
+                expr_ref base(m.mk_app(bv.get_family_id(), op == OP_BNAND ? OP_BAND : OP_BOR,
+                                      args.size(), args.data()), m);
+                expr_ref expected(bv.mk_bv_not(base), m);
+                ENSURE(to_app(source)->get_decl()->get_arity() == args.size());
+                ENSURE(!to_app(source)->get_decl()->is_associative());
+                valid(m, m.mk_eq(source, expected));
+                check(m, source);
+            }
+            bool rejected = false;
+            try {
+                expr_ref invalid(m.mk_app(bv.get_family_id(), op, 0, static_cast<expr* const*>(nullptr)), m);
+            }
+            catch (default_exception const&) { rejected = true; }
+            ENSURE(rejected);
+            expr_ref wrong_width(bv.mk_numeral(rational(0), width + 1), m);
+            expr* mixed[] = {x, y, wrong_width};
+            rejected = false;
+            try {
+                expr_ref invalid(m.mk_app(bv.get_family_id(), op, 3, mixed), m);
+            }
+            catch (default_exception const&) { rejected = true; }
+            ENSURE(rejected);
+
+            for (unsigned arity = 1; arity <= 4; ++arity) {
+                for (unsigned assignment = 0; assignment < (1u << arity); ++assignment) {
+                    expr_ref_vector constants(m);
+                    bool bit = op == OP_BNAND;
+                    rational all = rational::power_of_two(width) - rational(1);
+                    for (unsigned i = 0; i < arity; ++i) {
+                        bool value = (assignment & (1u << i)) != 0;
+                        bit = op == OP_BNAND ? bit && value : bit || value;
+                        constants.push_back(bv.mk_numeral(value ? all : rational(0), width));
+                    }
+                    expr_ref source(m.mk_app(bv.get_family_id(), op, arity, constants.data()), m);
+                    expr_ref expected(bv.mk_numeral(bit ? rational(0) : all, width), m);
+                    expr_ref equality(m.mk_eq(source, expected), m);
+
+                    // Internalize the raw application before any rewriting can hide its fold.
+                    smt_params params;
+                    smt::context ctx(m, params);
+                    ctx.push();
+                    ctx.internalize(equality, true);
+                    ctx.mark_as_relevant(equality.get());
+                    ctx.assign(~ctx.get_literal(equality), smt::b_justification::mk_axiom());
+                    ENSURE(ctx.check() == l_false);
+
+                    params_ref p;
+                    p.set_bool("euf", true);
+                    sat::solver sat(p, m.limit());
+                    atom2bool_var atoms(m);
+                    goal2sat::dep2asm_map dependencies;
+                    goal2sat compiler;
+                    compiler.init(m, p, sat, atoms, dependencies, false);
+                    auto literal = compiler.internalize(equality);
+                    sat.add_clause(~literal, sat::status::asserted());
+                    ENSURE(sat.check() == l_false);
+                }
+            }
+        }
+    }
+}
+
+static void bv_smod_zero_dividend() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    for (unsigned width : {1u, 8u, 32u}) {
+        expr_ref zero(bv.mk_numeral(rational(0), width), m);
+        expr_ref one(bv.mk_numeral(rational(1), width), m);
+        expr_ref all(bv.mk_numeral(rational::power_of_two(width) - rational(1), width), m);
+        expr_ref y(m.mk_const(symbol("smod_divisor"), bv.mk_sort(width)), m);
+        expr_ref at_zero(bv.mk_bv_smod0(zero), m);
+        expr_ref remainder(bv.mk_bv_urem(zero, y), m);
+        expr_ref condition(m.mk_eq(y, zero), m);
+        expr_ref guarded(m.mk_ite(condition, at_zero, remainder), m);
+        for (bool hi_div0 : {false, true}) {
+            params_ref params;
+            params.set_bool("hi_div0", hi_div0);
+            bv_rewriter reducer(m, params);
+            expr_ref result(m), source(bv.mk_bv_smod(zero, y), m);
+            expr* args[] = {zero, y};
+            ENSURE(reducer.mk_app_core(to_app(source)->get_decl(), 2, args, result) != BR_FAILED);
+            ENSURE(result == (hi_div0 ? remainder : guarded));
+            expr_ref internal(m.mk_app(bv.get_family_id(), OP_BSMOD_I, zero, y), m);
+            ENSURE(reducer.mk_app_core(to_app(internal)->get_decl(), 2, args, result) != BR_FAILED);
+            ENSURE(result == remainder);
+
+            th_rewriter reference(m, params);
+            expr_ref expected(m);
+            reference(source, result);
+            reference(hi_div0 ? remainder : guarded, expected);
+            ENSURE(result == expected);
+            for (expr* divisor : {zero.get(), one.get(), all.get()}) {
+                source = bv.mk_bv_smod(zero, divisor);
+                reference(source, result);
+                ENSURE(result == (!hi_div0 && divisor == zero.get() ? at_zero : zero));
             }
         }
     }
@@ -3671,6 +3827,23 @@ static void arena_bv_equations() {
             equation = m.mk_eq(difference, z);
             expected = bv.mk_bv_sub(y, z);
             run(equation, expected);
+            for (unsigned count : {1u, 3u}) {
+                for (unsigned index = 0; index < count; ++index) {
+                    expr_ref_vector args(m);
+                    for (unsigned j = 0; j < count; ++j)
+                        args.push_back(j == index ? x.get() : j == 0 ? y.get() : three.get());
+                    expr_ref source(m.mk_app(bv.get_fid(), OP_BSUB, count, args.data()), m);
+                    equation = m.mk_eq(source, z);
+                    expected = z;
+                    if (index != 0)
+                        expected = bv.mk_bv_sub(args.get(0), expected);
+                    for (unsigned j = 1; j < count; ++j)
+                        if (j != index)
+                            expected = index == 0 ? bv.mk_bv_add(expected, args.get(j)) :
+                                                    bv.mk_bv_sub(expected, args.get(j));
+                    run(equation, expected);
+                }
+            }
             expr_ref negated(bv.mk_bv_neg(x), m);
             equation = m.mk_eq(negated, z);
             expected = bv.mk_bv_neg(z);
@@ -5366,6 +5539,9 @@ static void factor_backend_rules() {
 }
 
 void tst_arena_rewriter() {
+    bv_nary_nand_nor();
+    bv_nary_subtraction();
+    bv_smod_zero_dividend();
     prioritized_bv_gaps();
     structured_arena_parameters();
     structured_arena_drop_definitions();

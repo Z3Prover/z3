@@ -166,10 +166,12 @@ public:
                 break;
             }
             case OP_BSUB: {
-                SASSERT(n_args == 2);
+                SASSERT(n_args > 0);
                 const mpz & p = m_powers(m_bv_util.get_bv_size(n));
                 mpz temp;
-                m_mpz_manager.sub(m_tracker.get_value(args[0]), m_tracker.get_value(args[1]), temp);
+                m_mpz_manager.set(temp, m_tracker.get_value(args[0]));
+                for (unsigned i = 1; i < n_args; ++i)
+                    m_mpz_manager.sub(temp, m_tracker.get_value(args[i]), temp);
                 m_mpz_manager.mod(temp, p, result);
                 m_mpz_manager.del(temp);
                 break;
@@ -361,27 +363,21 @@ public:
                 break;
             }
             case OP_BNAND: {
-                SASSERT(n_args >= 2);
-                mpz temp;
+                SASSERT(n_args > 0);
                 unsigned bv_sz = m_bv_util.get_bv_size(n);
                 m_mpz_manager.set(result, m_tracker.get_value(args[0]));
-                for (unsigned i = 1; i < n_args; ++i) {
-                    m_mpz_manager.bitwise_and(result, m_tracker.get_value(args[i]), temp);
-                    m_mpz_manager.bitwise_not(bv_sz, temp, result);
-                }
-                m_mpz_manager.del(temp);
+                for (unsigned i = 1; i < n_args; ++i)
+                    m_mpz_manager.bitwise_and(result, m_tracker.get_value(args[i]), result);
+                m_mpz_manager.bitwise_not(bv_sz, result, result);
                 break;
             }
             case OP_BNOR: {
-                SASSERT(n_args >= 2);
-                mpz temp;
+                SASSERT(n_args > 0);
                 unsigned bv_sz = m_bv_util.get_bv_size(n);
                 m_mpz_manager.set(result, m_tracker.get_value(args[0]));
-                for (unsigned i = 1; i < n_args; ++i) {
-                    m_mpz_manager.bitwise_or(result, m_tracker.get_value(args[i]), temp);
-                    m_mpz_manager.bitwise_not(bv_sz, temp, result);
-                }
-                m_mpz_manager.del(temp);
+                for (unsigned i = 1; i < n_args; ++i)
+                    m_mpz_manager.bitwise_or(result, m_tracker.get_value(args[i]), result);
+                m_mpz_manager.bitwise_not(bv_sz, result, result);
                 break;
             }
             case OP_BNOT: {
