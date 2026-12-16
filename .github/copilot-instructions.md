@@ -220,6 +220,22 @@ becomes PASS is an intentional public gain, not an unchanged-artifact control.
 Retain the failed expectation probe, original raw outputs and same-route AND
 calibration controls; do not relabel existing matrix marks or ACCEPT counts.
 
+String/numeric acceptance uses `--acceptance-family sequence-numeric` and
+`ArenaSequenceNumericTests`, retaining all 248 earlier sequence controls and
+nine explicit fixture roots. Primitive export tags 443-446 authenticate the
+native sequence family, unary arity, zero parameters, sorts and BV widths;
+names alone are insufficient. If transport changes, independently compile
+the unchanged old checker against the corrected exports before counting gains.
+Keep original raw/graph bytes separate from intentionally changed typed exports.
+Reuse `Z3.Seq.StringToInt` digit/round-trip proofs; split model-free declaration
+and conditional shape facts from primitive meanings and typed composition.
+Fixture-only fixes reuse the authenticated production cache, not a native rebuild.
+Before proving a newly reached existing dependency, compare its checkout bytes
+with Git. Resolve CRLF-only differences before verification when it is outside
+producer attestations; otherwise preserve the genuine producer byte contract.
+Never silently normalize an already attested source or relabel its receipt:
+changed proof bytes require fresh verification and replay against those bytes.
+
 Independent structural-regex acceptance uses `--acceptance-family regex-structural`,
 `ArenaRegexStructuralTests`, and controls 33000-33039, retaining the complete
 regex-algebra/closure/membership controls and their explicit fixture roots.

@@ -3032,7 +3032,7 @@ producer cells do not promote their other coverage claims.
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
-  - [Regex loop concatenation and language algebra acceptance](#regex-loop-concatenation-and-language-algebra-acceptance)
+  - [String/numeric primitive acceptance](#stringnumeric-primitive-acceptance)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -3224,7 +3224,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Arithmetic / polynomial rewrites | 222 | 221 | 221 | 146 | 75 | 1 | 51.475 |
 | Bit-vector rewrites | 262 | 259 | 259 | 254 | 5 | 3 | 14.366 |
 | Arrays and array-backed sets | 33 | 33 | 33 | 32 | 1 | 0 | 3.767 |
-| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 321 | 97 | 0 | 82.627 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 331 | 87 | 0 | 80.922 |
 | Floating point and rounding modes | 44 | 44 | 44 | 32 | 12 | 0 | 7.308 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 34 | 0 | 0 | 3.160 |
 | Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 8.019 |
@@ -3232,7 +3232,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Datatypes | 11 | 11 | 11 | 11 | 0 | 0 | 0.584 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 3 | 6 | 0 | 21.702 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 13 | 0 | 0 | 0.455 |
-| **Total** | 1145 | 1141 | 1141 | 945 | 196 | 4 | 197.915 |
+| **Total** | 1145 | 1141 | 1141 | 955 | 186 | 4 | 196.209 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -3489,6 +3489,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | array-binary-constant-map-producers | 254 | 0 | 0 | 5 | 935 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | regex-loop-concatenation-and-language-algebra | 254 | 0 | 0 | 5 | 945 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-boolean-or-dual-producers | 254 | 0 | 0 | 5 | 945 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| sequence-numeric-primitive-acceptance | 254 | 0 | 0 | 5 | 955 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -3719,8 +3720,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | array-binary-constant-map-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | regex-loop-concatenation-and-language-algebra | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | array-boolean-or-dual-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-numeric-primitive-acceptance | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Twenty-four actual frozen-binary certified Array declines become PASS on report rows567/568, and the same twenty-four default public-path MISMATCHes become PASS: Boolean OR nested duplicate removal and complement-to-constant-true across all three Bool/Int/opaque single indices and nine ordered two-index pairs. Six retained AND same-route calibration controls pass before and after. Separate rules24/25 authenticate canonical basic OR arity and Boolean domains/range, array/operand links and the nested operator or complement identity. Small model-free shape and primitive pointwise OR lemmas preserve old AND contracts; no accepted equations enter the model. Plain OR, unrelated complements, fake named functions, malformed links, ternary maps and three-coordinate arrays refuse. Genuine complete three-source proof/regeneration passes at unchanged limits; node/header ABI and retained provenance remain exact. Both affected native suites pass with442 Array direct/public checks and208 refusals; all28 generator regressions pass. All144 legacy and36 retained AND raw files remain exact. Public OR normal forms intentionally improve; do not claim their old raw files stayed unchanged. The genuine142-identity receipt changes four Array identities while preserving its original parent. All420 unchanged production source/checked/tool identities authenticate without replay or reverification. No new matrix marks or ACCEPTs: preserve945/196/4, all1145 case dictionaries, nineteen scoped receipts and222 exact historical frames. Native SHA256 b65ea8a8b30f06ea95ceb3c6f6e0e3a83d1a0bccc6d22ade0ebbca617185532d.
+**Latest round:** Ten actual native DAGs move independently compiled PARTIAL1 to ACCEPT0: integer and signed/unsigned BV decimal strings, leading-zero parsing, integer/unsigned round trips, character-unit parsing, empty-string and canonical/noncanonical decimal equality. Authenticate four built-in primitive export tags by native family, arity, domains/range and width; name-only declarations refuse. The export repair earns zero gains: independently recompile the unchanged old checker on tagged artifacts and require all ten remain PARTIAL1. Independent decimal parsing/round-trip and typed semantic proofs assume only primitive meanings, never accepted rewrite equations. All315 family-local controls and nine explicit fixture roots pass. Preserve all60 tagged baseline artifacts, 50 original raw/graph artifacts,142 producer identities,1135 unselected dictionaries,nineteen receipts and223 exact frames. Only ten typed exports intentionally change from the original opaque baseline. No native engine changes, producer regeneration or unrelated tests.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3815,6 +3817,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`regex-loop-concatenation-and-language-algebra`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-loop-algebra); replayed 2026-12-16T00:18:39.495664+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`sequence-numeric-primitive-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-numeric); replayed 2026-12-16T01:25:30.366752+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
@@ -3831,33 +3835,35 @@ Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact 
 
 Binder replay reuses typed capture-avoiding substitution and quantifier semantics for unused declarations, Int-to-Bool lambda beta, flattening, binary distribution, Boolean-bound absorption and acyclic DER substitutions. Int and uninterpreted carriers retain universal/existential semantics, never finite sampling. Native declaration identities, scope/sort checks, bounded normalization and independent source/output guards remain enforced. Unsupported or cyclic witnesses remain pending.
 
-### Regex loop concatenation and language algebra acceptance
+### String/numeric primitive acceptance
 
-The `regex-loop-concatenation-and-language-algebra` scoped receipt converts
-ten unchanged actual native DAGs, rows 836-837, 842-847 and 860-861, from
-independently compiled PARTIAL1 baselines to ACCEPT0. An independent checker
-proves bounded/unbounded loop concatenation, star tails, a single extra
-repetition, universal-prefix union distribution, suffix-closed intersection,
-and union/intersection of the nonempty-word language with a nonempty literal.
+The `sequence-numeric-primitive-acceptance` scoped receipt converts ten actual
+native DAGs, rows 780-781, 783, 785-787, 789, 805 and 816-817, from independently
+compiled PARTIAL1 baselines to ACCEPT0. It covers integer and signed/unsigned
+BV decimal strings, leading-zero parsing, integer/unsigned round trips,
+character-unit parsing, and empty/canonical/noncanonical decimal equality.
 
-Repetition-count witnesses reduce loop concatenation to the existing power
-addition theorem. Small separate counting, language and constructor-meaning
-lemmas keep semantic reasoning out of declaration decoding. Only primitive
-loop, character, singleton and sequence constructor meanings enter the model;
-no accepted rewrite equation is an assumption. Malformed declarations,
-unknown operands, unequal bases, invalid bounds, empty or oversized literal
-words and open variables remain conservative.
+The original transport exported all four conversions as opaque declarations.
+New tags 443-446 authenticate the actual native sequence family, unary arity,
+zero parameters, argument/domain/range sorts and BV widths. Names alone never
+admit a declaration. Recompiling the unchanged old checker against these
+corrected typed exports still produces ten PARTIAL1 outcomes: the transport
+repair earns zero acceptance gains. All fifty original raw/graph artifacts
+remain exact; only the ten typed `.fst.inc` exports intentionally change.
+All sixty tagged baseline artifacts remain byte-identical in the final replay.
 
-All 527 compiled controls pass: twenty positives, twenty-eight refusals,
-three advertised-root/transitivity/shared-DAG guards, and all 476 retained
-regex/plumbing/root controls. Controls remain family-local; the global catalog
-is unchanged. Fourteen explicit fixture roots and the complete 420-source
-production closure pass. Preserve all sixty selected native raw artifacts,
-original LF hashes, native binary, 142 genuine producer identities,
-1,135 unselected dictionaries, eighteen prior scoped receipts and 221 exact
-historical frames. Counts become 945 ACCEPT / 196 PARTIAL / 4 unsupported;
-append receipt nineteen and frame 222. No native rewrite engine, export,
-producer regeneration, native build or unrelated validation changes.
+Independent proofs reuse decimal digit parsing and round trips and compose
+primitive string/Int/BV meanings into typed value equality. Accepted rewrite
+equations are not assumptions. Separate shape, parsing, comparison, conditional
+and semantic composition lemmas keep fuel3/ifuel1/rlimit50 unchanged.
+All 315 compiled controls pass: 36 bidirectional positive checks, 28 refusals,
+three advertised-root/transitivity/shared-DAG guards, and all 248 retained
+sequence controls. Nine explicit fixture roots and the complete production
+implementation closure pass. Preserve 142 genuine producer identities,
+1,135 unselected dictionaries, nineteen prior receipts, 223 exact history
+records and 39 separate supplemental badges. Counts become
+955 ACCEPT / 186 PARTIAL / 4 unsupported; append receipt twenty and frame 224.
+No native rewrite-engine changes, producer regeneration or unrelated tests.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -6307,16 +6313,16 @@ Evidence: **L:3154-3412; A:401-449**.
 | `from_code(char.to_int(c)) = unit(c)` | ✓ | — | — | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
 | Concrete `to_code`: singleton gives code point; other lengths give `-1` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
 | Concrete string `is_digit`: exactly one ASCII decimal digit gives true | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.014 | N/A | — | N/A | — | N/A | — |
-| Numeral unsigned-BV-to-string gives decimal string | ✓ | ✓ | — | — | PARTIAL 1; 0.148 | N/A | — | N/A | — | N/A | — |
-| Numeral signed-BV-to-string gives decimal string under signed interpretation | ✓ | ✓ | — | — | PARTIAL 1; 0.135 | N/A | — | N/A | — | N/A | — |
+| Numeral unsigned-BV-to-string gives decimal string | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
+| Numeral signed-BV-to-string gives decimal string under signed interpretation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | N/A | — |
 | Symbolic signed-BV-to-string: signedness ITE and optional minus sign plus unsigned conversion of negation | ✓ | — | — | — | PARTIAL 1; 0.505 | N/A | — | N/A | — | N/A | — |
-| Numeral `itos`: nonnegative gives decimal string; negative gives empty | ✓ | ✓ | — | — | PARTIAL 1; 0.136 | N/A | — | N/A | — | N/A | — |
+| Numeral `itos`: nonnegative gives decimal string; negative gives empty | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | N/A | — |
 | `itos(stoi(s))`, maximum length at most one: `s` if one of ten digit strings, otherwise empty | ✓ | — | — | — | PARTIAL 1; 0.748 | N/A | — | N/A | — | N/A | — |
-| Concrete `stoi`: nonempty decimal digits give integer; empty/nondigit gives `-1` | ✓ | ✓ | — | — | PARTIAL 1; 0.181 | N/A | — | N/A | — | N/A | — |
-| `stoi(itos(n)) = ite(n>=0,n,-1)` | ✓ | ✓ | — | — | PARTIAL 1; 0.306 | N/A | — | N/A | — | N/A | — |
-| `stoi(ubv_to_string(x))` gives unsigned BV-to-Int conversion | ✓ | — | — | — | PARTIAL 1; 0.200 | N/A | — | N/A | — | N/A | — |
+| Concrete `stoi`: nonempty decimal digits give integer; empty/nondigit gives `-1` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.044 | N/A | — | N/A | — | N/A | — |
+| `stoi(itos(n)) = ite(n>=0,n,-1)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.064 | N/A | — | N/A | — | N/A | — |
+| `stoi(ubv_to_string(x))` gives unsigned BV-to-Int conversion | ✓ | — | — | ✓ | ACCEPT 0; 0.044 | N/A | — | N/A | — | N/A | — |
 | `stoi(ite(c,s,t))` becomes ITE of conversions | ✓ | — | — | ✓ | ACCEPT 0; 0.125 | N/A | — | N/A | — | N/A | — |
-| `stoi` of concrete character unit gives digit value or `-1` | ✓ | ✓ | — | — | PARTIAL 1; 0.188 | N/A | — | N/A | — | N/A | — |
+| `stoi` of concrete character unit gives digit value or `-1` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.040 | N/A | — | N/A | — | N/A | — |
 | Final concat-unit piece is unit: guarded decimal accumulation from preceding head and converted final unit | ✓ | — | — | — | PARTIAL 5; 3.184 | N/A | — | N/A | — | N/A | — |
 | Leading unit is concrete zero character: remove it, using zero if remainder is empty | ✓ | — | — | — | PARTIAL 1; 0.590 | N/A | — | N/A | — | N/A | — |
 
@@ -6345,7 +6351,7 @@ Compact ground operations are bounded. Reversal rows describe callable
 | Equal-total-length powers have different period lengths whose sum is below total length: compare prefixes of summed period lengths | ✓ | — | — | ✓ | ACCEPT 0; 0.046 | N/A | — | N/A | — | N/A | — |
 | Remaining compact ground equality recursively compares aligned slices within work limits | ✓ | — | — | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
 | `extract(s,i,n)=ε` becomes `i<0 or s=ε or n<=0 or len(s)<=i` | ✓ | — | — | ✓ | ACCEPT 0; 0.389 | N/A | — | N/A | — | N/A | — |
-| `itos(n)=ε` becomes `n<0` | ✓ | — | — | — | PARTIAL 1; 0.387 | N/A | — | N/A | — | N/A | — |
+| `itos(n)=ε` becomes `n<0` | ✓ | — | — | ✓ | ACCEPT 0; 0.130 | N/A | — | N/A | — | N/A | — |
 | `s^n=ε` becomes `n<=0 or s=ε` | ✓ | — | — | ✓ | ACCEPT 0; 0.237 | N/A | — | N/A | — | N/A | — |
 | `at(s,i)=ε` becomes `len(s)<=i or i<0` | ✓ | — | — | ✓ | ACCEPT 0; 0.118 | N/A | — | N/A | — | N/A | — |
 | `s^n=s^k`: empty base, both nonpositive, or equal positive exponents | ✓ | — | — | ✓ | ACCEPT 0; 0.353 | N/A | — | N/A | — | N/A | — |
@@ -6356,8 +6362,8 @@ Compact ground operations are bounded. Reversal rows describe callable
 | Symbolic unit aligned with literal edge: character equality and trimmed literal | ✓ | — | — | ✓ | ACCEPT 0; 0.130 | N/A | — | N/A | — | N/A | — |
 | Compatible shared literal prefix/suffix: trim shared part | ✓ | — | — | ✓ | ACCEPT 0; 0.126 | N/A | — | N/A | — | N/A | — |
 | Conflicting aligned literal characters give false | ✓ | — | — | ✓ | ACCEPT 0; 0.092 | N/A | — | N/A | — | N/A | — |
-| `itos(n)` equals canonical nonempty decimal literal: `n=literal_integer` | ✓ | — | — | — | PARTIAL 1; 0.363 | N/A | — | N/A | — | N/A | — |
-| `itos(n)` equals nondigit or multi-character leading-zero literal: false | ✓ | — | — | — | PARTIAL 1; 0.272 | N/A | — | N/A | — | N/A | — |
+| `itos(n)` equals canonical nonempty decimal literal: `n=literal_integer` | ✓ | — | — | ✓ | ACCEPT 0; 0.107 | N/A | — | N/A | — | N/A | — |
+| `itos(n)` equals nondigit or multi-character leading-zero literal: false | ✓ | — | — | ✓ | ACCEPT 0; 0.078 | N/A | — | N/A | — | N/A | — |
 | Exact length below opposite minimum length: false | ✓ | — | — | ✓ | ACCEPT 0; 0.030 | N/A | — | N/A | — | N/A | — |
 | Positive exact length equals opposite minimum length: set unknown zero-minimum pieces empty and retain remaining equality | ✓ | — | — | — | PARTIAL 1; 1.283 | N/A | — | N/A | — | N/A | — |
 | Unit run nonoverlapping with opposite all-unit sequence according to `non_overlap`: false | ✓ | — | — | — | PARTIAL 1; 0.340 | N/A | — | N/A | — | N/A | — |

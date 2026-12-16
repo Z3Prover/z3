@@ -9,6 +9,53 @@ coverage claims, and historical checker measurements are not this work's targets
 
 ## Current arena1 continuation
 
+### String/numeric primitive acceptance
+
+Baseline **f0958b315**, evidence `build/arena-accept-sequence-numeric`.
+Ten actual native DAGs, rows **780-781, 783, 785-787, 789, 805, 816-817**,
+move independently compiled PARTIAL1 to ACCEPT0. Counts become
+**955 ACCEPT / 186 PARTIAL / 4 unsupported**. Preserve all 1,135 unselected
+dictionaries, nineteen prior receipts, 223 exact frames and 39 separate
+supplemental badges; append receipt twenty and frame **224**.
+
+Authenticate integer and signed/unsigned BV string conversions using primitive
+export tags **443-446**, native family, arity, zero parameters, sorts and widths.
+Only ten typed exports change from the original opaque baseline; all fifty
+original raw/graph artifacts stay exact. Recompile the unchanged old checker
+against the corrected exports: all ten still report PARTIAL1. Attribute zero
+gains to transport repair. All sixty corrected-baseline artifacts remain exact
+in the final ACCEPT0 replay, and the 142-identity producer receipt is unchanged.
+
+Independent decimal digit parsing, integer/unsigned round trips, signed BV
+formatting and empty/canonical/noncanonical equality proofs use only primitive
+meanings. Reuse `Z3.Seq.StringToInt`; no native rewrite-engine changes.
+Separate model-free shape and pointwise lemmas reduce Boolean composition
+**7.113s to 457ms**, main reduction **15.985s to 1.070s**, and conditional
+composition **11.929s to 2.972s**, without raising fuel3/ifuel1/rlimit50.
+All **315 compiled controls**, **nine explicit fixture roots**, and the complete
+**424-source implementation closure** pass. Retain all 248 earlier controls;
+add 36 bidirectional positives, 28 refusals and three root/DAG guards locally.
+
+The corrected native transport build takes **16.670s**, four workers; fourteen
+focused Python regressions take **3.777s** including runner setup. Complete
+production proof command: **50.794s**, four workers, **47.97s** scheduler.
+The final exact-Git-byte native-DAG pipeline takes **187.046s**, including that
+proof, **44.303s** fixture verification, **10.350s** C extraction and **39.938s**
+GCC. Rendering 224 frames takes **48.633s**. Retain the failed API-overload build,
+typing/fixture attempts and original/calibrated old-checker baselines separately.
+The staged-byte audit exposed CRLF-only differences in the unchanged decimal
+dependency; normalize its two files outside producer attestations, then reverify
+and replay exact Git bytes. Replace only this unpublished receipt/frame, preserving
+the previous nineteen receipts and 223 frames. Keep the earlier 111.145s cached
+run as pre-audit evidence, not the published source's final verification.
+No full native suite, unrelated bindings or producer regeneration.
+
+Publish only `origin/arena1`, immediately dispatch and independently verify
+CoZ3/Pages and committed/live GIF/SVG/HTML, then actually pull `origin arena`.
+Advance the existing two-minute idle schedule to **rewrite** only after that
+publication and integration finish. Keep the eight-worker ceiling and preserve
+the original conflicted checkout.
+
 ### Boolean Array OR duplicate/complement producers
 
 Baseline **3430496e4**, evidence `build/arena-producer-array-boolean-or-duals`.

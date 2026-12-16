@@ -5,6 +5,73 @@ identify the validated source, refresh the visualization and record both
 implemented improvements and remaining bottlenecks. A passing scoped test or
 cached proof is not evidence that a complete fresh campaign passed.
 
+## Arena1 string/numeric primitive acceptance: 2026-12-16
+
+Baseline **f0958b315**, evidence `build/arena-accept-sequence-numeric`.
+Ten actual native DAGs move compiled PARTIAL1 to ACCEPT0, producing
+**955 / 186 / 4**, twenty scoped receipts and **224 frames**. Preserve
+1,135 unselected dictionaries, nineteen prior receipts, 223 exact frames,
+39 separate supplemental badges and all 142 genuine producer identities.
+
+| Actual affected phase | Wall seconds |
+|---|---:|
+| Original native baseline, ten cases and sixty historical LF hashes | 0.779 |
+| Independently compiled opaque-export PARTIAL1 baseline | 121.859 |
+| Corrected primitive-export native build, four workers | 16.670 |
+| Tagged extraction, fifty raw files exact / ten typed exports changed | 2.264 |
+| Independently compiled unchanged checker on tagged exports, ten PARTIAL1 | 124.387 |
+| Complete 424-source exact-Git-byte production proof command, four workers | 50.794 |
+| Scheduler inside that proof command | 47.970 |
+| Fourteen focused Python regressions including runner setup | 3.777 |
+| Earlier pre-audit authenticated-cache native-DAG pipeline | 111.145 |
+| Final exact-Git-byte native-DAG pipeline, including production proof | 187.046 |
+| Nine fixture roots inside the final pipeline, four workers | 44.303 |
+| C extraction inside the final pipeline | 10.350 |
+| GCC compilation inside the final pipeline | 39.938 |
+| Evidence-bound 224-frame GIF/SVG/HTML render | 48.633 |
+
+```mermaid
+pie title Final numeric acceptance pipeline only
+    "Complete production proof command" : 50.794
+    "Fixture verification" : 44.303
+    "C extraction" : 10.350
+    "GCC compilation" : 39.938
+    "Source staging, dependency discovery, native extraction and replay remainder" : 41.661
+```
+
+Only the 187.046s final pipeline is partitioned. `replay-3` reused its authenticated
+closure after fixture-only fixes, but the staged-byte audit then found CRLF-only
+checkout/Git differences in the unchanged decimal dependency. Normalize those
+two files outside producer attestations, then genuinely reverify/replay exact
+Git bytes in `replay-4`. Replace only the unpublished receipt/frame: no extra
+gain, receipt or frame. Keep the 111.145s cached run as pre-audit evidence.
+Its retained 53.045s preparation duration is not a new authentication measurement.
+The final nine fixture commands overlap under four workers, so their individual
+durations must not be added to the 44.303s scheduler wall. Proof scheduling,
+GCC and progress rendering are now larger phases than any new proof lemma.
+
+Model-free declaration/conditional shape facts and pointwise primitive meanings
+reduce Boolean composition **7.113s to 457ms**, main reduction **15.985s to
+1.070s**, and conditional composition **11.929s to 2.972s**. The conditional's
+shape/value sublemmas cost **87ms / 28ms**; the typed wrapper costs **232ms**.
+Keep fuel3/ifuel1/rlimit50 and the aggregate eight-worker ceiling unchanged.
+Do not conflate interface admission, native transport repair or fixture proof
+success with compiled native-DAG acceptance.
+
+New primitive export tags 443-446 authenticate the actual native family,
+unary arity, zero parameters, domain/range sorts and BV widths. All fifty
+original raw/graph files stay exact; ten `.fst.inc` files intentionally become
+typed. The unchanged old checker still reports ten PARTIAL1 on those corrected
+exports: transport repair earns zero gains. All sixty corrected-baseline raw
+artifacts stay exact in the final compiled ACCEPT0 replay.
+
+All **315 compiled controls** pass, retaining 248 earlier sequence controls
+with 36 bidirectional positives, 28 refusals and three root/DAG guards.
+Preserve the failed 23.773s API-overload build, original width-annotation
+failure, intermediate proof/fixture failures, and both actual old-checker
+baselines. No native engine changes, producer regeneration, full native suite,
+unrelated language bindings or CLI smokes run.
+
 ## Arena1 Boolean Array OR dual producers: 2026-12-16
 
 Baseline **3430496e4**, evidence `build/arena-producer-array-boolean-or-duals`.

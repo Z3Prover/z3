@@ -738,6 +738,19 @@ struct exporter {
             }
         }
         if (d->get_family_id() == seq.get_family_id()) {
+            if (k == OP_STRING_ITOS || k == OP_STRING_STOI ||
+                k == OP_STRING_UBVTOS || k == OP_STRING_SBVTOS) {
+                if (d->get_num_parameters() || d->get_arity() != 1 || a->get_num_args() != 1 ||
+                    d->get_domain(0) != a->get_arg(0)->get_sort()) return 0;
+                auto* input = d->get_domain(0);
+                if (k == OP_STRING_STOI)
+                    return seq.is_string(input) && arith.is_int(d->get_range()) ? 444 : 0;
+                if (!seq.is_string(d->get_range())) return 0;
+                if (k == OP_STRING_ITOS) return arith.is_int(input) ? 443 : 0;
+                if (!bv.is_bv_sort(input) || bv.get_bv_size(input) == 0 || bv.get_bv_size(input) > 4096)
+                    return 0;
+                return k == OP_STRING_UBVTOS ? 445 : 446;
+            }
             if (k == OP_SEQ_EMPTY) {
                 if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_ast() ||
                     d->get_parameter(0).get_ast() != a->get_sort()) return 0;

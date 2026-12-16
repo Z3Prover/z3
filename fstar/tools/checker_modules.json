@@ -352,6 +352,8 @@
     "theories/seq/Z3.Seq.ReplacementDispatch.fst",
     "theories/seq/Z3.Seq.SearchExtendedDispatch.fsti",
     "theories/seq/Z3.Seq.SearchExtendedDispatch.fst",
+    "theories/seq/Z3.Seq.NumericDispatch.fsti",
+    "theories/seq/Z3.Seq.NumericDispatch.fst",
     "theories/seq/Z3.Seq.ElementDispatch.fsti",
     "theories/seq/Z3.Seq.ElementDispatch.fst",
     "theories/regex/Z3.Regex.Semantics.fsti",
