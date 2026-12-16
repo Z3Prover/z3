@@ -1427,7 +1427,17 @@ CHARACTER_BOUNDARY_CONTROLS = {
     **{30300 + i: (f"character_boundary_accept_{i}", 0) for i in range(6)},
     **{30300 + i: (f"character_boundary_refuse_{i}", 1) for i in range(6, 14)},
 }
+SEQUENCE_SUFFIX_ACCESS_CONTROLS = {
+    **{10000 + i: (f"sequence_element_accept_{i}", 0) for i in range(26)},
+    **{10026 + i: (f"sequence_element_reject_{i}", 1) for i in range(34)},
+    **{47000 + i: (f"sequence_suffix_access_accept_{i}", 0) for i in range(12)},
+    **{47012 + i: (f"sequence_suffix_access_refuse_{i}", 1) for i in range(12)},
+    47024: ("sequence_suffix_access_wrong_advertised_root", 4294967295),
+    47025: ("sequence_suffix_access_disconnected_transitivity", 4294967295),
+    47026: ("sequence_suffix_access_shared_pending_occurrences", 2),
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "sequence-suffix-access": {652, 655, 656},
                    "arithmetic-transcendental": range(240, 271),
                    "arithmetic-complex": range(280, 286),
                    "sequence-replacement-length": {593},
@@ -2010,6 +2020,7 @@ def pulse(args):
                        "sequence-equality": "ArenaSequenceEqualityTests",
                        "sequence-replacement": "ArenaSequenceReplacementTests",
                        "sequence-replacement-length": "ArenaControls",
+                       "sequence-suffix-access": "ArenaControls",
                        "sequence-search-extended": "ArenaSequenceSearchExtendedTests",
                        "sequence-numeric": "ArenaSequenceNumericTests",
                        "sequence-replace-all": "ArenaSequenceReplaceAllTests",
@@ -2264,6 +2275,7 @@ def pulse(args):
                            "sequence-equality": SEQUENCE_EXPANSION_CONTROLS,
                            "sequence-replacement": SEQUENCE_BOUNDARY_REPLACEMENT_CONTROLS,
                            "sequence-replacement-length": SEQUENCE_REPLACEMENT_LENGTH_CONTROLS,
+                           "sequence-suffix-access": SEQUENCE_SUFFIX_ACCESS_CONTROLS,
                            "sequence-search-extended": SEQUENCE_SEARCH_EXTENDED_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,

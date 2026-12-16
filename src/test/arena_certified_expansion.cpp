@@ -11,6 +11,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/seq_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/datatype_decl_plugin.h"
+#include "ast/finite_set_decl_plugin.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/ast_pp.h"
@@ -258,6 +259,26 @@ void tst_arena_certified_expansion() {
         expr* int_pair[] = {integer_atom, integer_y};
         expr_ref int_equality(m.mk_eq(integer_atom, integer_y), m);
         boolean_check(m.mk_distinct(2, int_pair), m.mk_not(int_equality), true);
+        {
+            finite_set_util sets(m);
+            sort_ref int_sets(sets.mk_finite_set_sort(arith.mk_int()), m);
+            sort_ref bool_sets(sets.mk_finite_set_sort(m.mk_bool_sort()), m);
+            sort_ref nested_sets(sets.mk_finite_set_sort(int_sets), m);
+            for (sort* carrier : {int_sets.get(), bool_sets.get(), nested_sets.get()}) {
+                expr_ref x(m.mk_const("basic_set_x", carrier), m);
+                expr_ref y(m.mk_const("basic_set_y", carrier), m);
+                expr_ref z(m.mk_const("basic_set_z", carrier), m);
+                expr_ref w(m.mk_const("basic_set_w", carrier), m);
+                expr_ref xy(m.mk_eq(x, y), m), yz(m.mk_eq(y, z), m);
+                expr_ref equalities(m.mk_eq(xy, yz), m), different(m.mk_not(equalities), m);
+                check(basic, m.mk_xor(xy, yz), different);
+                expr* pair[] = {x, y};
+                check(basic, m.mk_distinct(2, pair), m.mk_not(xy));
+                check(basic, xy, nullptr);
+                expr* over_budget[] = {x, y, z, w};
+                check(basic, m.mk_distinct(4, over_budget), nullptr);
+            }
+        }
         {
             expr_ref not_q(m.mk_not(q), m), not_r(m.mk_not(r), m);
             expr_ref selected(m.mk_ite(q, integer_atom, integer_y), m);
