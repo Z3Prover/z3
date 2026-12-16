@@ -1,0 +1,6 @@
+legacy
+sat
+(((ite c x y) true))
+arena
+sat
+(((ite c x y) true))

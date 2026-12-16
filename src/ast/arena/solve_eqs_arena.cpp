@@ -22,7 +22,7 @@ struct solve_eqs_arena::trial {
 };
 
 solve_eqs_arena::solve_eqs_arena(ast_manager& m, params_ref const& p):
-    m_arena(m), b(m_arena, p), m_assertions(m, m_arena), m_rewriter(m_arena, p), m_params(p) {
+    m_arena(m), b(m_arena, p), m_assertions(m, m_arena), m_rewriter(m_arena, p), m_params(p), m_arena_params(m_params) {
     register_solve_eqs_plugins(m_plugins, p);
 }
 
@@ -78,7 +78,7 @@ solve_eqs_arena::policy solve_eqs_arena::get_policy(func_decl* symbol) const {
 
 void solve_eqs_arena::step() {
     if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-    if (m_steps >= arena_params(m_params).max_steps())
+    if (m_steps >= m_arena_params.max_steps())
         throw rewriter_exception(Z3_MAX_STEPS_MSG);
     ++m_steps;
 }
@@ -619,13 +619,13 @@ solve_eqs_arena::pipeline_result solve_eqs_arena::reduce_pipeline(unsigned conte
     trial scope(*this);
     reduce();
     auto lookahead = m_rewriter.lookahead_query([&] {
-        if (m_steps >= arena_params(m_params).max_steps())
+        if (m_steps >= m_arena_params.max_steps())
             throw rewriter_exception("arena pipeline step limit");
         ++m_steps;
     }, frozen);
     auto linear = linear_bv::run(b, m_params, [&] { step(); }, frozen);
     params_ref sharing(m_params);
-    sharing.set_uint("arena_max_steps", arena_params(m_params).max_steps() - m_steps);
+    sharing.set_uint("arena_max_steps", m_arena_params.max_steps() - m_steps);
     rewrite_session session(m_arena, sharing);
     auto completion = session.compress_bv();
     m_steps += session.num_steps();

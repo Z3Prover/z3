@@ -1,5 +1,44 @@
 # Arena-based rewriter infrastructure
 
+## Arena-driven unconstrained-variable elimination
+
+The opt-in `elim-unconstrained-arena` tactic/simplifier maintains a worklist
+of uninterpreted constants with exactly one **live query occurrence**, including
+root occurrences. It follows arena use lists to their current parents.
+`rewrite_arena::query_changes` reports use-count updates since a checkpoint,
+so replacement can wake newly unique variables without rebuilding a whole-goal
+reference-count census. Repeated arguments, shared parents and root uses remain
+distinct occurrences. Work is still subject to the core's ancestor/history costs.
+
+The pass reuses `expr_inverter`'s theory rules and inverse model definitions,
+not the legacy eliminator's AST-node graph or heap. Only inversion arguments
+and final assertions cross the AST boundary. It shares the legacy converter's
+model-trail installation code: fresh symbols are hidden, definitions are
+composed backwards, and original changed constraints are retained for
+incremental replay. Frozen declarations and declarations in quantified formulas
+are not eliminated.
+
+`rewrite_arena::eliminate` explicitly denotes equisatisfiable preprocessing,
+not an equality rewrite. It rejects proof-enabled arenas and admission logging;
+the simplifier does not claim proof support. Its call-local arena recursively
+removes orphan cones from live-use accounting. Physical rows, immutable versions
+and undo information remain until that arena is destroyed after reduction.
+There is no individual-row collection or ID reuse while history is retained.
+
+`src\test\elim_unconstrained_arena.cpp` checks deep cascades, orphan-induced
+wakeups, model reconstruction, immutable prefixes, replay and resource limits.
+The public paired fixtures are replayed with original-model validation:
+
+```powershell
+python elim_unconstrained_unit_tests\run.py --z3 build\z3.exe
+```
+
+The runner always passes `model_validate=true`; `.out` snapshots also retain
+original-formula evaluations and unsat-core output. The min/max unsigned-BV
+fixture is arena-only: the legacy eliminator produces an invalid model there,
+also reproduced with its original model-trail implementation. Other fixtures
+retain the legacy comparison. Existing simplifier defaults are unchanged.
+
 ## Scoped equation propagation: implementation status
 
 `src\ast\arena\solve_eqs_arena.h/.cpp` exposes `push`, `pop`,

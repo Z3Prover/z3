@@ -19,6 +19,27 @@ Author:
 #include "ast/simplifiers/dependent_expr_state.h"
 #include "ast/converters/generic_model_converter.h"
 #include "ast/ast_translation.h"
+#include "ast/rewriter/expr_replacer.h"
+
+void model_reconstruction_trail::push(generic_model_converter const& mc, vector<dependent_expr> const& removed) {
+    // Hide auxiliaries before definitions: reconstruction traverses the trail backwards.
+    for (auto const& entry : mc.entries())
+        if (entry.m_instruction == generic_model_converter::instruction::HIDE)
+            hide(entry.m_f);
+    scoped_ptr<expr_replacer> rp = mk_default_expr_replacer(m, false);
+    scoped_ptr<expr_substitution> sub = alloc(expr_substitution, m, true, false);
+    rp->set_substitution(sub.get());
+    expr_ref def(m);
+    for (unsigned i = mc.entries().size(); i-- > 0;) {
+        auto const& entry = mc.entries()[i];
+        if (entry.m_instruction != generic_model_converter::instruction::ADD)
+            continue;
+        def = entry.m_def;
+        (*rp)(def);
+        sub->insert(m.mk_const(entry.m_f), def, nullptr, nullptr);
+    }
+    push(sub.detach(), removed, true);
+}
 
 
 void model_reconstruction_trail::add_vars(expr* e, ast_mark& free_vars) {

@@ -1,0 +1,13 @@
+; expected: sat sat
+(set-option :produce-models true)
+(declare-const a (Array Int Int))
+(declare-const i Int)
+(declare-const j Int)
+(declare-const v Int)
+(assert (= (select (store a i v) j) 17))
+(echo "legacy")
+(check-sat-using (then elim-uncnstr2 smt))
+(get-value ((= (select (store a i v) j) 17)))
+(echo "arena")
+(check-sat-using (then elim-unconstrained-arena smt))
+(get-value ((= (select (store a i v) j) 17)))
