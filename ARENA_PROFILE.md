@@ -5633,6 +5633,109 @@ that duration on every replay. Keep genuine command timing sidecars and exact
 source/checked/tool identities. Reuse authenticated warm dependencies and
 explicitly order fixture imports rather than broadening runtime campaigns.
 
+## Inverse and hyperbolic native-DAG integration: 2026-12-16
+
+Source: `57b9cfa08` plus the new
+`Z3.Arith.Transcendental.InverseDispatch.fsti` / `.fst`, authenticated native
+transport, replay registration and controls, the scoped-publication test cohort,
+and these reports. The selected gain rows are **241-246,249-250,256-267**;
+preservation rows are **240,247-248,251-252,254-255,268-270**. Row253 remains
+outside the unconditional checker. These are selected native-DAG measurements,
+not a new full-matrix campaign or a claim of unrestricted operator coverage.
+
+The existing analytic checker/model is unchanged. Its extension explicitly
+requires the already-proved principal inverse basis, retains independent
+out-of-domain values, and uses the existing Real-power classifier. Native
+half-powers agree with the positive square root by `FStar.Math.Pow.pow_half`,
+including a separately checked zero-base case. Non-monic pure quadratic
+algebraic literals now preserve the radicand's numerator, denominator and root
+sign; both magnitudes remain bounded by the existing64-bit-sized limit.
+No producer regeneration or proof-limit increase is involved.
+
+Reused MSVC18/Ninja `build`, native Linux F*2026.12.06 (`0d8280a`), checkout
+SMT5.5.0 (`5b7ff75a`), GCC15.2.0, `bound-cache` for focused verification and
+`ninth-power-cache` for real replay. Native and proof pools have two workers
+each; the failed first rational-root build overlapped proof attemptv03.
+Do not sum overlapping worker durations or nested phase measurements.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Distinguishing native regression build | 214.490 | 96-step incremental build; missing declaration tags then fail as intended |
+| Transport fix build | 18.144 | Two Ninja steps; all30 selected native extractions pass |
+| First rational-root build | 6.679 | Failed: explicit `rational` constructor required in the retained tests |
+| Rational-root build retry | 17.573 | Successful; both signs, fractional radicands and oversized-denominator refusals pass |
+| Final30-row native extraction, pre-canonical replay | 1.241 | `arena_transcendental_inverse_extract_v3.log.timing.json` |
+| Focused30-source native Linux wrapper | 18.431 | v18 receipt; staging/discovery/audit included, Windows/WSL startup not measured |
+| Focused verification, nested | 10.609 | Scheduler9.99s; every selected proof input matches its staged blob |
+| Nine source-rooted publication tests | 5.904 | unittest runner duration; all pass |
+| First real30-row replay wrapper | 1295.944 | All30 ACCEPT and122 controls pass; retained as pre-canonical evidence |
+| Production dependency verification, nested | 1162.729 |496-source gate; subprocess sidecar1159.762s |
+| Four fixture verifications, nested | 32.683 | Two workers; individual worker durations overlap |
+| Cherry extraction, nested | 13.121 | `extraction.log.timing.json` |
+| GCC compilation, nested | 44.652 | `compile.log.timing.json`; guaranteed tail calls retained |
+| Canonical30-row replay wrapper | 238.034 | v4; all30 ACCEPT and122 controls pass against publishable bytes |
+| Canonical496-source gate, nested | 107.360 | Warm-import revalidation; subprocess104.632s |
+| Canonical four fixtures, nested | 31.754 | Two workers; individual worker durations overlap |
+| Canonical extraction / C compilation, nested | 13.222 /43.511 | Fresh Cherry output and library, not borrowed timing |
+| Independent20-gain/122-control replay | 2.791 | Existing attested v4 library; no proof recompilation |
+| Scoped publication and rendering | 36.540 | Twenty genuine gains; unrelated historical evidence retained |
+
+```mermaid
+flowchart LR
+    A["Native regression214.490s"] --> B["Transport18.144s; root retry17.573s"]
+    B --> C["30-source wrapper18.431s; verification10.609s nested"]
+    C --> D["First real replay1295.944s"]
+    D --> E["496 dependencies1162.729s nested"]
+    D --> F["Fixtures32.683s / extraction13.121s / C44.652s nested"]
+    F --> G["Staged-byte audit detects two imported CRLF inputs"]
+    G --> H["Canonical replay238.034s; gate107.360s nested"]
+    H --> I["20-gain /122-control independent recheck2.791s"]
+```
+
+Attemptsv01-v16 retain their failed logs and immutable native snapshots;
+v02 fails dependency parsing before a native phase receipt exists. Attemptv17
+passes the complete30-source closure, and v18 tightens composition without
+changing contracts. Their `.log.timing.json` sidecars report the actual native
+wrapper measurements, not unmeasured Windows command durations. The successful
+v18 receipt, checked/source identities and separate standard-library Pow/Sqrt
+hashes are retained under `build\arena_transcendental_inverse_*`.
+
+The implemented improvement separates AST shape, numeric-domain bounds,
+elementary field algebra, radical semantics and dispatcher selection. The
+composition declaration changes from5712ms inv17 to687ms inv18; the complete
+warm-import scheduler changes from15.03s to9.99s. Every new declaration in the
+final focused run is below one second: contract998ms, old-operator
+recognition930ms, exact-angle table136ms and angle dispatch96ms. These are
+changed-module/warm-import observations, not cold-build speedups.
+
+The dominant first replay cost is renewing the complete merged production
+closure, not the changed transcendental proof family. Future orchestration
+work can investigate startup-saving batches of dependency-ready modules and
+better progress reporting while retaining the complete closure, strict
+warnings, source/checked hashes and success-only production stamp. Further
+F* work should preserve the narrow fact scopes and zero-fuel composition;
+the failed scalar/radical attempts are evidence against broader unfolding.
+
+The post-replay staged-blob audit found exactly two inherited byte mismatches:
+`Z3.Seq.StringToInt.fst` and `.fsti`. Their worktree bytes were CRLF while
+their staged blobs were LF. Both are normalized only after proving byte
+equivalence modulo CRLF; no Git content change is introduced. Original bytes
+and the first successful receipt remain preserved. The fresh canonical replay
+passes in `build\arena_transcendental_inverse_v4`, including the entire
+496-source gate. All593 recorded replay/dependency inputs match staged
+Git blobs. The30-row v3 receipt is not silently rewritten.
+
+The gain-only receipt under `build\arena_transcendental_inverse_gain_v2`
+links the unchanged30-row v4 result, generated-source and library hashes.
+It independently invokes that library for the20 selected rows and all122
+controls before `update-scoped --minimum-gains 20`. A first private subset
+attempt found the generated source under `generated\ArenaCases.fst`, rather
+than the output root; its partial output/log remains separate. It does not
+recompile unchanged proofs merely to filter the publication cohort.
+The canonical library SHA256 is
+`3f0ff71974b998c9968394598f782b5c9fb2486351655963ef363e2d888a2ef2`.
+Other dated row measurements and the full-campaign baseline remain historical.
+
 ## Remaining transcendental mathematical contracts: 2026-12-16
 
 Source: `d8ffd7ccb29cb14710f5ab45c9b3dc900ea6790d` plus
@@ -5668,6 +5771,8 @@ flowchart LR
     C --> D["Five-source closure passes15.187s"]
     D --> E["25-source staged-byte gate31.822s"]
     E --> F["Native wrapper20.902s includes verification10.190s"]
+    F --> G["Post-merge byte preflight37.702s failed"]
+    G --> H["Canonical merged gate18.575s; verification4.359s nested"]
 ```
 
 The final selected roots are
@@ -5888,6 +5993,26 @@ module times. `Other` includes native extraction, cache authentication, source
 hashing, runtime controls and orchestration. The independent cache's initial
 authenticated copy is separate from individual scoped commands. Only dispatch
 the Bench publisher after the arena1 push; no CoZ3/Pages verification is a gate.
+
+After pushing milestone `9e5492e38` to `origin/arena2`, merged
+`origin/arena` at `ae357ba4473b6dbb5057f73fd44e464f0b523b08`.
+Four apparent dirty files required only an index metadata refresh: all four
+raw file hashes were preserved before the merge. Only the two reports
+conflicted; exact Git-blob comparisons confirmed that all incoming report
+bytes were retained, with our new sections inserted.
+
+No incoming change intersects the25 proof inputs, but the proof registry
+changes. The v07 preflight stopped before verification because its worktree
+JSON was CRLF while its staged blob was LF (wrapper37.702s). The complete
+original registry bytes and failed log/snapshot are retained. Only those
+byte-equivalent registry line endings were normalized; no Git content changed.
+The new complete gate v08 passes with warm checked-module reuse:
+Windows wrapper18.575s, native wrapper15.051s, closure/tool/blob audit0.904s,
+verification4.359s, scheduler3.68s nested. Its receipt records all25 unchanged
+proof hashes, three staged tool-input hashes,25 checked-file hashes, standard
+library source identities and both merge parents:
+`build\arena_transcendental_principal_v08.receipt.json`.
+No unchanged native, producer or full-matrix campaign was rerun.
 
 ## Twenty-ninth full integration: 2026-12-16
 
