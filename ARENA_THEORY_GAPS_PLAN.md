@@ -1,6 +1,75 @@
 # Closing the remaining arena theory gaps
 
-## Current arena3 continuation: guarded suffix access652
+## Current arena3 continuation: R38 sequence boundary integration
+
+The required post-push pull of `79c8e7804` into `87f19e970` combines the ten
+incoming sequence/regex/character gains with exact published suffix row652.
+The selected evidence union is **1093 ACCEPT /51 PARTIAL /1unsupported**.
+Preserve all1,144incoming dictionaries, exact local652, all297distinct parent
+frames and one zero-gain integration frame:298frames. These are incoming gains,
+not ten newly authored local proofs or a fresh full-matrix campaign.
+
+The completed validation cone selects nineteen actual native DAGs:593,652,655,656,
+679-682,697-700,734,783,817,892,975,988,989. It covers the new recognizers,
+adjacent refusals, suffix preservation, replacement length and numeric forwarding.
+The complete498-source production gate and all86clients with their complete
+dependency closure pass. All19native outcomes,4418control calls and the affected
+12metadata/49focused/19renderer tests pass; paired assets are byte-identical.
+The changed shared checker interfaces justify the existing3234global controls;
+also run the four incoming extended catalogs and87suffix controls in the same
+compiled library. Common control forwarding is the only locally authored source
+change beyond conflict resolution. Native C++ sources and binaries are exact R37
+identities, so authenticate and reuse them rather than rebuilding.
+
+Inherited numeric control IDs are family-local, not a single common namespace.
+Retain the failed initial supplemental dispatch receipt. A small private verified
+Pulse transport assigns disjoint family namespaces, then exercises all19DAGs,
+3234global controls, all five complete catalogs and71common-forwarding checks in
+one final library. Record its additional proof/extraction/compile separately;
+do not modify generated C or silently relabel the first library as the bridge.
+
+Validation used one production-cache writer for `build\arena_r38_preservation`
+and at most32aggregate workers; no owned writer remains active. Both parent
+streams are frozen in `build\arena_integration_79c8e7804`. Measured validation
+and deterministic assets are recorded before publishing only to `arena3`, then
+immediately pulling `arena`.
+Keep the existing five-minute monitor; do not start a duplicate iteration.
+
+| Remaining area | Count | Next work / boundary |
+|---|---:|---|
+| Sequence/regex/character |23 PARTIAL| Inspect actual680,687and699/700leaves next. Retain655/656at their defined-accessor boundary. Remaining rows:655,656,680,687,699,700,763-768,782,799,819,820,824,934,942,949,966,985,987. |
+| Arithmetic |9 PARTIAL|118,119,162,197,198,199,239need guarded algebraic evaluation;250needs its actual root/power leaves;253needs nonzero cosine. |
+| Array |1 PARTIAL|580requires explicit carrier assumptions; do not assume infinite carriers or distinct inhabitants. |
+| Floating point |12 PARTIAL|1018,1023-1026,1028-1030,1038,1040,1042,1043retain rounding, NaN and signed-zero distinctions. |
+| Recursive definitions |6 PARTIAL|1127-1132require definition/interpretation correspondence, not unconstrained unfolding axioms. |
+| Raw n-ary division |1 unsupported|196retains raw arity and legacy div0 boundaries. |
+
+Bit-vectors remain262ACCEPT/0PARTIAL/0unsupported. Do not change conflicting
+odd-arity XNOR, div0, undefined sequence access, FP or recursive semantics to turn
+pending leaves green. Ask before a significant semantic/profile decision.
+
+## Historical arena3 continuation: R37 integration and retained suffix access
+
+The required pull of `d4bfb7acb` into published suffix milestone `0bc0631e7`
+retains **1083 ACCEPT /61 PARTIAL /1unsupported**, with291frames. Keep exact
+local652,1,144incoming case dictionaries, all290distinct parent frames and both
+historical evidence/prose streams. This integration adds no new acceptance gain.
+
+Incoming array-valued Basic certificates, Array-first/Basic-fallback routing,
+shared-choice privacy and factored decimal proofs are integrated. Three affected
+native suites pass. Fifteen actual decimal/suffix DAGs preserve13ACCEPT and
+two PARTIAL1 results;3234global and87suffix control calls pass in one library.
+The complete production implementation/client closure and all86clients pass.
+Fresh decimal verification retains the existing production profile; the element
+pair and169producer inputs remain exact.
+
+Publish this verified integration only to `arena3`, immediately pull `arena`,
+then inspect679-682and remaining actual sequence/regex leaves. Keep the existing
+five-minute monitor, one production-cache writer and32-worker aggregate ceiling.
+655/656stay at their defined-accessor boundary. Remaining counts and semantic
+boundaries in the retained suffix plan below remain unchanged.
+
+## Historical arena3 continuation: guarded suffix access652
 
 The actual native652DAG now changes from PARTIAL1 to ACCEPT0. Totals are
 **1083 ACCEPT / 61 PARTIAL / 1 unsupported**, with **286frames**. Preserve all
