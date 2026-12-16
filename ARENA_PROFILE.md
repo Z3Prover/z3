@@ -1,3 +1,63 @@
+Separate315-frame visual render: 63.883s.
+
+## Eleven finite-field equality producer signatures: 2026-12-16
+
+Frozen binary `911fb36a0ba71e74eed1deba6b82427ba6b98482897cb6be688168823eefdd7d` becomes validated binary
+`f01c5c0be8b2a319fc166e187b74838b246bb99f88cbc856a8f47a1a77d26c65`. Three caller/native-test sources change; the
+proved Boolean kernel, direct field arithmetic and native adapter are unchanged.
+
+| Phase | Wall seconds |
+|---|---:|
+| Initial native build; four workers | 41.694 |
+| Initial two-suite validation | 20.101 |
+| Superseded draft visual render | 64.571 |
+| Incremental test-z3 build; four workers | 489.440 |
+| Two affected native suites; two workers | 20.938 |
+| Authenticate unchanged510-source proof cache | 19.266 |
+| selected-baseline | 0.456 |
+| selected-current | 0.217 |
+| baseline-controls | 0.762 |
+| current-controls | 0.776 |
+
+```text
+Command walls, not an elapsed timeline; one # is about5 seconds
+Initial native build; four workers          ######## 41.694s
+Initial two-suite validation                #### 20.101s
+Superseded draft visual render              ############# 64.571s
+Incremental test-z3 build; four workers     ################################################################################################## 489.440s
+Two affected native suites; two workers     #### 20.938s
+Authenticate unchanged510-source proof cach #### 19.266s
+selected-baseline                           # 0.456s
+selected-current                            # 0.217s
+baseline-controls                           # 0.762s
+current-controls                            # 0.776s
+```
+
+Each two-suite command overlaps its short native fixture batch.
+Do not sum those overlapping walls. The first audit caught a newly attested,
+unchanged ff_decl_plugin.h header with retained CRLF bytes unlike its LF Git
+blob. Normalize that header only, refresh native build/tests/fixture receipts,
+and archive the superseded draft. The final tested header now matches Git.
+Cache authentication is separate and not fresh proof work;
+the retained60.619s proof-stamp duration is not added. End-to-end task wall was
+not instrumented. The initial ten-step Ninja graph includes Git-version
+regeneration. Header normalization then triggers328 dependent build steps;
+the separately timed retry is recorded rather than hidden as a warm build.
+The developer-shell vswhere diagnostic did not prevent successful compilation.
+
+Eleven same-route exact gains and62 retained signatures pass. All15 exploratory
+receipts remain: three canonical-form mismatches and one refusal are not gains.
+Native tests cover finite-field carrier2/17/257, conservative equality/budget
+refusals and shared-choice privacy under proof/hash-consing/checking modes.
+
+The edited-source preflight ran before the initial build; the final build also
+preflights the newly attested unchanged native header. All510 production sources,
+native mirrors and checked digests plus169 producer identities authenticate
+against the successful stamp. No producer regeneration, new F* verification,
+checker replay, full matrix, unrelated native suite or binding smoke test ran.
+The native adapter and finite-field arithmetic are unchanged; this is Basic
+opaque structural equality only. Counts stay1124/20/1,315 frames/33 scopes.
+
 Separate314-frame visual render: 64.138s.
 
 ## Ten algebraic/FP primitive ACCEPT0 conversions: 2026-12-16

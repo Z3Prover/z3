@@ -1,3 +1,21 @@
+## Current arena1 handoff: eleven finite-field equality signatures
+
+Eleven frozen same-route certified declines now produce exact PASS across
+Basic rows17,23,30,44,49,50,51,59,61,64. This is opaque equality admission,
+not field arithmetic, producer ticks or checker acceptance. Both affected
+native suites and62 retained signatures pass, including prime2/17/257 cases
+and shared-ITE privacy. All510 proof/source/mirror/checked identities and169
+producer identities are unchanged. Preserve all1145 cases,33 scopes and314
+prior frames; append producer frame315. Counts remain1124 ACCEPT /20 PARTIAL
+/one unsupported.
+
+Publish only origin/arena1; immediately dispatch Bench with arena_ref=arena1
+and refresh_nfv=false without publisher/CoZ3/Pages verification, then actually
+pull --no-commit --no-ff origin arena. Validate intersecting incoming changes,
+retain integration locally, and only then flip to at least ten real native-DAG
+PARTIAL-to-ACCEPT0 conversions. Keep the two-minute idle schedule and eight-worker
+ceiling; one writer per proof cache.
+
 ## Current arena1 handoff: ten algebraic/FP primitive ACCEPT0 conversions
 
 Rows119,162,197,198,199,239,1018,1023,1026,1028 genuinely change from
@@ -12,12 +30,17 @@ models and arbitrary div0/unsupported FP/out-of-range choices. Small scalar,
 shape and projection lemmas avoid monolithic proof queries. No native engine
 change, producer mark, rebuild or unrelated test is part of this milestone.
 
-Publish only origin/arena1, immediately dispatch Bench with arena_ref=arena1
-and refresh_nfv=false without publisher/CoZ3/Pages verification, then actually
-pull --no-commit --no-ff origin arena. Validate intersecting incoming changes,
-retain integration locally, and only then flip to native rewrite development
-outside arithmetic/BV/sequence-regex. Keep the two-minute idle schedule and
-eight-worker aggregate ceiling; one writer per proof cache.
+Published as ca829680e on origin/arena1. Bench dispatch49845760207 was accepted
+immediately with arena_ref=arena1 and refresh_nfv=false; no publisher, CoZ3 or
+Pages verification was performed. The required actual pull --no-commit --no-ff
+origin arena reports already up to date. This handoff update stays local until
+the next genuine milestone; no handoff-only publication.
+
+Next track: at least ten real report-linked native rewrite improvements outside
+arithmetic/BV/sequence-regex. Keep the two-minute idle schedule, eight-worker
+aggregate ceiling and one writer per proof cache. The canonical final evidence
+is build/arena-accept-final-candidates/algebraic-primitive-current-4; current-3
+is an archived unpublished pre-newline-normalization draft, not final evidence.
 
 ## Current arena1 handoff: eleven floating-point relation signatures
 

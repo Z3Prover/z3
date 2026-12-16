@@ -9,6 +9,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/datatype_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
 #include "ast/fpa_decl_plugin.h"
+#include "ast/ff_decl_plugin.h"
 #include "params/bool_rewriter_params.hpp"
 #include <algorithm>
 #include <functional>
@@ -311,6 +312,7 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
         datatype_util datatypes(b.m);
         finite_set_util sets(b.m);
         fpa_util floats(b.m);
+        ff_util fields(b.m);
         Z3_Arena_Pb_Rewriter_packet p{};
         using node = Z3_Arena_Pb_Rewriter_node;
         node* slots[] = {
@@ -358,7 +360,8 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                 if (!valid || depth > 12 || ++equality_steps > 64 ||
                     (!b.arith.is_int(sort) && !b.m.is_uninterp(sort) &&
                      !arrays.is_array(sort) && !datatypes.is_datatype(sort) &&
-                     !sets.is_finite_set(sort) && !floats.is_float(sort) && !floats.is_rm(sort)) ||
+                     !sets.is_finite_set(sort) && !floats.is_float(sort) && !floats.is_rm(sort) &&
+                     !fields.is_ff(sort)) ||
                     sort != b.a.get_sort(y)) {
                     valid = false; return 0;
                 }
@@ -517,7 +520,7 @@ br_status certified_basic_rewriter::reduce(node_id n, node_id& result, symbol& r
                         auto* sort = b.a.get_sort(id);
                         if ((b.m.is_uninterp(sort) || arrays.is_array(sort) ||
                              datatypes.is_datatype(sort) || sets.is_finite_set(sort) ||
-                             floats.is_float(sort) || floats.is_rm(sort)) &&
+                             floats.is_float(sort) || floats.is_rm(sort) || fields.is_ff(sort)) &&
                             !b.can_flatten(id)) {
                             valid = false; return;
                         }

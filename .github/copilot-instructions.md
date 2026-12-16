@@ -582,6 +582,7 @@ deliberately retained CRLF files. Only otherwise compare a CRLF-to-LF view
 before normalizing a new input. Do not blanket-normalize retained attestations.
 Run this preflight before expensive verification and extraction, not only at
 publication: post-proof newline conversion invalidates the source receipt.
+Include newly attested unchanged native headers, not only edited files.
 
 After a native-only integration, unchanged source/harness identities permit
 reuse of the successful proof cache and compiled replay library. Rebuild only
