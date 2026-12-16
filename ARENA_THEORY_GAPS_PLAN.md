@@ -68,21 +68,32 @@ adapters/reducers, all 470 production proof sources, merged replay clients and
 canonical scoped preservation families; do not repeat the incoming full campaign.
 
 The remaining unsupported row is raw n-ary division (196). Remaining PARTIAL
-obligations are arithmetic (44), sequences/strings/regex/characters (74),
+obligations are arithmetic (44), sequences/strings/regex/characters (73),
 uninterpreted-domain store-chain equality (580), floating point (12) and
 recursive functions (1127-1132). These require separate source-grounded
 milestones, not a relabeling of historical results.
 
-After the merge validation/publication gate, the next bounded candidate is
-row **593**, length preservation for first replacement of equal-length words.
-Freeze its actual native pending leaf before implementation. Reuse the
-existing sequence primitive model and prove length preservation from recursive
-first-replacement semantics, not an accepted-equation assumption. Exercise
-the compiled global route with equal-length positive controls and unequal-length,
-wrong-target, malformed-declaration, scope and budget refusals. Count only a
-fresh actual-DAG PARTIAL-to-ACCEPT transition; preserve all other dictionaries
-and historical receipts. Raw division, legacy zero-functions and XNOR semantics
-remain untouched.
+The integration is published as `4498c3fb8`, with exact successful Pages/live
+asset checks. Its required pull retains the documentation-only `56a793be6`
+without repeating unchanged solver/proof checks.
+
+The subsequent `arena3-seq-replace-length-1` milestone closes row **593**,
+length preservation for first replacement of equal-length words. The compiled
+old checker returns PARTIAL 1; the successful global route returns ACCEPT 0
+on the same six native artifact hashes. A structural theorem over recursive
+first-replacement semantics reuses the unchanged primitive model. Factor-one
+fresh verification, the 470-source implementation closure, all 79 replay clients
+and 27 compiled global-route controls pass. Preserve all 1,144 other dictionaries,
+249 previous frames and the 152-input producer receipt. Counts become
+**1008 ACCEPT / 136 PARTIAL / 1 unsupported**, with **250 frames**.
+
+For the next update, inspect row 670's concrete Int-sequence containment leaf
+before choosing an extension; primitive literal distinctness must justify
+negative containment, not syntactic inequality of arbitrary elements.
+Keep arithmetic/algebraic and transcendental interpretation, Array 580's
+uninterpreted carriers, full FP rounding and recursive-definition correspondence
+as separate proof/model work. Raw division, legacy zero-functions and XNOR
+semantics remain explicit boundaries requiring a decision before any change.
 
 ## Retained source-stream plan
 

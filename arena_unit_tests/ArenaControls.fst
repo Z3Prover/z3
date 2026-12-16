@@ -72,7 +72,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 40400 && I.v index < 40420) {
+  if (I.v index >= 45000 && I.v index < 45027) {
+    ArenaSequenceReplacementTests.run_length index
+  } else if (I.v index >= 40400 && I.v index < 40420) {
     W.run index
   } else if (I.v index >= 40200 && I.v index < 40218) {
     T.run index

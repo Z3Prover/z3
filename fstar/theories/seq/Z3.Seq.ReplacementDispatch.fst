@@ -274,3 +274,64 @@ let lemma_check (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
     (el:expr -> GTot a) (integer:expr -> GTot int) (x y:expr) =
   lemma_check_values (S.typed_sequence sigma i rho sequence_project) el integer
     (C.typed_boolean sigma i rho boolean_project) x y
+
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+let rec lemma_drop_prefix_length (#a:eqtype) (p s:Q.seq a)
+  : Lemma (requires Q.semantic_prefix p s)
+          (ensures Q.len (Q.drop s (Q.len p))+Q.len p==Q.len s)
+          (decreases p) =
+  match p,s with
+  | [],_ -> ()
+  | _::ps,_::ss -> lemma_drop_prefix_length ps ss
+  | _ -> ()
+
+let rec lemma_replace_length (#a:eqtype) (s p r:Q.seq a)
+  : Lemma (requires Q.len p==Q.len r)
+          (ensures Q.len (Q.semantic_replace s p r)==Q.len s)
+          (decreases s) =
+  if Q.semantic_prefix p s then (
+    lemma_drop_prefix_length p s;
+    W.lemma_len_concat r (Q.drop s (Q.len p)))
+  else match s with [] -> () | _::rest -> lemma_replace_length rest p r
+
+let rec lemma_denote_length (#a:eqtype) (el:expr -> GTot a) (xs:list expr)
+  : Lemma (Q.len (G.denote el xs)==L.length xs) =
+  match xs with [] -> () | _::rest -> lemma_denote_length el rest
+
+let lemma_rewrite_length (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (e out:expr)
+  : Lemma (requires model v el integer boolean /\ rewrite_length e==Some out)
+          (ensures integer e==integer out) =
+  assert (integer e==C.integer_meaning v integer e);
+  match C.integer_view e with
+  | C.Length x ->
+    assert (v x==S.meaning (S.view x) v el integer);
+    (match S.view x with
+     | S.Replace source p r ->
+       (match G.evaluate 16 p,G.evaluate 16 r with
+        | Some ps,Some rs ->
+          G.lemma_evaluate v el integer boolean 16 p ps;
+          G.lemma_evaluate v el integer boolean 16 r rs;
+          lemma_denote_length el ps;
+          lemma_denote_length el rs;
+          lemma_replace_length (v source) (v p) (v r);
+          assert (C.integer_view out==C.Length source);
+          assert (integer out==C.integer_meaning v integer out)
+        | _,_ -> ())
+     | _ -> ())
+  | _ -> ()
+
+let lemma_check_length_values (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (el:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (x y:expr) =
+  if rewrite_length x=Some y then lemma_rewrite_length v el integer boolean x y
+  else lemma_rewrite_length v el integer boolean y x
+
+let lemma_check_length (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
+    (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+    (sequence:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (project:(s:sort -> V.value base sigma s -> GTot int)) (x y:expr) =
+  lemma_check_length_values sequence el integer boolean x y
+#pop-options
