@@ -231,6 +231,12 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         }
                         if (first) out = emit(conjunction ? 1 : 0);
                     }
+                    else if (b.is_basic(id, OP_DISTINCT) && children.size() == 3 &&
+                             b.is_bool(children[0]) && b.is_bool(children[1]) && b.is_bool(children[2])) {
+                        // Validate operands before applying Boolean pigeonhole.
+                        for (auto child : children) boolean(child, depth + 1);
+                        out = emit(0);
+                    }
                     else if ((b.is_basic(id, OP_EQ) || b.is_basic(id, OP_XOR) ||
                               b.is_basic(id, OP_DISTINCT) ||
                               b.is_basic(id, OP_IMPLIES)) &&

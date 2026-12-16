@@ -300,6 +300,17 @@ void tst_arena_certified_expansion() {
             for (unsigned i = 0; i < 10; ++i)
                 distinct_guard(left[i], right[i], true);
 
+            auto ternary_guard = [&](expr* left, expr* right, bool accepted) {
+                expr* args[] = {left, right, r};
+                expr_ref different(m.mk_distinct(3, args), m);
+                expr* conjuncts[] = {p, q, r, different};
+                expr_ref guard(m.mk_and(conjuncts), m);
+                guarded_choice(guard, accepted);
+            };
+            for (unsigned i = 0; i < 10; ++i)
+                ternary_guard(left[i], right[i], true);
+            ternary_guard(p, fourth, false);
+
             expr* pair[] = {p, q};
             expr_ref different(m.mk_distinct(2, pair), m);
             expr* over_atoms[] = {p, q, r, fourth, different};
@@ -308,14 +319,22 @@ void tst_arena_certified_expansion() {
             expr_ref deep(p, m);
             for (unsigned i = 0; i < 13; ++i) deep = m.mk_not(deep);
             distinct_guard(deep, q, false);
+            ternary_guard(deep, q, false);
             expr_ref forward(m.mk_xor(p, q), m), backward(m.mk_xor(r, q), m);
             forward = m.mk_xor(forward, r);
             backward = m.mk_xor(backward, p);
             distinct_guard(forward, backward, false);
-            expr* triple[] = {p, q, r};
-            expr_ref ternary(m.mk_distinct(3, triple), m);
-            expr* over_arity[] = {p, q, r, ternary};
+            ternary_guard(forward, backward, false);
+            expr* four[] = {p, q, r, p};
+            expr_ref quaternary(m.mk_distinct(4, four), m);
+            expr* over_arity[] = {p, q, r, quaternary};
             guard = m.mk_and(over_arity);
+            guarded_choice(guard, false);
+            expr_ref c_value(m.mk_const(symbol("choice_guard_c"), carrier), m);
+            expr* opaque_args[] = {a_value, b_value, c_value};
+            expr_ref opaque_distinct(m.mk_distinct(3, opaque_args), m);
+            expr* opaque_guard[] = {p, q, r, opaque_distinct};
+            guard = m.mk_and(opaque_guard);
             guarded_choice(guard, false);
             boolean_params.reset();
             boolean_params.append(saved_params);

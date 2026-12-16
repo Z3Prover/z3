@@ -748,10 +748,15 @@ unchanged replay harness and complete proof identities need no fresh replay.
 The non-Boolean Choice kernel has a separate Boolean guard encoder. Encode
 binary Boolean `distinct` there as XOR of the existing operands, not an
 independent opaque guard; otherwise p/q/r plus `distinct(p,q)` falsely needs
-four atoms. Keep matching Boolean operand sorts, binary arity, parameter,
+four atoms. Keep matching Boolean operand sorts, exact arity, parameter,
 three-atom,32-node,depth12, four-leaf and64-visit bounds. Preserve the inner
 choice single-use/privacy checks. Validate direct exact root rewrites and the
-public path; ternary distinct guards and over-budget cases still refuse.
+public path. Ternary Boolean `distinct` is false by pigeonhole, but recursively
+encode all three operands before emitting false: never bypass atom, packet-node,
+depth, cancellation, sort or parameter checks because the result is constant.
+Four-argument and non-Boolean distinct guards remain opaque, not generalized
+pigeonhole cases; include their over-budget refusal controls. Keep the existing
+binary signatures and all six exact artifacts per retained native fixture.
 These caller-only gains do not change matrix producer ticks or replay ACCEPTs.
 
 Opaque equality in that fallback uses `ast_manager::is_uninterp`, which covers

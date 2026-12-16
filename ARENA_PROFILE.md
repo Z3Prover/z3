@@ -1,3 +1,53 @@
+Separate336-frame visual render:65.702s.
+
+## Ten ternary-distinct Choice signatures: 2026-12-16
+
+Six encoder lines admit ten genuine native producer gains on Basic row39.
+No checker acceptance gain or matrix producer tick. Retain all126 previous
+signatures and756 exact artifacts. No proof/kernel/harness change.
+
+| Phase | Wall seconds |
+|---|---:|
+| build | 39.356 |
+| native-tests | 20.796 |
+| cache | 18.777 |
+| baseline | 0.509 |
+| current | 0.547 |
+| baseline-controls | 1.429 |
+| current-controls | 1.390 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build                   #################### 39.356s
+native-tests            ########## 20.796s
+cache                   ######### 18.777s
+baseline                # 0.509s
+current                 # 0.547s
+baseline-controls       # 1.429s
+current-controls        # 1.390s
+```
+
+The39.356s four-worker incremental test-z3 build includes
+Git-version CMake reconfiguration and version-header dependents, not a clean
+build. No failed build/proof retry. Both affected native suites pass in
+20.796s with two workers, including shared-choice
+session privacy. Ten direct/public positives plus atom/depth/node/arity/
+non-Boolean refusals pass. Native rewriter runtime is the main test cost;
+avoid unrelated full suites, shell/bindings builds or model smoke tests.
+
+The unchanged frozen binary establishes ten same-route declines. Old-binary
+controls bind directly to frozen sources, not concurrently edited worktree
+bytes. All126 retained signatures and756 artifacts remain exact. Authenticate
+all524 proof source/mirror/checked identities,171 kernels and unchanged replay
+harness in18.777s. Reuse the successful negative-atan
+production stamp40384919; no unnecessary F* verification, extraction or replay.
+All3347 global controls remain exact. No proof-contract or resource-limit change.
+
+Four build workers plus one baseline-control process; later two native-suite
+workers, one fixture process and one cache-authentication process. Both waves
+remain below eight. Those phases overlap: do not sum command walls as elapsed
+task time. End-to-end task wall was not separately instrumented.
+
 Separate335-frame visual render:65.606s.
 
 ## Ten negative-atan tangent native-only gains: 2026-12-16

@@ -1,3 +1,60 @@
+## Current arena1 handoff: ten ternary-distinct Choice native gains
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Six lines extend Choice's Boolean guard encoder with Boolean pigeonhole for
+exactly three Boolean distinct operands, after recursively validating all
+three. Preserve three atoms,32 nodes,depth12, four leaves,64 visits, strict
+sort/parameter checks, cancellation, rollback and inner-choice privacy.
+Four-argument/non-Boolean guards remain opaque. No native arithmetic/BV/
+sequence-regex, model, kernel, adapter or harness change.
+
+Both affected suites, ten direct/public positives and refusal controls pass.
+All126 retained signatures and756 artifacts are exact. Authenticate524 proof
+source/mirror/checked identities,171 kernels, unchanged harness and3347 global
+controls. No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-ternary-choice.
+
+Preserve335 exact frames,37 matrix scopes and1145 case dictionaries; append
+only producer frame336. Totals1130 ACCEPT/15 PARTIAL/zero unsupported and
+matrix producer ticks remain unchanged. Push only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena
+before switching to ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active.
+
+## Published negative-atan tangent milestone: 2026-12-16
+
+Committed and pushed6a0e3f36d5a9be5d907a21568c52a2a19d787b7d to origin/arena1.
+Immediately dispatched Bench run49919032141 with arena_ref=arena1 and
+refresh_nfv=false. No publisher, CoZ3, Pages or live-visual verification.
+The required actual pull --no-commit --no-ff origin arena returned Already up
+to date. HEAD and origin/arena1 match.
+
+Ten distinct compiled PARTIAL1 DAGs become ACCEPT0 for negative atan plus
+odd integral pi. Preserve the actual endpoint tan(-atan(r)) and intermediate
+tan(angle)->tan(angle-offset). Exact negative-unit multiplication and even
+cosine derive nonzero cosine from atan's principal-open range. No native
+odd-tangent rewrite, pole compatibility premise or strengthened primitive
+interpretation. Canonical unguarded row253 remains PARTIAL1.
+
+Retain ten old guarded accepts/60 artifacts and30 older transcendental
+accepts/180 artifacts. All60 new artifacts and the native binary remain exact.
+The30-source focused closure,524-source production gate, four fixture roots,
+322 scoped controls and14 harness tests pass. Authenticate522 retained proof
+identities,171 producers and3347 global controls. Forty-five additions remain
+scoped-only. New lemmas51-198ms; no raised limits or failed proof retries.
+
+Baseline130.745s and immediate625-source archive; focused proof14.560s;
+fixture dependency parsing4.851s; current replay161.845s; preservation85.477s;
+final harness15.800s; cache authentication7.426s; one visual render65.606s.
+The734-attested/744-staged audit passes for13 owned files. Preserve334 exact
+frames,37 matrix scopes and1145 case dictionaries; append native-only
+receipt/frame335. Matrix results are byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Evidence:build/arena-accept-negative-tangent.
+
+Next track: at least ten native rewrite gains outside arithmetic/BV/sequence-
+regex. Keep the two-minute idle schedule active. This publication handoff
+stays local until the next genuine milestone.
+
 ## Current arena1 handoff: ten negative-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 native DAGs become ACCEPT0 for negative atan
