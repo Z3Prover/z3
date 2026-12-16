@@ -1,4 +1,40 @@
 ## Thirty-first full four-branch integration: 2026-12-16
+## Current arena3 retained R30/containment union
+
+The required pull of `a095c06b0` after `bca635e1c` retains **1055 ACCEPT / 89 PARTIAL / 1 unsupported**. All 263 distinct parent frames remain exact; one zero-gain integration frame makes **264 total**. Select the incoming 1,144 fresh R30 case dictionaries and the exact local row 670. Preserve all prior local receipts and both streams' scoped report narratives. This is an evidence union, not a new proof gain or fresh full-matrix replay. The executable, checker, harness and 163 genuine producer inputs remain byte-identical to the validated `bca635e1c` milestone; source/tool/checked identity and renderer/evidence gates are audited separately.
+
+Fresh integration audits confirm all 699 source identities, all 494
+proof-source/mirror/checked identities and exact F*/Z3 tools. The compiled local
+acceptance library, native executable/artifacts and 163 genuine producer inputs
+remain unchanged. Reuse the validated containment milestone's native/proof/
+client/harness gates; 19 fresh renderer tests (one optional skip) and both final
+deterministic renders pass. All 263 parent frames and both scoped report-note
+streams remain exact. Measured evidence-only merge work is in `ARENA_PROFILE.md`.
+
+## Historical arena3 finite-word containment milestone
+
+The retained snapshot is **1055 ACCEPT / 89 PARTIAL / 1 unsupported**, with
+**262 frames**. The scoped `arena3-seq-ground-contains-1` milestone closes row
+**670**, `(seq.contains [1,2] [3]) -> false`, from an independently compiled
+old-checker PARTIAL 1 to ACCEPT 0 with all six native artifact hashes identical.
+The theorem reuses proved prefix semantics, ground decoding and primitive
+literal distinctness; the primitive model is unchanged. Unknown element
+comparisons remain pending rather than using syntactic inequality.
+
+Factor-one fresh-solver interface/body proof, the complete 494-source
+implementation closure, all 85 replay clients, 13 canonical equality DAGs and
+124 compiled family controls pass. The 27 new controls include eight positives,
+sixteen refusals and three proof-integrity cases. Only row 670's dictionary
+changes; the other 1,144 dictionaries, prior receipts and 261 historical frames
+remain exact. Its previous PARTIAL dictionary is retained. All 699 staged and
+worktree identities match, including the unchanged genuine 163-input producer
+receipt. All 326 focused harness tests, 19 renderer tests (one optional skip),
+required smokes and deterministic visual checks pass. No fresh full-matrix
+campaign is claimed. Bit-vectors remain **262/0/0**; raw division 196 is still
+unsupported. Measured phases and the retained test-parser retry are documented
+in `ARENA_PROFILE.md`.
+
+## Retained arena3 R29 union
 
 Current checker/replay source: `c21c032db3c6d997196c3c2dd5c65203520d0bc1`.
 Fixed tips: arena `a095c06b0d8ebecab7d219fd273c4dc9e781e08c`, arena1 `d37e98edee039f372690344fff7e2f3e0fbfc211`, arena2 `9e5492e38c6929d34ecc9d7a3760a5a4d57aebfe`, arena3 `7eaa168dda1486801299ce286eef471d004a7891`, arena4 `9a05439936f633b49184c6da9d230c5ed6349d5d`.
@@ -24,6 +60,62 @@ both replacement engines and separate overlapping scoped control IDs remain.
 `ArenaWalkthrough.md` and prior reports are preserved.
 
 See `ARENA_PROFILE.md` for measured timing/analysis.
+
+The merged cone passes all **494 production proof dependencies**, **85 replay
+clients**, seven affected native suites and 19 native extractions. Fresh
+canonical replacement-length replay preserves row **593 ACCEPT 0**, all six
+native artifact hashes and all **27 compiled global-route controls**.
+The index/worktree audit authenticates **699 source identities**, including all
+163 genuine producer inputs. All **326 focused harness tests**, **32 pilot-tool
+tests**, 19 renderer tests (one optional skip), required functionality smokes
+and deterministic SVG/GIF/HTML comparison pass. Timings and scope are recorded
+in `ARENA_PROFILE.md`; the fresh receipt is retained separately from parent
+case dictionaries. At this retained baseline, row 670 was still PARTIAL 1.
+
+## Historical arena3 replacement-length snapshot
+
+The retained snapshot is **1008 ACCEPT / 136 PARTIAL / 1 unsupported**,
+with **250 frames**. Bit-vectors remain **262 ACCEPT / 0 PARTIAL /
+0 unsupported**. Raw n-ary division (196) remains unsupported.
+
+The scoped `arena3-seq-replace-length-1` milestone closes row **593**:
+the length of first replacement is unchanged when its pattern and replacement
+have provably equal exact lengths. The compiled old checker returns PARTIAL 1;
+the new global route returns ACCEPT 0 on the same six native artifact hashes.
+The theorem follows from recursive first-replacement semantics, prefix/drop
+lengths and literal decoding under the existing primitive model, not an
+assumption of the accepted equation.
+
+Factor-one fresh-solver interface/body verification, all 470 production
+dependencies, all 79 replay clients and **27 compiled global-route controls**
+pass. The controls include eight positives, sixteen conservative refusals and
+three proof-integrity checks. Only row 593's dictionary changes; the other
+1,144 dictionaries, prior receipts and 249 exact historical frames remain
+unchanged. Its old PARTIAL dictionary remains in `previous_cases`.
+The 152-input producer receipt, native rewrite, legacy div0 and XNOR semantics
+are unchanged. Measured timings are in `ARENA_PROFILE.md`.
+All 281 focused harness tests, 18 renderer tests (one optional skip), required
+functionality smokes and the deterministic two-render asset comparison pass.
+
+## Retained arena3 R28/NAND union
+
+The merge of `a6b3653ea` into `aee448cc7` retains **1007 ACCEPT /
+137 PARTIAL / 1 unsupported**, including **262 ACCEPT / 0 PARTIAL /
+0 unsupported** bit-vector rows. All 247 incoming frames and the local
+NAND/NOR frame are preserved, together with their 212 common frames:
+248 distinct parent records plus one zero-gain integration frame, **249 total**.
+The 1,144 incoming case dictionaries and local row 340 remain exact parent
+selections. This is a retained evidence union, not a new full-matrix replay.
+
+The dated source-stream campaigns below keep their original source pins,
+counts and measurements. Fresh merged-cone validation is recorded separately
+in `ARENA_PROFILE.md`; no prior acceptance is counted again as a gain.
+The merged cone passes all 470 production dependencies, all 79 replay clients,
+17 native extractions, nine native suites, 14 scoped ACCEPT0 DAGs and 93
+controls. All 281 focused harness tests and 18 renderer tests pass (one optional
+renderer skip). The initial stale arithmetic-test dependency refusal is
+preserved separately; the complete client dependency closure passes before
+the successful client run.
 
 ## Thirtieth full four-branch integration: 2026-12-16
 
@@ -308,9 +400,9 @@ The changed native cone requires its affected build/tests/public fixtures and
 fresh ten-DAG extraction. All 408 proof sources and the replay harness remain
 unchanged; validate successful cache identities rather than recompiling proofs.
 Keep the validated integration local until the next producer milestone.
-## Current arena3 retained union
+## Historical arena3 NAND/NOR snapshot
 
-The active retained snapshot is **887 ACCEPT / 257 PARTIAL / 1 unsupported**,
+The pre-merge retained snapshot was **887 ACCEPT / 257 PARTIAL / 1 unsupported**,
 with 213 historical frames. The ten-gain milestone is `a93b744af`, followed
 by integration of `6d4133b29`. Ten merged native DAGs, all 35 controls,
 412 production proof inputs and 64 replay clients pass. All parent case
@@ -4466,6 +4558,571 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arithmetic-real-power-20261216-algebraic-transport | 254 | 0 | 7 | 5 | 739 | 24 | 171 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | sequence-numeric-primitive-acceptance | 254 | 0 | 0 | 5 | 955 | 246 | 30 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | array-direct-boolean-idempotence-producers | 254 | 0 | 0 | 5 | 955 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arena3-nary-nand-nor-1 | 262 | 8 | 0 | 0 | 887 | 14 | 82 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Four-branch integration 702173d41 | 261 | 0 | 1 | 0 | 1006 | 120 | 1 | 135 (+0/-0) | 266 (+2/-0) | 1 (+0/-0) | 163 (+4/-0) |
+| arena3-integrate-a6b3653ea | 262 | 1 | 0 | 0 | 1007 | 1 | 0 | 135 (+0/-0) | 266 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
+
+##### Arithmetic certification by round
+
+Arithmetic counts cover matrix rows 65-286. Historical checked and producer counts are derived from their recorded row IDs; a dash for historical partial/unavailable counts means those per-theory outcomes were not retained. Newly checked/regressed values are set differences, not net changes. Producer certification remains independent of rewrite-leaf acceptance.
+
+| Round | Arithmetic checked | Newly checked | Regressed | Partial | Unavailable | Certified producer rows (new/regressed) | Partial producer rows (new/regressed) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline: extracted native proofs | 65 | 0 | 0 | — | — | — | — |
+| Modular-linear BV engine | 65 | 0 | 0 | — | — | — | — |
+| Pointwise bitwise engine | 65 | 0 | 0 | — | — | — | — |
+| Canonical slice engine | 65 | 0 | 0 | — | — | — | — |
+| Composed bitwise/slice engine | 65 | 0 | 0 | — | — | — | — |
+| Modular arithmetic projection | 65 | 0 | 0 | — | — | — | — |
+| Periodic repeat normalization | 65 | 0 | 0 | — | — | — | — |
+| Constant rotation normalization | 65 | 0 | 0 | — | — | — | — |
+| Constant shift engine | 65 | 0 | 0 | — | — | — | — |
+| Guarded conditional bit projection | 65 | 0 | 0 | — | — | — | — |
+| Boolean-to-bit guard projection | 65 | 0 | 0 | — | — | — | — |
+| Packed Boolean word projection | 65 | 0 | 0 | — | — | — | — |
+| Canonical Boolean connector projection | 65 | 0 | 0 | — | — | — | — |
+| N-ary Boolean OR guard projection | 65 | 0 | 0 | — | — | 23 (—/—) | — |
+| Certified unary BV ADD/MUL producers | 65 | 0 | 0 | — | — | 23 (+0/-0) | — |
+| Certified unary BV bitwise producers | 65 | 0 | 0 | — | — | 23 (+0/-0) | — |
+| Certified unary XNOR proof replay | 65 | 0 | 0 | — | — | 23 (+0/-0) | — |
+| Certified unary XNOR producer | 65 | 0 | 0 | — | — | 23 (+0/-0) | — |
+| Connected verified unsigned BV order replay | 65 | 0 | 0 | — | — | 23 (+0/-0) | — |
+| Binary NAND/NOR/XNOR proof replay | 65 | 0 | 0 | — | — | 23 (+0/-0) | — |
+| Generated binary BV MUL-by-ALL reducer | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (—/—) |
+| F* theory layout and separate-compilation interfaces | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| Generated zero-dividend remainders | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| Lean parity: direct BV rewrites and modular equality | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| Signed BV semantics and concat order | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| BV semantic bridges | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| BV primitive definitions | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| Generic finite-domain basic rewrites | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| Progress dashboard integration | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| Word equality reflection | 65 | 0 | 0 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| Arithmetic polynomial bridges | 73 | 8 | 0 | 148 | 1 | 23 (+0/-0) | 0 (+0/-0) |
+| BV arithmetic, shifts and offsets | 65 | 0 | 8 | — | — | 23 (+0/-0) | 0 (+0/-0) |
+| Merged BV and polynomial checker milestone | 73 | 8 | 0 | 148 | 1 | 23 (+0/-0) | 0 (+0/-0) |
+| Guarded arithmetic division and symbolic producers | 78 | 5 | 0 | 143 | 1 | 25 (+2/-0) | 0 (+0/-0) |
+| Final merged BV milestone | 78 | 0 | 0 | 143 | 1 | 23 (+0/-2) | 0 (+0/-0) |
+| Merged producer evidence and BV milestone | 78 | 0 | 0 | 143 | 1 | 25 (+2/-0) | 0 (+0/-0) |
+| Seq-1: certified sequence and regex algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-2: certified regex Boolean algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-3: certified extraction and access boundaries | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-4: certified predicates and membership | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-5 dual-track regex closure certification | 79 | 1 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| BV integer conversions | 79 | 0 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| finite-set-fs1-14 | 79 | 0 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Merged BV conversions and regex closure | 79 | 0 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| array-a1-13 | 79 | 0 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-6 independent regex Boolean checker | 88 | 9 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Integrated BV conversions, casts and finite sets | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| datatype-dt1-11 | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-7 independent sequence boundaries | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| BV conversion batch with Seq-6 and private producers | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| BV conversion publication: identical-transport native refresh | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-7 merged datatype evidence | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-7 publication with integrated BV evidence | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| BV overflow predicates | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-8 independent sequence algebra | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| BV division and distribution: ten checker gaps | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-zero-consecutive-seq8-merged | 101 | 13 | 0 | 120 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-typed-product-sign | 102 | 1 | 0 | 119 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| BV division and Seq algebra integration | 88 | 0 | 14 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| F-star fixture isolation and NBE | 102 | 14 | 0 | 119 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-typed-cast-comparison | 103 | 1 | 0 | 118 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| BV division, sequence and arithmetic integration | 101 | 0 | 2 | 120 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-cast-comparison-shared-bv-merged | 103 | 2 | 0 | 118 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| BV division integration with optimized checker compilation | 102 | 0 | 1 | 119 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-guarded-self-division | 106 | 4 | 0 | 115 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-9 scalar results and native transport | 106 | 0 | 0 | 115 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-modular-normalization | 110 | 4 | 0 | 111 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-modular-sequence-merged | 110 | 0 | 0 | 111 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-modular-congruence | 113 | 3 | 0 | 108 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-quotient-normalization | 118 | 5 | 0 | 103 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-10 concat-aware predicates | 118 | 0 | 0 | 103 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-guarded-factor-cancellation | 119 | 1 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| accept-finite-set-fs1-14 | 119 | 0 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-11 length-aware traversal | 119 | 0 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| BV division integration with quotient, modular and Seq-10 gains | 119 | 0 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| finite-field-ff1-14 | 119 | 0 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-modulo-range | 120 | 1 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-11 integrated finite-set replay | 119 | 0 | 1 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| BV division batch integrated with finite-set acceptance | 119 | 0 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: ten scoped BV division and distribution closures | 120 | 1 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-signed-remainder-meaning | 124 | 4 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| accept-finite-field-ff1-13 | 120 | 0 | 4 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-11 merged modulo and finite-field replay | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| array-a2-11 | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-signed-remainder-completion | 127 | 7 | 0 | 94 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: seven standard-semantics BV closures | 120 | 0 | 7 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-12: 10 ACCEPTs + 4 certified schemas | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| accept-array-a1-13 | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-indexed-divisibility | 128 | 8 | 0 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| finite-set-fs2-10 | 120 | 0 | 8 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-13: 11 ACCEPTs + 6 certified schemas | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 928348748 | 124 | 4 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3 retained evidence integration f8bdc579e | 124 | 0 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena1-merge-f8bdc579e | 124 | 0 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: thirteen Int-array proof closures | 124 | 0 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-native-unary-identities | 131 | 7 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-14: 12 ACCEPTs + 5 certified schemas | 124 | 0 | 7 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| accept-finite-set-fs2-10 | 124 | 0 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration bf9a128d7 | 128 | 4 | 0 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-integer-absolute-values | 133 | 5 | 0 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-15: 10 ACCEPTs + 1 certified schema | 124 | 0 | 9 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| pb-pb1-11 | 124 | 0 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena1-merge-fdf185848 | 128 | 4 | 0 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: twenty integer PB proof closures | 128 | 0 | 0 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-absolute-values-arena-integration | 133 | 5 | 0 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Arena4: post-Seq-15 arena integration | 128 | 0 | 5 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration e5bafc831 | 131 | 3 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-modular-coefficient-inversion | 136 | 5 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| accept-pb-pb1-10 | 128 | 0 | 8 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena1-merge-d8084dceb | 131 | 3 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: retained d8084 integration | 131 | 0 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Arena4: pre-Seq-16 arena integration | 131 | 0 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 4f3f40277 | 133 | 2 | 0 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| accept-datatype-dt1-11-arena3 | 131 | 0 | 2 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-modular-inverse-arena-union | 136 | 5 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| pb-pb2-10 | 131 | 0 | 5 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena1-merge-22d4b7b1d | 133 | 2 | 0 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: retained 22d4 integration | 133 | 0 | 0 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 4590461fd | 136 | 3 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3-array-boolean-10-2026-12-15 | 133 | 0 | 3 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| fs-fs3-10 | 133 | 0 | 0 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: retained be24 integration | 136 | 3 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-fs3-be24e0491 | 136 | 0 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-16: 11 ACCEPTs + 1 certified schema | 131 | 0 | 5 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 54b47f076 | 136 | 5 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Arena4: post-Seq-16 arena integration | 136 | 0 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 8b0f0e987 | 136 | 0 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3-array-function-10-2026-12-15 | 136 | 0 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-sequence-length-nonnegativity | 137 | 1 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Arena4: pre-Seq-17 arena integration | 136 | 0 | 1 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: retained e6ab integration | 136 | 0 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration adeb0e12b | 137 | 1 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| finite-set-fs3-10 | 136 | 0 | 1 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-fs3-e6ab22391 | 136 | 0 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-17: 12 ACCEPTs + 3 certified schemas | 136 | 0 | 0 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-power-units-numerals | 139 | 3 | 0 | 82 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 049787b17 | 137 | 0 | 2 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3-binder-11-2026-12-15 | 136 | 0 | 1 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: retained a8fb integration | 137 | 1 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-power-lf-publication | 139 | 2 | 0 | 82 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Arena4: post-Seq-17 arena integration | 137 | 0 | 2 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 9815404ca | 137 | 0 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: retained a19 integration | 137 | 0 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| binder-accept-10 | 136 | 0 | 1 | 85 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-binders-a19a20355 | 137 | 1 | 0 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-power-conditional-choices | 143 | 6 | 0 | 78 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 3c2c2b1e6 | 139 | 0 | 4 | 82 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| boolean-b1-18 | 137 | 0 | 2 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-boolean-3f49bc264 | 139 | 2 | 0 | 82 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena3: retained tenth integration | 139 | 0 | 0 | 82 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-18: 10 ACCEPTs + 1 partial certified schema | 137 | 0 | 2 | 84 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration b7e01deeb | 143 | 6 | 0 | 78 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-power-unit-producer | 143 | 0 | 0 | 78 | 1 | 26 (+1/-0) | 0 (+0/-0) |
+| arithmetic-int-power-unit-lf-publication | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3: retained eleventh integration | 143 | 0 | 0 | 78 | 1 | 25 (+0/-1) | 0 (+0/-0) |
+| Post-Seq-18 arena integration | 139 | 0 | 4 | 82 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration b10184884 | 143 | 4 | 0 | 78 | 1 | 26 (+1/-0) | 0 (+0/-0) |
+| floating-point-structural-12 | 139 | 0 | 4 | 82 | 1 | 25 (+0/-1) | 0 (+0/-0) |
+| arithmetic-int-power-expansion | 146 | 7 | 0 | 75 | 1 | 26 (+1/-0) | 0 (+0/-0) |
+| arena1-retained-union-fp12-062a6a2f4 | 143 | 0 | 3 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 9e43f7a57 | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3: retained integration 81a330c61 | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-19: 10 ACCEPTs + 2 complete certified schemas | 143 | 0 | 0 | 78 | 1 | 25 (+0/-1) | 0 (+0/-0) |
+| accept-typed-value-10 | 143 | 0 | 0 | 78 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-power-zero-equality | 147 | 4 | 0 | 74 | 1 | 26 (+1/-0) | 0 (+0/-0) |
+| floating-point-fp1-12 | 143 | 0 | 4 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-fp1-81a330c61 | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Post-Seq-19 arena integration | 143 | 0 | 0 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 8ddde9e9d | 146 | 3 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3: retained integration 86627ea88 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| floating-point-special-arithmetic-10 | 143 | 0 | 3 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-fp2-86627ea88 | 146 | 3 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-20: 11 ACCEPTs + 3 certified reversal schemas | 143 | 0 | 3 | 78 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 36dc20a6f | 146 | 3 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| floating-point-fp2-special-arithmetic | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-fp-producer-122d075fc | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Post-Seq-20 arena merge: retain 191 Seq ACCEPTs | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 1f52c4625 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| floating-point-exact-conversions | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-fp-conversion-24ced64a4 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-21: 10 ACCEPTs + 4 certified bounded-loop schemas | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 1ba2f632b | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Post-Seq-21 arena merge: retain 201 Seq ACCEPTs | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| basic-typed-choice-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 5dad975b0 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-basic-choice-528740240 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 4ea8f9159 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| character-native-primitives | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-character-2132e4d42 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-22: 10 ACCEPTs + 2 certified closure schemas | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 1b55723a4 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| basic-guarded-equality-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Post-Seq-22 Basic integration: retained F* replay | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-basic-equality-917db5278 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration c892a5334 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-language-algebra | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 9c7dfade9 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-regex-algebra-0b8debde1 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-23: +10 owned membership ACCEPTs, +2 certified producer schemas | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 4cf0846a6 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-typed-two-index-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 03b75eef3 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Post-Seq-23 Basic integration: full matching replay | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-union-array-membership-3dc59d737 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration cf9b837b8 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-structural-language | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-structural-array-ae5574421 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration c3471094b | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-opaque-index-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-opaque-index-40fb060c7 | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration c966f31fc | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3: retained integration 6d4133b29 | 152 | 6 | 0 | 69 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-24: +10 owned ACCEPTs +2 producer schemas | 146 | 0 | 6 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-ground-membership | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| accept-indexed-legacy-10 | 152 | 6 | 0 | 69 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena1-retained-ground-regex-c2af5dc29 | 146 | 0 | 6 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-opaque-boolean-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Post-Seq-24: merged factor/Array/regex validation | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-language-emptiness-reversal | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-two-coordinate-boolean-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-interval-word-languages | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-odd-power-sign | 148 | 2 | 0 | 73 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-25: +10 owned ACCEPTs +2 producer schemas | 146 | 0 | 2 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-odd-product-sign | 149 | 3 | 0 | 72 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-indexed-store-equality-producers | 146 | 0 | 3 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-common-exponent | 150 | 4 | 0 | 71 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-equality-cancellation | 146 | 0 | 4 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arithmetic-int-common-base | 151 | 5 | 0 | 70 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-binary-function-read-producers | 146 | 0 | 5 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-26: +10 owned ACCEPTs +2 loop witness schemas | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-first-replacement-and-containment | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-binary-map-read-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Arithmetic indexed integer normalized rules | 160 | 14 | 0 | 61 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-27: 12 ACCEPTs + 2 certified singleton schemas | 146 | 0 | 14 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-symbolic-and-singleton-search | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-binary-constant-map-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-bv-subtraction-2 | 152 | 6 | 0 | 69 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Seq-28: 14 ACCEPTs + 2 cancellation schemas | 146 | 0 | 6 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| regex-loop-concatenation-and-language-algebra | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arithmetic-real-power-20261216-units-products-reciprocals | 170 | 24 | 0 | 51 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-boolean-or-dual-producers | 146 | 0 | 24 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arithmetic-real-power-20261216-composition-exact-roots | 175 | 29 | 0 | 46 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-guarded-smod-zero-1 | 152 | 0 | 23 | 69 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arithmetic-real-power-20261216-algebraic-transport | 176 | 24 | 0 | 45 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| sequence-numeric-primitive-acceptance | 146 | 0 | 30 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| array-direct-boolean-idempotence-producers | 146 | 0 | 0 | 75 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-nary-nand-nor-1 | 152 | 6 | 0 | 69 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 702173d41 | 177 | 25 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-integrate-a6b3653ea | 177 | 0 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+
+**Latest round:** Retained evidence union of R28 a6b3653ea and published NAND/NOR aee448cc7. All 1006 incoming ACCEPT rows and the independent row-340 ACCEPT remain; no new proof acceptance or full-matrix replay is claimed. Preserve both parent snapshots/receipts and all 248 distinct parent frames; validate the intersecting native/proof/client cone separately.
+
+The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
+
+`arena_unit_tests\ArenaBvLinearTests.fst` verifies coefficient collection, cancellation, complement, distribution, and opaque nonlinear atoms at widths 1, 8, 65, and 256, plus wrong coefficients/atoms, malformed arity, and exhausted fuel. It also checks binary product commutativity, modular linear equalities, invertible-coefficient cancellation, unsigned endpoints and numeral comparisons, equality-guarded ITE identities, and total unsigned division/remainder identities. Coefficient cancellation checks a computed modular inverse; even coefficients cannot be canceled. Total division uses the explicit primitive `division_model`, not rewrite equations; internal partial-division operators remain opaque. The normal `pulse` command verifies these fixtures on every run.
+
+The signed engine (`theories/bv/Z3.Bv.Signed.fst`) checks SLT/SLE/SGT/SGE, signed bounds and endpoints, comparison reversal, and total signed DIV/REM/MOD using a primitive two's-complement model. Division preserves zero-divisor, MIN/-1 and width-one behavior; remainder follows the dividend and modulo the divisor. Signed concat order uses a proved signed-concat decomposition: common prefixes leave unsigned suffix comparisons, while common postfixes leave signed prefix comparisons. Zero-dividend remainder checks can join signed and unsigned operations only when both have the same present, proved normal form; two missing normal forms never match. Configured div0 functions and internal partial operators remain opaque. Fixtures cover one-bit components and widths 8, 65 and 256, wrong signedness, reversal and overflow results, malformed declarations, and corrected foundational ASHR/sign-extension semantics. Runtime regressions compare 768 signed numeral operations against native SMT-LIB simplification and reject a perturbed result for each.
+
+The semantic-bridge checks additionally cover symbolic-count shifts of zero, the sign-bit ITE for signed division by zero, and unsigned order with unequal numeral concat prefixes. Symbolic shifts use primitive bit-address semantics; nonzero operands remain opaque to this zero-input simplification. Addition hoisting preserves a shared addend across ITE branches, recurses only through interpreted additions, then uses the existing modular linear checker. These are proved transformations, not assumptions that native rewrite labels are sound. Positive/negative fixtures include widths 1, 8, 65 and 256, wrong sign bits, reversed branches and malformed shift declarations.
+
+BIT0/BIT1 have distinct native tags and strictly typed numeral meanings. BCOMP, REDOR and REDAND use primitive one-bit numeric meanings; their ITE expansions follow from Boolean equality and choice semantics. Boolean CARRY and XOR3 use primitive majority and parity meanings, with proved expansions into canonical Boolean operators. Native tags and width metadata are synchronized across the fixture exporter, F*/OCaml bridge and Cherry frontend. Positive and negative fixtures cover widths 1, 8, 65 and 256, reversed comparisons, wrong branches, malformed parameters/domains/ranges/arities and opaque name lookalikes.
+
+The generic `Z3.Proof.BasicRewrite` facility handles reflexive equality and constant-condition/equal-branch ITE identities at any result sort, alongside canonical n-ary DISTINCT using the existing recursive pairwise semantics, including true for zero or one operand. The checker proves false for more than two Boolean operands or more than `2^w` operands of width `w`. Its optional `finite_domain_size` recognizes Bool and supported BV sorts; unknown sorts, including datatype sorts without cardinality evidence, return None. A general bounded-integer pigeonhole proof removes one occupied value and compresses the remaining interval; it does not enumerate the domain or branch on the theory. Its primitive model requires a faithful bounded value encoding and pairwise DISTINCT semantics, so additional sort cardinalities require evidence for that encoding rather than a new rewrite axiom. Strict native declarations and uniform operand sorts are checked. Controls reject an incorrect target, exact/below-capacity cases, truncated wide capacities, malformed metadata, mixed sorts, unknown cardinalities and opaque lookalikes. `arena_unit_tests\ArenaBasicTests.fst` verifies these cases during every pulse run.
+
+The word-equality engine (`theories/bv/Z3.Bv.Equality.fst`) reflects canonical BV equality into conjunctions of per-bit equalities and uses `Z3.Bool.Conjunction` to compare flattened, reordered and deduplicated conjuncts. It covers concat partitions, interleaved literal repacking and word-to-bit equality blasting without enumerating valuations. Soundness derives from existing primitive slice/Boolean meanings and quotient reconstruction, not rewrite axioms. Widths are bounded to 256, each input to 512 AST nodes, and each bit projection to depth 64. `ArenaBvEqualityTests.fst` verifies positive and negative partitions/targets, missing bits, wide words, malformed metadata and over-bound inputs on every pulse run.
+
+The unsigned-split engine (`Z3.Bv.UnsignedSplit`) checks the native zero-prefix/numeral ULE intermediate, preserving implication and unreduced low extracts. Its proof uses quotient/remainder bounds and the canonical primitive implication meaning, not a split-rewrite axiom. `Z3.Bv.PowerOfTwo` proves multiplication/division/remainder by powers of two through concat/extract arithmetic; `Z3.Bv.BlockArithmetic` proves carry-free addition of complementary zero-padded blocks. Both compose with the existing slice checker for bitwise targets, without new bitwise axioms. `Z3.Bv.SelfShift` proves logical right shift of a word by itself is zero, using numeric bit reconstruction and `n < 2^n`, without assigning that meaning to left or arithmetic shifts. Inputs retain the 512-node and 4096-bit primitive bounds. `Z3.Bv.PowerContext` transports power-of-two reductions through bitwise contexts. `Z3.Bv.ShiftArithmetic` supplies modular symbolic-SHL arithmetic; `ShiftProduct` checks multiplication transport and `ShiftCompose` checks nested shifts with the native modular count-overflow guard. `Z3.Bv.OffsetOrder` checks numeral self-bounds, shared-tail n-ary offset comparisons and wraparound intervals using `Z3.Bv.ModularOrder`. The unsigned-split, power-of-two, block-arithmetic, self-shift, low-product, shift-product, shift-composition and offset-order fixtures run every replay; controls cover 65/66-bit words, constants above bit 64, incorrect connectives/guards, overlapping blocks, wrong masks/divisors, shift kinds, opaque shift declarations, count overflow, off-by-one interval endpoints, changed additive tails and oversized widths.
+
+The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. The existing verified Boolean truth-table checker establishes bit equality; a proved reconstruction lemma establishes word equality from all bits. An opaque-first fallback additionally projects unary XNOR and exactly binary NAND/NOR/XNOR; larger negated arities remain opaque. The previous unary-XNOR-only projection is retained when binary expansion exceeds the atom budget. Primitive assumptions specify operator bit meanings, not accepted rewrite equations. Checks are bounded to 512 AST nodes per side, depth 64, widths 1 through 4096, eight opaque atoms per bit, and `width * 2^atoms <= 65536`. These are fail-closed coverage limits, not a claim of an unbounded SAT fallback.
+
+`arena_unit_tests\ArenaBvBitwiseTests.fst` verifies algebraic identities and factoring at widths 1, 8, 65, and 256, mixed numeral masks, wrong atoms, high-bit-only counterexamples, malformed declarations, out-of-range bit indices, and resource limits, including binary negated operators and opaque-first budget regressions. It is also verified by the normal `pulse` command.
+
+The original canonical slice engine (`theories/bv/Z3.Bv.Slice.fst`), inspired by [sea-arena-lean's slice procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Slice.lean), mapped each output position to a constant or a structurally identified `(source expression, bit index)` address. Concat children were normalized LSB-first; extract offsets and zero/sign-extension fill composed into the same canonical bit-address sequence. It streamed the sequence rather than enumerating assignments, and proved word equality from equality at every output bit under primitive slice/extension meanings. Limits remain 512 AST nodes per side, depth 64, and widths 1 through 4096. Native proof transport now preserves sign-extension width and extension amount as well as zero extension.
+
+`arena_unit_tests\ArenaBvSliceTests.fst` verifies nested and crossing slices, concat order and reconstruction, zero/sign/mixed extension fusion, sign fill, malformed parameters, wrong source/offset/high bit, and resource limits, including widths 1, 8, 65, and 256. The normal `pulse` command verifies it.
+
+Slice normalization now composes with AND/OR/XOR/NOT at arbitrary nesting depths within the same bounds: each bit becomes a Boolean formula whose atoms retain both source expression and bit index. The generalized, verified Boolean truth-table checker compares these formulas, allowing bitwise distribution through concat, extract, and extensions without rewrite-specific rules. Equal formulas bypass enumeration; otherwise there are at most eight distinct addresses per bit and `width * 2^addresses <= 65536`. Its theorem composes the existing primitive bitwise and slice meanings; no rewrite-equivalence assumption was added. The slice fixtures include mixed masks, sign/zero fill, and negative controls for swapped sources, distinct indices into the same source, malformed nested declarations, and address/work limits.
+
+The modular-linear normalizer now also compares residues at a requested width inside wider arithmetic terms. Low extraction and sufficiently wide concat suffixes project into the same affine form; addition, subtraction, negation, complement, and constant-scaled multiplication compose with those projections. Matching nonzero-offset slices compare operand residues modulo `2^(high+1)`, not just the output width, so all lower carry bits are retained. The theorem uses the already-required primitive arithmetic and word models; no rewrite equivalence is assumed. The slice fixtures verify widths 1, 8, 65, and 256, including negative controls for lost carries, insufficient slice precision, lost narrow-word overflow, wrong offsets, and projecting beyond the source width. Nonlinear products remain opaque, and the 512-node, depth-64, width-4096 bounds still apply.
+
+Repeat now has faithful native transport (input width plus repetition count) and a primitive periodic bit-address meaning in the slice engine: output bit `k` selects input bit `k mod input_width`. Positive counts, result width, domains, and operand sorts are checked before normalization. The same engine consequently composes repeat with concat, extract, sign fill, and Boolean operators; no repeat-specific rewrite equations are assumed. Focused fixtures cover widths 1, 8, 65, and 256, nested repetition, malformed/zero counts, opaque lookalikes, wrong periods, width limits, and a 65th-bit counterexample. Native F*/OCaml operator constructors and tags are synchronized; the proof corpus exercises the C++ exporter, while separate strict tag verification and ML syntax checks cover the bridge changes, not a full OCaml native-bridge execution.
+
+Constant rotations now use the same periodic bit-address engine: left rotation by `n` maps output bit `k` to `(k + width - n) mod width`, and right rotation maps it to `(k + n) mod width`. Both parameterized rotations and extended rotations with canonical numeral counts are transported and checked; symbolic counts remain opaque. Counts reduce modulo the actual word width, including non-power-of-two widths, and are not truncated to a machine word. Native parameterized counts are decoded as unsigned 32-bit quantities, matching Z3's signed parameter storage. Focused fixtures cover widths 1, 8, 13, 65, and 256, composition, inverse rotations, XOR distribution, malformed declarations, incorrect direction/modulus, and count and data bits above bit 64. No rotation-specific rewrite equations are assumed.
+
+Constant SHL, LSHR, and ASHR now normalize through the same bit-address engine. SHL maps bit `k` to `k - n` when it is nonnegative, LSHR maps to `k + n` when it is below the width, and their other output bits are zero. ASHR maps to `min(k + n, width - 1)`, so oversized counts saturate at the sign bit instead of wrapping or being masked to a machine word. ASHR has faithful native transport; numeral counts must have the operand's width and be canonical. Focused fixtures cover widths 1, 8, 13, 65, and 256, nested shifts, extraction, Boolean composition, sign versus zero fill, malformed counts, and valid and invalid 65-bit count cases. Symbolic counts remain outside this engine; sign-controlled targets use the guard projection described below. The soundness proof uses primitive bit meanings, not shift-rewrite axioms.
+
+Canonical BV conditionals now project each output bit through the proved Boolean ITE constructor. Guards are structurally matched opaque Boolean atoms, distinct from addressed word bits; the existing primitive `choice_model` supplies their branch-selection meaning. Projection composes with NOT/AND/OR/XOR, concat, extract, and sign/zero extension, including nested conditionals. If a branch cannot be normalized within the fuel limit, the entire conditional remains an opaque word atom. No conditional rewrite schema is assumed. Focused fixtures cover widths 1, 8, 13, 65, and 256, malformed declarations, mismatched guards, swapped branches, and high-bit preservation. The next extension connects primitive guards to those addressed word bits.
+
+Guard projection now faithfully transports native `bit2bool` with operand width and bit index, and normalizes it through the same slice engine. One-bit word equality becomes Boolean equality of the projected bits, proved from primitive equality reflection and the word's range. Canonical Boolean constants, NOT, equality, and ITE compose with those projections. The same bounded truth-table engine now also checks Boolean-valued BV rewrites, with typed Boolean reflection preserving the value-equality theorem. Only the primitive bit predicate meaning is added to the model; no sign-fill or conditional rewrite schema is assumed. Fixtures cover widths 1, 8, 13, 65, and 256, wrong bit addresses and polarity, malformed metadata, wider-word equality that must not be truncated to one bit, and high-bit guards above bit 64. Other guards remain opaque; broader word comparison projection remains future work. The original opaque-guard pass runs before projection, preserving its successes when projected guard atoms exceed the truth-table budget; a nine-input guard fixture exercises this fallback.
+
+Packed Boolean words (`mkbv`) now project each addressed bit to its Boolean argument in least-significant-bit-first order. A proved induction over the existing primitive word encoding connects list selection to numeric bit selection; no model assumptions or rewrite schemas are added. Packing composes with guard, conditional, and slice normalization. Fixtures cover widths 1, 8, 13, 65, and 256, reversed bit order, wrong selected indices, malformed metadata and argument sorts, and preservation of bit 64.
+
+Canonical Boolean connectors now compose with bit predicates and packed words: n-ary AND/OR and binary XOR are normalized into the existing proved Boolean engine. A structural induction establishes conjunction/disjunction-list semantics. The primitive Boolean model now gives canonical OR its usual list semantics, including false for an empty list; no rewrite-equivalence axiom is added. The previous Boolean and opaque-guard passes run first, preserving coverage when n-ary projection exceeds the atom budget; nine-input Boolean and packed-word fixtures check this fallback. Noncanonical declarations remain opaque. Fixtures exercise widths 1, 8, 13, 65, and 256, empty/unary junctions, dropped OR operands, polarity and connector confusion, malformed metadata and argument sorts, and bit 64.
+
+The conversion engine (`Z3.Bv.Conversion`) transports INT2BV, UBV2INT and SBV2INT with one explicit word width. Exact integer forms and modular word forms check numerals, signed/unsigned round trips, narrowing, widening, arithmetic casts, signed conditional expansion, concat positional arithmetic, and unsigned integer equalities and bounds. Equality alignment checks the native zero-extension intermediate as well as concat lowering. Nonlinear and n-ary products have a separate pointwise cast-homomorphism proof; other nonlinear terms remain opaque. Soundness uses primitive operator meanings and typed integer/word/Boolean reflection, never conversion-rewrite axioms. The 25 positive and 16 negative fixtures include widths 1, 8, 65 and 66, negative and large integers, malformed metadata, wrong sign fill, lost narrow overflow, wrapped integer equality and changed product factors. Conversion proofs also pass with fresh solvers at unscaled resource limit 10. The common 512-node, depth-64 and width-4096 bounds remain fail-closed.
+
+The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigned/signed addition and subtraction, multiplication overflow, and unsigned/signed multiplication no-overflow/no-underflow predicates. Soundness connects guarded AST recognition to primitive arithmetic meanings using the existing signed-sign and widened-product lemmas; no rewrite equations are assumed. Widened products retain the width-4096 bound. The signed positive-one shortcut excludes width one, where bit pattern 1 denotes -1. The 68 positive and 24 negative fixtures cover widths 1, 8, 65 and 256, constant boundaries, malformed signatures and perturbed results. Both predicate complements and native direct widened-product expansions check, including expansions emitted before constant folding. The new soundness proofs pass with fresh solvers at unscaled resource limit 10. Native transport recognizes internal overflow builtins only under OP_INTERNAL and checks their full signatures; a same-named user function stays opaque. These are independent checker gains, not new generated producer certifications.
+
+The division engine (`Z3.Bv.Division`) recognizes the five genuine internal division/remainder operators by native kind, with guarded binary signatures and explicit word widths. Primitive total division semantics justify public/internal aliases, numeral evaluation, unsigned remainder equalities, narrowing through matched zero/sign extensions, and nested signed remainders with divisible nonzero divisor magnitudes. Zero divisors and signed minimum/-1 retain SMT-LIB bit-vector semantics; configurable div0 functions remain opaque. Remainder equalities retain the existing width-256 equality-recognizer bound. The distribution engine (`Z3.Bv.Distribution`) proves one bounded binary distribution/factoring step, composing with the existing modular-linear checker and optional outer additive zero. It introduces no new semantic axiom. The 90 positive and 24 negative fixtures cover widths 1, 8, 65 and 256, negative divisors, zero division, signed overflow, wrong residues, signs, operands, products and malformed metadata. Both new proof bodies pass with fresh solvers at unscaled resource limit 10. Native bridge tests cover all five internal kinds at four widths and an opaque user namesake. These are checker improvements, not new generated producer certifications.
+
+**Next certification steps:** extend verified generated BV producers to remaining native literal evaluation and polynomial-organization cases, independently of proof-replay gains. For replay, extend modular-polynomial reasoning beyond bounded binary distribution/factoring, extend guard projection to wider word comparisons and add symbolic shift/rotation reasoning, then add a bit-blast fallback with independently checked LRAT refutations. These remaining steps are not implemented or counted as certified here.
+
+
+#### Certification progress by round
+
+Checked counts are matching native cases with zero pending semantic leaves. Newly checked cases and regressions are set differences against the preceding round, not net changes. Producer columns separately count matrix rows marked Certified, not distinct generated rules or native test instances; parentheses show newly certified/regressed rows. Partial producer columns separately count rows marked partial, whose documented subsets do not earn a full-schema tick. A dash means no recorded producer snapshot or preceding snapshot, not zero coverage. Exact row IDs, generated-producer provenance hashes and measurement timestamps are retained in `arena_unit_tests\certification_rounds.json`.
+
+| Round | BV checked | Newly checked BV | Regressed BV | BV partial | All checked | Newly checked overall | Regressed overall | BV producer rows (new/regressed) | All producer rows (new/regressed) | BV partial producer rows (new/regressed) | All partial producer rows (new/regressed) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline: extracted native proofs | 13 | 0 | 0 | 246 | 140 | 0 | 0 | — | — | — | — |
+| Modular-linear BV engine | 31 | 18 | 0 | 228 | 158 | 18 | 0 | — | — | — | — |
+| Pointwise bitwise engine | 51 | 20 | 0 | 208 | 178 | 20 | 0 | — | — | — | — |
+| Canonical slice engine | 69 | 18 | 0 | 190 | 196 | 18 | 0 | — | — | — | — |
+| Composed bitwise/slice engine | 79 | 10 | 0 | 180 | 206 | 10 | 0 | — | — | — | — |
+| Modular arithmetic projection | 84 | 5 | 0 | 175 | 211 | 5 | 0 | — | — | — | — |
+| Periodic repeat normalization | 90 | 6 | 0 | 169 | 217 | 6 | 0 | — | — | — | — |
+| Constant rotation normalization | 96 | 6 | 0 | 163 | 223 | 6 | 0 | — | — | — | — |
+| Constant shift engine | 107 | 11 | 0 | 152 | 234 | 11 | 0 | — | — | — | — |
+| Guarded conditional bit projection | 113 | 6 | 0 | 146 | 240 | 6 | 0 | — | — | — | — |
+| Boolean-to-bit guard projection | 124 | 11 | 0 | 135 | 251 | 11 | 0 | — | — | — | — |
+| Packed Boolean word projection | 127 | 3 | 0 | 132 | 254 | 3 | 0 | — | — | — | — |
+| Canonical Boolean connector projection | 129 | 2 | 0 | 130 | 256 | 2 | 0 | — | — | — | — |
+| N-ary Boolean OR guard projection | 129 | 0 | 0 | 130 | 256 | 0 | 0 | 130 (—/—) | 171 (—/—) | — | — |
+| Certified unary BV ADD/MUL producers | 129 | 0 | 0 | 130 | 256 | 0 | 0 | 131 (+1/-0) | 172 (+1/-0) | — | — |
+| Certified unary BV bitwise producers | 129 | 0 | 0 | 130 | 256 | 0 | 0 | 132 (+1/-0) | 173 (+1/-0) | — | — |
+| Certified unary XNOR proof replay | 130 | 1 | 0 | 129 | 257 | 1 | 0 | 132 (+0/-0) | 173 (+0/-0) | — | — |
+| Certified unary XNOR producer | 130 | 0 | 0 | 129 | 257 | 0 | 0 | 133 (+1/-0) | 174 (+1/-0) | — | — |
+| Connected verified unsigned BV order replay | 136 | 6 | 0 | 123 | 263 | 6 | 0 | 133 (+0/-0) | 174 (+0/-0) | — | — |
+| Binary NAND/NOR/XNOR proof replay | 137 | 1 | 0 | 122 | 264 | 1 | 0 | 133 (+0/-0) | 174 (+0/-0) | — | — |
+| Generated binary BV MUL-by-ALL reducer | 137 | 0 | 0 | 122 | 264 | 0 | 0 | 133 (+0/-0) | 174 (+0/-0) | 1 (—/—) | 1 (—/—) |
+| F* theory layout and separate-compilation interfaces | 137 | 0 | 0 | 122 | 264 | 0 | 0 | 133 (+0/-0) | 174 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Generated zero-dividend remainders | 156 | 19 | 0 | 103 | 283 | 19 | 0 | 135 (+2/-0) | 176 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Lean parity: direct BV rewrites and modular equality | 156 | 0 | 0 | 103 | 283 | 0 | 0 | 133 (+0/-2) | 174 (+0/-2) | 1 (+0/-0) | 1 (+0/-0) |
+| Signed BV semantics and concat order | 174 | 18 | 0 | 85 | 301 | 18 | 0 | 135 (+2/-0) | 176 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| BV semantic bridges | 178 | 4 | 0 | 81 | 305 | 4 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| BV primitive definitions | 186 | 8 | 0 | 73 | 313 | 8 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Generic finite-domain basic rewrites | 187 | 1 | 0 | 72 | 315 | 2 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Progress dashboard integration | 187 | 0 | 0 | 72 | 315 | 0 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Word equality reflection | 191 | 4 | 0 | 68 | 319 | 4 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Arithmetic polynomial bridges | 191 | 0 | 0 | 68 | 327 | 8 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| BV arithmetic, shifts and offsets | 206 | 15 | 0 | 53 | 334 | 15 | 8 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Merged BV and polynomial checker milestone | 206 | 0 | 0 | 53 | 342 | 8 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Guarded arithmetic division and symbolic producers | 191 | 0 | 15 | 68 | 332 | 5 | 15 | 135 (+0/-0) | 178 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Final merged BV milestone | 206 | 15 | 0 | 53 | 347 | 15 | 0 | 135 (+0/-0) | 176 (+0/-2) | 1 (+0/-0) | 1 (+0/-0) |
+| Merged producer evidence and BV milestone | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 178 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Seq-1: certified sequence and regex algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 183 (+5/-0) | 1 (+0/-0) | 9 (+8/-0) |
+| Seq-2: certified regex Boolean algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 188 (+5/-0) | 1 (+0/-0) | 13 (+4/-0) |
+| Seq-3: certified extraction and access boundaries | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 194 (+6/-0) | 1 (+0/-0) | 18 (+5/-0) |
+| Seq-4: certified predicates and membership | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 203 (+9/-0) | 1 (+0/-0) | 18 (+0/-0) |
+| Seq-5 dual-track regex closure certification | 206 | 0 | 0 | 53 | 359 | 12 | 0 | 135 (+0/-0) | 212 (+9/-0) | 1 (+0/-0) | 20 (+2/-0) |
+| BV integer conversions | 220 | 14 | 0 | 39 | 362 | 14 | 11 | 135 (+0/-0) | 203 (+0/-9) | 1 (+0/-0) | 18 (+0/-2) |
+| finite-set-fs1-14 | 206 | 0 | 14 | 53 | 359 | 11 | 14 | 135 (+0/-0) | 226 (+23/-0) | 1 (+0/-0) | 20 (+2/-0) |
+| Merged BV conversions and regex closure | 220 | 14 | 0 | 39 | 373 | 14 | 0 | 135 (+0/-0) | 212 (+0/-14) | 1 (+0/-0) | 20 (+0/-0) |
+| array-a1-13 | 206 | 0 | 14 | 53 | 359 | 0 | 14 | 135 (+0/-0) | 230 (+18/-0) | 1 (+0/-0) | 29 (+9/-0) |
+| Seq-6 independent regex Boolean checker | 206 | 0 | 0 | 53 | 387 | 28 | 0 | 135 (+0/-0) | 230 (+0/-0) | 1 (+0/-0) | 29 (+0/-0) |
+| Integrated BV conversions, casts and finite sets | 220 | 14 | 0 | 39 | 382 | 14 | 19 | 135 (+0/-0) | 226 (+0/-4) | 1 (+0/-0) | 20 (+0/-9) |
+| datatype-dt1-11 | 206 | 0 | 14 | 53 | 387 | 19 | 14 | 135 (+0/-0) | 241 (+15/-0) | 1 (+0/-0) | 29 (+9/-0) |
+| Seq-7 independent sequence boundaries | 206 | 0 | 0 | 53 | 401 | 14 | 0 | 135 (+0/-0) | 230 (+0/-11) | 1 (+0/-0) | 29 (+0/-0) |
+| BV conversion batch with Seq-6 and private producers | 220 | 14 | 0 | 39 | 401 | 14 | 14 | 135 (+0/-0) | 241 (+11/-0) | 1 (+0/-0) | 20 (+0/-9) |
+| BV conversion publication: identical-transport native refresh | 220 | 0 | 0 | 39 | 401 | 0 | 0 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| Seq-7 merged datatype evidence | 206 | 0 | 14 | 53 | 401 | 14 | 14 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 29 (+9/-0) |
+| Seq-7 publication with integrated BV evidence | 220 | 14 | 0 | 39 | 415 | 14 | 0 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-9) |
+| BV overflow predicates | 235 | 15 | 0 | 24 | 430 | 15 | 0 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| Seq-8 independent sequence algebra | 235 | 0 | 0 | 24 | 441 | 11 | 0 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| BV division and distribution: ten checker gaps | 245 | 10 | 0 | 14 | 440 | 10 | 11 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| arithmetic-zero-consecutive-seq8-merged | 235 | 0 | 10 | 24 | 454 | 24 | 10 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| arithmetic-typed-product-sign | 235 | 0 | 0 | 24 | 455 | 1 | 0 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| BV division and Seq algebra integration | 245 | 10 | 0 | 14 | 451 | 10 | 14 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| F-star fixture isolation and NBE | 235 | 0 | 10 | 24 | 455 | 14 | 10 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| arithmetic-typed-cast-comparison | 235 | 0 | 0 | 24 | 456 | 1 | 0 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| BV division, sequence and arithmetic integration | 245 | 10 | 0 | 14 | 464 | 10 | 2 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| arithmetic-cast-comparison-shared-bv-merged | 235 | 0 | 10 | 24 | 456 | 2 | 10 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| BV division integration with optimized checker compilation | 245 | 10 | 0 | 14 | 465 | 10 | 1 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| arithmetic-guarded-self-division | 235 | 0 | 10 | 24 | 459 | 4 | 10 | 135 (+0/-0) | 241 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| Seq-9 scalar results and native transport | 235 | 0 | 0 | 24 | 470 | 11 | 0 | 135 (+0/-0) | 242 (+1/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| arithmetic-modular-normalization | 235 | 0 | 0 | 24 | 463 | 4 | 11 | 135 (+0/-0) | 241 (+0/-1) | 1 (+0/-0) | 20 (+0/-0) |
+| arithmetic-modular-sequence-merged | 235 | 0 | 0 | 24 | 474 | 11 | 0 | 135 (+0/-0) | 242 (+1/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| arithmetic-modular-congruence | 235 | 0 | 0 | 24 | 477 | 3 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| arithmetic-quotient-normalization | 235 | 0 | 0 | 24 | 482 | 5 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| Seq-10 concat-aware predicates | 235 | 0 | 0 | 24 | 495 | 13 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 21 (+1/-0) |
+| arithmetic-guarded-factor-cancellation | 235 | 0 | 0 | 24 | 496 | 1 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 21 (+0/-0) |
+| accept-finite-set-fs1-14 | 235 | 0 | 0 | 24 | 510 | 14 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 21 (+0/-0) |
+| Seq-11 length-aware traversal | 235 | 0 | 0 | 24 | 508 | 12 | 14 | 135 (+0/-0) | 244 (+2/-0) | 1 (+0/-0) | 21 (+0/-0) |
+| BV division integration with quotient, modular and Seq-10 gains | 245 | 10 | 0 | 14 | 506 | 10 | 12 | 135 (+0/-0) | 242 (+0/-2) | 1 (+0/-0) | 21 (+0/-0) |
+| finite-field-ff1-14 | 235 | 0 | 10 | 24 | 510 | 14 | 10 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+14/-0) |
+| arithmetic-modulo-range | 235 | 0 | 0 | 24 | 511 | 1 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-0) |
+| Seq-11 integrated finite-set replay | 235 | 0 | 0 | 24 | 522 | 12 | 1 | 135 (+0/-0) | 244 (+2/-0) | 1 (+0/-0) | 21 (+0/-14) |
+| BV division batch integrated with finite-set acceptance | 245 | 10 | 0 | 14 | 520 | 10 | 12 | 135 (+0/-0) | 242 (+0/-2) | 1 (+0/-0) | 21 (+0/-0) |
+| arena3: ten scoped BV division and distribution closures | 245 | 0 | 0 | 14 | 521 | 1 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+14/-0) |
+| arithmetic-signed-remainder-meaning | 235 | 0 | 10 | 24 | 515 | 4 | 10 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-0) |
+| accept-finite-field-ff1-13 | 235 | 0 | 0 | 24 | 524 | 13 | 4 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-0) |
+| Seq-11 merged modulo and finite-field replay | 235 | 0 | 0 | 24 | 533 | 12 | 3 | 135 (+0/-0) | 244 (+2/-0) | 1 (+0/-0) | 35 (+0/-0) |
+| array-a2-11 | 235 | 0 | 0 | 24 | 524 | 3 | 12 | 135 (+0/-0) | 242 (+0/-2) | 1 (+0/-0) | 46 (+11/-0) |
+| arithmetic-signed-remainder-completion | 235 | 0 | 0 | 24 | 518 | 7 | 13 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-11) |
+| arena3: seven standard-semantics BV closures | 252 | 17 | 0 | 7 | 528 | 17 | 7 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-0) |
+| Seq-12: 10 ACCEPTs + 4 certified schemas | 235 | 0 | 17 | 24 | 543 | 32 | 17 | 135 (+0/-0) | 244 (+2/-0) | 1 (+0/-0) | 36 (+1/-0) |
+| accept-array-a1-13 | 235 | 0 | 0 | 24 | 537 | 16 | 22 | 135 (+0/-0) | 242 (+0/-2) | 1 (+0/-0) | 46 (+11/-1) |
+| arithmetic-indexed-divisibility | 235 | 0 | 0 | 24 | 519 | 8 | 26 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-11) |
+| finite-set-fs2-10 | 235 | 0 | 0 | 24 | 537 | 26 | 8 | 135 (+0/-0) | 245 (+3/-0) | 1 (+0/-0) | 53 (+18/-0) |
+| Seq-13: 11 ACCEPTs + 6 certified schemas | 235 | 0 | 0 | 24 | 554 | 33 | 16 | 135 (+0/-0) | 244 (+2/-3) | 1 (+0/-0) | 37 (+2/-18) |
+| Four-branch integration 928348748 | 245 | 10 | 0 | 14 | 550 | 17 | 21 | 135 (+0/-0) | 244 (+0/-0) | 1 (+0/-0) | 46 (+11/-2) |
+| arena3 retained evidence integration f8bdc579e | 252 | 7 | 0 | 7 | 557 | 7 | 0 | 135 (+0/-0) | 244 (+0/-0) | 1 (+0/-0) | 46 (+0/-0) |
+| arena1-merge-f8bdc579e | 245 | 0 | 7 | 14 | 563 | 13 | 7 | 135 (+0/-0) | 247 (+3/-0) | 1 (+0/-0) | 53 (+7/-0) |
+| arena3: thirteen Int-array proof closures | 252 | 7 | 0 | 7 | 570 | 7 | 0 | 135 (+0/-0) | 244 (+0/-3) | 1 (+0/-0) | 46 (+0/-7) |
+| arithmetic-native-unary-identities | 245 | 0 | 7 | 14 | 557 | 7 | 20 | 135 (+0/-0) | 244 (+0/-0) | 1 (+0/-0) | 46 (+0/-0) |
+| Seq-14: 12 ACCEPTs + 5 certified schemas | 245 | 0 | 0 | 14 | 583 | 33 | 7 | 135 (+0/-0) | 247 (+3/-0) | 1 (+0/-0) | 50 (+4/-0) |
+| accept-finite-set-fs2-10 | 245 | 0 | 0 | 14 | 573 | 23 | 33 | 135 (+0/-0) | 247 (+3/-3) | 1 (+0/-0) | 53 (+7/-4) |
+| Four-branch integration bf9a128d7 | 252 | 7 | 0 | 7 | 595 | 32 | 10 | 135 (+0/-0) | 247 (+0/-0) | 1 (+0/-0) | 55 (+2/-0) |
+| arithmetic-integer-absolute-values | 245 | 0 | 7 | 14 | 559 | 5 | 41 | 135 (+0/-0) | 244 (+0/-3) | 1 (+0/-0) | 46 (+0/-9) |
+| Seq-15: 10 ACCEPTs + 1 certified schema | 245 | 0 | 0 | 14 | 593 | 43 | 9 | 135 (+0/-0) | 248 (+4/-0) | 1 (+0/-0) | 50 (+4/-0) |
+| pb-pb1-11 | 245 | 0 | 0 | 14 | 573 | 23 | 43 | 135 (+0/-0) | 247 (+3/-4) | 1 (+0/-0) | 64 (+18/-4) |
+| arena1-merge-fdf185848 | 252 | 7 | 0 | 7 | 605 | 32 | 0 | 135 (+0/-0) | 247 (+0/-0) | 1 (+0/-0) | 66 (+2/-0) |
+| arena3: twenty integer PB proof closures | 252 | 0 | 0 | 7 | 615 | 20 | 10 | 135 (+0/-0) | 247 (+0/-0) | 1 (+0/-0) | 55 (+0/-11) |
+| arithmetic-absolute-values-arena-integration | 252 | 0 | 0 | 7 | 600 | 5 | 20 | 135 (+0/-0) | 244 (+0/-3) | 1 (+0/-0) | 46 (+0/-9) |
+| Arena4: post-Seq-15 arena integration | 252 | 0 | 0 | 7 | 617 | 22 | 5 | 135 (+0/-0) | 251 (+7/-0) | 1 (+0/-0) | 57 (+11/-0) |
+| Four-branch integration e5bafc831 | 252 | 0 | 0 | 7 | 620 | 13 | 10 | 135 (+0/-0) | 250 (+0/-1) | 1 (+0/-0) | 57 (+0/-0) |
+| arithmetic-modular-coefficient-inversion | 252 | 0 | 0 | 7 | 603 | 5 | 22 | 135 (+0/-0) | 244 (+0/-6) | 1 (+0/-0) | 46 (+0/-11) |
+| accept-pb-pb1-10 | 252 | 0 | 0 | 7 | 615 | 20 | 8 | 135 (+0/-0) | 247 (+3/-0) | 1 (+0/-0) | 66 (+20/-0) |
+| arena1-merge-d8084dceb | 252 | 0 | 0 | 7 | 630 | 15 | 0 | 135 (+0/-0) | 250 (+3/-0) | 1 (+0/-0) | 68 (+2/-0) |
+| arena3: retained d8084 integration | 252 | 0 | 0 | 7 | 640 | 10 | 0 | 135 (+0/-0) | 250 (+0/-0) | 1 (+0/-0) | 57 (+0/-11) |
+| Arena4: pre-Seq-16 arena integration | 252 | 0 | 0 | 7 | 630 | 10 | 20 | 135 (+0/-0) | 251 (+1/-0) | 1 (+0/-0) | 57 (+0/-0) |
+| Four-branch integration 4f3f40277 | 252 | 0 | 0 | 7 | 652 | 22 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 68 (+11/-0) |
+| accept-datatype-dt1-11-arena3 | 252 | 0 | 0 | 7 | 651 | 11 | 12 | 135 (+0/-0) | 250 (+0/-1) | 1 (+0/-0) | 57 (+0/-11) |
+| arithmetic-modular-inverse-arena-union | 252 | 0 | 0 | 7 | 625 | 5 | 31 | 135 (+0/-0) | 250 (+0/-0) | 1 (+0/-0) | 57 (+0/-0) |
+| pb-pb2-10 | 252 | 0 | 0 | 7 | 630 | 10 | 5 | 135 (+0/-0) | 250 (+0/-0) | 1 (+0/-0) | 78 (+21/-0) |
+| arena1-merge-22d4b7b1d | 252 | 0 | 0 | 7 | 652 | 22 | 0 | 135 (+0/-0) | 251 (+1/-0) | 1 (+0/-0) | 78 (+0/-0) |
+| arena3: retained 22d4 integration | 252 | 0 | 0 | 7 | 663 | 11 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 68 (+0/-10) |
+| Four-branch integration 4590461fd | 252 | 0 | 0 | 7 | 666 | 3 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 78 (+10/-0) |
+| arena3-array-boolean-10-2026-12-15 | 252 | 0 | 0 | 7 | 673 | 10 | 3 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 68 (+0/-10) |
+| fs-fs3-10 | 252 | 0 | 0 | 7 | 662 | 10 | 21 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 78 (+10/-0) |
+| arena3: retained be24 integration | 252 | 0 | 0 | 7 | 676 | 24 | 10 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 78 (+0/-0) |
+| arena1-retained-union-fs3-be24e0491 | 252 | 0 | 0 | 7 | 676 | 10 | 10 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 78 (+0/-0) |
+| Seq-16: 11 ACCEPTs + 1 certified schema | 252 | 0 | 0 | 7 | 641 | 11 | 46 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 58 (+1/-21) |
+| Four-branch integration 54b47f076 | 252 | 0 | 0 | 7 | 676 | 46 | 11 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 78 (+21/-1) |
+| Arena4: post-Seq-16 arena integration | 252 | 0 | 0 | 7 | 677 | 11 | 10 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+1/-0) |
+| Four-branch integration 8b0f0e987 | 252 | 0 | 0 | 7 | 697 | 20 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-0) |
+| arena3-array-function-10-2026-12-15 | 252 | 0 | 0 | 7 | 686 | 10 | 21 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 78 (+0/-1) |
+| arithmetic-sequence-length-nonnegativity | 252 | 0 | 0 | 7 | 656 | 1 | 31 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 68 (+0/-10) |
+| Arena4: pre-Seq-17 arena integration | 252 | 0 | 0 | 7 | 687 | 32 | 1 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+11/-0) |
+| arena3: retained e6ab integration | 252 | 0 | 0 | 7 | 707 | 20 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-0) |
+| Four-branch integration adeb0e12b | 252 | 0 | 0 | 7 | 698 | 1 | 10 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-0) |
+| finite-set-fs3-10 | 252 | 0 | 0 | 7 | 676 | 0 | 22 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 88 (+10/-1) |
+| arena1-retained-union-fs3-e6ab22391 | 252 | 0 | 0 | 7 | 697 | 21 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 89 (+1/-0) |
+| Seq-17: 12 ACCEPTs + 3 certified schemas | 252 | 0 | 0 | 7 | 699 | 12 | 10 | 135 (+0/-0) | 254 (+3/-0) | 1 (+0/-0) | 79 (+0/-10) |
+| arithmetic-int-power-units-numerals | 252 | 0 | 0 | 7 | 700 | 13 | 12 | 135 (+0/-0) | 251 (+0/-3) | 1 (+0/-0) | 79 (+0/-0) |
+| Four-branch integration 049787b17 | 252 | 0 | 0 | 7 | 708 | 10 | 2 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 89 (+10/-0) |
+| arena3-binder-11-2026-12-15 | 252 | 0 | 0 | 7 | 718 | 11 | 1 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-10) |
+| arena3: retained a8fb integration | 252 | 0 | 0 | 7 | 719 | 1 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-0) |
+| arithmetic-int-power-lf-publication | 252 | 0 | 0 | 7 | 700 | 2 | 21 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-0) |
+| Arena4: post-Seq-17 arena integration | 254 | 2 | 0 | 5 | 712 | 14 | 2 | 135 (+0/-0) | 254 (+3/-0) | 1 (+0/-0) | 79 (+0/-0) |
+| Four-branch integration 9815404ca | 254 | 0 | 0 | 5 | 710 | 10 | 12 | 135 (+0/-0) | 251 (+0/-3) | 1 (+0/-0) | 89 (+10/-0) |
+| arena3: retained a19 integration | 254 | 0 | 0 | 5 | 721 | 11 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 89 (+0/-0) |
+| binder-accept-10 | 252 | 0 | 2 | 7 | 707 | 0 | 14 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 89 (+0/-0) |
+| arena1-retained-union-binders-a19a20355 | 254 | 2 | 0 | 5 | 720 | 13 | 0 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 89 (+0/-0) |
+| arithmetic-int-power-conditional-choices | 254 | 0 | 0 | 5 | 706 | 6 | 20 | 135 (+0/-0) | 251 (+0/-0) | 1 (+0/-0) | 79 (+0/-10) |
+| Four-branch integration 3c2c2b1e6 | 254 | 0 | 0 | 5 | 735 | 33 | 4 | 135 (+0/-0) | 254 (+3/-0) | 1 (+0/-0) | 89 (+10/-0) |
+| boolean-b1-18 | 254 | 0 | 0 | 5 | 720 | 0 | 15 | 135 (+0/-0) | 251 (+0/-3) | 1 (+0/-0) | 107 (+18/-0) |
+| arena1-retained-union-boolean-3f49bc264 | 254 | 0 | 0 | 5 | 735 | 15 | 0 | 135 (+0/-0) | 254 (+3/-0) | 1 (+0/-0) | 107 (+0/-0) |
+| arena3: retained tenth integration | 254 | 0 | 0 | 5 | 735 | 0 | 0 | 135 (+0/-0) | 254 (+0/-0) | 1 (+0/-0) | 89 (+0/-18) |
+| Seq-18: 10 ACCEPTs + 1 partial certified schema | 254 | 0 | 0 | 5 | 722 | 10 | 23 | 135 (+0/-0) | 254 (+0/-0) | 1 (+0/-0) | 80 (+1/-10) |
+| Four-branch integration b7e01deeb | 254 | 0 | 0 | 5 | 739 | 27 | 10 | 135 (+0/-0) | 254 (+0/-0) | 1 (+0/-0) | 107 (+28/-1) |
+| arithmetic-int-power-unit-producer | 254 | 0 | 0 | 5 | 706 | 0 | 33 | 135 (+0/-0) | 252 (+1/-3) | 1 (+0/-0) | 89 (+0/-18) |
+| arithmetic-int-power-unit-lf-publication | 254 | 0 | 0 | 5 | 706 | 0 | 0 | 135 (+0/-0) | 252 (+0/-0) | 1 (+0/-0) | 89 (+0/-0) |
+| arena3: retained eleventh integration | 254 | 0 | 0 | 5 | 739 | 33 | 0 | 135 (+0/-0) | 254 (+3/-1) | 1 (+0/-0) | 107 (+18/-0) |
+| Post-Seq-18 arena integration | 254 | 0 | 0 | 5 | 745 | 10 | 4 | 135 (+0/-0) | 254 (+0/-0) | 1 (+0/-0) | 90 (+1/-18) |
+| Four-branch integration b10184884 | 254 | 0 | 0 | 5 | 749 | 4 | 0 | 135 (+0/-0) | 255 (+1/-0) | 1 (+0/-0) | 108 (+18/-0) |
+| floating-point-structural-12 | 254 | 0 | 0 | 5 | 747 | 12 | 14 | 135 (+0/-0) | 254 (+0/-1) | 1 (+0/-0) | 107 (+0/-1) |
+| arithmetic-int-power-expansion | 254 | 0 | 0 | 5 | 709 | 7 | 45 | 135 (+0/-0) | 255 (+1/-0) | 1 (+0/-0) | 107 (+0/-0) |
+| arena1-retained-union-fp12-062a6a2f4 | 254 | 0 | 0 | 5 | 761 | 55 | 3 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 108 (+1/-0) |
+| Four-branch integration 9e43f7a57 | 254 | 0 | 0 | 5 | 761 | 0 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 108 (+0/-0) |
+| arena3: retained integration 81a330c61 | 254 | 0 | 0 | 5 | 771 | 10 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 108 (+0/-0) |
+| Seq-19: 10 ACCEPTs + 2 complete certified schemas | 254 | 0 | 0 | 5 | 759 | 10 | 22 | 135 (+0/-0) | 256 (+2/-1) | 1 (+0/-0) | 108 (+0/-0) |
+| accept-typed-value-10 | 254 | 0 | 0 | 5 | 749 | 10 | 20 | 135 (+0/-0) | 254 (+0/-2) | 1 (+0/-0) | 107 (+0/-1) |
+| arithmetic-int-power-zero-equality | 254 | 0 | 0 | 5 | 710 | 4 | 43 | 135 (+0/-0) | 255 (+1/-0) | 1 (+0/-0) | 108 (+1/-0) |
+| floating-point-fp1-12 | 254 | 0 | 0 | 5 | 761 | 55 | 4 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 120 (+12/-0) |
+| arena1-retained-union-fp1-81a330c61 | 254 | 0 | 0 | 5 | 761 | 0 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 120 (+0/-0) |
+| Post-Seq-19 arena integration | 254 | 0 | 0 | 5 | 771 | 10 | 0 | 135 (+0/-0) | 257 (+2/-0) | 1 (+0/-0) | 108 (+0/-12) |
+| Four-branch integration 8ddde9e9d | 254 | 0 | 0 | 5 | 764 | 3 | 10 | 135 (+0/-0) | 255 (+0/-2) | 1 (+0/-0) | 108 (+0/-0) |
+| arena3: retained integration 86627ea88 | 254 | 0 | 0 | 5 | 774 | 10 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 108 (+0/-0) |
+| floating-point-special-arithmetic-10 | 254 | 0 | 0 | 5 | 771 | 10 | 13 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 120 (+12/-0) |
+| arena1-retained-union-fp2-86627ea88 | 254 | 0 | 0 | 5 | 774 | 3 | 0 | 135 (+0/-0) | 255 (+0/-0) | 1 (+0/-0) | 120 (+0/-0) |
+| Seq-20: 11 ACCEPTs + 3 certified reversal schemas | 254 | 0 | 0 | 5 | 782 | 21 | 13 | 135 (+0/-0) | 258 (+3/-0) | 1 (+0/-0) | 109 (+1/-12) |
+| Four-branch integration 36dc20a6f | 254 | 0 | 0 | 5 | 794 | 23 | 11 | 135 (+0/-0) | 257 (+0/-1) | 1 (+0/-0) | 120 (+12/-1) |
+| floating-point-fp2-special-arithmetic | 254 | 0 | 0 | 5 | 774 | 0 | 20 | 135 (+0/-0) | 255 (+0/-2) | 1 (+0/-0) | 130 (+10/-0) |
+| arena1-retained-union-fp-producer-122d075fc | 254 | 0 | 0 | 5 | 794 | 20 | 0 | 135 (+0/-0) | 257 (+2/-0) | 1 (+0/-0) | 130 (+0/-0) |
+| Post-Seq-20 arena merge: retain 191 Seq ACCEPTs | 254 | 0 | 0 | 5 | 785 | 11 | 20 | 135 (+0/-0) | 258 (+1/-0) | 1 (+0/-0) | 109 (+1/-22) |
+| Four-branch integration 1f52c4625 | 254 | 0 | 0 | 5 | 805 | 20 | 0 | 135 (+0/-0) | 258 (+0/-0) | 1 (+0/-0) | 131 (+22/-0) |
+| floating-point-exact-conversions | 254 | 0 | 0 | 5 | 804 | 10 | 11 | 135 (+0/-0) | 257 (+0/-1) | 1 (+0/-0) | 130 (+0/-1) |
+| arena1-retained-union-fp-conversion-24ced64a4 | 254 | 0 | 0 | 5 | 815 | 11 | 0 | 135 (+0/-0) | 258 (+1/-0) | 1 (+0/-0) | 131 (+1/-0) |
+| Seq-21: 10 ACCEPTs + 4 certified bounded-loop schemas | 254 | 0 | 0 | 5 | 815 | 10 | 10 | 135 (+0/-0) | 261 (+3/-0) | 1 (+0/-0) | 122 (+1/-10) |
+| Four-branch integration 1ba2f632b | 254 | 0 | 0 | 5 | 815 | 10 | 10 | 135 (+0/-0) | 258 (+0/-3) | 1 (+0/-0) | 131 (+10/-1) |
+| Post-Seq-21 arena merge: retain 201 Seq ACCEPTs | 254 | 0 | 0 | 5 | 815 | 10 | 10 | 135 (+0/-0) | 261 (+3/-0) | 1 (+0/-0) | 132 (+1/-0) |
+| basic-typed-choice-producers | 254 | 0 | 0 | 5 | 815 | 10 | 10 | 135 (+0/-0) | 258 (+0/-3) | 1 (+0/-0) | 141 (+10/-1) |
+| Four-branch integration 5dad975b0 | 254 | 0 | 0 | 5 | 825 | 10 | 0 | 135 (+0/-0) | 261 (+3/-0) | 1 (+0/-0) | 132 (+1/-10) |
+| arena1-retained-union-basic-choice-528740240 | 254 | 0 | 0 | 5 | 815 | 0 | 10 | 135 (+0/-0) | 258 (+0/-3) | 1 (+0/-0) | 141 (+10/-1) |
+| Four-branch integration 4ea8f9159 | 254 | 0 | 0 | 5 | 825 | 10 | 0 | 135 (+0/-0) | 261 (+3/-0) | 1 (+0/-0) | 142 (+1/-0) |
+| character-native-primitives | 254 | 0 | 0 | 5 | 825 | 10 | 10 | 135 (+0/-0) | 258 (+0/-3) | 1 (+0/-0) | 141 (+0/-1) |
+| arena1-retained-union-character-2132e4d42 | 254 | 0 | 0 | 5 | 835 | 10 | 0 | 135 (+0/-0) | 261 (+3/-0) | 1 (+0/-0) | 142 (+1/-0) |
+| Seq-22: 10 ACCEPTs + 2 certified closure schemas | 254 | 0 | 0 | 5 | 835 | 10 | 10 | 135 (+0/-0) | 263 (+2/-0) | 1 (+0/-0) | 132 (+0/-10) |
+| Four-branch integration 1b55723a4 | 254 | 0 | 0 | 5 | 835 | 10 | 10 | 135 (+0/-0) | 261 (+0/-2) | 1 (+0/-0) | 142 (+10/-0) |
+| basic-guarded-equality-producers | 254 | 0 | 0 | 5 | 835 | 0 | 0 | 135 (+0/-0) | 261 (+0/-0) | 1 (+0/-0) | 152 (+10/-0) |
+| Post-Seq-22 Basic integration: retained F* replay | 254 | 0 | 0 | 5 | 835 | 10 | 10 | 135 (+0/-0) | 263 (+2/-0) | 1 (+0/-0) | 142 (+0/-10) |
+| arena1-retained-union-basic-equality-917db5278 | 254 | 0 | 0 | 5 | 835 | 10 | 10 | 135 (+0/-0) | 261 (+0/-2) | 1 (+0/-0) | 152 (+10/-0) |
+| Four-branch integration c892a5334 | 254 | 0 | 0 | 5 | 845 | 10 | 0 | 135 (+0/-0) | 263 (+2/-0) | 1 (+0/-0) | 142 (+0/-10) |
+| regex-language-algebra | 254 | 0 | 0 | 5 | 845 | 8 | 8 | 135 (+0/-0) | 261 (+0/-2) | 1 (+0/-0) | 152 (+10/-0) |
+| Four-branch integration 9c7dfade9 | 254 | 0 | 0 | 5 | 845 | 8 | 8 | 135 (+0/-0) | 263 (+2/-0) | 1 (+0/-0) | 152 (+0/-0) |
+| arena1-retained-union-regex-algebra-0b8debde1 | 254 | 0 | 0 | 5 | 853 | 8 | 0 | 135 (+0/-0) | 263 (+0/-0) | 1 (+0/-0) | 152 (+0/-0) |
+| Seq-23: +10 owned membership ACCEPTs, +2 certified producer schemas | 254 | 0 | 0 | 5 | 855 | 10 | 8 | 135 (+0/-0) | 264 (+1/-0) | 1 (+0/-0) | 142 (+0/-10) |
+| Four-branch integration 4cf0846a6 | 254 | 0 | 0 | 5 | 853 | 8 | 10 | 135 (+0/-0) | 263 (+0/-1) | 1 (+0/-0) | 152 (+10/-0) |
+| array-typed-two-index-producers | 254 | 0 | 0 | 5 | 853 | 0 | 0 | 135 (+0/-0) | 263 (+0/-0) | 1 (+0/-0) | 159 (+7/-0) |
+| Four-branch integration 03b75eef3 | 254 | 0 | 0 | 5 | 863 | 10 | 0 | 135 (+0/-0) | 264 (+1/-0) | 1 (+0/-0) | 152 (+0/-7) |
+| Post-Seq-23 Basic integration: full matching replay | 254 | 0 | 0 | 5 | 855 | 0 | 8 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 152 (+0/-0) |
+| arena1-retained-union-array-membership-3dc59d737 | 254 | 0 | 0 | 5 | 863 | 8 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+7/-0) |
+| Four-branch integration cf9b837b8 | 254 | 0 | 0 | 5 | 863 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| regex-structural-language | 254 | 0 | 0 | 5 | 873 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arena1-retained-structural-array-ae5574421 | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Four-branch integration c3471094b | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-opaque-index-producers | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arena1-retained-opaque-index-40fb060c7 | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Four-branch integration c966f31fc | 254 | 0 | 0 | 5 | 873 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arena3: retained integration 6d4133b29 | 258 | 4 | 0 | 1 | 883 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Seq-24: +10 owned ACCEPTs +2 producer schemas | 254 | 0 | 4 | 5 | 873 | 10 | 20 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 153 (+1/-7) |
+| regex-ground-membership | 254 | 0 | 0 | 5 | 883 | 17 | 7 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+7/-1) |
+| accept-indexed-legacy-10 | 258 | 4 | 0 | 1 | 784 | 10 | 109 | 135 (+0/-0) | 255 (+0/-9) | 1 (+0/-0) | 108 (+0/-51) |
+| arena1-retained-ground-regex-c2af5dc29 | 254 | 0 | 4 | 5 | 883 | 109 | 10 | 135 (+0/-0) | 264 (+9/-0) | 1 (+0/-0) | 159 (+51/-0) |
+| array-opaque-boolean-producers | 254 | 0 | 0 | 5 | 883 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Post-Seq-24: merged factor/Array/regex validation | 254 | 0 | 0 | 5 | 883 | 7 | 7 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 160 (+1/-0) |
+| regex-language-emptiness-reversal | 254 | 0 | 0 | 5 | 893 | 17 | 7 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-1) |
+| array-two-coordinate-boolean-producers | 254 | 0 | 0 | 5 | 893 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| regex-interval-word-languages | 254 | 0 | 0 | 5 | 903 | 10 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arithmetic-int-odd-power-sign | 254 | 0 | 0 | 5 | 711 | 2 | 194 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Seq-25: +10 owned ACCEPTs +2 producer schemas | 254 | 0 | 0 | 5 | 893 | 184 | 2 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 161 (+2/-0) |
+| arithmetic-int-odd-product-sign | 254 | 0 | 0 | 5 | 712 | 3 | 184 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-2) |
+| array-indexed-store-equality-producers | 254 | 0 | 0 | 5 | 903 | 194 | 3 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arithmetic-int-common-exponent | 254 | 0 | 0 | 5 | 713 | 4 | 194 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| sequence-equality-cancellation | 254 | 0 | 0 | 5 | 915 | 206 | 4 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arithmetic-int-common-base | 254 | 0 | 0 | 5 | 714 | 5 | 206 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-binary-function-read-producers | 254 | 0 | 0 | 5 | 915 | 206 | 5 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Seq-26: +10 owned ACCEPTs +2 loop witness schemas | 254 | 0 | 0 | 5 | 903 | 13 | 25 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 162 (+3/-0) |
+| sequence-first-replacement-and-containment | 254 | 0 | 0 | 5 | 925 | 35 | 13 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-3) |
+| array-binary-map-read-producers | 254 | 0 | 0 | 5 | 925 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Arithmetic indexed integer normalized rules | 254 | 0 | 0 | 5 | 723 | 14 | 216 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Seq-27: 12 ACCEPTs + 2 certified singleton schemas | 254 | 0 | 0 | 5 | 915 | 206 | 14 | 135 (+0/-0) | 266 (+2/-0) | 1 (+0/-0) | 162 (+3/-0) |
+| sequence-symbolic-and-singleton-search | 254 | 0 | 0 | 5 | 935 | 37 | 17 | 135 (+0/-0) | 264 (+0/-2) | 1 (+0/-0) | 159 (+0/-3) |
+| array-binary-constant-map-producers | 254 | 0 | 0 | 5 | 935 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arena3-bv-subtraction-2 | 260 | 6 | 0 | 1 | 885 | 12 | 62 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| Seq-28: 14 ACCEPTs + 2 cancellation schemas | 254 | 0 | 6 | 5 | 929 | 56 | 12 | 135 (+0/-0) | 266 (+2/-0) | 1 (+0/-0) | 163 (+4/-0) |
+| regex-loop-concatenation-and-language-algebra | 254 | 0 | 0 | 5 | 945 | 29 | 13 | 135 (+0/-0) | 264 (+0/-2) | 1 (+0/-0) | 159 (+0/-4) |
+| arithmetic-real-power-20261216-units-products-reciprocals | 254 | 0 | 0 | 5 | 733 | 24 | 236 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-boolean-or-dual-producers | 254 | 0 | 0 | 5 | 945 | 236 | 24 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arithmetic-real-power-20261216-composition-exact-roots | 254 | 0 | 0 | 5 | 738 | 29 | 236 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arena3-guarded-smod-zero-1 | 261 | 7 | 0 | 0 | 886 | 171 | 23 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| arithmetic-real-power-20261216-algebraic-transport | 254 | 0 | 7 | 5 | 739 | 24 | 171 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| sequence-numeric-primitive-acceptance | 254 | 0 | 0 | 5 | 955 | 246 | 30 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
+| array-direct-boolean-idempotence-producers | 254 | 0 | 0 | 5 | 955 | 0 | 0 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
 | Seq-29: 15 ACCEPTs + 3 replacement schemas | 254 | 0 | 0 | 5 | 944 | 22 | 33 | 135 (+0/-0) | 269 (+5/-0) | 1 (+0/-0) | 163 (+4/-0) |
 | arena3-nary-nand-nor-1 | 262 | 8 | 0 | 0 | 887 | 14 | 71 | 135 (+0/-0) | 264 (+0/-5) | 1 (+0/-0) | 159 (+0/-4) |
 | arithmetic-complex-six-20261216 | 254 | 0 | 8 | 5 | 745 | 30 | 172 | 135 (+0/-0) | 264 (+0/-0) | 1 (+0/-0) | 159 (+0/-0) |
@@ -4481,6 +5138,9 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arena3-seq-replace-length-1 | 262 | 0 | 0 | 0 | 1008 | 1 | 0 | 135 (+0/-0) | 266 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
 | Four-branch integration 87ecad976 | 262 | 0 | 0 | 0 | 1053 | 46 | 1 | 135 (+0/-0) | 269 (+3/-0) | 1 (+0/-0) | 163 (+0/-0) |
 | arena3-integrate-ae357ba44 | 262 | 0 | 0 | 0 | 1054 | 1 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
+| Four-branch integration 6873dd8dc | 262 | 0 | 0 | 0 | 1054 | 0 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
+| arena3-seq-ground-contains-1 | 262 | 0 | 0 | 0 | 1055 | 1 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
+| arena3-integrate-a095c06b0 | 262 | 0 | 0 | 0 | 1055 | 0 | 0 | 135 (+0/-0) | 269 (+0/-0) | 1 (+0/-0) | 163 (+0/-0) |
 
 ##### Arithmetic certification by round
 
@@ -4749,8 +5409,11 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | arena3-seq-replace-length-1 | 177 | 0 | 0 | 44 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | Four-branch integration 87ecad976 | 193 | 16 | 0 | 28 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 | arena3-integrate-ae357ba44 | 193 | 0 | 0 | 28 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| Four-branch integration 6873dd8dc | 193 | 0 | 0 | 28 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-seq-ground-contains-1 | 193 | 0 | 0 | 28 | 1 | 26 (+0/-0) | 0 (+0/-0) |
+| arena3-integrate-a095c06b0 | 193 | 0 | 0 | 28 | 1 | 26 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Retained R29/local replacement-length evidence union: 1054/90/1, preserving every incoming ACCEPT and independently proved row593, 1145 exact parent-selected cases and all260 distinct parent frames. No new acceptance gain or fresh full-matrix replay; validate merged cone separately.
+**Latest round:** Retained R30/local containment union: 1055/89/1, exact incoming1144/local670 case dictionaries and all263 parent frames. Source is byte-identical to validated bca635e1c; no new proof gain or fresh full-matrix replay.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -5717,41 +6380,6 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 <!-- arena-scoped-acceptance:start -->
 ### Scoped proof-acceptance milestones
 
-**`arithmetic-int-power-expansion`**: 3 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T08:17:16.343225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-int-power-zero-equality`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T09:11:36.595039+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-int-odd-power-sign`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T20:23:33.009541+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-int-odd-product-sign`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T20:55:10.835239+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-int-common-exponent`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T21:14:34.960225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-int-common-base`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T21:32:13.774772+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`Arithmetic indexed integer normalized rules`**: 9 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-indexed); replayed 2026-12-15T22:47:48.289481+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-real-power-20261216-units-products-reciprocals`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T00:28:55.138900+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-real-power-20261216-composition-exact-roots`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T00:52:23.247313+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`arithmetic-real-power-20261216-algebraic-transport`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T01:11:34.774774+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-ground-membership`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-ground); replayed 2026-12-15T17:34:23.989370+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-language-emptiness-reversal`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-language); replayed 2026-12-15T18:48:48.542393+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-interval-word-languages`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-interval-word); replayed 2026-12-15T20:21:38.948933+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`sequence-equality-cancellation`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-equality); replayed 2026-12-15T21:30:35.575449+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`sequence-first-replacement-and-containment`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-replacement); replayed 2026-12-15T22:23:29.526429+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`sequence-symbolic-and-singleton-search`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-search-extended); replayed 2026-12-15T23:23:10.835115+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`regex-loop-concatenation-and-language-algebra`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-loop-algebra); replayed 2026-12-16T00:18:39.495664+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
-
-**`sequence-numeric-primitive-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-numeric); replayed 2026-12-16T01:25:30.366752+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 **`arena3: twenty integer PB proof closures`**: 20 native proof checks changed to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`accept-datatype-dt1-11-arena3`**: 11 native proof checks changed to ACCEPT 0 (datatype); replayed 2026-12-14T23:00:01.737145+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
@@ -5781,6 +6409,8 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`arithmetic-transcendental-pi-five-20261216`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-transcendental); replayed 2026-12-16T03:00:17.029327+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 **`arena3-nary-nand-nor-1`**: 1 native proof checks changed to ACCEPT 0 (bv-nand-nor); replayed 2026-12-16T02:24:58.245224+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3-seq-replace-length-1`**: 1 native proof checks changed to ACCEPT 0 (sequence-replacement-length); replayed 2026-12-16T05:13:22.965040+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
@@ -5937,6 +6567,44 @@ hashes. All 1,036 accepted rows, 3,105 global controls and the independent
 ten-row/520-control family pass again. The 252 exact parent frames and
 23 historical scoped receipts remain untouched; both integration
 measurements are retained, for 254 frames. No new conversion gains claimed.
+**`arithmetic-int-power-expansion`**: 3 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T08:17:16.343225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-int-power-zero-equality`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T09:11:36.595039+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-int-odd-power-sign`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T20:23:33.009541+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-int-odd-product-sign`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T20:55:10.835239+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-int-common-exponent`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T21:14:34.960225+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-int-common-base`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-power); replayed 2026-12-15T21:32:13.774772+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`Arithmetic indexed integer normalized rules`**: 9 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-indexed); replayed 2026-12-15T22:47:48.289481+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-real-power-20261216-units-products-reciprocals`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T00:28:55.138900+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-real-power-20261216-composition-exact-roots`**: 5 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T00:52:23.247313+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arithmetic-real-power-20261216-algebraic-transport`**: 1 native proof checks changed from PARTIAL to ACCEPT 0 (arithmetic-real-power); replayed 2026-12-16T01:11:34.774774+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`regex-ground-membership`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-ground); replayed 2026-12-15T17:34:23.989370+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`regex-language-emptiness-reversal`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-language); replayed 2026-12-15T18:48:48.542393+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`regex-interval-word-languages`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-interval-word); replayed 2026-12-15T20:21:38.948933+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`sequence-equality-cancellation`**: 12 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-equality); replayed 2026-12-15T21:30:35.575449+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`sequence-first-replacement-and-containment`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-replacement); replayed 2026-12-15T22:23:29.526429+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`sequence-symbolic-and-singleton-search`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-search-extended); replayed 2026-12-15T23:23:10.835115+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`regex-loop-concatenation-and-language-algebra`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (regex-loop-algebra); replayed 2026-12-16T00:18:39.495664+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`sequence-numeric-primitive-acceptance`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (sequence-numeric); replayed 2026-12-16T01:25:30.366752+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3: twenty integer PB proof closures`**: 20 native proof checks changed to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3-seq-ground-contains-1`**: 1 native proof checks changed to ACCEPT 0 (sequence-equality); replayed 2026-12-16T06:25:11.412461+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 <!-- arena-scoped-acceptance:end -->
 

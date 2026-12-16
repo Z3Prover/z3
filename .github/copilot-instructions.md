@@ -152,6 +152,9 @@ Scoped Python control catalogs must match the selected Pulse module's actual
 dispatcher. Adding IDs alone does not add forwarding branches: update those
 branches and their explicit fixture roots, preserve IDs/outcomes, then exercise
 the compiled library rather than counting classifier verification as runtime.
+For mixed snapshots, also preserve incoming-only scoped report notes and their
+TOC headings: the scoped updater rebuilds that prose from local receipt entries.
+Audit parent report lines as well as case dictionaries and history frames.
 
 On warm replay, `dependency_verification_seconds` retains the last successful
 production-proof stamp's duration; it is not that run's preparation wall time.
@@ -159,13 +162,16 @@ Use fresh command timing sidecars and distinguish cache authentication, retained
 proof time and unpartitioned pipeline remainder instead of adding them together.
 
 Sequence equality acceptance uses `--acceptance-family sequence-equality`,
-`ArenaSequenceEqualityTests`, 97 compiled controls, five explicit fixture roots
-and the complete 414-source production closure. Keep controls family-local.
+`ArenaSequenceEqualityTests`, 124 compiled controls, five explicit fixture roots
+and the complete 494-source production closure. Keep controls family-local.
 Prove tokenization, concat cancellation, element comparisons and Boolean
 normalization separately; the 32-source proof closure checks in 7.80s at existing
 fuel3/ifuel1/rlimit50. Only canonical primitive meanings/literal distinctness
 belong in its model, never accepted rewrite equations. Keep unknown atoms,
 malformed declarations, open variables and bounded-work refusals conservative.
+Finite-word containment reuses the proved prefix checker and primitive literal
+distinctness; unknown element comparisons remain pending. Its structural helper
+uses rlimit 10, and row 670 is included in this canonical family.
 
 Sequence replacement acceptance uses `--acceptance-family sequence-replacement`,
 148 compiled controls, six explicit fixture roots and a 416-source production

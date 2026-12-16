@@ -163,6 +163,24 @@ let rec lemma_prefix (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
         lemma_both v el boolean (element_equal x y) (prefix (fuel-1) xt yt))
     | _ -> ())
 
+#push-options "--z3rlimit 10"
+let rec lemma_contains (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
+    (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (fuel:nat) (xs ys:list expr) (out:bool)
+  : Lemma (requires model v el integer boolean /\ contains fuel xs ys == Some out)
+          (ensures Q.semantic_contains (G.denote el xs) (G.denote el ys) == out) =
+  if fuel > 0 then (
+    lemma_prefix v el integer boolean 32 (elements ys) (elements xs);
+    lemma_elements v el ys;
+    lemma_elements v el xs;
+    match prefix 32 (elements ys) (elements xs) with
+    | Truth false ->
+      (match xs with
+       | [] -> ()
+       | _::rest -> lemma_contains v el integer boolean (fuel-1) rest ys out)
+    | _ -> ())
+#pop-options
+
 let rec lemma_normalize (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot a)
     (integer:expr -> GTot int) (boolean:expr -> GTot bool) (fuel:nat) (e:expr)
   : Lemma (requires model v el integer boolean)
@@ -180,6 +198,16 @@ let rec lemma_normalize (#a:eqtype) (v:expr -> GTot (Q.seq a)) (el:expr -> GTot 
       lemma_pieces v el integer boolean 32 x;
       lemma_pieces v el integer boolean 32 y;
       lemma_prefix v el integer boolean 32 (pieces 32 x) (pieces 32 y)
+    | C.Contains x y ->
+      (match G.evaluate 16 x, G.evaluate 16 y with
+       | Some xs,Some ys ->
+         (match contains 512 xs ys with
+          | Some out ->
+            G.lemma_evaluate v el integer boolean 16 x xs;
+            G.lemma_evaluate v el integer boolean 16 y ys;
+            lemma_contains v el integer boolean 512 xs ys out
+          | _ -> ())
+       | _ -> ())
     | _ ->
       (match element_equality e with
        | Some (x,y) -> lemma_element_equal v el integer boolean x y

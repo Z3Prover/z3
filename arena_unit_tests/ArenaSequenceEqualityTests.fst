@@ -118,12 +118,60 @@ let first_negative () : Lemma True =
 let second_negative () : Lemma True =
   assert_norm (L.for_all (fun (x,y) -> not (N.check x y)) negative_second)
 
+let contains (s p:expr) =
+  let sort = get_sort s in
+  App (S.decl C.op_contains (S.seq_name sort "str.contains" "seq.contains")
+    [sort;sort] bool_sort) [s;p]
+let ground_word = cat iseq [one;two]
+let ground_needle = unit (C.numeral 3)
+let ground_absent = contains ground_word ground_needle
+let ground_present = contains (cat iseq [one;one;two]) (cat iseq [one;two])
+let ground_first =
+  [(ground_absent,C.truth false);
+   (ground_present,C.truth true);
+   (contains (text [97;98]) (text [99]),C.truth false);
+   (contains (text [97;98;97;98]) (text [98;97]),C.truth true)]
+let ground_positive = L.append ground_first (L.map (fun (a,b) -> b,a) ground_first)
+let ground_negative =
+  L.append
+    [(ground_absent,C.truth true);
+     (ground_present,C.truth false);
+     (contains ux uy,C.truth false);
+     (contains ux uy,C.truth true);
+     (contains a ground_needle,C.truth false);
+     (contains (unit (Var 0 S.int_sort)) ground_needle,C.truth false);
+     (contains (cat iseq (S.repeat_expr one 513)) ground_needle,C.truth false);
+     (contains (unit (G.character 196608)) (unit (G.character 97)),C.truth false)]
+    (L.append (bad ground_absent (C.truth false))
+      (L.map (fun k -> contains ground_word (mutate ground_needle k),C.truth false) [0;1;2;3]))
+let ground_cases = L.append ground_positive ground_negative
+let ground_cases_length () : Lemma (L.length ground_cases == 24) =
+  assert_norm (L.length ground_cases == 24)
+let ground_positive_controls () : Lemma True =
+  assert_norm (L.for_all (fun (a,b) -> N.check a b) ground_positive)
+let ground_negative_controls () : Lemma True =
+  assert_norm (L.for_all (fun (a,b) -> not (N.check a b)) ground_negative)
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 6600 && I.v index < 6628) {
+  if (I.v index >= 46000 && I.v index < 46024) {
+    ground_cases_length ();
+    let a,b = L.index ground_cases (I.v index-46000);
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index = 46024) {
+    ArenaReplay.check (Rewrite ground_absent (C.truth false)) ground_absent (C.truth true)
+  } else if (I.v index = 46025) {
+    let other = Previous.atom bool_sort "other";
+    ArenaReplay.check (Trans (Rewrite ground_absent (C.truth false)) (Refl other))
+      ground_absent other
+  } else if (I.v index = 46026) {
+    let e = contains ux uy;
+    let p = Rewrite e (C.truth false);
+    ArenaReplay.check (Trans p (Sym p)) e e
+  } else if (I.v index >= 6600 && I.v index < 6628) {
     let pairs = L.append (Previous.cases Previous.string_seq) (Previous.cases Previous.integer_seq);
     let a,b = Previous.at (I.v index-6600) pairs;
     ArenaReplay.check (Rewrite a b) a b
