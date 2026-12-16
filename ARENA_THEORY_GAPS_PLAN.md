@@ -1,5 +1,34 @@
 # Closing the remaining arena theory gaps
 
+## Current arena3 continuation: native unconstrained integration
+
+Incoming `cbe549818` and published `2ccbbb1bd` are integrated and validated:
+165native tests,15model-validated fixtures, local Python/basic SMT checks and
+19fresh native DAGs pass. All706proof/runtime/producer identities and complete
+498/498checked/86client provenance authenticate unchanged;4418controls pass.
+Preserve the proof-disabled elimination boundary, model reconstruction, cached
+parameter updates and datatype/shared-choice privacy. Retain all302parent frames
+and one zero-gain integration frame:303total;1093ACCEPT/51PARTIAL/1unsupported.
+
+The next genuine proof targets remain sequence680,687and699/700. Freeze the old
+compiled checker and actual native DAGs before authoring a change. The remaining
+23sequence/regex/character,12FP,9arithmetic,6recursive and1array PARTIAL rows and
+unsupported raw division196retain their semantic boundaries. Bit-vectors remain
+262/262ACCEPT. Keep the existing five-minute monitor and32-worker ceiling.
+
+Correction to older retained array-plan shorthand: row580 does not require an
+infinite domain or distinct inhabitants for its actual quantified rewrite.
+`store(const(x),ui,y)=const(z)` is equivalent to
+`forall i:U. ite(i=ui,y,x)=z` on every nonempty U, including a singleton.
+Its five pending leaves need arbitrary-index lambda/extensionality and binder
+interpretation support. Preserve singleton-domain negative controls; do not
+silently strengthen the result to `x=z` and `y=z`. No new semantic assumption
+is authorized. Historical parent paragraphs below remain verbatim in their
+original scopes.
+
+Publish only to `arena3`, immediately pull `arena`, and resume any new pending
+merge rather than overlapping native work or production-cache writers.
+
 ## Current arena3 continuation: datatype Basic integration
 
 Incoming `e661d3453` extends Basic opaque relation certificates and shared-choice

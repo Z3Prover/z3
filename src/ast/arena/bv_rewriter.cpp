@@ -696,7 +696,7 @@ bool bv_rewriter::apply_candidate(node_id n, unsigned id, node_id& result, symbo
                 if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 offset -= width(part);
                 cuts.push_back(offset);
-                if (cuts.size() > arena_params(*m_params).lookahead_max_nodes()) return false;
+                if (cuts.size() > m_arena_params->lookahead_max_nodes()) return false;
             }
         }
         std::sort(cuts.begin(), cuts.end());

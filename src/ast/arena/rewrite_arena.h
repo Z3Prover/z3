@@ -187,11 +187,16 @@ public:
     unsigned query_uses(node_id id) const;
     // Borrowed until the next mutation.
     vector<node_id> const& query_nodes() const;
+    // Raw handles whose live use counts changed since the checkpoint; may repeat.
+    void query_changes(checkpoint const& since, vector<node_id>& changes) const;
 
     // Replacements must be valid throughout the arena's rewriting context.
     // Rule labels are recorded now; tagged rewrite proofs are constructed during extraction.
     void replace(node_id from, node_id to, symbol const& rule = symbol::null);
     void replace_asserted(node_id from, node_id to, unsigned assertion);
+    // Equisatisfiable elimination in a private, proof-disabled arena.
+    // The caller must supply model reconstruction; this is not an equality rule.
+    void eliminate(node_id from, node_id to);
 
     size_t num_nodes() const;
     size_t num_undo_records() const;

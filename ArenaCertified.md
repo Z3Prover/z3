@@ -1,3 +1,34 @@
+## Arena3 native unconstrained-elimination integration
+
+Incoming `cbe549818` is integrated into published `2ccbbb1bd`. It adds a
+proof-disabled arena unconstrained-variable elimination tactic, live-use delta
+tracking and model reconstruction, and caches structured arena parameter views.
+The existing datatype/shared-choice privacy changes and all706proof/runtime/
+producer source identities remain exact. Elimination is equisatisfiable with
+model reconstruction, not an equality proof rule; its proof-enabled path is
+guarded.
+
+The native shell/test-z3/libz3 build and all165standard native tests pass.
+All15legacy/arena fixtures pass with original-model validation, and the fixture
+parser tests, basic SMT/help and local Python bindings pass. Nineteen freshly
+extracted native DAGs are byte-identical to published R38 and pass through its
+authenticated library, together with4418control calls. All498production and
+498complete-client proof checked identities and86client sources authenticate;
+no unchanged F* verification, extraction or checker compilation is relabelled.
+
+All1,145published case dictionaries and prior metadata remain exact, with all302
+historical frames followed by one explicitly zero-gain integration frame:
+303frames. Counts stay **1093 ACCEPT /51 PARTIAL /1unsupported**, including
+262/262accepted bit-vector cases. No fresh full-matrix campaign is claimed.
+Both profile streams and all historical report/plan prose are retained.
+
+Row580's actual quantified store-chain equality is valid on every nonempty
+uninterpreted index domain, including singleton domains. Its five pending leaves
+need arbitrary-index array/lambda and binder support, not an infinity assumption.
+Do not replace it by the stronger default-value equality without a domain premise.
+Current measured receipts are in `build\arena_integration_cbe549818` and fresh
+native artifacts in `build\arena_cbe_preservation`.
+
 ## Arena3 datatype Basic integration with exact R38 proof reuse
 
 The required pull of `e661d3453` into `974af66c3` retains all1,145incoming case

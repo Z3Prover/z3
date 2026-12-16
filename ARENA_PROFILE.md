@@ -1,3 +1,46 @@
+## arena3 native unconstrained integration: 2026-12-16
+
+Source: `2ccbbb1bd` plus incoming `cbe549818`; no new matrix gain.
+Preserve all1,145case dictionaries, both historical profile streams and302prior
+frames, followed by one integration-only frame:303total. Counts remain1093/51/1.
+All706proof/runtime/producer identities remain exact R38. No fresh F* gate or
+checker compile is claimed: the complete498/498checked closure and86clients are
+authenticated against the original successful receipts and exact tools.
+
+| Measured current phase | Seconds | Accounting |
+|---|---:|---|
+| Native shell/test-z3/libz3 build |285.372| Existing CMake/Ninja Release tree,8workers. |
+| Complete standard native suite |80.443|165passed/0failed,4workers; includes arena, model reconstruction and new elimination tests. |
+| Fixture-parser tests |0.236| Existing native fixture harness tests. |
+| Legacy/arena SMT fixtures |0.913|15fixtures,0failures; original-model validation enabled. |
+| Fresh native DAG extraction |0.840|19actual DAGs, all artifacts byte-identical to R38. |
+| Complete proof/client authentication and replay |19.575| Read-only498/498checked identities,86client sources,19DAGs and4418control calls; one WSL process. |
+| Replay component |1.558| Included in preceding wall; do not sum overlapping durations. |
+| Basic SMT/help/Python bindings |0.584| Separate successful validation commands against the current native build. |
+
+```text
+Current wall times (one # is approximately10seconds)
+native build  #############################  285.372s
+native tests  ########                       80.443s
+auth/replay   ##                             19.575s
+```
+
+Budget: sequential phases with8build/4test/1read-only authentication workers,
+never exceeding32aggregate workers; no production-cache writer. Raw native
+source identities were captured before compilation and remain unchanged.
+The initial batch-command quoting failure and WSL PATH-launch failure remain
+separate diagnostic receipts; neither is counted as a successful build or proof
+attempt. Their corrected runs are recorded independently. No controlled speedup
+is inferred from timings across differing source trees or concurrent host load.
+
+### Current native integration documentary closeout
+
+The12metadata tests pass in3.563s. All19renderer tests pass
+in0.740s, with one existing optional skip. Independent progress
+renders take43.573s and43.279s and produce byte-identical
+SVG/GIF/HTML. Complete documentary wall:91.497s; do not sum
+overlapping component durations.
+
 ## arena3 datatype Basic caller integration: 2026-12-16
 
 Validated source: `974af66c3` plus incoming `e661d3453`; all1,145incoming
@@ -578,6 +621,95 @@ must preserve complete source/tool/checked identity gates. No unmeasured
 orchestration or solver speedup is claimed.
 
 
+## Arena unconstrained elimination publication: 2026-12-16
+
+Validated source tree: `1822c743e1b91f4a6c1a58f6d5a1be27a4398b36`,
+before this profile-only addition. Integration `fa063b2bc` joins upstream
+`79c8e7804` with implementation `f0db2c2bf` and its cached-parameter parent
+`a51c9a26d`; the final staged merge includes concurrent upstream `e661d3453`.
+Publication uses the clean `C:\z3arena-publish-2a7d5596` worktree, preserving
+unrelated dirty and untracked files in the original checkout.
+
+The opt-in `elim-unconstrained-arena` pass uses live arena occurrence counts,
+a delta-driven worklist and the existing inverter/model definitions. Removing
+orphan cones can make further variables unique without a whole-goal recount.
+Physical rows/history are reclaimed at reduction exit, not individually reused.
+Model-trail installation is shared with the legacy pass, including auxiliary
+hiding, backwards definition composition and incremental constraint replay.
+The cached structured parameter views are also included in this publication.
+
+### Measured publication phases
+
+Native toolchain: MSVC 14.52.37025 Hostx64/ARM64, CMake/Ninja Release,
+four build workers and two native test workers. This worktree had no native
+build directory: the 1200-step build is **cold**, not warm-cache reuse.
+
+| Phase / command | Wall seconds | Result |
+|---|---:|---|
+| Initial CMake configure | 24.224 | Retained failure: line-ending-only provenance mismatch |
+| Configure after exact-byte restoration | 7.329 | PASS; existing CMake detection results reused |
+| Cold `cmake --build build --target shell test-z3 --parallel 4` | 1192.056 | PASS, 1200 Ninja steps |
+| Initial seven-suite native cone, `/j:2` | 11.850 | Seven PASS |
+| Public model/snapshot runner | 1.719 | All 15 PASS with `model_validate=true` |
+| Source-rooted runner unittests | 0.631 | Two PASS |
+| Concurrent-merge incremental build, same targets/workers | 43.788 | PASS, includes generated version work and relinking |
+| Intersecting `/j:2 arena_rewriter arena_certified_expansion` | 11.321 | Both PASS |
+
+Sidecars and logs are
+`build\arena-unconstrained-publish-*.log.timing.json` and corresponding `.log`
+files; the failed configure is retained as `configure-attempt1`.
+The original 2026-12-15 warm implementation round measured 13.453 seconds for
+its final shell/test build and 25.326 seconds for its later test rebuild plus
+six suites combined. Those older measurements remain in
+`C:\z3arena\build\arena-unconstrained-*.log.timing.json`; the combined receipt
+must not be treated as native runtime alone.
+
+```text
+Measured phase walls, not an elapsed timeline
+One # is approximately 60 seconds; . denotes a phase below 60 seconds.
+cold native build      #################### 1192.056 s
+final incremental      .                      43.788 s
+configure retry        .                       7.329 s
+initial native cone    .                      11.850 s
+final intersecting     .                      11.321 s
+public model fixtures  .                       1.719 s
+runner unittests       .                       0.631 s
+```
+
+The cold build overlapped waiting for publisher-account authorization.
+Recorded native/test phases otherwise ran sequentially, with independent
+source/publisher inspection between them. End-to-end task time was not
+instrumented; do not sum these measurements or old receipts into such a total.
+
+### Scope, preserved evidence and hotspots
+
+The initial native selection was `elim_unconstrained_arena rewrite_arena
+arena_rewriter arena_bv_sharing arena_seq_rewriter arena_theory_plugins
+arena_certified_expansion`: new cascade/orphan/model/replay/partial-progress
+limit checks, shared arena invariants and cached certified-policy access.
+After the concurrent merge only the Basic adapter and two native test sources
+changed in this cone, so the final rerun selected the two intersecting suites.
+Elimination sources and all 15 fixtures were unchanged. Fourteen fixtures
+compare legacy and arena; the unsigned-BV boundary case remains explicitly
+arena-only because the original legacy implementation also produces an
+invalid model there.
+
+The configure failure was CRLF in `fstar\tools\verify_checker.py` left by the
+older publication checkout. Restore its exact staged bytes, not a fabricated
+hash or generated receipt. All **169** retained producer identities match both
+worktree bytes and staged Git blobs after integration. No F* verification,
+extraction or producer regeneration was run for this native-only change;
+generated C compilation is included in the cold native wall, not separately
+timed. Retained proof/matrix evidence is historical, not a fresh campaign or
+new ACCEPT claim. All three progress assets remain byte-identical to
+`e661d3453`'s committed blobs.
+
+Cold compilation dominates this round. Retain the compatible publication
+build tree for future incremental work rather than rebuilding from scratch.
+The implemented live-delta worklist avoids repeated reference-count censuses;
+it does not eliminate arena ancestor/history costs. F* sources, proof contracts,
+dependency closures, cache/provenance checks and resource limits are unchanged
+by the implementation; no unmeasured proof-speed improvement is claimed.
 
 ## Arena1 ten boundary ACCEPT0 conversions: 2026-12-16
 

@@ -1,0 +1,6 @@
+legacy
+sat
+(((= (left p) 7) true))
+arena
+sat
+(((= (left p) 7) true))

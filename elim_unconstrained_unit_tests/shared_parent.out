@@ -1,0 +1,8 @@
+legacy
+sat
+(((bvult (bvnot x) #x20) true)
+ ((bvugt (bvnot x) #x10) true))
+arena
+sat
+(((bvult (bvnot x) #x20) true)
+ ((bvugt (bvnot x) #x10) true))

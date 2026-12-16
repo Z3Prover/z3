@@ -1,0 +1,8 @@
+legacy
+sat
+(((= (+ x (f y)) 7) true)
+ ((= y 4) true))
+arena
+sat
+(((= (+ x (f y)) 7) true)
+ ((= y 4) true))

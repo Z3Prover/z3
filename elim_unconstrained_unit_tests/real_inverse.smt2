@@ -1,0 +1,10 @@
+; expected: sat sat
+(set-option :produce-models true)
+(declare-const x Real)
+(assert (= (* (/ 2.0 3.0) x) 5.0))
+(echo "legacy")
+(check-sat-using (then elim-uncnstr2 smt))
+(get-value ((= (* (/ 2.0 3.0) x) 5.0)))
+(echo "arena")
+(check-sat-using (then elim-unconstrained-arena smt))
+(get-value ((= (* (/ 2.0 3.0) x) 5.0)))
