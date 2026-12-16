@@ -12402,3 +12402,77 @@ supplemental badges remain separate from the1,145 measured matrix rows.
 Four-worker producer/checker pools overlap under the eight-worker ceiling.
 Do not add their wall times or replace current cache authentication by retained
 proof-stamp durations. No unrelated suites or CoZ3/Pages verification.
+
+## Remaining transcendental mathematical contracts: 2026-12-16
+
+Source: `d8ffd7ccb29cb14710f5ab45c9b3dc900ea6790d` plus
+`Z3ArithTranscendentals.fsti`, its implementation and tests, and these two
+reports. The cone is the requested21 row families, their principal-branch,
+root and hyperbolic semantics, and the unchanged AST dispatcher's direct
+implementation clients. No native build, producer regeneration, extraction
+or full replay campaign is required for this mathematical-only extension.
+
+Reused native Linux F*2026.12.06 (`0d8280a`), checkout SMT5.5.0
+(`5b7ff75a`), the private `bound-cache` and two bounded proof workers.
+Each attempt has an immutable native source snapshot and its own log.
+The first attempt has a new interface identity, not a clean toolchain/cache
+build; standard-library cache coldness was not measured. Later attempts reuse
+the cache while verifying changed source identities.
+
+| Phase | Seconds | Evidence |
+|---|---:|---|
+| Initial five-source wrapper | 40.789 | v01; inverse oddness scalar query exceeded the unchanged limit |
+| Scalar-helper retry | 25.619 | v02; inverse uniqueness context still exceeded the limit; constant-pole fixture needed an explicit model |
+| Zero-fuel retry | 16.232 | v03; boundary fixtures passed, inverse uniqueness still needed a narrower fact scope |
+| Scoped-fact retry | 25.391 | v04; inverse and exact-angle proofs passed; interface declaration ordering then failed |
+| Complete five-source mathematical wrapper | 15.187 | v05; successful implementation/test closure; scheduler4.56s nested |
+| Final staged-byte25-source wrapper | 31.822 | `arena_transcendental_principal_v06.log.timing.json`; mathematical regressions and existing dispatcher client pass |
+| Native final wrapper | 20.902 | v06 receipt; includes staging, discovery/audit and verification |
+| Complete closure discovery and staged-blob audit | 1.212 | Nested in the native wrapper; all25 inputs match |
+| Verification phase | 10.190 | Nested in the native wrapper; scheduler reports9.53s with two workers |
+
+```mermaid
+flowchart LR
+    A["Initial40.789s failed"] --> B["Helper/zero-fuel retries25.619s and16.232s"]
+    B --> C["Scoped facts25.391s; ordering failure"]
+    C --> D["Five-source closure passes15.187s"]
+    D --> E["25-source staged-byte gate31.822s"]
+    E --> F["Native wrapper20.902s includes verification10.190s"]
+```
+
+The final selected roots are
+`theories/arith/Z3ArithTranscendentalsTests.fst` and
+`theories/arith/Z3.Arith.Transcendental.RewriteDispatch.fst`.
+The wrapper obtains their complete local implementation closure using
+`checker_scope.dependency_command` / `verification_closure`, audits staged
+blobs through `git cat-file --batch`, then calls `verify_checker.verify`
+with that closure, explicit F*/SMT identities and `jobs=2`.
+Actual commands and per-declaration timings are retained in
+`build\arena_transcendental_principal_v01.log` through `v06.log`;
+each Windows wrapper has a `.log.timing.json` sidecar.
+The final immutable snapshot is
+`/home/nbjorner/z3-arith-a462/transcendental-principal-v06`.
+Its canonical receipt is copied byte-exactly to
+`build\arena_transcendental_principal_v06.receipt.json`.
+
+The final interface, implementation and test SHA256 identities are,
+respectively:
+`2a4e971d26ab524ea42cef15ad2fc60510f759e451c16a744d978b52e0ea95d2`,
+`85e6796929ec2b40fb3594b533a9a250d1960d83329c2310d959375f4b1b9040`,
+`22c9f1b7a90dbfbf78b2d8aa4c42cb313a00e9c1089af41eb1c977213fdd01b5`.
+Post-verification source stability checks also pass.
+
+The implemented improvement isolates elementary field identities and limits
+inverse uniqueness/oddness to zero unfolding fuel and relevant facts.
+`lemma_atan_unique` changes from an867ms failed attempt to28ms passing;
+`lemma_atan_odd` passes in62ms without raising resource limits.
+The new inverse-special-values lemma takes292ms, the unbounded integral-twelfth
+induction176ms, and the existing dispatcher angle contract605ms in the final
+run. No new proof query takes two seconds.
+
+Wrapper overhead is visible beside verification, but individual staging and
+Windows/WSL startup durations were not instrumented separately. Reusing an
+attested native mirror is a future orchestration opportunity; source hashes,
+complete implementation closure and success-only receipts must remain checked.
+The listed attempts ran sequentially. There is no continuous end-to-end
+milestone clock; nested phases and overlapping worker durations are not summed.
