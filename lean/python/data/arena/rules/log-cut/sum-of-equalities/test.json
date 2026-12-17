@@ -1,0 +1,9 @@
+{
+ "rule": "log cut",
+ "description": "x + y = 3 and x - y = 2 sum to 2x = 5: the cut rounds a sum of premises, not one premise",
+ "expect": {
+  "scripts": {
+   "Int, wide": "ACCEPT"
+  }
+ }
+}

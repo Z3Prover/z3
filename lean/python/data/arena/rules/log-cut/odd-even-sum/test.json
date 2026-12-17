@@ -4,6 +4,9 @@
  "expect": {
   "scripts": {
    "Int, binary": "ACCEPT"
+  },
+  "verified": {
+   "Int, binary": "ACCEPT"
   }
  }
 }

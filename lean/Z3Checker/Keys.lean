@@ -11,22 +11,27 @@ import Z3Checker.Basic
 
 namespace Z3Checker
 
-/-- `t ≤ 0`, as a constant when `t` has no variable. -/
+/-- `t ≤ 0`, as a constant when `t` has no variable. An integer-valued `t` is divided by the gcd
+of its coefficients, its constant rounded up (`Lin.tighten`), so that an atom and the one Z3
+divides it into have one key. -/
 def normLe (t : Lin) : KNode :=
-  if t.coefs.isEmpty then .const (decide (t.const ≤ 0)) else .le t.reduce
+  if t.coefs.isEmpty then .const (decide (t.const ≤ 0)) else .le t.tighten.reduce
 
-/-- `t < 0`, as a constant when `t` has no variable, tightened to `t + 1 ≤ 0` when `t` is
-integer-valued. -/
+/-- `t < 0`, as a constant when `t` has no variable, tightened to `t + 1 ≤ 0` (and divided as
+in `normLe`) when `t` is integer-valued. -/
 def normLt (t : Lin) : KNode :=
   if t.coefs.isEmpty then .const (decide (t.const < 0))
-  else if t.isInt then .le (t.addConst 1).reduce
+  else if t.isInt then .le (t.addConst 1).tighten.reduce
   else .lt t.reduce
 
-/-- `t = 0` (or `t ≠ 0`), the first coefficient made positive. -/
+/-- `t = 0` (or `t ≠ 0`), the first coefficient made positive; a constant when `t` has no
+variable, or is integer-valued and the gcd of its coefficients does not divide its constant. -/
 def normEq (t : Lin) (pos : Bool) : KNode :=
   match t.coefs with
   | [] => .const (decide (t.const = 0) == pos)
-  | (_, c) :: _ => if c < 0 then .eq t.neg.reduce pos else .eq t.reduce pos
+  | (_, c) :: _ =>
+    if t.noIntRoot then .const (!pos)
+    else if c < 0 then .eq t.neg.reduce pos else .eq t.reduce pos
 
 /-- The key table. `nodes[i]` is key `i`, `neg[i]` the id of its complement, and `idx` finds
 the id of a key; `idx` is only a cache: every answer is checked against `nodes`. -/

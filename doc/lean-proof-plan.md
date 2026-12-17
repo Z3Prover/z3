@@ -6813,6 +6813,63 @@ looks for a point of the bounds first (`_integer_solution`): bounds with one
 have no tree, and on dense random bounds over twenty atoms the search spent
 48 to 70 s before giving up, where z3 finds such a point within 0.3 s.
 
+### The verified checker divides an integer atom by the gcd of its coefficients (2026-12-17)
+
+Breadth of the verified route (`lean/Z3Checker`, `z3check`): the `cut`
+lemmas of the clause log. Over the integers `3x - 3y <= 2` is `x - y <= 0`,
+`4x > 5` is `x >= 2`, and `2x + 6y = 5` is false. Z3 relies on it in two
+places: a lemma `(cut 1 (<= 1 (+ (* 3 x) (* (- 3) y))) 1 (<= (+ (* 3 x)
+(* (- 3) y)) 2))` whose premises contradict each other only after the
+rounding, and the atoms themselves, which it divides before it logs an
+input clause (`(> (* 4 x) 5)` is logged as `(not (<= x 1))`). The checker's
+keys divided a linear form by the gcd of its coefficients and its constant
+only, so the atoms of each pair were unrelated: every `log cut` unit test
+of the Lean Arena was rejected ("cut lemma not justified"), and a divided
+input clause was not implied by its assertion. Now `normLe`, and `normLt`
+on an integer-valued form, divide by the gcd `g` of the coefficients alone
+and round the constant up (`Lin.tighten`: `g * s + c <= 0` is
+`s + ceil(c / g) <= 0`), and `normEq` of an integer-valued form whose `g`
+does not divide the constant is the constant false (`Lin.noIntRoot`). A
+form with a Real variable or a Real-valued application keeps its key. The
+divided coefficients are multiplied back and the rounded constant is
+checked against the bounds `g * (q - 1) < c <= g * q`, so the proof needs
+nothing about gcd or division: `tighten_le` and `noIntRoot_ne` in
+`Proof/Lin.lean` are for a valuation whose even variables are integers
+(`IVal`), which `normLe_eval` and `normEq_eval` now take as `normLt_eval`
+did. `check_sound` and `check_unsat` keep their statements and axioms. No
+step kind was added and the normalizer does not treat `cut` specially: with
+equal keys the lemma of two complementary atoms is a tautology step, a
+wider one a Farkas step with coefficients 1. `lean/checker/refcheck.py` has
+the same keys; `z3cert.py` now writes an input clause that is true by its
+keys alone (`2x != 2y + 1`, a pair of a `distinct`) as a tautology step,
+since no assertion implies the constant true. Not reached: a cut that
+rounds a sum of several premises (`x + y = 3`, `x - y = 2` give `2x = 5`),
+which no key of the clause carries; it needs a step of its own. The same
+rounding of a sum is behind the one class of inputs the change loses: a
+lemma that concludes an equality without an integer root (`euf`,
+`implied-eq`: `3y = 12x` and `3 = 3y` give `3 = 12x`, refuted later against
+`x = 2`). Its conclusion was an ordinary atom and the lemma a split step;
+now the conclusion is the constant false and what is left, that `y = 4x`
+and `y = 1` have no integer solution, has only a rational refutation of the
+kind the checker has no step for. The route rejects such an input (it does
+not accept anything wrongly). Measured by the review on 5,800 random
+unsatisfiable inputs over these atoms: 530 certified before, 5,010 now, 3
+of the 530 lost this way; none of 30 sample files that certified before is
+lost. The arena test `log-euf/equality-without-integer-root` shows the
+class in each round (verified route: one of its two `euf` steps). Arena round
+170: `log cut` on the verified route goes from FAIL to PARTIAL (classes
+`Int, binary` and `Int, ternary` ACCEPT, 4 of 5 unit tests; `Int, wide`,
+the sum, FAIL); nothing else changes, no mutant is accepted. Of seven small
+QF_LIA files of the SMT-LIB sample, tightrhombus-283-245-1 now certifies
+(steps f 27, a 4, r 10; before 3 lemmas unjustified), five certified
+before and do now, cut_lemma_03_012 keeps 2 cuts over sums. Cost: one more
+pass over the coefficients of every atom; z3check's check on QF_IDL parity
+10.700.graph (230,000 atom keys) 335 -> 365 ms. Tests:
+`test_proof_to_lean_checker_cut.py` (whole inputs with and without a cut
+lemma, the sample file, certificates changed into certificates of
+satisfiable problems, refcheck's keys against their atoms on a box of
+points), four tests of `log-cut` in `test_proof_to_lean_arena.py`.
+
 ### The verified checker finds an input clause's conjunct by its key (2026-12-17)
 
 Scale of the verified route (`lean/Z3Checker`, `z3check`). An input-clause

@@ -152,5 +152,27 @@
    "UNSOUND": 0
   },
   "note": "z3check finds the conjunct of an input clause in an index of the conjuncts of its assertion, each answer checked, a key entered once per assertion and the index bounded by the key table; no certificate and no outcome changed"
+ },
+ {
+  "round": "170",
+  "timestamp": "2026-12-17T21:52:17.193981+00:00",
+  "revision": "d3931a009664f27fec12f3de2fbef1a46425dfec",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 9,
+   "PARTIAL": 4,
+   "FAIL": 3,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3check divides an integer atom by the gcd of its coefficients: log cut lemmas that round each premise, and the atoms Z3 divides; a new log euf test shows what the keys lose, a lemma that concludes an equality without an integer root"
  }
 ]

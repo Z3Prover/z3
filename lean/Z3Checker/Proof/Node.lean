@@ -125,7 +125,7 @@ theorem pw_congr_mem {α : Type} (P Q : α → α → Bool) :
     rw [hall xs (fun y hy => h x (by simp) y (by simp [hy])),
       ih (fun a ha b hb => h a (by simp [ha]) b (by simp [hb]))]
 
-theorem distinct_pairs (ν : Nat → Rat) (β nv s : Nat → Bool) (ls : List Frac) (hp : ∀ l ∈ ls, 0 < l.den) :
+theorem distinct_pairs (ν : IVal) (β nv s : Nat → Bool) (ls : List Frac) (hp : ∀ l ∈ ls, 0 < l.den) :
     ((ls.zipIdx.flatMap fun (x, i) => (ls.drop (i + 1)).map fun y => normEq (x.diff y) false).map
         (fun k => k.evalWith ν β nv s)).all id =
       ((ls.map (Frac.val ν)).zipIdx.all fun (x, i) => ((ls.map (Frac.val ν)).drop (i + 1)).all fun y => x != y) := by

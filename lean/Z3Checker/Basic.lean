@@ -65,6 +65,32 @@ def reduce (l : Lin) : Lin :=
     let r : Lin := ⟨l.coefs.map (fun p => (p.1, p.2 / (g : Int))), l.const / (g : Int)⟩
     if r.smul g == l then r else l
 
+/-- For an integer-valued form whose coefficients have a common divisor: their gcd `g ≥ 2` and
+the coefficients divided by it. The quotient is checked (multiplied back), so that nothing has
+to be proved about the gcd. -/
+def intContent (l : Lin) : Option (Int × List (Nat × Int)) :=
+  let g : Int := (l.coefs.foldl (fun g p => Nat.gcd g p.2.natAbs) 0 : Nat)
+  if g ≤ 1 || !l.isInt then none else
+    let q := l.coefs.map (fun p => (p.1, p.2 / g))
+    if scaleC g q == l.coefs then some (g, q) else none
+
+/-- An integer-valued form `g * s + c` as `s + ⌈c / g⌉`: over the integers the two are `≤ 0`
+together (`3x - 3y - 2 ≤ 0` is `x - y ≤ 0`). Any other form is kept. The rounded constant is
+checked against `c`, so that nothing has to be proved about the division. -/
+def tighten (l : Lin) : Lin :=
+  match l.intContent with
+  | none => l
+  | some (g, q) =>
+    let c := -(-l.const / g)
+    if g * (c - 1) < l.const && l.const ≤ g * c then ⟨q, c⟩ else l
+
+/-- An integer-valued form that is zero at no integer point: the gcd of its coefficients does
+not divide its constant (`2x + 6y - 5`). -/
+def noIntRoot (l : Lin) : Bool :=
+  match l.intContent with
+  | none => false
+  | some (g, _) => l.const % g != 0
+
 end Lin
 
 /-- A rational linear term: `lin / den`, with `den` positive when built by the functions below. -/

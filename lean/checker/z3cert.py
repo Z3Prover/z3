@@ -696,6 +696,9 @@ class Normalizer:
                 i = self.find_assertion(lits)
                 if i is not None:
                     cid = self.emit("a", lits, prefix="%d " % i)
+                elif self.k.valid([self.k.lit_key(l) for l in lits]):
+                    # true by its keys, whatever is asserted: `2x != 2y + 1` over the integers
+                    cid = self.emit("t", lits)
                 else:
                     cid = self.simplified_assumption(lits)
                     for i in (self.candidates(lits) if cid is None else ()):

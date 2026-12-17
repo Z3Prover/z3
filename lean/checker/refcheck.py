@@ -18,7 +18,9 @@ the uninterpreted functions:
     ("const", VALUE)   a literal without variables
     ("and", KEYS) / ("or", KEYS)   flattened, no constants among KEYS, at least two KEYS
 The variable of integer node n is 2n, of real node n 2n + 1, so a LIN whose variables are all
-even is integer-valued; its strict inequalities are tightened (t < 0 is t + 1 <= 0). A term's
+even is integer-valued; its strict inequalities are tightened (t < 0 is t + 1 <= 0), and it is
+divided by the gcd of its coefficients, the constant rounded up (3x - 3y - 2 <= 0 is
+x - y <= 0; 2x + 6y - 5 = 0 is the constant false). A term's
 linear form is a pair (LIN, DEN): the value LIN / DEN, with DEN a positive integer; comparisons
 clear the denominators. An application of an uninterpreted function (node kinds fi, fr) is a
 variable too, of its own node: nothing here relates it to its arguments.
@@ -82,11 +84,29 @@ def lin_reduce(t):
     return tuple((v, c // g) for v, c in t[0]), t[1] // g
 
 
+def lin_int_content(t):
+    """The gcd of the coefficients of an integer-valued form when it is at least 2, else None
+    (Lean: Lin.intContent)."""
+    g = 0
+    for _, c in t[0]:
+        g = math.gcd(g, c)
+    return g if g > 1 and lin_is_int(t) else None
+
+
+def lin_tighten(t):
+    """An integer-valued g * s + c as s + ceil(c / g): over the integers the two are <= 0
+    together (3x - 3y - 2 <= 0 is x - y <= 0). Any other form is kept (Lean: Lin.tighten)."""
+    g = lin_int_content(t)
+    if g is None:
+        return t
+    return tuple((v, c // g) for v, c in t[0]), -((-t[1]) // g)
+
+
 def norm_le(t):
-    """Key tuple of t <= 0."""
+    """Key tuple of t <= 0; an integer-valued t divided by the gcd of its coefficients."""
     if not t[0]:
         return ("const", t[1] <= 0)
-    return ("le", lin_reduce(t))
+    return ("le", lin_reduce(lin_tighten(t)))
 
 
 def norm_lt(t):
@@ -94,13 +114,18 @@ def norm_lt(t):
     if not t[0]:
         return ("const", t[1] < 0)
     if lin_is_int(t):
-        return ("le", lin_reduce(lin_add_const(t, 1)))
+        return ("le", lin_reduce(lin_tighten(lin_add_const(t, 1))))
     return ("lt", lin_reduce(t))
 
 
 def norm_eq(t, positive):
+    """Key tuple of t = 0 (t != 0): false (true) when t is integer-valued and the gcd of its
+    coefficients does not divide its constant (Lean: Lin.noIntRoot)."""
     if not t[0]:
         return ("const", (t[1] == 0) == positive)
+    g = lin_int_content(t)
+    if g is not None and t[1] % g != 0:
+        return ("const", not positive)
     if t[0][0][1] < 0:
         t = lin_neg(t)
     return ("eq", lin_reduce(t), positive)
