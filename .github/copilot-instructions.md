@@ -1505,6 +1505,16 @@ so fixture paths are native; run F*/Pulse phases in WSL. Passing /mnt/c fixture
 paths to the Windows executable can fail before proof checking. Preserve failed
 setup receipts separately rather than rewriting the successful baseline.
 
+Exact1/262144-atan offsets retain that same path: cosine19ms, shape91ms,
+semantics435ms, angle-value58ms and final bridge285ms, at unchanged limits.
+Freeze row253/200 variants before proof edits, then batch rows240..270/
+200 variants (231 DAGs) into one current replay. Preserve190 earlier guarded
+ACCEPT0 DAGs, all thirty retained rows' historical artifacts and bare253 PARTIAL1.
+Keep arbitrary poles, native endpoints, unreduced subtraction and all guards.
+No native build is needed. Successful helper console output should summarize
+counts/timings rather than dumping every pending case or source hash; retain
+the complete JSON receipts and useful failure-log tails unchanged.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
