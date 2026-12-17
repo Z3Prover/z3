@@ -59,6 +59,7 @@
 | SEV239 nested lambda definition | 0 | 1 | 1 |
 | SYO218 function observations | 0 | 1 | 1 |
 | SEV057 quantified identity witness | 0 | 1 | 1 |
+| SEU882 mixed-binder constant output | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -909,3 +910,27 @@ unique preimages through an equality between lambdas, still times out.
 **Full-corpus comparison.** The 16-worker sweep solved **2,149** of 4,495 problems at 5 s, compared with **2,152** in the preceding published sweep under the same settings. Fast Vampire misses changed **377 -> 377**. The raw comparison had 3 gains and 6 losses. A six-worker paired recheck reproduced 2 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEU917^5.p`, `SEV057^5.p`.
+
+### SEU882^5: try constant outputs in mixed existential binders
+
+Vampire proved `Problems/SEU/SEU882^5.p` in **0.064 s**. The preceding
+Z3 timed out at five seconds.
+
+**Informal proof.** Given a desired value `y`, let `F` be the
+constant function returning `y`. Any argument `x` then satisfies
+`F(x) = y`.
+
+**What Vampire did.** It negated the goal and Skolemized the desired
+value (`f5`). Imitation instantiated the function with the constant
+lambda returning that value (`f7`). Beta normalization exposed a
+reflexive disequality (`f10`), which closed the refutation (`f11`).
+
+**Change.** Z3 now tries a constant-output witness on an equation
+when the function shares its existential binder with other variables.
+It substitutes only that function and accepts the candidate only
+when the whole equation rewrites to true. Tests cover a curried
+function, references to enclosing and sibling variables, and rejection
+of a recursive output.
+
+**Focused comparison.** Z3 now proves `SEU882^5.p` in **0.019 s**.
+Disabling `tptp.lambda_witnesses` restores the five-second timeout.

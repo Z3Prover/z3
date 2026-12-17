@@ -3407,6 +3407,50 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return witness;
     }
 
+    bool matches_constant_output(expr* application, expr* value, unsigned arity, unsigned index) {
+        for (unsigned i = 0; i < arity; ++i) {
+            if (!a.is_select(application) || to_app(application)->get_num_args() != 2)
+                return false;
+            application = to_app(application)->get_arg(0);
+        }
+        return is_var(application) && to_var(application)->get_idx() == index &&
+            !expr_free_vars(value).contains(index);
+    }
+
+    bool has_mixed_constant_output_witness(quantifier* ex, expr* body) {
+        expr *lhs, *rhs;
+        if (!m.is_eq(body, lhs, rhs) || m.is_bool(lhs) || a.is_array(lhs) ||
+            has_quantifiers(body) || get_num_exprs(body) > max_witness_body_size)
+            return false;
+        unsigned n = ex->get_num_decls();
+        for (unsigned i = 0; i < n; ++i) {
+            sort* function = ex->get_decl_sort(n - i - 1);
+            if (!a.is_array(function))
+                continue;
+            sort* range = function;
+            ptr_vector<sort> arrays;
+            if (!unary_array_layers(range, arrays) || range != lhs->get_sort())
+                continue;
+            expr* value = nullptr;
+            if (matches_constant_output(lhs, rhs, arrays.size(), i))
+                value = rhs;
+            else if (matches_constant_output(rhs, lhs, arrays.size(), i))
+                value = lhs;
+            if (!value)
+                continue;
+            expr_ref variable(m.mk_var(i, function), m);
+            expr_ref witness = constant_function(arrays, value);
+            expr_ref instance(body, m);
+            expr_safe_replace subst(m);
+            subst.apply_substitution(variable, witness, instance);
+            th_rewriter rewrite(m);
+            rewrite(instance);
+            if (m.is_true(instance))
+                return true;
+        }
+        return false;
+    }
+
     bool has_joint_constant_witness(quantifier* ex, expr* body) {
         constexpr unsigned max_predicates = 3;
         unsigned n = ex->get_num_decls();
@@ -3502,15 +3546,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         }
         else if (!has_quantifiers(body)) {
             auto try_constant = [&](expr* application, expr* value) {
-                if (value->get_sort() != range)
-                    return false;
-                for (unsigned i = 0; i < arrays.size(); ++i) {
-                    if (!a.is_select(application) || to_app(application)->get_num_args() != 2)
-                        return false;
-                    application = to_app(application)->get_arg(0);
-                }
-                if (!is_var(application) || to_var(application)->get_idx() != 0 ||
-                    expr_free_vars(value).contains(0))
+                if (value->get_sort() != range ||
+                    !matches_constant_output(application, value, arrays.size(), 0))
                     return false;
                 expr_ref witness = constant_function(arrays, value);
                 return proves_body(witness);
@@ -3561,7 +3598,7 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
 
     bool has_witness(quantifier* ex, expr* body) {
         if (ex->get_num_decls() != 1)
-            return has_joint_constant_witness(ex, body);
+            return has_mixed_constant_output_witness(ex, body) || has_joint_constant_witness(ex, body);
         if (!a.is_array(ex->get_decl_sort(0)))
             return false;
         expr* original = body;

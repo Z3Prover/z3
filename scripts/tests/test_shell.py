@@ -406,11 +406,14 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
             ("![V:$i,A:$i,B:$i]: (?[F:$i>$i>$i]: "
              "(((F @ A @ B) = V) & (V = (F @ B @ A))))", True),
             ("?[F:$i>$i]: (((F @ c) = c) & (p @ c))", False),
+            ("![V:$i]: ?[F:$i>$i,X:$i]: ((F @ X) = V)", True),
+            ("?[X:$i,F:$i>$i>$i,Y:$i]: (Y = (F @ X @ Y))", True),
+            ("?[F:$i>$i,X:$i]: ((F @ X) = (g @ (F @ X)))", False),
         ]
         for formula, proves in cases:
             with self.subTest(formula=formula):
                 (self.root / "constant.p").write_text(
-                    "thf(c_type,type,c:$i).\nthf(p_type,type,p:$i>$o).\n"
+                    "thf(c_type,type,c:$i).\nthf(p_type,type,p:$i>$o).\nthf(g_type,type,g:$i>$i).\n"
                     f"thf(goal,conjecture,({formula})).\n"
                 )
                 result = self.run_z3("-tptp", "-T:5",
