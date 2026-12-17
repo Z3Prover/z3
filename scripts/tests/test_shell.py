@@ -542,6 +542,19 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_primitive_equality_witness(self):
+        # Equality on sets is reflexive and separates two distinct sets; over
+        # $i a one-element domain has no such relation.
+        for elem, proved in [("($i>$o)", True), ("$i", False)]:
+            with self.subTest(elem=elem):
+                (self.root / "primitive_witness.p").write_text(
+                    f"thf(goal,conjecture,?[R:{elem}>{elem}>$o]: ((![X:{elem}]: (R @ X @ X)) & "
+                    f"(?[U:{elem},V:{elem}]: ~ (R @ U @ V)) & "
+                    f"(![X:{elem},Y:{elem},Z:{elem}]: (((R @ X @ Y) & (R @ Y @ Z)) => (R @ X @ Z))))).\n")
+                result = self.run_z3("-tptp", "-T:2", "primitive_witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_surjection_instances(self):
         declarations = ("thf(a_type,type,a:$tType).\nthf(b_type,type,b:$tType).\nthf(c_type,type,c:$tType).\n"
                         "thf(f_type,type,f:a>b).\nthf(k_type,type,k:a>b).\nthf(g_type,type,g:a>c).\n"

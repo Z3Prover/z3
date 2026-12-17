@@ -5464,6 +5464,102 @@ public:
     }
 };
 
+// A goal not(exists ys. B) entails not(B[R := lambda x y. x = y]) for a
+// binder R : A -> A -> Bool. Equality is the least reflexive relation, so it
+// is the natural witness when B requires R to be reflexive (R t t occurs);
+// this is the primitive instantiation with equality used by HO provers.
+class tptp_primitive_witness_simplifier : public dependent_expr_simplifier {
+    array_util m_arrays;
+
+    // Returns the domain A when s is A -> A -> Bool, curried or not.
+    sort* relation_domain(sort* s) {
+        if (!m_arrays.is_array(s))
+            return nullptr;
+        sort* range = get_array_range(s);
+        if (get_array_arity(s) == 2 && get_array_domain(s, 0) == get_array_domain(s, 1) && m.is_bool(range))
+            return get_array_domain(s, 0);
+        if (get_array_arity(s) == 1 && m_arrays.is_array(range) && get_array_arity(range) == 1 &&
+            get_array_domain(range, 0) == get_array_domain(s, 0) && m.is_bool(get_array_range(range)))
+            return get_array_domain(s, 0);
+        return nullptr;
+    }
+
+    bool has_reflexive_use(expr* body, sort* s) {
+        for (expr* t : subterms::all(expr_ref(body, m))) {
+            if (!m_arrays.is_select(t))
+                continue;
+            app* a = to_app(t);
+            if (a->get_num_args() == 3 && is_var(a->get_arg(0)) && a->get_arg(0)->get_sort() == s &&
+                a->get_arg(1) == a->get_arg(2))
+                return true;
+            expr* inner = a->get_arg(0);
+            if (a->get_num_args() == 2 && m_arrays.is_select(inner) && to_app(inner)->get_num_args() == 2 &&
+                is_var(to_app(inner)->get_arg(0)) && to_app(inner)->get_arg(0)->get_sort() == s &&
+                to_app(inner)->get_arg(1) == a->get_arg(1))
+                return true;
+        }
+        return false;
+    }
+
+    expr_ref mk_equality_relation(sort* s, sort* dom) {
+        symbol x("x"), y("y");
+        expr_ref eq(m.mk_eq(m.mk_var(1, dom), m.mk_var(0, dom)), m);
+        if (get_array_arity(s) == 2) {
+            sort* doms[2] = { dom, dom };
+            symbol names[2] = { x, y };
+            return expr_ref(m.mk_lambda(2, doms, names, eq), m);
+        }
+        expr_ref inner(m.mk_lambda(1, &dom, &y, eq), m);
+        return expr_ref(m.mk_lambda(1, &dom, &x, inner), m);
+    }
+
+public:
+    tptp_primitive_witness_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), m_arrays(m) {}
+    char const* name() const override { return "tptp-primitive-witness"; }
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        unsigned tail = qtail();
+        for (unsigned i = qhead(); i < tail; ++i) {
+            expr* e;
+            if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), e) || !is_exists(e) || has_free_vars(e) ||
+                get_num_exprs(e) > 2048)
+                continue;
+            quantifier* q = to_quantifier(e);
+            unsigned n = q->get_num_decls();
+            for (unsigned k = 0; k < n; ++k) {
+                sort* s = q->get_decl_sort(k);
+                sort* dom = relation_domain(s);
+                if (!dom || !has_reflexive_use(q->get_expr(), s))
+                    continue;
+                // Binder k is variable n - 1 - k; the others keep their order.
+                unsigned idx = n - 1 - k;
+                expr_ref witness = mk_equality_relation(s, dom);
+                expr_ref_vector args(m);
+                for (unsigned v = 0; v < n; ++v)
+                    args.push_back(v == idx ? witness.get() : m.mk_var(v < idx ? v : v - 1, q->get_decl_sort(n - 1 - v)));
+                var_subst subst(m, false);
+                expr_ref body = subst(q->get_expr(), args.size(), args.data());
+                ptr_vector<sort> sorts;
+                svector<symbol> names;
+                for (unsigned j = 0; j < n; ++j) {
+                    if (j != k) {
+                        sorts.push_back(q->get_decl_sort(j));
+                        names.push_back(q->get_decl_name(j));
+                    }
+                }
+                expr_ref instance(body, m);
+                if (!sorts.empty())
+                    instance = m.mk_exists(sorts.size(), sorts.data(), names.data(), body);
+                IF_VERBOSE(3, verbose_stream() << "(tptp.primitive-witness " << q->get_decl_name(k) << ")\n");
+                m_fmls.add(dependent_expr(m, m.mk_not(instance), nullptr, nullptr));
+                break;
+            }
+        }
+    }
+};
+
 // forall xs. C or (forall ys. P and forall zs. Q) is equivalent to the clauses
 // forall xs ys. C or P and forall xs zs. C or Q. Triggers of the outer
 // quantifier cannot use terms under the nested universals, so the split is
@@ -6230,6 +6326,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_definition_witness_simplifier, m, st));
+                t->add_simplifier(alloc(tptp_primitive_witness_simplifier, m, st));
                 if (do_lambda) {
                     t->add_simplifier(alloc(lambda_simplifier, m, p, st));
                     t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
