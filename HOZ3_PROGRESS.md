@@ -30,6 +30,7 @@
 | Constant function witnesses | 2141 | 2390 | 388 | 4495 |
 | THF connective arguments | 2140 | 2390 | 387 | 4495 |
 | Nested existential lambda definitions | 2153 | 2390 | 378 | 4495 |
+| Function observation elimination | 2152 | 2390 | 377 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -872,3 +873,7 @@ and also implements the existential dual.
 **Focused comparison.** Z3 now proves `SYO218^5.p` in **0.019 s**.
 Disabling `tptp.lambda_witnesses` restores the five-second timeout.
 Tests cover both polarities and the singleton result-sort case.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,152** of 4,495 problems at 5 s, compared with **2,153** in the preceding published sweep under the same settings. Fast Vampire misses changed **378 -> 377**. The raw comparison had 2 gains and 3 losses. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SYO218^5.p`.
