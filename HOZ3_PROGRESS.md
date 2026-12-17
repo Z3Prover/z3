@@ -58,6 +58,7 @@
 | Ground Leibniz instances | 2256 | 2390 | 303 | 4495 |
 | Guarded hypothesis triggers | 2253 | 2390 | 303 | 4495 |
 | Lambda-pattern instances | 2257 | 2390 | 300 | 4495 |
+| Nested universal clauses | 2265 | 2390 | 299 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -110,6 +111,7 @@
 | NUM816^5 ground Leibniz instance | 0 | 1 | 1 |
 | SEU590/681^2 guarded hypothesis triggers | 0 | 2 | 2 |
 | SEU593/701/703^2 lambda-pattern instances | 0 | 3 | 3 |
+| ANA111^1, NUN050^1 nested universal clauses | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -2016,6 +2018,59 @@ The other nine cases are 2–3.4 s boundary problems solved by both
 binaries on recheck. Fast Vampire proofs missed by Z3 fell from 303
 to 300. There were no contradictory verdicts or new `BUG` results;
 Vampire measurements were reused.
+
+### ANA111^1: split universals over nested universal conjuncts
+
+The conjecture is HOL Light's `SUM_CLAUSES_NUMSEG` successor case:
+`sum (m..SUC n) f = COND (m <= SUC n) (sum (m..n) f + f (SUC n)) (sum (m..n) f)`.
+Informally: `sum` is defined as `iterate (+)` over the reals, and
+`ITERATE_CLAUSES_NUMSEG` gives exactly this recursion for `iterate op`
+whenever `op` is monoidal. `MONOIDAL_REAL_ADD` discharges that premise.
+The two sides of the goal then coincide.
+
+Vampire proves it in 0.021 s. Clausification splits the axiom into one
+clause per conjunct (`f20`). Constrained superposition with
+`monoidal real_add` (`f28`) and the unfolded goal (`f24`) gives a
+trivial disequality (`f31`).
+
+Z3 timed out at 5 s. The axiom has the shape
+`∀f op. ¬monoidal op ∨ (∀m. P ∧ ∀m n. Q)`. The function variable `f`
+occurs only inside the nested universals, so no trigger of the outer
+quantifier can bind it. E-matching never instantiated the axiom, and
+MBQI did not find the instance. Neither `smt.pull_nested_quantifiers`
+nor `smt.distribute_forall` helped. A hand-written monomorphic version
+with the axiom pre-split into two clauses was unsat in 0.026 s.
+
+**Change.** A new preprocessing step, `tptp_nested_universal_simplifier`,
+rewrites `∀xs. C ∨ (∀ys. P ∧ ∀zs. Q)` into the equivalent clauses
+`∀xs ys. C ∨ P` and `∀xs zs. C ∨ Q`. It fires only when the nested
+disjunct is a conjunction containing a universal and some outer
+variable occurs nowhere outside the nested universals. It is bounded to
+8 conjuncts and 8 variables per clause.
+
+A first version also merged a single nested universal into its parent,
+`∀xs. C ∨ ∀ys. P`. On paired recheck that lost `NUM655^4` and
+`NUM657^4` (about 2.1 s to timeout), because the merge changed the
+inferred triggers. Z3 already handles that shape, so the step now
+requires a conjunction.
+
+The regression test uses a monomorphic analogue. It proves the
+recursion when the operator is monoidal, and fails to prove it when only
+a different operator is.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,265 of 4,495** problems versus **2,257** at baseline: ten raw gains
+and two raw losses. Paired rechecks of all twelve changed verdicts
+confirmed **two gains and no losses**:
+
+- `ANA111^1` went from timeout to **0.021 s**.
+- `NUN050^1`, the same lemma for `nsum` over the naturals, went from
+  timeout to **0.023 s**.
+
+The other ten cases are 2–3.2 s boundary problems solved by both
+binaries on recheck. Fast Vampire proofs missed by Z3 fell from 300
+to 299 in the raw sweep. There were no contradictory verdicts or new
+`BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
