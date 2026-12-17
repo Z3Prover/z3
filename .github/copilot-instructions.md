@@ -983,6 +983,15 @@ Earlier unsupported-implication controls become positives; ternary guards and
 unrelated implications remain refusals. Reuse unchanged proof/cache identities;
 this caller-only proposal extension requires no F*/Pulse replay.
 
+Binary Boolean distinct uses the same branch-context truth rule as XOR:
+negate the other operand exactly when the selected literal is true.
+Keep the binary-arity gate, both operand orders and literal polarities, exact
+NOT cancellation, private/non-root checks and the unchanged bounded Choice
+packet. Cover both outer branches, option gates, unrelated guards, atom/depth/
+packet overflow and sharing/retained roots with proofs on/off. Retain all
+AND/OR/EQ/XOR/implication paths; do not extend other-sort or n-ary distinct.
+Caller-only changes reuse authenticated proof/cache identities without F*/Pulse.
+
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
 setup receipts before retrying; never publish renamed checksum metadata.

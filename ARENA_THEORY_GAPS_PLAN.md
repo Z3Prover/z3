@@ -1,3 +1,83 @@
+## Current arena1 handoff: ten Boolean-distinct branch-context inner ITE Choice gains
+
+Ten genuine frozen Basic row39 certified declines become exact native PASS:
+ite(c,ite(distinct(c,p),a,b),d) -> ite(c,ite(not(p),a,b),d), plus binary Boolean-distinct
+specialization in either outer branch and guard operand. The existing Choice packet
+checks the candidate. Keep ite_extra_rules, elim_ite and !elim_and gates,
+single-use/root/privacy checks,32 nodes,depth12, three atoms, four leaves,
+64 choices, cancellation and rollback. No carrier/model/kernel/harness change.
+Ten new branch-context direct/public positives, focused refusals and both affected suites pass.
+Retain346 signatures/2076 artifacts,524 proof identities,171 producers,
+1356 scoped/3347 global controls,379 exact frames,37 scopes and1145 cases.
+Append producer frame380, zero checker acceptance/matrix producer-tick gains.
+Current native inventory becomes356 signatures/2136 artifacts.
+No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-context-distinct.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before switching to ten genuine native-DAG ACCEPT gains.
+Keep the two-minute idle schedule active.
+
+## Published arena1 handoff: exact1/5 guarded tangent accepts
+
+Published `a04ee396347693fe7299e5a2bc1d17515500c84f` to `origin/arena1`.
+Immediately dispatched Bench run50010237205 with arena_ref=arena1 and
+refresh_nfv=false, without polling publication/Pages/live artifacts.
+Then actually ran `git pull --no-commit --no-ff origin arena`: already up to date.
+No unfinished validation or local merge. Preserve the conflicted original
+checkout and stashes; work only in `C:\z3arena-gaps` on `arena1`.
+
+Ten genuine compiled native-DAG PARTIAL1 cases become ACCEPT0 for exact
+Real1/5 atan plus odd integral-pi offsets. This extends exact coefficient
+coverage beyond powers of two without recognizing arbitrary rationals.
+Preserve the actual endpoint, unreduced subtraction, arbitrary poles and
+primitive interpretations. Add only exact coefficient recognition, one small
+cosine-positivity lemma and a shared fractional semantic branch; retain the
+three period routes. No native change or producer/matrix-row gains.
+Bare253 remains PARTIAL1;1/3 and negative fractional multipliers still refuse.
+All230 earlier guarded accepts/1380 artifacts and thirty older matrix-row
+accepts/180 artifacts remain exact. Current guarded variants240; including
+the thirty retained rows,270 existing ACCEPT0 DAGs must be preserved next time.
+
+Frozen241-DAG baseline189.498s, with625 sources archived before semantic edits.
+Complete30-source focused proof15.808s, first attempt, unchanged limits.
+Cosine19ms, shape107ms, shared semantics565ms, angle-value62ms, period295ms.
+Fourteen targeted harness tests21.283s; fixture dependency parsing3.560s.
+One combined271-DAG replay270.416s, including required524-source production
+gate54.153s, four-fixture verification110.279s, Cherry extraction20.710s,
+GCC15 -O0 compilation28.666s and preparation/auth/runtime residual56.608s.
+Authentication10.494s; one379-frame render74.932s.
+Four proof/build workers, no overlapping cache writers, unrelated tests,
+native build, setup/proof retries or publication verification.
+End-to-end task wall was not separately measured.
+Evidence:build/arena-accept-atan5-tangent; all phases complete.
+
+Preserve378 exact historical frames,37 matrix scopes,1145 case dictionaries
+and unchanged matrix bytes at1130 ACCEPT/15 PARTIAL/zero unsupported.
+Native-only acceptance frame379 is appended separately.
+Retain346 native rewrite signatures/2076 artifacts,524 proof sources,
+171 producers,1356 scoped transcendental controls and3347 global controls.
+Production stamp:
+`15924db5a8c8ee78d50c0dc18e42c4e64601219f02ddfd027e85dac0a04061cd`.
+Unchanged native binary:
+`72879b573252d3f63cb80e132fb0befa55c6adbca371f2d5cf90f7768e2ca126`.
+
+SQL next_track=rewrite; accept-after-choice-context-implies is done.
+Next todo:rewrite-after-atan5-tangent. No next candidate has been frozen.
+Latest native templates:choice-context-implies-{prepare,round,record,cache,audit}.py.
+Find at least ten genuine report-linked native declines outside arithmetic,
+bit-vectors and sequences/regex; preserve all346 signatures/2076 artifacts.
+Retain bounds, private/root checks, gates and unchanged independent checking.
+Caller-only changes should authenticate the unchanged proof closure instead
+of repeating F*/Pulse. Use four native build/two test workers; aggregate
+worker ceiling eight. Protect hashes, cache paths, sha256 identifiers, fixed
+producer counts and both matrix-range bounds in numeric templates.
+
+History73.45MB; push succeeded with a size recommendation. Preserve provenance,
+never rewrite/drop historical evidence or force-push. Keep schedule5 active;
+skip genuinely busy ticks without changing tracks. Push each validated
+milestone only to arena1, immediately dispatch Bench without checking
+publication, then actually pull arena before advancing.
+
 ## Current arena1 handoff: ten fifth-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for fifth atan plus odd
