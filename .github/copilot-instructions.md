@@ -1333,6 +1333,16 @@ replay (141 DAGs), independently authenticating the thirty preserved rows'
 six artifacts and ACCEPT0. Keep native endpoints, unreduced subtraction,
 arbitrary pole choices and all declaration/root/scope/budget guards exact.
 
+For exact1/1024-atan offsets, add only `(1,1024)`, one small cosine lemma and
+one shared semantic branch; retain the three period routes and primitive model.
+Measured cosine18ms, shape78ms, semantics246ms, angle-value56ms and bridge274ms
+pass at unchanged limits. Freeze ten compiled PARTIAL1 cases before proof edits.
+Use a row253/120-variant baseline and one rows240..270/120-variant current
+replay (151 DAGs). Independently retain the thirty other rows' six artifacts
+and ACCEPT0, all110 earlier guarded ACCEPT0 DAGs, old controls and bare253 PARTIAL1.
+Keep new controls family-local, arbitrary pole choices and unreduced subtraction;
+do not replace native-DAG replay with a theorem or pending-count reduction.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
