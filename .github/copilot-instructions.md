@@ -979,8 +979,8 @@ condition. Preserve both outer branches, all AND/OR/EQ/XOR paths, private/root
 guards, gates and the unchanged bounded Choice packet. Freeze ten genuine
 declines before editing; cover both ordered positions, literal polarities,
 negated other operands, atom/depth/packet refusals and sharing/retained roots.
-Earlier unsupported-implication controls become positives; ternary guards and
-unrelated implications remain refusals. Reuse unchanged proof/cache identities;
+Earlier unsupported-implication controls become positives; unrelated selectors
+and implications remain refusals. Reuse unchanged proof/cache identities;
 this caller-only proposal extension requires no F*/Pulse replay.
 
 Binary Boolean distinct uses the same branch-context truth rule as XOR:
@@ -991,6 +991,18 @@ packet. Cover both outer branches, option gates, unrelated guards, atom/depth/
 packet overflow and sharing/retained roots with proofs on/off. Retain all
 AND/OR/EQ/XOR/implication paths; do not extend other-sort or n-ary distinct.
 Caller-only changes reuse authenticated proof/cache identities without F*/Pulse.
+
+For a Boolean ITE guard whose selector is exactly the outer condition or its
+exact NOT, choose the guard's then/else Boolean arm using the outer branch
+truth (inverted only for a negated selector). Keep the chosen arm unchanged:
+`ite(c,ite(ite(c,p,q),a,b),d) -> ite(c,ite(p,a,b),d)`.
+Do not recursively cofactor arbitrary selectors. Preserve all binary guard
+paths, private/non-root checks, option gates and the independent Choice packet
+bounds. Freeze ten genuine declines covering both outer branches, selector
+polarities, negated arms and exchanged arms. Keep unrelated selectors and
+unsupported n-ary AND guards as refusals; cover atom/depth/node budgets,
+sharing and retained roots with proofs on/off. Authenticate unchanged proof
+identities instead of replaying F*/Pulse for this caller-only change.
 
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed

@@ -972,7 +972,7 @@ void tst_arena_certified_expansion() {
             expr_ref context_atoms(m.mk_and(q, r, fourth), m);
             expr_ref context_unrelated(m.mk_and(q, r), m);
             expr_ref context_implies(m.mk_implies(p, q), m);
-            expr_ref context_unsupported(m.mk_ite(p, q, r), m);
+            expr_ref context_unsupported(m.mk_and(p, q, r), m);
             for (bool complemented : {false, true}) {
                 auto* guards = complemented ? negative_guards : context_guards;
                 auto* yes = complemented ? negative_true : context_true;
@@ -1152,6 +1152,48 @@ void tst_arena_certified_expansion() {
                     }
                 }
             }
+            expr_ref ite_context(m.mk_ite(p, q, r), m);
+            expr_ref ite_negative(m.mk_ite(context_not_p, q, r), m);
+            expr_ref ite_negative_then(m.mk_ite(p, context_not_q, r), m);
+            expr_ref ite_negative_else(m.mk_ite(context_not_p, q, not_r), m);
+            expr_ref ite_exchanged(m.mk_ite(p, r, q), m);
+            expr_ref ite_unrelated(m.mk_ite(q, r, not_r), m);
+            expr* ite_guards[] = {ite_context, ite_negative, ite_negative_then, ite_negative_else, ite_exchanged};
+            expr* ite_true[] = {q, r, context_not_q, not_r, r};
+            expr* ite_false[] = {r, q, r, q, q};
+            for (bool left : {true, false})
+                for (unsigned i = 0; i < 5; ++i)
+                    contextual(ite_guards[i], left ? ite_true[i] : ite_false[i], left, true);
+            for (bool complemented : {false, true}) {
+                expr_ref literal(complemented ? context_not_p : p, m);
+                expr_ref ite_over_atoms(m.mk_ite(literal, context_atoms, q), m);
+                expr_ref ite_over_depth(m.mk_ite(literal, deep, q), m);
+                expr_ref ite_over_nodes(m.mk_ite(literal, else_over_nodes, q), m);
+                for (bool left : {true, false}) {
+                    contextual(ite_over_atoms, nullptr, left, false);
+                    contextual(ite_over_depth, nullptr, left, false);
+                    contextual(ite_over_nodes, nullptr, left, false);
+                    contextual(ite_unrelated, nullptr, left, false);
+                    expr_ref source(contextual_source(complemented ? ite_negative : ite_context, left), m);
+                    expr* inner = to_app(source)->get_arg(left ? 1 : 2);
+                    expr_ref observer(m.mk_app(relation_f, inner), m);
+                    expr_ref shared(left ? m.mk_ite(p, inner, observer) : m.mk_ite(p, observer, inner), m);
+                    check(basic, shared, nullptr);
+                    {
+                        auto mark = a.mark();
+                        auto id = bridge.import_expr(source);
+                        auto slot = a.add_root(a.arg(id, left ? 1 : 2));
+                        auto nodes = a.num_nodes();
+                        arena::node_id result;
+                        symbol label;
+                        ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
+                        ++rejected;
+                        a.remove_root(slot);
+                        a.rollback(mark);
+                        ENSURE(a.num_nodes() == 0 && a.check_invariant());
+                    }
+                }
+            }
             for (unsigned i = 0; i < 3; ++i) {
                 boolean_params.reset();
                 boolean_params.append(else_params);
@@ -1174,6 +1216,10 @@ void tst_arena_certified_expansion() {
                 contextual(context_distinct, q, false, false);
                 contextual(distinct_negative, q, true, false);
                 contextual(distinct_negative, context_not_q, false, false);
+                contextual(ite_context, q, true, false);
+                contextual(ite_context, r, false, false);
+                contextual(ite_negative, r, true, false);
+                contextual(ite_negative, q, false, false);
             }
             boolean_params.reset();
             boolean_params.append(else_params);

@@ -160,18 +160,26 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                     if (!b.is_basic(inner, OP_ITE) || b.a.num_args(inner) != 3 || !single_use(inner))
                         return false;
                     auto guard = b.a.arg(inner, 0);
-                    if (b.a.num_args(guard) != 2 ||
-                        !(b.is_basic(guard, OP_AND) || b.is_basic(guard, OP_OR) ||
-                          b.is_basic(guard, OP_EQ) || b.is_basic(guard, OP_XOR) ||
-                          b.is_basic(guard, OP_IMPLIES) || b.is_basic(guard, OP_DISTINCT)))
-                        return false;
-                    auto left = b.a.arg(guard, 0), right = b.a.arg(guard, 1);
                     auto polarity = [&](node_id id) {
                         if (b.equal(c, id)) return 1;
                         if (b.is_basic(id, OP_NOT) && b.a.num_args(id) == 1 && b.equal(c, b.a.arg(id, 0)))
                             return -1;
                         return 0;
                     };
+                    if (b.is_basic(guard, OP_ITE) && b.a.num_args(guard) == 3) {
+                        auto sign = polarity(b.a.arg(guard, 0));
+                        if (!sign) return false;
+                        bool truth = sign > 0 ? branch : !branch;
+                        auto condition = b.a.arg(guard, truth ? 1 : 2);
+                        value = b.mk_basic(OP_ITE, {condition, b.a.arg(inner, 1), b.a.arg(inner, 2)});
+                        return true;
+                    }
+                    if (b.a.num_args(guard) != 2 ||
+                        !(b.is_basic(guard, OP_AND) || b.is_basic(guard, OP_OR) ||
+                          b.is_basic(guard, OP_EQ) || b.is_basic(guard, OP_XOR) ||
+                          b.is_basic(guard, OP_IMPLIES) || b.is_basic(guard, OP_DISTINCT)))
+                        return false;
+                    auto left = b.a.arg(guard, 0), right = b.a.arg(guard, 1);
                     auto sign = polarity(left);
                     bool antecedent = sign != 0;
                     auto condition = right;
