@@ -725,10 +725,11 @@ class TangentGuardedScopedAcceptance(FloatingIntegerScopedAcceptance):
                                   run.thirtytwothousandsevenhundredsixtyeighth_tangent_guarded_variants(cases) +
                                   run.sixtyfivethousandfivehundredthirtysixth_tangent_guarded_variants(cases) +
                                   run.onehundredthirtyonethousandseventysecond_tangent_guarded_variants(cases) +
-                                  run.twohundredsixtytwothousandonehundredfortyfourth_tangent_guarded_variants(cases))
+                                  run.twohundredsixtytwothousandonehundredfortyfourth_tangent_guarded_variants(cases) +
+                                  run.fivehundredtwentyfourthousandtwohundredeightyeighth_tangent_guarded_variants(cases))
 
     def test_native_offset_and_transport_recipe_is_authenticated(self):
-        for index in (0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190):
+        for index in (0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200):
             for field, value in (("pi_offset", 0), ("engine", "arena"),
                                  ("options", "expand_tan:true"), ("prelude", ""),
                                  ("source", "r"), ("expected", "0.0"), ("exact", True)):

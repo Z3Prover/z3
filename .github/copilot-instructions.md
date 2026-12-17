@@ -1530,6 +1530,15 @@ No native build is needed. Successful helper console output should summarize
 counts/timings rather than dumping every pending case or source hash; retain
 the complete JSON receipts and useful failure-log tails unchanged.
 
+Exact1/524288-atan offsets use the same path and unchanged limits: cosine19ms,
+shape95ms, semantics475ms, angle-value57ms and final bridge301ms; complete
+30-source focused closure15.671s. Freeze row253/210 variants before edits,
+then replay rows240..270/210 variants (241 DAGs) in one library. Preserve200
+earlier guarded ACCEPT0 DAGs, all thirty retained rows' historical artifacts,
+the native binary, arbitrary poles and bare253 PARTIAL1. Add only the exact
+coefficient, one small cosine lemma and shared semantic branch; do not add a
+fourth period route, arbitrary rational recognition or a native build.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
