@@ -1634,6 +1634,17 @@ do not turn the unsupported1/3 control into an unintended positive. Keep
 negative2/3, malformed declarations, roots, scope and budget refusals intact.
 Reuse one small positivity lemma, shared helpers and the three period routes.
 
+Exact3/4-atan offsets retain that same path: cosine19ms, shape106ms,
+semantics621ms, angle-value60ms and final bridge300ms at unchanged limits.
+The complete30-source focused closure takes15.769s on the first attempt.
+Freeze row253/260 variants before edits, then replay rows240..270/260 variants
+(291 DAGs) in one library. Preserve250 earlier guarded ACCEPT0 DAGs, all thirty
+retained rows' historical artifacts and bare253 PARTIAL1. Authenticate both
+numerator3 and denominator4; keep unsupported1/3 and negative3/4 refusals.
+Add only the exact coefficient, one small positivity lemma and shared semantic
+branch. Retain the three period routes and arbitrary pole interpretations;
+do not rebuild the native binary or increase proof limits.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
