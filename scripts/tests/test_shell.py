@@ -430,6 +430,23 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         result = self.run_z3("-tptp", "-T:2", "tptp.choice=false", "function_witness.p")
         self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_diagonal_function_witness(self):
+        prefix = (
+            "thf(goal,conjecture,![F:$i>$i]: ?[G:$i>$i]: "
+            "(((![P:($i>$i)>$o]: (((P @ F) & ![H:$i>$i]: "
+            "((P @ H) => (P @ ^[T:$i]: (F @ (H @ T))))) => (P @ G))) & "
+            "(?[X:$i]: (((G @ X) = X) & ![Y:$i]: (((G @ Y) = Y) => (X = Y))))) "
+            "=> ?[Y:$i]: "
+        )
+        for comparison in ("=", "!="):
+            with self.subTest(comparison=comparison):
+                (self.root / "diagonal.p").write_text(f"{prefix}((F @ Y) {comparison} Y))).\n")
+                result = self.run_z3("-tptp", "-T:5", "tptp.dump_smt2=diagonal.smt2", "diagonal.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                dump = (self.root / "diagonal.smt2").read_text()
+                self.assertEqual("(assert false)" in dump, comparison == "=")
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, comparison == "=")
+
     def test_tptp_bounded_equational_overlaps(self):
         problem = (
             "thf(n_type,type,n:$tType).\nthf(x_type,type,x:n).\nthf(y_type,type,y:n).\n"

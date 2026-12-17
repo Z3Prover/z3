@@ -3934,6 +3934,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             return has_mixed_constant_output_witness(ex, body) || has_joint_constant_witness(ex, body);
         if (!a.is_array(ex->get_decl_sort(0)))
             return false;
+        if (has_diagonal_witness(ex->get_decl_sort(0), body))
+            return true;
         expr* original = body;
         quantifier* all = is_forall(body) ? to_quantifier(body) : nullptr;
         unsigned arity = all ? all->get_num_decls() : 0;
@@ -3975,6 +3977,57 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             return !has_free_vars(witness) && witness->get_sort() == ex->get_decl_sort(0);
         };
         return matches(lhs, rhs) || matches(rhs, lhs) || has_normalized_witness(ex, original, true);
+    }
+
+    bool has_diagonal_witness(sort* function, expr* body) {
+        if (!m.is_or(body) || to_app(body)->get_num_args() != 2)
+            return false;
+        for (unsigned i = 0; i < 2; ++i) {
+            expr* goal = to_app(body)->get_arg(i);
+            expr* premise;
+            if (!is_exists(goal) || !m.is_not(to_app(body)->get_arg(1 - i), premise))
+                continue;
+            quantifier* target = to_quantifier(goal);
+            if (target->get_num_decls() != 1)
+                continue;
+            expr_free_vars vars(goal);
+            if (vars.contains(0))
+                continue;
+            ptr_vector<expr> conjuncts;
+            conjuncts.push_back(premise);
+            for (unsigned j = 0; j < conjuncts.size(); ++j) {
+                expr* e = conjuncts[j];
+                if (m.is_and(e)) {
+                    for (expr* arg : *to_app(e))
+                        conjuncts.push_back(arg);
+                    continue;
+                }
+                if (!is_exists(e))
+                    continue;
+                quantifier* source = to_quantifier(e);
+                if (source->get_num_decls() != 1 || source->get_decl_sort(0) != target->get_decl_sort(0))
+                    continue;
+                for (unsigned k = 1; k < vars.size(); ++k) {
+                    if (vars[k] != function)
+                        continue;
+                    // Replace the outer function in the goal by the witness binder.
+                    // Substituting it back in the matching premise conjunct restores the goal.
+                    expr_ref outer(m.mk_var(k + 1, function), m);
+                    expr_ref witness(m.mk_var(1, function), m);
+                    expr_ref projected(target->get_expr(), m);
+                    expr_safe_replace replace(m);
+                    replace.apply_substitution(outer, witness, projected);
+                    expr* b = source->get_expr();
+                    if (b == projected)
+                        return true;
+                    if (m.is_and(b))
+                        for (expr* arg : *to_app(b))
+                            if (arg == projected)
+                                return true;
+                }
+            }
+        }
+        return false;
     }
 };
 
