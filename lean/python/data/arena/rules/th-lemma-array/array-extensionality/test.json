@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "an array axiom: read over write, extensionality",
+ "expect": {}
+}

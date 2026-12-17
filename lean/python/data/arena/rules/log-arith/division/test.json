@@ -1,0 +1,9 @@
+{
+ "rule": "log arith",
+ "description": "an arithmetic lemma without a named hint",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

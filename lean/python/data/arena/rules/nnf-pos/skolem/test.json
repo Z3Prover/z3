@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "negation normal form of a formula",
+ "expect": {}
+}

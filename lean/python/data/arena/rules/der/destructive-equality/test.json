@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "destructive equality resolution",
+ "expect": {}
+}

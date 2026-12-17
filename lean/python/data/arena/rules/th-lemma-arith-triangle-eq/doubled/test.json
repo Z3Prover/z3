@@ -1,0 +1,10 @@
+{
+ "rule": "th-lemma arith triangle-eq",
+ "description": "x = y from x <= y and x >= y",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT",
+   "Int, ternary": "ACCEPT"
+  }
+ }
+}

@@ -1,8 +1,0 @@
-; rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)
-(declare-const p Bool)
-(declare-const q Bool)
-(declare-const r Bool)
-(assert (or p (and q r)))
-(assert (not p))
-(assert (not q))
-(check-sat)

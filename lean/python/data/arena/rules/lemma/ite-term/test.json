@@ -1,0 +1,10 @@
+{
+ "rule": "lemma",
+ "description": "discharges the hypotheses of a refutation; the unit test keeps its subproof",
+ "expect": {
+  "scripts": {
+   "1 hypothesis": "ACCEPT",
+   "2 hypotheses": "ACCEPT"
+  }
+ }
+}

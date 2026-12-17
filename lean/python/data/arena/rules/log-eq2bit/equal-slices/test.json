@@ -1,0 +1,5 @@
+{
+ "rule": "log eq2bit",
+ "description": "equal slices have equal bits",
+ "expect": {}
+}

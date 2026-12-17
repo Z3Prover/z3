@@ -1849,14 +1849,20 @@ described below.
 Lean Arena: proof rules one step at a time
 ------------------------------------------
 
-lean_arena.py tests the reconstruction rule by rule. Small SMT inputs make the
-smt core write proofs; for every proof rule, up to three steps are cut out of
-those proofs (premises assumed, the negation of the conclusion asserted) and
-checked in Lean on their own, each with a mutant that must be rejected.
+lean_arena.py tests the reconstruction rule by rule, over the catalog of Z3's
+inference rules in data/arena/catalog.json. Each unit test is a directory
+data/arena/rules/SLUG/TEST/ holding its input, input.smt2 (a small unsat SMT
+script that makes Z3 use the rule SLUG), and test.json (the rule, what the
+input exercises, and the status each class of the rule's steps must reach per
+route). The steps of the rule are cut out of the input's proof (premises
+assumed, the negation of the conclusion asserted) and checked on their own, in
+Lean and in the verified checker, each with a mutant that must be rejected.
 `python3 lean_arena.py run` records the results in lean/arena/results.json and
 regenerates LeanArena.md at the repository root with its picture in
-doc/lean-arena/; test_proof_to_lean_arena.py fails when a rule checks fewer
-steps than recorded, or when a mutant is accepted.
+doc/lean-arena/; `python3 lean_arena.py record` raises the expectations in
+test.json to what the run reached. test_proof_to_lean_arena.py has one test per
+test directory and fails when the input misses its rule, a mutant is accepted,
+or a class falls below its expectation.
 
 Audit preprocessing proof evidence
 ---------------------------------

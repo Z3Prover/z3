@@ -1,0 +1,12 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "a Tseitin clause of a term if-then-else: (= (ite c a b) t)",
+ "expect": {
+  "scripts": {
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

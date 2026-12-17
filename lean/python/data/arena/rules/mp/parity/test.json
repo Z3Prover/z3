@@ -1,0 +1,9 @@
+{
+ "rule": "mp",
+ "description": "from p and p = q (or p => q), q",
+ "expect": {
+  "scripts": {
+   "via rewrite": "ACCEPT"
+  }
+ }
+}

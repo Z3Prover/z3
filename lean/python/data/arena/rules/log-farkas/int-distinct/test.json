@@ -1,0 +1,14 @@
+{
+ "rule": "log farkas",
+ "description": "a linear arithmetic lemma with Farkas coefficients",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT",
+   "Int, wide": "ACCEPT"
+  },
+  "verified": {
+   "Int, binary": "ACCEPT",
+   "Int, wide": "ACCEPT"
+  }
+ }
+}

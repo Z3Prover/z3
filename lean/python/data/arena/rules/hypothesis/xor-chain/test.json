@@ -1,0 +1,9 @@
+{
+ "rule": "hypothesis",
+ "description": "a local hypothesis; checked inside the subproofs of the lemma row",
+ "expect": {
+  "scripts": {
+   "1 hypothesis": "ACCEPT"
+  }
+ }
+}

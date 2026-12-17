@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith",
+ "description": "an arithmetic lemma without a hint",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT"
+  }
+ }
+}

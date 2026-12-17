@@ -1,0 +1,5 @@
+{
+ "rule": "quant-intro",
+ "description": "rewrites under a binder",
+ "expect": {}
+}

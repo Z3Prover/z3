@@ -1,0 +1,9 @@
+{
+ "rule": "log cut",
+ "description": "2x + 4y is even, so it is not 3",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT"
+  }
+ }
+}

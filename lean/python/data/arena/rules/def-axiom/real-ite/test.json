@@ -1,0 +1,9 @@
+{
+ "rule": "def-axiom",
+ "description": "a Tseitin clause of a Boolean connective",
+ "expect": {
+  "scripts": {
+   "other": "ACCEPT"
+  }
+ }
+}

@@ -86,5 +86,27 @@
    "UNSOUND": 0
   },
   "note": "one case directory per inference rule; clause-log rules split to sub-rules (Tseitin gates, euf cc/comm, cut, nla, datatype, inst, bv, fpa)"
+ },
+ {
+  "round": "unit test directories",
+  "timestamp": "2026-12-17T02:39:52.192008+00:00",
+  "revision": "2d3be71c2e1b2c108e6a0a6b9e69f017fe0840ea",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 9,
+   "PARTIAL": 3,
+   "FAIL": 4,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "one directory per unit test (input.smt2, test.json); catalog in data/arena/catalog.json; steps chosen per test"
  }
 ]

@@ -1,0 +1,9 @@
+{
+ "rule": "and-elim",
+ "description": "a conjunct of a proved conjunction",
+ "expect": {
+  "scripts": {
+   "atom over Int": "ACCEPT"
+  }
+ }
+}

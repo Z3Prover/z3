@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "an equality implied by arithmetic, for congruence",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

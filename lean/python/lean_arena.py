@@ -1,35 +1,48 @@
 """Lean Arena: Z3's inference rules, each targeted by its own unit tests and checked in Lean.
 
-The catalog (GROUPS, ROWS) lists the inference rules of Z3's two proof formats: the rules of the
-legacy proof object (one per proof rule kind, a th-lemma per theory and hint) and the rules of the
-sat.smt clause log (one per justification Z3's own proof checker knows, down to its sub-rule: a
-Tseitin clause per gate, a congruence lemma by `cc` or `comm`, an arithmetic lemma per hint, and so
-on). A rule's unit tests are the case files in data/arena/rules/SLUG/ (SLUG: the rule's directory,
-row["slug"]). Each case is a standalone, unsatisfiable SMT-LIB script written to make Z3 use that
-rule, as each row of ArenaCertified.md on the arena branch has its own rewrite fixture. A case that
-does not make Z3 use its rule is MISSED and fails the regression test; a rule without a case is
+Data and execution are separate. The data is under data/arena/ (DATA_DIR):
+
+    catalog.json                  the inference rules of Z3's two proof formats, by group
+    rules/SLUG/TEST/input.smt2    a unit test's input: a standalone, unsatisfiable SMT-LIB script
+    rules/SLUG/TEST/test.json     what the test targets and expects: {"rule", "description", "expect"}
+
+The catalog lists the rules of the legacy proof object (one per proof rule kind, a th-lemma per
+theory and hint) and those of the sat.smt clause log (one per justification Z3's own proof checker
+knows, down to its sub-rule: a Tseitin clause per gate, a congruence lemma by `cc` or `comm`, an
+arithmetic lemma per hint, and so on). SLUG is the rule's directory (row["slug"]). Each unit test
+has a directory of its own, as each row of ArenaCertified.md on the arena branch has its own
+rewrite fixture: input.smt2 is written to make Z3 use the rule, and runs as is (`z3 input.smt2`).
+A test whose input does not make Z3 use its rule is MISSED and fails; a rule without a test is
 NO CASE, a visible gap of the catalog, whatever benchmarks happen to exercise.
 
-A unit test cuts one step of its rule out of the case's proof: its premises become assertions of a
-new SMT input, the input also asserts the negation of the step's conclusion, and the certificate is
-the step followed by one unit-resolution with that negation (a step that concludes false is the root
-itself). proof_to_lean reconstructs the certificate and Lean checks it, so only that step is
-checked; the steps that derived its premises are not. A lemma keeps its whole subproof, because its
-hypotheses are only meaningful inside it; the hypothesis row is checked through the same subproofs.
-A clause-log step is cut out the same way, as a small clause log, and checked on two routes: the
-scripts and the verified checker z3check.
+test.json's "expect" maps a route ("scripts", "verified") to {class: status}: the status each
+class of the rule's steps in this input must reach at least, ACCEPT (every step of the class checks
+and every mutant is rejected) or PARTIAL (some step checks). `record` writes the observed ACCEPT and
+PARTIAL statuses there; a gap is pinned by adding a class with ACCEPT. Whatever "expect" says, a
+test fails when its input does not make Z3 use its rule or when a mutant is accepted.
+
+A test cuts the steps of its rule out of its input's proof, up to INSTANCES per class: a step's
+premises become assertions of a new SMT input, the input also asserts the negation of the step's
+conclusion, and the certificate is the step followed by one unit-resolution with that negation (a
+step that concludes false is the root itself). proof_to_lean reconstructs the certificate and Lean
+checks it, so only that step is checked; the steps that derived its premises are not. A lemma
+keeps its whole subproof, because its hypotheses are only meaningful inside it; the hypothesis row
+is checked through the same subproofs. A clause-log step is cut out the same way, as a small clause
+log, and checked on two routes: the scripts and the verified checker z3check.
 
 Each instance also has a mutant: the same step claiming the negation of its conclusion (or, for a
 step that concludes false, missing its last premise), kept only when Z3 confirms the claim does not
 follow. The checker must reject every mutant; an accepted mutant marks its row UNSOUND.
 
     python3 lean_arena.py run [--jobs N] [--round NAME] [--note TEXT]
+    python3 lean_arena.py record [--lower] [TEST ...]
     python3 lean_arena.py report
 
-`run` checks every row, writes lean/arena/results.json, appends the round to
-lean/arena/rounds.json, and regenerates the generated part of LeanArena.md
-(between its lean-rules markers), doc/lean-arena/progress.svg, and progress.html. `report`
-regenerates the last two from the checked-in results.
+`run` checks every test, writes lean/arena/results.json (the report's data, generated), appends
+the round to lean/arena/rounds.json, and regenerates the generated part of LeanArena.md (between
+its lean-rules markers), doc/lean-arena/progress.svg, and progress.html. `record` writes the
+statuses of results.json into the tests' test.json (all tests, or those named SLUG/TEST), raising
+expectations only unless --lower is given. `report` regenerates the report from results.json.
 """
 
 import argparse
@@ -64,23 +77,30 @@ PICTURE = ROOT / "doc" / "lean-arena" / "progress.svg"
 PAGE = ROOT / "doc" / "lean-arena" / "progress.html"
 START, END = "<!-- lean-rules:start -->", "<!-- lean-rules:end -->"
 
-INSTANCES = 2          # unit tests per class of a rule (at least one per case)
+INSTANCES = 2          # unit tests per class of a rule's steps in one test's input
 TIMEOUT = 120          # seconds for one Lean check
 
-# The cases of a rule: data/arena/rules/SLUG/NAME.smt2, each a standalone SMT-LIB script
-# (declarations, assertions, check-sat) that Z3 answers unsat with a proof that uses the rule.
-CASE_DIR = Path(__file__).resolve().parent / "data" / "arena" / "rules"
+DATA_DIR = Path(__file__).resolve().parent / "data" / "arena"
+CATALOG = DATA_DIR / "catalog.json"
+TEST_DIR = DATA_DIR / "rules"
+INPUT, SPEC = "input.smt2", "test.json"
 
 
 def slug(key):
-    """The directory name of a rule's cases: data/arena/rules/SLUG."""
+    """The directory name of a rule's tests: data/arena/rules/SLUG."""
     text = key.replace("*", " star").replace("~", " oeq").replace("=>", "implies")
     return "-".join("".join(c if c.isalnum() else " " for c in text).split())
 
 
-def cases(row):
-    """The case files of a rule, by name: {NAME: path}."""
-    return OrderedDict((path.stem, path) for path in sorted((CASE_DIR / row["slug"]).glob("*.smt2")))
+def tests(row):
+    """The unit tests of a rule, by name: {TEST: its directory data/arena/rules/SLUG/TEST}."""
+    return OrderedDict((path.parent.name, path.parent)
+                       for path in sorted((TEST_DIR / row["slug"]).glob("*/" + INPUT)))
+
+
+def spec(directory):
+    """A unit test's test.json: {"rule", "description", "expect": {route: {class: status}}}."""
+    return json.loads((Path(directory) / SPEC).read_text(encoding="utf-8"))
 
 
 CLAUSE_GROUP = "Clause log (sat.smt)"
@@ -100,117 +120,21 @@ def build_z3check(target="z3check"):
     if result.returncode != 0 or not Z3CHECK.exists():
         raise RuntimeError("lake build %s failed:\n" % target + (result.stdout + result.stderr)[-3000:])
 
-# (group, [(row key, Z3 proof rule kind, th-lemma hint or None, description)]); the rows of the
-# clause-log group are kinds of entries of the sat.smt clause log, which both routes read.
-GROUPS = [
-    ("Assertions and lemmas", [
-        ("asserted", z3.Z3_OP_PR_ASSERTED, None, "an assertion of the input"),
-        ("hypothesis", z3.Z3_OP_PR_HYPOTHESIS, None, "a local hypothesis; checked inside the subproofs of the lemma row"),
-        ("lemma", z3.Z3_OP_PR_LEMMA, None, "discharges the hypotheses of a refutation; the unit test keeps its subproof"),
-        ("true-axiom", z3.Z3_OP_PR_TRUE, None, "proves true"),
-        ("goal", z3.Z3_OP_PR_GOAL, None, "a goal of a tactic"),
-    ]),
-    ("Propositional reasoning", [
-        ("mp", z3.Z3_OP_PR_MODUS_PONENS, None, "from p and p = q (or p => q), q"),
-        ("unit-resolution", z3.Z3_OP_PR_UNIT_RESOLUTION, None, "resolves a clause with unit literals"),
-        ("and-elim", z3.Z3_OP_PR_AND_ELIM, None, "a conjunct of a proved conjunction"),
-        ("not-or-elim", z3.Z3_OP_PR_NOT_OR_ELIM, None, "a negated disjunct of a denied disjunction"),
-        ("def-axiom", z3.Z3_OP_PR_DEF_AXIOM, None, "a Tseitin clause of a Boolean connective"),
-        ("iff-true", z3.Z3_OP_PR_IFF_TRUE, None, "from p, p = true"),
-        ("iff-false", z3.Z3_OP_PR_IFF_FALSE, None, "from not p, p = false"),
-        ("commutativity", z3.Z3_OP_PR_COMMUTATIVITY, None, "swaps the arguments of a commutative operator"),
-        ("distributivity", z3.Z3_OP_PR_DISTRIBUTIVITY, None, "distributes one operator over another"),
-        ("intro-def", z3.Z3_OP_PR_DEF_INTRO, None, "introduces a name for a term"),
-        ("apply-def", z3.Z3_OP_PR_APPLY_DEF, None, "replaces a term by its introduced name"),
-        ("hyper-res", z3.Z3_OP_PR_HYPER_RESOLVE, None, "hyper-resolution (Horn clause solving)"),
-    ]),
-    ("Equality", [
-        ("refl", z3.Z3_OP_PR_REFLEXIVITY, None, "t = t"),
-        ("symm", z3.Z3_OP_PR_SYMMETRY, None, "from s = t, t = s"),
-        ("trans", z3.Z3_OP_PR_TRANSITIVITY, None, "from s = t and t = u, s = u"),
-        ("trans*", z3.Z3_OP_PR_TRANSITIVITY_STAR, None, "transitivity along a chain of equalities"),
-        ("monotonicity", z3.Z3_OP_PR_MONOTONICITY, None, "congruence: equal arguments give equal applications"),
-    ]),
-    ("Rewriting", [
-        ("rewrite", z3.Z3_OP_PR_REWRITE, None,
-         "one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)"),
-        ("rewrite*", z3.Z3_OP_PR_REWRITE_STAR, None, "several rewriter steps at once"),
-    ]),
-    ("Theory lemmas", [
-        ("th-lemma arith farkas", z3.Z3_OP_PR_TH_LEMMA, ("arith", "farkas"),
-         "linear arithmetic conflict with Farkas coefficients"),
-        ("th-lemma arith bound", z3.Z3_OP_PR_TH_LEMMA, ("arith", "bound"), "a bound implied by other bounds"),
-        ("th-lemma arith triangle-eq", z3.Z3_OP_PR_TH_LEMMA, ("arith", "triangle-eq"),
-         "x = y from x <= y and x >= y"),
-        ("th-lemma arith implied-eq", z3.Z3_OP_PR_TH_LEMMA, ("arith", "implied-eq"),
-         "an equality implied by arithmetic, for congruence"),
-        ("th-lemma arith", z3.Z3_OP_PR_TH_LEMMA, ("arith",), "an arithmetic lemma without a hint"),
-        ("th-lemma arith lp-input", z3.Z3_OP_PR_TH_LEMMA, ("arith", "lp-input"),
-         "an input bound of the LP solver's explanation"),
-        ("th-lemma arith lp-linear", z3.Z3_OP_PR_TH_LEMMA, ("arith", "lp-linear"),
-         "a linear combination of the LP solver's explanation"),
-        ("th-lemma array", z3.Z3_OP_PR_TH_LEMMA, ("array",), "an array axiom: read over write, extensionality"),
-    ]),
-    ("Quantifiers", [
-        ("nnf-pos", z3.Z3_OP_PR_NNF_POS, None, "negation normal form of a formula"),
-        ("nnf-neg", z3.Z3_OP_PR_NNF_NEG, None, "negation normal form of a negated formula"),
-        ("sk", z3.Z3_OP_PR_SKOLEMIZE, None, "Skolemization: an existential becomes a fresh function"),
-        ("mp~", z3.Z3_OP_PR_MODUS_PONENS_OEQ, None, "modus ponens over equisatisfiability (~)"),
-        ("iff~", z3.Z3_OP_PR_IFF_OEQ, None, "an equivalence is an equisatisfiability"),
-        ("quant-intro", z3.Z3_OP_PR_QUANT_INTRO, None, "rewrites under a binder"),
-        ("proof-bind", z3.Z3_OP_PR_BIND, None, "a proof abstracted over bound variables"),
-        ("quant-inst", z3.Z3_OP_PR_QUANT_INST, None, "instantiates a universal formula"),
-        ("pull-quant", z3.Z3_OP_PR_PULL_QUANT, None, "pulls a quantifier out of a connective"),
-        ("push-quant", z3.Z3_OP_PR_PUSH_QUANT, None, "pushes a quantifier into a conjunction"),
-        ("elim-unused", z3.Z3_OP_PR_ELIM_UNUSED_VARS, None, "drops unused bound variables"),
-        ("der", z3.Z3_OP_PR_DER, None, "destructive equality resolution"),
-    ]),
-    # One row per justification of the clause log that Z3's proof checker knows (the plugins
-    # registered in src/sat/smt/*_checker*, the hint names of arith_diagnostics.cpp and
-    # bv_theory_checker.h), down to its sub-rule: a Tseitin clause per gate
-    # (tseitin_theory_checker.cpp), a congruence lemma by the kind of its justification.
-    (CLAUSE_GROUP, [
-        ("log assume", None, ("log", "assume"), "an input clause, implied by an assertion"),
-        ("log rup", None, ("log", "rup"), "a clause that follows by unit propagation from earlier clauses"),
-        ("log tseitin and", None, ("log", "tseitin"), "a Tseitin clause of a conjunction"),
-        ("log tseitin or", None, ("log", "tseitin"), "a Tseitin clause of a disjunction"),
-        ("log tseitin not", None, ("log", "tseitin"), "a Tseitin clause of a negation used as a term"),
-        ("log tseitin =>", None, ("log", "tseitin"), "a Tseitin clause of an implication"),
-        ("log tseitin xor", None, ("log", "tseitin"), "a Tseitin clause of an exclusive or"),
-        ("log tseitin iff", None, ("log", "tseitin"), "a Tseitin clause of an equivalence (= over Bool)"),
-        ("log tseitin ite", None, ("log", "tseitin"), "a Tseitin clause of a Boolean if-then-else"),
-        ("log tseitin ite-term", None, ("log", "tseitin"),
-         "a Tseitin clause of a term if-then-else: (= (ite c a b) t)"),
-        ("log farkas", None, ("log", "farkas"), "a linear arithmetic lemma with Farkas coefficients"),
-        ("log bound", None, ("log", "bound"), "a bound implied by other bounds"),
-        ("log implied-eq", None, ("log", "implied-eq"), "an equality implied by arithmetic"),
-        ("log cut", None, ("log", "cut"), "an integer cut"),
-        ("log nla", None, ("log", "nla"), "a nonlinear arithmetic lemma"),
-        ("log arith", None, ("log", "arith"), "an arithmetic lemma without a named hint"),
-        ("log euf", None, ("log", "euf"), "an equality lemma by transitivity, without congruence"),
-        ("log euf cc", None, ("log", "euf"), "an equality lemma that uses congruence (cc)"),
-        ("log euf comm", None, ("log", "euf"), "an equality lemma that uses congruence up to commutativity (comm)"),
-        ("log alldiff", None, ("log", "alldiff"), "a lemma of distinct: two of its arguments are equal"),
-        ("log array", None, ("log", "array"), "an array axiom: read over write, extensionality"),
-        ("log datatype", None, ("log", "datatype"), "a datatype axiom: constructors, accessors, acyclicity"),
-        ("log inst", None, ("log", "inst"), "an instance of a universal formula"),
-        ("log bv", None, ("log", "bv"), "a bit-vector lemma without a named hint"),
-        ("log bit2eq", None, ("log", "bit2eq"), "equal bits give equal bit-vectors"),
-        ("log bit2ne", None, ("log", "bit2ne"), "a differing bit gives different bit-vectors"),
-        ("log eq2bit", None, ("log", "eq2bit"), "equal bit-vectors have equal bits"),
-        ("log ne2bit", None, ("log", "ne2bit"), "different bit-vectors differ in a bit"),
-        ("log bv2int", None, ("log", "bv2int"), "the integer value of a bit-vector"),
-        ("log fpa", None, ("log", "fpa"), "a floating-point lemma"),
-        ("log ff-pac", None, ("log", "ff-pac"), "a finite-field lemma"),
-        ("log smt", None, ("log", "smt"), "a lemma justified by Z3's smt core"),
-        ("log res", None, ("log", "res"), "a resolution step"),
-        ("log cnf", None, ("log", "cnf"), "a clause of the input's CNF conversion"),
-    ]),
-]
-ROWS = [dict(key=key, kind=kind, hint=hint, description=description, group=group, slug=slug(key))
-        for group, rows in GROUPS for key, kind, hint, description in rows]
+def _catalog():
+    """The rows of data/arena/catalog.json: one per inference rule, with its group and its Z3 proof
+    rule kind (None on the clause log, whose entries both routes read) and th-lemma or log hint."""
+    rows = []
+    for group in json.loads(CATALOG.read_text(encoding="utf-8")):
+        for rule in group["rules"]:
+            rows.append(dict(key=rule["key"], kind=getattr(z3, rule["kind"]) if rule["kind"] else None,
+                             hint=tuple(rule["hint"]) if rule["hint"] else None,
+                             description=rule["description"], group=group["group"], slug=slug(rule["key"])))
+    return rows
+
+
+ROWS = _catalog()
 if len({row["slug"] for row in ROWS}) != len(ROWS):
-    raise ValueError("two rules share a case directory")
+    raise ValueError("two rules share a test directory")
 ROUTES = ("scripts", "verified")
 
 STATUS_ORDER = ("ACCEPT", "PARTIAL", "FAIL", "UNSUPPORTED", "NO CASE", "UNSOUND")
@@ -966,34 +890,16 @@ def _log_steps(source):
 
 
 def _choose(candidates):
-    """The steps to test: up to INSTANCES per class, the smallest, from different cases where
-    possible, without repeating a step; then the smallest step of every case that has none yet,
-    so that each case is a unit test. candidates: (class, case, step, size)."""
-    by_class = OrderedDict()
-    for kind, case, step, size in sorted(candidates, key=lambda item: (item[0], item[3])):
-        by_class.setdefault(kind, []).append((case, step, size))
-    chosen, seen, used = [], set(), Counter()
-
-    def text(case, step):  # step: (context, proof step) or (source, entries, definitions, index)
-        return step[1].sexpr() if hasattr(step[1], "sexpr") else (case, step[-1])
-
-    for kind, members in by_class.items():
-        picked = 0
-        members = list(members)
-        while members and picked < INSTANCES:
-            members.sort(key=lambda item: (used[item[0]] > 0, item[2]))
-            case, step, size = members.pop(0)
-            if text(case, step) in seen:
-                continue
-            seen.add(text(case, step))
-            used[case] += 1
-            picked += 1
-            chosen.append((kind, case, step))
-    for kind, case, step, size in sorted(candidates, key=lambda item: item[3]):
-        if not used[case] and text(case, step) not in seen:
-            seen.add(text(case, step))
-            used[case] += 1
-            chosen.append((kind, case, step))
+    """The steps to test, chosen per test so that each test stands alone: up to INSTANCES per
+    class, the smallest, without repeating a step. candidates: (class, test, step, size)."""
+    chosen, seen, picked = [], set(), Counter()
+    for kind, test, step, size in sorted(candidates, key=lambda item: (item[1], item[0], item[3])):
+        # step: (context, proof step) or (source, entries, definitions, index)
+        text = step[1].sexpr() if hasattr(step[1], "sexpr") else step[-1]
+        if picked[test, kind] < INSTANCES and (test, text) not in seen:
+            seen.add((test, text))
+            picked[test, kind] += 1
+            chosen.append((kind, test, step))
     return chosen
 
 
@@ -1005,15 +911,18 @@ def _legacy_steps(row, steps):
     return steps.get(row["key"], [])
 
 
-def collect(rows):
-    """Solve the cases of the rows. Returns {row key: [(class, case, step, size)]} (a step is
-    (context, proof step) on the legacy rows, (source, entries, definitions, index) on the
-    clause-log rows), {row key: {case: why it misses its rule}}, and the rules no row lists."""
+def collect(rows, selected=None):
+    """Solve the inputs of the rows' tests (those named SLUG/TEST in selected, if given). Returns
+    {row key: [(class, test, step, size)]} (a step is (context, proof step) on the legacy rows,
+    (source, entries, definitions, index) on the clause-log rows), {row key: {test: why it misses
+    its rule}}, and the rules no row lists."""
     candidates, missed, unlisted = OrderedDict(), OrderedDict(), Counter()
     for row in rows:
         found, misses = [], OrderedDict()
-        for name, path in cases(row).items():
-            source = path.read_text(encoding="utf-8")
+        for name, path in tests(row).items():
+            if selected is not None and "%s/%s" % (row["slug"], name) not in selected:
+                continue
+            source = (path / INPUT).read_text(encoding="utf-8")
             try:
                 if row["group"] == CLAUSE_GROUP:
                     entries, definitions, by_row, extra = _log_steps(source)
@@ -1026,7 +935,7 @@ def collect(rows):
                                      if key not in {other["key"] for other in ROWS}})
                     steps = [(classify(step), name, (context, step), len(_conclusion(step).sexpr()))
                              for step in _legacy_steps(row, by_rule)]
-            except Exception as error:  # noqa: BLE001 -- reported as a case that misses its rule
+            except Exception as error:  # noqa: BLE001 -- reported as a test that misses its rule
                 misses[name] = "Z3 gives no proof: %s" % str(error)[:200]
                 continue
             if not steps:
@@ -1054,7 +963,7 @@ def plan(row, candidates):
                 except (Unsupported, z3.Z3Exception, KeyError) as error:
                     skip, failure = None, dict(outcome="UNSUPPORTED", by="exporter", detail=str(error)[:300])
                 for route in ROUTES:
-                    entry = dict(row=row["key"], index=index, fixture=case, route=route, mutant=mutant,
+                    entry = dict(row=row["key"], index=index, test=case, route=route, mutant=mutant,
                                  conclusion=_sexpr_text(entries[position])[:400], kind=kind, explanation=explained)
                     if failure:
                         entry["result"] = failure
@@ -1066,7 +975,7 @@ def plan(row, candidates):
             continue
         _, step = step
         for mutant in (False, True):
-            entry = dict(row=row["key"], index=index, fixture=case, route="scripts",
+            entry = dict(row=row["key"], index=index, test=case, route="scripts",
                          conclusion=_conclusion(step).sexpr()[:400], mutant=mutant, kind=kind,
                          explanation=_explain_step(step, keep))
             try:
@@ -1128,11 +1037,13 @@ def classes(row):
             for kind, items in sorted(by_kind.items())]
 
 
-def campaign(jobs=4, keys=None):
-    """Check the unit tests of the rows (all, or those keyed by keys) on both routes; return the
-    results and the rules no row lists."""
-    rows = [row for row in ROWS if keys is None or row["key"] in keys]
-    candidates, missed, unlisted = collect(rows)
+def campaign(jobs=4, keys=None, selected=None):
+    """Check the unit tests of the rows (all, or those keyed by keys; only the tests named
+    SLUG/TEST in selected, if given) on both routes; return the results and the rules no row
+    lists."""
+    rows = [row for row in ROWS if (keys is None or row["key"] in keys)
+            and (selected is None or any(name.split("/")[0] == row["slug"] for name in selected))]
+    candidates, missed, unlisted = collect(rows, selected)
     entries = [entry for row in rows for entry in plan(row, candidates[row["key"]])]
     work = [entry for entry in entries if "job" in entry]
     # The first Lean check builds the Lean project; the workers then skip the build.
@@ -1150,7 +1061,7 @@ def campaign(jobs=4, keys=None):
         for entry in entries:
             if entry["row"] != row["key"]:
                 continue
-            item = instances.setdefault(entry["index"], dict(fixture=entry["fixture"], kind=entry["kind"],
+            item = instances.setdefault(entry["index"], dict(test=entry["test"], kind=entry["kind"],
                                                              conclusion=entry["conclusion"]))
             if entry.get("explanation") and "explanation" not in item:
                 item["explanation"] = entry["explanation"]
@@ -1163,12 +1074,87 @@ def campaign(jobs=4, keys=None):
                 item.update(result)
         instances = [instances[index] for index in sorted(instances)]
         result = dict(key=row["key"], group=row["group"], description=row["description"], slug=row["slug"],
-                      cases=list(cases(row)), missed=missed[row["key"]], instances=instances)
+                      missed=missed[row["key"]], instances=instances)
+        result["tests"] = [dict(name=name, description=test.get("description", ""),
+                                expect=test.get("expect") or {}, observed=observed(result, name))
+                           for name, path in tests(row).items()
+                           if selected is None or "%s/%s" % (row["slug"], name) in selected
+                           for test in [spec(path)]]
+        for test in result["tests"]:
+            test["problems"] = problems(result, test["name"], test["expect"])
         result["status"] = route_status(result, "scripts")
         result["verified"] = route_status(result, "verified")
         result["classes"] = classes(result)
         results.append(result)
     return results, dict(unlisted)
+
+
+def observed(row, name):
+    """The statuses one test reached: {route: {class: status}} over the routes that apply."""
+    items = [item for item in row["instances"] if item["test"] == name]
+    out = OrderedDict()
+    for route in ROUTES:
+        by_kind = OrderedDict()
+        for kind in sorted({item["kind"] for item in items}):
+            status = route_status(dict(row, instances=[item for item in items if item["kind"] == kind]), route)
+            if status != "N/A":
+                by_kind[kind] = status
+        if by_kind:
+            out[route] = by_kind
+    return out
+
+
+_RANK = {"ACCEPT": 2, "PARTIAL": 1}
+
+
+def problems(row, name, expect):
+    """Why a test does not meet its test.json: it misses its rule, a mutant was accepted, or a
+    class it expects is missing or below its expected status. An empty list when it passes."""
+    if name in (row.get("missed") or {}):
+        return ["%s: %s" % (name, row["missed"][name])]
+    found, out = observed(row, name), []
+    for route, by_kind in found.items():
+        out += ["%s, %s / %s: UNSOUND, a mutant was accepted" % (name, route, kind)
+                for kind, status in by_kind.items() if status == "UNSOUND"]
+    for route, by_kind in sorted((expect or {}).items()):
+        for kind, wanted in sorted(by_kind.items()):
+            got = found.get(route, {}).get(kind)
+            if got is None:
+                out.append("%s, %s / %s: expected %s, but the input has no step of this class"
+                           % (name, route, kind, wanted))
+            elif _RANK.get(got, 0) < _RANK.get(wanted, 0):
+                details = [((_route(item, route) or {}).get("outcome"), ((_route(item, route) or {}).get("detail") or "")[:200])
+                           for item in row["instances"] if item["test"] == name and item["kind"] == kind]
+                out.append("%s, %s / %s: expected %s, got %s %s" % (name, route, kind, wanted, got, details))
+    return out
+
+
+def record(rows, names=None, lower=False):
+    """Write the observed statuses of rows' tests (those named SLUG/TEST in names, if given) into
+    their test.json; an expectation is only raised unless lower. Returns the changed test names."""
+    changed = []
+    for row in rows:
+        for test in row.get("tests") or []:
+            name = "%s/%s" % (row["slug"], test["name"])
+            if names and name not in names:
+                continue
+            path = TEST_DIR / row["slug"] / test["name"]
+            data = spec(path)
+            expect = data.get("expect") or {}
+            new = {route: dict(by_kind) for route, by_kind in expect.items()} if not lower else {}
+            for route, by_kind in test["observed"].items():
+                for kind, status in by_kind.items():
+                    if status not in _RANK:  # only what a test guards: ACCEPT, PARTIAL
+                        continue
+                    old = new.setdefault(route, {}).get(kind)
+                    if old is None or lower or _RANK.get(status, 0) > _RANK.get(old, 0):
+                        new[route][kind] = status
+            new = OrderedDict((route, OrderedDict(sorted(new[route].items()))) for route in ROUTES if new.get(route))
+            if new != expect:
+                data["expect"] = new
+                (path / SPEC).write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+                changed.append(name)
+    return changed
 
 
 def _revision():
@@ -1214,7 +1200,7 @@ def _tooltip(row, kind=None):
              "Scripts: %s; verified checker: %s" % (statuses["scripts"], statuses["verified"])]
     for item in items:
         claim = (item.get("explanation") or {}).get("claim") or item["conclusion"]
-        lines.append("- %s: %s" % (item["fixture"], claim[:140]))
+        lines.append("- %s: %s" % (item["test"], claim[:140]))
         for route in ROUTES:
             result = _route(item, route)
             if not result:
@@ -1225,8 +1211,8 @@ def _tooltip(row, kind=None):
             if result.get("outcome") != "ACCEPTED" and result.get("detail"):
                 lines.append("    " + result["detail"][:150])
     if not items:
-        lines.append("No case makes Z3 use this rule yet: add one to %s/%s/."
-                     % (CASE_DIR.relative_to(ROOT), row.get("slug", slug(row["key"]))))
+        lines.append("No test makes Z3 use this rule yet: add one to %s/%s/TEST/."
+                     % (TEST_DIR.relative_to(ROOT), row.get("slug", slug(row["key"]))))
     return "\n".join(lines)
 
 
@@ -1263,7 +1249,7 @@ def _satellite(x, y, core, side, k, name, row, item, route, result):
     theta = (math.pi if side < 0 else 0) + (k - 0.5) * 0.75 * (-side)
     sx, sy = x + (core + 3.5) * math.cos(theta), y + (core + 3.5) * math.sin(theta)
     outcome = result.get("outcome", "-")
-    lines = ["Unit test %d of %s" % (k + 1, name), "Route: %s" % _ROUTE_NAMES[route], "Case: %s" % item["fixture"]]
+    lines = ["Unit test %d of %s" % (k + 1, name), "Route: %s" % _ROUTE_NAMES[route], "Test: %s/%s" % (row["slug"], item["test"])]
     lines += _explanation_lines(item, route)
     lines.append("Outcome: %s%s" % (outcome.lower(), " in %.0f ms" % result["ms"]
                                     if outcome == "ACCEPTED" and "ms" in result else ""))
@@ -1482,18 +1468,19 @@ def section(data, rounds):
              "",
              "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)",
              "",
-             "Each rule's unit tests come from its own cases, `%s/SLUG/*.smt2`; within a rule, steps are "
+             "Each rule's unit tests are directories of their own, `%s/SLUG/TEST/` (an input, `input.smt2`, "
+             "and what the test expects, `test.json`); within a rule, steps are "
              "split into classes by their shape: a rewrite by operator and theory, a theory lemma by "
              "arithmetic and size, a congruence by function, and so on. One core per class, clustered by "
              "group. The left half of a core is the "
              "scripts route, the right half the verified checker (dark gray where it does not apply); the small "
              "satellites on each side are the class's unit tests on that route; a dashed circle is a rule no "
-             "case exercises yet. "
+             "test exercises yet. "
              "[`doc/lean-arena/progress.html`](doc/lean-arena/progress.html) is the same figure with hover "
-             "details: a class's unit tests, their cases and outcomes on both routes, and the reason a step "
+             "details: a class's unit tests, their inputs and outcomes on both routes, and the reason a step "
              "does not check. GitHub shows HTML files as source and SVG files as plain images, so download "
              "the HTML file and open it in a browser. It is self-contained and makes no network requests."
-             % data.get("case_dir", "lean/python/data/arena/rules"),
+             % data.get("test_dir", "lean/python/data/arena/rules"),
              "",
              "| Status | Scripts | Verified checker |", "|---|---:|---:|"]
     lines += ["| %s | %d | %d |" % (status, scripts[status], verified[status]) for status in STATUS_ORDER]
@@ -1503,27 +1490,27 @@ def section(data, rounds):
               "", "Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. "
               "**PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the "
               "route does not handle the formulas or the rule yet (for example quantifiers, or integer "
-              "division in the verified checker). **NO CASE**: no case makes Z3 use the rule yet, a gap of "
+              "division in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of "
               "the catalog. "
               "**UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not "
               "apply to the rules of the legacy proof object.", "",
-              "Coverage of the catalog: %d of %d inference rules have a case; the scripts accept %d of them, "
-              "the verified checker %d of the %d clause-log rules." % (
-                  covered, len(rows), scripts["ACCEPT"], verified["ACCEPT"],
-                  sum(row["group"] == CLAUSE_GROUP for row in rows)), ""]
+              "Coverage of the catalog: %d of %d inference rules have a unit test (%d tests); the scripts "
+              "accept %d of them, the verified checker %d of the %d clause-log rules." % (
+                  covered, len(rows), sum(len(row.get("tests") or []) for row in rows), scripts["ACCEPT"],
+                  verified["ACCEPT"], sum(row["group"] == CLAUSE_GROUP for row in rows)), ""]
     if gaps:
-        lines += ["Rules without a case (add one to `%s/SLUG/`): %s." % (
-            data.get("case_dir", "lean/python/data/arena/rules"),
+        lines += ["Rules without a unit test (add one to `%s/SLUG/TEST/`): %s." % (
+            data.get("test_dir", "lean/python/data/arena/rules"),
             ", ".join("`%s` (`%s`)" % (row["key"], row.get("slug", slug(row["key"]))) for row in gaps)), ""]
-    missed = [(row["key"], name, why) for row in rows for name, why in (row.get("missed") or {}).items()]
-    if missed:
-        lines += ["Cases that miss their rule: %s." % "; ".join(
-            "`%s/%s`: %s" % (key, name, _cell(why)) for key, name, why in missed), ""]
+    failing = [(row["slug"], problem) for row in rows for test in row.get("tests") or []
+               for problem in test.get("problems") or []]
+    lines += ["Unit tests that do not meet their `test.json`: %s." % ("; ".join(
+        "`%s/%s`" % (slug_, _cell(problem)[:200]) for slug_, problem in failing) if failing else "none"), ""]
     for position, row in enumerate(rows):
         if position == 0 or rows[position - 1]["group"] != row["group"]:
             lines += ["### %s" % row["group"], "",
                       "| Rule | What it proves | Classes accepted | Scripts | Verified checker | "
-                      "Unit tests, scripts | Unit tests, verified | Cases |",
+                      "Unit tests, scripts | Unit tests, verified | Tests |",
                       "|---|---|---:|---|---|---|---|---|"]
         kinds = row.get("classes") or []
         lines.append("| `%s` | %s | %s | %s | %s | %s | %s | %s |" % (
@@ -1531,26 +1518,45 @@ def section(data, rounds):
             "%d/%d" % (sum(entry["status"] == "ACCEPT" for entry in kinds), len(kinds)) if kinds else "-",
             row["status"], row.get("verified", "N/A"),
             _tests(row, "scripts"), _tests(row, "verified"),
-            ", ".join(row.get("cases") or []) or "-"))
+            ", ".join(test["name"] for test in row.get("tests") or []) or "-"))
         if position + 1 == len(rows) or rows[position + 1]["group"] != row["group"]:
             members = [member for member in rows if member["group"] == row["group"]]
             lines += ["", "<details>",
                       "<summary>%d classes of steps in %s</summary>" % (
                           sum(len(member.get("classes") or []) for member in members), html.escape(row["group"])),
-                      "", "| Rule | Class | Scripts | Verified checker | Unit tests | Cases |",
+                      "", "| Rule | Class | Scripts | Verified checker | Steps | Tests |",
                       "|---|---|---|---|---:|---|"]
             for member in members:
                 for entry in member.get("classes") or []:
-                    fixtures = sorted({item["fixture"] for item in member["instances"]
+                    fixtures = sorted({item["test"] for item in member["instances"]
                                        if item.get("kind") == entry["kind"]})
                     lines.append("| `%s` | %s | %s | %s | %d | %s |" % (
                         member["key"], _cell(entry["kind"]), entry["status"], entry["verified"],
                         entry["tests"], ", ".join(fixtures)))
             lines += ["", "</details>", ""]
+    lines += ["<details>", "<summary>%d unit tests</summary>" % sum(len(row.get("tests") or []) for row in rows), "",
+              "One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's "
+              "steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it "
+              "expects, and whether the test meets them.", "",
+              "| Test | Rule | What it exercises | Scripts | Verified checker | `test.json` |",
+              "|---|---|---|---|---|---|"]
+
+    def accepted(test, route):
+        by_kind = (test.get("observed") or {}).get(route)
+        return "%d/%d" % (sum(status == "ACCEPT" for status in by_kind.values()), len(by_kind)) if by_kind else "-"
+
+    for row in rows:
+        for test in row.get("tests") or []:
+            expected = sum(len(by_kind) for by_kind in (test.get("expect") or {}).values())
+            lines.append("| `%s/%s` | `%s` | %s | %s | %s | %s |" % (
+                row["slug"], test["name"], row["key"], _cell(test.get("description") or ""),
+                accepted(test, "scripts"), accepted(test, "verified"),
+                ("%d classes, " % expected if expected else "") + ("FAILS" if test.get("problems") else "meets")))
+    lines += ["", "</details>", ""]
     reasons = []
     for row in rows:
         for route in ROUTES:
-            failed = [(item["fixture"], _route(item, route)) for item in row["instances"]
+            failed = [(item["test"], _route(item, route)) for item in row["instances"]
                       if _route(item, route) and _route(item, route).get("outcome") != "ACCEPTED"]
             if failed:
                 fixture, result = failed[0]
@@ -1609,14 +1615,17 @@ def main(argv=None):
     run.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     run.add_argument("--round", default=None, help="the round's name (default: the date)")
     run.add_argument("--note", default="")
+    keep = commands.add_parser("record", help="write the statuses of results.json into the tests' test.json")
+    keep.add_argument("--lower", action="store_true", help="also lower expectations (default: only raise)")
+    keep.add_argument("tests", nargs="*", help="SLUG/TEST (default: every test)")
     commands.add_parser("report", help="regenerate LeanArena.md and the picture from results.json")
     args = parser.parse_args(argv)
     if args.command == "run":
         rows, unlisted = campaign(args.jobs)
         now = datetime.now(timezone.utc).isoformat()
-        data = dict(version=1, timestamp=now, round=args.round or now[:10], revision=_revision(),
+        data = dict(version=2, timestamp=now, round=args.round or now[:10], revision=_revision(),
                     z3_version="Z3 " + z3.get_version_string(), lean_version=_lean_version(),
-                    case_dir=str(CASE_DIR.relative_to(ROOT)), unlisted=unlisted, rows=rows)
+                    test_dir=str(TEST_DIR.relative_to(ROOT)), unlisted=unlisted, rows=rows)
         DATA.mkdir(parents=True, exist_ok=True)
         RESULTS.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
         rounds = json.loads(ROUNDS.read_text(encoding="utf-8")) if ROUNDS.exists() else []
@@ -1628,6 +1637,20 @@ def main(argv=None):
         print("scripts", summarize(rows), "verified", summarize(rows, "verified"))
         if unlisted:
             print("unlisted rules:", unlisted)
+        for row in rows:
+            for test in row["tests"]:
+                for problem in test["problems"]:
+                    print("does not meet test.json: %s/%s" % (row["slug"], problem))
+    elif args.command == "record":
+        data = json.loads(RESULTS.read_text(encoding="utf-8"))
+        for name in record(data["rows"], set(args.tests) or None, args.lower):
+            print("recorded", name)
+        for row in data["rows"]:  # the report shows the tests against their new test.json
+            for test in row["tests"]:
+                test["expect"] = spec(TEST_DIR / row["slug"] / test["name"]).get("expect") or {}
+                test["problems"] = problems(row, test["name"], test["expect"])
+        RESULTS.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+        report()
     else:
         report()
 

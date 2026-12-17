@@ -1,0 +1,9 @@
+{
+ "rule": "trans",
+ "description": "from s = t and t = u, s = u",
+ "expect": {
+  "scripts": {
+   "equivalence": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "rule": "log rup",
+ "description": "a clause that follows by unit propagation from earlier clauses",
+ "expect": {
+  "scripts": {
+   "Bool, unit": "ACCEPT",
+   "Real, unit": "ACCEPT"
+  },
+  "verified": {
+   "Bool, unit": "ACCEPT",
+   "Real, unit": "ACCEPT"
+  }
+ }
+}

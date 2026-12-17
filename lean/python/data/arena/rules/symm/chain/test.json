@@ -1,0 +1,9 @@
+{
+ "rule": "symm",
+ "description": "from s = t, t = s",
+ "expect": {
+  "scripts": {
+   "equality over Int": "ACCEPT"
+  }
+ }
+}

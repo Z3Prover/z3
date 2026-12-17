@@ -1,0 +1,9 @@
+{
+ "rule": "asserted",
+ "description": "an assertion of the input",
+ "expect": {
+  "scripts": {
+   "atom over Int": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "log nla",
+ "description": "7 is not a product of two integers between 1 and 7",
+ "expect": {}
+}

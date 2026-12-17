@@ -1,0 +1,10 @@
+{
+ "rule": "trans",
+ "description": "from s = t and t = u, s = u",
+ "expect": {
+  "scripts": {
+   "equality over Int": "ACCEPT",
+   "equivalence": "ACCEPT"
+  }
+ }
+}

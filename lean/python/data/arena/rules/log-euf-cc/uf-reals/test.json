@@ -1,0 +1,9 @@
+{
+ "rule": "log euf cc",
+ "description": "an equality lemma that uses congruence (cc)",
+ "expect": {
+  "scripts": {
+   "with applications": "ACCEPT"
+  }
+ }
+}

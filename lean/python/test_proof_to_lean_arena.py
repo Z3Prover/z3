@@ -1,18 +1,22 @@
-"""Lean Arena regression: every Z3 inference rule checks at least as well as in lean/arena/results.json.
+"""Lean Arena: one unittest per unit test directory data/arena/rules/SLUG/TEST (lean_arena.TEST_DIR).
 
-One test per row of lean_arena.ROWS, the catalog of Z3's inference rules. A rule's unit tests come
-from its own cases, the standalone SMT-LIB scripts in data/arena/rules/SLUG/ (lean_arena.CASE_DIR,
-SLUG = row["slug"]). Each run solves the cases again, cuts the steps of the rule out of their proofs
-and clause logs, and checks them on both routes: the scripts (proof_to_lean.py and Lean's kernel,
-about half a second a step) and, for clause-log steps, the verified checker z3check (built here by
-`lake build z3check`). A rule that checks fewer unit tests on a route than the checked-in results
-fails its test; a case that does not make Z3 use its rule fails test_every_case_uses_its_rule; an
-accepted mutant fails test_no_mutant_is_accepted. After an intended change, record it with
-`python3 lean_arena.py run --round <name> --note <what changed>`.
+The tests are data: a directory holds the input, input.smt2 (a standalone unsatisfiable SMT-LIB
+script written to make Z3 use the rule SLUG), and test.json (the rule, what the input exercises,
+and "expect": {route: {class: status}}, the status each class of the rule's steps must reach at
+least). This module only runs them: test_SLUG__TEST solves the input, cuts the rule's steps out
+of its proof and clause log, checks them on both routes (the scripts, proof_to_lean.py and Lean's
+kernel; and for clause-log steps the verified checker z3check, built here by `lake build
+z3check`), and fails when the input does not make Z3 use its rule, a mutant is accepted, or a class
+falls below its expectation.
 
-check_class pins one class of one rule on one route, for a test that a fix must make pass, for
-example `self.check_class("monotonicity", "+ over Int", "scripts")`. A rule or class that no case
-exercises yet gets a case: a new file data/arena/rules/SLUG/NAME.smt2.
+A gap is pinned with data alone: a new directory SLUG/TEST with its input.smt2 and a test.json
+that expects ACCEPT for the class to close, or ACCEPT for a class added to an existing test.json.
+After an intended change, `python3 lean_arena.py run --round <name> --note <what changed>`
+regenerates the report and `python3 lean_arena.py record` raises the expectations it reached.
+
+Run as a module (or by discovery), every test is checked in one parallel campaign; run by id
+(`python3 -m unittest test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__unary_congruence`),
+only that test's input is checked.
 """
 
 import json
@@ -22,95 +26,87 @@ import unittest
 
 import lean_arena
 
+_SPEC_KEYS = {"rule", "description", "expect"}
 
-def _accepted(row, route):
-    return sum((lean_arena._route(item, route) or {}).get("outcome") == "ACCEPTED" for item in row["instances"])
+
+def _name(slug, test):
+    return "test_%s__%s" % tuple(re.sub(r"[^0-9a-zA-Z]+", "_", part).strip("_") for part in (slug, test))
+
+
+def _all_tests():
+    return [(row, name) for row in lean_arena.ROWS for name in lean_arena.tests(row)]
 
 
 class TestLeanArena(unittest.TestCase):
-    rows = None
+    whole = False   # set by load_tests: the module runs, so check every test in one campaign
+    results = {}    # SLUG/TEST: (row result, test result)
 
     @classmethod
     def setUpClass(cls):
         lean_arena.build_z3check()
-        cls.baseline = {row["key"]: row for row in
-                        json.loads(lean_arena.RESULTS.read_text(encoding="utf-8"))["rows"]}
+        if cls.whole:
+            cls._run(None)
+
+    @classmethod
+    def _run(cls, selected):
         jobs = max(1, (os.cpu_count() or 2) // 2)
-        rows, _ = lean_arena.campaign(jobs)
-        cls.rows = {row["key"]: row for row in rows}
+        rows, _ = lean_arena.campaign(jobs, selected=selected)
+        for row in rows:
+            for test in row["tests"]:
+                cls.results["%s/%s" % (row["slug"], test["name"])] = (row, test)
 
-    def test_the_rows_are_those_of_the_checked_in_results(self):
-        self.assertEqual(list(self.rows), list(self.baseline))
+    def check_test(self, slug, name):
+        key = "%s/%s" % (slug, name)
+        if key not in self.results:
+            self._run({key})
+        _, test = self.results[key]
+        self.assertEqual(test["problems"], [], "%s does not meet its test.json" % key)
 
-    def test_every_case_uses_its_rule(self):
-        missed = ["%s/%s: %s" % (row["slug"], name, why) for row in self.rows.values()
-                  for name, why in row["missed"].items()]
-        self.assertEqual(missed, [], "cases that do not make Z3 use their rule")
+    def test_every_test_directory_is_complete_and_names_its_rule(self):
+        rules = {row["slug"]: row["key"] for row in lean_arena.ROWS}
+        wrong = []
+        for directory in sorted(lean_arena.TEST_DIR.iterdir()):
+            if directory.name not in rules:
+                wrong.append("%s: names no rule of data/arena/catalog.json" % directory.name)
+                continue
+            for test in sorted(path for path in directory.iterdir() if path.is_dir()):
+                where = "%s/%s" % (directory.name, test.name)
+                if not (test / lean_arena.INPUT).is_file() or not (test / lean_arena.SPEC).is_file():
+                    wrong.append("%s: needs %s and %s" % (where, lean_arena.INPUT, lean_arena.SPEC))
+                    continue
+                spec = lean_arena.spec(test)
+                if set(spec) != _SPEC_KEYS or spec["rule"] != rules[directory.name]:
+                    wrong.append("%s: test.json must have exactly %s, with rule %r"
+                                 % (where, sorted(_SPEC_KEYS), rules[directory.name]))
+                for route, by_kind in (spec.get("expect") or {}).items():
+                    if route not in lean_arena.ROUTES or not isinstance(by_kind, dict) \
+                            or set(by_kind.values()) - {"ACCEPT", "PARTIAL"}:
+                        wrong.append("%s: expect must map a route of %s to {class: ACCEPT or PARTIAL}"
+                                     % (where, list(lean_arena.ROUTES)))
+            strays = sorted(path.name for path in directory.iterdir() if not path.is_dir())
+            if strays:
+                wrong.append("%s: files outside a test directory: %s" % (directory.name, strays))
+        self.assertEqual(wrong, [])
 
-    def test_every_case_directory_is_a_rule(self):
-        slugs = {row["slug"] for row in lean_arena.ROWS}
-        strays = sorted(path.name for path in lean_arena.CASE_DIR.iterdir() if path.name not in slugs)
-        self.assertEqual(strays, [], "case directories that name no rule of lean_arena.ROWS")
-
-    def test_no_mutant_is_accepted(self):
-        accepted = ["%s (%s, %s)" % (key, item["fixture"], route) for key, row in self.rows.items()
-                    for item in row["instances"] for route in lean_arena.ROUTES
-                    if ((lean_arena._route(item, route) or {}).get("mutant") or {}).get("outcome") == "ACCEPTED"]
-        self.assertEqual(accepted, [], "the checker accepted wrong steps")
-
-    def check_row(self, key):
-        row, baseline = self.rows[key], self.baseline.get(key)
-        self.assertIsNotNone(baseline, "%s is not in lean/arena/results.json" % key)
-        for route in lean_arena.ROUTES:
-            self.assertNotEqual(lean_arena.route_status(row, route), "UNSOUND", route)
-            failed = [(item["fixture"], result.get("outcome"), result.get("detail", "")[:300])
-                      for item in row["instances"] for result in [lean_arena._route(item, route) or {}]
-                      if result and result.get("outcome") != "ACCEPTED"]
-            self.assertGreaterEqual(_accepted(row, route), _accepted(baseline, route),
-                                    "%s, %s: %d unit tests check, %d did in results.json; failing: %s"
-                                    % (key, route, _accepted(row, route), _accepted(baseline, route), failed))
-
-    def check_class(self, key, kind, route):
-        """Every unit test of class kind of rule key checks on route, and its mutants are rejected."""
-        row = self.rows[key]
-        known = sorted({item["kind"] for item in row["instances"]})
-        self.assertIn(kind, known, "%s has no class %r in its cases' proofs; its classes: %s" % (key, kind, known))
-        items = [item for item in row["instances"] if item["kind"] == kind]
-        status = lean_arena.route_status(dict(row, instances=items), route)
-        failed = [(item["fixture"], result.get("outcome"), (result.get("detail") or "")[:300],
-                   (result.get("mutant") or {}).get("outcome"))
-                  for item in items for result in [lean_arena._route(item, route) or {}]]
-        self.assertEqual(status, "ACCEPT", "%s / %s on %s: %s; unit tests (case, outcome, detail, mutant): %s"
-                         % (key, kind, route, status, failed))
-
-    # Uninterpreted function applications in the verified checker. A step whose literals mention
-    # (f x) needs nothing about f when the application is an opaque term: an input clause follows
-    # from its assertion, unit propagation is propositional, and a Farkas or implied-equality
-    # lemma is linear arithmetic over the terms (f x), (f y). z3cert.py stops on such a step with
-    # "unsupported operator: f", so z3check never sees it. (The congruence lemmas themselves,
-    # `log euf / with applications`, need a rule of their own and are not pinned here.)
-
-    def test_verified_checker_takes_input_clauses_with_applications(self):
-        self.check_class("log assume", "Int, unit, with applications", "verified")
-
-    def test_verified_checker_takes_unit_propagation_with_applications(self):
-        self.check_class("log rup", "Int, unit, with applications", "verified")
-
-    def test_verified_checker_takes_farkas_lemmas_with_applications(self):
-        self.check_class("log farkas", "Int, binary, with applications", "verified")
-        self.check_class("log farkas", "Real, binary, with applications", "verified")
-
-    def test_verified_checker_takes_implied_equalities_with_applications(self):
-        self.check_class("log implied-eq", "Int, binary, with applications", "verified")
+    def test_test_names_are_distinct(self):
+        names = [_name(row["slug"], name) for row, name in _all_tests()]
+        self.assertEqual(len(names), len(set(names)))
 
 
-def _add_row_tests():
-    for row in lean_arena.ROWS:
-        name = "test_" + re.sub(r"[^0-9a-zA-Z]+", "_", row["key"].replace("*", " star").replace("~", " oeq")).strip("_")
-        setattr(TestLeanArena, name, lambda self, key=row["key"]: self.check_row(key))
+def _add_tests():
+    for row, name in _all_tests():
+        setattr(TestLeanArena, _name(row["slug"], name),
+                lambda self, slug=row["slug"], name=name: self.check_test(slug, name))
 
 
-_add_row_tests()
+_add_tests()
+
+
+def load_tests(loader, standard_tests, pattern):
+    """Called when the module or a discovery runs (not for a single test id): check every test
+    in one parallel campaign instead of one input at a time."""
+    TestLeanArena.whole = True
+    return standard_tests
 
 
 if __name__ == "__main__":

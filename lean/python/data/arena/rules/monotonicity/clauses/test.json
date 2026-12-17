@@ -1,0 +1,10 @@
+{
+ "rule": "monotonicity",
+ "description": "congruence: equal arguments give equal applications",
+ "expect": {
+  "scripts": {
+   "=>": "ACCEPT",
+   "not": "ACCEPT"
+  }
+ }
+}

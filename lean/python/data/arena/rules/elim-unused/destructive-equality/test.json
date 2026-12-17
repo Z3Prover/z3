@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "drops unused bound variables",
+ "expect": {}
+}

@@ -1,0 +1,10 @@
+{
+ "rule": "def-axiom",
+ "description": "a Tseitin clause of a Boolean connective",
+ "expect": {
+  "scripts": {
+   "and gate, negative": "ACCEPT",
+   "distinct gate, negative": "ACCEPT"
+  }
+ }
+}

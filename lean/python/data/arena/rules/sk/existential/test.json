@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "Skolemization: an existential becomes a fresh function",
+ "expect": {}
+}

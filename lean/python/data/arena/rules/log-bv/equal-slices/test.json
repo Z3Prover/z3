@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "bit-vector lemmas of slices",
+ "expect": {}
+}

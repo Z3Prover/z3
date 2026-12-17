@@ -1,0 +1,9 @@
+{
+ "rule": "log euf",
+ "description": "an equality lemma by transitivity, without congruence",
+ "expect": {
+  "scripts": {
+   "equalities": "ACCEPT"
+  }
+ }
+}

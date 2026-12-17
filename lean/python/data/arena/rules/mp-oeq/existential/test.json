@@ -1,0 +1,5 @@
+{
+ "rule": "mp~",
+ "description": "modus ponens over equisatisfiability (~)",
+ "expect": {}
+}
