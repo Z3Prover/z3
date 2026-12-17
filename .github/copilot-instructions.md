@@ -1068,7 +1068,7 @@ does the reverse. Negated implication selects the inner else arm for a false
 antecedent or true consequent. Otherwise its residual is NOT(other) for a
 matched antecedent, other for a matched consequent. Preserve implication
 order, exact-NOT polarity/cancellation and the earlier AND/OR behavior.
-Keep negated ITEs without a matching selector or exactly one matching value arm,
+Keep negated ITEs without a matching selector or supported value-arm pattern,
 four-or-more-operand and unrelated guards refused,
 along with gates, atom/depth/node limits and sharing/retained-root guards.
 Freeze ten declines before
@@ -1079,8 +1079,8 @@ For exactly one NOT around a Boolean-ITE guard, first specialize when its
 selector is the exact outer condition or its exact NOT. Substitute the outer
 branch truth, select the corresponding Boolean arm and negate that arm through
 the builder's exact NOT cancellation. Preserve compound selected arms without
-recursive negation pushing. Otherwise use the separate one-value-arm path below.
-Keep unrelated guards, two-matching-arm guards without a matching selector, packet bounds,
+recursive negation pushing. Otherwise use the separate value-arm paths below.
+Keep unrelated guards, same-polarity duplicate arms without a matching selector, packet bounds,
 sharing, retained roots and option-gate refusals. Freeze ten genuine declines;
 test both selector polarities, arm orders, NOT cancellation and outer branches,
 plus compound arms and refusals, with direct/public checks and proofs on/off.
@@ -1098,18 +1098,29 @@ test operands, preserve the other operands' order for exact native comparisons.
 Freeze ten declines, preserve all prior signatures/artifacts, run only the
 affected native suites and authenticate the unchanged proof/cache identities.
 
-For one NOT around a Boolean ITE with an unmatched selector, require exactly
-one value arm to be the outer condition or its exact NOT. Substitute its branch
+For one NOT around a Boolean ITE with an unmatched selector and exactly
+one value arm equal to the outer condition or its exact NOT, substitute its branch
 truth using the non-negated value-arm rules, then negate the resulting binary
 AND/OR without pushing the negation. A true then arm gives OR(selector,other);
 a false then arm gives AND(NOT(selector),other). A true else arm gives
 OR(NOT(selector),other); a false else arm gives AND(selector,other).
 Preserve the other arm, exact selector-NOT cancellation and selector-first
-specialization. Two matching arms and unrelated guards remain refused.
+specialization. Same-polarity duplicate arms and unrelated guards remain refused.
 Freeze ten declines and test both arm positions, literal polarities, negative
 selectors/other arms and both outer branches with direct/public proofs on/off.
 Retain gate, atom/depth/node, sharing and retained-root controls. Authenticate
 the unchanged checker/cache instead of running unrelated F*/Pulse checks.
+
+When both value arms of that negated Boolean ITE are exact outer-condition
+literals with opposite polarities, substitute both branch truths. The positive
+ITE becomes selector when its then arm is true, NOT(selector) otherwise;
+apply the enclosing NOT with exact cancellation. Preserve compound selectors,
+selector-first and one-value-arm paths; do not infer Boolean equivalence.
+Same-polarity duplicate arms remain refused. Freeze ten genuine declines and
+cover both arm orders, selector polarities, compound selectors and outer branches
+with direct/public proofs on/off. Retain option, atom/depth/node, sharing and
+retained-root refusals. Preserve prior signature artifacts and authenticate the
+unchanged proof/cache identities without unnecessary replay.
 
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
