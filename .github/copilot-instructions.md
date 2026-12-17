@@ -967,8 +967,21 @@ literal polarity. XOR negates the other operand only when the selected literal
 is true; use rewrite_builder::negate so an existing NOT cancels exactly.
 Test both operand orders, literal polarities and outer branches, plus negated
 other operands. Earlier unsupported-XOR controls intentionally become positives;
-keep unsupported implication and unrelated-XOR refusals. Preserve the same
+keep unrelated-XOR refusals. Preserve the same
 private/non-root checks, option gates, packet limits and all AND/OR/EQ artifacts.
+
+Binary implication uses the same helper but must retain operand order.
+Substituting false in the antecedent or true in the consequent selects the
+inner then value directly. A true antecedent leaves the consequent; a false
+consequent negates the antecedent with rewrite_builder::negate for exact NOT
+cancellation. Invert the substituted truth only for an exact NOT of the outer
+condition. Preserve both outer branches, all AND/OR/EQ/XOR paths, private/root
+guards, gates and the unchanged bounded Choice packet. Freeze ten genuine
+declines before editing; cover both ordered positions, literal polarities,
+negated other operands, atom/depth/packet refusals and sharing/retained roots.
+Earlier unsupported-implication controls become positives; ternary guards and
+unrelated implications remain refusals. Reuse unchanged proof/cache identities;
+this caller-only proposal extension requires no F*/Pulse replay.
 
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed

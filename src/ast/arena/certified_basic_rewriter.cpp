@@ -162,7 +162,8 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                     auto guard = b.a.arg(inner, 0);
                     if (b.a.num_args(guard) != 2 ||
                         !(b.is_basic(guard, OP_AND) || b.is_basic(guard, OP_OR) ||
-                          b.is_basic(guard, OP_EQ) || b.is_basic(guard, OP_XOR)))
+                          b.is_basic(guard, OP_EQ) || b.is_basic(guard, OP_XOR) ||
+                          b.is_basic(guard, OP_IMPLIES)))
                         return false;
                     auto left = b.a.arg(guard, 0), right = b.a.arg(guard, 1);
                     auto polarity = [&](node_id id) {
@@ -172,6 +173,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         return 0;
                     };
                     auto sign = polarity(left);
+                    bool antecedent = sign != 0;
                     auto condition = right;
                     if (!sign) {
                         sign = polarity(right);
@@ -183,8 +185,11 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         value = b.a.arg(inner, 2);
                     else if (b.is_basic(guard, OP_OR) && truth)
                         value = b.a.arg(inner, 1);
+                    else if (b.is_basic(guard, OP_IMPLIES) && (antecedent ? !truth : truth))
+                        value = b.a.arg(inner, 1);
                     else {
-                        if ((b.is_basic(guard, OP_EQ) && !truth) || (b.is_basic(guard, OP_XOR) && truth))
+                        if ((b.is_basic(guard, OP_EQ) && !truth) || (b.is_basic(guard, OP_XOR) && truth) ||
+                            (b.is_basic(guard, OP_IMPLIES) && !antecedent))
                             condition = b.negate(condition);
                         value = b.mk_basic(OP_ITE, {condition, b.a.arg(inner, 1), b.a.arg(inner, 2)});
                     }
