@@ -1373,6 +1373,19 @@ replay (161 DAGs), independently authenticating the thirty preserved rows'
 six artifacts and ACCEPT0. Keep old controls, arbitrary poles, unreduced
 subtraction and declaration/root/scope/budget guards exact.
 
+For exact1/4096-atan offsets, keep the same bounded fractional path and three
+period routes. The small cosine lemma takes19ms, shape85ms, semantics289ms,
+angle-value57ms and final bridge289ms at unchanged limits. Freeze ten compiled
+PARTIAL1 cases before semantic edits; preserve130 earlier guarded ACCEPT0 DAGs,
+bare253 PARTIAL1 and all old controls. Use a row253/140-variant baseline and
+one rows240..270/140-variant current replay (171 DAGs), independently checking
+the thirty retained rows' historical artifacts and ACCEPT0 outcomes.
+Preserve arbitrary poles and exact declaration/root/scope/budget guards.
+When cloning round helpers, protect cache paths as well as hashes from numeric
+substitution. Assert the exact established cache path before launching F*:
+an accidentally changed cache token caused a1374.176s cold baseline instead
+of warm reuse. Record that setup cost separately; never hide it as proof time.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
