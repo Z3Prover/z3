@@ -41,6 +41,7 @@
 | Choice-gated pointwise functions | 2162 | 2390 | 355 | 4495 |
 | Equality relation instances | 2154 | 2390 | 356 | 4495 |
 | Curried pattern loop guard | 2182 | 2390 | 343 | 4495 |
+| Function witness instances | 2189 | 2390 | 342 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -76,6 +77,7 @@
 | SYO527 pointwise choice function | 0 | 1 | 1 |
 | SEU945 equality relation instance | 0 | 1 | 1 |
 | SEU712 curried pattern loop guard | 0 | 1 | 1 |
+| SEU957 function witness instance | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1240,6 +1242,64 @@ product analogue) as a term generator. The same pattern makes
 `SEU712^2.p` and `SEU815^2.p` loop, and no syntactic criterion found
 so far separates the two cases. Instead of trading these problems
 back, the guard is published for its net gain of 21 problems.
+
+### SEU957^5: instantiate function universals with Skolem function witnesses
+
+Vampire proved `Problems/SEU/SEU957^5.p` in **0.01 s**. The preceding
+Z3 timed out. The theorem says: given a choice function on `a`, if some
+`g : a -> b` is surjective, then some `f : b -> a` is injective.
+
+**Informal proof.** Because `g` is surjective, choose for every `y : b`
+some `f(y)` with `g(f(y)) = y`. Then `f` is injective: if
+`f(x) = f(y)`, then `x = g(f(x)) = g(f(y)) = y`. The choice-function
+hypothesis is not needed. Choosing `f` uses the axiom of choice, which
+TPTP's THF semantics assumes.
+
+**What Vampire did.** Clausification skolemized surjectivity as
+`sK3(sK4(y)) = y` (`f9`). The negated conjecture became
+`X(sK2(X)) = X(sK1(X))` and `sK1(X) != sK2(X)` for every function `X`
+(`f10`, `f11`). Constrained superposition of `f9` into `f10`
+instantiated `X` with the Skolem function `sK4`. Demodulation gave
+`sK1(sK4) = sK2(sK4)` (`f26`, `f27`), which contradicts `f11`.
+
+**Diagnosis.** The key step uses a Skolem function as the value of a
+function variable. Z3 Skolemizes `forall y. exists x. g x = y` into a
+first-order function that is not an array value, and E-matching and
+MBQI never instantiate `forall X : b -> a` with it. Even with the
+inverse given explicitly, as in
+`exists g F. forall y. g (F y) = y`, Z3 timed out: the universal was
+never instantiated with the array constant `F`.
+
+**Change.** A new preprocessing pass, `tptp.function_witnesses`
+(default on), works in three steps:
+1. It collects the function sorts bound by top-level universals
+   (`forall X` or `not exists X`).
+2. It takes witnesses of those sorts from top-level existentials.
+   `exists x. phi` is Skolemized to a constant. With `tptp.choice`,
+   `forall y. exists x. phi` becomes `forall y. phi[F y]` for a fresh
+   array constant `F`.
+3. Each such universal also gets its instance at each witness, at most
+   four per sort. The universal itself is retained.
+
+Both rewrites preserve satisfiability, and the instances follow from
+the universals. The pass runs only when a witness has a demanded sort,
+and only on inputs of at most 12 formulas. That is the bound of the
+equational overlap pass. An unbounded first version lost `ITP137^1.p`
+(0.18 s -> timeout) and `ITP028^1.p` (2.2 s -> timeout). In those
+Isabelle libraries, surjective pairing `forall p. exists x y. p = pair x y`
+yields projection witnesses, which instantiate hundreds of library
+universals over function sorts and flood E-matching.
+
+Tests cover the surjective-to-injective theorem, the variant with an
+explicit inverse, a non-theorem (`forall f` instead of `exists f`), and
+the absence of a proof with `tptp.choice=false`.
+
+**Focused comparison.** Z3 now proves `SEU957^5.p` in **0.02 s**.
+With `tptp.function_witnesses=false` or `tptp.choice=false` it times out.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,189** of 4,495 problems at 5 s, compared with **2,182** in the preceding published sweep under the same settings. Fast Vampire misses changed **343 -> 342**. The raw comparison had 13 gains and 6 losses. A six-worker paired recheck of all 19 reproduced 1 gain and no losses; the other 18 were 2-3 s `ITP`, `NUM`, `GRA` and `COM` problems solved by both binaries. There were no contradictory verdicts or new `BUG` results, and Vampire measurements were reused.
+
+Reproduced gain: `SEU957^5.p`.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
