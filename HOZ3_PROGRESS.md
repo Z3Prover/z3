@@ -36,6 +36,7 @@
 | Subset witness elimination | 2154 | 2390 | 375 | 4495 |
 | Image predicate elimination | 2151 | 2390 | 375 | 4495 |
 | Single function observations | 2148 | 2390 | 376 | 4495 |
+| Function space equality | 2142 | 2390 | 375 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -67,6 +68,7 @@
 | SEV236 subset witness | 0 | 1 | 1 |
 | SEU906 image predicate | 0 | 1 | 1 |
 | SYO257 single function observation | 0 | 1 | 1 |
+| SEU844 function space equality | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1040,3 +1042,35 @@ Disabling `tptp.lambda_witnesses` restores the five-second timeout.
 **Full-corpus comparison.** The 16-worker sweep solved **2,148** of 4,495 problems at 5 s, compared with **2,151** in the preceding published sweep under the same settings. Fast Vampire misses changed **375 -> 376**. The raw comparison had 7 gains and 10 losses. A six-worker paired recheck reproduced 4 gains and no losses; every raw loss solved under both binaries. There were no contradictory verdicts or new `BUG` results, and `ALG248^2.p` matched its expected `CounterSatisfiable` status. Vampire measurements were reused.
 
 Reproduced gains: `ALG248^2.p`, `SWX156^1.p`, `SYO257^5.p`, `SYO270^5.p`.
+
+### SEU844^5: reduce equality over a whole function space
+
+Vampire proved `Problems/SEU/SEU844^5.p` in **0.05 s**. The preceding
+Z3 timed out at five seconds.
+
+**Informal proof.** The hypothesis says any two predicates on `a` are
+equal. The predicates `fun _ => true` and `fun _ => false` differ at
+every point, so the hypothesis is false and the implication holds.
+
+**What Vampire did.** Argument congruence turned
+`forall X0 X1. X0 = X1` into `forall X0 X1 X2. X1(X2) = X0(X2)`
+(`f34`), which clausifies to `X1(X2) = false | X0(X2) = true` (`f35`).
+Constrained superposition against the skolemized counterexample
+literals instantiated this with the constant predicates and derived
+`true = false` on each AVATAR branch (`f41`-`f65`).
+
+**Change.** Z3 rewrites `forall x y : A -> B. x = y` (two variables of
+the same block) to `forall u v : B. u = v`, and to `false` when `B` is
+Boolean. `exists x y. x != y` is handled dually. The two statements
+are equivalent in every Henkin model: if `B` has two values, the
+corresponding constant functions differ; if `B` is a singleton,
+extensionality makes the function space a singleton too. Tests cover
+predicates, curried functions with an individual range, existential
+disequality, and a non-theorem.
+
+**Focused comparison.** Z3 now proves `SEU844^5.p` in **0.01 s**.
+Disabling `tptp.lambda_witnesses` restores the five-second timeout.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,142** of 4,495 problems at 5 s, compared with **2,148** in the preceding published sweep under the same settings. Fast Vampire misses changed **376 -> 375**. The raw comparison had 5 gains and 11 losses. A six-worker paired recheck reproduced 1 gain and no losses; every raw loss was a 2-3 s problem solved by both binaries. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEU844^5.p`.
