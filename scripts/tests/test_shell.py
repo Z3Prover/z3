@@ -406,6 +406,30 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_function_witness_instance(self):
+        surjective = "(?[G:a>b]: ![Y:b]: ?[X:a]: ((G @ X) = Y))"
+        cases = [
+            (f"{surjective} => ?[F:b>a]: ![X:b,Y:b]: (((F @ X) = (F @ Y)) => (X = Y))", True),
+            ("(?[G:a>b,F:b>a]: ![Y:b]: ((G @ (F @ Y)) = Y)) => "
+             "?[F:b>a]: ![X:b,Y:b]: (((F @ X) = (F @ Y)) => (X = Y))", True),
+            (f"{surjective} => ![F:b>a]: ![X:b,Y:b]: (((F @ X) = (F @ Y)) => (X = Y))", False),
+        ]
+        for formula, proves in cases:
+            with self.subTest(formula=formula):
+                (self.root / "function_witness.p").write_text(
+                    "thf(a_type,type,a:$tType).\nthf(b_type,type,b:$tType).\n"
+                    f"thf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "function_witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
+        (self.root / "function_witness.p").write_text(
+            "thf(a_type,type,a:$tType).\nthf(b_type,type,b:$tType).\n"
+            f"thf(goal,conjecture,({cases[0][0]})).\n"
+        )
+        result = self.run_z3("-tptp", "-T:2", "tptp.choice=false", "function_witness.p")
+        self.assertNotIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_equality_relation_instance(self):
         cases = [
             ("?[R:$i>$i>$o]: ![X:$i,Y:$i]: (((R @ X) = (R @ Y)) => (X = Y))", True),

@@ -4027,6 +4027,236 @@ public:
     }
 };
 
+// A top-level universal over a function sort is instantiated with the function
+// witnesses of top-level existentials of that sort. Existentials are Skolemized
+// to constants, and with choice, forall y. exists x. phi becomes
+// forall y. phi[F y] for a fresh function constant F. Both steps preserve
+// satisfiability; they run only when a universal can use the witness.
+class tptp_function_witness_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_witnesses = 4;
+    static constexpr unsigned max_formulas = 12;
+    bool m_choice;
+    array_util m_array;
+    obj_hashtable<sort> m_demand;
+    obj_map<sort, ptr_vector<expr>> m_witnesses;
+    expr_ref_vector m_pinned;
+
+    // f is universal over decls of q: forall q, or not (exists q).
+    quantifier* as_universal(expr* f, bool& negated) {
+        expr* g;
+        negated = m.is_not(f, g);
+        if (negated && is_exists(g))
+            return to_quantifier(g);
+        if (!negated && is_forall(f))
+            return to_quantifier(f);
+        return nullptr;
+    }
+
+    void collect_demand(expr* f) {
+        expr *a, *b;
+        if (m.is_and(f)) {
+            for (expr* arg : *to_app(f))
+                collect_demand(arg);
+            return;
+        }
+        if (m.is_not(f, a) && m.is_or(a)) {
+            for (expr* arg : *to_app(a))
+                collect_demand(expr_ref(m.mk_not(arg), m));
+            return;
+        }
+        if (m.is_not(f, a) && m.is_not(a, b)) {
+            collect_demand(b);
+            return;
+        }
+        bool negated;
+        if (quantifier* q = as_universal(f, negated))
+            for (unsigned i = 0; i < q->get_num_decls(); ++i)
+                if (m_array.is_array(q->get_decl_sort(i)))
+                    m_demand.insert(q->get_decl_sort(i));
+    }
+
+    void add_witness(expr* w) {
+        sort* s = w->get_sort();
+        auto& ws = m_witnesses.insert_if_not_there(s, ptr_vector<expr>());
+        if (ws.size() < max_witnesses) {
+            m_pinned.push_back(w);
+            ws.push_back(w);
+        }
+    }
+
+    bool has_demand(quantifier* q) {
+        for (unsigned i = 0; i < q->get_num_decls(); ++i)
+            if (m_demand.contains(q->get_decl_sort(i)))
+                return true;
+        return false;
+    }
+
+    // Is there a function witness of a demanded sort below the top-level existentials of f?
+    bool yields_witness(expr* f) {
+        expr* a;
+        if (m.is_and(f)) {
+            for (expr* arg : *to_app(f))
+                if (yields_witness(arg))
+                    return true;
+            return false;
+        }
+        if (is_exists(f))
+            return has_demand(to_quantifier(f)) || yields_witness(to_quantifier(f)->get_expr());
+        if (m.is_not(f, a) && is_forall(a))
+            return false;
+        if (m_choice && is_forall(f) && is_exists(to_quantifier(f)->get_expr())) {
+            quantifier* q = to_quantifier(f);
+            quantifier* ex = to_quantifier(q->get_expr());
+            ptr_vector<sort> domain;
+            for (unsigned i = 0; i < q->get_num_decls(); ++i)
+                domain.push_back(q->get_decl_sort(i));
+            for (unsigned i = 0; i < ex->get_num_decls(); ++i)
+                if (m_demand.contains(m_array.mk_array_sort(domain.size(), domain.data(), ex->get_decl_sort(i))))
+                    return true;
+        }
+        return false;
+    }
+
+    expr_ref skolemize(expr* f) {
+        expr_ref result(f, m);
+        if (m.is_and(f)) {
+            expr_ref_vector args(m);
+            for (expr* arg : *to_app(f))
+                args.push_back(skolemize(arg));
+            return expr_ref(m.mk_and(args), m);
+        }
+        if (is_exists(f)) {
+            quantifier* q = to_quantifier(f);
+            expr_ref_vector consts(m);
+            for (unsigned i = 0; i < q->get_num_decls(); ++i) {
+                consts.push_back(m.mk_fresh_const(q->get_decl_name(i).str(), q->get_decl_sort(i)));
+                if (m_demand.contains(q->get_decl_sort(i)))
+                    add_witness(consts.back());
+            }
+            var_subst subst(m);
+            return skolemize(subst(q->get_expr(), consts));
+        }
+        if (m_choice && is_forall(f) && is_exists(to_quantifier(f)->get_expr())) {
+            quantifier* q = to_quantifier(f);
+            quantifier* ex = to_quantifier(q->get_expr());
+            unsigned n = q->get_num_decls(), k = ex->get_num_decls();
+            ptr_vector<sort> domain;
+            for (unsigned i = 0; i < n; ++i)
+                domain.push_back(q->get_decl_sort(i));
+            bool relevant = false;
+            expr_ref_vector functions(m), applications(m);
+            for (unsigned i = 0; i < k; ++i) {
+                sort* fs = m_array.mk_array_sort(n, domain.data(), ex->get_decl_sort(i));
+                functions.push_back(m.mk_fresh_const(ex->get_decl_name(i).str(), fs));
+                relevant |= m_demand.contains(fs);
+            }
+            if (!relevant)
+                return result;
+            // Outer variables keep their indices, now relative to the outer binder.
+            ptr_buffer<expr> args;
+            for (unsigned i = 0; i < k; ++i) {
+                args.reset();
+                args.push_back(functions.get(i));
+                for (unsigned j = 0; j < n; ++j)
+                    args.push_back(m.mk_var(n - 1 - j, domain[j]));
+                applications.push_back(m_array.mk_select(args.size(), args.data()));
+                add_witness(functions.get(i));
+            }
+            // Inner variables become applications; outer variables drop below the removed binder.
+            expr_ref_vector subst_args(m);
+            for (unsigned i = 0; i < k; ++i)
+                subst_args.push_back(applications.get(k - 1 - i));
+            for (unsigned i = 0; i < n; ++i)
+                subst_args.push_back(m.mk_var(i, domain[n - 1 - i]));
+            var_subst subst(m, false);
+            expr_ref body = subst(ex->get_expr(), subst_args);
+            return expr_ref(m.update_quantifier(q, body), m);
+        }
+        return result;
+    }
+
+    void add_instances(expr* f) {
+        expr* a;
+        if (m.is_and(f)) {
+            for (expr* arg : *to_app(f))
+                add_instances(arg);
+            return;
+        }
+        if (m.is_not(f, a) && m.is_or(a)) {
+            for (expr* arg : *to_app(a))
+                add_instances(expr_ref(m.mk_not(arg), m));
+            return;
+        }
+        bool negated;
+        quantifier* q = as_universal(f, negated);
+        if (!q)
+            return;
+        unsigned n = q->get_num_decls();
+        for (unsigned i = 0; i < n; ++i) {
+            auto* entry = m_witnesses.find_core(q->get_decl_sort(i));
+            if (!entry)
+                continue;
+            for (expr* w : entry->get_data().m_value) {
+                // Keep the other decls bound, renumbered without decl i.
+                expr_ref_vector args(m);
+                ptr_vector<sort> sorts;
+                svector<symbol> names;
+                for (unsigned j = 0; j < n; ++j)
+                    if (j != i) {
+                        sorts.push_back(q->get_decl_sort(j));
+                        names.push_back(q->get_decl_name(j));
+                    }
+                for (unsigned j = 0, pos = 0; j < n; ++j)
+                    args.push_back(j == i ? w : m.mk_var(sorts.size() - 1 - pos++, q->get_decl_sort(j)));
+                var_subst subst(m, true);
+                expr_ref body = subst(q->get_expr(), args);
+                expr_ref inst(body, m);
+                if (!sorts.empty())
+                    inst = m.mk_quantifier(q->get_kind(), sorts.size(), sorts.data(), names.data(), body,
+                                           q->get_weight());
+                if (negated)
+                    inst = m.mk_not(inst);
+                m_fmls.add(dependent_expr(m, inst, nullptr, nullptr));
+            }
+        }
+    }
+
+public:
+    tptp_function_witness_simplifier(ast_manager& m, dependent_expr_state& s, bool choice) :
+        dependent_expr_simplifier(m, s), m_choice(choice), m_array(m), m_pinned(m) {}
+
+    char const* name() const override { return "tptp-function-witness"; }
+
+    void reduce() override {
+        // Library-sized inputs get witnesses (e.g. pair projections) that flood E-matching.
+        if (proofs_enabled() || m.proofs_enabled() || qtail() - qhead() > max_formulas)
+            return;
+        m_demand.reset();
+        m_witnesses.reset();
+        m_pinned.reset();
+        for (unsigned i : indices()) {
+            if (m_fmls[i].dep())
+                return;
+            collect_demand(m_fmls[i].fml());
+        }
+        if (m_demand.empty())
+            return;
+        unsigned head = qhead(), tail = qtail();
+        for (unsigned i = head; i < tail; ++i) {
+            expr* f = m_fmls[i].fml();
+            if (!yields_witness(f))
+                continue;
+            expr_ref g = skolemize(f);
+            if (g != f)
+                m_fmls.update(i, dependent_expr(m, g, nullptr, nullptr));
+        }
+        if (m_witnesses.empty())
+            return;
+        for (unsigned i = head; i < tail; ++i)
+            add_instances(m_fmls[i].fml());
+    }
+};
+
 // A shrinking equality can overlap an instance of another equality without
 // waiting for the common redex to appear as a ground E-matching term.
 class tptp_equational_simplifier : public dependent_expr_simplifier {
@@ -4184,13 +4414,15 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
         // higher-order instantiation and equational consequences.
         // Must be installed before set_solver_factory(), which eagerly builds the solver.
         if (tptp().unfold_lambda_macros() || tptp().leibniz_instantiation() ||
-            tptp().equational_overlaps() || tptp().lambda_witnesses()) {
+            tptp().equational_overlaps() || tptp().lambda_witnesses() ||
+            tptp().function_witnesses()) {
             bool do_lambda = tptp().unfold_lambda_macros();
             bool do_leibniz = tptp().leibniz_instantiation();
             bool do_equational = tptp().equational_overlaps();
             bool do_witness = tptp().lambda_witnesses();
+            bool do_function_witness = tptp().function_witnesses();
             bool choice = tptp().choice();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, choice](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, choice](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 if (do_lambda) {
@@ -4203,6 +4435,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 }
                 if (do_witness)
                     t->add_simplifier(alloc(tptp_lambda_witness_simplifier, m, st, choice));
+                if (do_function_witness)
+                    t->add_simplifier(alloc(tptp_function_witness_simplifier, m, st, choice));
                 if (do_equational)
                     t->add_simplifier(alloc(tptp_equational_simplifier, m, st));
                 return t.detach();
