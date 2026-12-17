@@ -55,6 +55,7 @@
 | Induction goal instances | 2251 | 2390 | 308 | 4495 |
 | Diagonal existential consequences | 2253 | 2390 | 305 | 4495 |
 | Nested Leibniz instances | 2255 | 2390 | 304 | 4495 |
+| Ground Leibniz instances | 2256 | 2390 | 303 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -104,6 +105,7 @@
 | NUM636^3 induction goal instance | 0 | 1 | 1 |
 | SYN731^5 diagonal existential consequence | 0 | 1 | 1 |
 | NUM814/817^5 nested Leibniz instances | 0 | 2 | 2 |
+| NUM816^5 ground Leibniz instance | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1863,6 +1865,38 @@ raw sweep. Paired rechecks of all twelve changed verdicts confirmed
 (0.042 s) both went from timeout to theorem. The other ten cases
 were solved by both binaries on recheck. There were no contradictory
 verdicts or new `BUG` results; Vampire measurements were reused.
+
+### NUM816^5: specialize Leibniz elimination to a ground term
+
+This variant asks directly whether `S(0)` is outside the inductively
+defined even set. The witness predicate `P(x) := x != S(0)` contains
+`0` and is closed under the double successor: if `S(S(x)) = S(0)`,
+injectivity implies `S(x) = 0`, which is excluded by hypothesis.
+Since `P` omits `S(0)`, that element is not even.
+
+Vampire chose that ground predicate by Leibniz equality elimination
+(`f52`). It derived that `S(0)` is either `0` or a double successor
+(`f63`), ruled out the first case, and used injectivity to contradict
+the second (`f72`–`f104`). The fresh Vampire proof took 0.031 s; the
+pinned Z3 baseline reached the 5 s timeout.
+
+When the existing variable-target heuristic does not apply, the TPTP
+Leibniz pass now considers a small ground application `t` used positively
+in `P(t)`, provided there is also a negative occurrence on a non-variable
+term. It adds the universal instance for `P := (lambda x. x != t)`
+without introducing a new quantified variable for `t`. Only one ground
+target per predicate is tried. The regression test exercises both the
+ground and quantified variants and checks that dropping the no-predecessor
+axiom does not produce a proof.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,256 of
+4,495** problems versus **2,255** at baseline: six gains and five
+losses. Fast Vampire proofs missed by Z3 fell from 304 to 303.
+Paired rechecks of all eleven changed verdicts confirmed **one gain
+and no losses**: `NUM816^5` went from timeout to **0.023 s**
+(0.047 s in the sweep). The other ten cases were solved by both binaries
+on recheck. There were no contradictory verdicts or new `BUG` results;
+Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
