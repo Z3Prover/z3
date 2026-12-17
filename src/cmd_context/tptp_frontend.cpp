@@ -4527,6 +4527,184 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         return std::all_of(args.begin(), args.end(), [](expr* e) { return e != nullptr; });
     }
 
+    // A goal that entails not(exists ys. B), directly or through a Boolean
+    // definition forall xs. P(xs) = exists ys. B, entails not(B[ys := ws]) for
+    // all ws. Candidate witnesses are closed subterms of B of each binder's
+    // sort, and constant functions returning closed subterms of its range.
+    void instantiate_existential_witnesses() {
+        constexpr unsigned max_candidates = 4;
+        constexpr unsigned max_instances = 8;
+        if (qtail() - qhead() > 24)
+            return;
+        array_util arrays(m);
+        expr_mark asserted;
+        for (unsigned i : indices())
+            if (!m_fmls[i].dep())
+                asserted.mark(m_fmls[i].fml(), true);
+        vector<std::pair<quantifier*, expr*>> definitions;
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            expr *lhs, *rhs;
+            if (m_fmls[i].dep() || !is_forall(f) || to_quantifier(f)->get_num_decls() > 4 ||
+                !m.is_eq(to_quantifier(f)->get_expr(), lhs, rhs) || !m.is_bool(lhs) || get_num_exprs(f) > 512)
+                continue;
+            if (is_exists(lhs))
+                std::swap(lhs, rhs);
+            if (is_exists(rhs) && is_app(lhs) && !has_quantifiers(lhs))
+                definitions.push_back({to_quantifier(f), lhs});
+        }
+        // The negated existentials exposed by the Skolemized goal g.
+        auto targets = [&](expr* g, expr_ref_vector& result) {
+            expr_ref_vector conjuncts(m);
+            flatten_and(g, conjuncts);
+            var_subst subst(m, false);
+            ptr_vector<expr> args;
+            for (expr* c : conjuncts) {
+                expr* e;
+                if (!m.is_not(c, e))
+                    continue;
+                if (is_exists(e) && !has_free_vars(e)) {
+                    result.push_back(e);
+                    continue;
+                }
+                if (has_free_vars(e))
+                    continue;
+                for (auto [q, lhs] : definitions) {
+                    args.reset();
+                    args.resize(q->get_num_decls(), nullptr);
+                    if (!match_witness_terms(lhs, e, args))
+                        continue;
+                    expr *l, *r;
+                    VERIFY(m.is_eq(q->get_expr(), l, r));
+                    result.push_back(subst(is_exists(l) ? l : r, args.size(), args.data()));
+                }
+            }
+        };
+        // Candidate witnesses for each binder of ex, indexed by variable.
+        auto candidates = [&](quantifier* ex, vector<expr_ref_vector>& result) {
+            unsigned n = ex->get_num_decls();
+            result.reset();
+            for (unsigned i = 0; i < n; ++i)
+                result.push_back(expr_ref_vector(m));
+            bool function_binder = false;
+            for (unsigned i = 0; i < n; ++i)
+                function_binder |= arrays.is_array(ex->get_decl_sort(i));
+            if (!function_binder)
+                return false;
+            expr_mark visited;
+            ptr_vector<expr> todo;
+            todo.push_back(ex->get_expr());
+            while (!todo.empty()) {
+                expr* e = todo.back();
+                todo.pop_back();
+                if (visited.is_marked(e))
+                    continue;
+                visited.mark(e, true);
+                if (is_quantifier(e)) {
+                    todo.push_back(to_quantifier(e)->get_expr());
+                    continue;
+                }
+                if (!is_app(e))
+                    continue;
+                for (expr* arg : *to_app(e))
+                    todo.push_back(arg);
+                if (has_free_vars(e) || m.is_bool(e) || get_num_exprs(e) > 16)
+                    continue;
+                for (unsigned i = 0; i < n; ++i) {
+                    sort* s = ex->get_decl_sort(n - 1 - i);
+                    expr_ref w(m);
+                    if (e->get_sort() == s)
+                        w = e;
+                    else if (arrays.is_array(s) && get_array_arity(s) == 1 && get_array_range(s) == e->get_sort())
+                        w = arrays.mk_const_array(s, e);
+                    if (w && result[i].size() < max_candidates && !result[i].contains(w))
+                        result[i].push_back(w);
+                }
+            }
+            for (auto const& c : result)
+                if (c.empty())
+                    return false;
+            return true;
+        };
+        // Avoid building probe terms for goals the pass cannot use: they
+        // perturb later search through AST id reuse.
+        auto relevant = [&](expr* g) {
+            obj_hashtable<func_decl> heads;
+            for (auto [q, lhs] : definitions) {
+                expr* h = lhs;
+                while (arrays.is_select(h))
+                    h = to_app(h)->get_arg(0);
+                if (is_app(h))
+                    heads.insert(to_app(h)->get_decl());
+            }
+            for (expr* e : subterms::all(expr_ref(g, m))) {
+                if (is_exists(e)) {
+                    quantifier* q = to_quantifier(e);
+                    for (unsigned j = 0; j < q->get_num_decls(); ++j)
+                        if (arrays.is_array(q->get_decl_sort(j)))
+                            return true;
+                }
+                if (is_app(e) && heads.contains(to_app(e)->get_decl()))
+                    return true;
+            }
+            return false;
+        };
+        unsigned tail = qtail();
+        th_rewriter rw(m);
+        var_subst subst(m, false);
+        for (unsigned i = qhead(); i < tail; ++i) {
+            expr* goal;
+            if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), goal) || !is_forall(goal) || !relevant(goal))
+                continue;
+            bool found = false;
+            {
+                vector<std::pair<expr*, expr*>> diseqs;
+                expr_ref_vector pinned(m), exs(m);
+                expr_ref probed = skolemize_goal(goal, diseqs, pinned, 0, true);
+                targets(probed, exs);
+                vector<expr_ref_vector> cands;
+                for (expr* ex : exs)
+                    found = found || candidates(to_quantifier(ex), cands);
+            }
+            if (!found)
+                continue;
+            vector<std::pair<expr*, expr*>> diseqs;
+            expr_ref_vector pinned(m), exs(m);
+            expr_ref skolemized = skolemize_goal(goal, diseqs, pinned, 0, false);
+            targets(skolemized, exs);
+            unsigned added = 0;
+            for (expr* e : exs) {
+                quantifier* ex = to_quantifier(e);
+                vector<expr_ref_vector> cands;
+                if (!candidates(ex, cands))
+                    continue;
+                unsigned n = ex->get_num_decls();
+                svector<unsigned> choice(n, 0u);
+                while (added < max_instances) {
+                    ptr_vector<expr> args;
+                    for (unsigned j = 0; j < n; ++j)
+                        args.push_back(cands[j].get(choice[j]));
+                    expr_ref instance(m.mk_not(subst(ex->get_expr(), args.size(), args.data())), m);
+                    rw(instance);
+                    if (!asserted.is_marked(instance)) {
+                        IF_VERBOSE(3, verbose_stream() << "(tptp.existential-witness-instance " << mk_pp(instance, m) << ")\n");
+                        m_fmls.add(dependent_expr(m, instance, nullptr, nullptr));
+                        asserted.mark(instance, true);
+                        ++added;
+                    }
+                    unsigned j = 0;
+                    for (; j < n && ++choice[j] == cands[j].size(); ++j)
+                        choice[j] = 0;
+                    if (j == n)
+                        break;
+                }
+            }
+            // The Skolemized goal entails the original and is satisfiable whenever it is.
+            if (added)
+                m_fmls.update(i, dependent_expr(m, skolemized, nullptr, m_fmls[i].dep()));
+        }
+    }
+
     // Match pattern p, whose variables below args.size() (outside binders) are
     // the pattern variables, against the closed term t, descending into binders.
     bool match_under_binders(expr* pattern, expr* target, ptr_vector<expr>& args) {
@@ -4811,6 +4989,7 @@ public:
         close_diagonal_conflict();
         instantiate_goal_disequalities();
         instantiate_lambda_patterns();
+        instantiate_existential_witnesses();
         instantiate_induction_goal();
         instantiate_lambda_closures();
         instantiate_equational_witnesses();

@@ -477,6 +477,22 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_existential_witness_instances(self):
+        declarations = ("thf(g_type,type,g:$i>$i>$i).\nthf(z_type,type,z:$i).\nthf(h_type,type,h:($i>$i)>$i).\n"
+                        "thf(cst_type,type,cst:($i>$i)>$o).\n"
+                        "thf(h_ax,axiom,![P:$i>$i]: ((h @ P) = (P @ z))).\n"
+                        "thf(cst_def,axiom,![F:$i>$i]: ((cst @ F) = "
+                        "(?[A:$i>$i]: ![X:$i]: ((F @ X) = (h @ (^[I:$i]: (g @ (A @ I) @ X))))))).\n")
+        for axiom, proved in [("![Y:$i,X:$i]: ((g @ Y @ X) = Y)", True), ("![Y:$i,X:$i]: ((g @ Y @ X) = X)", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "existential_witness.p").write_text(
+                    declarations + f"thf(g_ax,axiom,{axiom}).\n"
+                    + "thf(goal,conjecture,![C:$i]: (cst @ (^[X:$i]: C))).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "existential_witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_nested_universal_split(self):
         declarations = ("thf(it_type,type,it:($i>$i>$i)>$i>($i>$i)>$i).\nthf(mon_type,type,mon:($i>$i>$i)>$o).\n"
                         "thf(s_type,type,s:$i>$i).\nthf(seg_type,type,seg:$i>$i).\n"
