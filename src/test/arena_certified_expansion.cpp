@@ -941,39 +941,41 @@ void tst_arena_certified_expansion() {
             boolean_params.reset();
             boolean_params.append(else_params);
             basic.updt_params(boolean_params);
-            auto sibling_source = [&](expr* condition, bool common_then, bool complemented = false) {
-                expr_ref left(m.mk_ite(condition, a_value, common_then ? b_value : c_value), m);
+            auto sibling_source = [&](expr* condition, bool common_then, unsigned orientation = 0) {
+                expr_ref left_condition(orientation == 2 ? m.mk_not(condition) : condition, m);
+                expr_ref left(m.mk_ite(left_condition, a_value, common_then ? b_value : c_value), m);
                 expr_ref right(m.mk_ite(condition, common_then ? a_value : b_value, c_value), m);
-                if (complemented) {
-                    expr_ref negative(m.mk_not(condition), m);
-                    right = m.mk_ite(negative, c_value, common_then ? a_value : b_value);
+                if (orientation != 0) {
+                    expr_ref right_condition(orientation == 1 ? m.mk_not(condition) : condition, m);
+                    right = m.mk_ite(right_condition, c_value, common_then ? a_value : b_value);
                 }
                 return expr_ref(m.mk_ite(p, left, right), m);
             };
-            auto siblings = [&](expr* condition, bool common_then, bool accepted, bool complemented = false) {
-                expr_ref source(sibling_source(condition, common_then, complemented), m);
+            auto siblings = [&](expr* condition, bool common_then, bool accepted, unsigned orientation = 0) {
+                expr_ref source(sibling_source(condition, common_then, orientation), m);
                 expr_ref other(m.mk_ite(p, common_then ? b_value : a_value,
                                          common_then ? c_value : b_value), m);
-                expr_ref expected(common_then ? m.mk_ite(condition, a_value, other) :
-                                                m.mk_ite(condition, other, c_value), m);
+                expr_ref guard(orientation == 2 ? m.mk_not(condition) : condition, m);
+                expr_ref expected(common_then ? m.mk_ite(guard, a_value, other) :
+                                                m.mk_ite(guard, other, c_value), m);
                 if (accepted) boolean_check(source, expected, true);
                 else check(basic, source, nullptr);
             };
             expr* sibling_conditions[] = {q, r, not_q, not_r, qr_equal, qr};
-            for (bool complemented : {false, true}) {
+            for (unsigned orientation : {0u, 1u, 2u}) {
                 for (bool common_then : {true, false}) {
                     for (expr* condition : sibling_conditions)
-                        siblings(condition, common_then, true, complemented);
-                    siblings(else_over_atoms, common_then, false, complemented);
-                    siblings(deep, common_then, false, complemented);
-                    siblings(else_over_nodes, common_then, false, complemented);
-                    expr_ref source(sibling_source(q, common_then, complemented), m);
+                        siblings(condition, common_then, true, orientation);
+                    siblings(else_over_atoms, common_then, false, orientation);
+                    siblings(deep, common_then, false, orientation);
+                    siblings(else_over_nodes, common_then, false, orientation);
+                    expr_ref source(sibling_source(q, common_then, orientation), m);
                     expr* left = to_app(source)->get_arg(1);
                     expr* right = to_app(source)->get_arg(2);
                     expr_ref unmatched(m.mk_ite(r, common_then ? a_value : b_value, c_value), m);
                     expr_ref unmatched_source(m.mk_ite(p, left, unmatched), m);
                     check(basic, unmatched_source, nullptr);
-                    expr_ref no_common(m.mk_ite(complemented ? not_q : q,
+                    expr_ref no_common(m.mk_ite(orientation == 1 ? not_q : q,
                                                common_then ? c_value : b_value, relation_z), m);
                     expr_ref no_common_source(m.mk_ite(p, left, no_common), m);
                     check(basic, no_common_source, nullptr);
@@ -1003,9 +1005,9 @@ void tst_arena_certified_expansion() {
                 boolean_params.set_bool(i == 0 ? "ite_extra_rules" : i == 1 ? "elim_ite" : "elim_and",
                                         i == 2);
                 basic.updt_params(boolean_params);
-                for (bool complemented : {false, true}) {
-                    siblings(q, true, false, complemented);
-                    siblings(q, false, false, complemented);
+                for (unsigned orientation : {0u, 1u, 2u}) {
+                    siblings(q, true, false, orientation);
+                    siblings(q, false, false, orientation);
                 }
             }
             boolean_params.reset();

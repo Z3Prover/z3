@@ -900,6 +900,15 @@ each inner ITE's sharing/root protection, unmatched guards/values and bounds.
 Reuse one parameterized test helper for both guard orientations; direct
 targets stay exact and public comparisons semantic.
 
+Recognize exact complementary sibling guards in both directions: the NOT may
+be on either inner ITE. Keep the then-side guard as the candidate's outer guard
+and swap the inspected else branches in both cases. Extend the shared test
+helper with explicit same/else-NOT/then-NOT orientations; preserve all earlier
+targets, privacy/root controls, option gates and packet limits.
+Numeric helper cloning must protect every identifier/receipt key containing
+sha256, not just hash literals or the standalone function name. Archive failed
+setup receipts before retrying; never publish renamed checksum metadata.
+
 Opaque equality in the top-level Boolean fallback uses `ast_manager::is_uninterp`,
 which covers both null-family and parsed user-sort identities. Share symmetric relation
 atoms and Boolean guards within the same three-atom budget; different opaque
