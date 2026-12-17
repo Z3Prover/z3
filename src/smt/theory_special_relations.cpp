@@ -1636,7 +1636,9 @@ namespace smt {
                 if (!tc || !tc->get_else() || !m.is_false(tc->get_else()))
                     return false;
                 sort* s = g->get_domain(0);
-                tc->set_else(m.mk_app(g, m.mk_var(0, s), m.mk_var(1, s)));
+                expr_ref v0(m.mk_var(0, s), m);
+                expr_ref v1(m.mk_var(1, s), m);
+                tc->set_else(m.mk_app(g, v0, v1));
                 tcs.push_back(tcf);
             }
         }

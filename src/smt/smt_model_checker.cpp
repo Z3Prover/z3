@@ -624,7 +624,11 @@ namespace smt {
         init_aux_context();
         sort * s = f->get_domain(0);
         expr_ref x(m.mk_var(2, s), m), y(m.mk_var(1, s), m), z(m.mk_var(0, s), m);
-        expr_ref fml(m.mk_and(m.mk_app(tc, x, y), m.mk_app(f, y, z), m.mk_not(m.mk_app(tc, x, z))), m);
+        expr_ref txy(m.mk_app(tc, x, y), m);
+        expr_ref fyz(m.mk_app(f, y, z), m);
+        expr_ref txz(m.mk_app(tc, x, z), m);
+        expr_ref ntxz(m.mk_not(txz), m);
+        expr_ref fml(m.mk_and(txy, fyz, ntxz), m);
         expr_ref tmp(m);
         try {
             model_evaluator ev(mdl);
