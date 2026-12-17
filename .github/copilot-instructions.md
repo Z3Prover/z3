@@ -1495,6 +1495,9 @@ Preserve arbitrary poles and all exact declaration/root/scope/budget guards.
 Compare cache paths using `Path.as_posix()` in cross-platform helper preflights:
 Windows `str(Path(...))` does not match a POSIX spelling. Keep cache identities
 distinct from frame/native-DAG counts when cloning numeric templates.
+Also protect the fixed matrix-row interval240..270 from count substitution:
+retained-DAG counts can equal row numbers. Assert the exact31-row selection
+before extraction, independently of total native-DAG counts.
 
 Exact1/16384-atan offsets use the same path and three period routes:
 cosine17ms, shape86ms, semantics336ms, angle-value57ms, final bridge292ms.
@@ -1561,6 +1564,15 @@ semantics509ms, angle-value60ms and final bridge303ms, at unchanged limits.
 The complete30-source focused closure takes16.842s. Freeze row253/220 variants
 before semantic edits, then replay rows240..270/220 variants (251 DAGs) in one
 library. Preserve210 earlier guarded ACCEPT0 DAGs, all thirty retained rows'
+historical artifacts, arbitrary pole choices and bare253 PARTIAL1. Add only the
+exact coefficient, one small cosine lemma and shared semantic branch; retain
+the three period routes and reuse the native binary.
+
+Exact1/2097152-atan offsets retain that same path: cosine19ms, shape96ms,
+semantics538ms, angle-value60ms and final bridge303ms, at unchanged limits.
+The complete30-source focused closure takes16.012s. Freeze row253/230 variants
+before semantic edits, then replay rows240..270/230 variants (261 DAGs) in one
+library. Preserve220 earlier guarded ACCEPT0 DAGs, all thirty retained rows'
 historical artifacts, arbitrary pole choices and bare253 PARTIAL1. Add only the
 exact coefficient, one small cosine lemma and shared semantic branch; retain
 the three period routes and reuse the native binary.

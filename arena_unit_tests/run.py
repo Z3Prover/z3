@@ -1623,6 +1623,15 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     57044: ("tangent_onemillionfortyeightthousandfivehundredseventysixth_guarded_budget_refusal", 1),
     57045: ("tangent_onemillionfortyeightthousandfivehundredseventysixth_guarded_swapped_add_accept", 0),
     57046: ("tangent_onemillionfortyeightthousandfivehundredseventysixth_guarded_swapped_add_reverse_accept", 0),
+    **{57300 + i: (f"tangent_twomillionninetyseventhousandonehundredfiftysecond_guarded_accept_{i}", 0) for i in range(20)},
+    **{57320 + i: (f"tangent_twomillionninetyseventhousandonehundredfiftysecond_guarded_refuse_{i}", 1) for i in range(20)},
+    57340: ("tangent_twomillionninetyseventhousandonehundredfiftysecond_guarded_wrong_root", 4294967295),
+    57341: ("tangent_twomillionninetyseventhousandonehundredfiftysecond_guarded_disconnected_transitivity", 4294967295),
+    57342: ("tangent_twomillionninetyseventhousandonehundredfiftysecond_unguarded_shared_pending", 2),
+    57343: ("tangent_twomillionninetyseventhousandonehundredfiftysecond_guarded_unbound_scope", 1),
+    57344: ("tangent_twomillionninetyseventhousandonehundredfiftysecond_guarded_budget_refusal", 1),
+    57345: ("tangent_twomillionninetyseventhousandonehundredfiftysecond_guarded_swapped_add_accept", 0),
+    57346: ("tangent_twomillionninetyseventhousandonehundredfiftysecond_guarded_swapped_add_reverse_accept", 0),
 }
 BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
@@ -2237,6 +2246,17 @@ def onemillionfortyeightthousandfivehundredseventysixth_tangent_guarded_variants
     ]
 
 
+def twomillionninetyseventhousandonehundredfiftysecond_tangent_guarded_variants(cases):
+    return [
+        dict(cases[253], id=f"r0253_twomillionninetyseventhousandonehundredfiftysecond_atan_{index}", row=253,
+             replay_index=57200 + index, pi_offset=offset, engine="legacy",
+             source=f"(tan (+ (* (/ 1.0 2097152.0) (atan r)) (* "
+                    f"{f'(- {-offset}.0)' if offset < 0 else f'{offset}.0'} pi)))",
+             expected="(tan (* (/ 1.0 2097152.0) (atan r)))")
+        for index, offset in enumerate((-9, -7, -5, -3, -1, 1, 3, 5, 7, 9))
+    ]
+
+
 def extract(args):
     cases, unsupported = load_fixtures()
     rows = matrix_rows(REPORT.read_text(encoding="utf-8"))
@@ -2314,7 +2334,8 @@ def extract(args):
                     onehundredthirtyonethousandseventysecond_tangent_guarded_variants(cases) +
                     twohundredsixtytwothousandonehundredfortyfourth_tangent_guarded_variants(cases) +
                     fivehundredtwentyfourthousandtwohundredeightyeighth_tangent_guarded_variants(cases) +
-                    onemillionfortyeightthousandfivehundredseventysixth_tangent_guarded_variants(cases))
+                    onemillionfortyeightthousandfivehundredseventysixth_tangent_guarded_variants(cases) +
+                    twomillionninetyseventhousandonehundredfiftysecond_tangent_guarded_variants(cases))
     if variants:
         for item in variants:
             item.update(engine=item.get("engine") or "arena", proof_origin="rewriter proof")
@@ -3044,7 +3065,8 @@ def update_scoped(args):
                      onehundredthirtyonethousandseventysecond_tangent_guarded_variants(load_fixtures()[0]) +
                      twohundredsixtytwothousandonehundredfortyfourth_tangent_guarded_variants(load_fixtures()[0]) +
                      fivehundredtwentyfourthousandtwohundredeightyeighth_tangent_guarded_variants(load_fixtures()[0]) +
-                     onemillionfortyeightthousandfivehundredseventysixth_tangent_guarded_variants(load_fixtures()[0])
+                     onemillionfortyeightthousandfivehundredseventysixth_tangent_guarded_variants(load_fixtures()[0]) +
+                     twomillionninetyseventhousandonehundredfiftysecond_tangent_guarded_variants(load_fixtures()[0])
                 if args.acceptance_family == "arithmetic-transcendental" and 253 in selected else None)
     if variants or expected is not None:
         if expected is None:
