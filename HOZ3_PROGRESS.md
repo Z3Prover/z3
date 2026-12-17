@@ -55,6 +55,7 @@
 | SYO885 constant function | 0 | 1 | 1 |
 | SYO024 connective argument | 0 | 1 | 1 |
 | SEV239 nested lambda definition | 0 | 1 | 1 |
+| SYO218 function observations | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -845,3 +846,29 @@ Disabling `tptp.lambda_witnesses` restores both timeouts.
 **Full-corpus comparison.** The 16-worker sweep solved **2,153** of 4,495 problems at 5 s, compared with **2,140** in the preceding published sweep under the same settings. Fast Vampire misses changed **387 -> 378**. The raw comparison had 14 gains and 1 losses. A six-worker paired recheck reproduced 7 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEV124^5.p`, `SEV125^5.p`, `SEV129^5.p`, `SEV130^5.p`, `SEV221^5.p`, `SEV223^5.p`, `SEV239^5.p`.
+
+### SYO218^5: eliminate quantification over two function observations
+
+Vampire proved `Problems/SYO/SYO218^5.p` in **0.073 s**. The preceding
+Z3 timed out at five seconds.
+
+**Informal proof.** The premise says that every function returning
+`x` on the singleton `{x}` returns `y` on `{y}`. Apply it to the
+constant function returning `x`: it must return both `x` and `y`
+on `{y}`, so `x = y`.
+
+**What Vampire did.** Imitation instantiated the function with the
+constant lambda (`f12`); beta normalization and removal of a reflexive
+disequality (`f13`, `f14`) yielded `x = y`, contradicting the negated
+conjecture (`f15`).
+
+**Change.** Z3 rewrites `forall F. F(s) = x => F(t) = y` when all four
+terms are independent of `F`. The constant function forces `x = y`.
+If `s = t` this is sufficient; otherwise a function can return `x` at
+`s` and a value different from `y` at `t` unless the result sort has
+only one value. The rewrite retains that singleton-sort condition
+and also implements the existential dual.
+
+**Focused comparison.** Z3 now proves `SYO218^5.p` in **0.019 s**.
+Disabling `tptp.lambda_witnesses` restores the five-second timeout.
+Tests cover both polarities and the singleton result-sort case.

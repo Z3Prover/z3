@@ -362,6 +362,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 dump = (self.root / "leibniz.smt2").read_text()
                 self.assertEqual("(P (Array " in dump, retains_predicate)
 
+    def test_tptp_function_observations(self):
+        cases = [
+            "![X:$i,Y:$i]: ((![F:($i>$o)>$i]: "
+            "(((F @ (^[Z:$i]: (Z = X))) = X) => "
+            "(Y = (F @ (^[Z:$i]: (Z = Y)))))) => (X = Y))",
+            "![X:$i]: ((![Y:$i]: (Y = X)) <=> "
+            "![F:$o>$i]: (((F @ $true) = X) => ((F @ $false) = X)))",
+            "![X:$i,Y:$i]: ((?[F:$o>$i]: (((F @ $true) = X) & ((F @ $false) != Y))) "
+            "<=> (?[Z:$i]: (Z != Y)))",
+        ]
+        for formula in cases:
+            with self.subTest(formula=formula):
+                (self.root / "observations.p").write_text(f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=observations.smt2", "observations.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("% SZS status Theorem\n", result.stdout)
+                self.assertNotIn("(Array ", (self.root / "observations.smt2").read_text())
+
     def test_tptp_constant_function_witnesses(self):
         cases = [
             ("![V:$i,A:$i,B:$i]: (?[F:$i>$i>$i]: "

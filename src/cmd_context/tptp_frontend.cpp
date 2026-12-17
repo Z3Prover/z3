@@ -3269,6 +3269,52 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return true;
     }
 
+    bool eliminate_function_observations(quantifier* q, expr* premise, expr* conclusion,
+                                         expr_ref& result) {
+        if (q->get_num_decls() != 1)
+            return false;
+        auto observation = [&](expr* e, expr*& arg, expr*& value) {
+            expr *lhs, *rhs;
+            if (!m.is_eq(e, lhs, rhs))
+                return false;
+            auto match = [&](expr* application, expr* output) {
+                expr* head;
+                expr* input = predicate_arg(application, head);
+                if (!input || to_var(head)->get_idx() != 0 || m.is_bool(output))
+                    return false;
+                expr_free_vars vars;
+                vars.accumulate(input);
+                vars.accumulate(output);
+                if (vars.contains(0))
+                    return false;
+                arg = input;
+                value = output;
+                return true;
+            };
+            return match(lhs, rhs) || match(rhs, lhs);
+        };
+        expr *s, *x, *t, *y;
+        if (!observation(premise, s, x) || !observation(conclusion, t, y))
+            return false;
+
+        // A constant function forces x = y. If s and t differ, a
+        // function can disagree at t unless the result sort is a singleton.
+        sort* range = y->get_sort();
+        symbol name("value");
+        expr_ref z(m.mk_var(0, range), m);
+        expr_ref singleton_body(m.mk_eq(z, y), m);
+        expr_ref singleton(m.mk_forall(1, &range, &name, singleton_body), m);
+        inv_var_shifter shift(m);
+        expr_ref inputs(m.mk_eq(s, t), m), outputs(m.mk_eq(x, y), m);
+        shift(inputs, 1, inputs);
+        shift(outputs, 1, outputs);
+        expr_ref compatible(m.mk_or(inputs, singleton), m);
+        result = m.mk_and(outputs, compatible);
+        if (is_exists(q))
+            result = m.mk_not(result);
+        return true;
+    }
+
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*,
                            expr_ref& result, proof_ref&) {
         if (is_lambda(q))
@@ -3299,6 +3345,9 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             if ((x = predicate_arg(refl, p)) && (y = predicate_arg(positive, other)) &&
                 p == other && to_var(p)->get_idx() < q->get_num_decls())
                 return equality_without_predicate(q, to_var(p)->get_idx(), x, y, result);
+            if (eliminate_function_observations(q, universal ? refl : positive,
+                                                universal ? positive : refl, result))
+                return true;
             if (!universal || q->get_num_decls() != 1 || !is_forall(refl) ||
                 to_quantifier(refl)->get_num_decls() != 1 ||
                 !relation_args(positive, 0, x, y))
