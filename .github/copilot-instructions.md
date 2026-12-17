@@ -1511,6 +1511,8 @@ distinct from frame/native-DAG counts when cloning numeric templates.
 Also protect the fixed matrix-row interval240..270 from count substitution:
 retained-DAG counts can equal row numbers. Assert the exact31-row selection
 before extraction, independently of total native-DAG counts.
+Protect the whole `range(240, 271)` expression, including its exclusive upper
+bound, rather than only its first argument.
 
 Exact1/16384-atan offsets use the same path and three period routes:
 cosine17ms, shape86ms, semantics336ms, angle-value57ms, final bridge292ms.
@@ -1589,6 +1591,16 @@ library. Preserve220 earlier guarded ACCEPT0 DAGs, all thirty retained rows'
 historical artifacts, arbitrary pole choices and bare253 PARTIAL1. Add only the
 exact coefficient, one small cosine lemma and shared semantic branch; retain
 the three period routes and reuse the native binary.
+
+Exact1/5-atan offsets use the same path for a non-power-of-two coefficient:
+cosine19ms, shape107ms, semantics565ms, angle-value62ms, final bridge295ms.
+The complete30-source focused closure takes15.808s, at unchanged limits.
+Freeze row253/240 variants before edits, then replay rows240..270/240 variants
+(271 DAGs) in one library. Preserve230 earlier guarded ACCEPT0 DAGs, all thirty
+retained rows' historical artifacts and bare253 PARTIAL1. Add only exact Real
+1/5 recognition, one small cosine lemma and shared semantic branch; retain
+the three period routes, arbitrary poles and all declaration/root/scope/budget
+guards. Do not generalize to arbitrary rationals or rebuild the native binary.
 
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar

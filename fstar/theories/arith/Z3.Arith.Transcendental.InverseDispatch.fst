@@ -578,6 +578,13 @@ let lemma_twomillionninetyseventhousandonehundredfiftysecond_atan_cos_positive (
   b.T.law_upper_semicircle (a +. b.T.pi /. 2.0R);
   assert (T.cos b a >. 0.0R)
 
+let lemma_fifth_atan_cos_positive (b:T.analytic_basis) (p:T.principal_basis b) (x:real)
+  : Lemma (T.cos b (T.atan b p x /. 5.0R) >. 0.0R) =
+  let a = T.atan b p x /. 5.0R in
+  T.lemma_trig_phase b a;
+  b.T.law_upper_semicircle (a +. b.T.pi /. 2.0R);
+  assert (T.cos b a >. 0.0R)
+
 #push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims FStar.Real FStar.Pervasives FStar.Pervasives.Native Z3.Ast.Syntax Z3.Arith.Linear.Syntax Z3.Arith.Transcendental.InverseDispatch Z3.Arith.Transcendental.RewriteDispatch'"
 let lemma_negative_angle_shape (angle base offset:expr) (k:int)
   : Lemma (requires negative_guarded_angle angle == Some (base, offset, k))
@@ -700,9 +707,12 @@ let lemma_fractional_atan (m:interpretation) (e:expr)
        else if A.numeral n = Some (1, 1048576) then (
          lemma_numeral_value m n 1 1048576;
          lemma_onemillionfortyeightthousandfivehundredseventysixth_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else (
+       else if A.numeral n = Some (1, 2097152) then (
          lemma_numeral_value m n 1 2097152;
          lemma_twomillionninetyseventhousandonehundredfiftysecond_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
+       else (
+         lemma_numeral_value m n 1 5;
+         lemma_fifth_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
      | _ -> ())
   | _ -> ()
 
