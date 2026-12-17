@@ -2,11 +2,12 @@ name: Lean proofs
 
 # Nightly and on-demand check of Z3's native proofs in Lean; the nightly build (nightly.yml) calls it.
 # One job builds z3 (Release, clang, Python bindings, ccache) from the selected branch; the others
-# share that build and run scripts/ci_lean_proofs.sh in shards: the gated checks in SHARDS jobs,
+# share that build and run scripts/ci_lean_proofs.sh in shards: the gated checks in SHARDS jobs
+# (the per-rule Lean Arena runs only in shard 1),
 # and two informational boundary probes (z3test's SMT-LIB sample; the F* corpora, z3test's F*
 # regressions and the F* checker SMT-LIB sample) in PROBE_SHARDS jobs each, which run both Lean
 # cells and record how many inputs are certified and why the others are not. A last job merges the
-# shards into one run summary: what was checked, what is trusted, and where certification stops.
+# shards into one run summary led by coverage of Z3's inference rules.
 # Run from the Actions tab or with:
 #   gh workflow run lean-proofs.yml --ref <branch> -f z3test_ref=<ref>
 
@@ -21,6 +22,10 @@ on:
         description: 'z3test branch, tag, or commit'
         type: string
         default: 'master'
+      bench_ref:
+        description: 'Z3Prover/bench branch, tag, or commit for the Lean Arena cases'
+        type: string
+        default: 'main'
       timeout:
         description: 'Per-benchmark timeout in seconds for the proof matrices'
         type: string
@@ -39,6 +44,9 @@ on:
         default: '10'
   # The nightly build (nightly.yml) runs the workflow with the defaults below.
   workflow_call:
+    secrets:
+      Z3_CI_APP_PRIVATE_KEY:
+        required: true
     inputs:
       z3test_repository:
         description: 'z3test repository (owner/name)'
@@ -48,6 +56,10 @@ on:
         description: 'z3test branch, tag, or commit'
         type: string
         default: 'master'
+      bench_ref:
+        description: 'Z3Prover/bench branch, tag, or commit for the Lean Arena cases'
+        type: string
+        default: 'main'
       timeout:
         description: 'Per-benchmark timeout in seconds for the proof matrices'
         type: string
@@ -150,6 +162,29 @@ jobs:
           ref: ${{ inputs.z3test_ref }}
           path: z3test
 
+      - name: Mint read-only Bench token
+        if: matrix.shard == 1
+        id: bench-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.Z3_CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.Z3_CI_APP_PRIVATE_KEY }}
+          owner: Z3Prover
+          repositories: bench
+          permission-contents: read
+
+      - name: Checkout Lean Arena fixtures
+        if: matrix.shard == 1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/bench
+          ref: ${{ inputs.bench_ref }}
+          token: ${{ steps.bench-token.outputs.token }}
+          persist-credentials: false
+          sparse-checkout: /test_inputs/lean-arena/
+          sparse-checkout-cone-mode: false
+          path: bench
+
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -168,16 +203,18 @@ jobs:
         env:
           TIMEOUT: ${{ inputs.timeout }}
           SHARD: ${{ matrix.shard }}
+          Z3_LEAN_ARENA_DIR: ${{ github.workspace }}/bench/test_inputs/lean-arena
         run: |
           scripts/ci_lean_proofs.sh --install-lean --z3 build/z3 --z3test z3test --out "$RUNNER_TEMP/out" \
             --timeout "$TIMEOUT" --shard "$SHARD/$SHARDS" --jobs 2
 
-      - name: Upload native and Lean proof artifacts
+      - name: Upload per-rule results and proof artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lean-shard-checks-${{ matrix.shard }}
           path: |
+            ${{ runner.temp }}/out/lean-arena.jsonl
             ${{ runner.temp }}/out/lean-proof-artifacts/
             ${{ runner.temp }}/out/lean-proof-matrix.jsonl
             ${{ runner.temp }}/out/lean-proof-summary.md

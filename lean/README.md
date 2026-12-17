@@ -28,6 +28,30 @@ executable `z3check` or inside Lean by `native_decide`. See
 [Z3Checker/README.md](Z3Checker/README.md) for what it covers and for commands that run one
 example end to end, with the Python reference checker and with the compiled Lean checker.
 
+## Tests by inference rule
+
+The [Lean proofs workflow](../.github/workflows/lean-proofs.yml) runs the
+Lean Arena in shard 1. Its cases and rule catalog live in
+`Z3Prover/bench:test_inputs/lean-arena`, separate from `lean/python/lean_arena.py`
+and `lean/python/lean_arena_tests.py`. Each case isolates steps of its target
+rule. Missing target steps, accepted mutants, and regressions against
+`test.json` fail the run. The summary shows every catalog rule, including
+rules without cases, and separates script coverage from verified checker
+coverage. Whole-proof regressions and benchmark probes remain separate.
+
+Bench is private. The workflow uses the `Z3_CI_APP_CLIENT_ID` and
+`Z3_CI_APP_PRIVATE_KEY` of the Z3 CI GitHub App to read only that repository,
+and checks out only the Arena directory. `bench_ref` selects its ref for
+an on-demand run. From the Z3 repository root, with Bench checked out next
+to Z3 and a Release build in `build/`, run the Arena alone with:
+
+```sh
+PYTHONPATH=build/python Z3_EXE="$PWD/build/z3" \
+  python3 -m unittest discover -s lean/python -p lean_arena_tests.py -v
+```
+
+Set `Z3_LEAN_ARENA_DIR` to use a different local fixture directory.
+
 ## Check a native Z3 refutation
 
 The Boolean inputs live in

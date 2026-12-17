@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Check Z3's native proofs in Lean: the Lean reconstruction tests, the z3test proof script tests,
-# and the Lean-certified Boolean and QF_LRA proof matrices; optionally probe how far certification
-# reaches on further benchmarks. Writes a Markdown summary (scripts/lean_proof_summary.py) of what
-# was checked, what is trusted, and where certification stops.
-# Used by .github/workflows/ci.yml (releaseClang job) and .github/workflows/lean-proofs.yml.
+# Check Z3's native proofs in Lean: the per-rule Lean Arena cases, the Lean reconstruction tests,
+# the z3test proof script tests, and the Lean-certified Boolean and QF_LRA proof matrices.
+# Optionally probe how far certification reaches on further benchmarks. Writes a Markdown summary
+# (scripts/lean_proof_summary.py) for .github/workflows/lean-proofs.yml.
 set -uo pipefail
 
 usage() {
@@ -29,9 +28,9 @@ Options:
   --probe-only     skip the gated checks and run only the probe (one CI job per corpus)
   --shard I/N      run only shard I of N, so that N jobs together run everything once: the
                    Lean reconstruction tests and the probed benchmarks are dealt round-robin
-                   over the shards, and the remaining gated checks (seconds) run in shard 1
+                   over the shards; the Lean Arena and other gated checks run in shard 1
                    (default: 1/1)
-  --jobs N         run the Lean reconstruction tests of this shard in N processes at once
+  --jobs N         run the Lean reconstruction and Arena tests in up to N processes at once
                    (default: 1; each Lean check may use 8 GB)
   --merge DIR      run nothing: summarize the output directories of the shards of one run,
                    downloaded to DIR (repeatable). Pass the --probe and limit options the
@@ -40,9 +39,10 @@ Options:
 
 Writes to the output directory: lean-proof-summary.md (also appended to $GITHUB_STEP_SUMMARY,
 except by a shard of several), lean-proof-matrix.jsonl, lean-proof-artifacts/, lean-proof-logs/,
-and with --probe also lean-probe.jsonl and lean-probe/.
+lean-arena.jsonl (one record per inference rule), and with --probe also lean-probe.jsonl and lean-probe/.
 
 Environment: PYTHON selects the Python interpreter (default: python3).
+Z3_LEAN_ARENA_DIR selects the rule catalog and fixtures (default: ../bench/test_inputs/lean-arena).
 EOF
 }
 
@@ -107,9 +107,9 @@ python_dir="$(dirname "$z3")/python"
 export Z3_EXE="$z3" Z3_SOURCE="$repo_dir" PYTHONPATH="$python_dir${PYTHONPATH:+:$PYTHONPATH}"
 artifacts="$out/lean-proof-artifacts" matrix="$out/lean-proof-matrix.jsonl" lean="$z3test/regressions/proofs/lean"
 probe_out="$out/lean-probe" probe_matrix="$out/lean-probe.jsonl" logs="$out/lean-proof-logs"
-checks="$logs/checks.tsv" summary_file="$out/lean-proof-summary.md"
+checks="$logs/checks.tsv" summary_file="$out/lean-proof-summary.md" arena="$out/lean-arena.jsonl"
 rm -rf "${out:?}/lean-proof-artifacts" "${out:?}/lean-probe" "${out:?}/lean-proof-logs"
-rm -f "${out:?}/lean-proof-matrix.jsonl" "${out:?}/lean-probe.jsonl" "${out:?}/lean-proof-summary.md"
+rm -f "$matrix" "$probe_matrix" "$summary_file" "$arena"
 mkdir -p "$logs"
 
 py="${PYTHON:-python3}" rows="" failed=0 count=0
@@ -183,6 +183,16 @@ probe() {
     return "$status"
 }
 
+# Arena's unittest setup runs the whole campaign, so run this suite only once, on shard 1.
+arena_tests() {
+    Z3_LEAN_ARENA_JOBS="$jobs" Z3_LEAN_ARENA_RESULTS="$arena" \
+        "$py" -m unittest discover -s lean/python -p lean_arena_tests.py -v || return $?
+    if [[ ! -s "$arena" ]]; then
+        echo "Lean Arena did not produce per-rule results" >&2
+        return 1
+    fi
+}
+
 # reconstruction_tests: run this shard's Lean reconstruction tests in `jobs` processes, each its
 # own shard of shard_count * jobs, and print their logs in order once all are done.
 reconstruction_tests() {
@@ -209,13 +219,13 @@ reconstruction_tests() {
 # (the shards ran at once), and the shards' logs one after the other. Prints the fallback rows of
 # the check table; exits 1 if a check failed.
 merge() {
-    "$py" - "$logs" "$matrix" "$probe_matrix" "${merge_dirs[@]}" <<'PYTHON'
+    "$py" - "$logs" "$matrix" "$probe_matrix" "$arena" "${merge_dirs[@]}" <<'PYTHON'
 import sys
 from pathlib import Path
 
-logs, matrix, probe = (Path(a) for a in sys.argv[1:4])
+logs, matrix, probe, arena = (Path(a) for a in sys.argv[1:5])
 checks = {}
-for shard in map(Path, sys.argv[4:]):
+for shard in map(Path, sys.argv[5:]):
     tsv = shard / "lean-proof-logs" / "checks.tsv"
     for line in tsv.read_text(encoding="utf-8").splitlines() if tsv.is_file() else []:
         fields = line.split("\t")
@@ -229,10 +239,15 @@ for shard in map(Path, sys.argv[4:]):
             log = shard / "lean-proof-logs" / Path(fields[5]).name
             if log.is_file():
                 check["logs"].append(log)
-    for name, target in (("lean-proof-matrix.jsonl", matrix), ("lean-probe.jsonl", probe)):
-        if (shard / name).is_file():
+    for target in (matrix, probe, arena):
+        if (shard / target.name).is_file():
             with target.open("a", encoding="utf-8") as stream:
-                stream.write((shard / name).read_text(encoding="utf-8"))
+                stream.write((shard / target.name).read_text(encoding="utf-8"))
+if any(check["role"] == "gate" for check in checks.values()) and not arena.is_file():
+    name = "Lean Arena inference rule tests"
+    if name not in checks or checks[name]["exit"] == 0:
+        print("ci_lean_proofs.sh: Lean Arena results missing from shard artifacts", file=sys.stderr)
+        checks[name] = {"kind": "arena", "role": "gate", "exit": 1, "seconds": 0, "logs": []}
 failed = 0
 with (logs / "checks.tsv").open("w", encoding="utf-8") as tsv:
     for count, (name, check) in enumerate(checks.items(), 1):
@@ -255,6 +270,9 @@ PYTHON
 if (( ${#merge_dirs[@]} )); then
     rows="$(merge)"$'\n' || failed=1
 elif (( ! probe_only )); then
+    if (( shard_index == 1 )); then
+        check "Lean Arena inference rule tests" arena gate arena_tests
+    fi
     check "Lean reconstruction tests" unittest gate reconstruction_tests
 fi
 if (( ! ${#merge_dirs[@]} && ! probe_only && shard_index == 1 )); then
@@ -275,7 +293,7 @@ if (( ${#probe_dirs[@]} && ! ${#merge_dirs[@]} )); then
     check "Boundary probe" probe probe probe
 fi
 
-summary_args=(--checks "$checks" --source "$repo_dir" --z3test "$z3test" --gate "$matrix")
+summary_args=(--checks "$checks" --source "$repo_dir" --z3test "$z3test" --gate "$matrix" --arena "$arena")
 summary_args+=(--context "z3 $(git -C "$repo_dir" rev-parse --short=12 HEAD 2>/dev/null || echo '(unknown commit)'), $("$z3" --version 2>/dev/null | head -1)")
 summary_args+=(--context "z3test $(git -C "$z3test" rev-parse --short=12 HEAD 2>/dev/null || echo '(unknown commit)'), Lean $(< "$repo_dir/lean/lean-toolchain")$( (( probe_only )) || echo ", gate solver limit ${timeout}s")")
 if (( ${#probe_dirs[@]} )); then
