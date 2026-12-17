@@ -4251,9 +4251,14 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         }
         if (m.is_not(g, arg))
             return expr_ref(arg, m);
-        if (m.is_eq(g, lhs, rhs) && !m.is_bool(lhs) && is_ground(lhs) && is_ground(rhs) && lhs != rhs) {
-            pinned.push_back(lhs);
-            pinned.push_back(rhs);
+        // Closed terms may contain lambdas, which is_ground rejects.
+        if (m.is_eq(g, lhs, rhs) && !m.is_bool(lhs) && !has_free_vars(lhs) && !has_free_vars(rhs) && lhs != rhs) {
+            // The returned formula keeps lhs and rhs alive. Pinning in probe mode
+            // would only change the order in which AST ids are recycled.
+            if (!probe) {
+                pinned.push_back(lhs);
+                pinned.push_back(rhs);
+            }
             diseqs.push_back({lhs, rhs});
         }
         return expr_ref(m.mk_not(g), m);
@@ -4300,8 +4305,7 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
             auto match = [&](expr* s, expr* t, quantifier* q, app* eq, ptr_vector<expr>& args) {
                 args.reset();
                 args.resize(q->get_num_decls(), nullptr);
-                expr_ref target(m.mk_eq(s, t), m);
-                return match_witness_terms(eq, target, args);
+                return match_witness_sides(eq, s, t, args);
             };
             ptr_vector<expr> args;
             // Probe with placeholder constants first; fresh Skolem constants are
@@ -4482,6 +4486,21 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         ptr_vector<expr> todo;
         todo.push_back(pattern);
         todo.push_back(target);
+        return match_witness_todo(todo, args);
+    }
+
+    // Match the sides of the equality pattern eq against s and t without
+    // creating the equality s = t, which would perturb later search.
+    bool match_witness_sides(app* eq, expr* s, expr* t, ptr_vector<expr>& args) {
+        ptr_vector<expr> todo;
+        todo.push_back(eq->get_arg(0));
+        todo.push_back(s);
+        todo.push_back(eq->get_arg(1));
+        todo.push_back(t);
+        return match_witness_todo(todo, args);
+    }
+
+    bool match_witness_todo(ptr_vector<expr>& todo, ptr_vector<expr>& args) {
         for (unsigned steps = 0; !todo.empty(); ++steps) {
             if (steps == 512)
                 return false;
@@ -4506,6 +4525,165 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
             }
         }
         return std::all_of(args.begin(), args.end(), [](expr* e) { return e != nullptr; });
+    }
+
+    // Match pattern p, whose variables below args.size() (outside binders) are
+    // the pattern variables, against the closed term t, descending into binders.
+    bool match_under_binders(expr* pattern, expr* target, ptr_vector<expr>& args) {
+        struct item { expr* p; expr* t; unsigned depth; };
+        svector<item> todo;
+        todo.push_back({pattern, target, 0});
+        for (unsigned steps = 0; !todo.empty(); ++steps) {
+            if (steps == 512)
+                return false;
+            auto [p, t, depth] = todo.back();
+            todo.pop_back();
+            if (p == t && !has_free_vars(p))
+                continue;
+            if (is_var(p)) {
+                unsigned idx = to_var(p)->get_idx();
+                if (idx < depth) {
+                    if (p != t)
+                        return false;
+                    continue;
+                }
+                idx -= depth;
+                if (idx >= args.size() || p->get_sort() != t->get_sort() || has_free_vars(t))
+                    return false;
+                if (args[idx] && args[idx] != t)
+                    return false;
+                args[idx] = t;
+            }
+            else if (is_quantifier(p)) {
+                if (!is_quantifier(t))
+                    return false;
+                quantifier* qp = to_quantifier(p);
+                quantifier* qt = to_quantifier(t);
+                if (qp->get_kind() != qt->get_kind() || qp->get_num_decls() != qt->get_num_decls())
+                    return false;
+                for (unsigned i = 0; i < qp->get_num_decls(); ++i)
+                    if (qp->get_decl_sort(i) != qt->get_decl_sort(i))
+                        return false;
+                todo.push_back({qp->get_expr(), qt->get_expr(), depth + qp->get_num_decls()});
+            }
+            else {
+                if (!is_app(t) || to_app(p)->get_decl() != to_app(t)->get_decl() ||
+                    to_app(p)->get_num_args() != to_app(t)->get_num_args())
+                    return false;
+                for (unsigned i = 0; i < to_app(p)->get_num_args(); ++i)
+                    todo.push_back({to_app(p)->get_arg(i), to_app(t)->get_arg(i), depth});
+            }
+        }
+        return std::all_of(args.begin(), args.end(), [](expr* e) { return e != nullptr; });
+    }
+
+    // E-matching cannot use a trigger containing a lambda that captures
+    // quantified variables, such as dsetconstr(A, lambda x. in(x, B)). Match such
+    // subterms of universal facts against closed terms of the problem instead.
+    void instantiate_lambda_patterns() {
+        unsigned tail = qtail();
+        if (tail - qhead() > 24)
+            return;
+        auto captures = [&](expr* e) {
+            if (!is_app(e))
+                return false;
+            for (expr* arg : *to_app(e))
+                if (is_lambda(arg) && has_free_vars(arg))
+                    return true;
+            return false;
+        };
+        expr_mark asserted;
+        for (unsigned i : indices())
+            if (!m_fmls[i].dep())
+                asserted.mark(m_fmls[i].fml(), true);
+        vector<std::pair<quantifier*, app*>> patterns;
+        obj_hashtable<func_decl> heads;
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep())
+                continue;
+            expr *lhs, *rhs;
+            if (m.is_eq(f, lhs, rhs)) {
+                if (asserted.is_marked(lhs))
+                    f = rhs;
+                else if (asserted.is_marked(rhs))
+                    f = lhs;
+            }
+            if (!is_forall(f) || to_quantifier(f)->get_num_decls() > 4 || get_num_exprs(f) > 512)
+                continue;
+            quantifier* q = to_quantifier(f);
+            unsigned n = q->get_num_decls();
+            ptr_vector<expr> todo;
+            todo.push_back(q->get_expr());
+            expr_mark visited;
+            while (!todo.empty()) {
+                expr* e = todo.back();
+                todo.pop_back();
+                if (visited.is_marked(e) || !is_app(e))
+                    continue;
+                visited.mark(e, true);
+                if (captures(e)) {
+                    expr_free_vars vars(e);
+                    bool covers = true;
+                    for (unsigned j = 0; j < n; ++j)
+                        covers &= vars.contains(j);
+                    if (covers && patterns.size() < 16) {
+                        patterns.push_back({q, to_app(e)});
+                        heads.insert(to_app(e)->get_decl());
+                        continue;
+                    }
+                }
+                for (expr* arg : *to_app(e))
+                    todo.push_back(arg);
+            }
+        }
+        if (patterns.empty())
+            return;
+        ptr_vector<app> targets;
+        {
+            expr_mark visited;
+            ptr_vector<expr> todo;
+            for (unsigned i : indices())
+                if (!m_fmls[i].dep() && !is_quantifier(m_fmls[i].fml()))
+                    todo.push_back(m_fmls[i].fml());
+            while (!todo.empty() && targets.size() < 64) {
+                expr* e = todo.back();
+                todo.pop_back();
+                if (visited.is_marked(e) || !is_app(e))
+                    continue;
+                visited.mark(e, true);
+                if (heads.contains(to_app(e)->get_decl()) &&
+                    std::any_of(to_app(e)->begin(), to_app(e)->end(), [](expr* a) { return is_lambda(a); }) &&
+                    !has_free_vars(e))
+                    targets.push_back(to_app(e));
+                for (expr* arg : *to_app(e))
+                    todo.push_back(arg);
+            }
+        }
+        th_rewriter rw(m);
+        var_subst subst(m, false);
+        unsigned added = 0;
+        ptr_vector<expr> args;
+        for (auto [q, p] : patterns) {
+            for (app* t : targets) {
+                if (added >= 16)
+                    return;
+                if (t->get_decl() != p->get_decl())
+                    continue;
+                args.reset();
+                args.resize(q->get_num_decls(), nullptr);
+                if (!match_under_binders(p, t, args))
+                    continue;
+                expr_ref instance = subst(q->get_expr(), args.size(), args.data());
+                rw(instance);
+                if (asserted.is_marked(instance))
+                    continue;
+                IF_VERBOSE(3, verbose_stream() << "(tptp.lambda-pattern-instance " << mk_pp(instance, m) << ")\n");
+                m_fmls.add(dependent_expr(m, instance, nullptr, nullptr));
+                asserted.mark(instance, true);
+                ++added;
+            }
+        }
     }
 
     void instantiate_equational_witnesses() {
@@ -4632,6 +4810,7 @@ public:
         }
         close_diagonal_conflict();
         instantiate_goal_disequalities();
+        instantiate_lambda_patterns();
         instantiate_induction_goal();
         instantiate_lambda_closures();
         instantiate_equational_witnesses();

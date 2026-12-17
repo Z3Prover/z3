@@ -477,6 +477,26 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_lambda_pattern_instances(self):
+        declarations = ("thf(in_type,type,in:$i>$i>$o).\nthf(dsetconstr_type,type,dsetconstr:$i>($i>$o)>$i).\n"
+                        "thf(subset_type,type,subset:$i>$i>$o).\n"
+                        "thf(inter_type,type,inter:$i>$i>$i).\n"
+                        "thf(inter_def,definition,inter = (^[A:$i,B:$i]: (dsetconstr @ A @ (^[X:$i]: (in @ X @ B))))).\n"
+                        "thf(setext,axiom,![A:$i,B:$i]: ((subset @ A @ B) => ((subset @ B @ A) => (A = B)))).\n"
+                        "thf(subsetI,axiom,![A:$i,B:$i]: ((![X:$i]: ((in @ X @ A) => (in @ X @ B))) => (subset @ A @ B))).\n"
+                        "thf(subsetE,axiom,![A:$i,B:$i,X:$i]: ((subset @ A @ B) => ((in @ X @ A) => (in @ X @ B)))).\n"
+                        "thf(interI,axiom,![A:$i,B:$i,X:$i]: ((in @ X @ A) => ((in @ X @ B) => (in @ X @ (inter @ A @ B))))).\n")
+        for lsub, proved in [("thf(interLsub,axiom,![A:$i,B:$i]: (subset @ (inter @ A @ B) @ A)).\n", True),
+                             ("thf(interLsub,axiom,![A:$i,B:$i]: (subset @ (inter @ A @ A) @ A)).\n", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "lambda_pattern.p").write_text(
+                    declarations + lsub
+                    + "thf(goal,conjecture,![A:$i,B:$i]: ((subset @ A @ B) => ((inter @ A @ B) = A))).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "lambda_pattern.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_leibniz_induction_targets(self):
         declarations = (
             "thf(c0_type,type,c0:$i).\nthf(cS_type,type,cS:$i>$i).\n"
