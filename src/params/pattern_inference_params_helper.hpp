@@ -27,6 +27,7 @@ Abstract:
   BOOL_(pull_quantifiers,         "pull_quantifiers",         true,   "pull nested quantifiers, if no pattern was found") \
   BOOL_(avoid_skolems,            "avoid_skolems",            true,   "avoid skolem functions when computing patterns") \
   BOOL_(curried_patterns,         "curried_patterns",         false,  "do not decompose a pattern into a multi-pattern when one of its pieces is strictly more general than another candidate term (a looping partial application in curried encodings)") \
+  BOOL_(hypothesis_patterns,      "hypothesis_patterns",      false,  "among equally ranked multi-pattern candidates, prefer terms occurring in negated literals so that clauses are triggered by their hypotheses") \
   BOOL_(warnings,                 "warnings",                 false,  "enable/disable warning messages in the pattern inference module")
 
 Z3_DEFINE_MODULE_PARAMS(pattern_inference_params_helper, "pi", PATTERN_INFERENCE_PARAMS_HELPER_LIST, "pattern inference (heuristics) for universal formulas (without annotation)");

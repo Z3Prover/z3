@@ -497,6 +497,27 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_hypothesis_multi_patterns(self):
+        declarations = (
+            "thf(in_type,type,in:$i>$i>$o).\nthf(subset_type,type,subset:$i>$i>$o).\n"
+            "thf(kpair_type,type,kpair:$i>$i>$i).\nthf(cartprod_type,type,cartprod:$i>$i>$i).\n"
+            "thf(subsetE_type,type,subsetE:$o).\nthf(cartprodmem_type,type,cartprodmem:$o).\n"
+            "thf(breln_type,type,breln:$i>$i>$i>$o).\n"
+            "thf(subsetE,definition,subsetE = (![A:$i,B:$i,Xx:$i]: ((subset @ A @ B) => ((in @ Xx @ A) => (in @ Xx @ B))))).\n"
+            "thf(cartprodmem,definition,cartprodmem = (![A:$i,B:$i,Xu:$i]: ((in @ Xu @ (cartprod @ A @ B)) => "
+            "?[Xx:$i]: ((in @ Xx @ A) & ?[Xy:$i]: ((in @ Xy @ B) & (Xu = (kpair @ Xx @ Xy))))))).\n"
+            "thf(breln,definition,breln = (^[A:$i,B:$i,C:$i]: (subset @ C @ (cartprod @ A @ B)))).\n"
+        )
+        body = ("![A:$i,B:$i,R:$i]: ((breln @ A @ B @ R) => ![Xphi:$i>$o]: "
+                "((![Xx:$i]: ((in @ Xx @ A) => ![Xy:$i]: ((in @ Xy @ B) => ((in @ (kpair @ Xx @ Xy) @ R) => "
+                "(Xphi @ (kpair @ Xx @ Xy)))))) => ![Xx:$i]: ((in @ Xx @ R) => (Xphi @ Xx))))")
+        for goal, proved in [(f"subsetE => (cartprodmem => {body})", True), (f"subsetE => {body}", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "hypothesis_patterns.p").write_text(declarations + f"thf(goal,conjecture,{goal}).\n")
+                result = self.run_z3("-tptp", "-T:5", "hypothesis_patterns.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_diagonal_existential_consequence(self):
         for last, proved in [("W", True), ("Z", False)]:
             with self.subTest(last=last):

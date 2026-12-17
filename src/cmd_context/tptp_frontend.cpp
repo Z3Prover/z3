@@ -5290,6 +5290,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
         solver_params.set_bool("avoid_skolems", false);
         solver_params.set_uint("max_multi_patterns", 1);
         solver_params.set_bool("curried_patterns", tptp().curried_patterns());
+        solver_params.set_bool("hypothesis_patterns", true);
         ctx.get_solver()->updt_params(solver_params);
 
         // Optional: dump the parsed goal as an SMT-LIB2 benchmark (parameter tptp.dump_smt2
@@ -5309,6 +5310,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 dout << "(set-logic ALL)\n";
                 dout << "(set-param :pi.avoid_skolems false)\n";
                 dout << "(set-param :pi.max_multi_patterns 1)\n";
+                dout << "(set-param :pi.hypothesis_patterns true)\n";
                 if (tptp().curried_patterns())
                     dout << "(set-param :pi.curried_patterns true)\n";
                 ctx.get_solver()->display(dout);

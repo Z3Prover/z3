@@ -546,6 +546,75 @@ void pattern_inference_cfg::candidates2multi_patterns(unsigned max_num_patterns,
     }
 }
 
+// Only a limited number of multi-patterns is produced. In a clause such as
+// not subset(A, B) or not in(X, A) or in(X, B), the multi-patterns built from
+// the conclusion in(X, B) only fire once the conclusion term already exists.
+// If none of the produced multi-patterns consists of terms from negated
+// literals only, add one such forward-chaining trigger built from the
+// hypotheses. The trigger must contain a guard: a piece whose head symbol
+// (looking through curried select applications) does not occur in a positive
+// literal. Without a guard, as in transitivity, every instance produces terms
+// that match the trigger again.
+void pattern_inference_cfg::add_hypothesis_multi_pattern(expr* body, unsigned start, app_ref_buffer& result) {
+    array_util au(m);
+    auto head = [&](expr* e) -> func_decl* {
+        while (au.is_select(e))
+            e = to_app(e)->get_arg(0);
+        return is_app(e) ? to_app(e)->get_decl() : nullptr;
+    };
+    obj_hashtable<expr> negative;
+    obj_hashtable<func_decl> conclusions;
+    ptr_vector<expr> todo;
+    ast_mark visited;
+    todo.push_back(body);
+    while (!todo.empty()) {
+        expr* e = todo.back();
+        todo.pop_back();
+        if (!is_app(e) || visited.is_marked(e))
+            continue;
+        visited.mark(e, true);
+        expr* a;
+        if (m.is_not(e, a)) {
+            for (expr* t : subterms::all(expr_ref(a, m)))
+                negative.insert(t);
+            continue;
+        }
+        if (m.is_or(e) || m.is_and(e)) {
+            for (expr* arg : *to_app(e))
+                todo.push_back(arg);
+            continue;
+        }
+        if (func_decl* f = head(e))
+            conclusions.insert(f);
+    }
+    auto is_hypothesis = [&](app* p) {
+        for (expr* t : *p)
+            if (!negative.contains(t))
+                return false;
+        return true;
+    };
+    for (unsigned i = start; i < result.size(); ++i)
+        if (is_hypothesis(result[i]))
+            return;
+    ptr_vector<app> hypotheses;
+    for (app* c : m_tmp1)
+        if (negative.contains(c))
+            hypotheses.push_back(c);
+    if (hypotheses.empty())
+        return;
+    reset_pre_patterns();
+    app_ref_buffer extra(m);
+    candidates2multi_patterns(1, hypotheses, extra);
+    for (app* p : extra) {
+        bool guarded = false;
+        for (expr* t : *p)
+            if (func_decl* f = head(t); f && !conclusions.contains(f))
+                guarded = true;
+        if (guarded)
+            result.push_back(p);
+    }
+}
+
 void pattern_inference_cfg::reset_pre_patterns() {
     std::for_each(m_pre_patterns.begin(), m_pre_patterns.end(), delete_proc<pre_pattern>());
     m_pre_patterns.reset();
@@ -627,12 +696,16 @@ void pattern_inference_cfg::mk_patterns(unsigned num_bindings,
             if (result.empty())
                 num_extra_multi_patterns++;
             if (num_extra_multi_patterns > 0 && !m_tmp1.empty()) {
+                bool has_unary = !result.empty();
                 // m_pattern_weight_lt is not a total order
                 std::stable_sort(m_tmp1.begin(), m_tmp1.end(), m_pattern_weight_lt);
                 TRACE(pattern_inference,
                       tout << "candidates after sorting:\n";
                       dump_app_vector(tout, m_tmp1, m););
+                unsigned start = result.size();
                 candidates2multi_patterns(num_extra_multi_patterns, m_tmp1, result);
+                if (m_params.m_pi_hypothesis_patterns && !has_unary)
+                    add_hypothesis_multi_pattern(n, start, result);
             }
         }
     }
