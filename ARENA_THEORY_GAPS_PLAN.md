@@ -1,3 +1,60 @@
+## Current arena1 handoff: ten Boolean-ITE opposite-arm branch-context inner ITE Choice gains
+
+Ten genuine frozen Basic row39 certified declines become exact native PASS:
+ite(c,ite(ite(p,c,not(c)),a,b),d) -> ite(c,ite(p,a,b),d), plus Boolean-ITE opposite-arm
+specialization in either outer branch, arm order and selector polarity. The existing Choice packet
+checks the candidate. Keep ite_extra_rules, elim_ite and !elim_and gates,
+single-use/root/privacy checks,32 nodes,depth12, three atoms, four leaves,
+64 choices, cancellation and rollback. No carrier/model/kernel/harness change.
+Ten new branch-context direct/public positives, focused refusals and both affected suites pass.
+Retain456 signatures/2736 artifacts,524 proof identities,171 producers,
+1873 scoped/3347 global controls,401 exact frames,37 scopes and1145 cases.
+Append producer frame402, zero checker acceptance/matrix producer-tick gains.
+Current native inventory becomes466 signatures/2796 artifacts.
+Use the shared compact history writer; preserve every historical object.
+No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-context-ite-opposite.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before switching to ten genuine native-DAG ACCEPT gains.
+Keep the two-minute idle schedule active.
+
+## Published arena1 handoff: twelve-thirteenths acceptance and proof split complete
+
+Published `7a54e579fd483b2758d461405dfcab190684083d` to origin/arena1.
+Immediately dispatched Bench run50065954141 with arena_ref=arena1 and
+refresh_nfv=false; no publisher/Pages verification. The subsequent actual
+`git pull --no-commit --no-ff origin arena` was already up to date.
+HEAD matched origin/arena1; no unmerged paths or substantive local changes
+remained before this handoff. Carry this handoff into the next genuine milestone,
+not a standalone documentation push.
+
+Ten exact12/13 tangent DAGs changed from compiled PARTIAL1 to ACCEPT0.
+Retained370 accepts/2220 artifacts remain exact; total380 native-DAG ACCEPT0.
+Canonical253 remains PARTIAL1. Ledger401 frames/37 scopes/1145 unchanged cases,
+1130 matrix ACCEPT/15 PARTIAL; native rewrite inventory456 signatures/2736 artifacts.
+History95,700,154 bytes: preserve all objects and check headroom before work.
+Production524 proof sources/171 producers;1873 scoped/3347 global controls.
+
+Split ratio coefficient/cosine composition into a small207ms lemma.
+Shared AST semantics619ms, down from914ms despite adding12/13.
+Cosine22ms/shape127ms/angle58ms/period311ms; all six early profiles pass below
+the unchanged1000ms budget. Complete30-source focused closure16.607s,
+first attempt. Keep the split and early profile gate in future templates.
+Baseline221.518s;14 harness tests24.178s; fixture dependencies3.652s.
+Combined381-DAG changed/preservation replay334.716s:
+production53.652/fixtures167.705/Cherry24.911/GCC35.120/residual53.328s.
+Cache authentication9.052s;401-frame local render80.683s.
+Command walls are not an end-to-end timeline. Audit734 attested/744 staged inputs.
+No native rebuild, unrelated tests or proof-limit increases.
+Production stampdaa47b509225de1ed57e5f1ffacb316f08b28b2846505ade3cc2c5e665f2bbef.
+Native binary9956eddd9b9ec51e07a1054daebc0a2db0c727c57bf6e6379fe5fb2476698a48.
+
+Next track: at least ten genuine report-linked native rewrite improvements,
+excluding arithmetic/BV/sequence-regex. Reuse the latest
+choice-context-negated-ite-opposite templates and authenticate the unchanged
+proof/cache identities rather than replaying unrelated proofs.
+No unfinished validation or owned process remains. Keep the idle schedule active.
+
 ## Current arena1 handoff: ten twelvethirteenths-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for twelvethirteenths atan plus odd

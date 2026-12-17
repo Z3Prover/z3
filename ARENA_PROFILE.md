@@ -1,3 +1,57 @@
+Separate402-frame visual render:79.875s.
+
+## Ten Boolean-ITE opposite-arm branch-context inner ITE Choice signatures: 2026-12-17
+
+Ten genuine Basic row39 native producer gains, zero checker acceptance gains.
+Branch-context Boolean-ITE opposite-arm specialization reuses the bounded packet and primitive model.
+Retain456 signatures/2736 artifacts; no proof/kernel/harness change.
+Frozen source base7a54e579fd483b2758d461405dfcab190684083d includes the last
+validated acceptance milestone; all proof and replay identities remain unchanged.
+
+| Phase | Wall seconds |
+|---|---:|
+| build | 34.304 |
+| native-tests | 21.135 |
+| cache | 20.094 |
+| baseline | 0.534 |
+| current | 0.256 |
+| baseline-controls | 5.104 |
+| current-controls | 5.069 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build                   ################# 34.304s
+native-tests            ########### 21.135s
+cache                   ########## 20.094s
+baseline                # 0.534s
+current                 # 0.256s
+baseline-controls       ### 5.104s
+current-controls        ### 5.069s
+```
+
+Four-worker final incremental test-z3 build:34.304s.
+Includes Git-version reconfiguration/dependents, not a clean build.
+Two focused native suites:21.135s, two workers.
+Ten new branch-context direct/public positives and focused refusal controls pass with proofs
+on/off, covering parameter/atom/depth/packet bounds, unsupported/unrelated guards
+and each inner ITE's sharing/root protection. Positives check opposite-arm orders, selector polarities,
+literal polarities and both outer branches.
+Retain aligned/crossed independent-guard positives; count only the ten newly frozen
+branch-context signatures as this milestone's gains.
+No failed proof or increased limits.
+Old-binary sources bind to the frozen receipt, not edited worktree hashes.
+Retain456 signatures/2736 exact artifacts. Read-only proof/cache authentication:
+20.094s,524 sources/171 producers and unchanged harness.
+Reuse exact12/13 stampdaa47b50;1873 scoped/3347 global controls stay exact.
+No unnecessary F*/Pulse replay, shell/bindings builds or unrelated suites.
+Native build and arena_rewriter runtime are validation costs, not proof costs.
+Four build workers, then two test workers; aggregate ceiling eight.
+Read-only proof-cache authentication runs independently using at most one
+additional worker; aggregate concurrency is capped at five, not eight per pool.
+Actual CPU overlap was not separately instrumented.
+End-to-end task wall was not separately instrumented; do not sum overlapping
+command walls. Record the single visual render separately.
+
 Separate401-frame visual render:80.683s.
 
 ## Ten twelvethirteenths-atan tangent native-only gains: 2026-12-17

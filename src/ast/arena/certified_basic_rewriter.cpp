@@ -259,13 +259,17 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         else {
                             auto yes = b.a.arg(guard, 1), no = b.a.arg(guard, 2);
                             auto yes_sign = polarity(yes), no_sign = polarity(no);
-                            if ((yes_sign != 0) == (no_sign != 0)) return false;
+                            if (yes_sign == no_sign) return false;
                             sign = yes_sign ? yes_sign : no_sign;
                             bool truth = sign > 0 ? branch : !branch;
                             auto selector = b.a.arg(guard, 0);
-                            if (yes_sign ? !truth : truth) selector = b.negate(selector);
-                            auto other = yes_sign ? no : yes;
-                            condition = b.mk_basic(truth ? OP_OR : OP_AND, {selector, other});
+                            if (yes_sign && no_sign)
+                                condition = truth ? selector : b.negate(selector);
+                            else {
+                                if (yes_sign ? !truth : truth) selector = b.negate(selector);
+                                auto other = yes_sign ? no : yes;
+                                condition = b.mk_basic(truth ? OP_OR : OP_AND, {selector, other});
+                            }
                         }
                         value = b.mk_basic(OP_ITE, {condition, b.a.arg(inner, 1), b.a.arg(inner, 2)});
                         return true;

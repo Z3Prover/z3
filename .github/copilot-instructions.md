@@ -1041,7 +1041,12 @@ AND(NOT(selector),other). A true else arm gives OR(NOT(selector),other);
 a false else arm gives AND(selector,other). Keep the other arm unchanged and
 negate the selector only through the builder's exact NOT cancellation.
 Retain the selector-specialization path and all existing gates/packet bounds.
-Do not recursively cofactor or admit two matching value arms through this path.
+Do not recursively cofactor or admit same-polarity duplicate value arms.
+When both value arms are opposite exact outer-condition literals, substitute
+both branch truths: the guard becomes selector if its then arm is true,
+NOT(selector) otherwise. Preserve compound selectors, exact NOT cancellation,
+selector-first and one-value-arm paths. Test both arm orders, selector polarities
+and outer branches, plus atom/depth/node, sharing and retained-root refusals.
 Freeze ten declines, then cover both arm positions, literal polarities, outer
 branches and negated other arms with direct/public checks and proofs on/off.
 Keep unrelated guards, two-matching-arm guards, atom/depth/node limits,
