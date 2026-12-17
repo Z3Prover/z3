@@ -1,3 +1,72 @@
+## Current arena1 handoff: ten fourteenfifteenths-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for fourteenfifteenths atan plus odd
+integral pi. Keep exact14/15 multiplication, tan(14*atan(r)/15), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Scale the principal
+range by14/15 and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8,1/16,1/32,1/64,1/128,1/256,1/512,1/1024,1/2048,1/4096,1/8192,1/16384,1/32768,1/65536,1/131072,1/262144,1/524288,1/1048576,1/2097152,1/5,2/3,3/4,4/5,5/6,6/7,7/8,8/9,9/10,10/11,11/12,12/13,13/14 or14/15; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+1967 scoped controls and14 harness tests pass. Retain three hundred sixty guarded accepts/
+2160 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers21-634ms,
+final bridge301ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-atan14fifteenths-tangent.
+
+Changed and preservation checks share one401-DAG compiled replay:31 matrix
+rows and370 variants. Validate all thirty retained rows' historical artifacts
+and ACCEPT0 outcomes; no separate preservation library or timing is needed.
+
+Preserve404 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame405. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+Always call run.write_certification_history(history). Preserve every historical object, receipt and artifact hash without
+schema changes, pretty-printing, evidence removal or Git history rewriting.
+
+## Published arena1 handoff: Boolean-ITE duplicate literal arms complete
+
+Published `3cdaf3eac8d13089d538f247505faca371b3b895` to origin/arena1.
+Immediately dispatched Bench run50073944022 with arena_ref=arena1 and
+refresh_nfv=false; no publisher/Pages verification. The subsequent actual
+`git pull --no-commit --no-ff origin arena` was already up to date.
+HEAD matched origin/arena1; no unmerged paths or substantive local changes
+remained before this handoff. Carry this handoff into the next genuine milestone,
+not a standalone documentation push.
+
+Ten frozen native declines became exact PASS;466 signatures/2796 artifacts
+remain byte-identical. Inventory476 signatures/2856 artifacts;404 exact frames,
+37 scopes and1145 unchanged matrix cases,1130 ACCEPT/15 PARTIAL.
+This is a native rewrite milestone, not an acceptance gain. Existing390
+native-DAG ACCEPT0 cases and canonical253 PARTIAL1 remain unchanged.
+Build30.484s/four workers; two affected suites20.807s/two workers.
+New baseline/current0.497/0.267s; retained baseline/current4.864/5.141s.
+Read-only proof/cache authentication11.601s; render79.603s.
+Command walls are not an end-to-end timeline. Audit736 attested/746 staged inputs.
+No new F*/Pulse replay;524 proof sources/171 producers and1920 scoped/
+3347 global controls authenticated under production stamp7ee0db86.
+Native binaryb49e816adc054bdef8a5151ef1d19cd6c46cf1c8907ff010c0359aff4a173c77.
+Basic sourcef548bdfc5c8abe2b2cb86b8c2abfc666fe74f8f943a1c5800a2888910294ff50.
+Expansion source318ca6accd6f497a89dec3bca7289c650a559b9f80f95568efd26cc68f4a288b.
+
+Next track: at least ten genuine compiled native-DAG PARTIAL-to-ACCEPT0 gains.
+Use latest13/14 acceptance templates with the split ratio lemma and early
+six-profile sub1000ms gate. Their old fixed4MiB reserve would reject prematurely:
+history101,345,427 bytes leaves3,512,173 bytes below100MiB. Four latest comparable
+acceptance frames are2938565,3014840,3092131,3168503 bytes; maximum growth77291
+plus65536 padding gives a3,311,330-byte reserve, which fits.
+Recompute this measured forecast in the fresh prepare helper instead of retaining
+the overly conservative fixed reserve. Keep the actual encoded-size audit below
+100MiB, every historical object/schema/receipt/artifact, and all provenance checks.
+Do not count storage work as an acceptance gain. Plan for storage exhaustion after
+the next acceptance rather than starting an append that cannot fit.
+Evidence:build/arena-producer-choice-context-ite-duplicate/headroom-forecast.json.
+No unfinished validation or owned process remains. Keep the idle schedule active.
+
 ## Current arena1 handoff: ten Boolean-ITE duplicate-arm branch-context inner ITE Choice gains
 
 Ten genuine frozen Basic row39 certified declines become exact native PASS:

@@ -223,7 +223,8 @@ let fractional_atan (e:expr) : bool =
      A.numeral n = Some (6, 7) || A.numeral n = Some (7, 8) ||
      A.numeral n = Some (8, 9) || A.numeral n = Some (9, 10) ||
      A.numeral n = Some (10, 11) || A.numeral n = Some (11, 12) ||
-     A.numeral n = Some (12, 13) || A.numeral n = Some (13, 14)) &&
+     A.numeral n = Some (12, 13) || A.numeral n = Some (13, 14) ||
+     A.numeral n = Some (14, 15)) &&
     Some? (atan_argument x)
   | _ -> false
 let fractional_guarded_angle (e:expr) : option (expr & expr & int) =

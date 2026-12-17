@@ -1891,6 +1891,17 @@ Authenticate numerator13 and denominator14; keep unsupported1/3 and
 negative13/14 refusals. Preserve the split, three period routes, arbitrary pole
 choices and existing proof limits. Native code is unchanged.
 
+Exact14/15-atan offsets retain that split: cosine21ms, shape123ms,
+ratio coefficient247ms, shared semantics634ms, angle-value58ms and bridge301ms.
+The complete30-source focused closure passes first attempt in17.040s.
+Inspect all six profiles below1000ms before the expensive compiled replay.
+Freeze row253/370 variants, then replay rows240..270/370 variants in one library;
+preserve360 earlier guarded accepts, thirty retained rows and bare253 PARTIAL1.
+Authenticate numerator14 and denominator15; retain unsupported1/3 and
+negative14/15 refusals. Preserve the three period routes, arbitrary pole choices
+and proof limits. Measure the complete encoded new history before writing and
+enforce both the recorded reserve and actual100MiB ceiling.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
