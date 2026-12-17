@@ -4927,25 +4927,25 @@ class tptp_leibniz_variable_simplifier : public dependent_expr_simplifier {
         return d;
     }
 
-    // Collect polarities of P(y) with y bound universally below the predicate binder.
+    // Collect polarities for bound variables and a ground target for P := (fun z => z != target).
     void collect(expr* e, bool positive, unsigned predicate, svector<frame>& frames, bool& pos, bool& neg,
-                 bool& pos_term, bool& neg_term) {
+                 bool& pos_term, bool& neg_term, expr*& target) {
         expr *a, *b, *c;
         if (m.is_not(e, a))
-            return collect(a, !positive, predicate, frames, pos, neg, pos_term, neg_term);
+            return collect(a, !positive, predicate, frames, pos, neg, pos_term, neg_term, target);
         if (m.is_and(e) || m.is_or(e)) {
             for (expr* arg : *to_app(e))
-                collect(arg, positive, predicate, frames, pos, neg, pos_term, neg_term);
+                collect(arg, positive, predicate, frames, pos, neg, pos_term, neg_term, target);
             return;
         }
         if (m.is_implies(e, a, b)) {
-            collect(a, !positive, predicate, frames, pos, neg, pos_term, neg_term);
-            collect(b, positive, predicate, frames, pos, neg, pos_term, neg_term);
+            collect(a, !positive, predicate, frames, pos, neg, pos_term, neg_term, target);
+            collect(b, positive, predicate, frames, pos, neg, pos_term, neg_term, target);
             return;
         }
         if (m.is_ite(e, a, b, c) && m.is_bool(b)) {
-            collect(b, positive, predicate, frames, pos, neg, pos_term, neg_term);
-            collect(c, positive, predicate, frames, pos, neg, pos_term, neg_term);
+            collect(b, positive, predicate, frames, pos, neg, pos_term, neg_term, target);
+            collect(c, positive, predicate, frames, pos, neg, pos_term, neg_term, target);
             return;
         }
         if (is_quantifier(e)) {
@@ -4953,7 +4953,7 @@ class tptp_leibniz_variable_simplifier : public dependent_expr_simplifier {
             if (is_lambda(q))
                 return;
             frames.push_back({q->get_num_decls(), is_forall(q) == positive});
-            collect(q->get_expr(), positive, predicate, frames, pos, neg, pos_term, neg_term);
+            collect(q->get_expr(), positive, predicate, frames, pos, neg, pos_term, neg_term, target);
             frames.pop_back();
             return;
         }
@@ -4966,6 +4966,9 @@ class tptp_leibniz_variable_simplifier : public dependent_expr_simplifier {
                 (positive ? pos : neg) = true;
             else if (!is_var(y))
                 (positive ? pos_term : neg_term) = true;
+            if (positive && !target && frames.empty() && is_app(y) && to_app(y)->get_num_args() &&
+                is_ground(y) && !has_quantifiers(y) && get_num_exprs(y) <= 24)
+                target = y;
         }
     }
 
@@ -4999,20 +5002,22 @@ class tptp_leibniz_variable_simplifier : public dependent_expr_simplifier {
     }
 
     // Instances that still quantify over functions are left to E-matching and MBQI.
-    void add_instance(quantifier* q, unsigned i, bool equal) {
-        expr_ref f = instance(q, i, equal);
+    void add_instance(quantifier* q, unsigned i, bool equal, expr* target = nullptr) {
+        expr_ref f = instance(q, i, equal, target);
         if (!has_function_binder(f))
             m_fmls.add(dependent_expr(m, f, nullptr, nullptr));
     }
 
-    expr_ref instance(quantifier* q, unsigned i, bool equal) {
+    expr_ref instance(quantifier* q, unsigned i, bool equal, expr* target) {
         unsigned n = q->get_num_decls();
         sort* predicate = q->get_decl_sort(i);
         sort* domain = get_array_domain(predicate, 0);
         ptr_vector<sort> sorts;
         svector<symbol> names;
-        sorts.push_back(domain);
-        names.push_back(symbol("w"));
+        if (!target) {
+            sorts.push_back(domain);
+            names.push_back(symbol("w"));
+        }
         for (unsigned j = 0; j < n; ++j)
             if (j != i) {
                 sorts.push_back(q->get_decl_sort(j));
@@ -5020,16 +5025,20 @@ class tptp_leibniz_variable_simplifier : public dependent_expr_simplifier {
             }
         unsigned r = sorts.size();
         // Inside the lambda, z is var 0 and w is var r.
-        expr_ref z(m.mk_var(0, domain), m), w(m.mk_var(r, domain), m);
+        expr_ref z(m.mk_var(0, domain), m), w(target ? target : m.mk_var(r, domain), m);
         expr_ref eq(m.mk_eq(z, w), m);
         symbol zname("z");
         expr_ref witness(m.mk_lambda(1, &domain, &zname, equal ? eq.get() : m.mk_not(eq)), m);
         expr_ref_vector args(m);
-        for (unsigned j = 0, pos = 1; j < n; ++j)
+        for (unsigned j = 0, pos = target ? 0 : 1; j < n; ++j)
             args.push_back(j == i ? witness.get() : m.mk_var(r - 1 - pos++, q->get_decl_sort(j)));
         var_subst subst(m, true);
         expr_ref body = subst(q->get_expr(), args);
-        expr_ref result(m.mk_quantifier(q->get_kind(), r, sorts.data(), names.data(), body, q->get_weight()), m);
+        expr_ref result(m);
+        if (r)
+            result = m.mk_quantifier(q->get_kind(), r, sorts.data(), names.data(), body, q->get_weight());
+        else
+            result = body;
         th_rewriter rw(m);
         rw(result);
         return result;
@@ -5062,11 +5071,14 @@ public:
                 if (occurs_unapplied(q->get_expr(), n - 1 - i))
                     continue;
                 bool pos = false, neg = false, pos_term = false, neg_term = false;
+                expr* target = nullptr;
                 svector<frame> frames;
                 m_outer = n;
-                collect(q->get_expr(), true, n - 1 - i, frames, pos, neg, pos_term, neg_term);
+                collect(q->get_expr(), true, n - 1 - i, frames, pos, neg, pos_term, neg_term, target);
                 if (pos && neg_term)
                     add_instance(q, i, false);
+                else if (target && neg_term)
+                    add_instance(q, i, false, target);
                 if (neg)
                     add_instance(q, i, true);
             }
