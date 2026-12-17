@@ -1,3 +1,72 @@
+## Current arena1 handoff: ten hundredtwentyeighth-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for hundredtwentyeighth atan plus odd
+integral pi. Keep exact1/128 multiplication, tan(atan(r)/128), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Contract the principal
+range by128 and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8,1/16,1/32,1/64 or1/128; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+651 scoped controls and14 harness tests pass. Retain eighty guarded accepts/
+480 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers22-184ms,
+final bridge285ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-atan128-tangent.
+
+Changed and preservation checks share one121-DAG compiled replay:31 matrix
+rows and90 variants. Validate all thirty retained rows' historical artifacts
+and ACCEPT0 outcomes; no separate preservation library or timing is needed.
+
+Preserve348 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame349. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+## Published rounding-mode Choice milestone: next track ACCEPT
+
+Pushed `cf6152ba7eb0d6b57e9fac76edfe7c24b1a69ea3` to origin/arena1.
+This push also includes the retained local arena integrationd606041bf.
+Immediately dispatched Bench update-coz3-pages run49948377286 with
+arena_ref=arena1 and refresh_nfv=false. Do not poll or verify publication.
+The actual subsequent arena pull returned Already up to date; HEAD and
+origin/arena1 match. No merge or incoming validation remains unfinished.
+
+Ten opaque-rounding-mode equality/distinct Choice signatures on Basic row39
+change from frozen certified decline to exact native PASS. No rounding-mode
+evaluation, FP arithmetic, primitive-model or producer/adapter change.
+All earlier carriers, the combined three-atom allowance and privacy remain.
+Ten direct/public positives and ten refusal classes pass, including all four
+mixed-carrier budgets. arena_certified_expansion, arena_rewriter and
+tactic_unused_params all pass with two native workers.
+
+Four-worker incremental build60.578s includes the retained tactic-parameter
+clients, Git/version-header dependents and changed Basic/tests in a26-step
+Ninja plan. Native suites19.745s, read-only cache authentication12.078s,
+current ten fixtures0.272s, retained controls2.055s. No failures or retries.
+One348-frame render52.980s. No F*/Pulse verification, extraction or replay.
+The frozen binary predates the tactic switch, but its direct Choice route is
+unchanged; the rebuilt binary also validates the retained tactic integration.
+
+All186 retained native signatures and1116 old/new artifacts are exact.
+Preserve347 prior frames,37 matrix scopes and1145 case dictionaries;
+producer frame348 adds no checker ACCEPT or matrix producer tick.
+Matrix1130 ACCEPT/15 PARTIAL/zero unsupported remains byte-identical.
+Audit736 attested/746 staged inputs passed across10 owned files.
+The retained native inventory is now196 signatures/1176 artifacts.
+Evidence:build/arena-producer-choice-rounding-mode-guard.
+
+Current native binary:
+`f232cb872267c7724a80c346d4955ba30864145cc63820d6e8b57e6cb8a869ff`.
+Production proof stamp remains
+`bfa0f2053c6b6b464d8a6028b16371d0c6a25ae6b0f8f49a10562363805ce87c`.
+Keep524 proof sources,171 producers,604 scoped and3347 global controls exact.
+Next: ten genuine compiled native-DAG PARTIAL-to-ACCEPT0 conversions.
+Freeze old-checker evidence before semantic edits; keep canonical253 PARTIAL
+without its missing premise. Preserve original checkout/stashes and schedule.
+
 ## Current arena1 handoff: ten opaque-rounding-mode-relation Choice gains
 
 Ten genuine same-route certified declines become exact native PASS on row39.

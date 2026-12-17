@@ -1276,6 +1276,17 @@ earlier guarded families and their exact native artifacts, old scoped controls
 and canonical row253 PARTIAL. Freeze compiled old-checker PARTIAL receipts and
 source identities before semantic edits; require actual compiled ACCEPT0 DAGs.
 
+For exact1/128-atan offsets, retain that recognizer, small cosine lemma and
+three period routes. The new lemma takes22ms, shared helpers58-184ms and final
+bridge285ms at unchanged limits. Preserve native endpoints, unreduced
+subtraction, arbitrary poles, all eight earlier families and canonical253 PARTIAL.
+Batch compatible retained rows into the changed compiled replay instead of
+building a second preservation library. Assert exact nonempty scopes: this
+round uses rows240..270 plus90 variants (121 DAGs), against a row253/90-variant
+frozen baseline. Validate the thirty other rows' six original artifacts and
+ACCEPT0 outcomes independently; batching must not weaken historical checks.
+Keep controls family-local and attribute shared command timing only once.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
