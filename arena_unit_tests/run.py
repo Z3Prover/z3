@@ -1686,6 +1686,15 @@ ARITHMETIC_TRANSCENDENTAL_CONTROLS = {
     59144: ("tangent_sixsevenths_guarded_budget_refusal", 1),
     59145: ("tangent_sixsevenths_guarded_swapped_add_accept", 0),
     59146: ("tangent_sixsevenths_guarded_swapped_add_reverse_accept", 0),
+    **{59400 + i: (f"tangent_seveneighths_guarded_accept_{i}", 0) for i in range(20)},
+    **{59420 + i: (f"tangent_seveneighths_guarded_refuse_{i}", 1) for i in range(20)},
+    59440: ("tangent_seveneighths_guarded_wrong_root", 4294967295),
+    59441: ("tangent_seveneighths_guarded_disconnected_transitivity", 4294967295),
+    59442: ("tangent_seveneighths_unguarded_shared_pending", 2),
+    59443: ("tangent_seveneighths_guarded_unbound_scope", 1),
+    59444: ("tangent_seveneighths_guarded_budget_refusal", 1),
+    59445: ("tangent_seveneighths_guarded_swapped_add_accept", 0),
+    59446: ("tangent_seveneighths_guarded_swapped_add_reverse_accept", 0),
 }
 BV_NAND_NOR_CONTROLS = {
     **{40400 + i: (f"bv_nand_nor_accept_{i}", 0) for i in range(8)},
@@ -2377,6 +2386,17 @@ def sixsevenths_tangent_guarded_variants(cases):
     ]
 
 
+def seveneighths_tangent_guarded_variants(cases):
+    return [
+        dict(cases[253], id=f"r0253_seveneighths_atan_{index}", row=253,
+             replay_index=59300 + index, pi_offset=offset, engine="legacy",
+             source=f"(tan (+ (* (/ 7.0 8.0) (atan r)) (* "
+                    f"{f'(- {-offset}.0)' if offset < 0 else f'{offset}.0'} pi)))",
+             expected="(tan (* (/ 7.0 8.0) (atan r)))")
+        for index, offset in enumerate((-9, -7, -5, -3, -1, 1, 3, 5, 7, 9))
+    ]
+
+
 def extract(args):
     cases, unsupported = load_fixtures()
     rows = matrix_rows(REPORT.read_text(encoding="utf-8"))
@@ -2461,7 +2481,8 @@ def extract(args):
                     threequarters_tangent_guarded_variants(cases) +
                     fourfifths_tangent_guarded_variants(cases) +
                     fivesixths_tangent_guarded_variants(cases) +
-                    sixsevenths_tangent_guarded_variants(cases))
+                    sixsevenths_tangent_guarded_variants(cases) +
+                    seveneighths_tangent_guarded_variants(cases))
     if variants:
         for item in variants:
             item.update(engine=item.get("engine") or "arena", proof_origin="rewriter proof")
@@ -3198,7 +3219,8 @@ def update_scoped(args):
                      threequarters_tangent_guarded_variants(load_fixtures()[0]) +
                      fourfifths_tangent_guarded_variants(load_fixtures()[0]) +
                      fivesixths_tangent_guarded_variants(load_fixtures()[0]) +
-                     sixsevenths_tangent_guarded_variants(load_fixtures()[0])
+                     sixsevenths_tangent_guarded_variants(load_fixtures()[0]) +
+                     seveneighths_tangent_guarded_variants(load_fixtures()[0])
                 if args.acceptance_family == "arithmetic-transcendental" and 253 in selected else None)
     if variants or expected is not None:
         if expected is None:
@@ -3376,7 +3398,7 @@ def update_scoped(args):
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")
     (HERE / "results.json").write_text(json.dumps(mixed, indent=2) + "\n", encoding="utf-8")
-    (HERE / "certification_rounds.json").write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+    write_certification_history(history)
     refresh_dashboard()
 
 
@@ -3422,8 +3444,13 @@ def update(args):
     omitted = {"prelude", "source", "expected", "options", "exact", "line", "legacy", "arena", "certified", "unit_test"}
     snapshot = dict(data, cases=[{k: v for k, v in item.items() if k not in omitted} for item in data["cases"]])
     (HERE / "results.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
-    (HERE / "certification_rounds.json").write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+    write_certification_history(history)
     refresh_dashboard()
+
+
+def write_certification_history(history):
+    (HERE / "certification_rounds.json").write_text(
+        json.dumps(history, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
 def certification_history(data, name=None, note=None, history=None, producer_rows=None, producer_only=False):

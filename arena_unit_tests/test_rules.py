@@ -734,10 +734,11 @@ class TangentGuardedScopedAcceptance(FloatingIntegerScopedAcceptance):
                                   run.threequarters_tangent_guarded_variants(cases) +
                                   run.fourfifths_tangent_guarded_variants(cases) +
                                   run.fivesixths_tangent_guarded_variants(cases) +
-                                  run.sixsevenths_tangent_guarded_variants(cases))
+                                  run.sixsevenths_tangent_guarded_variants(cases) +
+                                  run.seveneighths_tangent_guarded_variants(cases))
 
     def test_native_offset_and_transport_recipe_is_authenticated(self):
-        for index in (0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260, 270, 280):
+        for index in (0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260, 270, 280, 290):
             for field, value in (("pi_offset", 0), ("engine", "arena"),
                                  ("options", "expand_tan:true"), ("prelude", ""),
                                  ("source", "r"), ("expected", "0.0"), ("exact", True)):
@@ -863,6 +864,30 @@ class ArrayFunctionScopedAcceptance(ScopedAcceptance):
 class BinderScopedAcceptance(ScopedAcceptance):
     family = "binder"
     row_numbers = {1133, 1134, *range(1137, 1146)}
+
+
+class CertificationHistoryStorage(unittest.TestCase):
+    def test_compact_append_preserves_historical_evidence(self):
+        frame = dict(round="first", checked_rows=[1, 2], revision="original",
+                     evidence=dict(artifacts_sha256={".proof": "proof-digest"},
+                                   timing=dict(seconds=1.25, exit_code=0),
+                                   source="line one\nline two \u03c0"))
+        history = dict(matrix_sha256="matrix-digest", rounds=[frame],
+                       scoped_replays=[dict(rows=[1], replay_sha256="replay-digest")])
+        original = copy.deepcopy(history)
+        with tempfile.TemporaryDirectory() as directory, patch.object(run, "HERE", Path(directory)):
+            path = Path(directory) / "certification_rounds.json"
+            path.write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+            pretty_size = path.stat().st_size
+            run.write_certification_history(history)
+            self.assertLess(path.stat().st_size, pretty_size)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), original)
+            history["rounds"].append(dict(round="second", checked_rows=[1, 2, 3]))
+            run.write_certification_history(history)
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(stored, history)
+            self.assertEqual(stored["rounds"][:-1], original["rounds"])
+            self.assertEqual(stored["scoped_replays"], original["scoped_replays"])
 
 
 class CertificationProgress(unittest.TestCase):

@@ -67,6 +67,15 @@ command.
 For source-rooted `arena_unit_tests.test_rules` selections, set `PYTHONPATH` to
 `arena_unit_tests`: that module imports `run` directly.
 
+Keep `arena_unit_tests/certification_rounds.json` compact: use
+`run.write_certification_history(history)` for checker updates, producer rounds
+and session helpers. Preserve the schema, every historical object, receipt and
+artifact hash; compare parsed history before/after any layout migration.
+Do not reintroduce `indent=2`, truncate evidence or rewrite Git history to fit
+the 100MiB regular-blob ceiling. Storage work is not an acceptance gain.
+Validate changed history behavior with `test_rules.CertificationHistoryStorage`
+and the targeted `scripts/tests/test_arena_progress.py` suite.
+
 ## Incremental native builds and multicore execution
 
 Use CMake with Ninja for new build directories; reuse an existing compatible
@@ -1720,6 +1729,16 @@ Freeze row253/290 variants before edits, then replay rows240..270/290 variants
 (321 DAGs) in one library. Preserve280 earlier guarded ACCEPT0 DAGs, all thirty
 retained rows' historical artifacts and bare253 PARTIAL1. Authenticate both
 numerator6 and denominator7; keep unsupported1/3 and negative6/7 refusals.
+Use one small positivity lemma, shared helpers and the three period routes.
+Do not rebuild the native binary, alter pole interpretations or raise limits.
+
+Exact7/8-atan offsets retain that same path: cosine21ms, shape110ms,
+semantics765ms, angle-value61ms and final bridge300ms at unchanged limits.
+The complete30-source focused closure takes16.339s on the first attempt.
+Freeze row253/300 variants before edits, then replay rows240..270/300 variants
+(331 DAGs) in one library. Preserve290 earlier guarded ACCEPT0 DAGs, all thirty
+retained rows' historical artifacts and bare253 PARTIAL1. Authenticate both
+numerator7 and denominator8; keep unsupported1/3 and negative7/8 refusals.
 Use one small positivity lemma, shared helpers and the three period routes.
 Do not rebuild the native binary, alter pole interpretations or raise limits.
 

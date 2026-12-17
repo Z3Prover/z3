@@ -726,8 +726,7 @@ def main():
     (args.output / "replay.html").write_text(page, encoding="utf-8")
     args.report.write_text(organize_document(report), encoding="utf-8")
     if args.producer_round:
-        (ROOT / "arena_unit_tests" / "certification_rounds.json").write_text(
-            json.dumps(history, indent=2) + "\n", encoding="utf-8")
+        run.write_certification_history(history)
     print(f'Generated {len(data["nodes"])} rule cores across {len(data["rounds"])} measured rounds; '
           f'{len(data["supplemental"])} distinct evidence badges, clustered where their theory is present')
 
