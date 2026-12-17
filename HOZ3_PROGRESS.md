@@ -39,6 +39,7 @@
 | Function space equality | 2142 | 2390 | 375 | 4495 |
 | Pointwise choice functions | 2164 | 2390 | 354 | 4495 |
 | Choice-gated pointwise functions | 2162 | 2390 | 355 | 4495 |
+| Equality relation instances | 2154 | 2390 | 356 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -72,6 +73,7 @@
 | SYO257 single function observation | 0 | 1 | 1 |
 | SEU844 function space equality | 0 | 1 | 1 |
 | SYO527 pointwise choice function | 0 | 1 | 1 |
+| SEU945 equality relation instance | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1125,6 +1127,48 @@ variables.
 Reproduced gains: `LCL727^5.p`-`LCL731^5.p`, `LCL733^5.p`-`LCL736^5.p`, `LCL738^5.p`-`LCL741^5.p`, `SEV430^1.p`, `SEV432^1.p`, `SYN996^1.p`, `SYN997^1.p`, `SYO268^5.p`, `SYO332^5.p`, `SYO513^1.p`, `SYO516^1.p`, `SYO517^1.p`, `SYO527^1.p`, `SYO531^1.p`, `SYO532^1.p`, `SYO548^1.p`.
 
 **Choice guard sweep.** After adding `tptp.choice` (default true), a fresh 16-worker sweep solved **2,162** of 4,495 problems with 355 fast Vampire misses. The raw comparison with the unguarded binary had 7 gains and 9 losses, all 2-3 s `ITP`, `GRA` and `NUM` problems. A six-worker paired recheck solved every one under both binaries, so default behavior is unchanged. There were no contradictory verdicts or new `BUG` results.
+
+### SEU945^5: instantiate partially applied relations with equality
+
+Vampire proved `Problems/SEU/SEU945^5.p` in **0.10 s**. The preceding
+Z3 gave up after 0.08 s.
+
+**Informal proof.** Take `F(x) = (fun y => x = y)`. If `F(x) = F(y)`,
+then applying both sides to `x` gives `(x = x) = (y = x)`, so `y = x`.
+Hence `F` is injective.
+
+**What Vampire did.** After skolemizing the counterexample pair
+(`f5`), argument congruence turned `X0(sK0(X0)) = X0(sK1(X0))` into a
+pointwise equation (`f10`, `f11`). Primitive instantiation then
+substituted the equality relation `(=)` for the relation variable
+`X0` (`f13`). Beta reduction and equality resolution gave
+`sK0(=) = sK1(=)` (`f19`-`f32`), contradicting `f6`.
+
+**Change.** Z3 rewrites `exists R : A -> A -> Bool. Phi(R)` to
+`Phi(fun x y => x = y) or exists R. Phi(R)`. This is an equivalence,
+because the instance implies the existential. The retained quantifier
+is tagged so the instance is added once. Two restrictions came from
+the paired rechecks of earlier versions:
+- The instance is added only when `R` occurs partially applied. Fully
+  applied relations are instantiated by MBQI already, and the extra
+  disjunct cost `SYO340^5.p` and `SYO341^5.p` their
+  `CounterSatisfiable` verdicts.
+- It is added in a separate final pass that runs no other rewrite,
+  after the eliminations above reach their fixpoint. Adding it during
+  the main rounds hid the nested lambda definitions behind
+  `SEV123^5.p`-`SEV130^5.p`. A universal dual broke four of them again
+  and was dropped.
+
+These restrictions also gave up the raw gains `GRA030^1.p` and
+`SEV085^5.p`. Tests cover the injectivity witness, an enclosing pair
+of parameters, and a non-theorem.
+
+**Focused comparison.** Z3 now proves `SEU945^5.p` in **0.02 s**.
+Disabling `tptp.lambda_witnesses` restores `GaveUp`.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,154** of 4,495 problems at 5 s, compared with **2,162** in the preceding published sweep under the same settings. Fast Vampire misses changed **355 -> 356**. An Ubuntu `unattended-upgrade` ran in WSL during the sweep, and the raw comparison had 7 gains and 15 losses. A six-worker paired recheck reproduced 2 gains and no losses; every raw loss was a 2-4 s problem solved by both binaries. There were no contradictory verdicts or new `BUG` results, and `SEV304^5.p` matched its expected `CounterSatisfiable` status. Vampire measurements were reused.
+
+Reproduced gains: `SEU945^5.p`, `SEV304^5.p`.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
