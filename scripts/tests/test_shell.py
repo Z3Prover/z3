@@ -501,6 +501,24 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_induction_goal_instance(self):
+        (self.root / "induction_goal.p").write_text(
+            "thf(one_type,type,one:$i).\n"
+            "thf(succ_type,type,succ:$i>$i).\n"
+            "thf(one_is_first,axiom,![X:$i]: ((succ @ X) != one)).\n"
+            "thf(succ_injective,axiom,![X:$i,Y:$i]: (((succ @ X) = (succ @ Y)) => (X = Y))).\n"
+            "thf(induction,axiom,![M:$i>$o]: (((M @ one) & "
+            "(![X:$i]: ((M @ X) => (M @ (succ @ X))))) => (![Y:$i]: (M @ Y)))).\n"
+            "thf(m_type,type,m:$i>$o).\n"
+            "thf(m_defn,definition,m = (^[E:$i]: ((succ @ E) != E))).\n"
+            "thf(m_is_one,lemma,m @ one).\n"
+            "thf(m_is_next,lemma,![X:$i]: ((m @ X) => (m @ (succ @ X)))).\n"
+            "thf(m_is_all,conjecture,![X:$i]: (m @ X)).\n"
+        )
+        result = self.run_z3("-tptp", "-T:5", "induction_goal.p")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_equational_witness_instance(self):
         declarations = (
             "thf(e_type,type,e:$i).\nthf(add_type,type,add:$i>$i>$i).\n"

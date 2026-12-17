@@ -4284,6 +4284,84 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         }
     }
 
+    void instantiate_induction_goal() {
+        if (qtail() - qhead() > 16)
+            return;
+        array_util arrays(m);
+        expr_mark asserted;
+        ptr_vector<quantifier> rules;
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep())
+                continue;
+            asserted.mark(f, true);
+            if (!is_forall(f))
+                continue;
+            quantifier* q = to_quantifier(f);
+            if (q->get_num_decls() == 1 && arrays.is_array(q->get_decl_sort(0)) &&
+                m.is_or(q->get_expr()) && get_num_exprs(f) <= 128)
+                rules.push_back(q);
+        }
+        if (rules.empty())
+            return;
+        var_subst subst(m);
+        th_rewriter rewrite(m);
+        for (unsigned i : indices()) {
+            expr* g;
+            if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), g) || !is_forall(g))
+                continue;
+            quantifier* goal = to_quantifier(g);
+            if (goal->get_num_decls() != 1 || has_quantifiers(goal->get_expr()) || get_num_exprs(g) > 128)
+                continue;
+            for (quantifier* q : rules) {
+                expr* premises = nullptr;
+                bool concludes_all = false;
+                for (expr* d : *to_app(q->get_expr())) {
+                    if (m.is_not(d, premises) && m.is_and(premises))
+                        break;
+                    premises = nullptr;
+                }
+                if (!premises || to_app(q->get_expr())->get_num_args() != 2)
+                    continue;
+                for (expr* d : *to_app(q->get_expr())) {
+                    if (!is_forall(d) || to_quantifier(d)->get_num_decls() != 1 ||
+                        to_quantifier(d)->get_decl_sort(0) != goal->get_decl_sort(0))
+                        continue;
+                    expr* body = to_quantifier(d)->get_expr();
+                    if (arrays.is_select(body) && m.is_bool(body) && to_app(body)->get_num_args() == 2) {
+                        expr* pred = to_app(body)->get_arg(0);
+                        expr* arg = to_app(body)->get_arg(1);
+                        concludes_all = is_var(pred) && to_var(pred)->get_idx() == 1 &&
+                            is_var(arg) && to_var(arg)->get_idx() == 0;
+                    }
+                }
+                if (!concludes_all)
+                    continue;
+                sort* domain = goal->get_decl_sort(0);
+                symbol name = goal->get_decl_name(0);
+                expr_ref witness(m.mk_lambda(1, &domain, &name, goal->get_expr()), m);
+                if (witness->get_sort() != q->get_decl_sort(0))
+                    continue;
+                for (expr* p : *to_app(premises)) {
+                    if (!arrays.is_select(p) || to_app(p)->get_num_args() != 2)
+                        continue;
+                    expr* pred = to_app(p)->get_arg(0);
+                    if (!is_var(pred) || to_var(pred)->get_idx() != 0 || !is_ground(to_app(p)->get_arg(1)))
+                        continue;
+                    expr_ref base = subst(p, witness);
+                    rewrite(base);
+                    if (!asserted.is_marked(base))
+                        continue;
+                    // Specialize the universal predicate to the property denied by the goal.
+                    expr_ref instance = subst(q->get_expr(), witness);
+                    rewrite(instance);
+                    m_fmls.add(dependent_expr(m, instance, nullptr, nullptr));
+                    return;
+                }
+            }
+        }
+    }
+
     void instantiate_lambda_closures() {
         unsigned tail = qtail();
         if (tail - qhead() > 12)
@@ -4494,6 +4572,7 @@ public:
         }
         close_diagonal_conflict();
         instantiate_goal_disequalities();
+        instantiate_induction_goal();
         instantiate_lambda_closures();
         instantiate_equational_witnesses();
     }
