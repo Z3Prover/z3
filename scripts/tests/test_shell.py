@@ -430,6 +430,33 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         result = self.run_z3("-tptp", "-T:2", "tptp.choice=false", "function_witness.p")
         self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_lambda_closure_instance(self):
+        declarations = (
+            "thf(p_type,type,p:$i>$o).\nthf(some_type,type,some:($i>$o)>$o).\n"
+            "thf(le_type,type,le:$i>$i>$o).\nthf(gt_type,type,gt:$i>$i>$o).\n"
+        )
+
+        def minimum(predicate, x):
+            return f"(({predicate} @ {x}) & ![Z:$i]: (({predicate} @ Z) => (le @ {x} @ Z)))"
+
+        axioms = (
+            "thf(eq,axiom,![X:$i,Y:$i]: (((le @ X @ Y) & ~(gt @ Y @ X)) => (X=Y))).\n"
+            "thf(order,axiom,![X:$i,Y:$i]: ((le @ X @ Y) => ~(gt @ X @ Y))).\n"
+            f"thf(closure,axiom,![P:$i>$o]: ((some @ P) => (some @ ^[X:$i]: {minimum('P', 'X')}))).\n"
+        )
+        goal = (
+            f"((![X:$i,Y:$i]: (({minimum('p', 'X')} & {minimum('p', 'Y')}) => (X=Y))) & "
+            f"(some @ ^[X:$i]: {minimum('p', 'X')}))"
+        )
+        for seed in ("thf(seed,axiom,(some @ p)).\n", ""):
+            with self.subTest(seed=bool(seed)):
+                (self.root / "lambda_closure.p").write_text(
+                    f"{declarations}{seed}{axioms}thf(goal,conjecture,{goal}).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "lambda_closure.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, bool(seed))
+
     def test_tptp_nonempty_predicate_witness(self):
         declarations = ("thf(f_type,type,f:$i>$i).\nthf(a_type,type,a:$i).\n"
                         "thf(p_type,type,p:$i>$o).\n")

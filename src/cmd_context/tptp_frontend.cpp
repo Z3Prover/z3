@@ -4165,6 +4165,62 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         }
     }
 
+    void instantiate_lambda_closures() {
+        unsigned tail = qtail();
+        if (tail - qhead() > 12)
+            return;
+        array_util arrays(m);
+        expr_mark asserted;
+        ptr_vector<app> facts;
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep())
+                continue;
+            asserted.mark(f, true);
+            if (arrays.is_select(f) && m.is_bool(f) && to_app(f)->get_num_args() == 2 &&
+                is_uninterp_const(to_app(f)->get_arg(1)))
+                facts.push_back(to_app(f));
+        }
+        if (facts.empty())
+            return;
+        var_subst subst(m);
+        for (unsigned i = qhead(); i < tail; ++i) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep() || !is_forall(f))
+                continue;
+            quantifier* q = to_quantifier(f);
+            expr* body = q->get_expr();
+            if (q->get_num_decls() != 1 || !arrays.is_array(q->get_decl_sort(0)) ||
+                !m.is_or(body) || to_app(body)->get_num_args() != 2)
+                continue;
+            for (unsigned j = 0; j < 2; ++j) {
+                expr* guard;
+                expr* consequence = to_app(body)->get_arg(1 - j);
+                if (!m.is_not(to_app(body)->get_arg(j), guard) || !arrays.is_select(guard) ||
+                    !arrays.is_select(consequence) || to_app(guard)->get_num_args() != 2 ||
+                    to_app(consequence)->get_num_args() != 2)
+                    continue;
+                expr* head = to_app(guard)->get_arg(0);
+                expr* arg = to_app(guard)->get_arg(1);
+                if (!is_uninterp_const(head) || !is_var(arg) || to_var(arg)->get_idx() != 0 ||
+                    to_app(consequence)->get_arg(0) != head ||
+                    !is_lambda(to_app(consequence)->get_arg(1)) || get_num_exprs(consequence) > 512)
+                    continue;
+                // H(c) and forall P. H(P) => H(lambda ...) entail the
+                // specialized consequent, even if E-matching misses the guard.
+                for (app* fact : facts) {
+                    if (fact->get_arg(0) != head)
+                        continue;
+                    expr_ref instance = subst(consequence, fact->get_arg(1));
+                    if (!asserted.is_marked(instance)) {
+                        m_fmls.add(dependent_expr(m, instance, nullptr, nullptr));
+                        asserted.mark(instance, true);
+                    }
+                }
+            }
+        }
+    }
+
 public:
     tptp_lambda_witness_simplifier(ast_manager& m, dependent_expr_state& s, bool choice) :
         dependent_expr_simplifier(m, s), m_choice(choice) {}
@@ -4210,6 +4266,7 @@ public:
                 m_fmls.update(i, dependent_expr(m, f, nullptr, m_fmls[i].dep()));
         }
         close_diagonal_conflict();
+        instantiate_lambda_closures();
     }
 };
 
