@@ -1,3 +1,72 @@
+## Current arena1 handoff: ten opaque-float-relation Choice gains
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Matching float equality/distinct guards now share the existing symmetric
+equality/complement atom map. Share one Boolean/relation three-atom counter
+across both polarities and operand orders. Retain uninterpreted/array/datatype/finite-set/rounding-mode relations.
+Different AST IDs do not imply disequality; other carriers and higher arities
+remain opaque. No float-value evaluation, equality distribution or shared-ITE dismantling.
+Preserve32 nodes,depth12, four leaves,64 visited choices and all parameter,
+cancellation, privacy and rollback guards.
+No native arithmetic/BV/sequence-regex, model, kernel, adapter or harness change.
+
+Both affected suites, ten direct/public positives and thirteen refusal controls pass.
+All196 retained signatures and1176 artifacts remain exact. Authenticate524 proof
+source/mirror/checked identities,171 kernels, unchanged harness,651 scoped and
+3347 global controls. No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-float-guard.
+
+Preserve349 exact frames,37 matrix scopes and1145 case dictionaries; append
+only producer frame350. Totals1130 ACCEPT/15 PARTIAL/zero unsupported and
+matrix producer ticks remain unchanged. Push only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena
+before switching to ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active.
+
+## Published exact1/128 acceptance milestone: next track REWRITE
+
+Pushed `0e70fb50abacef9d2cdcf80cb2a7035e467221ba` to origin/arena1.
+Immediately dispatched Bench update-coz3-pages run49950862563 with
+arena_ref=arena1 and refresh_nfv=false. Do not poll or verify publication.
+The actual subsequent arena pull returned Already up to date; HEAD and
+origin/arena1 match. No merge or validation remains unfinished.
+
+Ten genuine compiled native-DAG PARTIAL1-to-ACCEPT0 conversions; zero matrix-row
+gains. Exact1/128 joins the shared fractional path and three period routes.
+Preserve native endpoints, unreduced subtraction, arbitrary poles, all earlier
+families/controls and canonical253 PARTIAL1. No native source change or build.
+
+Baseline139.571s includes625-source archival before semantic proof edits.
+The30-source focused closure passed first try15.796s: cosine22ms, shape77ms,
+fractional semantics184ms, angle-value58ms and final bridge285ms.
+Keep rlimit10/factor16. Fourteen harness tests32.045s; fixture parsing3.652s.
+
+Changed and preservation checks now share ONE121-DAG compiled replay:
+rows240..270 plus90 guarded variants. It takes203.927s, partitioned into
+production gate54.382s, four fixtures54.364s, Cherry15.336s, GCC15 -O0 21.051s
+and preparation/authentication/runtime residual58.795s. Do not count this
+command twice or build a second preservation library. Assert exact nonempty
+scopes and independently retain the thirty other rows' six original artifacts
+and ACCEPT0 outcomes. All110 retained DAGs/660 artifacts remain exact.
+This removes duplicate build work; no controlled A/B speedup is claimed.
+
+All651 scoped controls pass; retain604 old scoped and3347 global controls.
+Cache authentication9.827s verifies524 sources,522 unchanged proof identities
+and171 producers. No failed proof retries or broadened extraction.
+One349-frame render68.692s; audit734 attested/744 staged inputs passes.
+Preserve348 prior frames,37 scopes and1145 exact dictionaries.
+Matrix1130 ACCEPT/15 PARTIAL/zero unsupported remains byte-identical.
+Evidence:build/arena-accept-atan128-tangent.
+
+Current native binary remains
+`f232cb872267c7724a80c346d4955ba30864145cc63820d6e8b57e6cb8a869ff`.
+Current production proof stamp:
+`302abc60f7965a3218c793ef95a332ece56c72c5516a4f262e8390ea2b364b54`.
+Next: ten native rewrite gains outside arithmetic/BV/sequence-regex. Retain
+196 signatures/1176 artifacts. Keep original checkout/stashes and schedule.
+Use the batching method for later compatible acceptance scopes without
+weakening their retained evidence or acceptance guards.
+
 ## Current arena1 handoff: ten hundredtwentyeighth-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for hundredtwentyeighth atan plus odd

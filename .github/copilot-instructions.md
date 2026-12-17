@@ -823,6 +823,15 @@ shared three-atom allowance; do not evaluate rounding modes or FP arithmetic.
 Cover mixed budgets with uninterpreted, array, datatype and finite-set atoms,
 independent pairs, extra Boolean atoms, depth/packet bounds, ternary distinct
 and shared-ITE privacy. Keep the existing FP producer/adapter unchanged.
+
+Choice guard relations also admit matching floating-point sorts as opaque
+SMT equality/complement atoms. This does not evaluate floating-point values:
+SMT `=` is not `fp.eq`, and NaN/signed-zero distinctions must remain intact.
+Keep one shared Boolean/relation atom budget across all carriers and widths.
+Cover separate `fp.eq` and SMT-equality atoms, mixed FP32/FP64 pairs, earlier
+carrier budgets, depth/packet/arity limits and shared-ITE privacy. Validate
+Basic's direct/public paths and session privacy; authenticate unchanged
+proof/kernel/harness identities instead of running unrelated FP proofs.
 Use Basic direct/public tests and the affected arena integration; when the
 retained tactic-switch merge first enters a native build, include
 `tactic_unused_params`. Authenticate unchanged proof/harness identities without
