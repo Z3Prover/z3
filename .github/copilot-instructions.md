@@ -1548,6 +1548,15 @@ the native binary, arbitrary poles and bare253 PARTIAL1. Add only the exact
 coefficient, one small cosine lemma and shared semantic branch; do not add a
 fourth period route, arbitrary rational recognition or a native build.
 
+Exact1/1048576-atan offsets retain that same path: cosine19ms, shape96ms,
+semantics509ms, angle-value60ms and final bridge303ms, at unchanged limits.
+The complete30-source focused closure takes16.842s. Freeze row253/220 variants
+before semantic edits, then replay rows240..270/220 variants (251 DAGs) in one
+library. Preserve210 earlier guarded ACCEPT0 DAGs, all thirty retained rows'
+historical artifacts, arbitrary pole choices and bare253 PARTIAL1. Add only the
+exact coefficient, one small cosine lemma and shared semantic branch; retain
+the three period routes and reuse the native binary.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

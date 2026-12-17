@@ -1,3 +1,65 @@
+Separate375-frame visual render:57.670s.
+
+## Ten onemillionfortyeightthousandfivehundredseventysixth-atan tangent native-only gains: 2026-12-17
+
+Ten genuine PARTIAL1-to-ACCEPT0 native DAGs; zero matrix-row gains.
+Frozen unchanged-checker baseline:189.696s;
+archive625 exact source identities before semantic edits.
+That baseline wrapper includes source archival, not just compilation or proofs.
+The exact established warm cache path is asserted before replay.
+The normalized cache-path preflight passes before replay; no new
+cache or cold production campaign is needed.
+Native extraction uses Windows Python; F*/Pulse runs in WSL.
+No setup retry or failed proof attempt.
+Cosine19ms, fractional shape96ms,
+fractional semantics509ms,
+angle-value60ms, period bridge303ms.
+Complete30-source focused closure:16.842s, first attempt.
+Retain rlimit10/factor16. Extend the shared fractional path with exact1/1048576
+rather than another guarded period route. Keep AST shape, coefficient/value
+and quantified semantic composition separate.
+Changed fixture dependency parsing:3.823s.
+
+Current wrapper:263.603s including the required524-source gate.
+Four fixture roots/1262 scoped controls pass; retain1215 old scoped controls
+and3347 global controls. Two hundred ten old guarded DAGs preserve1260 artifacts.
+
+| Non-overlapping pipeline phase | Wall seconds |
+|---|---:|
+| Production verification | 54.715 |
+| Four-fixture verification | 103.260 |
+| Cherry extraction | 19.637 |
+| GCC15 -O0 compilation | 28.460 |
+| Preparation/authentication/runtime residual | 57.532 |
+
+```text
+One # is approximately2 seconds; current replay command wall partition
+Production verification                      ########################### 54.715s
+Four-fixture verification                    #################################################### 103.260s
+Cherry extraction                            ########## 19.637s
+GCC15 -O0 compilation                        ############## 28.460s
+Preparation/authentication/runtime residual  ############################# 57.532s
+```
+
+The production gate and preparation/authentication/runtime are separate from
+the303ms final bridge; the residual is not separately partitioned.
+Unchanged checked dependencies are reused, not fresh kernel timing.
+Changed proof bodies were measured separately in focused verification.
+Thirty older transcendental DAGs preserve180 artifacts and ACCEPT0 in
+the same263.603s compiled replay; no second build.
+Select exactly31 rows (240..270) and220 guarded variants in one251-DAG command.
+Keep the frozen baseline focused on row253 and220 variants. Validate all
+thirty retained rows against their historical artifacts and require ACCEPT0.
+This removes a second fixture verification, Cherry extraction and C build;
+it is an orchestration reduction, not a proof-body speedup or extra gain.
+Fourteen harness tests, including recipe mutations in all twenty-two atan families:
+21.780s. Source/mirror/checked and171-producer authentication:
+10.547s. Four proof/build workers, no overlapping cache writers.
+Complete changed fixture/harness checks before expensive replay.
+No native build, unrelated tests, full campaign or publisher verification.
+End-to-end task wall was not separately instrumented; do not sum overlapping
+command walls as elapsed time.
+
 Separate374-frame visual render:75.094s.
 
 ## Ten complemented branch-context inner ITE Choice signatures: 2026-12-17
