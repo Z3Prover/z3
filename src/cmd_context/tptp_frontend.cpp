@@ -3192,6 +3192,49 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return is_var(p) ? to_app(e)->get_arg(1) : nullptr;
     }
 
+    bool eliminate_subset_witness(quantifier* q, expr* body, expr_ref& result) {
+        if (!is_exists(q) || q->get_num_decls() != 1 || !m.is_and(body) ||
+            to_app(body)->get_num_args() != 2)
+            return false;
+        app* conjunction = to_app(body);
+        for (unsigned i = 0; i < 2; ++i) {
+            expr* constraint = conjunction->get_arg(i);
+            if (!is_forall(constraint))
+                continue;
+            expr* head;
+            expr* point = predicate_arg(conjunction->get_arg(1 - i), head);
+            if (!point || to_var(head)->get_idx() != 0 || !m.is_bool(conjunction->get_arg(1 - i)) ||
+                expr_free_vars(point).contains(0))
+                continue;
+            quantifier* all = to_quantifier(constraint);
+            if (all->get_num_decls() != 1)
+                continue;
+            expr* clause = all->get_expr();
+            if (!m.is_or(clause) || to_app(clause)->get_num_args() != 2)
+                continue;
+            app* disjunction = to_app(clause);
+            for (unsigned j = 0; j < 2; ++j) {
+                expr* literal;
+                if (!m.is_not(disjunction->get_arg(j), literal))
+                    continue;
+                expr* argument = predicate_arg(literal, head);
+                expr* upper = disjunction->get_arg(1 - j);
+                if (!argument || !is_var(argument) || to_var(argument)->get_idx() != 0 ||
+                    to_var(head)->get_idx() != 1 || expr_free_vars(upper).contains(1))
+                    continue;
+                // The upper bound itself is a witness whenever it contains point.
+                sort* domain = all->get_decl_sort(0);
+                symbol name = all->get_decl_name(0);
+                expr_ref witness(m.mk_lambda(1, &domain, &name, upper), m);
+                expr_ref membership(a.mk_select(witness, point), m);
+                inv_var_shifter shift(m);
+                shift(membership, 1, result);
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool eliminate_predicate_separation(quantifier* q, app* body, expr_ref& result) {
         constexpr unsigned max_literals = 8;
         if (body->get_num_args() > max_literals)
@@ -3322,6 +3365,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         if (eliminate_defined_lambda(q, body, result))
             return true;
         if (eliminate_pointwise_predicate(q, body, result))
+            return true;
+        if (eliminate_subset_witness(q, body, result))
             return true;
         if (is_exists(q) && has_witness(q, body)) {
             result = m.mk_true();

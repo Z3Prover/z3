@@ -61,6 +61,7 @@
 | SYO218 function observations | 0 | 1 | 1 |
 | SEV057 quantified identity witness | 0 | 1 | 1 |
 | SEU882 mixed-binder constant output | 0 | 1 | 1 |
+| SEV236 subset witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -939,3 +940,30 @@ Disabling `tptp.lambda_witnesses` restores the five-second timeout.
 **Full-corpus comparison.** The 16-worker sweep solved **2,153** of 4,495 problems at 5 s, compared with **2,149** in the preceding published sweep under the same settings. Fast Vampire misses changed **377 -> 376**. The raw comparison had 5 gains and 1 loss. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEU882^5.p`.
+
+### SEV236^5: eliminate subset witnesses
+
+Vampire proved `Problems/SEV/SEV236^5.p` in **0.167 s**. The preceding
+Z3 timed out at five seconds.
+
+**Informal proof.** A point belongs to some subset of `S` exactly when
+it belongs to `S`: use `S` itself as the witness in one direction, and
+apply the subset condition at the point in the other. The predicate
+defined by the existential is therefore equal to `S`, so applying `K`
+to either predicate gives the same result.
+
+**What Vampire did.** Negative extensionality introduced a point of
+disagreement (`f275`). Leibniz equality elimination fixed the
+counterexample for the singleton at that point (`f367`), and
+superposition and resolution excluded the two membership disagreements
+(`f552`, `f559`, `f561`).
+
+**Change.** Z3 rewrites `exists P. P(t) and forall x. (P(x) => B(x))`
+to `B(t)` when neither `t` nor `B` depends on `P`. It abstracts `B`
+over the point binder, applies the resulting lambda, and removes the
+existential binder without capturing other variables.
+
+**Focused comparison.** Z3 now proves `SEV236^5.p` in **0.019 s**.
+Disabling `tptp.lambda_witnesses` restores the five-second timeout.
+Tests cover enclosing variables, swapped clause order, and rejection
+of an upper bound that refers to the eliminated predicate.
