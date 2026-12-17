@@ -60,6 +60,7 @@
 | Lambda-pattern instances | 2257 | 2390 | 300 | 4495 |
 | Nested universal clauses | 2265 | 2390 | 299 | 4495 |
 | Existential witness instances | 2263 | 2390 | 297 | 4495 |
+| Covering nested-universal splits | 2264 | 2390 | 297 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -114,6 +115,7 @@
 | SEU593/701/703^2 lambda-pattern instances | 0 | 3 | 3 |
 | ANA111^1, NUN050^1 nested universal clauses | 0 | 2 | 2 |
 | ANA122^1, CAT038^2 existential witness instances | 0 | 2 | 2 |
+| SEV478^1 covering nested-universal split | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -2129,6 +2131,56 @@ The other eight cases are 1.9–3.1 s boundary problems solved by both
 binaries on recheck. Fast Vampire proofs missed by Z3 fell from 299
 to 297 in the raw sweep. There were no contradictory verdicts or new
 `BUG` results; Vampire measurements were reused.
+
+### SEV478^1: split nested universals with a covering trigger
+
+The conjecture is HOL Light's `CARD_CLAUSES` insertion case: for a finite
+set `s`, `CARD (INSERT a s) = COND (a ∈ s) (CARD s) (SUC (CARD s))`.
+Informally: `CARD s` is defined as `ITSET (λx n. SUC n) s 0`.
+`FINITE_RECURSION` says that for any `f` satisfying the commutation
+property `f x (f y b) = f y (f x b)` (for `x ≠ y`), `ITSET f` satisfies
+the insertion recursion on finite sets. For `f = λx n. SUC n` the
+commutation property is `SUC (SUC b) = SUC (SUC b)`, which holds
+trivially. The recursion then gives the goal.
+
+Vampire proves it in 0.033 s. It superposes the clause
+`¬FINITE s ∨ ITSET f (INSERT a s) b = COND …` with `FINITE sK5` (`f34`),
+and then with the `CARD` definition, binding `f` to the `SUC` lambda (`f37`).
+Demodulation back to `CARD` (`f40`) closes the goal (`f41`).
+
+Z3 timed out at 5 s. The axiom has the shape
+`∀f b. ¬(∀x y c. comm) ∨ (ITSET f EMPTY b = b ∧ ∀a s. ¬FINITE s ∨ …)`.
+The split added for `ANA111^1` did not fire: `f` and `b` are visible in
+the first conjunct. The only trigger of the outer quantifier is
+`ITSET f EMPTY b`, which never occurs in the problem. The useful term,
+`ITSET f (INSERT a s) b`, lies under the nested universal, where the
+outer quantifier cannot use it. Splitting unconditionally solved the
+problem in 0.028 s.
+
+**Change.** The nested-universal split now also fires when a nested
+conjunct's body contains a non-Boolean term that mentions every outer
+and inner variable. That term becomes a trigger of the split clause.
+A first version also accepted Boolean atoms. On paired recheck it lost
+`ANA079^1`, `ANA080^1` and `ANA091^1` (0.04–1 s to timeout): splitting
+`SUP` made `IN x A` and `x ≤ sup A` into broad triggers. Requiring a
+non-Boolean covering term, typically the left side of a recursion
+equation, removed those losses.
+
+The regression test adds a variant of the `ANA111^1` test in which the
+outer variables stay visible in a conjunct whose term the goal never
+mentions. The old binary times out on it.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,264 of 4,495** problems versus **2,263** at baseline: six raw gains
+and five raw losses. Paired rechecks of all eleven changed verdicts
+confirmed **one gain and no losses**:
+
+- `SEV478^1` went from timeout to **0.029 s**.
+
+The other ten cases are 2–3.4 s boundary problems solved by both
+binaries on recheck. Fast Vampire proofs missed by Z3 stayed at 297 in
+the raw sweep. There were no contradictory verdicts or new `BUG`
+results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
