@@ -1,0 +1,11 @@
+(goals
+(goal
+  (not p)
+  :precision precise :depth 1)
+)
+(goals
+(goal
+  (not p)
+  :precision precise :depth 1)
+)
+sat

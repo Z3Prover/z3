@@ -1,0 +1,8 @@
+(set-option :model_validate true)
+(declare-const a Int)
+(assert (forall ((x Int)) (= x x)))
+(assert (= a 1))
+(assert (> a 0))
+(apply propagate-values2)
+(apply propagate-values-arena)
+(check-sat-using (then propagate-values-arena smt))

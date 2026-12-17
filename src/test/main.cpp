@@ -68,6 +68,7 @@
     X(rewrite_arena) \
     X(arena_rewriter) \
     X(elim_unconstrained_arena) \
+    X(propagate_values_arena) \
     X(arena_bv_sharing) \
     X(arena_seq_rewriter) \
     X(arena_fpa_rewriter) \

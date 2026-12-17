@@ -64,6 +64,17 @@ unsigned assertion_bridge::current(unsigned i) const {
     return m_current[i];
 }
 
+unsigned assertion_bridge::assert_node(rewrite_arena::node_id node, proof* p, expr_dependency* d) {
+    node = a.find(node);
+    unsigned recipe = a.proof_version(node);
+    expr_ref e(a.get_proof_record(recipe).after, m);
+    if (!m.is_bool(e) || (p && m.get_fact(p) != e))
+        throw std::invalid_argument("invalid arena assertion node or proof");
+    scoped_ptr<version> v(alloc(version, node, recipe, a.add_root(node)));
+    v->seed = alloc(dependent_expr, m, e, p, d);
+    return append(size(), v.detach());
+}
+
 assertion_bridge::version const& assertion_bridge::at(unsigned id) const {
     if (id >= m_log.size() || !m_log[id])
         throw std::out_of_range("invalid arena assertion version");
@@ -176,6 +187,12 @@ proof_ref assertion_bridge::assertion_proof(unsigned id, expr* before, expr* aft
     if (!p) throw std::invalid_argument("missing arena assertion proof");
     expr* fact = m.get_fact(p);
     expr *x = nullptr, *y = nullptr;
+    if (fact == before && m.is_true(after))
+        return proof_ref(m.mk_iff_true(p), m);
+    if (fact == after && m.is_true(before)) {
+        p = m.mk_iff_true(p);
+        return proof_ref(m.mk_symmetry(p), m);
+    }
     if (!m.is_eq(fact, x, y)) {
         if (m.is_not(fact)) p = m.mk_iff_false(p);
         else p = m.mk_iff_true(p);

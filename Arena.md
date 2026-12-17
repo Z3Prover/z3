@@ -56,6 +56,52 @@ fixture is arena-only: the legacy eliminator produces an invalid model there,
 also reproduced with its original model-trail implementation. Other fixtures
 retain the legacy comparison. Existing simplifier defaults are unchanged.
 
+## Arena value propagation
+
+The opt-in `propagate-values-arena` tactic and simplifier propagate asserted
+Boolean facts and equalities with a value endpoint. The implementation is
+`src\ast\arena\value_propagator.cpp`, with a `dependent_expr_state` adapter in
+`src\ast\simplifiers\propagate_values_arena.cpp`. Existing propagation defaults
+and tactic pipelines are unchanged.
+
+The engine borrows an arena, assertion bridge and native rewriter. It imports
+the input DAG once, schedules one initial bottom-up traversal when facts exist,
+then follows live users and root watches. Immutable term-version signatures
+match distinct nodes that become structurally equal after substitution. There
+are no repeated whole-goal sharing censuses or propagation sweeps. Newly built
+cones are scheduled separately; changed live-use counts can wake reducers too.
+
+Justifying assertions remain in the output as immutable versions. Private
+proof-carrying fact templates follow changes to their arguments: `f(x) = 2`
+and a later `x = 1` can expose `f(1) = 2` without consuming their own premises.
+Template roots conservatively contribute to live-use counts and add temporary
+storage/history overhead. AST conversion is used for theory value
+classification and fact/result proof boundaries, not intermediate term matching.
+Assertion-version premises carry only the dependencies actually used. This is
+same-model propagation, so there is no model converter.
+
+Frozen prefixes supply facts but are never published as changed assertions.
+All result materialization precedes suffix publication; cancellation or step
+exhaustion leaves the input state unchanged. This first adapter leaves an
+entire goal containing quantifiers or free variables unchanged. It has not yet
+been wired into `arena-pipeline`; the borrowing engine is the integration point.
+Unlike legacy `max_rounds`, the arena pass runs its worklist to a fixed point
+under `arena_max_steps` (default 10000 committed substitutions/reductions).
+Zero steps raises a resource exception if a substitution is needed.
+
+```powershell
+.\build\test-z3.exe propagate_values_arena
+python propagate_values_arena_unit_tests\run.py --z3 build\z3.exe
+```
+
+Native cases cover reverse chains, newly congruent compound/nested terms,
+retained-fact contradictions, Boolean/equality propositions, exact dependencies,
+prefixes, same-model equivalence, proof replay and retry after resource limits.
+The nine paired `.smt2`/`.out` fixtures additionally exercise datatype, array,
+sequence, string and BV values, the quantified-input guard and unsat cores.
+The runner enforces `model_validate=true`. This is native proof reconstruction,
+not new F*/Pulse certification or a measured performance claim.
+
 ## Scoped equation propagation: implementation status
 
 `src\ast\arena\solve_eqs_arena.h/.cpp` exposes `push`, `pop`,
@@ -88,6 +134,25 @@ use checks, occurs checks, assertion dependencies and transactional replacement.
 Plugins enumerate candidates and the cones of their prospective solved terms
 without allocating arena nodes. Terms are built only during a trial or commit.
 Additional plugins can be registered through `solve_eqs_arena::register_plugin`.
+
+The built-in theory extractors cover arithmetic, arrays, finite fields,
+datatypes, sequences/strings and floating-point negation. Integer isolation
+through nonzero numeral coefficients uses integer quotients and retains the
+original equation to enforce divisibility. Constructor-field projections and
+concatenation-to-extraction definitions likewise retain constructor, prefix,
+suffix and length constraints. These consequence-producing preprocessing rules
+carry premise dependencies and are disabled in proof mode. Unary
+single-constructor datatypes and floating-point negation also support
+equivalence-preserving inversion in proof mode; integer-valued datatype
+selectors compose with arithmetic isolation after normalization.
+
+Pointwise array definitions allow any permutation of distinct bound indices.
+The lambda's declarations and de Bruijn indices are reordered together, including
+guarded fallback bodies. Repeated or missing indices, nested quantifiers,
+occurs checks and UF/array-alias blocking retain their existing restrictions.
+The plugin regressions are in `src\test\arena_rewriter.cpp` and the
+`arena_rewriter_unit_tests\solve_eqs_*.smt2` paired fixtures. This native extension
+does not add F* producer or replay-checker coverage.
 
 The BV plugin isolates constants through addition, subtraction, negation,
 complement, XOR and multiplication by odd numerals, including nested expressions

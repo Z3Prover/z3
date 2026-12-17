@@ -24,6 +24,7 @@ class arena_rewriter {
     friend class rewrite_session;
     friend class solve_eqs_arena;
     friend class app_rewriter;
+    friend class value_propagator;
     struct app_policy {};
     arena_rewriter(ast_manager& m, app_policy, app_rewriter::reducer reduce);
     scoped_ptr<rewrite_arena> m_owned_arena;

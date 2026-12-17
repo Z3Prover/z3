@@ -1,0 +1,19 @@
+(goals
+(goal
+  (= (box 7) b)
+  (= a (store ((as const (Array Int Int)) 0) 3 8))
+  (= s (seq.++ (seq.unit 2) (seq.unit 4)))
+  (= text "arena")
+  (= bits #x0f)
+  :precision precise :depth 1)
+)
+(goals
+(goal
+  (= (box 7) b)
+  (= a (store ((as const (Array Int Int)) 0) 3 8))
+  (= s (seq.++ (seq.unit 2) (seq.unit 4)))
+  (= text "arena")
+  (= bits #x0f)
+  :precision precise :depth 1)
+)
+sat

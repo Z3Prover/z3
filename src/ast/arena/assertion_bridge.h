@@ -45,6 +45,7 @@ public:
     checkpoint mark() const { return {m_undo.size(), a.mark()}; }
     void rollback(checkpoint const& c) { undo(c.undo); a.rollback(c.arena); }
     unsigned assert_expr(expr* e, proof* p, expr_dependency* d);
+    unsigned assert_node(rewrite_arena::node_id node, proof* p, expr_dependency* d);
     unsigned size() const { return m_current.size(); }
     unsigned current(unsigned i) const;
     unsigned log_size() const { return m_log.size(); }

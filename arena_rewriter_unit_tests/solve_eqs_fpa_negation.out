@@ -1,0 +1,28 @@
+simplify
+(goals
+(goal
+  (= (fp.neg x) (f z))
+  (p x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (fp.neg x) (f z))
+  (p x)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (= (fp.neg x) (f z))
+  (p x)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (p (fp.neg (f z)))
+  :precision precise :depth 1)
+)
+sat

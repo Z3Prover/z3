@@ -1,0 +1,8 @@
+(set-option :model_validate true)
+(declare-const p Bool)
+(declare-const q Bool)
+(assert p)
+(assert (or p q))
+(apply propagate-values2)
+(apply propagate-values-arena)
+(check-sat-using (then propagate-values-arena smt))
