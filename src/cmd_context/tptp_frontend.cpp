@@ -5464,14 +5464,23 @@ public:
     }
 };
 
-// A goal not(exists ys. B) entails not(B[R := lambda x y. x = y]) for a
-// binder R : A -> A -> Bool. Equality is the least reflexive relation, so it
-// is the natural witness when B requires R to be reflexive (R t t occurs);
-// this is the primitive instantiation with equality used by HO provers.
+// A goal not(exists ys. B) entails not(B[Rs := lambda x y zs. x = y]) for
+// binders R : A -> A -> Zs -> Bool. Equality is the least reflexive relation,
+// so it is the natural witness when B requires R to be reflexive (R t t
+// occurs); this is the primitive instantiation with equality used by HO
+// provers. All such binders are instantiated together, so a disjunction of
+// reflexive relations is also covered.
 class tptp_primitive_witness_simplifier : public dependent_expr_simplifier {
     array_util m_arrays;
 
-    // Returns the domain A when s is A -> A -> Bool, curried or not.
+    bool is_predicate_chain(sort* s) {
+        while (m_arrays.is_array(s))
+            s = get_array_range(s);
+        return m.is_bool(s);
+    }
+
+    // Returns A when s is A -> A -> Bool uncurried, or A -> A -> Zs -> Bool
+    // curried.
     sort* relation_domain(sort* s) {
         if (!m_arrays.is_array(s))
             return nullptr;
@@ -5479,7 +5488,7 @@ class tptp_primitive_witness_simplifier : public dependent_expr_simplifier {
         if (get_array_arity(s) == 2 && get_array_domain(s, 0) == get_array_domain(s, 1) && m.is_bool(range))
             return get_array_domain(s, 0);
         if (get_array_arity(s) == 1 && m_arrays.is_array(range) && get_array_arity(range) == 1 &&
-            get_array_domain(range, 0) == get_array_domain(s, 0) && m.is_bool(get_array_range(range)))
+            get_array_domain(range, 0) == get_array_domain(s, 0) && is_predicate_chain(get_array_range(range)))
             return get_array_domain(s, 0);
         return nullptr;
     }
@@ -5502,15 +5511,33 @@ class tptp_primitive_witness_simplifier : public dependent_expr_simplifier {
     }
 
     expr_ref mk_equality_relation(sort* s, sort* dom) {
-        symbol x("x"), y("y");
-        expr_ref eq(m.mk_eq(m.mk_var(1, dom), m.mk_var(0, dom)), m);
+        symbol x("x"), y("y"), z("z");
         if (get_array_arity(s) == 2) {
+            expr_ref eq(m.mk_eq(m.mk_var(1, dom), m.mk_var(0, dom)), m);
             sort* doms[2] = { dom, dom };
             symbol names[2] = { x, y };
             return expr_ref(m.mk_lambda(2, doms, names, eq), m);
         }
-        expr_ref inner(m.mk_lambda(1, &dom, &y, eq), m);
-        return expr_ref(m.mk_lambda(1, &dom, &x, inner), m);
+        // Trailing arguments zs are ignored: lambda x. lambda y. lambda zs. x = y.
+        ptr_vector<sort> levels;
+        unsigned num_trailing = 0;
+        for (sort* r = get_array_range(get_array_range(s)); m_arrays.is_array(r); r = get_array_range(r)) {
+            levels.push_back(r);
+            num_trailing += get_array_arity(r);
+        }
+        expr_ref body(m.mk_eq(m.mk_var(num_trailing + 1, dom), m.mk_var(num_trailing, dom)), m);
+        for (unsigned l = levels.size(); l-- > 0; ) {
+            sort* r = levels[l];
+            ptr_vector<sort> doms;
+            svector<symbol> names;
+            for (unsigned j = 0; j < get_array_arity(r); ++j) {
+                doms.push_back(get_array_domain(r, j));
+                names.push_back(z);
+            }
+            body = m.mk_lambda(doms.size(), doms.data(), names.data(), body);
+        }
+        body = m.mk_lambda(1, &dom, &y, body);
+        return expr_ref(m.mk_lambda(1, &dom, &x, body), m);
     }
 
 public:
@@ -5528,34 +5555,37 @@ public:
                 continue;
             quantifier* q = to_quantifier(e);
             unsigned n = q->get_num_decls();
+            // Binder k is variable n - 1 - k; the remaining binders keep their order.
+            expr_ref_vector args(m);
+            args.resize(n);
+            unsigned num_witnesses = 0;
             for (unsigned k = 0; k < n; ++k) {
                 sort* s = q->get_decl_sort(k);
                 sort* dom = relation_domain(s);
-                if (!dom || !has_reflexive_use(q->get_expr(), s))
-                    continue;
-                // Binder k is variable n - 1 - k; the others keep their order.
-                unsigned idx = n - 1 - k;
-                expr_ref witness = mk_equality_relation(s, dom);
-                expr_ref_vector args(m);
-                for (unsigned v = 0; v < n; ++v)
-                    args.push_back(v == idx ? witness.get() : m.mk_var(v < idx ? v : v - 1, q->get_decl_sort(n - 1 - v)));
-                var_subst subst(m, false);
-                expr_ref body = subst(q->get_expr(), args.size(), args.data());
-                ptr_vector<sort> sorts;
-                svector<symbol> names;
-                for (unsigned j = 0; j < n; ++j) {
-                    if (j != k) {
-                        sorts.push_back(q->get_decl_sort(j));
-                        names.push_back(q->get_decl_name(j));
-                    }
+                if (dom && has_reflexive_use(q->get_expr(), s)) {
+                    args[n - 1 - k] = mk_equality_relation(s, dom);
+                    ++num_witnesses;
+                    IF_VERBOSE(3, verbose_stream() << "(tptp.primitive-witness " << q->get_decl_name(k) << ")\n");
                 }
-                expr_ref instance(body, m);
-                if (!sorts.empty())
-                    instance = m.mk_exists(sorts.size(), sorts.data(), names.data(), body);
-                IF_VERBOSE(3, verbose_stream() << "(tptp.primitive-witness " << q->get_decl_name(k) << ")\n");
-                m_fmls.add(dependent_expr(m, m.mk_not(instance), nullptr, nullptr));
-                break;
             }
+            if (num_witnesses == 0)
+                continue;
+            ptr_vector<sort> sorts;
+            svector<symbol> names;
+            for (unsigned k = 0; k < n; ++k) {
+                if (!args.get(n - 1 - k)) {
+                    sorts.push_back(q->get_decl_sort(k));
+                    names.push_back(q->get_decl_name(k));
+                }
+            }
+            for (unsigned v = 0, kept = 0; v < n; ++v)
+                if (!args.get(v))
+                    args[v] = m.mk_var(kept++, q->get_decl_sort(n - 1 - v));
+            var_subst subst(m, false);
+            expr_ref instance = subst(q->get_expr(), args.size(), args.data());
+            if (!sorts.empty())
+                instance = m.mk_exists(sorts.size(), sorts.data(), names.data(), instance);
+            m_fmls.add(dependent_expr(m, m.mk_not(instance), nullptr, nullptr));
         }
     }
 };

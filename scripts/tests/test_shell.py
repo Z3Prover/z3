@@ -554,6 +554,17 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 result = self.run_z3("-tptp", "-T:2", "primitive_witness.p")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+        # Two relations with a trailing world argument, used only as a disjunction.
+        for elem, proved in [("($i>$o)", True), ("$i", False)]:
+            with self.subTest(elem=elem, disjunctive=True):
+                rel = lambda x, y, w: f"((R @ {x} @ {y} @ {w}) | (Q @ {x} @ {y} @ {w}))"
+                (self.root / "primitive_witness.p").write_text(
+                    f"thf(goal,conjecture,?[R:{elem}>{elem}>$i>$o,Q:{elem}>{elem}>$i>$o]: "
+                    f"((![X:{elem},W:$i]: {rel('X', 'X', 'W')}) & "
+                    f"(?[U:{elem},V:{elem},W:$i]: ~ {rel('U', 'V', 'W')}))).\n")
+                result = self.run_z3("-tptp", "-T:2", "primitive_witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
     def test_tptp_surjection_instances(self):
         declarations = ("thf(a_type,type,a:$tType).\nthf(b_type,type,b:$tType).\nthf(c_type,type,c:$tType).\n"
