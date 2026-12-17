@@ -13,6 +13,7 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "scripts"))
 import lean_proof_summary  # noqa: E402
+from lean_arena_page import page  # noqa: E402
 
 _UNITTEST_LOG = """\
 test_a (test_proof_to_lean_uf.TestUF.test_a) ... ok
@@ -48,7 +49,7 @@ class TestLeanProofSummary(unittest.TestCase):
         path.write_text("".join(json.dumps(r) + "\n" for r in records))
         return path
 
-    def summarize(self, checks, gate=(), probe=None):
+    def summarize(self, checks, gate=(), probe=None, arena=None):
         tsv = self.root / "checks.tsv"
         tsv.write_text("".join("\t".join(str(field) for field in check) + "\n" for check in checks))
         command = [sys.executable, str(_ROOT / "scripts" / "lean_proof_summary.py"), "--checks", str(tsv),
@@ -57,6 +58,8 @@ class TestLeanProofSummary(unittest.TestCase):
         if probe is not None:
             command += ["--probe", str(self.write_jsonl("probe.jsonl", probe)), "--probe-timeout", "10",
                         "--probe-lean-timeout", "120", "--corpus", "z3test sample=%s" % self.corpus]
+        if arena is not None:
+            command += ["--arena", str(self.write_jsonl("arena.jsonl", arena))]
         return subprocess.run(command, capture_output=True, text=True, check=True).stdout
 
     def test_unittest_log_is_counted_by_module_with_skip_reasons(self):
@@ -128,6 +131,45 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn("unit-resolution 5, th-lemma 3", text)
         self.assertIn("- `boolean_rewrite.smt2` (legacy proof object): Lean rejected step N", text)
         self.assertNotIn("Boundary probe", text)
+
+    def test_arena_leads_with_rule_coverage_separate_from_case_failures(self):
+        arena = [
+            dict(key="rewrite", slug="rewrite", group="Legacy proof object", status="PARTIAL", verified="N/A",
+                 tests=[dict(name="known-gap", problems=[]),
+                        dict(name="regression", problems=["regression: expected ACCEPT, got FAIL"])]),
+            dict(key="log-bv", slug="log-bv", group="Clause log", status="UNSUPPORTED", verified="UNSUPPORTED",
+                 tests=[dict(name="known-unsupported", problems=[])]),
+            dict(key="log-rup", slug="log-rup", group="Clause log", status="NO CASE", verified="NO CASE", tests=[]),
+        ]
+        text = self.summarize([("Lean Arena inference rule tests", "arena", "gate", 1, 21, ""),
+                               ("Lean reconstruction tests", "unittest", "gate", 0, 5, self.log)], arena=arena)
+        self.assertIn("## Lean proof checks: **FAILED**", text)
+        self.assertLess(text.index("coverage by inference rule"), text.index("### Lean reconstruction tests"))
+        self.assertIn("**3 cases** target **2 of 3 inference rules**", text)
+        self.assertIn("| `rewrite` | Legacy proof object | 1/2 | PARTIAL | N/A |", text)
+        self.assertIn("| `log-bv` | Clause log | 1/1 | UNSUPPORTED | UNSUPPORTED |", text)
+        self.assertIn("| `log-rup` | Clause log | 0/0 | NO CASE | NO CASE |", text)
+        self.assertIn("| `rewrite/regression` | regression: expected ACCEPT, got FAIL |", text)
+
+    def test_arena_setup_failure_does_not_report_unmeasured_coverage(self):
+        text = self.summarize([("Lean Arena inference rule tests", "arena", "gate", 1, 1, "")])
+        self.assertIn("No per-rule results found (test exit 1)", text)
+        self.assertNotIn("| Inference rule |", text)
+
+    def test_public_page_keeps_gaps_and_failed_cases_without_private_details(self):
+        records = [
+            dict(key="rewrite <x>", group="Legacy", status="PARTIAL", verified="N/A",
+                 tests=[dict(problems=["internal case detail"])]),
+            dict(key="log-rup", group="Clause log", status="NO CASE", verified="NO CASE", tests=[]),
+        ]
+        html = page(records, "abc123", 42, "2026-12-17 02:00 UTC")
+        self.assertIn("0/1 cases passed", html)
+        self.assertIn("<code>rewrite &lt;x&gt;</code>", html)
+        self.assertIn("<td>0/0</td><td>NO CASE</td><td>NO CASE</td>", html)
+        self.assertIn("https://github.com/Z3Prover/z3/actions/runs/42", html)
+        self.assertNotIn("internal case detail", html)
+        with self.assertRaisesRegex(ValueError, "no per-rule results"):
+            page([], "abc123", 42, "2026-12-17 02:00 UTC")
 
     def test_uncertified_probe_inputs_do_not_fail_the_run_but_defects_are_listed(self):
         bench = str(self.corpus / "QF_LIA" / "%s.smt2")

@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Write the Markdown summary of scripts/ci_lean_proofs.sh.
 
-The summary says what the run checked and where Lean certification stops:
-what a lean-verified result means and what it trusts, the reconstruction
-tests by module, every gated benchmark with its proof rules, and, when the
-boundary probe ran, how far certification reaches on unchanged SMT-LIB and F*
-benchmarks and why the rest is not certified. It reads the check list written
-by ci_lean_proofs.sh, the unittest logs it names, and the JSON lines records of
-z3test's scripts/proofs/proof_matrix.py. Only the Python standard library is
-used, so the summary is written even when the z3 bindings are broken.
+The summary leads with the Lean Arena results by Z3 inference rule. It also
+explains what a lean-verified result trusts, reports the other reconstruction
+tests and gated benchmarks, and shows where certification stops on unchanged
+SMT-LIB and F* benchmarks when the boundary probe ran. It reads the check list,
+unittest logs, and JSON lines records collected by ci_lean_proofs.sh. Only the
+Python standard library is used, so the summary is written even when the z3
+bindings are broken.
 """
 
 import argparse
@@ -182,6 +181,46 @@ def rule_summary(rules, limit=5):
     top = sorted(rules.items(), key=lambda item: (-item[1], item[0]))
     text = ", ".join("%s %d" % item for item in top[:limit])
     return text + (", +%d more" % (len(top) - limit) if len(top) > limit else "")
+
+
+ARENA_COLUMNS = ("Inference rule", "Group", "Cases passed / total", "Lean scripts", "Verified checker")
+
+
+def arena_results(records):
+    rows = []
+    for rule in records:
+        tests = rule["tests"]
+        rows.append((rule["key"], rule["group"], sum(not test["problems"] for test in tests),
+                     len(tests), rule["status"], rule["verified"]))
+    return rows
+
+
+def arena_section(checks, records):
+    check = next((check for check in checks if check["kind"] == "arena"), None)
+    if check is None:
+        return []
+    lines = ["### Lean Arena: coverage by inference rule", ""]
+    if not records:
+        return lines + ["No per-rule results found (test exit %d). See the Lean Arena check log." % check["exit"], ""]
+
+    results = arena_results(records)
+    failures = [("`%s/%s`" % (rule["slug"], test["name"]), problem)
+                for rule in records for test in rule["tests"] for problem in test["problems"]]
+    lines += ["**%d cases** target **%d of %d inference rules**." % (
+                  sum(row[3] for row in results), sum(bool(row[3]) for row in results), len(results)),
+              "",
+              "Each case checks steps of its target rule, not the whole benchmark proof. Cases pass when "
+              "they meet their `test.json` expectations and no mutant is accepted. The two route columns "
+              "show observed coverage, not the gate result. `ACCEPT` means all sampled steps checked; "
+              "`PARTIAL` means some checked; `FAIL` or `UNSUPPORTED` means none checked; "
+              "`UNSOUND` means a mutant was accepted. `NO CASE` means no step was observed. "
+              "`N/A` means the verified checker does not apply to legacy proof rules.", ""]
+    lines += table(ARENA_COLUMNS, [["`%s`" % key, group, "%d/%d" % (passed, total), scripts, verified]
+                                  for key, group, passed, total, scripts, verified in results])
+    if failures:
+        lines += ["", "**Cases that failed their expectations**", ""]
+        lines += table(["Case", "Problem"], failures)
+    return lines + [""]
 
 
 def scope_section(fragments, toolchain):
@@ -380,6 +419,7 @@ def main():
                         help="tab-separated check list: name, kind, gate|probe, exit status, seconds, log")
     parser.add_argument("--source", type=Path, required=True, help="Z3 checkout")
     parser.add_argument("--z3test", type=Path, required=True, help="z3test checkout")
+    parser.add_argument("--arena", type=Path, help="Lean Arena records, one per inference rule")
     parser.add_argument("--gate", type=Path, help="proof_matrix.py records of the gated benchmarks")
     parser.add_argument("--probe", type=Path, help="proof_matrix.py records of the boundary probe")
     parser.add_argument("--corpus", action="append", default=[], metavar="LABEL=DIR",
@@ -415,6 +455,7 @@ def main():
         lines += ["What a lean-verified result means, what is trusted, and the gated checks are in the "
                   "*Lean proof checks* summary of the same run.", ""]
     else:
+        lines += arena_section(checks, read_records(args.arena))
         lines += scope_section(supported_fragments(args.source), toolchain)
     lines += unittest_section(checks, args.source, args.z3test)
     lines += gate_section(read_records(args.gate))
