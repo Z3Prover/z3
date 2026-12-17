@@ -43,6 +43,7 @@
 | Curried pattern loop guard | 2182 | 2390 | 343 | 4495 |
 | Function witness instances | 2189 | 2390 | 342 | 4495 |
 | Leibniz variable instances | 2199 | 2390 | 333 | 4495 |
+| Bounded equational overlaps | 2200 | 2390 | 333 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -80,6 +81,7 @@
 | SEU712 curried pattern loop guard | 0 | 1 | 1 |
 | SEU957 function witness instance | 0 | 1 | 1 |
 | NUM637 Leibniz variable instance | 0 | 1 | 1 |
+| NUM713 bounded equational overlaps | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1364,6 +1366,50 @@ Disabling `tptp.leibniz_variables` restores the timeout.
 
 Reproduced gains: `DAT288^1.p`, `DAT290^1.p`, `ITP061^1.p`,
 `NUM636^2.p`, `NUM637^2.p`, `SEV273^5.p`.
+
+### NUM713^1: bound the growth of equational overlap consequences
+
+Vampire proved `Problems/NUM/NUM713^1.p` in **0.02 s**. The preceding
+Z3 timed out. The problem is first order: from `x = y + u0` for some
+`u0`, commutativity of `*`, and left distributivity, prove
+`x * z = y * z + u` for some `u`.
+
+**Informal proof.** Take `u = z * u0`. Then
+`x * z = z * x = z * (y + u0) = z * y + z * u0 = y * z + z * u0`.
+
+**What Vampire did.** It superposed commutativity into distributivity
+to get the mirrored law `(Y * X) + (X * Z) = X * (Y + Z)` (`f27`).
+Superposition of that law into the demodulated negated conjecture gave
+`z * (y + u) != z * x` (`f40`). Superposition with `x = y + sK0`
+(`f18`) closed the proof.
+
+**Diagnosis.** The plain SMT-LIB dump was also not solved. It
+contained 46 extra weight-0 equations from `tptp.equational_overlaps`,
+the overlap pass added for `ALG281^5.p`. Most of them nest the premises
+more deeply, for example
+`ts(a, ts(b, pl(c, d))) = pl(ts(a, ts(b, c)), ts(a, ts(b, d)))`. Each
+round overlaps the previous results into commutativity and
+distributivity again. Without them Z3 proves the goal at once, and
+E-matching finds the witness.
+
+**Change.** The overlap pass now keeps a consequence only if its size
+(both sides) is at most that of the larger premise. This is the kind
+of growth bound a superposition prover's term ordering enforces. It is
+controlled by `tptp.bounded_overlaps` (default on). The consequences
+that `ALG281^5.p` needs, such as `j(x) * (x * y) = y`, are no larger
+than associativity and are kept. In `ALG270^5.p`-`ALG289^5.p`, the
+family that motivated the pass, no proof was lost, `ALG280^5.p` became
+provable, and `ALG284^5.p` is proved in 0.04 s (2.4 s when the pass
+was introduced). A test
+covers this theorem and checks that it is not proved with
+`tptp.bounded_overlaps=false`.
+
+**Focused comparison.** Z3 now proves `NUM713^1.p` in **0.03 s**.
+With `tptp.bounded_overlaps=false` it times out.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,200** of 4,495 problems at 5 s, compared with **2,199** in the preceding published sweep under the same settings. Fast Vampire misses stayed at **333**. The raw comparison had 8 gains and 7 losses. A six-worker paired recheck of all 15 reproduced 2 gains and no losses; the other 13 were 2-3 s `ITP`, `NUM` and `COM` problems solved by both binaries. There were no contradictory verdicts or new `BUG` results, and Vampire measurements were reused.
+
+Reproduced gains: `ALG280^5.p`, `NUM713^1.p`.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
