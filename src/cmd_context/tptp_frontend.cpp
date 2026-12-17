@@ -3572,7 +3572,12 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         expr *lhs, *rhs;
         if (!m.is_eq(body, lhs, rhs)) {
             var* head = predicate_head(body);
-            return (head && head->get_idx() == arity) || has_normalized_witness(ex, original, false);
+            sort* function = ex->get_decl_sort(0);
+            bool try_identity = get_array_arity(function) == 1 &&
+                get_array_domain(function, 0) == get_array_range(function) &&
+                !m.is_bool(get_array_range(function)) && (all || m.is_and(body)) &&
+                has_quantifiers(original);
+            return (head && head->get_idx() == arity) || has_normalized_witness(ex, original, try_identity);
         }
 
         auto matches = [&](expr* lhs, expr* rhs) {

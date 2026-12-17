@@ -362,6 +362,26 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 dump = (self.root / "leibniz.smt2").read_text()
                 self.assertEqual("(P (Array " in dump, retains_predicate)
 
+    def test_tptp_identity_witness_in_quantified_conditions(self):
+        cases = [
+            ("?[F:$i>$i]: ![X:$i,Y:$i]: (((F @ X) = (F @ Y)) => (X = Y))", True),
+            ("![P:$i>$o]: ?[F:$i>$i]: "
+             "((![X:$i]: ((P @ X) => (P @ (F @ X)))) & "
+             "![Y:$i]: ((P @ Y) => ?[Z:$i]: ((P @ Z) & ((F @ Z) = Y))))", True),
+            ("?[F:$i>$i]: ((![X:$i]: ((F @ X) = X)) & (p @ c))", False),
+        ]
+        for formula, proves in cases:
+            with self.subTest(formula=formula):
+                (self.root / "identity.p").write_text(
+                    "thf(c_type,type,c:$i).\nthf(p_type,type,p:$i>$o).\n"
+                    f"thf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=identity.smt2", "identity.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
+                self.assertEqual("(assert false)" in (self.root / "identity.smt2").read_text(), proves)
+
     def test_tptp_function_observations(self):
         cases = [
             "![X:$i,Y:$i]: ((![F:($i>$o)>$i]: "

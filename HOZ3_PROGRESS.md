@@ -57,6 +57,7 @@
 | SYO024 connective argument | 0 | 1 | 1 |
 | SEV239 nested lambda definition | 0 | 1 | 1 |
 | SYO218 function observations | 0 | 1 | 1 |
+| SEV057 quantified identity witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -877,3 +878,29 @@ Tests cover both polarities and the singleton result-sort case.
 **Full-corpus comparison.** The 16-worker sweep solved **2,152** of 4,495 problems at 5 s, compared with **2,153** in the preceding published sweep under the same settings. Fast Vampire misses changed **378 -> 377**. The raw comparison had 2 gains and 3 losses. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SYO218^5.p`.
+
+### SEV057^5: try identity witnesses in quantified conditions
+
+Vampire proved `Problems/SEV/SEV057^5.p` in **0.027 s**. The preceding
+Z3 timed out at five seconds.
+
+**Informal proof.** Choose the identity function. It maps each member
+of the set to itself. For any member `y`, choose `y` as its preimage;
+every preimage under the identity is equal to `y`.
+
+**What Vampire did.** Equality resolution introduced the identity
+lambda (`f210`) and specialized the preimage condition to it (`f260`).
+Beta normalization exposes reflexive equalities, and resolution rules
+out the remaining membership counterexamples (`f340`-`f348`), closing
+the refutation (`f349`).
+
+**Change.** Z3 now tries the existing identity projection for a unary
+endofunction in a small quantified condition, not just an equation.
+It replaces the existential with true only if substituting the
+identity and normalizing makes the entire condition true.
+
+**Focused comparison.** Z3 now proves `SEV057^5.p` in **0.020 s**,
+down from a five-second timeout, and `SEU917^5.p` in **0.021 s**,
+where the previous build gave up. Both gains disappear with
+`tptp.lambda_witnesses=false`. The related `SEV080^5.p`, which states
+unique preimages through an equality between lambdas, still times out.
