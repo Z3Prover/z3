@@ -29,6 +29,7 @@
 | Pointwise predicate elimination | 2132 | 2390 | 391 | 4495 |
 | Constant function witnesses | 2141 | 2390 | 388 | 4495 |
 | THF connective arguments | 2140 | 2390 | 387 | 4495 |
+| Nested existential lambda definitions | 2153 | 2390 | 378 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -840,3 +841,7 @@ recursive definition.
 **Focused comparison.** Z3 now proves `SEV239^5.p` in **0.020 s** and
 `SEV221^5.p` in **0.021 s**, both down from a five-second timeout.
 Disabling `tptp.lambda_witnesses` restores both timeouts.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,153** of 4,495 problems at 5 s, compared with **2,140** in the preceding published sweep under the same settings. Fast Vampire misses changed **387 -> 378**. The raw comparison had 14 gains and 1 losses. A six-worker paired recheck reproduced 7 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEV124^5.p`, `SEV125^5.p`, `SEV129^5.p`, `SEV130^5.p`, `SEV221^5.p`, `SEV223^5.p`, `SEV239^5.p`.
