@@ -164,14 +164,26 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         !(b.is_basic(guard, OP_AND) || b.is_basic(guard, OP_OR) || b.is_basic(guard, OP_EQ)))
                         return false;
                     auto left = b.a.arg(guard, 0), right = b.a.arg(guard, 1);
-                    if (!b.equal(c, left) && !b.equal(c, right)) return false;
-                    auto condition = b.equal(c, left) ? right : left;
-                    if (b.is_basic(guard, OP_AND) && !branch)
+                    auto polarity = [&](node_id id) {
+                        if (b.equal(c, id)) return 1;
+                        if (b.is_basic(id, OP_NOT) && b.a.num_args(id) == 1 && b.equal(c, b.a.arg(id, 0)))
+                            return -1;
+                        return 0;
+                    };
+                    auto sign = polarity(left);
+                    auto condition = right;
+                    if (!sign) {
+                        sign = polarity(right);
+                        condition = left;
+                    }
+                    if (!sign) return false;
+                    bool truth = sign > 0 ? branch : !branch;
+                    if (b.is_basic(guard, OP_AND) && !truth)
                         value = b.a.arg(inner, 2);
-                    else if (b.is_basic(guard, OP_OR) && branch)
+                    else if (b.is_basic(guard, OP_OR) && truth)
                         value = b.a.arg(inner, 1);
                     else {
-                        if (b.is_basic(guard, OP_EQ) && !branch) condition = b.negate(condition);
+                        if (b.is_basic(guard, OP_EQ) && !truth) condition = b.negate(condition);
                         value = b.mk_basic(OP_ITE, {condition, b.a.arg(inner, 1), b.a.arg(inner, 2)});
                     }
                     return true;

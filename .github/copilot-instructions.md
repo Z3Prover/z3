@@ -953,6 +953,15 @@ packet overflow, sharing and retained roots with proofs on/off. Retain all
 aligned/crossed sibling factoring artifacts. Authenticate unchanged proof and
 replay identities instead of a fresh F*/Pulse replay for this caller-only change.
 
+The same branch-context helper also recognizes an operand exactly NOT of the
+outer condition. Invert only that literal's branch truth before specializing
+AND/OR/Boolean-EQ; retain the positive-operand path and every privacy/root gate.
+For example, `ite(c,ite(and(not(c),p),a,b),d) -> ite(c,b,d)`.
+Test both operand orders and branches, reversed Boolean equality and cancellation
+when the other operand is NOT, plus both orientations of the existing refusal
+controls. Do not infer semantic equivalence, recurse through arbitrary guards
+or change the independently checked Choice packet or its bounds.
+
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
 setup receipts before retrying; never publish renamed checksum metadata.
