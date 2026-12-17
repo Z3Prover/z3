@@ -4442,9 +4442,15 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
             return nullptr;
         quantifier* ex = to_quantifier(e);
         unsigned v = ex->get_num_decls();
-        expr_ref_vector conjuncts(m);
-        flatten_and(ex->get_expr(), conjuncts);
-        for (expr* c : conjuncts) {
+        // Walk the conjunction without flatten_and, which may allocate negations.
+        ptr_vector<expr> conjuncts;
+        conjuncts.push_back(ex->get_expr());
+        for (unsigned i = 0; i < conjuncts.size() && i < 64; ++i) {
+            expr* c = conjuncts[i];
+            if (m.is_and(c)) {
+                conjuncts.append(to_app(c)->get_num_args(), to_app(c)->get_args());
+                continue;
+            }
             expr *lhs, *rhs;
             if (!m.is_eq(c, lhs, rhs) || m.is_bool(lhs))
                 continue;
@@ -4477,6 +4483,22 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
     void instantiate_surjections() {
         constexpr unsigned max_terms = 8;
         if (qtail() - qhead() > 24)
+            return;
+        // Probing allocates placeholder terms, which perturbs later search
+        // through AST id reuse; first look for the shape without allocating.
+        bool has_shape = false;
+        for (unsigned i : indices()) {
+            if (m_fmls[i].dep() || !has_quantifiers(m_fmls[i].fml()) || get_num_exprs(m_fmls[i].fml()) > 4096)
+                continue;
+            for (expr* t : subterms::all(expr_ref(m_fmls[i].fml(), m)))
+                if (is_forall(t) && surjection_sort(t)) {
+                    has_shape = true;
+                    break;
+                }
+            if (has_shape)
+                break;
+        }
+        if (!has_shape)
             return;
         auto relevant = [&](ptr_vector<quantifier> const& hyps, vector<std::pair<expr*, expr*>> const& diseqs) {
             for (quantifier* h : hyps) {
