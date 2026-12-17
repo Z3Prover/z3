@@ -1256,6 +1256,15 @@ pole choices; do not generalize to unsupported rational/negative coefficients.
 Use compiled native-DAG PARTIAL baselines and ACCEPT0 replay, complete proof
 closures and exact nonempty preservation scopes. No native build is needed.
 
+For exact1/64-atan offsets, add only `(1,64)` to that recognizer, a small
+cosine-positivity lemma and one shared semantic branch. Retain the same three
+period routes, primitive models, arbitrary pole choices and unsupported
+rational/negative-coefficient refusals. The new lemma takes19ms, shared
+helpers56-159ms and final bridge305ms at unchanged limits. Preserve all seven
+earlier guarded families and their exact native artifacts, old scoped controls
+and canonical row253 PARTIAL. Freeze compiled old-checker PARTIAL receipts and
+source identities before semantic edits; require actual compiled ACCEPT0 DAGs.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

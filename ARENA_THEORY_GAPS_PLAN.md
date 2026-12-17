@@ -1,3 +1,66 @@
+## Current arena1 handoff: ten sixtyfourth-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for sixtyfourth atan plus odd
+integral pi. Keep exact1/64 multiplication, tan(atan(r)/64), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Contract the principal
+range by sixty-four and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8,1/16,1/32 or1/64; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+604 scoped controls and14 harness tests pass. Retain seventy guarded accepts/
+420 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers19-159ms,
+final bridge305ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-sixtyfourth-tangent.
+
+Preserve346 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame347. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+## Published finite-set Choice milestone: next track ACCEPT
+
+Published `03445245bf932b5f656b150900b71ca6927bbaf8` to origin/arena1.
+Immediately dispatched Bench update-coz3-pages run49943755687 with
+arena_ref=arena1 and refresh_nfv=false. Dispatch only: do not poll or verify
+publisher completion, CoZ3, Pages or live visuals.
+The subsequent actual `git pull --no-commit --no-ff origin arena` reported
+Already up to date. No incoming intersection needs validation.
+
+Ten opaque-finite-set Choice signatures change from frozen certified decline
+to exact native PASS. Ten direct/public positives and nine refusal controls
+pass in arena_certified_expansion and arena_rewriter.
+The incremental four-worker build took47.096s; two-worker suites21.170s;
+read-only proof-cache authentication23.348s; one346-frame render70.989s.
+No fresh F*/Pulse verification, extraction or checker replay was required.
+
+The initial retained-control runs exceeded Windows artifact path limits
+after repeated retained_ prefixes. Preserve both long-path-error directories.
+Compact deterministic IDs now carry explicit retained_case_id mappings.
+Only the two control runs were repeated (2.285s/2.070s); require six files per PASS.
+All176 retained signatures and1056 old/new artifacts compare byte-identical.
+No native/proof rebuild or historical evidence rename was required.
+
+The audit passed736 attested and746 staged inputs across10 owned files.
+Preserve345 prior frames,37 matrix scopes and1145 exact case dictionaries;
+producer frame346 adds no checker ACCEPT or matrix producer tick.
+Published ledger remains1130 ACCEPT/15 PARTIAL/zero unsupported.
+The retained native inventory is now186 signatures/1116 artifacts.
+
+Current native binary:
+`2cb76ae6b44d7cca6f5b6c20f800ba22ee617b8db8038c8a942871c205ced0bd`.
+Current production proof stamp remains
+`1ce7d104b75c4d2bc2443bf4ebb189a162af7989c1bca8eb6141414af071bfd7`.
+Keep524 proof sources,171 kernels,557 scoped and3347 global controls exact.
+Next: ten genuine compiled native-DAG PARTIAL-to-ACCEPT0 conversions.
+Freeze exact old-binary evidence before semantic edits; keep canonical253
+PARTIAL without its missing nonzero-cosine premise.
+Continue the alternating stream on arena1, preserving the original checkout,
+stashes and two-minute idle schedule.
+
 ## Current arena1 handoff: ten opaque-finite-set-relation Choice gains
 
 Ten genuine same-route certified declines become exact native PASS on row39.
