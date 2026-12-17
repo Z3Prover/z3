@@ -3312,6 +3312,57 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return true;
     }
 
+    // Under choice, exists F. forall xs. B(xs, F(xs)) is equivalent to
+    // forall xs. exists y. B(xs, y) when F is only applied to exactly the
+    // point variables xs; the universal dual is handled the same way.
+    bool eliminate_pointwise_function(quantifier* q, expr* body, expr_ref& result) {
+        bool universal = is_forall(q);
+        if (q->get_num_decls() != 1 || !(universal ? is_exists(body) : is_forall(body)))
+            return false;
+        auto* point = to_quantifier(body);
+        unsigned n = point->get_num_decls();
+        sort* range = q->get_decl_sort(0);
+        ptr_vector<sort> arrays;
+        if (!a.is_array(range) || !unary_array_layers(range, arrays) || arrays.size() != n)
+            return false;
+        expr* condition = point->get_expr();
+        if (get_num_exprs(condition) > max_witness_body_size)
+            return false;
+        expr_ref observation(m);
+        if (!single_observation(condition, n, n, observation))
+            return false;
+        // A pure definition F(xs) = t is trivially satisfiable, but its
+        // Skolem function is a useful lambda term for instantiation.
+        expr *lhs, *rhs;
+        if (is_exists(q) && m.is_eq(condition, lhs, rhs) && (lhs == observation || rhs == observation))
+            return false;
+        // The arguments must be the point variables, each exactly once.
+        svector<bool> seen(n, false);
+        expr* application = observation;
+        for (unsigned i = 0; i < n; ++i) {
+            expr* arg = to_app(application)->get_arg(1);
+            if (!is_var(arg) || to_var(arg)->get_idx() >= n || seen[to_var(arg)->get_idx()])
+                return false;
+            seen[to_var(arg)->get_idx()] = true;
+            application = to_app(application)->get_arg(0);
+        }
+        expr_ref value(m.mk_fresh_const("value", range), m);
+        expr_ref instance(condition, m);
+        expr_safe_replace subst(m);
+        subst.apply_substitution(observation, value, instance);
+        // Point variables move under the new value binder; enclosing
+        // variables keep their indices since the function binder is gone.
+        var_shifter shift(m);
+        expr_ref lifted(m);
+        shift(instance, n, 0, 1, lifted);
+        expr_safe_replace bind(m);
+        bind.apply_substitution(value, m.mk_var(0, range), lifted);
+        symbol name("value");
+        expr_ref inner(m.mk_quantifier(q->get_kind(), 1, &range, &name, lifted), m);
+        result = m.update_quantifier(point, 0, nullptr, 0, nullptr, inner);
+        return true;
+    }
+
     bool eliminate_image_predicate(quantifier* q, expr* body, expr_ref& result) {
         if (!is_exists(q) || q->get_num_decls() != 1 || !is_forall(body))
             return false;
@@ -3518,6 +3569,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         if (eliminate_defined_lambda(q, body, result))
             return true;
         if (eliminate_pointwise_predicate(q, body, result))
+            return true;
+        if (eliminate_pointwise_function(q, body, result))
             return true;
         if (eliminate_image_predicate(q, body, result))
             return true;

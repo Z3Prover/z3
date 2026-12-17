@@ -381,6 +381,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertIn("% SZS status Theorem\n", result.stdout)
                 self.assertNotIn("(P (Array ", (self.root / "image.smt2").read_text())
 
+    def test_tptp_pointwise_function_choice(self):
+        cases = [
+            ("(![X:$i]: ?[Y:$i]: (p @ X @ Y)) => ?[F:$i>$i]: ![X:$i]: (p @ X @ (F @ X))", True),
+            ("(![X:$i,Y:$i]: ?[Z:$i]: (r @ X @ Y @ Z)) => "
+             "?[F:$i>$i>$i]: ![X:$i,Y:$i]: (r @ Y @ X @ (F @ Y @ X))", True),
+            ("![C:$i]: ((?[Y:$i]: (p @ C @ Y)) => ?[F:$i>$i]: ![X:$i]: (p @ C @ (F @ X)))", True),
+            ("?[F:$i>$i]: ![X:$i,Y:$i]: ((F @ X) = Y)", False),
+            ("?[F:$i>$i]: ![X:$i]: ((F @ X) != X)", False),
+        ]
+        for formula, proves in cases:
+            with self.subTest(formula=formula):
+                (self.root / "choice.p").write_text(
+                    "thf(p_type,type,p:$i>$i>$o).\nthf(r_type,type,r:$i>$i>$i>$o).\n"
+                    f"thf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "choice.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
+
     def test_tptp_function_space_equality(self):
         cases = [
             ("(![S:$i>$o,T:$i>$o]: (S = T)) => (p @ c @ c)", True),
