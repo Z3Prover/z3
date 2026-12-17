@@ -32,6 +32,63 @@ template<typename F> static void rejects(F&& f) {
     ENSURE(rejected);
 }
 
+static void test_structural_hash_reuse() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        rewrite_arena a(m);
+        arena::rewrite_builder b(a);
+        vector<node_id> prefixes;
+        auto current = b.mk_var(0, m.mk_bool_sort());
+        for (unsigned i = 1; i <= 512; ++i) {
+            auto atom = b.mk_var(i, m.mk_bool_sort());
+            current = b.mk_basic(i % 2 ? OP_OR : OP_AND, {current, atom});
+            prefixes.push_back(current);
+        }
+        auto start = m.limit().count();
+        for (auto prefix : prefixes) {
+            arena::structural_index index(b);
+            ENSURE(index.insert(prefix));
+        }
+        ENSURE(m.limit().count() - start < 32 * prefixes.size());
+
+        auto duplicate = b.mk_var(0, m.mk_bool_sort());
+        for (unsigned i = 1; i <= 512; ++i) {
+            auto atom = b.mk_var(i, m.mk_bool_sort());
+            duplicate = b.mk_basic(i % 2 ? OP_OR : OP_AND, {duplicate, atom});
+        }
+        arena::structural_index equal(b);
+        ENSURE(equal.insert(current) && equal.contains(duplicate));
+
+        auto p = b.mk_var(600, m.mk_bool_sort());
+        auto negative = b.mk_basic(OP_NOT, {p});
+        auto twice = b.mk_basic(OP_NOT, {negative});
+        auto parent = b.mk_basic(OP_OR, {twice, p});
+        auto expected = b.mk_basic(OP_OR, {p, p});
+        a.push();
+        a.replace(twice, p);
+        arena::structural_index changed(b);
+        ENSURE(changed.insert(parent) && changed.contains(expected));
+        a.pop();
+        auto restored = b.mk_basic(OP_OR, {twice, p});
+        arena::structural_index undone(b);
+        ENSURE(undone.insert(parent) && undone.contains(restored));
+        ENSURE(!undone.contains(expected));
+
+        auto stable = b.mk_var(700, m.mk_bool_sort());
+        auto mark = a.mark();
+        auto temporary = b.mk_var(701, m.mk_bool_sort());
+        arena::structural_index discarded(b);
+        ENSURE(discarded.insert(temporary));
+        a.rollback(mark);
+        auto reused = b.mk_var(700, m.mk_bool_sort());
+        ENSURE(reused == temporary);
+        arena::structural_index fresh(b);
+        ENSURE(fresh.insert(stable) && fresh.contains(reused));
+        ENSURE(a.check_invariant() && a.check_query_state());
+    }
+}
+
 static void test_nary_division_construction() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -1509,6 +1566,7 @@ static void test_admission_export() {
 }
 
 void tst_rewrite_arena() {
+    test_structural_hash_reuse();
     test_nary_division_construction();
     test_query_state();
     test_admission_export();

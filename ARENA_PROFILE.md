@@ -1,3 +1,142 @@
+## QF_BV arena structural-hash performance review: 2026-12-17 UTC
+
+Measured source: `arena2` at `503b0db0199c199acf21e417b454463dae217b8c`
+plus the eight-file native patch identified below. Measurements were recorded
+before committing the patch and this receipt.
+The benchmark selector in `src\params\tactic_params.hpp` and
+`src\tactic\core\simplify_tactic.cpp` is the same default-off selector from
+upstream `392746168c5f11dde560c758f010554c40188f3c`. Both local comparison
+binaries include it; only the fixed binary has the structural-hash change.
+This tests actual simplify tactics throughout the solver pipeline, not the
+bounded `rewriter.arena_backend` facade.
+
+### Published regression and identified cause
+
+The linked CoZ3 runs1545/1544 contain the same46191 inputs at revision39274616
+with a five-second limit. Arena solves27984 versus41000 for legacy:
+13029 individual losses and13 wins, with no contradictory completed SAT/UNSAT
+results. The18187 arena `signal-15` entries are externally killed jobs, not
+evidence of18187 solver crashes. SAGE/Sage2 account for9964 of the losses.
+Raw reports and the joined comparison are retained as
+`build\coz3-1545-arena.md`, `build\coz3-1544-legacy.md` and
+`build\coz3-bv-comparison.json`.
+
+The exact published revision has the same problematic implementation:
+`basic_rewriter::junction` creates three fresh structural indices, each with a
+private descendant-hash memo. Every new junction therefore rehashes its
+descendant DAG. Repeating this over nested/shared Boolean circuits can require
+quadratic aggregate work despite a linear number of distinct nodes.
+On local `sage/app1/bench_1146.smt2`, the pipeline reaches bit-blasting in about
+0.2s, then the old post-blast arena simplification exhausts the five-second
+budget before SAT starts. A longer run finishes, demonstrating excessive
+normalization work rather than a necessary timeout or a solver crash.
+
+The fix caches each current structural hash in arena node state. Construction
+and lazy congruence-version creation combine cached child hashes; the existing
+dirty-ancestor mechanism invalidates changed ancestors, and node undo restores
+hashes with versions across rollback/pop. Reused rows receive new hashes.
+Structural collisions still require `rewrite_builder::equal`; no rule, producer,
+proof contract, sharing option or default backend is disabled.
+
+### Targeted, repeated measurements
+
+Local Windows x86-64, Visual Studio18/MSVC14.52.37025, Ninja Release,
+not the published Linux runner.
+The fixed preselected cohort has19 locally available matching benchmark names:
+17 published arena losses and two published arena wins. Selection takes up to
+three earliest legacy-solved losses per available family, plus available wins,
+before changing the hash implementation. This is a targeted regression sample,
+not a representative or full46191-case campaign.
+
+Each input runs three times with variant order rotated between repetitions,
+two concurrent workers, fresh solver processes, warm filesystem/binary caches,
+`-T:5 -st model_validate=true`, and only
+`tactic.arena_simplify=false/true` selecting the backend. No seed option changes.
+The whole three-variant campaign takes304.894s; worker durations are not summed.
+
+| Five-second cohort result | Legacy | Arena before | Arena fixed |
+|---|---:|---:|---:|
+| Solved in trial1 /2 /3 |16 /16 /17|3 /2 /3|11 /11 /11|
+| Mean PAR2 campaign seconds |55.377|167.165|110.689|
+
+PAR2 charges10s for every unsolved five-second run and actual wall time for
+completed runs, then averages the three campaign totals. The fixed arena's
+PAR2 improves33.8%. Both historical arena wins remain solved in every run.
+All completed SAT/UNSAT answers agree, with model validation enabled.
+
+| Input, median process wall seconds | Legacy | Arena before | Arena fixed |
+|---|---:|---:|---:|
+| SAGE app1 bench_1146, separate45s stdin measurement |not remeasured|32.363|2.288|
+| SAGE app1 bench_1015, five-second cohort |0.394|timeout|3.111|
+| Sydr pk2bm predicate_384, five-second cohort |0.867|timeout|2.450|
+| Rubik 7moves_mti_8-Atd_00004_bmc, five-second cohort |3.844|timeout|3.882|
+| Brummayer/Biere bitrev8192, retained win |timeout|0.520|0.511|
+| Brummayer/Biere3 icbrteqcheck, retained win |timeout|0.185|0.182|
+
+The uncensored SAGE comparison uses three sequential45s-cap calls per binary
+through `.github\skills\benchmark\scripts\benchmark.py`, with the same two
+Boolean options in the input before solver construction. Before times are
+32.234-32.838s; fixed times are2.259-2.396s: median speedup14.1x.
+Median resource counts fall from160251932 to6215635, a25.8x reduction.
+Every run returns SAT and constructs19158 SAT variables. Peak memory is not
+uniformly improved: old40.59-40.60MiB, fixed40.63-47.68MiB. Caching adds a
+64-bit node-state value and its undo payload; this is a time/space tradeoff.
+These process timings are separate from the five-second campaign and are not
+added to its elapsed time.
+
+Eight fixed-arena cases still time out; legacy solves16-17 of19. This fix does
+not claim rewrite-option parity, elimination of per-assertion facade work, or
+closure of the full corpus gap. Remaining normalization overhead and supported
+normal-form/option differences require separate profiling, not an unchecked
+fallback or promotion of the arena backend.
+
+### Validation, identities and reproduction
+
+The new bounded-work regression fails on the old implementation with exit114
+before the fix. It checks512 nested prefixes with fresh structural indices,
+unshared structural duplicates, lazy ancestor invalidation, pop restoration and
+rollback row reuse in both proof modes. After the fix, all eight native suites
+pass: `rewrite_arena arena_rewriter arena_bv_sharing arena_seq_rewriter
+arena_theory_plugins arena_certified_expansion tactic_unused_params
+qfbv_default_params`, `/j:4`. The selector test covers both proof modes and
+switching back to the legacy default.
+
+| Local phase | Wall seconds | Interpretation |
+|---|---:|---|
+| Initial compatible shell/test build |38.211|Incremental existing build, including CMake regeneration;16 workers |
+| Paired selector build |36.772|Incremental19 steps;16 workers |
+| Regression-only build |16.347|Two steps; subsequent regression intentionally fails |
+| Structural-hash fix build |47.806|Incremental64 steps;16 of the available32 cores |
+| Eight native suites |19.005|Four test workers; no overlapping performance trials |
+| Repeated five-second campaign |304.894|Two benchmark workers; three variants x19 inputs x3 repetitions |
+
+```text
+SAGE median, three fresh processes (one # approximately one second)
+old arena  ################################ 32.363s
+fixed      ##                                2.288s
+```
+
+No whole-task end-to-end timer was collected. The known `vswhere.exe` and
+test `getenv` warnings are retained in logs. No F* verification, extraction,
+producer regeneration, bindings build or whole-matrix campaign is needed:
+all producer/proof inputs and generated artifacts are unchanged.
+
+Raw commands, per-run statistics, input hashes, both binaries and patch are in
+`build\arena_bv_perf`. Main receipt: `review-comparison.json`; the separate
+uncensored records are `long-comparison.json`, `long-before.log`,
+`long-after.log` and the session's `arena_bv_performance.db`.
+Build/test phase sidecars are `build\arena_bv_perf_*.log.timing.json`.
+Native source patch SHA256:
+`35a8fff063b8e0d52483be7628b4b36e2a9516987cf6ed5d6918afad72de09ce`.
+Before/fixed executable SHA256:
+`845720fc302fc89d17d921b6e2010e586edacfe2370ec667889fa08c4f257755` /
+`c3250a47e193d28dbc19b29605858683907b856cfaa76151e60426d5b3725e12`.
+For individual reproduction use the retained binary with
+`-T:5 -st model_validate=true tactic.arena_simplify=true <input.smt2>`;
+use `false` for legacy, or `-T:45` to avoid censoring the SAGE comparison.
+The uncensored skill measurement pipes `case00-public.smt2` through `-in -st`
+and applies its45s process timeout externally.
+
 ## Arena2 R40 merge preservation: 2026-12-16
 
 Source: pushed arena2 `5e568f8cc` merged with arena

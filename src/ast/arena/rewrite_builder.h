@@ -128,7 +128,6 @@ public:
 // Valid across allocations, but not replacement or rollback.
 class structural_index {
     rewrite_builder& b;
-    std::unordered_map<unsigned, uint64_t> m_hashes;
     std::unordered_map<uint64_t, vector<node_id>> m_buckets;
 public:
     explicit structural_index(rewrite_builder& b): b(b) {}

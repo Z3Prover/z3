@@ -78,6 +78,7 @@ struct rewrite_arena::imp {
         unsigned query_count = 0;
         unsigned query_index = ~0u;
         bool dirty = false;
+        uint64_t hash = 0;
     };
 
     template<unsigned N> struct application_row {
@@ -135,7 +136,7 @@ struct rewrite_arena::imp {
         }
     };
 
-    struct node_undo { unsigned index; node_id root; use_id first_use; unsigned proof_index; bool dirty; };
+    struct node_undo { unsigned index; node_id root; use_id first_use; unsigned proof_index; bool dirty; uint64_t hash; };
     struct argument_undo { use_id id; argument old; };
     struct allocation_undo { node_kind kind; unsigned size; unsigned pins; };
     struct proof_undo { unsigned size; unsigned pins; unsigned children; };
@@ -502,7 +503,7 @@ struct rewrite_arena::imp {
     }
     void save_node(unsigned i) {
         auto const& n = state(i);
-        save(node_undo{i, n.root, n.first_use, n.proof_index, n.dirty});
+        save(node_undo{i, n.root, n.first_use, n.proof_index, n.dirty, n.hash});
     }
     void save_slot(use_id u) { save(argument_undo{u, slot(u)}); }
 
@@ -521,6 +522,7 @@ struct rewrite_arena::imp {
                 n.first_use = u.first_use;
                 n.proof_index = u.proof_index;
                 n.dirty = u.dirty;
+                n.hash = u.hash;
                 break;
             }
             case update_record::tag_t::argument:
@@ -745,6 +747,20 @@ struct rewrite_arena::imp {
         return proof_terms.get(version);
     }
 
+    uint64_t hash_of(node_id id) const {
+        uint64_t h = sort_of(id.index)->get_id();
+        auto combine = [&](uint64_t v) { h ^= v + UINT64_C(0x9e3779b97f4a7c15) + (h << 6) + (h >> 2); };
+        auto kind = id.kind() == node_kind::var ? AST_VAR :
+                    id.kind() == node_kind::quantifier ? AST_QUANTIFIER : AST_APP;
+        combine(kind);
+        if (kind == AST_APP) combine(declaration(id.index)->get_id());
+        else if (kind == AST_VAR) combine(variables[row(id.index)].index);
+        combine(arity(id.index));
+        for (unsigned i = 0; i < arity(id.index); ++i)
+            combine(state(find(slot({id.index, i}).target).index).hash);
+        return h;
+    }
+
     unsigned record(proof_record::kind tag, node_id node, node_id target,
                     symbol const& rule = symbol::null, unsigned assertion = proof_record::no_premise) {
         save(proof_undo{proof_journal.size(), proof_terms.size(), proof_children.size()});
@@ -764,6 +780,7 @@ struct rewrite_arena::imp {
                                  target_version, begin, proof_children.size() - begin, assertion});
         save_node(node.index);
         state(node.index).proof_index = index;
+        state(node.index).hash = tag == proof_record::kind::replacement ? state(target.index).hash : hash_of(node);
         state(node.index).dirty = false;
         count(&statistics::snapshots);
         if (tag == proof_record::kind::definition || tag == proof_record::kind::replacement)
@@ -1036,6 +1053,8 @@ struct rewrite_arena::imp {
                         return false;
                 }
                 if (n.root != self && n.first_use.valid())
+                    return false;
+                if (n.root == self && !n.dirty && n.hash != hash_of(self))
                     return false;
                 for (unsigned i = 0; i < arity(index); ++i) {
                     argument const& a = slot({index, i});
@@ -1446,6 +1465,12 @@ unsigned rewrite_arena::proof_version(node_id id) const {
         throw std::invalid_argument("invalid rewrite arena proof node");
     m_imp->mutate([&] { m_imp->ensure_version(id); });
     return m_imp->state(id.index).proof_index;
+}
+uint64_t rewrite_arena::structural_hash(node_id id) const {
+    if (!manager().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+    id = find(id);
+    m_imp->mutate([&] { m_imp->ensure_version(id); });
+    return m_imp->state(id.index).hash;
 }
 unsigned rewrite_arena::proof_origin(node_id id) const {
     if (!contains(id)) throw std::invalid_argument("invalid rewrite arena proof node");

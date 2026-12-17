@@ -163,6 +163,8 @@ public:
     node_id mk_shared_quantifier(quantifier* q, node_id body);
     bool contains(node_id id) const;
     node_id find(node_id id) const;
+    // Current structure, cached with lazy versions; collisions require comparison.
+    uint64_t structural_hash(node_id id) const;
     bool is_replaced(node_id id) const;
     ast_kind get_kind(node_id id) const;
     sort* get_sort(node_id id) const;

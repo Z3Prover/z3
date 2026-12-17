@@ -179,8 +179,35 @@ static void tst_tactics() {
     ENSURE(num_round_trip > 90);
 }
 
+static void tst_arena_simplifier_selection() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+        reg_decl_plugins(m);
+        expr_ref p(m.mk_const("selection_p", m.mk_bool_sort()), m);
+        expr_ref fact(m.mk_eq(p, p), m);
+        for (char const* setting : {"false", "true", "false"}) {
+            gparams::reset();
+            gparams::set("tactic.arena_simplify", setting);
+            tactic_ref t = mk_simplify_tactic(m);
+            goal_ref g = alloc(goal, m, proofs, true);
+            g->assert_expr(fact);
+            goal_ref_buffer result;
+            (*t)(g, result);
+            ENSURE(result.size() == 1 && result[0]->is_decided_sat());
+            statistics st;
+            t->collect_statistics(st);
+            bool arena = false;
+            for (unsigned j = 0; j < st.size(); ++j)
+                arena |= std::strcmp(st.get_key(j), "arena.allocations") == 0;
+            ENSURE(arena == (std::strcmp(setting, "true") == 0));
+        }
+    }
+    gparams::reset();
+}
+
 void tst_tactic_unused_params() {
     tst_display();
     tst_display_global();
     tst_tactics();
+    tst_arena_simplifier_selection();
 }
