@@ -876,6 +876,19 @@ retained tactic-switch merge first enters a native build, include
 `tactic_unused_params`. Authenticate unchanged proof/harness identities without
 fresh F*/Pulse verification or replay for this caller-only extension.
 
+Sibling Choice factoring handles
+`ite(c,ite(p,a,b),ite(p,a,d)) -> ite(p,a,ite(c,b,d))` and the common-else mirror.
+Require identical inner guards, one exact shared value and two private
+single-use inner ITEs, neither retained as another root. Keep the existing
+ite_extra_rules/elim_ite/!elim_and gates and bounded Choice certification.
+Construct the residual ITE before the outer ITE to keep arena allocation order
+explicit. Cover both common-value positions, mismatched guards/values,
+privacy/root checks for each inner ITE, option gates and packet/depth/atom
+overflow. A sharing control must keep the actual factoring shape; observing
+one inner ITE in the outer guard tests privacy without losing that shape.
+Use Basic exact direct/public semantic tests and arena session privacy.
+Authenticate unchanged proof/producer/harness bytes, not fresh F*/Pulse replay.
+
 Opaque equality in the top-level Boolean fallback uses `ast_manager::is_uninterp`,
 which covers both null-family and parsed user-sort identities. Share symmetric relation
 atoms and Boolean guards within the same three-atom budget; different opaque
