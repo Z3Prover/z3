@@ -524,6 +524,24 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_definition_witness_unit_facts(self):
+        declarations = ("thf(syrup_type,type,syrup:$tType).\nthf(bev_type,type,bev:$tType).\n"
+                        "thf(coffee_type,type,coffee:bev).\nthf(heat_type,type,heat:bev>bev).\n"
+                        "thf(hot_type,type,hot:bev>$o).\nthf(mix_type,type,mix:bev>syrup>bev).\n"
+                        "thf(hm_type,type,hm:bev>syrup>bev).\n"
+                        "thf(hm_def,definition,hm = (^[B:bev,S:syrup]: (heat @ (mix @ B @ S)))).\n")
+        goal = ("thf(goal,conjecture,?[M:bev>syrup>bev]: ![S:syrup]: ?[B:bev]: "
+                "(((M @ coffee @ S) = B) & (hot @ B))).\n")
+        # hm is a witness only when the unit axiom makes every heated beverage hot.
+        for axiom, proved in [("![B:bev]: (hot @ (heat @ B))", True),
+                              ("![B:bev]: (hot @ (heat @ (heat @ B)))", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "definition_witness_facts.p").write_text(
+                    declarations + f"thf(ax,axiom,{axiom}).\n" + goal)
+                result = self.run_z3("-tptp", "-T:2", "definition_witness_facts.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_nested_universal_split(self):
         declarations = ("thf(it_type,type,it:($i>$i>$i)>$i>($i>$i)>$i).\nthf(mon_type,type,mon:($i>$i>$i)>$o).\n"
                         "thf(s_type,type,s:$i>$i).\nthf(seg_type,type,seg:$i>$i).\nthf(e_type,type,e:$i).\n"

@@ -5090,6 +5090,133 @@ class tptp_definition_witness_simplifier : public dependent_expr_simplifier {
     static constexpr unsigned max_candidates = 16;
     static constexpr unsigned max_binders = 3;
     static constexpr unsigned max_checks = 512;
+    static constexpr unsigned max_facts = 64;
+
+    // A unit hypothesis forall vars. atom (sign) or forall vars. not atom.
+    struct fact {
+        expr* atom;
+        unsigned num_vars;
+        bool sign;
+    };
+
+    static bool match_fact(fact const& f, expr* t, ptr_vector<expr>& args) {
+        args.reset();
+        args.resize(f.num_vars, nullptr);
+        ptr_vector<expr> todo;
+        todo.push_back(f.atom);
+        todo.push_back(t);
+        for (unsigned steps = 0; !todo.empty(); ++steps) {
+            if (steps == 256)
+                return false;
+            expr* s = todo.back();
+            todo.pop_back();
+            expr* p = todo.back();
+            todo.pop_back();
+            if (is_var(p) && to_var(p)->get_idx() < f.num_vars) {
+                expr*& arg = args[to_var(p)->get_idx()];
+                if (p->get_sort() != s->get_sort() || (arg && arg != s))
+                    return false;
+                arg = s;
+            }
+            else if (p != s) {
+                if (!is_app(p) || !is_app(s) || to_app(p)->get_decl() != to_app(s)->get_decl() ||
+                    to_app(p)->get_num_args() != to_app(s)->get_num_args())
+                    return false;
+                for (unsigned i = 0; i < to_app(p)->get_num_args(); ++i) {
+                    todo.push_back(to_app(p)->get_arg(i));
+                    todo.push_back(to_app(s)->get_arg(i));
+                }
+            }
+        }
+        return true;
+    }
+
+    bool is_atom(expr* e) const {
+        return is_app(e) && m.is_bool(e) && to_app(e)->get_family_id() != basic_family_id &&
+               to_app(e)->get_num_args() > 0;
+    }
+
+    // Atoms of e that are instances of unit hypotheses are replaced by their
+    // truth value. The hypotheses hold for all values of their variables, so
+    // matched atoms may contain variables bound in e and are replaced
+    // syntactically, without shifting under binders.
+    void close_with_facts(vector<fact> const& facts, th_rewriter& rw, expr_ref& e) {
+        if (get_num_exprs(e) > 1024)
+            return;
+        obj_map<expr, expr*> values;
+        ptr_vector<expr> args;
+        for (expr* t : subterms::all(e)) {
+            if (!is_atom(t))
+                continue;
+            for (fact const& f : facts) {
+                if (to_app(f.atom)->get_decl() == to_app(t)->get_decl() && match_fact(f, t, args)) {
+                    values.insert(t, f.sign ? m.mk_true() : m.mk_false());
+                    break;
+                }
+            }
+        }
+        if (values.empty())
+            return;
+        expr_ref_vector pinned(m);
+        ptr_vector<expr> todo;
+        todo.push_back(e);
+        while (!todo.empty()) {
+            expr* t = todo.back();
+            if (values.contains(t)) {
+                todo.pop_back();
+                continue;
+            }
+            if (is_var(t)) {
+                values.insert(t, t);
+                todo.pop_back();
+                continue;
+            }
+            if (is_quantifier(t)) {
+                quantifier* q = to_quantifier(t);
+                expr* body = nullptr;
+                if (!values.find(q->get_expr(), body)) {
+                    todo.push_back(q->get_expr());
+                    continue;
+                }
+                expr* r = t;
+                if (body != q->get_expr()) {
+                    pinned.push_back(m.update_quantifier(q, 0, nullptr, 0, nullptr, body));
+                    r = pinned.back();
+                }
+                values.insert(t, r);
+                todo.pop_back();
+                continue;
+            }
+            app* a = to_app(t);
+            ptr_vector<expr> new_args;
+            bool ready = true, changed = false;
+            for (expr* arg : *a) {
+                expr* r = nullptr;
+                if (!values.find(arg, r)) {
+                    todo.push_back(arg);
+                    ready = false;
+                }
+                else {
+                    new_args.push_back(r);
+                    changed |= r != arg;
+                }
+            }
+            if (!ready)
+                continue;
+            expr* r = t;
+            if (changed) {
+                pinned.push_back(m.mk_app(a->get_decl(), new_args.size(), new_args.data()));
+                r = pinned.back();
+            }
+            values.insert(t, r);
+            todo.pop_back();
+        }
+        expr* res = nullptr;
+        VERIFY(values.find(e, res));
+        expr_ref r(res, m);
+        rw(r);
+        e = r;
+    }
 
 public:
     tptp_definition_witness_simplifier(ast_manager& m, dependent_expr_state& s) :
@@ -5118,6 +5245,22 @@ public:
         }
         if (num_defs == 0)
             return;
+        vector<fact> facts;
+        for (unsigned i : indices()) {
+            if (facts.size() >= max_facts)
+                break;
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep())
+                continue;
+            unsigned n = 0;
+            if (is_forall(f)) {
+                n = to_quantifier(f)->get_num_decls();
+                f = to_quantifier(f)->get_expr();
+            }
+            bool sign = !m.is_not(f, f);
+            if (is_atom(f))
+                facts.push_back({ f, n, sign });
+        }
         th_rewriter rw(m);
         var_subst subst(m, false);
         unsigned tail = qtail();
@@ -5158,6 +5301,8 @@ public:
                     expanded = next;
                 }
                 rw(expanded);
+                if (!m.is_true(expanded) && !facts.empty())
+                    close_with_facts(facts, rw, expanded);
                 if (m.is_true(expanded)) {
                     IF_VERBOSE(3, verbose_stream() << "(tptp.definition-witness " << mk_pp(body, m) << ")\n");
                     m_fmls.add(dependent_expr(m, m.mk_not(body), nullptr, nullptr));
