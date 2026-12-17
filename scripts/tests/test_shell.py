@@ -477,6 +477,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_goal_disequality_boolean_extensionality(self):
+        declarations = ("thf(in_type,type,in:!>[A:$tType]: (A > (A > $o) > $o)).\n"
+                        "thf(univ_type,type,univ:!>[A:$tType]: (A > $o)).\n"
+                        "thf(insert_type,type,insert:!>[A:$tType]: (A > (A > $o) > A > $o)).\n"
+                        "thf(in_insert,axiom,![A:$tType,X:A,Y:A,S:A>$o]: "
+                        "((in @ A @ X @ (insert @ A @ Y @ S)) = ((X = Y) | (in @ A @ X @ S)))).\n"
+                        "thf(extension,axiom,![A:$tType,S:A>$o,T:A>$o]: "
+                        "((S = T) = (![X:A]: ((in @ A @ X @ S) = (in @ A @ X @ T))))).\n")
+        goal = "thf(goal,conjecture,![A:$tType,X:A]: ((insert @ A @ X @ (univ @ A)) = (univ @ A))).\n"
+        # The extensionality equivalence is instantiated at the goal's sides;
+        # without the universe axiom the goal does not follow.
+        for univ, proved in [("thf(in_univ,axiom,![A:$tType,X:A]: (in @ A @ X @ (univ @ A))).\n", True),
+                             ("", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "goal_disequality_iff.p").write_text(declarations + univ + goal)
+                result = self.run_z3("-tptp", "-T:2", "goal_disequality_iff.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_existential_witness_instances(self):
         declarations = ("thf(g_type,type,g:$i>$i>$i).\nthf(z_type,type,z:$i).\nthf(h_type,type,h:($i>$i)>$i).\n"
                         "thf(cst_type,type,cst:($i>$i)>$o).\n"

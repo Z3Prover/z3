@@ -4349,8 +4349,9 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
     }
 
     // Resolve a goal disequality s != t against a universal clause
-    // forall xs. l = r or C[xs]: if (l, r) matches (s, t) or (t, s) with a
-    // substitution sigma binding all of xs, add the instance C[xs sigma].
+    // forall xs. l = r or C[xs], or a definition forall xs. (l = r) = Phi[xs]:
+    // if (l, r) matches (s, t) or (t, s) with a substitution sigma binding all
+    // of xs, add the instance of the body under sigma.
     void instantiate_goal_disequalities() {
         if (qtail() - qhead() > 24)
             return;
@@ -4370,10 +4371,22 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
                 else if (asserted.is_marked(rhs))
                     f = lhs;
             }
-            if (!is_forall(f) || to_quantifier(f)->get_num_decls() > 4 ||
-                !m.is_or(to_quantifier(f)->get_expr()) || get_num_exprs(f) > 512)
+            if (!is_forall(f) || to_quantifier(f)->get_num_decls() > 4 || get_num_exprs(f) > 512)
                 continue;
-            for (expr* d : *to_app(to_quantifier(f)->get_expr()))
+            expr* body = to_quantifier(f)->get_expr();
+            expr *a, *b;
+            // An extensionality-style definition forall xs. (l = r) = Phi[xs]
+            // also resolves against a goal disequality: its instance forces
+            // not Phi at the goal's sides.
+            if (m.is_eq(body, a, b) && m.is_bool(a)) {
+                for (expr* d : { a, b })
+                    if (m.is_eq(d, lhs, rhs) && !m.is_bool(lhs) && !is_ground(d))
+                        clauses.push_back({to_quantifier(f), to_app(d)});
+                continue;
+            }
+            if (!m.is_or(body))
+                continue;
+            for (expr* d : *to_app(body))
                 if (m.is_eq(d, lhs, rhs) && !m.is_bool(lhs) && !is_ground(d))
                     clauses.push_back({to_quantifier(f), to_app(d)});
         }
