@@ -1039,6 +1039,19 @@ Keep unrelated guards, two-matching-arm guards, atom/depth/node limits,
 sharing and retained-root refusals. Authenticate unchanged proof/cache
 identities rather than rerunning F*/Pulse for this caller-only change.
 
+Negated binary AND/OR guards use exactly one NOT around a binary operator.
+Match the exact outer condition or its exact NOT in either operand.
+Negated AND with a false matched literal selects the inner then value;
+negated OR with a true literal selects the inner else value. Otherwise use
+NOT(other), through the builder's exact NOT cancellation, as the residual guard.
+Keep all prior guard paths, option gates, single-use/non-root checks and
+independent Choice-packet bounds. Do not recursively push negations or extend
+negated XOR/n-ary guards through this path. Freeze ten genuine declines and
+cover both operand orders/polarities/outer branches, NOT cancellation,
+atom/depth/node limits, unrelated/unsupported guards and sharing/retained roots
+with proofs on/off. Authenticate unchanged proof/cache identities without
+F*/Pulse replay for this caller-only change.
+
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
 setup receipts before retrying; never publish renamed checksum metadata.

@@ -4,8 +4,8 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena1-ten-sixsevenths-atan-tangent-native-only-accepts: 1130 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Producer 2026-12-17T10:45:55.131057+00:00; F* replay 2026-12-16T06:52:50.803692+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena1-choice-context-negated-ten: 1130 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Producer 2026-12-17T10:57:05.101369+00:00; F* replay 2026-12-16T06:52:50.803692+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
 <text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 271 (+0/-0) full, 166 (+0/-0) partial | Checker ACCEPT: 1130 (+0/-0)</text>
