@@ -1440,6 +1440,15 @@ authenticate all thirty retained rows' historical artifacts and ACCEPT0.
 Retain arbitrary poles, native endpoints, unreduced subtraction and all
 coefficient/declaration/root/scope/budget guards. No native build is needed.
 
+Exact1/32768-atan offsets retain that same path and three period routes:
+cosine20ms, shape90ms, semantics359ms, angle-value57ms, final bridge296ms.
+Keep limits unchanged,160 earlier guarded ACCEPT0 DAGs, old controls and
+bare253 PARTIAL1. Freeze row253/170 variants before proof edits, then batch
+rows240..270/170 variants (201 DAGs) into one current replay; independently
+authenticate all thirty retained rows' historical artifacts and ACCEPT0.
+Retain arbitrary poles, native endpoints, unreduced subtraction and every
+coefficient/declaration/root/scope/budget guard. No native build is needed.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
