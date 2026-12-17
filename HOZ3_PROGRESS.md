@@ -51,6 +51,7 @@
 | Guarded lambda closure instances | 2243 | 2390 | 315 | 4495 |
 | Nested equational witnesses | 2235 | 2390 | 313 | 4495 |
 | Goal disequality instances | 2241 | 2390 | 314 | 4495 |
+| Goal disequality term literals | 2249 | 2390 | 309 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -96,6 +97,7 @@
 | NUM705 guarded lambda closure instance | 0 | 1 | 1 |
 | SEU619 nested equational witnesses | 0 | 1 | 1 |
 | SEU517/600/649/715 goal disequality instances | 0 | 4 | 4 |
+| SEU604/ANA113 goal disequality term literals | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -1697,6 +1699,59 @@ gains were confirmed and there were **no losses**: `SEU517^2`,
 `SEU600^2`, `SEU649^2` and `SEU715^2` each went from timeout to about
 **0.02 s**. The other 20 changes are ITP, GRA and NUM problems solved
 by both binaries in 2–3.3 s, so they flip with load. No verdicts became
+contradictory and no new `BUG` results appeared. Vampire measurements
+were reused.
+
+### SEU604^2: match goal disequalities against term equality literals
+
+The conjecture is that `A ⊆ B` implies `A \ B = ∅`. The axioms,
+given as Boolean definitions, are subset introduction and
+elimination, `setminus` elimination (left and right), and
+`X ⊆ ∅ ⇒ X = ∅`.
+
+**Informal proof.** By `X ⊆ ∅ ⇒ X = ∅` with `X := A \ B`, it suffices
+to show `A \ B ⊆ ∅`. By subset introduction, take `x ∈ A \ B`. Then
+`x ∈ A` and `x ∉ B` by `setminus` elimination. Since `A ⊆ B`, also
+`x ∈ B`, a contradiction, so `x ∈ ∅` holds vacuously.
+
+**What Vampire did.** It Skolemized the goal to
+`setminus(sK7,sK8) ≠ emptyset` with `subset(sK7,sK8)`. Superposition
+through the subset-introduction witness `sK0` and the two `setminus`
+rules derived `subset(setminus(sK7,sK8), X)` for every `X` (`f95`–`f175`).
+The clause `¬subset(X, emptyset) ∨ X = emptyset` then gave
+`setminus(sK7,sK8) = emptyset` (`f178`–`f180`), contradicting the goal.
+The fresh Vampire run took 0.02 s; Z3 reached the 5 s timeout.
+
+**Why Z3 missed it.** The term `subset(setminus(a,b), emptyset)`
+never appears, so E-matching on `subset(X, emptyset)` cannot fire.
+The `X = emptyset` literal is the only link to the goal, and the
+previous step only handled literals `x = y` between two variables.
+
+**Change.** The goal-disequality step now accepts any non-Boolean
+equality literal `l = r` in a universal clause with at most four
+binders. If `(l, r)` matches the Skolemized goal disequality `(s, t)`
+in either orientation and binds every variable, the clause instance is
+added. For `SEU604^2` this yields
+`¬subset(setminus(a,b), emptyset) ∨ setminus(a,b) = emptyset`, and
+E-matching does the rest. A test covers the theorem and a variant in
+which `setminus` elimination keeps `x ∈ B`, which is not a theorem.
+
+**A side effect found and fixed.** The first version of this change
+Skolemized every goal that contained any candidate equality, even when
+nothing matched. That lost `ANA118^1` (0.04 s → timeout, confirmed in
+a paired recheck). No formula changed, but the discarded fresh constants
+advanced Z3's fresh-name counter, which perturbed the later search. The
+pass now probes first, using deterministic placeholder constants, and
+creates fresh Skolem constants only when an instance will be added.
+Goals without a match are left byte-for-byte unchanged.
+
+**Full-corpus comparison.** The final 16-worker, 5 s sweep solved
+**2,249** of 4,495 problems, versus **2,241** at baseline: 12 raw
+gains and 4 raw losses. Fast Vampire proofs missed by Z3 fell from
+**314 to 309**. Paired rechecks of all 16 verdict changes confirmed
+**two gains and no losses**: `SEU604^2` (0.025 s) and `ANA113^1`
+(0.031 s), both previously timeouts. The other 14 are GRA, ITP and NUM
+problems solved by both binaries in 2.1–3.0 s. No verdicts became
 contradictory and no new `BUG` results appeared. Vampire measurements
 were reused.
 
