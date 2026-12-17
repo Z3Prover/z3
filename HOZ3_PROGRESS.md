@@ -53,6 +53,7 @@
 | Goal disequality instances | 2241 | 2390 | 314 | 4495 |
 | Goal disequality term literals | 2249 | 2390 | 309 | 4495 |
 | Induction goal instances | 2251 | 2390 | 308 | 4495 |
+| Diagonal existential consequences | 2253 | 2390 | 305 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -100,6 +101,7 @@
 | SEU517/600/649/715 goal disequality instances | 0 | 4 | 4 |
 | SEU604/ANA113 goal disequality term literals | 0 | 2 | 2 |
 | NUM636^3 induction goal instance | 0 | 1 | 1 |
+| SYN731^5 diagonal existential consequence | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1789,6 +1791,42 @@ confirmed one gain and no losses: `NUM636^3` went from timeout to
 **0.027 s** (0.030 s in the sweep). Both binaries solved the other
 nine cases in the recheck. There were no contradictory verdicts or
 new `BUG` results, and the Vampire measurements were reused.
+
+### SYN731^5: close a diagonal existential consequence
+
+The conjecture is `exists w. (forall x. exists y. P(w,x,y)) =>
+(exists z. P(z,z,w))`.
+
+**Informal proof.** If the conjecture were false, the premise would hold
+for every `w` and `P(z,z,w)` would be false for every `z,w`. Pick any
+`w`, take `x = w`, and let `y` witness `P(w,w,y)`. The negated conclusion
+forbids `P(w,w,y)` by taking `z = w` and its last argument to be `y`.
+
+**What Vampire did.** It Skolemized the premise witness in `f7` and
+split the result into the positive and negative clauses `f8` and `f9`.
+Constrained superposition (`f12`) matched the repeated arguments of the
+negative clause against the two universal arguments of the positive one,
+yielding the empty clause after simplification (`f13`). The fresh Vampire
+proof took 0.034 s; the pinned Z3 baseline reached the 5 s timeout.
+
+**Change.** Z3 now recognizes this conflict in a bounded fragment before
+Skolemization. The two sides of the negated implication have independent
+universal choices, so source universals of the same sort can be assigned
+one value. Repeated target variables must consistently match source
+universals or the very same existential witness; the check never assumes
+that a witness equals a universal or another witness. The targeted test
+also checks that a near-match requiring such an identification is not
+proved. Replacing `P(z,z,w)` with `P(z,z,z)` admits a two-element
+countermodel where `P(w,x,y)` holds exactly when `x != y`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,253 of
+4,495** problems versus **2,251** at baseline: six gains and four
+losses. Fast Vampire proofs missed by Z3 fell from 308 to 305 in the
+raw sweep. Paired rechecks of all ten changed verdicts confirmed
+**one gain and no losses**: `SYN731^5` went from timeout to **0.023 s**
+(0.034 s in the sweep). The other nine problems were solved by both
+binaries on recheck. There were no contradictory verdicts or new `BUG`
+results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
