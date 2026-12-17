@@ -4168,21 +4168,25 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
     // Skolemize the negation of g: not(forall xs. body) becomes not(body[cs])
     // for fresh constants cs, and not(or ds) becomes the conjunction of not(d).
     // Ground disequalities exposed this way are collected in diseqs.
-    expr_ref skolemize_goal(expr* g, vector<std::pair<expr*, expr*>>& diseqs, expr_ref_vector& pinned, unsigned depth) {
+    // In probe mode, deterministic placeholder constants are used instead, so that
+    // a probe that finds nothing leaves no trace (fresh names perturb later search).
+    expr_ref skolemize_goal(expr* g, vector<std::pair<expr*, expr*>>& diseqs, expr_ref_vector& pinned, unsigned depth, bool probe) {
         expr *lhs, *rhs, *arg;
         if (depth < 8 && is_forall(g)) {
             quantifier* q = to_quantifier(g);
             expr_ref_vector consts(m);
             for (unsigned i = 0; i < q->get_num_decls(); ++i)
-                consts.push_back(m.mk_fresh_const(q->get_decl_name(i).str(), q->get_decl_sort(i)));
+                consts.push_back(probe
+                    ? m.mk_const(symbol(("tptp!probe!" + std::to_string(depth) + "!" + std::to_string(i)).c_str()), q->get_decl_sort(i))
+                    : m.mk_fresh_const(q->get_decl_name(i).str(), q->get_decl_sort(i)));
             var_subst subst(m);
             expr_ref body = subst(q->get_expr(), consts);
-            return skolemize_goal(body, diseqs, pinned, depth + 1);
+            return skolemize_goal(body, diseqs, pinned, depth + 1, probe);
         }
         if (depth < 8 && m.is_or(g)) {
             expr_ref_vector conj(m);
             for (expr* d : *to_app(g))
-                conj.push_back(skolemize_goal(d, diseqs, pinned, depth + 1));
+                conj.push_back(skolemize_goal(d, diseqs, pinned, depth + 1, probe));
             return expr_ref(mk_and(conj), m);
         }
         if (m.is_not(g, arg))
@@ -4196,7 +4200,8 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
     }
 
     // Resolve a goal disequality s != t against a universal clause
-    // forall x y. x = y or C[x, y], adding the instances C[s, t] and C[t, s].
+    // forall xs. l = r or C[xs]: if (l, r) matches (s, t) or (t, s) with a
+    // substitution sigma binding all of xs, add the instance C[xs sigma].
     void instantiate_goal_disequalities() {
         if (qtail() - qhead() > 24)
             return;
@@ -4204,7 +4209,7 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         for (unsigned i : indices())
             if (!m_fmls[i].dep())
                 asserted.mark(m_fmls[i].fml(), true);
-        ptr_vector<quantifier> universals;
+        vector<std::pair<quantifier*, app*>> clauses;
         for (unsigned i : indices()) {
             expr* f = m_fmls[i].fml();
             if (m_fmls[i].dep())
@@ -4216,38 +4221,56 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
                 else if (asserted.is_marked(rhs))
                     f = lhs;
             }
-            if (!is_forall(f) || to_quantifier(f)->get_num_decls() != 2 ||
+            if (!is_forall(f) || to_quantifier(f)->get_num_decls() > 4 ||
                 !m.is_or(to_quantifier(f)->get_expr()) || get_num_exprs(f) > 512)
                 continue;
-            for (expr* d : *to_app(to_quantifier(f)->get_expr())) {
-                if (m.is_eq(d, lhs, rhs) && is_var(lhs) && is_var(rhs) && lhs != rhs) {
-                    universals.push_back(to_quantifier(f));
-                    break;
-                }
-            }
+            for (expr* d : *to_app(to_quantifier(f)->get_expr()))
+                if (m.is_eq(d, lhs, rhs) && !m.is_bool(lhs) && !is_ground(d))
+                    clauses.push_back({to_quantifier(f), to_app(d)});
         }
-        if (universals.empty() || universals.size() > 8)
+        if (clauses.empty() || clauses.size() > 16)
             return;
         unsigned tail = qtail();
+        th_rewriter rw(m);
+        var_subst subst(m, false);
         for (unsigned i = qhead(); i < tail; ++i) {
             expr* goal;
             if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), goal) || !is_forall(goal))
                 continue;
+            auto match = [&](expr* s, expr* t, quantifier* q, app* eq, ptr_vector<expr>& args) {
+                args.reset();
+                args.resize(q->get_num_decls(), nullptr);
+                expr_ref target(m.mk_eq(s, t), m);
+                return match_witness_terms(eq, target, args);
+            };
+            ptr_vector<expr> args;
+            // Probe with placeholder constants first; fresh Skolem constants are
+            // created only when some clause literal matches a goal disequality.
+            bool found = false;
+            {
+                vector<std::pair<expr*, expr*>> probes;
+                expr_ref_vector pinned(m);
+                expr_ref probed = skolemize_goal(goal, probes, pinned, 0, true);
+                if (probes.size() <= 4)
+                    for (auto [s, t] : probes)
+                        for (auto [q, eq] : clauses)
+                            found = found || match(s, t, q, eq, args) || match(t, s, q, eq, args);
+            }
+            if (!found)
+                continue;
             vector<std::pair<expr*, expr*>> diseqs;
             expr_ref_vector pinned(m);
-            expr_ref skolemized = skolemize_goal(goal, diseqs, pinned, 0);
+            expr_ref skolemized = skolemize_goal(goal, diseqs, pinned, 0, false);
             bool used = false;
-            var_subst subst(m);
             for (auto [s, t] : diseqs) {
-                for (quantifier* q : universals) {
-                    if (q->get_decl_sort(0) != s->get_sort() || q->get_decl_sort(1) != s->get_sort())
-                        continue;
+                for (auto [q, eq] : clauses) {
                     for (unsigned k = 0; k < 2; ++k) {
-                        expr* const args[2] = { k ? t : s, k ? s : t };
-                        expr_ref instance = subst(q->get_expr(), 2, args);
-                        th_rewriter rw(m);
+                        if (!match(k ? t : s, k ? s : t, q, eq, args))
+                            continue;
+                        expr_ref instance = subst(q->get_expr(), args.size(), args.data());
                         rw(instance);
                         if (!asserted.is_marked(instance)) {
+                            IF_VERBOSE(3, verbose_stream() << "(tptp.goal-disequality-instance " << mk_pp(instance, m) << ")\n");
                             m_fmls.add(dependent_expr(m, instance, nullptr, nullptr));
                             asserted.mark(instance, true);
                             used = true;

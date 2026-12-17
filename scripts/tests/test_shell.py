@@ -477,6 +477,30 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_goal_disequality_term_literal(self):
+        declarations = ("thf(in_type,type,in:$i>$i>$o).\nthf(empty_type,type,emptyset:$i).\n"
+                        "thf(subset_type,type,subset:$i>$i>$o).\nthf(setminus_type,type,setminus:$i>$i>$i).\n"
+                        "thf(subsetI2_type,type,subsetI2:$o).\nthf(subsetE_type,type,subsetE:$o).\n"
+                        "thf(empty_type2,type,subsetemptysetimpeq:$o).\nthf(el_type,type,setminusEL:$o).\n"
+                        "thf(er_type,type,setminusER:$o).\n")
+        definitions = (
+            "thf(subsetI2,definition,subsetI2 = (![A:$i,B:$i]: ((![Xx:$i]: ((in @ Xx @ A) => (in @ Xx @ B))) => (subset @ A @ B)))).\n"
+            "thf(subsetE,definition,subsetE = (![A:$i,B:$i,Xx:$i]: ((subset @ A @ B) => ((in @ Xx @ A) => (in @ Xx @ B))))).\n"
+            "thf(subsetemptysetimpeq,definition,subsetemptysetimpeq = (![A:$i]: ((subset @ A @ emptyset) => (A = emptyset)))).\n"
+            "thf(setminusEL,definition,setminusEL = (![A:$i,B:$i,Xx:$i]: ((in @ Xx @ (setminus @ A @ B)) => (in @ Xx @ A)))).\n"
+        )
+        for right, proved in [("~ (in @ Xx @ B)", True), ("(in @ Xx @ B)", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "goal_term_literal.p").write_text(
+                    declarations + definitions
+                    + f"thf(setminusER,definition,setminusER = (![A:$i,B:$i,Xx:$i]: ((in @ Xx @ (setminus @ A @ B)) => {right}))).\n"
+                    + "thf(goal,conjecture,subsetI2 => (subsetE => (subsetemptysetimpeq => (setminusEL => (setminusER => "
+                      "(![A:$i,B:$i]: ((subset @ A @ B) => ((setminus @ A @ B) = emptyset)))))))).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "goal_term_literal.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_equational_witness_instance(self):
         declarations = (
             "thf(e_type,type,e:$i).\nthf(add_type,type,add:$i>$i>$i).\n"
