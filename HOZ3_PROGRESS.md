@@ -35,6 +35,7 @@
 | Mixed-binder constant outputs | 2153 | 2390 | 376 | 4495 |
 | Subset witness elimination | 2154 | 2390 | 375 | 4495 |
 | Image predicate elimination | 2151 | 2390 | 375 | 4495 |
+| Single function observations | 2148 | 2390 | 376 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -65,6 +66,7 @@
 | SEU882 mixed-binder constant output | 0 | 1 | 1 |
 | SEV236 subset witness | 0 | 1 | 1 |
 | SEU906 image predicate | 0 | 1 | 1 |
+| SYO257 single function observation | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1003,3 +1005,38 @@ Disabling `tptp.lambda_witnesses` restores the five-second timeout.
 **Full-corpus comparison.** The 16-worker sweep solved **2,151** of 4,495 problems at 5 s, compared with **2,154** in the preceding published sweep under the same settings. Fast Vampire misses changed **375 -> 375**. The raw comparison had 3 gains and 6 losses. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEU906^5.p`.
+
+### SYO257^5: eliminate functions observed at one argument tuple
+
+Vampire proved `Problems/SYO/SYO257^5.p` in **0.04 s**. The preceding
+Z3 timed out at five seconds.
+
+**Informal proof.** Fix any `x`. If the hypothesis
+`forall f z. P(z, f(x)) and P(x, y)` holds, choose `z = y` and the
+constant function `f = (fun _ => g(h(y)))`. Then `P(y, g(h(y)))` holds,
+which is the conclusion.
+
+**What Vampire did.** After skolemizing `y` as `sK0(x)` (`f6`), the
+clause `forall x f z. P(z, f(x))` (`f8`) was matched against the
+negated conclusion `~P(sK0(x), g(h(sK0(x))))` (`f7`). Constrained
+superposition solved `f(x) = g(h(sK0(x)))` by imitation (a constant
+function), so the empty clause followed immediately (`f12`, `f13`).
+
+**Change.** Z3 rewrites `Q F. Phi[F(s)]` to `Q v. Phi[v]` when every
+occurrence of the function variable `F` is a full application to
+the same argument tuple `s`, and `s` depends only on variables bound
+outside `Phi` or in the same quantifier block. The forward direction
+instantiates `v := F(s)`; the reverse uses the constant function
+`fun _ => v`, which every Henkin model contains. The pass applies only
+when every used binder in the block becomes first-order. In an initial
+version, partially rewritten blocks widened instantiation and lost
+`SYO858^1.p` in the paired recheck. Tests cover a nested occurrence
+under an inner binder, curried functions, a function applied at
+a bound point (not rewritten), and a non-theorem.
+
+**Focused comparison.** Z3 now proves `SYO257^5.p` in **0.02 s**.
+Disabling `tptp.lambda_witnesses` restores the five-second timeout.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,148** of 4,495 problems at 5 s, compared with **2,151** in the preceding published sweep under the same settings. Fast Vampire misses changed **375 -> 376**. The raw comparison had 7 gains and 10 losses. A six-worker paired recheck reproduced 4 gains and no losses; every raw loss solved under both binaries. There were no contradictory verdicts or new `BUG` results, and `ALG248^2.p` matched its expected `CounterSatisfiable` status. Vampire measurements were reused.
+
+Reproduced gains: `ALG248^2.p`, `SWX156^1.p`, `SYO257^5.p`, `SYO270^5.p`.
