@@ -1,3 +1,97 @@
+## Current arena1 handoff: ten eleventwelfths-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for eleventwelfths atan plus odd
+integral pi. Keep exact11/12 multiplication, tan(11*atan(r)/12), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Scale the principal
+range by11/12 and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8,1/16,1/32,1/64,1/128,1/256,1/512,1/1024,1/2048,1/4096,1/8192,1/16384,1/32768,1/65536,1/131072,1/262144,1/524288,1/1048576,1/2097152,1/5,2/3,3/4,4/5,5/6,6/7,7/8,8/9,9/10,10/11 or11/12; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+1826 scoped controls and14 harness tests pass. Retain three hundred thirty guarded accepts/
+1980 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers21-914ms,
+final bridge308ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-atan11twelfths-tangent.
+
+Changed and preservation checks share one371-DAG compiled replay:31 matrix
+rows and340 variants. Validate all thirty retained rows' historical artifacts
+and ACCEPT0 outcomes; no separate preservation library or timing is needed.
+
+Preserve398 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame399. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+Always call run.write_certification_history(history). Preserve every historical object, receipt and artifact hash without
+schema changes, pretty-printing, evidence removal or Git history rewriting.
+
+## Published arena1 handoff: negated Boolean-ITE value-arm rewrites complete
+
+Published `174ba34418ada32dd80ca3329dd3a6669208ec40` to origin/arena1.
+Immediately dispatched Bench run50057450216 with arena_ref=arena1 and
+refresh_nfv=false, then actually pulled origin arena with --no-commit --no-ff:
+already up to date. HEAD equals origin/arena1. No publisher, CoZ3, Pages or
+live-visual verification was performed. Carry this local receipt into the
+next genuine milestone; do not make a standalone handoff push.
+
+Next track is accept. SQL marks rewrite-after-atan10elevenths-tangent done and
+accept-after-choice-context-negated-ite-arm pending. Keep schedule5 active.
+Do not overlap worktree/cache writers; aggregate worker ceiling eight,
+normally four proof/build and two native-test workers.
+Work only in C:\z3arena-gaps on arena1. Preserve C:\z3arena and stashes.
+
+Ten genuine Basic row39 frozen native declines became exact PASS.
+Match one NOT around a Boolean ITE. Preserve selector-first specialization;
+otherwise require exactly one value arm to be the outer condition or its
+exact NOT. Substitute its branch truth using the existing value-arm rules,
+then negate the resulting binary AND/OR without pushing the negation.
+Keep the other arm, exact selector-NOT cancellation, all option gates,
+single-use/privacy/non-root checks and the independent Choice packet's
+32 nodes/depth12/three atoms/four leaves/64 choices.
+Two-matching-arm and unrelated guards remain refused.
+
+Direct/public checks cover both value-arm positions, literal polarities,
+negative selectors/other arms and both outer branches, plus gates,
+extra atoms, depth/nodes, sharing and retained roots, with proofs on/off.
+First incremental four-worker build32.070s; two native suites21.060s.
+Frozen/current ten-case commands0.529/0.271s.
+All436 prior signatures/2616 artifacts remain exact: retained replay
+4.590/4.610s. Native inventory is now446 signatures/2676 artifacts.
+Read-only proof/cache authentication12.400s;398-frame local render79.233s.
+No failed builds, increased proof limits, F*/Pulse replay, unrelated tests
+or second native build. Command walls are not an end-to-end timeline.
+
+Preserve398 exact history frames,37 matrix scopes,1145 case dictionaries,
+1130 matrix ACCEPT/15 PARTIAL/zero unsupported and360 earlier native-DAG
+ACCEPT0 cases. Matrix bytes unchanged. History is88,390,581 bytes.
+Always call run.write_certification_history(history), retaining every
+historical object, receipt and artifact hash and the100MiB blob ceiling.
+
+All524 proof-source/mirror/checked identities,171 producers,1779 scoped
+controls and3347 global controls authenticate unchanged.
+Evidence:build/arena-producer-choice-context-negated-ite-arm.
+Latest native templates:choice-context-negated-ite-arm-{prepare,round,record,cache,audit}.py.
+Latest acceptance templates:atan10elevenths-tangent-{prepare,round,controls,cache,record,audit}.py.
+Never rerun completed phases in place or overwrite historical receipts.
+Current acceptance source supports exact10/11 as well as earlier whitelist
+entries; bare253 remains PARTIAL1 and arbitrary rationals stay unsupported.
+Inspect focused per-declaration profiles before expensive replay; the last
+shared fractional semantic proof took882ms. Split composition further if
+needed rather than raising limits. No next acceptance candidate is prepared.
+
+Native SHA256:eb3f12063c028af7eaea49b571139917e7730269e93641947850db19693dd792.
+Basic source:4d7694eba8ea36622cdaf25af9765d7eb3f67312ba166c968aa30176a4450966.
+Expansion test:4748b97d6dac47721b69f76944dace0f54a79ae6e3a568ed193039d85e64c929.
+Production stamp:2b6b412f8b94a5345e87df21d24b9722f2fd0382aa77f759ac03ee00604a9789.
+Private warm cache remains
+/home/nbjorner/.cache/copilot-runs/arena-integrate-ae357ba44-checker-bb11b4ed.
+Windows Python extracts Windows native DAGs; WSL handles proofs/replay/cache.
+No owned validation/build process remains. Next batch needs ten real
+compiled PARTIAL-to-ACCEPT0 conversions, not plumbing or pending-count gains.
+
 ## Current arena1 handoff: ten negated Boolean-ITE value-arm branch-context inner ITE Choice gains
 
 Ten genuine frozen Basic row39 certified declines become exact native PASS:
