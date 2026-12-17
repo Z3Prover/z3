@@ -1754,6 +1754,16 @@ numerator7 and denominator8; keep unsupported1/3 and negative7/8 refusals.
 Use one small positivity lemma, shared helpers and the three period routes.
 Do not rebuild the native binary, alter pole interpretations or raise limits.
 
+Exact8/9-atan offsets retain that same path: cosine19ms, shape107ms,
+semantics783ms, angle-value57ms and final bridge299ms at unchanged limits.
+The complete30-source focused closure takes17.313s on the first attempt.
+Freeze row253/310 variants before edits, then replay rows240..270/310 variants
+(341 DAGs) in one library. Preserve300 earlier guarded ACCEPT0 DAGs, all thirty
+retained rows' historical artifacts and bare253 PARTIAL1. Authenticate both
+numerator8 and denominator9; keep unsupported1/3 and negative8/9 refusals.
+Use one small positivity lemma, shared helpers and the three period routes.
+Do not rebuild the native binary, alter pole interpretations or raise limits.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

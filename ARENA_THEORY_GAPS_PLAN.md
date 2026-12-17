@@ -1,3 +1,98 @@
+## Current arena1 handoff: ten eightninths-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for eightninths atan plus odd
+integral pi. Keep exact8/9 multiplication, tan(8*atan(r)/9), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Scale the principal
+range by8/9 and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8,1/16,1/32,1/64,1/128,1/256,1/512,1/1024,1/2048,1/4096,1/8192,1/16384,1/32768,1/65536,1/131072,1/262144,1/524288,1/1048576,1/2097152,1/5,2/3,3/4,4/5,5/6,6/7,7/8 or8/9; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+1685 scoped controls and14 harness tests pass. Retain three hundred guarded accepts/
+1800 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers19-783ms,
+final bridge299ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-atan8ninths-tangent.
+
+Changed and preservation checks share one341-DAG compiled replay:31 matrix
+rows and310 variants. Validate all thirty retained rows' historical artifacts
+and ACCEPT0 outcomes; no separate preservation library or timing is needed.
+
+Preserve392 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame393. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+Always call run.write_certification_history(history). Preserve every historical object, receipt and artifact hash without
+schema changes, pretty-printing, evidence removal or Git history rewriting.
+
+## Published arena1 handoff: negated Boolean relation branch contexts
+
+Published `f10290bfb6aecf2d0655513f65fbb7ddfb1b4e15` to `origin/arena1`.
+Immediately dispatched Bench run50042690902 with arena_ref=arena1 and
+refresh_nfv=false, without polling publication, Pages or live assets.
+Then actually ran `git pull --no-commit --no-ff origin arena`: already up to date.
+HEAD matched origin/arena1. No unfinished validation or local merge.
+Preserve the conflicted original checkout and stashes; work only in
+`C:\z3arena-gaps` on `arena1`.
+
+Ten genuine Basic row39 frozen certified declines become exact native PASS.
+Extend the single-NOT branch-context path to binary Boolean XOR, equality,
+implication and distinct. Match the exact outer condition or its exact NOT.
+Negated equality leaves NOT(other) for true, other for false; negated
+XOR/distinct does the reverse. Negated implication selects the inner else arm
+for false antecedent/true consequent; otherwise keep implication order and
+residual NOT(other) for an antecedent, other for a consequent.
+Retain earlier negated AND/OR behavior, exact NOT cancellation, all option/
+privacy/single-use/non-root checks and the independent bounded Choice packet.
+Negated ITE/n-ary and unrelated guards remain refused. No recursive cofactoring,
+native arithmetic/BV/sequence-regex work or primitive/kernel/model change.
+All406 prior signatures/2436 artifacts are byte-identical.
+Current inventory416 signatures/2496 artifacts. Zero acceptance/producer-tick gains.
+
+First-attempt four-worker incremental build34.007s; two affected suites20.885s
+with two workers. Frozen ten declines0.495s/current PASS0.255s;
+406 retained controls4.390s/4.533s. Direct/public tests cover both branches,
+operand orders, literal polarities, implication direction and NOT cancellation,
+with proofs on/off. Focused refusals cover gates, extra atoms, depth/nodes,
+unsupported/unrelated guards and sharing/retained roots.
+Read-only proof/cache authentication20.240s ran independently with aggregate
+worker cap five; actual CPU overlap was not separately instrumented.
+No failed build, F*/Pulse replay, shell/bindings build or unrelated tests.
+One392-frame render77.271s; end-to-end wall not separately measured.
+Evidence:build/arena-producer-choice-context-negated-relations; all phases complete.
+
+The10-file audit passed736 attested/746 staged inputs.
+Preserve391 exact earlier frames,37 scopes,1145 case dictionaries and
+byte-identical matrix results at1130 ACCEPT/15 PARTIAL/zero unsupported.
+Current ledger392 frames;524 proof sources,171 producers,
+1638 scoped controls and3347 global controls authenticate.
+Compact history remains76,342,967 bytes. Always use
+run.write_certification_history(history), including new session helpers.
+Do not pretty-print, truncate evidence or rewrite Git history.
+Production stamp unchanged:
+`5c4dfae06fe3bd6c94a6123ad31ce687c76fb996ef04a58866cc73146eae3ba8`.
+Native binary:
+`bd6f335f522c19d67b5b19ebe37176231825eef0e4d541aa8e3b4b0fba2954dc`.
+Basic source:
+`00ecea013ae0e727e983f57a27c213bb165084a0f24c7043cd7d08fafc69b126`.
+Expansion-test source:
+`dd411ae62109f301fd9f14a9d50af46ed0f775461ea028a590a19c3c018b984f`.
+
+SQL next_track=accept; rewrite-after-atan7eighths-tangent is done.
+Next todo:accept-after-choice-context-negated-relations; no candidate is frozen.
+Latest native templates:choice-context-negated-relations-* retain compact history.
+Latest clean acceptance templates:atan7eighths-tangent-*.
+Freeze ten genuine compiled native-DAG PARTIALs before semantic edits;
+preserve330 prior accepts, canonical253 PARTIAL1 and416 signatures.
+Use Windows Python for native extraction, WSL for F*/Pulse, private warm caches,
+complete implementation closures, bounded workers and small measured lemmas.
+Keep schedule5 active; skip genuinely busy ticks without advancing.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before advancing tracks.
+
 ## Current arena1 handoff: ten negated binary Boolean relation branch-context inner ITE Choice gains
 
 Ten genuine frozen Basic row39 certified declines become exact native PASS:
