@@ -4100,6 +4100,89 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
 class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
     bool m_choice;
 
+    // not(forall vs. not(H) or forall xs. exists ys. Q) is refuted when a
+    // conjunct of H, after the same xs are fixed, is Q[ys := ts] for closed
+    // terms ts: the hypothesis supplies the witnesses of the conclusion, as
+    // forall S. exists b. B(S, b) follows from forall S. B(S, U(S)).
+    bool closes_skolem_witness(expr* f) {
+        expr* g;
+        if (!m.is_not(f, g) || !is_forall(g) || get_num_exprs(g) > 1024)
+            return false;
+        quantifier* outer = to_quantifier(g);
+        expr* body = outer->get_expr();
+        if (!m.is_or(body))
+            return false;
+        expr_ref_vector hyps(m);
+        ptr_vector<expr> concls;
+        for (expr* d : *to_app(body)) {
+            expr* h;
+            if (m.is_not(d, h))
+                flatten_and(h, hyps);
+            else if (is_quantifier(d))
+                concls.push_back(d);
+        }
+        if (hyps.empty() || concls.empty())
+            return false;
+        // Deterministic placeholders: fresh names would perturb later search.
+        auto fix = [&](quantifier* q, unsigned depth) {
+            expr_ref_vector consts(m);
+            for (unsigned i = 0; i < q->get_num_decls(); ++i)
+                consts.push_back(m.mk_const(symbol(("tptp!probe!w!" + std::to_string(depth) + "!" + std::to_string(i)).c_str()), q->get_decl_sort(i)));
+            var_subst subst(m);
+            return subst(q->get_expr(), consts);
+        };
+        auto same_binders = [](quantifier* a, quantifier* b) {
+            if (a->get_kind() != b->get_kind() || a->get_num_decls() != b->get_num_decls())
+                return false;
+            for (unsigned i = 0; i < a->get_num_decls(); ++i)
+                if (a->get_decl_sort(i) != b->get_decl_sort(i))
+                    return false;
+            return true;
+        };
+        // Only build placeholder terms when some conclusion has the right shape.
+        bool shaped = false;
+        for (expr* c : concls)
+            shaped |= is_exists(c) || (is_forall(c) && is_exists(to_quantifier(c)->get_expr()));
+        if (!shaped)
+            return false;
+        expr_ref closed_body = fix(outer, 0);
+        hyps.reset();
+        concls.reset();
+        for (expr* d : *to_app(closed_body)) {
+            expr* h;
+            if (m.is_not(d, h))
+                flatten_and(h, hyps);
+            else if (is_quantifier(d))
+                concls.push_back(d);
+        }
+        ptr_vector<expr> args;
+        for (expr* c : concls) {
+            quantifier* all = is_forall(c) ? to_quantifier(c) : nullptr;
+            expr* e = all ? all->get_expr() : c;
+            if (!is_exists(e))
+                continue;
+            for (expr* h : hyps) {
+                expr_ref hb(h, m), eb(e, m);
+                if (all) {
+                    if (!is_forall(h) || !same_binders(all, to_quantifier(h)))
+                        continue;
+                    hb = fix(to_quantifier(h), 1);
+                    eb = fix(all, 1);
+                }
+                quantifier* ex = to_quantifier(eb);
+                expr_ref_vector conjuncts(m);
+                flatten_and(hb, conjuncts);
+                for (expr* conj : conjuncts) {
+                    args.reset();
+                    args.resize(ex->get_num_decls(), nullptr);
+                    if (match_under_binders(ex->get_expr(), conj, args))
+                        return true;
+                }
+            }
+        }
+        return false;
+    }
+
     bool closes_diagonal_witness(expr* f) {
         expr* outer;
         if (!m.is_not(f, outer) || !is_exists(outer))
@@ -4979,7 +5062,7 @@ public:
                 rewrite(next);
                 f = next;
             }
-            if (cfg.has_constant_counterexample(f) || closes_diagonal_witness(f)) {
+            if (cfg.has_constant_counterexample(f) || closes_diagonal_witness(f) || closes_skolem_witness(f)) {
                 expr_ref contradiction(m.mk_false(), m);
                 m_fmls.update(i, dependent_expr(m, contradiction, nullptr, m_fmls[i].dep()));
                 return;

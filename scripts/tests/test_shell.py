@@ -493,6 +493,20 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_skolem_witness_hypothesis(self):
+        for hyp, proved in [("(R @ Z @ (U @ S))", True), ("(R @ (U @ S) @ Z)", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "skolem_witness.p").write_text(
+                    "thf(a_type,type,a:$tType).\n"
+                    "thf(goal,conjecture,![R:a>a>$o,U:(a>$o)>a]: "
+                    "(((![X:a,Y:a,Z:a]: (((R @ X @ Y) & (R @ Y @ Z)) => (R @ X @ Z))) & "
+                    f"(![S:a>$o]: ((![Z:a]: ((S @ Z) => {hyp})) & (R @ (U @ S) @ (U @ S))))) "
+                    "=> ![S:a>$o]: ?[B:a]: ![Z:a]: ((S @ Z) => (R @ Z @ B)))).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "skolem_witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_definition_witnesses(self):
         numerals = "".join(
             f"thf({name}_type,type,{name}:($i>$i)>$i>$i).\n"
