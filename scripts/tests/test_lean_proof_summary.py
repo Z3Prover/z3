@@ -159,7 +159,8 @@ class TestLeanProofSummary(unittest.TestCase):
     def test_public_page_keeps_gaps_and_failed_cases_without_private_details(self):
         records = [
             dict(key="rewrite <x>", group="Legacy", status="PARTIAL", verified="N/A",
-                 tests=[dict(problems=["internal case detail"])]),
+                 tests=[dict(name="internal case name", problems=["internal case detail"],
+                             observed=dict(scripts={"a": "ACCEPT", "b": "FAIL"}))]),
             dict(key="log-rup", group="Clause log", status="NO CASE", verified="NO CASE", tests=[]),
         ]
         html = page(records, "abc123", 42, "2026-12-17 02:00 UTC")
@@ -167,6 +168,14 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn("<code>rewrite &lt;x&gt;</code>", html)
         self.assertIn("<td>0/0</td><td>NO CASE</td><td>NO CASE</td>", html)
         self.assertIn("https://github.com/Z3Prover/z3/actions/runs/42", html)
+        self.assertLess(html.index('<figure class="coverage"'), html.index("<h1>"))
+        self.assertLess(html.index("</figure>"), html.index("Each disk is one inference rule"))
+        self.assertLess(html.index("</figure>"), html.index("<table>"))
+        self.assertIn('data-rule="rewrite &lt;x&gt;"', html)
+        self.assertIn("Lean scripts PARTIAL, verified checker N/A", html)
+        self.assertIn("Case 1, Lean scripts: PARTIAL; expectations not met", html)
+        self.assertIn('stroke-dasharray="3 3"', html)
+        self.assertNotIn("internal case name", html)
         self.assertNotIn("internal case detail", html)
         with self.assertRaisesRegex(ValueError, "no per-rule results"):
             page([], "abc123", 42, "2026-12-17 02:00 UTC")
