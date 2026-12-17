@@ -1483,6 +1483,19 @@ Retain arbitrary poles, native endpoints, unreduced subtraction and every
 coefficient/declaration/root/scope/budget guard. Keep171 producer identities
 distinct from native-DAG library counts when cloning helpers.
 
+Exact1/131072-atan offsets keep the same shared helpers and three period routes:
+cosine20ms, shape98ms, semantics410ms, angle-value56ms, final bridge284ms.
+Keep limits unchanged,180 earlier guarded ACCEPT0 DAGs and bare253 PARTIAL1.
+Freeze row253/190 variants before proof edits, then batch rows240..270/
+190 variants (221 DAGs) into one current replay; independently authenticate
+the thirty retained rows' historical artifacts and ACCEPT0 outcomes.
+Preserve arbitrary poles, native endpoints, unreduced subtraction and all
+coefficient/declaration/root/scope/budget guards. No native build is needed.
+When test-z3 is a Windows executable, run native extraction with Windows Python
+so fixture paths are native; run F*/Pulse phases in WSL. Passing /mnt/c fixture
+paths to the Windows executable can fail before proof checking. Preserve failed
+setup receipts separately rather than rewriting the successful baseline.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

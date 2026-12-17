@@ -1,3 +1,80 @@
+## Current arena1 handoff: ten onehundredthirtyonethousandseventysecond-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for onehundredthirtyonethousandseventysecond atan plus odd
+integral pi. Keep exact1/131072 multiplication, tan(atan(r)/131072), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Contract the principal
+range by131072 and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8,1/16,1/32,1/64,1/128,1/256,1/512,1/1024,1/2048,1/4096,1/8192,1/16384,1/32768,1/65536 or1/131072; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+1121 scoped controls and14 harness tests pass. Retain one hundred eighty guarded accepts/
+1080 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers20-410ms,
+final bridge284ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-atan131072-tangent.
+
+Changed and preservation checks share one221-DAG compiled replay:31 matrix
+rows and190 variants. Validate all thirty retained rows' historical artifacts
+and ACCEPT0 outcomes; no separate preservation library or timing is needed.
+
+Preserve368 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame369. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+## Published independent-guard Choice milestone: next ACCEPT
+
+Pushed6c4b135eb0a0908b9ffed277dce63b3c4d70e701 to origin/arena1, including
+the previously validated local arena propagation/equation integration.
+Immediately dispatched Bench run49987850346 with arena_ref=arena1 and
+refresh_nfv=false. No publisher, CoZ3, Pages or live visuals were queried.
+The required actual post-push arena pull was already up to date.
+Schedule5 retains its two-minute idle cadence; the next track is accept.
+
+Ten genuine frozen Basic row39 declines become exact native PASS:
+ite(c,ite(p,a,b),ite(q,a,d)) -> ite(ite(c,p,q),a,ite(c,b,d)), with its
+common-else mirror. The unchanged bounded Choice checker certifies the
+independent-guard proposal. Both private/single-use/non-root guards, gates,
+32 nodes, depth12, three atoms, four leaves and64 choices stay unchanged.
+No native arithmetic/BV/sequence-regex, primitive model, kernel or harness edit.
+Ten new guard-pair direct/public positives and focused refusals pass with
+proofs on/off; existing unrelated-guard controls now check positive factoring.
+Native inventory296 signatures/1776 artifacts; all286 retained signatures/
+1716 artifacts remain byte-identical.
+
+First-attempt four-worker incremental build42.154s; two-worker affected
+suites19.861s. Baseline/current ten-case checks0.520s/0.244s; retained controls
+3.090s/3.061s. Read-only proof-cache authentication17.788s; separate368-frame
+render72.266s. Audit736 attested/746 staged inputs passed for ten owned files.
+Preserve368 frames/37 scopes/1145 cases/1130 ACCEPT/15 PARTIAL.
+No checker acceptance gain, new F* verification or fresh replay is claimed.
+History JSON51.28MB triggered a recommendation, not a failed push; preserve
+all exact historical evidence and provenance.
+
+Production stamp remains:
+6c2bf48694510d92cdad4a18a8c6edec4688c0ef0e3056dbc5b048e99699b252
+524 source/mirror/checked identities,171 producers and unchanged harness
+authenticate;1074 scoped/3347 global controls remain exact.
+Native binary:
+181d69d6dbc44d920ab450ab7c0c1151f81789d2fa930a2f2ceb04c63341e78f
+Basic source:
+92de731268ef582a2f805ce69f851ad1bc8db7b8f33cbefaf0e3db708a7e6f30
+Expansion source:
+0922633a999638c320046c26f7a2a4aca69eeef1ccff45ccb795a6e9f0dd1865
+
+Evidence:build/arena-producer-choice-siblings-independent.
+Latest native templates:choice-siblings-independent; acceptance:atan65536-tangent.
+Completed historical helpers must not rerun. Freeze ten actual compiled native
+PARTIAL baselines before semantic edits; no next acceptance candidate is frozen.
+Preserve arbitrary unspecified choices and bare253 PARTIAL1. Keep171 producer
+identity constants separate from native-DAG library counts. Use the exact
+private warm cache, small proof lemmas and complete dependency closures.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before changing tracks.
+
 ## Current arena1 handoff: ten independent-guard sibling ITE Choice gains
 
 Ten genuine frozen Basic row39 certified declines become exact native PASS:
