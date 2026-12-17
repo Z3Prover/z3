@@ -1055,11 +1055,23 @@ negated OR with a true literal selects the inner else value. Otherwise use
 NOT(other), through the builder's exact NOT cancellation, as the residual guard.
 Keep all prior guard paths, option gates, single-use/non-root checks and
 independent Choice-packet bounds. Do not recursively push negations or extend
-negated XOR/n-ary guards through this path. Freeze ten genuine declines and
+negated n-ary guards through this path. Freeze ten genuine declines and
 cover both operand orders/polarities/outer branches, NOT cancellation,
 atom/depth/node limits, unrelated/unsupported guards and sharing/retained roots
 with proofs on/off. Authenticate unchanged proof/cache identities without
 F*/Pulse replay for this caller-only change.
+
+The same single-NOT path handles binary Boolean equality, XOR, implication and
+distinct. After substituting the matched literal's branch truth, negated
+equality leaves NOT(other) when true, other when false; negated XOR/distinct
+does the reverse. Negated implication selects the inner else arm for a false
+antecedent or true consequent. Otherwise its residual is NOT(other) for a
+matched antecedent, other for a matched consequent. Preserve implication
+order, exact-NOT polarity/cancellation and the earlier AND/OR behavior.
+Keep negated ITE/n-ary and unrelated guards refused, along with gates, atom/
+depth/node limits and sharing/retained-root guards. Freeze ten declines before
+edits; test both branches/orders/polarities with direct/public proofs on/off.
+Keep the checker unchanged and authenticate its cache instead of replaying it.
 
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
