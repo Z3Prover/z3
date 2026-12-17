@@ -21,6 +21,7 @@
 #include "ast/expr_abstract.h"
 #include "ast/for_each_expr.h"
 #include "ast/has_free_vars.h"
+#include "ast/occurs.h"
 #include "ast/ast_util.h"
 #include "ast/polymorphism_util.h"
 #include "ast/well_sorted.h"
@@ -4996,6 +4997,99 @@ public:
     }
 };
 
+// A goal not(exists ys. B) is refuted by any witness tuple ws with B[ws]
+// valid. Before definitions are eliminated as macros, the defined constants
+// are natural witnesses (e.g. Church numerals). Each candidate tuple is
+// checked by expanding the definitions and rewriting; only an instance whose
+// body rewrites to true is added, so the pass is silent on other problems.
+class tptp_definition_witness_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_formulas = 64;
+    static constexpr unsigned max_candidates = 16;
+    static constexpr unsigned max_binders = 3;
+    static constexpr unsigned max_checks = 512;
+
+public:
+    tptp_definition_witness_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s) {}
+    char const* name() const override { return "tptp-definition-witness"; }
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled() || qtail() - qhead() > max_formulas)
+            return;
+        expr_safe_replace expand(m);
+        obj_map<sort, ptr_vector<expr>> candidates;
+        unsigned num_defs = 0;
+        for (unsigned i : indices()) {
+            expr *lhs, *rhs;
+            if (m_fmls[i].dep() || !m.is_eq(m_fmls[i].fml(), lhs, rhs))
+                continue;
+            if (!is_uninterp_const(lhs))
+                std::swap(lhs, rhs);
+            if (!is_uninterp_const(lhs) || is_uninterp_const(rhs) || has_free_vars(rhs) ||
+                occurs(to_app(lhs)->get_decl(), rhs) || get_num_exprs(rhs) > 256)
+                continue;
+            expand.insert(lhs, rhs);
+            ++num_defs;
+            auto& cs = candidates.insert_if_not_there(lhs->get_sort(), ptr_vector<expr>());
+            if (cs.size() < max_candidates)
+                cs.push_back(lhs);
+        }
+        if (num_defs == 0)
+            return;
+        th_rewriter rw(m);
+        var_subst subst(m, false);
+        unsigned tail = qtail();
+        for (unsigned i = qhead(); i < tail; ++i) {
+            expr* e;
+            if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), e) || !is_exists(e) || has_free_vars(e))
+                continue;
+            quantifier* ex = to_quantifier(e);
+            unsigned n = ex->get_num_decls();
+            if (n > max_binders)
+                continue;
+            // cands[j] are the witnesses for variable j (de Bruijn index).
+            vector<ptr_vector<expr>> cands;
+            unsigned combinations = 1;
+            for (unsigned j = 0; j < n && combinations <= max_checks; ++j) {
+                auto* cs = candidates.find_core(ex->get_decl_sort(n - 1 - j));
+                if (!cs)
+                    combinations = max_checks + 1;
+                else {
+                    cands.push_back(cs->get_data().m_value);
+                    combinations *= cs->get_data().m_value.size();
+                }
+            }
+            if (combinations > max_checks)
+                continue;
+            svector<unsigned> choice(n, 0u);
+            while (true) {
+                ptr_vector<expr> args;
+                for (unsigned j = 0; j < n; ++j)
+                    args.push_back(cands[j][choice[j]]);
+                expr_ref body = subst(ex->get_expr(), args.size(), args.data());
+                expr_ref expanded(body, m);
+                for (unsigned round = 0; round < 8; ++round) {
+                    expr_ref next(m);
+                    expand(expanded, next);
+                    if (next == expanded)
+                        break;
+                    expanded = next;
+                }
+                rw(expanded);
+                if (m.is_true(expanded)) {
+                    IF_VERBOSE(3, verbose_stream() << "(tptp.definition-witness " << mk_pp(body, m) << ")\n");
+                    m_fmls.add(dependent_expr(m, m.mk_not(body), nullptr, nullptr));
+                    break;
+                }
+                unsigned j = 0;
+                for (; j < n && ++choice[j] == cands[j].size(); ++j)
+                    choice[j] = 0;
+                if (j == n)
+                    break;
+            }
+        }
+    }
+};
+
 // forall xs. C or (forall ys. P and forall zs. Q) is equivalent to the clauses
 // forall xs ys. C or P and forall xs zs. C or Q. Triggers of the outer
 // quantifier cannot use terms under the nested universals, so the split is
@@ -5761,6 +5855,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
+                t->add_simplifier(alloc(tptp_definition_witness_simplifier, m, st));
                 if (do_lambda) {
                     t->add_simplifier(alloc(lambda_simplifier, m, p, st));
                     t->add_simplifier(alloc(rewriter_simplifier, m, p, st));

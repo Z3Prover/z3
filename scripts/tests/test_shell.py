@@ -493,6 +493,23 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_definition_witnesses(self):
+        numerals = "".join(
+            f"thf({name}_type,type,{name}:($i>$i)>$i>$i).\n"
+            f"thf({name}_def,definition,{name} = (^[F:$i>$i,X:$i]: {'(F @ ' * k}X{')' * k})).\n"
+            for k, name in enumerate(["zero", "one", "two", "three"]))
+        declarations = (numerals
+                        + "thf(plus_type,type,plus:(($i>$i)>$i>$i)>(($i>$i)>$i>$i)>($i>$i)>$i>$i).\n"
+                        "thf(plus_def,definition,plus = (^[N:($i>$i)>$i>$i,M:($i>$i)>$i>$i,F:$i>$i,X:$i]: "
+                        "(N @ F @ (M @ F @ X)))).\n")
+        for goal, proved in [("?[N:($i>$i)>$i>$i,M:($i>$i)>$i>$i]: ((plus @ N @ N) = (plus @ one @ M))", True),
+                             ("?[N:($i>$i)>$i>$i]: ((plus @ N @ N) = three)", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "definition_witness.p").write_text(declarations + f"thf(goal,conjecture,{goal}).\n")
+                result = self.run_z3("-tptp", "-T:2", "definition_witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_nested_universal_split(self):
         declarations = ("thf(it_type,type,it:($i>$i>$i)>$i>($i>$i)>$i).\nthf(mon_type,type,mon:($i>$i>$i)>$o).\n"
                         "thf(s_type,type,s:$i>$i).\nthf(seg_type,type,seg:$i>$i).\nthf(e_type,type,e:$i).\n"
