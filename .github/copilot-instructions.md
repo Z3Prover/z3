@@ -1844,6 +1844,18 @@ Record and inspect all five focused per-declaration timings before expensive
 replay, not only while recording history afterward. Split a slow shared
 composition first; do not raise proof limits or weaken the profile gate.
 
+Exact12/13-atan offsets split ratio coefficient/cosine composition from the
+shared AST semantics lemma. The extracted ratio lemma takes207ms; the shared
+semantics drops from914ms to619ms despite the additional coefficient.
+Cosine22ms, shape127ms, angle-value58ms and period bridge311ms remain below
+the unchanged1000ms per-declaration gate. The complete30-source focused closure
+passes first attempt in16.607s. Inspect all six profiles before costly replay.
+Freeze row253/350 variants, then replay rows240..270/350 variants in one library;
+preserve340 earlier guarded accepts, thirty retained rows and bare253 PARTIAL1.
+Authenticate numerator12 and denominator13; retain unsupported1/3 and
+negative12/13 refusals. Keep the three period routes, arbitrary pole choices,
+complete implementation closure and existing limits. Do not rebuild native code.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

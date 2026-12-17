@@ -655,6 +655,13 @@ let lemma_eleventwelfths_atan_cos_positive (b:T.analytic_basis) (p:T.principal_b
   b.T.law_upper_semicircle (a +. b.T.pi /. 2.0R);
   assert (T.cos b a >. 0.0R)
 
+let lemma_twelvethirteenths_atan_cos_positive (b:T.analytic_basis) (p:T.principal_basis b) (x:real)
+  : Lemma (T.cos b (12.0R *. T.atan b p x /. 13.0R) >. 0.0R) =
+  let a = 12.0R *. T.atan b p x /. 13.0R in
+  T.lemma_trig_phase b a;
+  b.T.law_upper_semicircle (a +. b.T.pi /. 2.0R);
+  assert (T.cos b a >. 0.0R)
+
 #push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims FStar.Real FStar.Pervasives FStar.Pervasives.Native Z3.Ast.Syntax Z3.Arith.Linear.Syntax Z3.Arith.Transcendental.InverseDispatch Z3.Arith.Transcendental.RewriteDispatch'"
 let lemma_negative_angle_shape (angle base offset:expr) (k:int)
   : Lemma (requires negative_guarded_angle angle == Some (base, offset, k))
@@ -706,6 +713,59 @@ let lemma_fractional_angle_shape (angle base offset:expr) (k:int)
      | true, Some _ -> ()
      | _, _ -> ())
   | _ -> ()
+
+let lemma_fractional_ratio_cos_positive (m:interpretation) (n:expr) (x:real)
+  : Lemma (requires get_sort n == A.real_s /\
+          (A.numeral n == Some (1, 5) \/
+           A.numeral n == Some (2, 3) \/
+           A.numeral n == Some (3, 4) \/
+           A.numeral n == Some (4, 5) \/
+           A.numeral n == Some (5, 6) \/
+           A.numeral n == Some (6, 7) \/
+           A.numeral n == Some (7, 8) \/
+           A.numeral n == Some (8, 9) \/
+           A.numeral n == Some (9, 10) \/
+           A.numeral n == Some (10, 11) \/
+           A.numeral n == Some (11, 12) \/
+           A.numeral n == Some (12, 13)))
+          (ensures T.cos m.base.X.basis
+            (value m n *. T.atan m.base.X.basis m.base.X.principal x) >. 0.0R) =
+  if A.numeral n = Some (1, 5) then (
+    lemma_numeral_value m n 1 5;
+    lemma_fifth_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else if A.numeral n = Some (2, 3) then (
+    lemma_numeral_value m n 2 3;
+    lemma_twothirds_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else if A.numeral n = Some (3, 4) then (
+    lemma_numeral_value m n 3 4;
+    lemma_threequarters_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else if A.numeral n = Some (4, 5) then (
+    lemma_numeral_value m n 4 5;
+    lemma_fourfifths_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else if A.numeral n = Some (5, 6) then (
+    lemma_numeral_value m n 5 6;
+    lemma_fivesixths_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else if A.numeral n = Some (6, 7) then (
+    lemma_numeral_value m n 6 7;
+    lemma_sixsevenths_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else if A.numeral n = Some (7, 8) then (
+    lemma_numeral_value m n 7 8;
+    lemma_seveneighths_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else if A.numeral n = Some (8, 9) then (
+    lemma_numeral_value m n 8 9;
+    lemma_eightninths_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else if A.numeral n = Some (9, 10) then (
+    lemma_numeral_value m n 9 10;
+    lemma_ninetenths_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else if A.numeral n = Some (10, 11) then (
+    lemma_numeral_value m n 10 11;
+    lemma_tenelevenths_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else if A.numeral n = Some (11, 12) then (
+    lemma_numeral_value m n 11 12;
+    lemma_eleventwelfths_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else (
+    lemma_numeral_value m n 12 13;
+    lemma_twelvethirteenths_atan_cos_positive m.base.X.basis m.base.X.principal x)
 
 let lemma_fractional_atan (m:interpretation) (e:expr)
   : Lemma (requires fractional_atan e)
@@ -780,39 +840,7 @@ let lemma_fractional_atan (m:interpretation) (e:expr)
        else if A.numeral n = Some (1, 2097152) then (
          lemma_numeral_value m n 1 2097152;
          lemma_twomillionninetyseventhousandonehundredfiftysecond_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else if A.numeral n = Some (1, 5) then (
-         lemma_numeral_value m n 1 5;
-         lemma_fifth_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else if A.numeral n = Some (2, 3) then (
-         lemma_numeral_value m n 2 3;
-         lemma_twothirds_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else if A.numeral n = Some (3, 4) then (
-         lemma_numeral_value m n 3 4;
-         lemma_threequarters_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else if A.numeral n = Some (4, 5) then (
-         lemma_numeral_value m n 4 5;
-         lemma_fourfifths_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else if A.numeral n = Some (5, 6) then (
-         lemma_numeral_value m n 5 6;
-         lemma_fivesixths_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else if A.numeral n = Some (6, 7) then (
-         lemma_numeral_value m n 6 7;
-         lemma_sixsevenths_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else if A.numeral n = Some (7, 8) then (
-         lemma_numeral_value m n 7 8;
-         lemma_seveneighths_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else if A.numeral n = Some (8, 9) then (
-         lemma_numeral_value m n 8 9;
-         lemma_eightninths_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else if A.numeral n = Some (9, 10) then (
-         lemma_numeral_value m n 9 10;
-         lemma_ninetenths_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else if A.numeral n = Some (10, 11) then (
-         lemma_numeral_value m n 10 11;
-         lemma_tenelevenths_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
-       else (
-         lemma_numeral_value m n 11 12;
-         lemma_eleventwelfths_atan_cos_positive m.base.X.basis m.base.X.principal (value m x))
+       else lemma_fractional_ratio_cos_positive m n (value m x)
      | _ -> ())
   | _ -> ()
 
