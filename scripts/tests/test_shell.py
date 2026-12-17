@@ -477,6 +477,19 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_diagonal_existential_consequence(self):
+        for last, proved in [("W", True), ("Z", False)]:
+            with self.subTest(last=last):
+                (self.root / "diagonal_consequence.p").write_text(
+                    "thf(cP,type,cP:$i>$i>$i>$o).\n"
+                    "thf(goal,conjecture,?[W:$i]: "
+                    "((![X:$i]: (?[Y:$i]: (cP @ W @ X @ Y))) => "
+                    f"(?[Z:$i]: (cP @ Z @ Z @ {last})))).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "diagonal_consequence.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_goal_disequality_term_literal(self):
         declarations = ("thf(in_type,type,in:$i>$i>$o).\nthf(empty_type,type,emptyset:$i).\n"
                         "thf(subset_type,type,subset:$i>$i>$o).\nthf(setminus_type,type,setminus:$i>$i>$i).\n"

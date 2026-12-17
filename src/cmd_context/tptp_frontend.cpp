@@ -4099,6 +4099,66 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
 class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
     bool m_choice;
 
+    bool closes_diagonal_witness(expr* f) {
+        expr* outer;
+        if (!m.is_not(f, outer) || !is_exists(outer))
+            return false;
+        quantifier* q = to_quantifier(outer);
+        expr* body = q->get_expr();
+        if (!m.is_or(body) || to_app(body)->get_num_args() != 2 || get_num_exprs(body) > 128)
+            return false;
+
+        for (unsigned i = 0; i < 2; ++i) {
+            expr* antecedent;
+            expr* consequent = to_app(body)->get_arg(i);
+            if (!is_exists(consequent) || !m.is_not(to_app(body)->get_arg(1 - i), antecedent) ||
+                !is_forall(antecedent))
+                continue;
+            quantifier* all = to_quantifier(antecedent);
+            if (!is_exists(all->get_expr()))
+                continue;
+            quantifier* source = to_quantifier(all->get_expr());
+            quantifier* target = to_quantifier(consequent);
+            unsigned witnesses = source->get_num_decls();
+            unsigned source_vars = witnesses + all->get_num_decls() + q->get_num_decls();
+            unsigned target_vars = target->get_num_decls() + q->get_num_decls();
+            if (source_vars > 8 || target_vars > 8)
+                continue;
+
+            // In the refutation the outer variables are universal and independent
+            // across the two conjuncts. Give all source universals of each sort
+            // one value. A repeated target variable must then match only source
+            // universals, or repeated occurrences of the very same witness.
+            unsigned_vector bindings;
+            bindings.resize(target_vars, source_vars);
+            vector<std::pair<expr*, expr*>> todo;
+            todo.push_back({source->get_expr(), target->get_expr()});
+            unsigned steps = 0;
+            while (!todo.empty() && ++steps <= 128) {
+                auto [s, t] = todo.back();
+                todo.pop_back();
+                if (is_var(s) && is_var(t) && s->get_sort() == t->get_sort()) {
+                    unsigned from = to_var(s)->get_idx(), to = to_var(t)->get_idx();
+                    if (from >= source_vars || to >= target_vars)
+                        return false;
+                    unsigned binding = from < witnesses ? from : witnesses;
+                    if (bindings[to] != source_vars && bindings[to] != binding)
+                        return false;
+                    bindings[to] = binding;
+                }
+                else if (is_app(s) && is_app(t) && to_app(s)->get_decl() == to_app(t)->get_decl() &&
+                         to_app(s)->get_num_args() == to_app(t)->get_num_args()) {
+                    for (unsigned j = 0; j < to_app(s)->get_num_args(); ++j)
+                        todo.push_back({to_app(s)->get_arg(j), to_app(t)->get_arg(j)});
+                }
+                else
+                    return false;
+            }
+            return todo.empty();
+        }
+        return false;
+    }
+
     bool is_diagonal_instance(quantifier* source, quantifier* target) {
         unsigned n = source->get_num_decls(), k = target->get_num_decls();
         if (n != k + 1 || n > 6 || get_num_exprs(source->get_expr()) > 512)
@@ -4562,7 +4622,7 @@ public:
                 rewrite(next);
                 f = next;
             }
-            if (cfg.has_constant_counterexample(f)) {
+            if (cfg.has_constant_counterexample(f) || closes_diagonal_witness(f)) {
                 expr_ref contradiction(m.mk_false(), m);
                 m_fmls.update(i, dependent_expr(m, contradiction, nullptr, m_fmls[i].dep()));
                 return;
