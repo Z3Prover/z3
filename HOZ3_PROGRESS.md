@@ -28,6 +28,7 @@
 | Predicate separation | 2132 | 2390 | 391 | 4495 |
 | Pointwise predicate elimination | 2132 | 2390 | 391 | 4495 |
 | Constant function witnesses | 2141 | 2390 | 388 | 4495 |
+| THF connective arguments | 2140 | 2390 | 387 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -807,3 +808,7 @@ negation precedence inside an argument.
 **Focused comparison.** On the original files, Z3 now proves
 `SYO024^1.p` in **0.024 s** and `SYO042^2.p` in **0.022 s**.
 The preceding Z3 returned `GaveUp` on both after a parse error.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,140** of 4,495 problems at 5 s, compared with **2,141** in the preceding published sweep under the same settings. Fast Vampire misses changed **388 -> 387**. The raw comparison had 5 gains and 6 losses. A six-worker paired recheck reproduced 3 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SYO024^1.p`, `SYO042^1.p`, `SYO042^2.p`.
