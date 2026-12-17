@@ -3008,8 +3008,9 @@ namespace {
 struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
     ast_manager& m;
     array_util a;
+    bool m_choice;
 
-    explicit tptp_lambda_rewriter_cfg(ast_manager& m) : m(m), a(m) {}
+    tptp_lambda_rewriter_cfg(ast_manager& m, bool choice) : m(m), a(m), m_choice(choice) {}
     bool pre_visit(expr* e) { return has_quantifiers(e); }
     bool rewrite_patterns() const { return false; }
 
@@ -3315,7 +3316,11 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
     // Under choice, exists F. forall xs. B(xs, F(xs)) is equivalent to
     // forall xs. exists y. B(xs, y) when F is only applied to exactly the
     // point variables xs; the universal dual is handled the same way.
+    // Without choice only the first implies the second, so the rewrite is
+    // disabled when choice is not assumed.
     bool eliminate_pointwise_function(quantifier* q, expr* body, expr_ref& result) {
+        if (!m_choice)
+            return false;
         bool universal = is_forall(q);
         if (q->get_num_decls() != 1 || !(universal ? is_exists(body) : is_forall(body)))
             return false;
@@ -3903,14 +3908,15 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
 };
 
 class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
+    bool m_choice;
 public:
-    tptp_lambda_witness_simplifier(ast_manager& m, dependent_expr_state& s) :
-        dependent_expr_simplifier(m, s) {}
+    tptp_lambda_witness_simplifier(ast_manager& m, dependent_expr_state& s, bool choice) :
+        dependent_expr_simplifier(m, s), m_choice(choice) {}
     char const* name() const override { return "tptp-lambda-witness"; }
     void reduce() override {
         if (proofs_enabled() || m.proofs_enabled())
             return;
-        tptp_lambda_rewriter_cfg cfg(m);
+        tptp_lambda_rewriter_cfg cfg(m, m_choice);
         rewriter_tpl<tptp_lambda_rewriter_cfg> lambda_rw(m, false, cfg);
         th_rewriter rewrite(m);
         expr_ref f(m), next(m);
@@ -4103,7 +4109,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool do_leibniz = tptp().leibniz_instantiation();
             bool do_equational = tptp().equational_overlaps();
             bool do_witness = tptp().lambda_witnesses();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool choice = tptp().choice();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, choice](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 if (do_lambda) {
@@ -4115,7 +4122,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                     t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 }
                 if (do_witness)
-                    t->add_simplifier(alloc(tptp_lambda_witness_simplifier, m, st));
+                    t->add_simplifier(alloc(tptp_lambda_witness_simplifier, m, st, choice));
                 if (do_equational)
                     t->add_simplifier(alloc(tptp_equational_simplifier, m, st));
                 return t.detach();

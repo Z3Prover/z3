@@ -399,6 +399,12 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 result = self.run_z3("-tptp", "-T:5", "choice.p")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
+                # The Skolem property is not a theorem without choice, so the
+                # rewrite must not prove it when choice is not assumed.
+                if proves and formula.startswith("(!"):
+                    result = self.run_z3("-tptp", "-T:2", "tptp.choice=false", "choice.p")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
     def test_tptp_function_space_equality(self):
         cases = [
