@@ -3009,6 +3009,9 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
     ast_manager& m;
     array_util a;
     bool m_choice;
+    // Instances are only added in a final pass, after the eliminations above
+    // have reached their fixpoint, so they cannot hide definitions.
+    bool m_add_instances = false;
 
     tptp_lambda_rewriter_cfg(ast_manager& m, bool choice) : m(m), a(m), m_choice(choice) {}
     bool pre_visit(expr* e) { return has_quantifiers(e); }
@@ -3521,6 +3524,72 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return true;
     }
 
+    // True if the binary relation variable with index 0 occurs in `body` other
+    // than as the head of a full two-argument application. Fully applied
+    // relations are instantiated by MBQI; partial applications are not.
+    bool has_partial_application(expr* body) {
+        std::unordered_set<uint64_t> visited;
+        auto is_relation = [&](expr* e, unsigned depth) {
+            return is_var(e) && to_var(e)->get_idx() == depth;
+        };
+        auto visit = [&](auto& self, expr* e, unsigned depth) -> bool {
+            if (!visited.insert((static_cast<uint64_t>(e->get_id()) << 16) | (depth & 0xffff)).second)
+                return false;
+            if (is_relation(e, depth))
+                return true;
+            if (is_quantifier(e))
+                return self(self, to_quantifier(e)->get_expr(), depth + to_quantifier(e)->get_num_decls());
+            if (!is_app(e))
+                return false;
+            if (a.is_select(e) && to_app(e)->get_num_args() == 2) {
+                expr* inner = to_app(e)->get_arg(0);
+                if (a.is_select(inner) && to_app(inner)->get_num_args() == 2 &&
+                    is_relation(to_app(inner)->get_arg(0), depth))
+                    return self(self, to_app(inner)->get_arg(1), depth) ||
+                        self(self, to_app(e)->get_arg(1), depth);
+            }
+            for (expr* arg : *to_app(e))
+                if (self(self, arg, depth))
+                    return true;
+            return false;
+        };
+        return visit(visit, body, 0);
+    }
+
+    // Primitive instantiation with equality: exists R : A -> A -> Bool. Phi(R)
+    // is equivalent to Phi(fun x y => x = y) or exists R. Phi(R). The instance
+    // exposes the equality relation, which E-matching cannot synthesize.
+    bool add_equality_relation_instance(quantifier* q, expr* body, expr_ref& result) {
+        static symbol const instantiated("tptp-equality-relation-instance");
+        constexpr unsigned max_body_size = 512;
+        if (!m_add_instances || !is_exists(q) || q->get_num_decls() != 1 ||
+            q->get_qid() == instantiated)
+            return false;
+        sort* relation = q->get_decl_sort(0);
+        if (!a.is_array(relation) || get_array_arity(relation) != 1)
+            return false;
+        sort* domain = get_array_domain(relation, 0);
+        sort* partial = get_array_range(relation);
+        if (m.is_bool(domain) || !a.is_array(partial) || get_array_arity(partial) != 1 ||
+            get_array_domain(partial, 0) != domain || !m.is_bool(get_array_range(partial)) ||
+            get_num_exprs(body) > max_body_size || !has_partial_application(body))
+            return false;
+        symbol x_name("x"), y_name("y");
+        expr_ref witness(m.mk_eq(m.mk_var(1, domain), m.mk_var(0, domain)), m);
+        witness = m.mk_lambda(1, &domain, &y_name, witness);
+        witness = m.mk_lambda(1, &domain, &x_name, witness);
+        expr_ref variable(m.mk_var(0, relation), m), instance(body, m), lowered(m);
+        expr_safe_replace subst(m);
+        subst.apply_substitution(variable, witness, instance);
+        inv_var_shifter shift(m);
+        shift(instance, 1, lowered);
+        symbol name = q->get_decl_name(0);
+        expr_ref retained(m.mk_quantifier(exists_k, 1, &relation, &name, body, q->get_weight(),
+                                          instantiated), m);
+        result = m.mk_or(lowered, retained);
+        return true;
+    }
+
     bool eliminate_function_observations(quantifier* q, expr* premise, expr* conclusion,
                                          expr_ref& result) {
         if (q->get_num_decls() != 1)
@@ -3571,6 +3640,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
                            expr_ref& result, proof_ref&) {
         if (is_lambda(q))
             return false;
+        if (m_add_instances)
+            return add_equality_relation_instance(q, body, result);
         if (eliminate_defined_lambda(q, body, result))
             return true;
         if (eliminate_pointwise_predicate(q, body, result))
@@ -3934,6 +4005,15 @@ public:
                 rewrite(next);
                 if (f == next)
                     break;
+                f = next;
+            }
+            cfg.m_add_instances = true;
+            lambda_rw.reset();
+            lambda_rw(f, next, pr);
+            cfg.m_add_instances = false;
+            lambda_rw.reset();
+            if (f != next) {
+                rewrite(next);
                 f = next;
             }
             if (cfg.has_constant_counterexample(f)) {

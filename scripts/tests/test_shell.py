@@ -406,6 +406,21 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_equality_relation_instance(self):
+        cases = [
+            ("?[R:$i>$i>$o]: ![X:$i,Y:$i]: (((R @ X) = (R @ Y)) => (X = Y))", True),
+            ("![C:$i,D:$i]: ((C != D) => ?[R:$i>$i>$o]: ((R @ C) != (R @ D)))", True),
+            ("?[R:$i>$i>$o]: (((R @ c) = (R @ c)) & (R @ c @ c) & ~(R @ c @ c))", False),
+        ]
+        for formula, proves in cases:
+            with self.subTest(formula=formula):
+                (self.root / "relation_instance.p").write_text(
+                    f"thf(c_type,type,c:$i).\nthf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "relation_instance.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
+
     def test_tptp_function_space_equality(self):
         cases = [
             ("(![S:$i>$o,T:$i>$o]: (S = T)) => (p @ c @ c)", True),
