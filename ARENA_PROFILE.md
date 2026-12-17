@@ -1,3 +1,55 @@
+Separate366-frame visual render:72.995s.
+
+## Ten cross-branch sibling ITE Choice signatures: 2026-12-16
+
+Ten genuine Basic row39 native producer gains, zero checker acceptance gains.
+Two cross-branch Choice compositions reuse the bounded packet and primitive model.
+Retain276 signatures/1656 artifacts; no proof/kernel/harness change.
+
+| Phase | Wall seconds |
+|---|---:|
+| build-2 | 20.987 |
+| native-tests-2 | 19.426 |
+| cache | 11.656 |
+| baseline | 0.514 |
+| current | 0.254 |
+| baseline-controls | 2.951 |
+| current-controls | 2.844 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build-2                 ########## 20.987s
+native-tests-2          ########## 19.426s
+cache                   ###### 11.656s
+baseline                # 0.514s
+current                 # 0.254s
+baseline-controls       # 2.951s
+current-controls        # 2.844s
+```
+
+Four-worker final incremental test-z3 build:20.987s.
+Includes Git-version reconfiguration/dependents, not a clean build.
+Two focused native suites:19.426s, two workers.
+Twenty-six new direct/public positives and82 additional refusal classes pass with proofs
+on/off, covering parameter/atom/depth/packet bounds, unmatched guards/values
+and each inner ITE's sharing/root protection.
+The first build passed in39.926s; the first native suite run failed in19.576s
+on a later equality-sorting assertion that assumed declaration-ID order.
+The expanded test allocation history exposed that assumption. Select the
+unsorted input and sorted expected equality by declaration ID, retaining
+the parameter-gated canonicalization check. Keep both original receipts.
+The final incremental rebuild and suite timings above exclude those attempts.
+No failed proof or increased limits.
+Old-binary sources bind to the frozen receipt, not edited worktree hashes.
+Retain276 signatures/1656 exact artifacts. Read-only proof/cache authentication:
+11.656s,524 sources/171 producers and unchanged harness.
+Reuse exact1/32768 stamp4cc345bd;1027 scoped/3347 global controls stay exact.
+No unnecessary F*/Pulse replay, shell/bindings builds or unrelated suites.
+Native build and arena_rewriter runtime are validation costs, not proof costs.
+Four build workers, then two test workers; aggregate ceiling eight.
+End-to-end task wall was not separately instrumented; do not sum overlapping
+command walls. Record the single visual render separately.
+
 Separate365-frame visual render:69.902s.
 
 ## Ten thirtytwothousandsevenhundredsixtyeighth-atan tangent native-only gains: 2026-12-16

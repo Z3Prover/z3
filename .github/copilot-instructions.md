@@ -905,6 +905,18 @@ be on either inner ITE. Keep the then-side guard as the candidate's outer guard
 and swap the inspected else branches in both cases. Extend the shared test
 helper with explicit same/else-NOT/then-NOT orientations; preserve all earlier
 targets, privacy/root controls, option gates and packet limits.
+
+Cross-position common values in sibling Choices can use Boolean guard equality:
+`ite(c,ite(p,a,b),ite(p,d,a)) -> ite((= c p),a,ite(c,b,d))`, with the common-else
+mirror. Apply the same exact same/complementary guard normalization and require
+both inner ITEs private and non-root. The existing Choice packet independently
+certifies the result; do not extend Boolean equivalence or raise its limits.
+Include cross-position mode in the shared direct/public and refusal tests.
+The extra equality can exceed32 packet nodes: nested equality guards and
+complemented conjunctions must retain their bounded refusal behavior.
+Equality-sorting tests must choose the unsorted input by declaration ID;
+allocation history can invalidate an assumed x-before-y ordering.
+
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
 setup receipts before retrying; never publish renamed checksum metadata.

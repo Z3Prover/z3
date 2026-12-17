@@ -1,3 +1,68 @@
+## Current arena1 handoff: ten cross-branch sibling ITE Choice gains
+
+Ten genuine frozen Basic row39 certified declines become exact native PASS:
+ite(c,ite(p,a,b),ite(p,d,a)) -> ite(c=p,a,ite(c,b,d)), and its common-else mirror. The existing Choice packet
+checks the candidate. Keep ite_extra_rules, elim_ite and !elim_and gates,
+single-use/root/privacy checks,32 nodes,depth12, three atoms, four leaves,
+64 choices, cancellation and rollback. No carrier/model/kernel/harness change.
+Twenty-six new direct/public positives, focused refusals and both affected suites pass.
+Retain276 signatures/1656 artifacts,524 proof identities,171 producers,
+1027 scoped/3347 global controls,365 exact frames,37 scopes and1145 cases.
+Append producer frame366, zero checker acceptance/matrix producer-tick gains.
+No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-siblings-cross.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before switching to ten genuine native-DAG ACCEPT gains.
+Keep the two-minute idle schedule active.
+
+## Published exact1/32768 acceptance milestone: next native REWRITE
+
+Pushed415da6865dbb13128e95b505f1cb30ae71af09ce to origin/arena1.
+Immediately dispatched Bench run49981516436 with arena_ref=arena1 and
+refresh_nfv=false. No publisher/CoZ3/Pages completion was queried.
+The required actual post-push arena pull was already up to date.
+Schedule5 remains on the two-minute idle cadence; the next track is rewrite.
+
+Ten genuine compiled native-DAG PARTIAL1-to-ACCEPT0 conversions, zero matrix-row
+gains. Exact1/32768 extends the bounded fractional path and same three period
+routes. Preserve arbitrary poles, native endpoints, unreduced subtraction and
+bare253 PARTIAL1. All190 retained DAGs/1140 artifacts remain exact; ten gains
+retain60 artifacts. Preserve365 frames/37 scopes/1145 cases/1130 ACCEPT/
+15 PARTIAL/zero unsupported. Matrix results are byte-identical.
+Native inventory276 signatures/1656 artifacts is unchanged.
+
+Frozen baseline170.407s includes625-source archival before semantic edits.
+The exact warm-cache preflight passes; no setup/proof retry or cold cache.
+Complete30-source focused closure15.519s: cosine20ms, shape90ms,
+semantics359ms, angle-value57ms, final bridge296ms at unchanged limits.
+Fourteen harness tests50.096s; fixture dependency parsing3.679s.
+One201-DAG current replay236.482s covers31 rows/170 variants and1027 scoped
+controls. Production gate53.809s, four-fixture verification81.995s, extraction
+18.369s, GCC15 compilation25.864s; residual56.445s is not further partitioned.
+Cache authentication10.664s; separate365-frame render69.902s.
+Audit734 attested/744 staged inputs passed for13 owned files.
+Retain980 earlier scoped and3347 global controls,524 source/mirror/checked
+identities and171 producer identities;522 production identities are unchanged.
+No native build or unrelated tests.
+
+Production stamp:
+4cc345bd67f66b18023960d7bb2275a1ff726319c2f57981e3b2cb33fa426d82
+Native binary remains:
+ee2f1574eb328de2023e1c886c5851372a0bde5561c42bee1b38e263281903d8
+Basic source:
+a8320698f4f5fe7d76eeb7cf5952db3b3099da3abf9087201e8b9d4cc7b2301e
+Expansion source:
+f711df42df6599ad790ca10a94e94b3794e191b5251d713e41aed0cebf824190
+
+Evidence:build/arena-accept-atan32768-tangent. The completed atan32768-tangent
+helpers are historical, not rerunnable current commands.
+Latest native templates remain choice-siblings-reverse; update their parent,
+proof stamp, current acceptance receipt, frame/control counts and source IDs.
+No next rewrite candidate has yet been chosen or frozen.
+Freeze genuine declines before editing producers; preserve refusal/root/sharing
+guards and exact retained artifacts. Push only arena1, immediately dispatch
+Bench without polling, then actually pull arena before changing tracks.
+
 ## Current arena1 handoff: ten thirtytwothousandsevenhundredsixtyeighth-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for thirtytwothousandsevenhundredsixtyeighth atan plus odd

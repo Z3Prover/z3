@@ -941,73 +941,83 @@ void tst_arena_certified_expansion() {
             boolean_params.reset();
             boolean_params.append(else_params);
             basic.updt_params(boolean_params);
-            auto sibling_source = [&](expr* condition, bool common_then, unsigned orientation = 0) {
+            auto sibling_source = [&](expr* condition, bool common_then, unsigned orientation = 0, bool crossed = false) {
                 expr_ref left_condition(orientation == 2 ? m.mk_not(condition) : condition, m);
                 expr_ref left(m.mk_ite(left_condition, a_value, common_then ? b_value : c_value), m);
-                expr_ref right(m.mk_ite(condition, common_then ? a_value : b_value, c_value), m);
-                if (orientation != 0) {
-                    expr_ref right_condition(orientation == 1 ? m.mk_not(condition) : condition, m);
-                    right = m.mk_ite(right_condition, c_value, common_then ? a_value : b_value);
-                }
+                expr_ref right_condition(orientation == 1 ? m.mk_not(condition) : condition, m);
+                expr* yes = common_then ? a_value.get() : b_value.get();
+                expr* no = c_value.get();
+                if (crossed) std::swap(yes, no);
+                if (orientation != 0) std::swap(yes, no);
+                expr_ref right(m.mk_ite(right_condition, yes, no), m);
                 return expr_ref(m.mk_ite(p, left, right), m);
             };
-            auto siblings = [&](expr* condition, bool common_then, bool accepted, unsigned orientation = 0) {
-                expr_ref source(sibling_source(condition, common_then, orientation), m);
+            auto siblings = [&](expr* condition, bool common_then, bool accepted, unsigned orientation = 0, bool crossed = false) {
+                expr_ref source(sibling_source(condition, common_then, orientation, crossed), m);
                 expr_ref other(m.mk_ite(p, common_then ? b_value : a_value,
                                          common_then ? c_value : b_value), m);
                 expr_ref guard(orientation == 2 ? m.mk_not(condition) : condition, m);
+                if (crossed) guard = m.mk_eq(p, guard);
                 expr_ref expected(common_then ? m.mk_ite(guard, a_value, other) :
                                                 m.mk_ite(guard, other, c_value), m);
                 if (accepted) boolean_check(source, expected, true);
                 else check(basic, source, nullptr);
             };
             expr* sibling_conditions[] = {q, r, not_q, not_r, qr_equal, qr};
-            for (unsigned orientation : {0u, 1u, 2u}) {
-                for (bool common_then : {true, false}) {
-                    for (expr* condition : sibling_conditions)
-                        siblings(condition, common_then, true, orientation);
-                    siblings(else_over_atoms, common_then, false, orientation);
-                    siblings(deep, common_then, false, orientation);
-                    siblings(else_over_nodes, common_then, false, orientation);
-                    expr_ref source(sibling_source(q, common_then, orientation), m);
-                    expr* left = to_app(source)->get_arg(1);
-                    expr* right = to_app(source)->get_arg(2);
-                    expr_ref unmatched(m.mk_ite(r, common_then ? a_value : b_value, c_value), m);
-                    expr_ref unmatched_source(m.mk_ite(p, left, unmatched), m);
-                    check(basic, unmatched_source, nullptr);
-                    expr_ref no_common(m.mk_ite(orientation == 1 ? not_q : q,
-                                               common_then ? c_value : b_value, relation_z), m);
-                    expr_ref no_common_source(m.mk_ite(p, left, no_common), m);
-                    check(basic, no_common_source, nullptr);
-                    for (unsigned side : {1u, 2u}) {
-                        expr* inner = side == 1 ? left : right;
-                        expr_ref observed(m.mk_eq(inner, relation_z), m);
-                        expr_ref shared_guard(m.mk_and(p, observed), m);
-                        expr_ref shared(m.mk_ite(shared_guard, left, right), m);
-                        check(basic, shared, nullptr);
-                        auto mark = a.mark();
-                        auto id = bridge.import_expr(source);
-                        auto slot = a.add_root(a.arg(id, side));
-                        auto nodes = a.num_nodes();
-                        arena::node_id result;
-                        symbol label;
-                        ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
-                        ++rejected;
-                        a.remove_root(slot);
-                        a.rollback(mark);
-                        ENSURE(a.num_nodes() == 0 && a.check_invariant());
-                    }
-                }
-            }
-            for (unsigned i = 0; i < 3; ++i) {
+            for (bool crossed : {false, true}) {
                 boolean_params.reset();
                 boolean_params.append(else_params);
-                boolean_params.set_bool(i == 0 ? "ite_extra_rules" : i == 1 ? "elim_ite" : "elim_and",
-                                        i == 2);
                 basic.updt_params(boolean_params);
                 for (unsigned orientation : {0u, 1u, 2u}) {
-                    siblings(q, true, false, orientation);
-                    siblings(q, false, false, orientation);
+                    for (bool common_then : {true, false}) {
+                        for (expr* condition : sibling_conditions) {
+                            bool accepted = !crossed || (condition != qr_equal.get() &&
+                                (orientation == 0 || condition != qr.get()));
+                            siblings(condition, common_then, accepted, orientation, crossed);
+                        }
+                        siblings(else_over_atoms, common_then, false, orientation, crossed);
+                        siblings(deep, common_then, false, orientation, crossed);
+                        siblings(else_over_nodes, common_then, false, orientation, crossed);
+                        expr_ref source(sibling_source(q, common_then, orientation, crossed), m);
+                        expr* left = to_app(source)->get_arg(1);
+                        expr* right = to_app(source)->get_arg(2);
+                        expr_ref unmatched(m.mk_ite(r, common_then ? a_value : b_value, c_value), m);
+                        expr_ref unmatched_source(m.mk_ite(p, left, unmatched), m);
+                        check(basic, unmatched_source, nullptr);
+                        expr_ref no_common(m.mk_ite(orientation == 1 ? not_q : q,
+                                                   common_then ? c_value : b_value, relation_z), m);
+                        expr_ref no_common_source(m.mk_ite(p, left, no_common), m);
+                        check(basic, no_common_source, nullptr);
+                        for (unsigned side : {1u, 2u}) {
+                            expr* inner = side == 1 ? left : right;
+                            expr_ref observed(m.mk_eq(inner, relation_z), m);
+                            expr_ref shared_guard(m.mk_and(p, observed), m);
+                            expr_ref shared(m.mk_ite(shared_guard, left, right), m);
+                            check(basic, shared, nullptr);
+                            auto mark = a.mark();
+                            auto id = bridge.import_expr(source);
+                            auto slot = a.add_root(a.arg(id, side));
+                            auto nodes = a.num_nodes();
+                            arena::node_id result;
+                            symbol label;
+                            ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
+                            ++rejected;
+                            a.remove_root(slot);
+                            a.rollback(mark);
+                            ENSURE(a.num_nodes() == 0 && a.check_invariant());
+                        }
+                    }
+                }
+                for (unsigned i = 0; i < 3; ++i) {
+                    boolean_params.reset();
+                    boolean_params.append(else_params);
+                    boolean_params.set_bool(i == 0 ? "ite_extra_rules" : i == 1 ? "elim_ite" : "elim_and",
+                                            i == 2);
+                    basic.updt_params(boolean_params);
+                    for (unsigned orientation : {0u, 1u, 2u}) {
+                        siblings(q, true, false, orientation, crossed);
+                        siblings(q, false, false, orientation, crossed);
+                    }
                 }
             }
             boolean_params.reset();
@@ -1201,7 +1211,8 @@ void tst_arena_certified_expansion() {
             boolean_check(m.mk_eq(same, reversed_q), paired_exchanged, true);
             boolean_params.set_bool("sort_eq", true);
             basic.updt_params(boolean_params);
-            boolean_check(yx, xy, true);
+            bool xy_ordered = to_app(x)->get_decl()->get_id() < to_app(y)->get_decl()->get_id();
+            boolean_check(xy_ordered ? yx : xy, xy_ordered ? xy : yx, true);
             boolean_params.set_bool("sort_eq", false);
             basic.updt_params(boolean_params);
             check(basic, yx, nullptr);

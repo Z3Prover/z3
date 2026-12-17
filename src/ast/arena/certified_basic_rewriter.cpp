@@ -175,6 +175,18 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         result = b.mk_basic(OP_ITE, {p, other, y});
                         status = BR_REWRITE_FULL;
                     }
+                    else if (b.equal(x, v)) {
+                        auto condition = b.mk_basic(OP_EQ, {c, p});
+                        auto other = b.mk_basic(OP_ITE, {c, y, u});
+                        result = b.mk_basic(OP_ITE, {condition, x, other});
+                        status = BR_REWRITE_FULL;
+                    }
+                    else if (b.equal(y, u)) {
+                        auto condition = b.mk_basic(OP_EQ, {c, p});
+                        auto other = b.mk_basic(OP_ITE, {c, x, v});
+                        result = b.mk_basic(OP_ITE, {condition, other, y});
+                        status = BR_REWRITE_FULL;
+                    }
                 }
             }
         }
