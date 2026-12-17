@@ -1,3 +1,51 @@
+## Current arena1 handoff: ten sixteenth-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for sixteenth atan plus odd
+integral pi. Keep exact1/16 multiplication, tan(atan(r)/16), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Contract the principal
+range by sixteen and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8 or1/16; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+510 scoped controls and14 harness tests pass. Retain fifty guarded accepts/
+300 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers19-121ms,
+final bridge268ms at unchanged limits, no failed proof retries.
+No native build or unrelated unit suites. One failed extraction scope is
+recorded separately in the profile. Evidence:build/arena-accept-sixteenth-tangent.
+
+Preserve342 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame343. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+## Published opaque-array-relation Choice milestone: 2026-12-16
+
+Committed and pushed45b606154 to origin/arena1. Immediately dispatched Bench
+run49935279416 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3, Pages or live-visual verification. The actual post-push
+pull --no-commit --no-ff origin arena returned Already up to date;
+HEAD and origin/arena1 match.
+
+Ten genuine native declines now PASS. Both affected suites and seven refusal
+controls pass; all156 retained signatures/936 artifacts are exact. The next
+rewrite inventory is166 signatures/996 artifacts. Build34.924s with four
+workers, native suites20.755s with two, cache authentication11.031s,
+one342-frame render67.648s. Audit736 attested/746 staged inputs passed.
+Matrix1130 ACCEPT/15 PARTIAL,37 scopes and1145 case dictionaries are unchanged.
+Native SHA256:15402fcc13d580633df647693b42becfd523cb45020cae36e6e7c9754e50b94e.
+Reuse successful proof stamp838c2e10; no proof/kernel/harness change.
+
+Next track: ten genuine compiled native-DAG PARTIAL-to-ACCEPT0 conversions.
+Freeze the unchanged-checker baseline before semantic edits; preserve all
+existing acceptance artifacts, arbitrary choices, guards and producer identities.
+Keep small proof lemmas, complete dependency closures and bounded parallelism.
+Schedule#5 remains active. Include this local handoff only with the next
+genuine milestone; preserve the original conflicted checkout and stashes.
+
 ## Current arena1 handoff: ten opaque-array-relation Choice gains
 
 Ten genuine same-route certified declines become exact native PASS on row39.

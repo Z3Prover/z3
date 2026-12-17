@@ -32,6 +32,11 @@ dependencies, not just changed filenames. State the selected targets/tests and
 why they cover the change. Start with a regression that distinguishes the fix,
 then run the smallest relevant existing selection.
 
+Assert the exact nonempty row set before calling scoped `run.extract`.
+An empty `args.rows` selects the entire matrix, not zero rows; a reversed or
+empty range can accidentally widen validation. Keep failed setup receipts and
+their timings distinct from successful proof/replay commands.
+
 | Change | Required local validation |
 |---|---|
 | Instructions or prose only | `git diff --check`; check referenced commands/paths. No solver build, F*, bindings or unit tests. |
@@ -1207,6 +1212,16 @@ another period route or alter primitive interpretations/pole choices. Preserve
 the actual `tan(atan(x)/8)` endpoint and all four earlier guarded families.
 Freeze compiled PARTIAL baselines before proof edits, archive exact sources,
 and keep new declaration/coefficient/root/scope/budget controls family-local.
+
+For sixteenth-atan offsets, admit exact `(1,16)` alongside the retained
+fractional coefficients. Keep one small cosine-positivity lemma, shared
+shape/value/angle helpers and the same three final period routes. The measured
+new lemma is19ms, shared helpers57-121ms and final bridge268ms at unchanged
+limits. Preserve `tan(atan(x)/16)`, the unreduced subtraction and arbitrary pole
+choices. Retain all five earlier native guarded families, exact source/artifact
+identities and all old scoped controls. No native build is needed for this
+checker-only change; require compiled PARTIAL baselines and compiled ACCEPT0
+native DAGs, not just a theorem or smaller pending count.
 
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar

@@ -1,3 +1,59 @@
+Separate343-frame visual render:71.659s.
+
+## Ten sixteenth-atan tangent native-only gains: 2026-12-16
+
+Ten genuine PARTIAL1-to-ACCEPT0 native DAGs; zero matrix-row gains.
+Frozen unchanged-checker baseline:139.924s;
+archive625 exact source identities before semantic edits.
+Cosine19ms, fractional shape74ms,
+fractional semantics121ms,
+angle-value57ms, period bridge268ms.
+Complete30-source focused closure:14.803s, first attempt.
+Retain rlimit10/factor16. Extend the shared fractional path with exact1/16
+rather than another guarded period route. Keep AST shape, coefficient/value
+and quantified semantic composition separate.
+Changed fixture dependency parsing:3.630s.
+
+Current wrapper:173.356s including the required524-source gate.
+Four fixture roots/510 scoped controls pass; retain463 old scoped controls
+and3347 global controls. Fifty old guarded DAGs preserve300 artifacts.
+
+| Non-overlapping pipeline phase | Wall seconds |
+|---|---:|
+| Production verification | 53.527 |
+| Four-fixture verification | 44.278 |
+| Cherry extraction | 13.724 |
+| GCC15 -O0 compilation | 18.566 |
+| Preparation/authentication/runtime residual | 43.261 |
+
+```text
+One # is approximately2 seconds; current replay command wall partition
+Production verification                      ########################### 53.527s
+Four-fixture verification                    ###################### 44.278s
+Cherry extraction                            ####### 13.724s
+GCC15 -O0 compilation                        ######### 18.566s
+Preparation/authentication/runtime residual  ###################### 43.261s
+```
+
+The production gate and preparation/authentication/runtime are separate from
+the268ms final bridge; the residual is not separately partitioned.
+Unchanged checked dependencies are reused, not fresh kernel timing.
+Changed proof bodies were measured separately in focused verification.
+Thirty older transcendental DAGs preserve180 artifacts and ACCEPT0 in
+121.086s warm-cache replay.
+Fourteen harness tests, including recipe mutations in all six atan families:
+24.121s. Source/mirror/checked and171-producer authentication:
+14.202s. Four proof/build workers, no overlapping cache writers.
+Complete changed fixture/harness checks before expensive replay.
+No native build, unrelated unit suites, full Pulse campaign or publisher verification.
+One preservation-setup failure is retained: an empty selector unintentionally
+extracted1145 native fixtures in16.293s. It stopped before
+F*/Pulse replay. Correct the selector to the exact thirty affected rows and
+assert its nonempty size before extraction; do not hide that setup overhead
+inside successful replay/proof timing. No failed proof retries.
+End-to-end task wall was not separately instrumented; do not sum overlapping
+command walls as elapsed time.
+
 Separate342-frame visual render:67.648s.
 
 ## Ten opaque-array-relation Choice signatures: 2026-12-16
