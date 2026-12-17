@@ -183,6 +183,18 @@ def rule_summary(rules, limit=5):
     return text + (", +%d more" % (len(top) - limit) if len(top) > limit else "")
 
 
+ARENA_COLUMNS = ("Inference rule", "Group", "Cases passed / total", "Lean scripts", "Verified checker")
+
+
+def arena_results(records):
+    rows = []
+    for rule in records:
+        tests = rule["tests"]
+        rows.append((rule["key"], rule["group"], sum(not test["problems"] for test in tests),
+                     len(tests), rule["status"], rule["verified"]))
+    return rows
+
+
 def arena_section(checks, records):
     check = next((check for check in checks if check["kind"] == "arena"), None)
     if check is None:
@@ -191,19 +203,11 @@ def arena_section(checks, records):
     if not records:
         return lines + ["No per-rule results found (test exit %d). See the Lean Arena check log." % check["exit"], ""]
 
-    rows, failures = [], []
-    cases = 0
-    for rule in records:
-        tests = rule["tests"]
-        cases += len(tests)
-        failed = [test for test in tests if test["problems"]]
-        for test in failed:
-            failures.extend(("`%s/%s`" % (rule["slug"], test["name"]), problem)
-                            for problem in test["problems"])
-        rows.append(["`%s`" % rule["key"], rule["group"], "%d/%d" % (len(tests) - len(failed), len(tests)),
-                     rule["status"], rule["verified"]])
+    results = arena_results(records)
+    failures = [("`%s/%s`" % (rule["slug"], test["name"]), problem)
+                for rule in records for test in rule["tests"] for problem in test["problems"]]
     lines += ["**%d cases** target **%d of %d inference rules**." % (
-                  cases, sum(bool(rule["tests"]) for rule in records), len(records)),
+                  sum(row[3] for row in results), sum(bool(row[3]) for row in results), len(results)),
               "",
               "Each case checks steps of its target rule, not the whole benchmark proof. Cases pass when "
               "they meet their `test.json` expectations and no mutant is accepted. The two route columns "
@@ -211,7 +215,8 @@ def arena_section(checks, records):
               "`PARTIAL` means some checked; `FAIL` or `UNSUPPORTED` means none checked; "
               "`UNSOUND` means a mutant was accepted. `NO CASE` means no step was observed. "
               "`N/A` means the verified checker does not apply to legacy proof rules.", ""]
-    lines += table(["Inference rule", "Group", "Cases passed / total", "Lean scripts", "Verified checker"], rows)
+    lines += table(ARENA_COLUMNS, [["`%s`" % key, group, "%d/%d" % (passed, total), scripts, verified]
+                                  for key, group, passed, total, scripts, verified in results])
     if failures:
         lines += ["", "**Cases that failed their expectations**", ""]
         lines += table(["Case", "Problem"], failures)

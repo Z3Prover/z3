@@ -13,6 +13,7 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / "scripts"))
 import lean_proof_summary  # noqa: E402
+from lean_arena_page import page  # noqa: E402
 
 _UNITTEST_LOG = """\
 test_a (test_proof_to_lean_uf.TestUF.test_a) ... ok
@@ -154,6 +155,21 @@ class TestLeanProofSummary(unittest.TestCase):
         text = self.summarize([("Lean Arena inference rule tests", "arena", "gate", 1, 1, "")])
         self.assertIn("No per-rule results found (test exit 1)", text)
         self.assertNotIn("| Inference rule |", text)
+
+    def test_public_page_keeps_gaps_and_failed_cases_without_private_details(self):
+        records = [
+            dict(key="rewrite <x>", group="Legacy", status="PARTIAL", verified="N/A",
+                 tests=[dict(problems=["internal case detail"])]),
+            dict(key="log-rup", group="Clause log", status="NO CASE", verified="NO CASE", tests=[]),
+        ]
+        html = page(records, "abc123", 42, "2026-12-17 02:00 UTC")
+        self.assertIn("0/1 cases passed", html)
+        self.assertIn("<code>rewrite &lt;x&gt;</code>", html)
+        self.assertIn("<td>0/0</td><td>NO CASE</td><td>NO CASE</td>", html)
+        self.assertIn("https://github.com/Z3Prover/z3/actions/runs/42", html)
+        self.assertNotIn("internal case detail", html)
+        with self.assertRaisesRegex(ValueError, "no per-rule results"):
+            page([], "abc123", 42, "2026-12-17 02:00 UTC")
 
     def test_uncertified_probe_inputs_do_not_fail_the_run_but_defects_are_listed(self):
         bench = str(self.corpus / "QF_LIA" / "%s.smt2")
