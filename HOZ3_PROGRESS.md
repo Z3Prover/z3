@@ -68,6 +68,7 @@
 | Primitive equality witnesses | 2275 | 2390 | 291 | 4495 |
 | Joint primitive equality witnesses | 2279 | 2390 | 286 | 4495 |
 | Primitive equality hypothesis instances | 2278 | 2390 | 284 | 4495 |
+| Extensionality equivalence instances | 2277 | 2390 | 286 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -130,6 +131,7 @@
 | SEV085^5 primitive equality witness | 0 | 1 | 1 |
 | SEV064/066/095/100/101^5 joint primitive equality witnesses | 0 | 5 | 5 |
 | SYO276^5 primitive equality hypothesis instance | 0 | 1 | 1 |
+| SEV603^1, DAT326^1 extensionality equivalence instances | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -2543,6 +2545,63 @@ The other eight cases are 2.4–2.9 s GRA, ITP and NUM boundary problems
 solved by both binaries on recheck. Fast Vampire proofs missed by Z3 fell
 from 286 to 284 in the raw sweep. There were no contradictory verdicts or
 new `BUG` results; Vampire measurements were reused.
+
+### SEV603^1: resolve goal disequalities against extensionality equivalences
+
+The conjecture is the HOL4 lemma `INSERT_UNIV`: for every type `A` and
+`x : A`, `insert x univ = univ`. The axioms are `IN_INSERT`
+(`x ∈ insert y S ⇔ x = y ∨ x ∈ S`), `IN_UNIV` (`x ∈ univ`) and
+`EXTENSION`, stated as a Boolean equation
+`∀S T. (S = T) = (∀x. x ∈ S = x ∈ T)`. Informally: by extensionality
+it suffices that every `z` is in both sets. `z ∈ univ` holds, and
+`z ∈ insert x univ` follows from `IN_INSERT` and `z ∈ univ`.
+
+Vampire proves it in 0.022 s by superposition. The Skolemized goal is
+`univ sK1 ≠ insert sK1 sK2 (univ sK1)` (`f19`/`f25`). From `IN_INSERT`
+and `IN_UNIV` it derives `∀x y. x ∈ insert y univ` (`f58`). The
+extensionality direction with Skolem `sK0 S T` (`f21`, `f31`) resolved
+with `IN_UNIV` gives `univ = S ∨ sK0 S univ ∉ S` (`f90`). Superposing
+`f58` into it yields the lemma `univ = insert y univ` (`f110`), which
+contradicts the goal (`f113`).
+
+Z3 timed out at 5 s. Its preprocessed problem is unsat in 0.03 s with
+default pattern inference. The TPTP frontend sets
+`pi.avoid_skolems=false` for other gains, and passing just that setting
+to the dump makes it time out. So with this setting, E-matching
+never instantiates the Skolemized extensionality clause at the goal's
+sets. The existing goal-disequality
+pass would instantiate `EXTENSION` at the goal's two sides, but it only
+accepted clauses `∀xs. l = r ∨ C`, not Boolean equations
+`∀xs. (l = r) = Φ`.
+
+**Change.** `instantiate_goal_disequalities` now also collects axioms
+`∀xs. (l = r) = Φ[xs]`, with the equality on either side.
+- When `(l, r)` matches the goal disequality `s ≠ t` and binds all of
+  `xs`, the instance `(s = t) = Φσ` is added.
+- With the Skolemized goal this forces `¬Φσ`, here
+  `∃z. z ∈ insert c univ ≠ z ∈ univ`. Its Skolem witness then closes
+  the proof by ground reasoning.
+- As before, instances are added only when a match is found, so the
+  pass stays silent on other problems.
+
+The regression test is the polymorphic `INSERT_UNIV` problem. It is
+proved with `IN_UNIV` and not proved without it.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,277 of 4,495** problems versus **2,278** at baseline: three raw gains
+and four raw losses. Paired rechecks of all seven changed verdicts
+confirmed **two gains and no losses**:
+
+- `SEV603^1` went from timeout to **0.027 s** (Vampire 0.022 s).
+- `DAT326^1` (HOL Light `SET_OF_LIST_APPEND`, a set equation closed by
+  the same extensionality instance) went from timeout to **0.024 s**.
+  Vampire times out on it.
+
+The other five cases are 2.3–3.1 s GRA and ITP boundary problems solved
+by both binaries on recheck. The raw count of fast Vampire proofs missed
+by Z3 rose from 284 to 286, from raw-sweep noise. None of the raw losses
+reproduced. There were no contradictory verdicts or new `BUG`
+results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
