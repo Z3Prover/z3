@@ -156,19 +156,23 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                 }
             }
             if (status == BR_FAILED && b.is_basic(t, OP_ITE) && b.a.num_args(t) == 3 &&
-                b.is_basic(e, OP_ITE) && b.a.num_args(e) == 3 && single_use(t) && single_use(e) &&
-                b.equal(b.a.arg(t, 0), b.a.arg(e, 0))) {
-                auto p = b.a.arg(t, 0), x = b.a.arg(t, 1), y = b.a.arg(t, 2);
-                auto u = b.a.arg(e, 1), v = b.a.arg(e, 2);
-                if (b.equal(x, u)) {
-                    auto other = b.mk_basic(OP_ITE, {c, y, v});
-                    result = b.mk_basic(OP_ITE, {p, x, other});
-                    status = BR_REWRITE_FULL;
-                }
-                else if (b.equal(y, v)) {
-                    auto other = b.mk_basic(OP_ITE, {c, x, u});
-                    result = b.mk_basic(OP_ITE, {p, other, y});
-                    status = BR_REWRITE_FULL;
+                b.is_basic(e, OP_ITE) && b.a.num_args(e) == 3 && single_use(t) && single_use(e)) {
+                auto p = b.a.arg(t, 0), q = b.a.arg(e, 0);
+                bool complemented = b.is_basic(q, OP_NOT) && b.a.num_args(q) == 1 &&
+                    b.equal(p, b.a.arg(q, 0));
+                if (b.equal(p, q) || complemented) {
+                    auto x = b.a.arg(t, 1), y = b.a.arg(t, 2);
+                    auto u = b.a.arg(e, complemented ? 2 : 1), v = b.a.arg(e, complemented ? 1 : 2);
+                    if (b.equal(x, u)) {
+                        auto other = b.mk_basic(OP_ITE, {c, y, v});
+                        result = b.mk_basic(OP_ITE, {p, x, other});
+                        status = BR_REWRITE_FULL;
+                    }
+                    else if (b.equal(y, v)) {
+                        auto other = b.mk_basic(OP_ITE, {c, x, u});
+                        result = b.mk_basic(OP_ITE, {p, other, y});
+                        status = BR_REWRITE_FULL;
+                    }
                 }
             }
         }

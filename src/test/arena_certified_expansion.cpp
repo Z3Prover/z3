@@ -941,13 +941,17 @@ void tst_arena_certified_expansion() {
             boolean_params.reset();
             boolean_params.append(else_params);
             basic.updt_params(boolean_params);
-            auto sibling_source = [&](expr* condition, bool common_then) {
+            auto sibling_source = [&](expr* condition, bool common_then, bool complemented = false) {
                 expr_ref left(m.mk_ite(condition, a_value, common_then ? b_value : c_value), m);
                 expr_ref right(m.mk_ite(condition, common_then ? a_value : b_value, c_value), m);
+                if (complemented) {
+                    expr_ref negative(m.mk_not(condition), m);
+                    right = m.mk_ite(negative, c_value, common_then ? a_value : b_value);
+                }
                 return expr_ref(m.mk_ite(p, left, right), m);
             };
-            auto siblings = [&](expr* condition, bool common_then, bool accepted) {
-                expr_ref source(sibling_source(condition, common_then), m);
+            auto siblings = [&](expr* condition, bool common_then, bool accepted, bool complemented = false) {
+                expr_ref source(sibling_source(condition, common_then, complemented), m);
                 expr_ref other(m.mk_ite(p, common_then ? b_value : a_value,
                                          common_then ? c_value : b_value), m);
                 expr_ref expected(common_then ? m.mk_ite(condition, a_value, other) :
@@ -955,39 +959,42 @@ void tst_arena_certified_expansion() {
                 if (accepted) boolean_check(source, expected, true);
                 else check(basic, source, nullptr);
             };
-            expr* sibling_conditions[] = {q, r, not_q, not_r, qr_equal};
-            for (bool common_then : {true, false}) {
-                for (expr* condition : sibling_conditions)
-                    siblings(condition, common_then, true);
-                siblings(else_over_atoms, common_then, false);
-                siblings(deep, common_then, false);
-                siblings(else_over_nodes, common_then, false);
-                expr_ref source(sibling_source(q, common_then), m);
-                expr* left = to_app(source)->get_arg(1);
-                expr* right = to_app(source)->get_arg(2);
-                expr_ref unmatched(m.mk_ite(r, common_then ? a_value : b_value, c_value), m);
-                expr_ref unmatched_source(m.mk_ite(p, left, unmatched), m);
-                check(basic, unmatched_source, nullptr);
-                expr_ref no_common(m.mk_ite(q, common_then ? c_value : b_value, relation_z), m);
-                expr_ref no_common_source(m.mk_ite(p, left, no_common), m);
-                check(basic, no_common_source, nullptr);
-                for (unsigned side : {1u, 2u}) {
-                    expr* inner = side == 1 ? left : right;
-                    expr_ref observed(m.mk_eq(inner, relation_z), m);
-                    expr_ref shared_guard(m.mk_and(p, observed), m);
-                    expr_ref shared(m.mk_ite(shared_guard, left, right), m);
-                    check(basic, shared, nullptr);
-                    auto mark = a.mark();
-                    auto id = bridge.import_expr(source);
-                    auto slot = a.add_root(a.arg(id, side));
-                    auto nodes = a.num_nodes();
-                    arena::node_id result;
-                    symbol label;
-                    ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
-                    ++rejected;
-                    a.remove_root(slot);
-                    a.rollback(mark);
-                    ENSURE(a.num_nodes() == 0 && a.check_invariant());
+            expr* sibling_conditions[] = {q, r, not_q, not_r, qr_equal, qr};
+            for (bool complemented : {false, true}) {
+                for (bool common_then : {true, false}) {
+                    for (expr* condition : sibling_conditions)
+                        siblings(condition, common_then, true, complemented);
+                    siblings(else_over_atoms, common_then, false, complemented);
+                    siblings(deep, common_then, false, complemented);
+                    siblings(else_over_nodes, common_then, false, complemented);
+                    expr_ref source(sibling_source(q, common_then, complemented), m);
+                    expr* left = to_app(source)->get_arg(1);
+                    expr* right = to_app(source)->get_arg(2);
+                    expr_ref unmatched(m.mk_ite(r, common_then ? a_value : b_value, c_value), m);
+                    expr_ref unmatched_source(m.mk_ite(p, left, unmatched), m);
+                    check(basic, unmatched_source, nullptr);
+                    expr_ref no_common(m.mk_ite(complemented ? not_q : q,
+                                               common_then ? c_value : b_value, relation_z), m);
+                    expr_ref no_common_source(m.mk_ite(p, left, no_common), m);
+                    check(basic, no_common_source, nullptr);
+                    for (unsigned side : {1u, 2u}) {
+                        expr* inner = side == 1 ? left : right;
+                        expr_ref observed(m.mk_eq(inner, relation_z), m);
+                        expr_ref shared_guard(m.mk_and(p, observed), m);
+                        expr_ref shared(m.mk_ite(shared_guard, left, right), m);
+                        check(basic, shared, nullptr);
+                        auto mark = a.mark();
+                        auto id = bridge.import_expr(source);
+                        auto slot = a.add_root(a.arg(id, side));
+                        auto nodes = a.num_nodes();
+                        arena::node_id result;
+                        symbol label;
+                        ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
+                        ++rejected;
+                        a.remove_root(slot);
+                        a.rollback(mark);
+                        ENSURE(a.num_nodes() == 0 && a.check_invariant());
+                    }
                 }
             }
             for (unsigned i = 0; i < 3; ++i) {
@@ -996,8 +1003,10 @@ void tst_arena_certified_expansion() {
                 boolean_params.set_bool(i == 0 ? "ite_extra_rules" : i == 1 ? "elim_ite" : "elim_and",
                                         i == 2);
                 basic.updt_params(boolean_params);
-                siblings(q, true, false);
-                siblings(q, false, false);
+                for (bool complemented : {false, true}) {
+                    siblings(q, true, false, complemented);
+                    siblings(q, false, false, complemented);
+                }
             }
             boolean_params.reset();
             boolean_params.append(saved_params);

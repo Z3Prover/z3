@@ -889,6 +889,17 @@ one inner ITE in the outer guard tests privacy without losing that shape.
 Use Basic exact direct/public semantic tests and arena session privacy.
 Authenticate unchanged proof/producer/harness bytes, not fresh F*/Pulse replay.
 
+Sibling Choice factoring also permits an else-ITE guard that is exactly NOT
+of the then-ITE guard. Swap the inspected else branches before checking the
+common value; do not infer general Boolean equivalence or relax either inner
+ITE's privacy/root guard. For example,
+`ite(c,ite(p,a,b),ite(not(p),d,a)) -> ite(p,a,ite(c,b,d))`.
+Keep the common-else mirror and same-guard route, option gates, packet limits
+and rollback. Test atomic/negated/AND/EQ guards and both common-value positions,
+each inner ITE's sharing/root protection, unmatched guards/values and bounds.
+Reuse one parameterized test helper for both guard orientations; direct
+targets stay exact and public comparisons semantic.
+
 Opaque equality in the top-level Boolean fallback uses `ast_manager::is_uninterp`,
 which covers both null-family and parsed user-sort identities. Share symmetric relation
 atoms and Boolean guards within the same three-atom budget; different opaque

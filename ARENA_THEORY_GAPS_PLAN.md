@@ -1,3 +1,70 @@
+## Current arena1 handoff: ten complemented sibling ITE Choice gains
+
+Ten genuine frozen Basic row39 certified declines become exact native PASS:
+ite(c,ite(p,a,b),ite(not(p),d,a)) -> ite(p,a,ite(c,b,d)), and its common-else mirror. The existing Choice packet
+checks the candidate. Keep ite_extra_rules, elim_ite and !elim_and gates,
+single-use/root/privacy checks,32 nodes,depth12, three atoms, four leaves,
+64 choices, cancellation and rollback. No carrier/model/kernel/harness change.
+Twelve direct/public positives, focused refusals and both affected suites pass.
+Retain256 signatures/1536 artifacts,524 proof identities,171 producers,
+933 scoped/3347 global controls,361 exact frames,37 scopes and1145 cases.
+Append producer frame362, zero checker acceptance/matrix producer-tick gains.
+No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-siblings-opposite.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before switching to ten genuine native-DAG ACCEPT gains.
+Keep the two-minute idle schedule active.
+
+## Published exact1/8192 acceptance milestone: next native REWRITE
+
+Pushed2644a09d908cb4fb7f130f162909dff1e6b1be71 to origin/arena1.
+Immediately dispatched Bench run49974762235 with arena_ref=arena1 and
+refresh_nfv=false. No publisher/CoZ3/Pages completion was queried.
+The required actual post-push arena pull was already up to date.
+Schedule5 remains on the two-minute idle cadence; the next track is rewrite.
+
+Ten genuine compiled native-DAG PARTIAL1-to-ACCEPT0 conversions, zero matrix-row
+gains. Exact1/8192 joins the bounded fractional path and same three period routes.
+Keep arbitrary poles, native endpoints, unreduced subtraction and bare253 PARTIAL1.
+All170 retained DAGs/1020 artifacts remain exact; ten gains retain60 artifacts.
+Preserve361 frames/37 scopes/1145 cases/1130 ACCEPT/15 PARTIAL/zero unsupported.
+No native source change or native build. Native inventory256 signatures/
+1536 artifacts from choice-siblings is unchanged.
+
+Frozen baseline157.145s includes625-source archival before semantic edits.
+The exact warm-cache path is asserted using Path.as_posix(). One initial
+Windows/POSIX preflight spelling mismatch failed before F* and was corrected;
+its wall was not separately instrumented. No cold cache was created.
+The complete30-source focused closure passed first attempt in14.944s:
+cosine19ms, shape82ms, semantics308ms, angle-value59ms, final bridge274ms.
+Proof limits remain unchanged. Fourteen harness tests42.521s;
+fixture dependency parsing3.566s. One combined181-DAG current replay213.475s
+covers rows240..270/150 variants, with independent retained artifact/ACCEPT0
+checks and933 scoped controls. Cache authentication8.606s; separate361-frame
+render70.579s. Audit734 attested/744 staged inputs passed for13 owned files.
+All886 old scoped and3347 global controls remain exact.
+
+Production stamp:
+1c969a3f755434d518e8682192b8e4719982c8abeebdf6920f608a09c1e2ac87
+All524 source/mirror/checked identities and171 producers authenticate;
+522 production identities are unchanged.
+Native binary remains:
+9b239c46d8027fd99352e9b83a7e08be1e580d7123930241e9d162d74d00d8a6
+Basic source:
+b5446affe6bdbaebb297a967f5be69d0d0e9ec1935d0ec2f84accfbd16dad6c6
+Expansion source:
+7795301fffcb73ddec60d04248ccc254ee54cb4aa8a0295b48ae257f7c63e193
+
+Evidence:build/arena-accept-atan8192-tangent. The final atan8192-tangent
+session helpers are historical, not rerunnable current commands.
+Latest native templates remain choice-siblings; update their parent,
+proof stamp, current acceptance receipt, frame/control counts and source IDs.
+Next deliver ten genuine report-linked native rewrite improvements outside
+arithmetic/BV/sequence-regex. No next candidate has been chosen or frozen.
+Freeze genuine declines before editing producers; preserve refusal/root/sharing
+guards and exact retained artifacts. Push only arena1, immediately dispatch
+Bench without polling, then actually pull arena before changing tracks.
+
 ## Current arena1 handoff: ten eightthousandonehundredninetysecond-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for eightthousandonehundredninetysecond atan plus odd
