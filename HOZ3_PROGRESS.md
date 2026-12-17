@@ -53,6 +53,7 @@
 | SYO266 pointwise predicate | 0 | 1 | 1 |
 | SYO885 constant function | 0 | 1 | 1 |
 | SYO024 connective argument | 0 | 1 | 1 |
+| SEV239 nested lambda definition | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -812,3 +813,30 @@ The preceding Z3 returned `GaveUp` on both after a parse error.
 **Full-corpus comparison.** The 16-worker sweep solved **2,140** of 4,495 problems at 5 s, compared with **2,141** in the preceding published sweep under the same settings. Fast Vampire misses changed **388 -> 387**. The raw comparison had 5 gains and 6 losses. A six-worker paired recheck reproduced 3 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SYO024^1.p`, `SYO042^1.p`, `SYO042^2.p`.
+
+### SEV239^5: eliminate lambda definitions across nested existentials
+
+Vampire proved `Problems/SEV/SEV239^5.p` in **0.015 s**. The preceding
+Z3 timed out at five seconds.
+
+**Informal proof.** A point `x` belongs to `y` exactly when it belongs
+to a singleton whose element `u` belongs to `y`. In the forward
+direction choose `u = x` and the singleton predicate `z = x`.
+In the reverse direction, membership in the singleton forces `x = u`.
+
+**What Vampire did.** Negative extensionality introduced a point of
+disagreement (`f10`). In one direction equality resolution instantiated
+the predicate with the singleton (`f60`); in the other, superposition
+identified the disagreement point with the singleton's element (`f96`,
+`f102`). The resulting contradictions close the refutation (`f105`).
+
+**Change.** Z3 can now eliminate an outer existential function defined
+by a lambda in an inner existential conjunct. It shifts the sibling
+conjuncts into the inner scope before substitution, so the definition
+can refer to inner binders without capturing references in siblings.
+Tests cover both scopes, reversed equality, and rejection of a
+recursive definition.
+
+**Focused comparison.** Z3 now proves `SEV239^5.p` in **0.020 s** and
+`SEV221^5.p` in **0.021 s**, both down from a five-second timeout.
+Disabling `tptp.lambda_witnesses` restores both timeouts.

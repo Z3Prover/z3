@@ -3079,9 +3079,58 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             };
             return match(lhs, rhs) || match(rhs, lhs);
         };
+        auto try_nested = [&](expr* literal) {
+            if (!is_exists(literal))
+                return false;
+            auto* inner = to_quantifier(literal);
+            unsigned offset = inner->get_num_decls();
+            auto is_outer_function = [&](expr* e) {
+                if (!is_var(e) || !a.is_array(e))
+                    return false;
+                unsigned index = to_var(e)->get_idx();
+                return index >= offset && index - offset < q->get_num_decls();
+            };
+            auto match = [&](expr* eq) {
+                expr *lhs, *rhs;
+                if (!m.is_eq(eq, lhs, rhs))
+                    return false;
+                if (is_outer_function(rhs))
+                    std::swap(lhs, rhs);
+                if (!is_outer_function(lhs) || !is_lambda(rhs) ||
+                    expr_free_vars(rhs).contains(to_var(lhs)->get_idx()))
+                    return false;
+
+                // Bring the siblings under the inner existential before
+                // substituting a definition that may refer to its variables.
+                var_shifter shift(m);
+                expr_ref_vector conjuncts(m);
+                for (expr* conjunct : *to_app(body)) {
+                    if (conjunct == literal)
+                        conjuncts.push_back(inner->get_expr());
+                    else {
+                        expr_ref lifted(m);
+                        shift(conjunct, offset, lifted);
+                        conjuncts.push_back(lifted);
+                    }
+                }
+                expr_ref instance(m.mk_and(conjuncts), m);
+                expr_safe_replace subst(m);
+                subst.apply_substitution(lhs, rhs, instance);
+                instance = m.update_quantifier(inner, 0, nullptr, 0, nullptr, instance);
+                result = m.update_quantifier(q, 0, nullptr, 0, nullptr, instance);
+                return true;
+            };
+            expr* constraint = inner->get_expr();
+            if (!m.is_and(constraint))
+                return match(constraint);
+            for (expr* conjunct : *to_app(constraint))
+                if (match(conjunct))
+                    return true;
+            return false;
+        };
         for (expr* literal : *to_app(body)) {
             if (!universal) {
-                if (try_definition(literal) || try_pointwise(literal))
+                if (try_definition(literal) || try_pointwise(literal) || try_nested(literal))
                     return true;
                 continue;
             }
