@@ -1176,51 +1176,67 @@ def summarize(rows, route="scripts"):
 _BACKGROUND, _TEXT, _MUTED, _RING = "#111827", "#e5e7eb", "#94a3b8", "#64748b"
 _CORE = {"ACCEPT": "#34d399", "PARTIAL": "#fb923c", "FAIL": "#f87171", "UNSOUND": "#f87171",
          "UNSUPPORTED": "#c084fc", "NO CASE": None, "N/A": "#374151"}
-_SATELLITE = {"ACCEPTED": "#34d399", "REJECTED": "#f87171", "UNSUPPORTED": "#c084fc"}
 _ROUTE_NAMES = {"scripts": "scripts (proof_to_lean.py + Lean kernel)",
                 "verified": "verified checker (z3check)"}
 
 
-def _label(key):
-    if key == "th-lemma arith":
-        return "no hint"
-    for prefix in ("th-lemma arith ", "log "):
-        if key.startswith(prefix):
-            return key[len(prefix):]
-    return key
+def _test_status(test, route):
+    """The status of one unit test on a route, over the classes of its rule's steps in its input."""
+    statuses = set(((test.get("observed") or {}).get(route) or {}).values())
+    if not statuses:
+        return None
+    if "UNSOUND" in statuses:
+        return "UNSOUND"
+    if statuses == {"ACCEPT"}:
+        return "ACCEPT"
+    if statuses & {"ACCEPT", "PARTIAL"}:
+        return "PARTIAL"
+    return "UNSUPPORTED" if statuses == {"UNSUPPORTED"} else "FAIL"
 
 
-def _tooltip(row, kind=None):
-    """The hover text of a class of a rule's steps (all of the rule's steps without kind):
-    what the rule proves and, per route, the unit tests and mutants."""
-    items = [item for item in row["instances"] if kind is None or item.get("kind") == kind]
-    statuses = {"scripts": route_status(dict(row, instances=items), "scripts"),
-                "verified": route_status(dict(row, instances=items), "verified")}
-    lines = ["%s%s: %s" % (row["key"], " / " + kind if kind else "", row["description"]),
-             "Scripts: %s; verified checker: %s" % (statuses["scripts"], statuses["verified"])]
-    for item in items:
-        claim = (item.get("explanation") or {}).get("claim") or item["conclusion"]
-        lines.append("- %s: %s" % (item["test"], claim[:140]))
-        for route in ROUTES:
-            result = _route(item, route)
-            if not result:
-                continue
-            timing = " in %.0f ms" % result["ms"] if result.get("outcome") == "ACCEPTED" and "ms" in result else ""
-            mutant = (result.get("mutant") or {}).get("outcome", "-")
-            lines.append("  %s: %s%s; mutant %s" % (route, result.get("outcome", "-").lower(), timing, mutant.lower()))
-            if result.get("outcome") != "ACCEPTED" and result.get("detail"):
-                lines.append("    " + result["detail"][:150])
-    if not items:
-        lines.append("No test makes Z3 use this rule yet: add one to %s/%s/TEST/."
+def _rule_tooltip(row):
+    """The hover text of a rule: what it proves, its status per route, its classes and tests."""
+    lines = ["%s: %s" % (row["key"], row["description"]), "Group: %s" % row["group"],
+             "Scripts: %s; verified checker: %s" % (row["status"], row.get("verified", "N/A"))]
+    if not row.get("tests"):
+        lines.append("No unit test makes Z3 use this rule yet: add one to %s/%s/TEST/."
                      % (TEST_DIR.relative_to(ROOT), row.get("slug", slug(row["key"]))))
+        return "\n".join(lines)
+    if row.get("classes"):
+        lines.append("Classes of its steps (scripts / verified, steps):")
+        lines += ["  %s: %s / %s, %d" % (entry["kind"], entry["status"], entry["verified"], entry["tests"])
+                  for entry in row["classes"]]
+    lines.append("Unit tests (scripts / verified):")
+    for test in row["tests"]:
+        lines.append("  %s/%s: %s / %s%s" % (
+            row["slug"], test["name"], _test_status(test, "scripts") or "-", _test_status(test, "verified") or "-",
+            "; DOES NOT MEET test.json" if test.get("problems") else ""))
     return "\n".join(lines)
 
 
-def _sunflower(count, spacing):
-    """Points of a sunflower (phyllotaxis) spiral, stretched into an ellipse: (dx, dy) per point."""
-    angle = math.pi * (3 - math.sqrt(5))
-    return [(1.6 * spacing * math.sqrt(k + 0.5) * math.cos(k * angle),
-             spacing * math.sqrt(k + 0.5) * math.sin(k * angle)) for k in range(count)]
+def _test_tooltip(row, test, route):
+    """The hover text of one unit test on one route: its input, classes, steps and outcomes."""
+    lines = ["Unit test %s/%s (rule %s)" % (row["slug"], test["name"], row["key"]),
+             "Input: %s/%s/%s/%s" % (TEST_DIR.relative_to(ROOT), row["slug"], test["name"], INPUT)]
+    if test.get("description"):
+        lines.append("Exercises: %s" % test["description"])
+    lines.append("Route: %s: %s" % (_ROUTE_NAMES[route], _test_status(test, route) or "-"))
+    expect = (test.get("expect") or {}).get(route) or {}
+    for kind, status in ((test.get("observed") or {}).get(route) or {}).items():
+        lines.append("  %s: %s%s" % (kind, status, " (expects %s)" % expect[kind] if kind in expect else ""))
+        for item in row["instances"]:
+            if item["test"] != test["name"] or item["kind"] != kind:
+                continue
+            result = _route(item, route) or {}
+            claim = (item.get("explanation") or {}).get("claim") or item["conclusion"]
+            mutant = (result.get("mutant") or {}).get("outcome", "-")
+            lines.append("    step %s: %s, mutant %s" % (claim[:110], (result.get("outcome") or "-").lower(),
+                                                       mutant.lower()))
+            if result.get("outcome") != "ACCEPTED" and result.get("detail"):
+                lines.append("      " + result["detail"][:160])
+    for problem in test.get("problems") or []:
+        lines.append("DOES NOT MEET test.json: " + problem[:300])
+    return "\n".join(lines)
 
 
 def _half(x, y, radius, side, fill):
@@ -1229,68 +1245,75 @@ def _half(x, y, radius, side, fill):
             % (x, y - radius, radius, radius, 0 if side < 0 else 1, 2 * radius, fill))
 
 
-def _explanation_lines(item, route):
-    """What a unit test claims, why, from what, and how the route checks it."""
-    explanation = item.get("explanation")
-    if not explanation:
-        return ["Step: %s" % item["conclusion"][:300]]
-    given = explanation["given"]
-    lines = ["Claim: %s" % explanation["claim"], "Why: %s" % explanation["why"],
-             "Given: %s" % ("; ".join(given) if given else "no premises (the claim is valid by itself)")]
-    how = ("proof_to_lean.py writes the step as a Lean proof and Lean's kernel checks it"
-           if route == "scripts" else "z3check, proved sound in Lean, checks the step")
-    lines.append("Test: assert %sthe negation of the claim; %s, then derives false by unit propagation."
-                 % ("the given facts and " if given else "", how))
-    return lines
+def _short(key):
+    """A rule's label under its core: the key without the prefix its group already says."""
+    for prefix in ("th-lemma arith ", "log "):
+        if key.startswith(prefix):
+            return key[len(prefix):]
+    return "no hint" if key == "th-lemma arith" else key
 
 
-def _satellite(x, y, core, side, k, name, row, item, route, result):
-    """A unit test beside its class's core, on the side of its route, with its own hover text."""
-    theta = (math.pi if side < 0 else 0) + (k - 0.5) * 0.75 * (-side)
-    sx, sy = x + (core + 3.5) * math.cos(theta), y + (core + 3.5) * math.sin(theta)
-    outcome = result.get("outcome", "-")
-    lines = ["Unit test %d of %s" % (k + 1, name), "Route: %s" % _ROUTE_NAMES[route], "Test: %s/%s" % (row["slug"], item["test"])]
-    lines += _explanation_lines(item, route)
-    lines.append("Outcome: %s%s" % (outcome.lower(), " in %.0f ms" % result["ms"]
-                                    if outcome == "ACCEPTED" and "ms" in result else ""))
-    mutant = result.get("mutant") or {}
-    verdict = {"REJECTED": "rejected, as it must be", "ACCEPTED": "ACCEPTED: the route is unsound here",
-               "SKIPPED": "not run: %s" % mutant.get("detail")}.get(mutant.get("outcome"), "none")
-    lines.append("Mutant, %s: %s" % (
-        "the claim with its first literal negated" if item.get("conclusion", "").startswith(("(infer", "(assume"))
-        else "the step claims the negated conclusion (or, for a refutation, loses a premise)", verdict))
-    if outcome != "ACCEPTED" and result.get("detail"):
-        lines.append("Reason: " + result["detail"][:300])
-    return ('<g data-rule="%s"><title>%s</title><circle cx="%.1f" cy="%.1f" r="4" fill="%s" fill-opacity="0"/>'
-            '<circle cx="%.1f" cy="%.1f" r="2" fill="%s"/></g>'
-            % (html.escape("%s, test %d, %s" % (name, k + 1, route)), html.escape("\n".join(lines)),
-               sx, sy, _BACKGROUND, sx, sy, _SATELLITE.get(outcome, _RING)))
+_CELL, _ROW_HEIGHT, _CORE_RADIUS, _PANEL = 84, 66, 11, 420
+
+
+def _rule_core(x, y, row):
+    """One inference rule: a core split by route, its unit tests as dots beside each half, its name."""
+    parts = ['<g data-rule="%s"><title>%s</title>' % (html.escape(row["key"]), html.escape(_rule_tooltip(row))),
+             '<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="%s" fill-opacity="0"/>'
+             % (x - _CELL / 2, y - _CORE_RADIUS - 8, _CELL, _ROW_HEIGHT - 4, _BACKGROUND)]
+    r = _CORE_RADIUS
+    if not row.get("tests"):
+        parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="1.1" '
+                     'stroke-dasharray="2 2"/>' % (x, y, r, _RING))
+    else:
+        for side, status in ((-1, row["status"]), (1, row.get("verified", "N/A"))):
+            parts.append(_half(x, y, r, side, _CORE.get(status) or _BACKGROUND))
+        ring = "#ffffff" if "UNSOUND" in (row["status"], row.get("verified")) else _MUTED
+        parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="0.6"/>'
+                     % (x, y, r, ring))
+        parts.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="0.8"/>'
+                     % (x, y - r, x, y + r, _BACKGROUND))
+    parts.append('<text x="%.1f" y="%.1f" font-size="10" text-anchor="middle" fill="%s">%s</text>'
+                 % (x, y + r + 14, _TEXT, html.escape(_short(row["key"])[:17])))
+    parts.append("</g>")
+    tests = row.get("tests") or []
+    for side, route in ((-1, "scripts"), (1, "verified")):
+        shown = [(test, _test_status(test, route)) for test in tests]
+        shown = [(test, status) for test, status in shown if status]
+        count = len(shown)
+        for k, (test, status) in enumerate(shown):
+            # spread over the half circle of the route, from top to bottom
+            angle = math.pi / 2 - (k + 0.5) * math.pi / count if count else 0
+            dx, dy = (r + 4.5) * math.cos(angle) * side, -(r + 4.5) * math.sin(angle)
+            stroke = ' stroke="#ffffff" stroke-width="0.8"' if test.get("problems") else ""
+            parts.append('<g data-rule="%s"><title>%s</title><circle cx="%.1f" cy="%.1f" r="3.5" fill="%s" '
+                         'fill-opacity="0"/><circle cx="%.1f" cy="%.1f" r="1.9" fill="%s"%s/></g>'
+                         % (html.escape("%s/%s %s" % (row["slug"], test["name"], route)),
+                            html.escape(_test_tooltip(row, test, route)), x + dx, y + dy, _BACKGROUND,
+                            x + dx, y + dy, _CORE.get(status) or _RING, stroke))
+    return parts
 
 
 def _legend(y):
-    """A drawn key: a sample point with its halves and unit tests labeled, then the colors."""
-    x, core = 44, 13
-    parts = [_half(x, y, core, -1, _CORE["ACCEPT"]), _half(x, y, core, 1, _CORE["PARTIAL"]),
-             '<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="1"/>'
-             % (x, y - core, x, y + core, _BACKGROUND)]
-    for side in (-1, 1):
-        for k in range(2):
-            theta = (math.pi if side < 0 else 0) + (k - 0.5) * 0.75 * (-side)
-            color = _SATELLITE["ACCEPTED"] if side < 0 or k == 0 else _SATELLITE["REJECTED"]
-            parts.append('<circle cx="%.1f" cy="%.1f" r="2.6" fill="%s"/>'
-                         % (x + (core + 5) * math.cos(theta), y + (core + 5) * math.sin(theta), color))
-    text = [("One point per class of a rule's steps (hover it). Left half: the scripts route, "
-             "proof_to_lean.py writes a Lean proof and Lean's kernel checks it."),
-            "Right half: the verified checker z3check, proved sound in Lean; it reads clause logs only.",
-            ("Small dots: the class's unit tests, beside the half of their route, one dot per test "
-             "(hover one for its step, case and outcome).")]
+    """A drawn key: a sample rule with its halves and unit tests labeled, then the colors."""
+    sample = dict(key="rule", status="ACCEPT", verified="PARTIAL",
+                  tests=[dict(name="a", observed=dict(scripts={"c": "ACCEPT"}, verified={"c": "ACCEPT"})),
+                         dict(name="b", observed=dict(scripts={"c": "ACCEPT"}, verified={"c": "FAIL"}))],
+                  slug="rule", description="", group="", instances=[], classes=[])
+    parts = _rule_core(44, y, sample)
+    text = [("One core per inference rule of the catalog, labeled with its name and clustered by group "
+             "(hover it for its classes and tests)."),
+            ("Left half: the scripts route, proof_to_lean.py writes a Lean proof and Lean's kernel checks it. "
+             "Right half: the verified checker z3check, proved sound in Lean."),
+            ("Dots: the rule's unit tests, one per test directory, beside the half of their route "
+             "(hover one for its input, steps and outcomes); white ring: does not meet its test.json.")]
     for i, line in enumerate(text):
         parts.append('<text x="%d" y="%d" font-size="14" fill="%s">%s</text>'
-                     % (x + 34, y - 12 + 19 * i, _TEXT, html.escape(line)))
-    swatches = [("ACCEPT: every test checks, every mutant rejected", _CORE["ACCEPT"]),
+                     % (84, y - 14 + 19 * i, _TEXT, html.escape(line)))
+    swatches = [("ACCEPT: every step checks, every mutant rejected", _CORE["ACCEPT"]),
                 ("PARTIAL", _CORE["PARTIAL"]), ("UNSUPPORTED", _CORE["UNSUPPORTED"]), ("FAIL", _CORE["FAIL"]),
-                ("not applicable", _CORE["N/A"]), ("no case yet", None)]
-    cx, sy = 30, y + 52
+                ("not applicable", _CORE["N/A"]), ("no unit test yet", None)]
+    cx, sy = 30, y + 58
     for label, color in swatches:
         if color:
             parts.append('<circle cx="%d" cy="%d" r="6" fill="%s"/>' % (cx, sy - 5, color))
@@ -1299,80 +1322,56 @@ def _legend(y):
                          % (cx, sy - 5, _RING))
         parts.append('<text x="%d" y="%d" font-size="14" fill="%s">%s</text>' % (cx + 11, sy, _TEXT, label))
         cx += 34 + sum(9.6 if c.isupper() else 7.2 for c in label)
-    parts.append('<text x="%d" y="%d" font-size="14" fill="%s">A half\'s color: the class\'s status on that route; '
-                 'a unit test\'s dot: green accepted, purple unsupported, red rejected.</text>'
-                 % (24, sy + 24, _MUTED))
     return parts
 
 
-def _points(members):
-    """The points of a group: one per class of each rule's steps; a rule without steps is one point."""
-    points = []
-    for row in members:
-        for entry in row.get("classes") or [None]:
-            points.append((row, entry))
-    return points
-
-
 def picture(data):
-    """A static SVG in the style of ArenaCertified.md's figure: one core per class of a rule's steps,
-    clustered by group in a sunflower ellipse. The left half of a core is the scripts route, the
-    right half the verified checker; small satellites on each side are its unit tests on that route."""
+    """A static SVG in the style of ArenaCertified.md's figure: one core per inference rule, labeled
+    and clustered by group. The left half of a core is the scripts route, the right half the
+    verified checker; the dots beside each half are the rule's unit tests on that route."""
     rows = data["rows"]
     groups = OrderedDict()
     for row in rows:
         groups.setdefault(row["group"], []).append(row)
-    columns, panel_width, top = 3, 420, 254
-    spacing, core = 13, 6
-    parts, y0, group_list = [], top, list(groups.items())
-    for start in range(0, len(group_list), columns):
-        line = group_list[start:start + columns]
-        height = max(2 * spacing * math.sqrt(len(_points(members)) + 0.5) for _, members in line) + 90
-        for column, (group, members) in enumerate(line):
-            x0 = 24 + column * panel_width
-            points = _points(members)
-            title = group
-            tested = [(row, entry) for row, entry in points if entry]
-            scripts = sum(entry["status"] == "ACCEPT" for _, entry in tested)
-            verified = sum(entry["verified"] == "ACCEPT" for _, entry in tested)
-            applicable = sum(entry["verified"] != "N/A" for _, entry in tested)
+    per_line = _PANEL // _CELL
+    columns, top = 3, 262
+    # A group of many rules (the clause log) takes a whole line of the figure.
+    wide = {group for group, members in groups.items() if len(members) > 3 * per_line}
+    lines, line = [], []
+    for group, members in groups.items():
+        span = columns if group in wide else 1
+        if sum(s for _, _, s in line) + span > columns:
+            lines.append(line)
+            line = []
+        line.append((group, members, span))
+    if line:
+        lines.append(line)
+    parts, y0 = [], top
+    for line in lines:
+        heights = []
+        x0 = 24
+        for group, members, span in line:
+            fit = per_line * span + (span - 1)
+            scripts = sum(row["status"] == "ACCEPT" for row in members)
+            applicable = [row for row in members if row.get("verified", "N/A") != "N/A"]
+            verified = sum(row.get("verified") == "ACCEPT" for row in applicable)
+            tested = sum(bool(row.get("tests")) for row in members)
             parts.append('<text x="%d" y="%d" font-size="17" fill="%s">%s</text>'
-                         % (x0, y0, _TEXT, html.escape(title)))
-            parts.append('<text x="%d" y="%d" font-size="13" fill="%s">%d rules, %d classes; scripts %d/%d accepted; '
-                         'verified %s</text>' % (x0, y0 + 22, _MUTED, len(members), len(tested), scripts, len(tested),
-                                                 "%d/%d" % (verified, applicable) if applicable else "n/a"))
-            cx, cy = x0 + panel_width / 2 - 24, y0 + 36 + (height - 50) / 2
-            for (row, entry), (dx, dy) in zip(points, _sunflower(len(points), spacing)):
-                x, y = cx + dx, cy + dy
-                kind = entry["kind"] if entry else None
-                name = row["key"] + (" / " + kind if kind else "")
-                parts.append('<g data-rule="%s"><title>%s</title>' % (html.escape(name), html.escape(_tooltip(row, kind))))
-                parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s" fill-opacity="0"/>'
-                             % (x, y, core + 5, _BACKGROUND))
-                if not entry:
-                    parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="1.1" '
-                                 'stroke-dasharray="2 2"/>' % (x, y, core, _RING))
-                    parts.append("</g>")
-                    continue
-                items = [item for item in row["instances"] if item.get("kind") == kind]
-                for side, route in ((-1, "scripts"), (1, "verified")):
-                    status = entry["status"] if route == "scripts" else entry["verified"]
-                    parts.append(_half(x, y, core, side, _CORE[status] or _BACKGROUND))
-                ring = "#ffffff" if "UNSOUND" in (entry["status"], entry["verified"]) else _MUTED
-                parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="0.5"/>'
-                             % (x, y, core, ring))
-                parts.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="0.7"/>'
-                             % (x, y - core, x, y + core, _BACKGROUND))
-                for side, route in ((-1, "scripts"), (1, "verified")):
-                    for k, item in enumerate(items):
-                        result = _route(item, route)
-                        if result:
-                            parts.append(_satellite(x, y, core, side, k, name, row, item, route, result))
-                parts.append("</g>")
-        y0 += height
-    height = y0 + 10
-    width = 24 * 2 + columns * panel_width
-    total_classes = sum(len(row.get("classes") or []) for row in rows)
+                         % (x0, y0, _TEXT, html.escape(group)))
+            parts.append('<text x="%d" y="%d" font-size="13" fill="%s">%d rules, %d with a unit test, %d unit tests; '
+                         'scripts %d/%d accept; verified %s</text>'
+                         % (x0, y0 + 20, _MUTED, len(members), tested,
+                            sum(len(row.get("tests") or []) for row in members), scripts, len(members),
+                            "%d/%d" % (verified, len(applicable)) if applicable else "n/a"))
+            for index, row in enumerate(members):
+                x = x0 + _CELL / 2 + (index % fit) * _CELL
+                y = y0 + 52 + (index // fit) * _ROW_HEIGHT
+                parts += _rule_core(x, y, row)
+            heights.append(52 + math.ceil(len(members) / fit) * _ROW_HEIGHT + 14)
+            x0 += span * _PANEL
+        y0 += max(heights)
+    width = 24 * 2 + columns * _PANEL
+    height = y0 + 4
 
     def tally(route):
         counts = summarize(rows, route)
@@ -1381,19 +1380,21 @@ def picture(data):
     head = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" '
         'aria-labelledby="title description">' % (width, height, width, height),
-        '<title id="title">Lean Arena: Z3 proof rules checked in Lean</title>',
-        '<desc id="description">One core per class of a proof rule\'s steps, clustered by group. Left half: the scripts route; '
-        'right half: the verified checker. Green ACCEPT, orange PARTIAL, purple UNSUPPORTED, red FAIL, '
-        'dark gray not applicable, dashed: no case yet. Small dots: the class\'s unit tests, beside the half of their route.</desc>',
+        '<title id="title">Lean Arena: Z3 inference rules checked in Lean</title>',
+        '<desc id="description">One core per inference rule, labeled and clustered by group. Left half: the '
+        'scripts route; right half: the verified checker. Green ACCEPT, orange PARTIAL, purple UNSUPPORTED, '
+        'red FAIL, dark gray not applicable, dashed: no unit test yet. Dots: the rule\'s unit tests, beside '
+        'the half of their route.</desc>',
         '<rect width="100%%" height="100%%" fill="%s"/>' % _BACKGROUND,
         '<g font-family="sans-serif">',
-        '<text x="24" y="34" font-size="24" fill="%s">Lean Arena: Z3 proof rules checked in Lean</text>' % _TEXT,
-        '<text x="24" y="62" font-size="15" fill="%s">Round %s: %d rules split into %d classes of steps. '
-        'Rules on the scripts route: %s.</text>'
-        % (_TEXT, html.escape(data["round"]), len(rows), total_classes, tally("scripts")),
-        '<text x="24" y="84" font-size="15" fill="%s">Rules on the verified checker (clause-log rules only): %s.</text>'
+        '<text x="24" y="34" font-size="24" fill="%s">Lean Arena: Z3 inference rules checked in Lean</text>' % _TEXT,
+        '<text x="24" y="62" font-size="15" fill="%s">Round %s: %d inference rules, %d with a unit test, %d unit '
+        'tests. Scripts route: %s.</text>'
+        % (_TEXT, html.escape(data["round"]), len(rows), sum(bool(row.get("tests")) for row in rows),
+           sum(len(row.get("tests") or []) for row in rows), tally("scripts")),
+        '<text x="24" y="84" font-size="15" fill="%s">Verified checker (clause-log rules only): %s.</text>'
         % (_TEXT, tally("verified")),
-    ] + _legend(128)
+    ] + _legend(140)
     return "\n".join(head + parts + ["</g>", "</svg>"]) + "\n"
 
 
@@ -1433,17 +1434,71 @@ document.addEventListener("mouseleave", () => { tip.style.display = "none"; });
 """
 
 
+def _status_cell(status):
+    color = _CORE.get(status)
+    style = "background:%s" % color if color else "border:1px dashed %s;box-sizing:border-box" % _RING
+    return '<td><span class="s" style="%s"></span>%s</td>' % (style, html.escape(status))
+
+
+def rule_table(data):
+    """One HTML table row per inference rule: its status per route, classes, and unit tests."""
+    out = ['<table id="rules"><thead><tr><th>Rule</th><th>Group</th><th>What it proves</th><th>Scripts</th>'
+           '<th>Verified checker</th><th>Classes accepted (scripts / verified)</th><th>Unit tests</th></tr></thead><tbody>']
+    for row in data["rows"]:
+        kinds = row.get("classes") or []
+        applicable = [entry for entry in kinds if entry["verified"] != "N/A"]
+        tests = ["<code%s>%s</code>" % (' class="bad" title="%s"' % html.escape("; ".join(test["problems"]))
+                                        if test.get("problems") else "", html.escape(test["name"]))
+                 for test in row.get("tests") or []]
+        out.append("<tr><td><code>%s</code></td><td>%s</td><td>%s</td>%s%s<td>%s</td><td>%s</td></tr>" % (
+            html.escape(row["key"]), html.escape(row["group"]), html.escape(row["description"]),
+            _status_cell(row["status"]), _status_cell(row.get("verified", "N/A")),
+            ("%d/%d" % (sum(entry["status"] == "ACCEPT" for entry in kinds), len(kinds))
+             + (" / %d/%d" % (sum(entry["verified"] == "ACCEPT" for entry in applicable), len(applicable))
+                if applicable else "")) if kinds else "-",
+            (("%d: " % len(tests)) + ", ".join(tests)) if tests else "none yet (<code>%s/%s/TEST/</code>)"
+            % (html.escape(str(TEST_DIR.relative_to(ROOT))), html.escape(row["slug"]))))
+    out.append("</tbody></table>")
+    return "\n".join(out)
+
+
+_TABLE_SCRIPT = """
+const filter = document.getElementById("filter");
+filter.addEventListener("input", () => {
+  const words = filter.value.toLowerCase().split(/\\s+/).filter(Boolean);
+  for (const row of document.querySelectorAll("#rules tbody tr")) {
+    const text = row.textContent.toLowerCase();
+    row.style.display = words.every(word => text.includes(word)) ? "" : "none";
+  }
+});
+"""
+
+
 def page(data):
-    """The figure as a self-contained HTML page whose rules show their details on hover."""
+    """The figure as a self-contained HTML page whose rules and unit tests show their details on
+    hover, followed by a searchable table with one row per inference rule."""
     return "\n".join([
         "<!DOCTYPE html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
-        "<title>Lean Arena: Z3 proof rules checked in Lean</title>",
-        "<style>body{margin:0;background:%s}#tip{position:fixed;display:none;max-width:620px;"
-        "padding:8px 10px;border-radius:6px;background:#1f2937;color:%s;border:1px solid %s;"
+        "<title>Lean Arena: Z3 inference rules checked in Lean</title>",
+        "<style>body{margin:0;background:%s;color:%s;font:14px/1.45 sans-serif}#tip{position:fixed;display:none;"
+        "max-width:680px;padding:8px 10px;border-radius:6px;background:#1f2937;color:%s;border:1px solid %s;"
         "font:13px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}"
-        "svg{display:block;max-width:100%%;height:auto}</style>" % (_BACKGROUND, _TEXT, _RING),
-        "</head>", "<body>", picture(data), '<div id="tip"></div>',
-        "<script>%s</script>" % _PAGE_SCRIPT, "</body>", "</html>", ""])
+        "svg{display:block;max-width:100%%;height:auto}main{padding:0 24px 32px}"
+        "table{border-collapse:collapse;width:100%%}th,td{text-align:left;vertical-align:top;padding:4px 8px;"
+        "border-bottom:1px solid #374151}th{position:sticky;top:0;background:%s}"
+        ".s{display:inline-block;width:10px;height:10px;border-radius:50%%;margin-right:6px}"
+        "code{font-size:12px}code.bad{color:#fca5a5;text-decoration:underline dotted}"
+        "#filter{width:340px;padding:4px 8px;margin:8px 0 12px;background:#1f2937;color:%s;border:1px solid %s;"
+        "border-radius:4px}</style>" % (_BACKGROUND, _TEXT, _TEXT, _RING, _BACKGROUND, _TEXT, _RING),
+        "</head>", "<body>", picture(data), "<main>",
+        "<h2>Inference rules</h2>",
+        '<p>One row per inference rule of the catalog (<code>%s</code>); its unit tests are the directories '
+        '<code>%s/SLUG/TEST/</code>, each an input (<code>input.smt2</code>) and what the test expects '
+        '(<code>test.json</code>). Underlined in red: a unit test that does not meet its test.json '
+        '(hover for why).</p>' % (html.escape(str(CATALOG.relative_to(ROOT))), html.escape(str(TEST_DIR.relative_to(ROOT)))),
+        '<input id="filter" type="search" placeholder="Filter rules: name, group, status, test">',
+        rule_table(data), "</main>", '<div id="tip"></div>',
+        "<script>%s%s</script>" % (_PAGE_SCRIPT, _TABLE_SCRIPT), "</body>", "</html>", ""])
 
 
 def _tests(row, route):
