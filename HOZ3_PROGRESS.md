@@ -1943,7 +1943,9 @@ Without the product membership hypothesis it must not prove the goal.
 
 **Full-corpus comparison.** The 16-worker, 5 s sweep solved
 **2,253 of 4,495** problems versus **2,256** at baseline: four gains
-and seven losses. All seven raw losses are about 2.5 s boundary problems.
+and seven losses. Six raw losses are about 2.5 s boundary problems;
+`ITP269^1` took 1.84 s before and 1.77 s after on recheck, so its raw
+loss was sweep noise.
 Paired rechecks of all eleven changed verdicts confirmed **two gains
 and no losses**:
 
