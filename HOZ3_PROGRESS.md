@@ -63,6 +63,7 @@
 | Covering nested-universal splits | 2264 | 2390 | 297 | 4495 |
 | Defined-constant witnesses | 2267 | 2390 | 294 | 4495 |
 | Hypothesis Skolem witnesses | 2258 | 2390 | 295 | 4495 |
+| Definition witnesses via unit facts | 2271 | 2390 | 294 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -120,6 +121,7 @@
 | SEV478^1 covering nested-universal split | 0 | 1 | 1 |
 | NUM021/800/801^1 defined-constant witnesses | 0 | 3 | 3 |
 | SEV076^5 hypothesis Skolem witness | 0 | 1 | 1 |
+| PUZ140^1 definition witness via unit facts | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -2273,6 +2275,56 @@ binaries on recheck. For the same reason, the raw count of fast Vampire
 proofs missed by Z3 went from 294 to 295, although none of the raw
 losses reproduced. There were no contradictory verdicts or new `BUG`
 results; Vampire measurements were reused.
+
+### PUZ140^1: close definition witnesses with unit hypotheses
+
+The conjecture asks for a mixing function that always produces a hot
+drink: `∃M. ∀S. ∃B. M coffee S = B ∧ hot B`, given `∀B. hot (heat B)`
+and the definition `hot_mixture = λB S. heat (mix B S)`. Informally:
+take `M := hot_mixture` and `B := heat (mix coffee S)`. Then
+`hot (heat (mix coffee S))` is an instance of the axiom.
+
+Vampire proves it in under 0.1 s. Equality resolution on the Skolemized
+goal gives `¬hot (X coffee (sK0 X))` (`f20`). Constrained superposition
+with the axiom (`f21`) unifies `X coffee (sK0 X)` with `heat _`, which
+binds `X := λB S. heat (X' B S)`, and flex-flex simplification closes the
+proof (`f23`). The witness is the defined constant `hot_mixture` up to the
+choice of `X'`.
+
+Z3 timed out at 5 s. The definition-witness pass from the NUM801^1 cycle
+already tried `M := hot_mixture`. After expansion and rewriting, the body
+became `∀S. hot (heat (mix coffee S))`, which is valid only with the
+axiom, so the pass stayed silent. When given the witness directly, Z3
+solves the problem instantly.
+
+**Change.** The definition-witness check now uses unit hypotheses.
+- Asserted formulas of the form `∀xs. A` or `∀xs. ¬A` are collected as
+  facts, where `A` is a non-basic Boolean application such as a predicate
+  or an HO `select`.
+- If the expanded body does not rewrite to `true`, every atom that is an
+  instance of a fact is replaced by `true` or `false`, and the result is
+  rewritten again.
+- Facts hold for all values of their variables, so matched atoms may
+  contain variables bound in the body. The substitution is syntactic and
+  never shifts variables. (`expr_safe_replace` shifts non-ground sources
+  under binders and therefore missed these atoms.)
+- As before, the negated instance is added only when the body closes, so
+  the pass stays silent on other problems.
+
+The regression test proves the hot-coffee statement, and does not prove
+the variant whose axiom is `∀B. hot (heat (heat B))`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,271 of 4,495** problems versus **2,258** in the previous (noisy)
+sweep: fourteen raw gains and one raw loss. Paired rechecks of all
+fifteen changed verdicts confirmed **one gain and no losses**:
+
+- `PUZ140^1` went from timeout to **0.021 s**.
+
+The other fourteen cases are 1.7–3.1 s ITP, NUM and GRA boundary
+problems solved by both binaries on recheck. Fast Vampire proofs missed
+by Z3 fell from 295 to 294 in the raw sweep. There were no contradictory
+verdicts or new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
