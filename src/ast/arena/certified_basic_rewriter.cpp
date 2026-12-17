@@ -174,6 +174,25 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         value = b.mk_basic(OP_ITE, {condition, b.a.arg(inner, 1), b.a.arg(inner, 2)});
                         return true;
                     }
+                    if (b.is_basic(guard, OP_AND) && b.a.num_args(guard) == 3) {
+                        unsigned selected = 0;
+                        int sign = 0;
+                        for (; selected < 3; ++selected) {
+                            sign = polarity(b.a.arg(guard, selected));
+                            if (sign) break;
+                        }
+                        if (!sign) return false;
+                        bool truth = sign > 0 ? branch : !branch;
+                        if (!truth)
+                            value = b.a.arg(inner, 2);
+                        else {
+                            auto first = b.a.arg(guard, selected == 0 ? 1 : 0);
+                            auto second = b.a.arg(guard, selected == 2 ? 1 : 2);
+                            auto condition = b.mk_basic(OP_AND, {first, second});
+                            value = b.mk_basic(OP_ITE, {condition, b.a.arg(inner, 1), b.a.arg(inner, 2)});
+                        }
+                        return true;
+                    }
                     if (b.a.num_args(guard) != 2 ||
                         !(b.is_basic(guard, OP_AND) || b.is_basic(guard, OP_OR) ||
                           b.is_basic(guard, OP_EQ) || b.is_basic(guard, OP_XOR) ||

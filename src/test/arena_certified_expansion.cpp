@@ -972,7 +972,8 @@ void tst_arena_certified_expansion() {
             expr_ref context_atoms(m.mk_and(q, r, fourth), m);
             expr_ref context_unrelated(m.mk_and(q, r), m);
             expr_ref context_implies(m.mk_implies(p, q), m);
-            expr_ref context_unsupported(m.mk_and(p, q, r), m);
+            expr* context_unsupported_args[] = {p, q, r, q};
+            expr_ref context_unsupported(m.mk_app(m.get_basic_family_id(), OP_AND, 4, context_unsupported_args), m);
             for (bool complemented : {false, true}) {
                 auto* guards = complemented ? negative_guards : context_guards;
                 auto* yes = complemented ? negative_true : context_true;
@@ -1152,6 +1153,57 @@ void tst_arena_certified_expansion() {
                     }
                 }
             }
+            expr_ref and3_context(m.mk_and(p, q, r), m);
+            expr_ref and3_middle(m.mk_and(q, p, r), m);
+            expr_ref and3_last(m.mk_and(q, r, p), m);
+            expr_ref and3_negative(m.mk_and(context_not_p, q, r), m);
+            expr_ref and3_negative_last(m.mk_and(q, r, context_not_p), m);
+            expr_ref and3_negative_middle(m.mk_and(q, context_not_p, r), m);
+            expr_ref and3_rest(m.mk_and(q, r), m);
+            expr_ref and3_unrelated(m.mk_and(q, r, not_r), m);
+            expr* and3_guards[] = {and3_context, and3_middle, and3_last, and3_negative, and3_negative_last};
+            for (bool left : {true, false}) {
+                for (unsigned i = 0; i < 5; ++i) {
+                    bool negative = i >= 3;
+                    bool truth = negative ? !left : left;
+                    contextual(and3_guards[i], truth ? and3_rest.get() : nullptr, left, true, negative);
+                }
+                contextual(and3_negative_middle, left ? nullptr : and3_rest.get(), left, true, true);
+            }
+            for (bool complemented : {false, true}) {
+                expr_ref literal(p, m);
+                if (complemented) literal = context_not_p;
+                expr_ref and3_over_atoms(m.mk_and(literal, context_atoms, q), m);
+                expr_ref and3_over_depth(m.mk_and(literal, deep, q), m);
+                expr_ref and3_over_nodes(m.mk_and(literal, else_over_nodes, q), m);
+                expr* four_args[] = {literal, q, r, q};
+                expr_ref and3_unsupported(m.mk_app(m.get_basic_family_id(), OP_AND, 4, four_args), m);
+                for (bool left : {true, false}) {
+                    contextual(and3_over_atoms, nullptr, left, false);
+                    contextual(and3_over_depth, nullptr, left, false);
+                    contextual(and3_over_nodes, nullptr, left, false);
+                    contextual(and3_unrelated, nullptr, left, false);
+                    contextual(and3_unsupported, nullptr, left, false);
+                    expr_ref source(contextual_source(complemented ? and3_negative : and3_context, left), m);
+                    expr* inner = to_app(source)->get_arg(left ? 1 : 2);
+                    expr_ref observer(m.mk_app(relation_f, inner), m);
+                    expr_ref shared(left ? m.mk_ite(p, inner, observer) : m.mk_ite(p, observer, inner), m);
+                    check(basic, shared, nullptr);
+                    {
+                        auto mark = a.mark();
+                        auto id = bridge.import_expr(source);
+                        auto slot = a.add_root(a.arg(id, left ? 1 : 2));
+                        auto nodes = a.num_nodes();
+                        arena::node_id result;
+                        symbol label;
+                        ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
+                        ++rejected;
+                        a.remove_root(slot);
+                        a.rollback(mark);
+                        ENSURE(a.num_nodes() == 0 && a.check_invariant());
+                    }
+                }
+            }
             expr_ref ite_context(m.mk_ite(p, q, r), m);
             expr_ref ite_negative(m.mk_ite(context_not_p, q, r), m);
             expr_ref ite_negative_then(m.mk_ite(p, context_not_q, r), m);
@@ -1220,6 +1272,10 @@ void tst_arena_certified_expansion() {
                 contextual(ite_context, r, false, false);
                 contextual(ite_negative, r, true, false);
                 contextual(ite_negative, q, false, false);
+                contextual(and3_context, and3_rest, true, false);
+                contextual(and3_context, nullptr, false, false);
+                contextual(and3_negative, nullptr, true, false, true);
+                contextual(and3_negative, and3_rest, false, false);
             }
             boolean_params.reset();
             boolean_params.append(else_params);

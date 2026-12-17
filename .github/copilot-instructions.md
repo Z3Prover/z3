@@ -1000,9 +1000,20 @@ Do not recursively cofactor arbitrary selectors. Preserve all binary guard
 paths, private/non-root checks, option gates and the independent Choice packet
 bounds. Freeze ten genuine declines covering both outer branches, selector
 polarities, negated arms and exchanged arms. Keep unrelated selectors and
-unsupported n-ary AND guards as refusals; cover atom/depth/node budgets,
+unsupported four-or-more-argument AND guards as refusals; cover atom/depth/node budgets,
 sharing and retained roots with proofs on/off. Authenticate unchanged proof
 identities instead of replaying F*/Pulse for this caller-only change.
+
+For a three-argument AND inner guard, match the exact outer condition or its
+exact NOT in any operand. A false selected literal chooses the inner else
+value; a true literal leaves a binary AND of the two remaining operands in
+their original order. Do not mutate the shared guard or recursively cofactor.
+Keep binary and Boolean-ITE paths, option gates, single-use/non-root checks,
+rollback and the independent Choice packet bounds. Cover every operand
+position, both literal polarities and outer branches with proofs on/off,
+plus atom/depth/node limits, unrelated guards, four-argument guards,
+sharing and retained roots. Freeze genuine declines before editing and
+authenticate unchanged proof/cache identities without a fresh F*/Pulse replay.
 
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
