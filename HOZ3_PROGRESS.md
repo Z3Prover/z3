@@ -64,6 +64,7 @@
 | Defined-constant witnesses | 2267 | 2390 | 294 | 4495 |
 | Hypothesis Skolem witnesses | 2258 | 2390 | 295 | 4495 |
 | Definition witnesses via unit facts | 2271 | 2390 | 294 | 4495 |
+| Surjectivity hypothesis instances | 2272 | 2390 | 291 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -122,6 +123,7 @@
 | NUM021/800/801^1 defined-constant witnesses | 0 | 3 | 3 |
 | SEV076^5 hypothesis Skolem witness | 0 | 1 | 1 |
 | PUZ140^1 definition witness via unit facts | 0 | 1 | 1 |
+| SYO334^5 surjectivity hypothesis instances | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -2325,6 +2327,57 @@ The other fourteen cases are 1.7–3.1 s ITP, NUM and GRA boundary
 problems solved by both binaries on recheck. Fast Vampire proofs missed
 by Z3 fell from 295 to 294 in the raw sweep. There were no contradictory
 verdicts or new `BUG` results; Vampire measurements were reused.
+
+### SYO334^5: instantiate surjectivity hypotheses at goal terms
+
+The conjecture says: if `h ∘ f = g`, `f` is onto, and `f` and `g` are
+homomorphisms, then `h` is a homomorphism. All hypotheses are stated as
+Leibniz equalities (`∀q. q s → q t`), which Z3 already turns into `s = t`.
+Informally: given `x, y` pick `a, a'` with `f a = x` and `f a' = y`. Then
+`h (x * y) = h (f (a * a')) = g (a * a') = g a * g a' = h x * h y`.
+
+Vampire proves it in under 0.1 s. After Leibniz equality elimination, it
+superposes the Skolemized surjectivity clause `f (sK3 Y) = Y` into the
+goal terms and finishes with demodulation by the homomorphism equations.
+
+Z3 timed out at 5 s, and so did a hand-written first-order version.
+After Skolemization the surjectivity axiom reads `∀v. f (sk v) = v`. Its
+only trigger mentions `sk`, which occurs nowhere else, so E-matching
+never fires. MBQI picks counterexamples other than the goal constants
+and stalls. Adding the two instances `f (sk x) = x` and `f (sk y) = y` by
+hand gives unsat in 0.03 s.
+
+**Change.** A new step, `instantiate_surjections`, handles hypotheses of
+the form `∀v. ∃us. … ∧ s[us] = v ∧ …`.
+- `v` is instantiated with the closed terms of its sort that occur in the
+  Skolemized goal disequalities, at most eight per hypothesis.
+- Hypotheses may be top-level axioms or conjuncts inside the negated
+  conjecture. In the latter case the goal is replaced by its Skolemized
+  form, as the goal-disequality instantiation already does.
+- Goals are probed with placeholder constants before fresh Skolems are
+  created. Before any probing, the step scans for a surjection-shaped
+  quantifier without allocating terms.
+
+The first version lacked that scan. It lost `ANA113^1`, `PUZ105^5` and
+`SEV149^5`, none of which has the shape: the probe's placeholder terms
+changed AST id reuse and perturbed later search. With the scan these
+problems are untouched.
+
+The regression test proves the homomorphism statement with the
+hypotheses as separate axioms. It does not prove the variant where only
+an unrelated function `k` is onto.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,272 of 4,495** problems versus **2,271** at baseline: five raw gains
+and four raw losses. Paired rechecks of all nine changed verdicts
+confirmed **one gain and no losses**:
+
+- `SYO334^5` went from timeout to **0.025 s**.
+
+The other eight cases are 2.2–3.1 s ITP, NUM and SEU boundary problems
+solved by both binaries on recheck. Fast Vampire proofs missed by Z3 fell
+from 294 to 291 in the raw sweep. There were no contradictory verdicts or
+new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
