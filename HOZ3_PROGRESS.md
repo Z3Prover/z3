@@ -62,6 +62,7 @@
 | Existential witness instances | 2263 | 2390 | 297 | 4495 |
 | Covering nested-universal splits | 2264 | 2390 | 297 | 4495 |
 | Defined-constant witnesses | 2267 | 2390 | 294 | 4495 |
+| Hypothesis Skolem witnesses | 2258 | 2390 | 295 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -118,6 +119,7 @@
 | ANA122^1, CAT038^2 existential witness instances | 0 | 2 | 2 |
 | SEV478^1 covering nested-universal split | 0 | 1 | 1 |
 | NUM021/800/801^1 defined-constant witnesses | 0 | 3 | 3 |
+| SEV076^5 hypothesis Skolem witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -2227,6 +2229,49 @@ confirmed **three gains and no losses**:
 The other fourteen cases are 2.3–3.5 s boundary problems solved by both
 binaries on recheck. Fast Vampire proofs missed by Z3 fell from 297 to
 294 in the raw sweep. There were no contradictory verdicts or new `BUG`
+results; Vampire measurements were reused.
+
+### SEV076^5: close goals whose hypothesis supplies the witnesses
+
+The conjecture states that if `R` is transitive and every set `S` has a
+least upper bound `U S` under `R`, then every set `S` has an upper bound
+`b`: `∀S. ∃b. ∀z. S z → R z b`. Informally: take `b = U S`. The upper
+bound half of the hypothesis is `∀S. ∀z. S z → R z (U S)`, which is
+exactly the conclusion with `b` replaced by `U S`.
+
+Vampire proves it in 0.026 s by a different route. Imitation instantiates
+the upper-bound clause at `S := λ_. true` (`f19`), giving
+`∀z. R z (U (λ_. true))` (`f22`). Superposition with the Skolemized goal
+`∀b. ¬R (sK4 b) b` (`f9`) closes the proof (`f29`).
+
+Z3 timed out at 5 s. After Skolemization the goal needs the hypothesis
+instance at `S := sK3` together with the goal at `b := U sK3`. No ground
+term `U sK3` ever appears, so E-matching cannot connect the two.
+
+**Change.** A new check, `closes_skolem_witness`, handles a negated goal
+`¬∀vs. ¬(H₁ ∧ …) ∨ C` whose conclusion `C` is `∀xs. ∃ys. Q`. It fixes
+`vs` and `xs` with the same placeholder constants on both sides, then
+looks for a conjunct of a hypothesis `∀xs. …` that matches `Q` with `ys`
+bound to closed terms (here `b := U c`). The hypothesis then entails the
+conclusion, so the negated goal is unsatisfiable and is replaced by
+`false`. The check runs only when some conclusion has a `∀∃` or `∃`
+prefix.
+
+The regression test proves the upper-bound statement, and does not prove
+the variant whose hypothesis reads `R (U S) z`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,258 of 4,495** problems versus **2,267** at baseline: four raw gains
+and thirteen raw losses. The raw sweep was noisier than usual. Paired
+rechecks of all seventeen changed verdicts confirmed **one gain and no
+losses**:
+
+- `SEV076^5` went from timeout to **0.023 s**.
+
+The other sixteen cases are 1.8–3.3 s boundary problems solved by both
+binaries on recheck. For the same reason, the raw count of fast Vampire
+proofs missed by Z3 went from 294 to 295, although none of the raw
+losses reproduced. There were no contradictory verdicts or new `BUG`
 results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
