@@ -1,3 +1,47 @@
+## Post-push arena integration: 2026-12-17
+
+Integrate incoming `d88db39a9ed54ee5da0de72beb2a9e7a343260bd` into published
+`9b1ebe09cf111fa50616d866d70d042947202c3b` on arena1. Preserve every line
+of both parents' profile histories in order; remove only conflict markers.
+Incoming native value propagation, assertion-proof handling and equation-plugin
+extensions intersect arena lifecycle/public-path tests. Certified F* sources,
+generated provenance, replay harness and Basic producer/expansion sources
+are unchanged. Do not rerun their completed proof/extraction campaign.
+
+| Non-overlapping measured phase | Wall seconds | Result |
+|---|---:|---|
+| Initial merge/source/history audit | 1.822 | PASS |
+| Warm `shell test-z3 --parallel 4` build | 84.656 | PASS |
+| Seven affected native suites, `/j:2` | 19.330 | PASS |
+| Public-runner wrapper, 30 fixtures | 2.155 | PASS |
+
+```text
+One # approximately 5 seconds; wrapper walls, not worker sums
+incremental native build  ################# 84.656 s
+affected native suites    ####              19.330 s
+public fixture wrapper    #                  2.155 s
+```
+
+Native selectors: propagate_values_arena, rewrite_arena, arena_rewriter,
+arena_bv_sharing, arena_seq_rewriter, arena_theory_plugins,
+arena_certified_expansion. The shared-invariant five plus the new propagator
+and merged certified caller cover the integration without `/a`.
+The 21 solve_eqs_* snapshots pass (1.443s); the nine propagation snapshots
+pass with model_validate=true (0.480s). These two command times are nested in
+the public wrapper, not additional phases. Materialize only the new sparse
+propagation-fixture directory from the index; omissions are not deletions.
+
+Compilation/configuration/linking dominates; reuse completed Ninja objects,
+four build workers and two native-test workers without overlapping writers.
+No retry, cold build, F* verification, checker replay, bindings smoke test or
+publisher verification was needed. No new rewrite/acceptance gain is claimed.
+Receipts/logs: build/arena-integrate-d88db39a9/{audit,build,native,public}.
+Merged test-z3 SHA-256:
+f365cb714976fcdfd35fe11dd7853418d9b8cbefd59d6ca861b7a5dec1a0eb75
+Merged shell SHA-256:
+c3e4fd67f211081ee4d0cf7da80733e734975289f00255250e762dd9b694bfbd
+Keep this integration local until the next genuine milestone push.
+
 Separate367-frame visual render:72.661s.
 
 ## Ten sixtyfivethousandfivehundredthirtysixth-atan tangent native-only gains: 2026-12-16
@@ -2428,6 +2472,111 @@ NOR family; its0.455s refusal is retained separately. Correcting selection
 to row340 does not weaken the family guard or rerun successful other routes.
 
 ## Retained complete incoming R42 profile stream
+## Native value propagation and equation plugins: 2026-12-16
+
+Source base: `392746168c5f11dde560c758f010554c40188f3c`, plus this milestone's
+`value_propagator`, simplifier/tactic registration, assertion bridge, equation
+plugins, native/public regressions and Arena/porting/profile documentation.
+Final validated working-tree `src\ast\arena\value_propagator.cpp` SHA-256:
+`b13b8053febe1555bb4ba66d9bd99ab4ef563a868cec0e3cfb824d600ba8be30`.
+Git stores this native C++ source with LF instead of its validated Windows CRLF;
+the staged SHA-256 is
+`381be5a6ade66819ae55a8d8470be8e5c0271916fbe249a92f94df2b1de1453e`.
+The publication audit checked byte equality after CRLF-to-LF normalization;
+no proof-source/provenance input is involved in this line-ending conversion.
+The publication audit matched every other recorded propagation code/test hash
+against its successful receipt. Unrelated dirty F* and scratch files are not
+part of this publication.
+
+The opt-in `propagate-values-arena` pass uses live-user/root watches, immutable
+term-version signatures and proof-carrying fact templates instead of repeated
+formula-wide propagation sweeps. Unsigned-keyed maps use `u_map`. Frozen prefixes,
+assertion dependencies, source facts and same-model equivalence are preserved.
+Ground/quantifier-free admission and a committed-step budget are explicit;
+automatic `arena-pipeline` integration and quantified propagation remain future
+work. Equation extensions cover integer quotients, datatype inverses/projections,
+permuted array indices, sequence/string consequences and FP negation. Unsupported
+signatures and unproved consequence production in proof mode retain their guards.
+
+### Measured validation and retained attempts
+
+All measurements below use the existing Windows ARM64 MSVC 14.52.37025
+Hostx64/ARM64 CMake/Ninja Release tree, four build workers and at most two native
+test workers. These are warm incremental runs, not cold builds. Failed attempts
+are development evidence, not successful validation of the final source.
+
+| Recorded command/phase | Wall seconds | Result |
+|---|---:|---|
+| Equation-plugin initial `shell test-z3 --parallel 4` build | 25.641 | Retained compilation failure |
+| Equation-plugin corrected incremental build | 26.323 | PASS; later integration regression still required correction |
+| Equation-plugin initial native selection | 8.515 | Retained failing regression |
+| Equation-plugin final source rebuild | 25.429 | PASS |
+| Equation-plugin test rebuild, three native suites and 21 public cases | 36.602 | PASS; native worker wall was 12.6 s within this combined measurement |
+| Propagation intermediate compile retry | 52.976 | Retained compilation failure |
+| Propagation final incremental build, three native suites and nine public cases | 34.229 | PASS; native worker wall was 13.4 s within this combined measurement |
+| Final `u_map` incremental build, propagation suite and nine public cases | 17.318 | PASS; exact final propagator hash above |
+
+```text
+Recorded wall times; one # approximately 5 seconds
+plugin initial build (failed)  #####       25.641 s
+plugin corrected build        #####       26.323 s
+plugin initial native (fail)  ##           8.515 s
+plugin final source build     #####       25.429 s
+plugin combined validation    #######     36.602 s
+propagation compile retry     ########### 52.976 s
+propagation combined checks   #######     34.229 s
+final u_map combined checks   ###         17.318 s
+```
+
+The three plugin suites were `arena_rewriter`, `arena_seq_rewriter` and
+`arena_theory_plugins`; the public selection was all 21 `solve_eqs_*` fixtures.
+The propagation shared-invariant selection was:
+
+```powershell
+cmake --build build --target shell test-z3 --parallel 4
+.\build\test-z3.exe /j:2 propagate_values_arena rewrite_arena arena_rewriter
+python propagate_values_arena_unit_tests\run.py --z3 build\z3.exe
+```
+
+The final map-only cone used `test-z3 propagate_values_arena` and the same public
+runner after rebuilding both executables. All nine public cases enforce
+`model_validate=true`; native cases check same-model equivalence, proof replay,
+dependency precision, prefix conflicts and retry after partial progress/limits.
+The final publication reuses these completed checks after the source-identity
+audit rather than rebuilding unchanged code.
+
+Timing sidecars are retained in Copilot session
+`2a7d5596-871b-4e21-a198-74f60026199c`, under `files`:
+`solve-eqs-plugins-{build,build-retry,build-final,native,validation}.log.timing.json`,
+`propagate-values-build-2.log.timing.json`,
+`propagate-values-final-validation.log.timing.json` and
+`propagate-values-u-map-validation.log.timing.json`.
+`propagate-values-receipt.json` records the preceding successful source hashes;
+the last sidecar supplies the subsequent map-only source identity. Additional
+untimed compile attempts remain in the logs and are not assigned invented
+durations. Combined rows were not instrumented separately for native build,
+C compilation, linking and public runtime. Internal worker durations are not
+added to their enclosing walls. There is no measured end-to-end task/publication
+duration, and the rows must not be summed into one.
+
+### Hotspots, implemented improvements and remaining opportunities
+
+Compilation/linking and retained failed attempts dominate these short warm
+rounds; completed objects were reused without cleaning or overlapping writers.
+Native propagation now deduplicates dirty ancestors and matches newly congruent
+terms without AST conversion for term indexing. Its reverse-chain regressions
+bound work counters; they are not corpus timing or memory-performance claims.
+Private fact templates add history/live-use overhead, and theory value
+classification still crosses the AST boundary. Shared-owner integration,
+binder-aware scheduling and measured profiling of those boundaries remain
+appropriate next steps.
+
+No F* verification, extraction, producer regeneration or external proof replay
+was required: certified source/provenance inputs and proof contracts are
+unchanged. No F* implementation/tool optimization or matrix-wide certification
+gain is claimed. Future proof changes must still use the complete affected
+closure, stable native-filesystem caches and measured normalization/SMT queries;
+native-pass performance is not a reason to weaken those gates.
 
 ## Simplify/arena-simplify benchmark switch: 2026-12-16
 

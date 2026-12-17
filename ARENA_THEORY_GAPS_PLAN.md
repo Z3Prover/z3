@@ -1,3 +1,61 @@
+## Published exact1/65536 acceptance milestone: integration validated, next REWRITE
+
+Pushed9b1ebe09cf111fa50616d866d70d042947202c3b to origin/arena1.
+Immediately dispatched Bench run49985383708 with arena_ref=arena1 and
+refresh_nfv=false. No publisher, CoZ3, Pages or live visuals were queried.
+The required actual post-push arena pull fetched
+d88db39a9ed54ee5da0de72beb2a9e7a343260bd and conflicted in ARENA_PROFILE.md.
+Retain both complete profile histories and the auto-merged arena_rewriter
+tests; preserve every incoming native/public regression and plugin extension.
+The resolved integration is validated and must remain local until the next
+genuine milestone push. Do not push/dispatch this acceptance milestone again.
+
+Warm four-worker shell/test-z3 build84.656s; seven affected native suites
+with two workers19.330s; public wrapper2.155s, all30 fixtures pass.
+The public wrapper includes21 solve_eqs_* cases1.443s and nine propagation
+cases0.480s with model_validate=true. Shared arena invariants and the new
+propagator/certified caller are covered; no full suite or unrelated smoke test.
+F* sources, generated provenance, replay harness and Basic producer/expansion
+sources are unchanged, so do not repeat proof verification or checker replay.
+Evidence:build/arena-integrate-d88db39a9/{audit,build,native,public}.
+The rebuilt merged test-z3 identity is
+f365cb714976fcdfd35fe11dd7853418d9b8cbefd59d6ca861b7a5dec1a0eb75.
+Keep the published pre-merge native artifact/binary identities historical;
+the rebuild is integration validation, not a new producer improvement.
+
+Ten genuine compiled native-DAG PARTIAL1-to-ACCEPT0 conversions, zero matrix-row
+gains. Exact1/65536 extends the shared fractional path and three period routes.
+Preserve arbitrary poles, native endpoints, unreduced subtraction and bare253
+PARTIAL1. All200 retained DAGs/1200 artifacts remain exact; ten gains retain60
+artifacts. Preserve367 frames/37 scopes/1145 cases/1130 ACCEPT/15 PARTIAL/
+zero unsupported. Matrix results are byte-identical.
+Native inventory286 signatures/1716 artifacts is unchanged.
+
+Frozen baseline172.822s includes625-source archival before semantic edits.
+Complete30-source focused closure15.972s: cosine19ms, shape96ms,
+semantics415ms, angle-value58ms, final bridge284ms, unchanged limits.
+Fourteen harness tests50.090s; fixture parsing3.704s.
+One211-DAG current replay231.508s: production53.511s, four fixtures86.680s,
+Cherry18.371s, GCC15 compilation25.474s; residual47.472s includes preparation,
+authentication and runtime. Cache authentication9.190s; render72.661s.
+Audit734 attested/744 staged inputs passed for13 owned files.
+No proof/setup retry, cold cache or native build before publication.
+Production stamp:
+6c2bf48694510d92cdad4a18a8c6edec4688c0ef0e3056dbc5b048e99699b252
+524 production sources,171 producers,1074 scoped/3347 global controls.
+
+Next freeze ten genuine report-linked native declines and retain286 signatures/
+1716 artifacts before edits; no next candidate is selected or frozen.
+Exclude arithmetic/BV/sequence-regex native rewrite development.
+Latest native templates:choice-siblings-cross; acceptance:atan65536-tangent.
+Completed historical helpers must not rerun. Account explicitly for the local
+integration parent and rebuilt binary when freezing the next baseline.
+History JSON is50.29MB; the last push succeeded with a size recommendation.
+Do not discard/rewrite historical frames or conflate producer and DAG counts.
+Schedule5 retains its two-minute idle cadence; the next track is rewrite.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before changing tracks.
+
 ## Current arena1 handoff: ten sixtyfivethousandfivehundredthirtysixth-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for sixtyfivethousandfivehundredthirtysixth atan plus odd

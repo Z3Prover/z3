@@ -1,0 +1,14 @@
+(goals
+(goal
+  (forall ((x Int)) (= x x))
+  (= a 1)
+  :precision precise :depth 1)
+)
+(goals
+(goal
+  (forall ((x Int)) (= x x))
+  (= a 1)
+  (> a 0)
+  :precision precise :depth 1)
+)
+sat

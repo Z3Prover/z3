@@ -1,0 +1,31 @@
+simplify
+(goals
+(goal
+  (= (f z) (str.++ "ab" x "yz"))
+  (not (<= (str.len x) 0))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (str.++ "ab" x "yz") (f z))
+  (>= (str.len x) 1)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (= (str.++ "ab" x "yz") (f z))
+  (> (str.len x) 0)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (let ((a!1 (str.substr (f z) 2 (+ (str.len (f z)) (- 4)))))
+    (= (str.++ "ab" a!1 "yz") (f z)))
+  (let ((a!1 (str.substr (f z) 2 (+ (str.len (f z)) (- 4)))))
+    (>= (str.len a!1) 1))
+  :precision precise :depth 1)
+)
+sat

@@ -1,0 +1,28 @@
+simplify
+(goals
+(goal
+  (= (unbox b) (+ (- 2) (f z)))
+  (p b)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (+ (unbox b) (* (- 1) (f z))) (- 2))
+  (p b)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (= (+ (unbox b) 2) (f z))
+  (p b)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (p (box (+ (- 2) (f z))))
+  :precision precise :depth 1)
+)
+sat

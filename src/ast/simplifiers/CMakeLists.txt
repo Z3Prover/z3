@@ -29,6 +29,7 @@ z3_add_component(simplifiers
     max_bv_sharing.cpp
     model_reconstruction_trail.cpp
     propagate_values.cpp
+    propagate_values_arena.cpp
     randomizer.cpp
     recfun_finder.cpp
     reduce_args_simplifier.cpp
@@ -36,6 +37,7 @@ z3_add_component(simplifiers
     solve_context_eqs.cpp
     solve_eqs.cpp
   REGISTRATION_HEADERS
+    propagate_values_arena.h
     elim_unconstrained_arena.h
     bit2int.h
     bit_blaster.h

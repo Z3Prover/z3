@@ -5418,7 +5418,155 @@ static void theory_equation_parity() {
         ENSURE(fields.num_definitions() == 1);
         models(fields, input);
 
+        fpa_util floats(m);
+        sort_ref float_sort(floats.mk_float_sort(8, 24), m);
+        expr_ref fx(m.mk_const("parity-float-x", float_sort), m);
+        expr_ref fy(m.mk_const("parity-float-y", float_sort), m);
+        expr_ref negated(floats.mk_neg(fx), m), float_eq(m.mk_eq(negated, fy), m);
+        expr_ref_vector float_values(m);
+        float_values.push_back(floats.mk_nan(float_sort));
+        float_values.push_back(floats.mk_pzero(float_sort));
+        float_values.push_back(floats.mk_nzero(float_sort));
+        for (auto* value : float_values) {
+            equations floating(m, params);
+            floating.set_policy(fx, equations::policy::must);
+            floating.set_policy(fy, equations::policy::keep);
+            input.reset(); input.push_back(float_eq); input.push_back(m.mk_eq(fy, value));
+            for (auto* e : input) add(floating, e);
+            floating.reduce();
+            ENSURE(floating.num_definitions() == 1);
+            models(floating, input);
+        }
+
+        datatype_util datatypes(m);
+        svector<std::pair<symbol, sort*>> box_fields;
+        box_fields.push_back({symbol("unbox"), arith.mk_int()});
+        func_decl_ref box(m);
+        func_decl_ref_vector accessors(m);
+        sort_ref box_sort(datatypes.mk_tuple_datatype(
+            box_fields, symbol("parity-box"), symbol("is-box"), box, accessors), m);
+        expr_ref ix(m.mk_const("parity-int-x", arith.mk_int()), m);
+        expr_ref iy(m.mk_const("parity-int-y", arith.mk_int()), m);
+        expr_ref boxed(m.mk_const("parity-boxed", box_sort), m);
+        for (bool projection : {false, true}) {
+            expr_ref lhs(projection ? m.mk_app(accessors.get(0), boxed.get()) : m.mk_app(box, ix.get()), m);
+            expr_ref eq(m.mk_eq(lhs, projection ? ix.get() : boxed.get()), m);
+            equations records(m, params);
+            records.set_policy(projection ? boxed.get() : ix.get(), equations::policy::must);
+            records.set_policy(projection ? ix.get() : boxed.get(), equations::policy::keep);
+            input.reset(); input.push_back(eq);
+            for (auto* e : input) add(records, e);
+            records.reduce();
+            ENSURE(records.num_definitions() == 1);
+            models(records, input);
+        }
+
         if (m.proofs_enabled()) continue;
+        auto unsatisfiable = [&](equations& s) {
+            solver_ref reduced = mk_smt_solver(m, params_ref(), symbol::null);
+            for (unsigned i = 0; i < s.num_assertions(); ++i) reduced->assert_expr(s.read(i).fml());
+            scoped_rlimit budget(m.limit(), 2000000);
+            ENSURE(reduced->check_sat(0, nullptr) == l_false);
+            ENSURE(s.arena().check_invariant());
+        };
+        expr_ref iz(m.mk_const("parity-int-z", arith.mk_int()), m);
+        for (int coefficient : {-3, 2, 3}) {
+            expr_ref factor(arith.mk_int(coefficient), m);
+            expr_ref scaled(arith.mk_mul(factor, ix), m), sum(arith.mk_add(scaled, iz), m);
+            expr_ref eq(coefficient < 0 ? m.mk_eq(iy, sum) : m.mk_eq(sum, iy), m);
+            equations integral(m, params);
+            integral.set_policy(ix, equations::policy::must);
+            integral.set_policy(iy, equations::policy::keep);
+            integral.set_policy(iz, equations::policy::keep);
+            input.reset(); input.push_back(eq); input.push_back(arith.mk_gt(ix, arith.mk_int(0)));
+            for (auto* e : input) add(integral, e);
+            integral.reduce();
+            ENSURE(integral.num_definitions() == 1);
+            models(integral, input);
+        }
+        expr_ref twice(arith.mk_mul(arith.mk_int(2), ix), m);
+        expr_ref even(m.mk_eq(twice, iy), m), odd(m.mk_eq(iy, arith.mk_int(3)), m);
+        equations indivisible(m, params);
+        indivisible.set_policy(ix, equations::policy::must);
+        indivisible.set_policy(iy, equations::policy::keep);
+        add(indivisible, even); add(indivisible, odd);
+        indivisible.reduce();
+        ENSURE(indivisible.num_definitions() == 1);
+        unsatisfiable(indivisible);
+        params_ref no_theory(params);
+        no_theory.set_bool("theory_solver", false);
+        equations disabled_integral(m, no_theory);
+        disabled_integral.set_policy(iy, equations::policy::keep);
+        add(disabled_integral, even);
+        disabled_integral.reduce();
+        ENSURE(disabled_integral.num_definitions() == 0);
+
+        func_decl_ref cons(m), is_cons(m), head(m), tail(m), nil(m), is_nil(m);
+        sort_ref list = datatypes.mk_list_datatype(
+            arith.mk_int(), symbol("parity-list"), cons, is_cons, head, tail, nil, is_nil);
+        expr_ref list_value(m.mk_const("parity-list-value", list), m), empty(m.mk_const(nil), m);
+        expr_ref cell(m.mk_app(cons.get(), ix.get(), empty.get()), m), list_eq(m.mk_eq(cell, list_value), m);
+        equations constructor_fields(m, params);
+        constructor_fields.set_policy(ix, equations::policy::must);
+        constructor_fields.set_policy(list_value, equations::policy::keep);
+        input.reset(); input.push_back(list_eq);
+        for (auto* e : input) add(constructor_fields, e);
+        constructor_fields.reduce();
+        ENSURE(constructor_fields.num_definitions() == 1);
+        models(constructor_fields, input);
+        equations wrong_constructor(m, params);
+        wrong_constructor.set_policy(ix, equations::policy::must);
+        wrong_constructor.set_policy(list_value, equations::policy::keep);
+        add(wrong_constructor, list_eq); add(wrong_constructor, m.mk_eq(list_value, empty));
+        wrong_constructor.reduce();
+        unsatisfiable(wrong_constructor);
+        expr_ref head_value(m.mk_app(head, list_value.get()), m);
+        equations partial_accessor(m, params);
+        partial_accessor.set_policy(ix, equations::policy::keep);
+        add(partial_accessor, m.mk_eq(head_value, ix));
+        partial_accessor.reduce();
+        ENSURE(partial_accessor.num_definitions() == 0);
+
+        seq_util sequences(m);
+        for (bool strings : {false, true}) {
+            expr_ref prefix(strings ? sequences.str.mk_string(zstring("ab")) :
+                sequences.str.mk_unit(arith.mk_int(1)), m);
+            expr_ref suffix(strings ? sequences.str.mk_string(zstring("yz")) :
+                sequences.str.mk_unit(arith.mk_int(2)), m);
+            expr_ref word(m.mk_const("parity-word", prefix->get_sort()), m);
+            expr_ref target(m.mk_const("parity-word-target", prefix->get_sort()), m);
+            expr_ref before(sequences.str.mk_concat(prefix, word), m);
+            expr_ref concatenation(sequences.str.mk_concat(before, suffix), m);
+            expr_ref equation(m.mk_eq(concatenation, target), m);
+            equations words(m, params);
+            words.set_policy(word, equations::policy::must);
+            words.set_policy(target, equations::policy::keep);
+            input.reset(); input.push_back(equation);
+            input.push_back(arith.mk_gt(sequences.str.mk_length(word), arith.mk_int(0)));
+            for (auto* e : input) add(words, e);
+            words.reduce();
+            ENSURE(words.num_definitions() == 1);
+            models(words, input);
+            equations impossible_word(m, params);
+            impossible_word.set_policy(word, equations::policy::must);
+            impossible_word.set_policy(target, equations::policy::keep);
+            add(impossible_word, equation);
+            add(impossible_word, m.mk_eq(target, sequences.str.mk_empty(target->get_sort())));
+            impossible_word.reduce();
+            unsatisfiable(impossible_word);
+            equations frozen_word(m, params);
+            frozen_word.set_policy(word, equations::policy::keep);
+            frozen_word.set_policy(target, equations::policy::keep);
+            add(frozen_word, equation);
+            frozen_word.reduce();
+            ENSURE(frozen_word.num_definitions() == 0);
+            expr_ref repeated(sequences.str.mk_concat(word, word), m);
+            equations cyclic_word(m, params);
+            cyclic_word.set_policy(target, equations::policy::keep);
+            add(cyclic_word, m.mk_eq(repeated, target));
+            cyclic_word.reduce();
+            ENSURE(cyclic_word.num_definitions() == 0);
+        }
         expr_ref nonzero(m.mk_not(arith.mk_le(y, zero)), m);
         expr_ref product(arith.mk_mul(x, y), m), nonlinear(m.mk_eq(product, one), m);
         input.reset(); input.push_back(nonzero); input.push_back(nonlinear); input.push_back(px); input.push_back(py);
@@ -5447,6 +5595,37 @@ static void theory_equation_parity() {
         pointwise.reduce();
         ENSURE(pointwise.num_definitions() == 1);
         models(pointwise, input);
+
+        sort_ref matrix_sort(arrays.mk_array_sort(m.mk_bool_sort(), arith.mk_int(), arith.mk_int()), m);
+        expr_ref matrix(m.mk_const("parity-matrix", matrix_sort), m);
+        expr_ref i(m.mk_var(1, arith.mk_int()), m), j(m.mk_var(0, m.mk_bool_sort()), m);
+        expr_ref entry(arrays.mk_select(matrix, j, i), m);
+        expr_ref next(arith.mk_add(i, arith.mk_int(1)), m);
+        expr_ref expected(m.mk_ite(j, next, i), m), matrix_eq(m.mk_eq(entry, expected), m);
+        sort* domains[] = {arith.mk_int(), m.mk_bool_sort()};
+        symbol names[] = {symbol("i"), symbol("j")};
+        for (bool guarded : {false, true}) {
+            expr_ref body(guarded ? m.mk_implies(j, matrix_eq) : matrix_eq.get(), m);
+            quantifier_ref all_entries(m.mk_forall(2, domains, names, body), m);
+            equations reordered(m, params);
+            reordered.set_policy(matrix, equations::policy::must);
+            input.reset(); input.push_back(all_entries);
+            for (auto* e : input) add(reordered, e);
+            reordered.reduce();
+            ENSURE(reordered.num_definitions() == 1);
+            models(reordered, input);
+        }
+        sort_ref square_sort(arrays.mk_array_sort(arith.mk_int(), arith.mk_int(), arith.mk_int()), m);
+        expr_ref square(m.mk_const("parity-square", square_sort), m);
+        expr_ref inner(m.mk_var(0, arith.mk_int()), m);
+        expr_ref diagonal(arrays.mk_select(square, inner, inner), m);
+        expr_ref diagonal_eq(m.mk_eq(diagonal, arith.mk_int(0)), m);
+        sort* same_domains[] = {arith.mk_int(), arith.mk_int()};
+        quantifier_ref repeated_indices(m.mk_forall(2, same_domains, names, diagonal_eq), m);
+        equations no_diagonal_definition(m, params);
+        add(no_diagonal_definition, repeated_indices);
+        no_diagonal_definition.reduce();
+        ENSURE(no_diagonal_definition.num_definitions() == 0);
     }
 }
 

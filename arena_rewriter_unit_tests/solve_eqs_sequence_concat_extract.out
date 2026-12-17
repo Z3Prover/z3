@@ -1,0 +1,31 @@
+simplify
+(goals
+(goal
+  (= (f z) (seq.++ (seq.unit 1) x (seq.unit 2)))
+  (not (<= (seq.len x) 0))
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (seq.++ (seq.unit 1) x (seq.unit 2)) (f z))
+  (>= (seq.len x) 1)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (= (seq.++ (seq.unit 1) x (seq.unit 2)) (f z))
+  (> (seq.len x) 0)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (let ((a!1 (seq.extract (f z) 1 (+ (seq.len (f z)) (- 2)))))
+    (= (seq.++ (seq.unit 1) a!1 (seq.unit 2)) (f z)))
+  (let ((a!1 (seq.extract (f z) 1 (+ (seq.len (f z)) (- 2)))))
+    (>= (seq.len a!1) 1))
+  :precision precise :depth 1)
+)
+sat

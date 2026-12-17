@@ -1,0 +1,36 @@
+simplify
+(goals
+(goal
+  (= (cons x nil) (f z))
+  (p x)
+  :precision precise :depth 1)
+)
+arena-simplify
+(goals
+(goal
+  (= (cons x nil) (f z))
+  (p x)
+  :precision precise :depth 1)
+)
+extra: solve-eqs
+(goals
+(goal
+  (= (cons x nil) (f z))
+  (p x)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena
+(goals
+(goal
+  (= (cons x nil) (f z))
+  (p x)
+  :precision precise :depth 1)
+)
+extra: solve-eqs-arena-no-cost
+(goals
+(goal
+  (= (cons (head (f z)) nil) (f z))
+  (p (head (f z)))
+  :precision precise :depth 1)
+)
+sat

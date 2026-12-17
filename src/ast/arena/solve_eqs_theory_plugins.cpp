@@ -3,8 +3,12 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/arena/solve_eqs_plugin.h"
 #include "ast/arena/assertion_bridge.h"
+#include "ast/arena/arena_der_rewriter.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/datatype_decl_plugin.h"
 #include "ast/ff_decl_plugin.h"
+#include "ast/fpa_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
@@ -16,6 +20,17 @@ bool variable(rewrite_builder& b, node_id n) {
     return b.a.get_kind(n) == AST_APP && !b.a.num_args(n) &&
         b.a.get_decl(n)->get_family_id() == null_family_id &&
         !b.a.get_decl(n)->is_polymorphic();
+}
+
+func_decl* unary_datatype_inverse(rewrite_builder& b, node_id n) {
+    if (b.a.get_kind(n) != AST_APP || b.a.num_args(n) != 1) return nullptr;
+    datatype::util dt(b.m);
+    auto* decl = b.a.get_decl(n);
+    auto* constructor = dt.is_constructor(decl) ? decl :
+        dt.is_accessor(decl) ? dt.get_accessor_constructor(decl) : nullptr;
+    if (!constructor || constructor->get_arity() != 1 ||
+        dt.get_datatype_num_constructors(constructor->get_range()) != 1) return nullptr;
+    return dt.is_constructor(decl) ? (*dt.get_constructor_accessors(decl))[0] : constructor;
 }
 
 vector<node_id> subterms(rewrite_builder& b, node_id root) {
@@ -66,10 +81,10 @@ class arith_solve_eqs : public solve_eqs_plugin {
 public:
     explicit arith_solve_eqs(params_ref const& p): m_enabled(p.get_bool("theory_solver", true)) {}
     void reset() override { m_inferred.clear(); }
-    void get_candidates(rewrite_builder& b, node_id n, vector<candidate>& out) override {
+    void get_candidates_core(rewrite_builder& b, node_id n, vector<candidate>& out, bool quotients) {
         if (!m_enabled || !b.is_basic(n, OP_EQ) ||
             !b.arith.is_int_real(b.a.get_sort(b.a.arg(n, 0)))) return;
-        struct frame { node_id n; unsigned next = 0; };
+        struct frame { node_id n; unsigned next = 0; bool quotient = false; };
         for (unsigned side = 0; side < 2; ++side) {
             vector<frame> todo{{b.a.arg(n, side)}};
             node_set seen;
@@ -78,15 +93,17 @@ public:
             while (!todo.empty()) {
                 if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 auto& f = todo.back();
-                if (!f.next && path.size() > 1 && variable(b, f.n)) {
+                if (!f.next && path.size() > 1 && variable(b, f.n) && (!quotients || f.quotient)) {
                     candidate c{f.n, {}, priority::theory};
                     c.path = path; c.written = side == 0;
                     out.push_back(std::move(c));
                 }
                 if (f.next == b.a.num_args(f.n)) { todo.pop_back(); path.pop_back(); continue; }
                 unsigned i = f.next++;
+                bool quotient = false;
                 bool invertible = b.is_arith(f.n, OP_ADD) || b.is_arith(f.n, OP_UMINUS) ||
-                    (b.is_arith(f.n, OP_SUB) && b.a.num_args(f.n) == 2);
+                    (b.is_arith(f.n, OP_SUB) && b.a.num_args(f.n) == 2) ||
+                    unary_datatype_inverse(b, f.n);
                 if (b.is_arith(f.n, OP_MUL)) {
                     invertible = true;
                     rational coefficient(1), r;
@@ -95,14 +112,19 @@ public:
                             if (!numeral(b, b.a.arg(f.n, j), r) || r.is_zero()) invertible = false;
                             else coefficient *= r;
                         }
-                    invertible &= b.arith.is_real(b.a.get_sort(f.n)) || coefficient == 1 || coefficient == -1;
+                    quotient = b.arith.is_int(b.a.get_sort(f.n)) && coefficient != 1 && coefficient != -1;
+                    invertible &= quotients || !quotient;
                 }
                 auto child = b.a.arg(f.n, i);
                 if (invertible && !seen.contains(child)) {
-                    seen.insert(child); path.push_back(i); todo.push_back({child});
+                    seen.insert(child); path.push_back(i); todo.push_back({child, 0, f.quotient || quotient});
                 }
             }
         }
+    }
+
+    void get_candidates(rewrite_builder& b, node_id n, vector<candidate>& out) override {
+        get_candidates_core(b, n, out, false);
     }
 
     void term_leaves(rewrite_builder& b, node_id n, candidate const& c, vector<node_id>& out) override {
@@ -121,7 +143,8 @@ public:
         for (unsigned k = 1; k < c.path.size(); ++k) {
             if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             unsigned selected = c.path[k];
-            if (b.is_arith(lhs, OP_UMINUS)) rhs = b.mk_arith(OP_UMINUS, {rhs});
+            if (auto* inverse = unary_datatype_inverse(b, lhs)) rhs = b.mk_app(inverse, {rhs});
+            else if (b.is_arith(lhs, OP_UMINUS)) rhs = b.mk_arith(OP_UMINUS, {rhs});
             else if (b.is_arith(lhs, OP_SUB)) {
                 auto other = b.a.arg(lhs, 1 - selected);
                 rhs = selected == 0 ? b.mk_arith(OP_ADD, {rhs, other}) :
@@ -139,6 +162,10 @@ public:
                     rhs = b.mk_arith(OP_DIV, {rhs, divisor});
                 }
                 else if (coefficient == -1) rhs = b.mk_arith(OP_UMINUS, {rhs});
+                else if (coefficient != 1) {
+                    auto divisor = b.number(coefficient, b.a.get_sort(lhs));
+                    rhs = b.mk_arith(OP_IDIV, {rhs, divisor});
+                }
             }
             else
                 for (unsigned i = 0; i < b.a.num_args(lhs); ++i)
@@ -207,6 +234,22 @@ public:
             auto equation = b.a.find(v.node);
             if (v.retained || !b.is_basic(equation, OP_EQ) ||
                 !b.arith.is_int_real(b.a.get_sort(b.a.arg(equation, 0)))) continue;
+            if (b.arith.is_int(b.a.get_sort(b.a.arg(equation, 0)))) {
+                vector<candidate> choices;
+                get_candidates_core(b, equation, choices, true);
+                for (auto const& c : choices) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    uint64_t key = (uint64_t(equation.index) << 32) | c.variable.index;
+                    if (m_inferred.contains(key)) continue;
+                    symbol rule;
+                    auto term = solve(b, equation, c, rule);
+                    auto equality = b.mk_basic(OP_EQ, {c.variable, term});
+                    unsigned_vector premises; premises.push_back(slot);
+                    // This is a consequence, not an equivalence: retain the divisibility constraint.
+                    infer(b, assertions, equality, premises);
+                    m_inferred.insert(key);
+                }
+            }
             for (unsigned side = 0; side < 2; ++side) {
                 auto lhs = b.a.arg(equation, side), rhs = b.a.arg(equation, 1 - side);
                 if (b.is_arith(lhs, OP_MUL) && b.arith.is_real(b.a.get_sort(lhs))) {
@@ -335,12 +378,18 @@ public:
                 guard = b.a.arg(lhs, 0);
                 lhs = b.a.arg(lhs, 1); rhs = b.a.arg(rhs, 1);
             }
+            unsigned_vector indices;
             auto select = [&](node_id term) {
+                indices.reset();
                 if (!b.is(term, arrays.get_family_id(), OP_SELECT) ||
                     b.a.num_args(term) != q->get_num_decls() + 1) return false;
-                for (unsigned i = 1; i < b.a.num_args(term); ++i)
+                for (unsigned i = 1; i < b.a.num_args(term); ++i) {
                     if (b.a.get_kind(b.a.arg(term, i)) != AST_VAR ||
-                        b.a.get_var_index(b.a.arg(term, i)) != q->get_num_decls() - i) return false;
+                        b.a.get_var_index(b.a.arg(term, i)) >= q->get_num_decls()) return false;
+                    unsigned index = b.a.get_var_index(b.a.arg(term, i));
+                    if (indices.contains(index)) return false;
+                    indices.push_back(index);
+                }
                 return true;
             };
             if (!select(lhs)) std::swap(lhs, rhs);
@@ -362,16 +411,154 @@ public:
                 auto fallback = b.mk(arrays.get_family_id(), OP_SELECT, args);
                 body = b.mk_basic(OP_ITE, {guard, rhs, fallback});
             }
+            ptr_vector<sort> domains;
+            svector<symbol> names;
+            vector<node_id> bindings;
+            bindings.resize(q->get_num_decls());
+            bool reordered = false;
+            for (unsigned i = 0; i < indices.size(); ++i) {
+                unsigned decl = q->get_num_decls() - 1 - indices[i];
+                domains.push_back(q->get_decl_sort(decl));
+                names.push_back(q->get_decl_name(decl));
+                bindings[indices[i]] = b.mk_var(indices.size() - 1 - i, domains.back());
+                reordered |= decl != i;
+            }
+            if (reordered) body = arena_der_rewriter(b).instantiate(body, bindings);
             rewrite_arena_bridge bridge(b.a);
             auto expression = bridge.export_expr(body);
-            quantifier_ref lambda(b.m.mk_lambda(q->get_num_decls(), q->get_decl_sorts(),
-                                               q->get_decl_names(), expression), b.m);
+            quantifier_ref lambda(b.m.mk_lambda(domains.size(), domains.data(), names.data(), expression), b.m);
             auto term = b.a.mk_quantifier(lambda, body);
             auto equality = b.mk_basic(OP_EQ, {array, term});
             unsigned_vector premises; premises.push_back(slot);
             infer(b, assertions, equality, premises);
             m_processed.insert(array);
         }
+    }
+};
+
+class datatype_solve_eqs : public solve_eqs_plugin {
+    std::unordered_set<uint64_t> m_inferred;
+public:
+    void reset() override { m_inferred.clear(); }
+    void get_candidates(rewrite_builder& b, node_id n, vector<candidate>& out) override {
+        if (!b.is_basic(n, OP_EQ)) return;
+        for (unsigned side = 0; side < 2; ++side) {
+            auto lhs = b.a.arg(n, side);
+            if (!unary_datatype_inverse(b, lhs) || !variable(b, b.a.arg(lhs, 0))) continue;
+            candidate c{b.a.arg(lhs, 0), b.a.arg(n, 1 - side), priority::theory};
+            c.path.push_back(side); c.written = side == 0;
+            out.push_back(std::move(c));
+        }
+    }
+
+    node_id solve(rewrite_builder& b, node_id n, candidate const& c, symbol& rule) override {
+        auto* inverse = unary_datatype_inverse(b, b.a.arg(n, c.path[0]));
+        rule = symbol("arena.solve-eqs.datatype");
+        return b.mk_app(inverse, {c.term});
+    }
+
+    void pre_process(rewrite_builder& b, assertion_bridge& assertions, params_ref const&) override {
+        if (b.m.proofs_enabled()) return;
+        datatype::util dt(b.m);
+        unsigned size = assertions.size();
+        for (unsigned slot = 0; slot < size; ++slot) {
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            auto const& v = assertions.at(assertions.current(slot));
+            auto equation = b.a.find(v.node);
+            if (v.retained || !b.is_basic(equation, OP_EQ)) continue;
+            for (unsigned side = 0; side < 2; ++side) {
+                auto lhs = b.a.arg(equation, side), rhs = b.a.arg(equation, 1 - side);
+                if (b.a.get_kind(lhs) != AST_APP || !dt.is_constructor(b.a.get_decl(lhs))) continue;
+                auto const& accessors = *dt.get_constructor_accessors(b.a.get_decl(lhs));
+                for (unsigned i = 0; i < b.a.num_args(lhs); ++i) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    auto field = b.a.arg(lhs, i);
+                    if (!variable(b, field)) continue;
+                    uint64_t key = (uint64_t(equation.index) << 32) | field.index;
+                    if (m_inferred.contains(key)) continue;
+                    auto value = b.mk_app(accessors[i], {rhs});
+                    auto equality = b.mk_basic(OP_EQ, {field, value});
+                    unsigned_vector premises; premises.push_back(slot);
+                    // Keep the constructor equation, including its recognizer and other fields.
+                    infer(b, assertions, equality, premises);
+                    m_inferred.insert(key);
+                }
+            }
+        }
+    }
+};
+
+class seq_solve_eqs : public solve_eqs_plugin {
+    std::unordered_set<uint64_t> m_inferred;
+public:
+    void reset() override { m_inferred.clear(); }
+    void get_candidates(rewrite_builder&, node_id, vector<candidate>&) override {}
+    node_id solve(rewrite_builder&, node_id, candidate const&, symbol&) override { UNREACHABLE(); return {}; }
+
+    void pre_process(rewrite_builder& b, assertion_bridge& assertions, params_ref const&) override {
+        if (b.m.proofs_enabled()) return;
+        seq_util seq(b.m);
+        auto family = seq.get_family_id();
+        unsigned size = assertions.size();
+        for (unsigned slot = 0; slot < size; ++slot) {
+            if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            auto const& v = assertions.at(assertions.current(slot));
+            auto equation = b.a.find(v.node);
+            if (v.retained || !b.is_basic(equation, OP_EQ)) continue;
+            for (unsigned side = 0; side < 2; ++side) {
+                auto lhs = b.a.arg(equation, side), rhs = b.a.arg(equation, 1 - side);
+                if (!b.is(lhs, family, OP_SEQ_CONCAT)) continue;
+                vector<node_id> parts, todo{lhs};
+                while (!todo.empty()) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    auto part = todo.back(); todo.pop_back();
+                    if (b.is(part, family, OP_SEQ_CONCAT) && (part == lhs || b.can_flatten(part)))
+                        for (unsigned i = b.a.num_args(part); i-- > 0;) todo.push_back(b.a.arg(part, i));
+                    else parts.push_back(part);
+                }
+                for (unsigned i = 0; i < parts.size(); ++i) {
+                    if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    if (!variable(b, parts[i])) continue;
+                    uint64_t key = (uint64_t(equation.index) << 32) | parts[i].index;
+                    if (m_inferred.contains(key)) continue;
+                    auto offset = b.number(rational(0), b.arith.mk_int());
+                    auto length = b.mk(family, OP_SEQ_LENGTH, {rhs});
+                    for (unsigned j = 0; j < parts.size(); ++j) {
+                        if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                        if (j == i) continue;
+                        auto count = b.mk(family, OP_SEQ_LENGTH, {parts[j]});
+                        if (j < i) offset = b.mk_arith(OP_ADD, {offset, count});
+                        length = b.mk_arith(OP_SUB, {length, count});
+                    }
+                    auto value = b.mk(family, OP_SEQ_EXTRACT, {rhs, offset, length});
+                    auto equality = b.mk_basic(OP_EQ, {parts[i], value});
+                    unsigned_vector premises; premises.push_back(slot);
+                    // Extraction alone does not establish the prefix, suffix or minimum length.
+                    infer(b, assertions, equality, premises);
+                    m_inferred.insert(key);
+                }
+            }
+        }
+    }
+};
+
+class fpa_solve_eqs : public solve_eqs_plugin {
+public:
+    void get_candidates(rewrite_builder& b, node_id n, vector<candidate>& out) override {
+        if (!b.is_basic(n, OP_EQ)) return;
+        fpa_util fp(b.m);
+        for (unsigned side = 0; side < 2; ++side) {
+            auto lhs = b.a.arg(n, side);
+            if (!b.is(lhs, fp.get_family_id(), OP_FPA_NEG) || !variable(b, b.a.arg(lhs, 0))) continue;
+            candidate c{b.a.arg(lhs, 0), b.a.arg(n, 1 - side), priority::theory};
+            c.written = side == 0;
+            out.push_back(std::move(c));
+        }
+    }
+    node_id solve(rewrite_builder& b, node_id, candidate const& c, symbol& rule) override {
+        fpa_util fp(b.m);
+        rule = symbol("arena.solve-eqs.fpa");
+        return b.mk(fp.get_family_id(), OP_FPA_NEG, {c.term});
     }
 };
 
@@ -474,6 +661,9 @@ void register_theory_solve_eqs_plugins(scoped_ptr_vector<solve_eqs_plugin>& plug
     plugins.push_back(alloc(arith_solve_eqs, params));
     plugins.push_back(alloc(array_solve_eqs));
     plugins.push_back(alloc(ff_solve_eqs));
+    plugins.push_back(alloc(datatype_solve_eqs));
+    plugins.push_back(alloc(seq_solve_eqs));
+    plugins.push_back(alloc(fpa_solve_eqs));
 }
 
 }
