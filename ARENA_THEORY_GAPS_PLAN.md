@@ -1,3 +1,96 @@
+## Current arena1 handoff: ten fourfifths-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for fourfifths atan plus odd
+integral pi. Keep exact4/5 multiplication, tan(4*atan(r)/5), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Scale the principal
+range by4/5 and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8,1/16,1/32,1/64,1/128,1/256,1/512,1/1024,1/2048,1/4096,1/8192,1/16384,1/32768,1/65536,1/131072,1/262144,1/524288,1/1048576,1/2097152,1/5,2/3,3/4 or4/5; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+1497 scoped controls and14 harness tests pass. Retain two hundred sixty guarded accepts/
+1560 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers18-681ms,
+final bridge298ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-atan4fifths-tangent.
+
+Changed and preservation checks share one301-DAG compiled replay:31 matrix
+rows and270 variants. Validate all thirty retained rows' historical artifacts
+and ACCEPT0 outcomes; no separate preservation library or timing is needed.
+
+Preserve384 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame385. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+## Published arena1 handoff: three-argument AND branch-context Choice
+
+Published `8df1ed630cf757bd7803d35c3c84214e65715ec7` to `origin/arena1`.
+Immediately dispatched Bench run50021980634 with arena_ref=arena1 and
+refresh_nfv=false, without polling publication, Pages or live artifacts.
+Then actually ran `git pull --no-commit --no-ff origin arena`: already up to date.
+No unfinished validation or local merge. Preserve the conflicted original
+checkout and stashes; work only in `C:\z3arena-gaps` on `arena1`.
+
+Ten genuine Basic row39 frozen certified declines become exact native PASS.
+Match an exact outer-condition literal or its exact NOT in any of a
+three-argument AND guard's operands. A false literal selects the inner else
+value; a true literal keeps the remaining two operands in original order.
+The bounded Choice packet independently certifies every proposal.
+Keep binary and Boolean-ITE paths, single-use/privacy/root checks, option gates,
+rollback and packet bounds. Unrelated guards and four-argument AND still refuse.
+No arithmetic/BV/sequence-regex native development, primitive model/kernel
+change or checker acceptance gain.
+All366 retained signatures/2196 artifacts are exact; inventory376/2256.
+
+Frozen ten declines0.522s/current PASS0.257s;366 retained controls3.982s/3.751s.
+Both affected suites pass in19.633s with two workers, including proofs on/off,
+all matched positions/polarities/outer branches, two extra negative-middle
+cases and budget/privacy/root/gate refusals.
+Initial test compilation failed28.824s: the n-ary ast_manager::mk_and overload
+is private. Use public mk_app(m.get_basic_family_id(), OP_AND, arity, args)
+for exact four-argument refusal fixtures. Production implementation compiled.
+Preserve the failed receipt and source identities separately in the frame.
+Successful four-worker corrected test-object/relink build26.055s.
+Proof/cache authentication18.260s; no fresh F*/Pulse replay or unrelated tests.
+The initial build wrapper was outstanding when authentication was issued;
+actual worker overlap was not measured, with concurrent work capped at five.
+One384-frame render75.543s. End-to-end task wall not separately measured.
+Evidence:build/arena-producer-choice-context-and3; all phases complete.
+
+The10-file audit passed736 attested/746 staged inputs, including the failed
+build receipt and successful build-2 receipt as distinct attested attempts.
+Preserve383 exact earlier frames,37 scopes,1145 case dictionaries and
+byte-identical matrix results at1130 ACCEPT/15 PARTIAL/zero unsupported.
+Current ledger384 frames;524 proof sources,171 producers,
+1450 scoped and3347 global controls authenticate.
+Production stamp remains:
+`8dd1d9e1be3b983d5768a9f6657287e26ef2909019499808931f0976575216bf`.
+Native binary:
+`d23edc459663885cb7791bf4b141a980d3877dca28373049723292fcb57124b9`.
+Basic source:
+`d4bc87a4e6fc93f1bd7e6b9c0ce00a861532b1e1be512c6718365d36e8248b4c`.
+Expansion-test source:
+`7426190dc79e097b6a61d22643f8fc720577d6e75c1ade0ed6adfc31e91e20dc`.
+
+SQL next_track=accept; rewrite-after-atan3quarters-tangent is done.
+Next todo:accept-after-choice-context-and3. No next candidate has been frozen.
+Latest acceptance templates:atan3quarters-tangent-{prepare,round,controls,cache,record,audit}.py.
+Latest native templates:choice-context-and3-{prepare,round,record,cache,audit}.py.
+The and3 record/audit use build-2 as the successful build and preserve failed
+build separately; do not copy those failed-attempt assertions into a clean round.
+Freeze ten genuine compiled native-DAG PARTIALs before semantic edits;
+preserve all290 current guarded/retained accepts, native artifacts and
+canonical253 PARTIAL1. Keep exact private warm cache, complete implementation
+closures and small measured lemmas. Use Windows Python for Windows native
+extraction, WSL for F*/Pulse, bounded parallelism and only affected checks.
+History83.47MB; preserve provenance, never truncate history or force-push.
+Keep schedule5 active; skip genuinely busy ticks without changing tracks.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before advancing.
+
 ## Current arena1 handoff: ten three-argument AND branch-context inner ITE Choice gains
 
 Ten genuine frozen Basic row39 certified declines become exact native PASS:
