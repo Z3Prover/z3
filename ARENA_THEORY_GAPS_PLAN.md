@@ -1,3 +1,67 @@
+## Current arena1 handoff: ten opaque-datatype-relation Choice gains
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Matching datatype equality/distinct guards now share the existing symmetric
+equality/complement atom map. Share one Boolean/relation three-atom counter
+across both polarities and operand orders. Retain uninterpreted/array relations.
+Different AST IDs do not imply disequality; other carriers and higher arities
+remain opaque. No constructor expansion, equality distribution or shared-ITE dismantling.
+Preserve32 nodes,depth12, four leaves,64 visited choices and all parameter,
+cancellation, privacy and rollback guards.
+No native arithmetic/BV/sequence-regex, model, kernel, adapter or harness change.
+
+Both affected suites, ten direct/public positives and eight refusal controls pass.
+All166 retained signatures and996 artifacts remain exact. Authenticate524 proof
+source/mirror/checked identities,171 kernels, unchanged harness,510 scoped and
+3347 global controls. No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-datatype-guard.
+
+Preserve343 exact frames,37 matrix scopes and1145 case dictionaries; append
+only producer frame344. Totals1130 ACCEPT/15 PARTIAL/zero unsupported and
+matrix producer ticks remain unchanged. Push only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena
+before switching to ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active.
+
+## Published sixteenth-atan tangent acceptance milestone: 2026-12-16
+
+Committed and pusheddcc9c71ca to origin/arena1. Immediately dispatched Bench
+run49938109175 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3, Pages or live-visual verification. The actual post-push
+pull --no-commit --no-ff origin arena returned Already up to date;
+HEAD and origin/arena1 match.
+
+Ten genuine compiled native-DAG PARTIAL1-to-ACCEPT0 conversions; all60
+selected artifacts are exact. Admit exact1/16 alongside1/2,1/4,1/8 through
+the shared fractional path and unchanged three period routes. Preserve
+arbitrary poles, native endpoints, unreduced subtraction and canonical253
+PARTIAL1. No native source change or native build.
+
+The30-source focused closure passes first try14.803s; cosine19ms, shared
+helpers57-121ms, final bridge268ms at unchanged limits. Baseline139.924s;
+production/replay173.356s: gate53.527s, four-fixture verification44.278s,
+Cherry13.724s, GCC15 -O0 compilation18.566s, residual43.261s.
+All510 scoped controls,14 harness tests and thirty older DAGs pass.
+Retain eighty DAGs/480 artifacts,522 other proof identities,171 producers
+and3347 global controls. Cache authentication14.202s; render71.659s.
+Audit734 attested/744 staged inputs passes. Preserve342 exact frames,
+37 scopes and1145 case dictionaries; append native-only frame343.
+Matrix1130 ACCEPT/15 PARTIAL/zero unsupported remains byte-identical.
+
+One failed preservation selector caused a16.293s all-row native extraction,
+but no F*/Pulse replay; retain its receipt under preserved-scope-error.
+The corrected exact thirty-row selector now has a nonempty-size guard.
+Never bulk-substitute artifact counts into row-range bounds; empty args.rows
+selects the whole matrix. Evidence:build/arena-accept-sixteenth-tangent.
+Successful production stamp:
+aade71a0e1e7a98172b076d358ccde51d84c4107c72cc614c249327aaf89a56e.
+
+Next track: ten genuine report-linked native rewrite improvements outside
+arithmetic/BV/sequence-regex. Preserve166 signatures/996 artifacts and native
+binary15402fcc13d580633df647693b42becfd523cb45020cae36e6e7c9754e50b94e.
+Keep schedule#5 active and the original conflicted checkout/stashes untouched.
+Include this local publication handoff only with the next genuine milestone.
+
 ## Current arena1 handoff: ten sixteenth-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for sixteenth atan plus odd

@@ -793,6 +793,15 @@ UF. Top-level Boolean equality support does not cover this separate encoder.
 Validate exact direct and semantic public paths plus session privacy; authenticate
 unchanged proof/kernel/harness identities instead of rerunning F*/Pulse.
 
+Choice guard relations also admit matching datatype sorts through that same
+opaque relation map. Do not inspect constructors/selectors or assume injectivity
+or disjointness; preserve the existing uninterpreted and array paths. Keep one
+shared Boolean/relation atom budget across carriers. Include both U/datatype
+and array/datatype over-budget refusals, higher-arity datatype distinct, packet/
+depth overflow and a shared ITE beneath a datatype-valued UF. Validate the
+direct exact/public semantic paths and session privacy; no F* rebuild/replay
+is needed when proof, producer and harness identities authenticate unchanged.
+
 Opaque equality in the top-level Boolean fallback uses `ast_manager::is_uninterp`,
 which covers both null-family and parsed user-sort identities. Share symmetric relation
 atoms and Boolean guards within the same three-atom budget; different opaque

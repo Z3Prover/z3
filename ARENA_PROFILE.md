@@ -1,3 +1,57 @@
+Separate344-frame visual render:70.847s.
+
+## Ten opaque-datatype-relation Choice signatures: 2026-12-16
+
+Ten genuine native producer gains on Basic row39. No checker acceptance gain
+or matrix producer tick. Retain all166 signatures and996 exact artifacts.
+No proof/kernel/harness change. Both equality polarities and operand orders
+share the combined three-atom allowance; no larger resource limits.
+
+| Phase | Wall seconds |
+|---|---:|
+| build-1 | 43.213 |
+| native-tests | 21.007 |
+| cache | 14.857 |
+| baseline | 0.528 |
+| current | 0.290 |
+| baseline-controls | 2.165 |
+| current-controls | 2.024 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build-1                 ###################### 43.213s
+native-tests            ########### 21.007s
+cache                   ####### 14.857s
+baseline                # 0.528s
+current                 # 0.290s
+baseline-controls       # 2.165s
+current-controls        # 2.024s
+```
+
+The43.213s four-worker incremental test-z3 build includes
+Git-version CMake reconfiguration and version-header dependents, not a clean
+build. No failed build/proof retry. Both affected native suites pass in
+21.007s with two workers, including shared-choice
+session privacy. Ten direct/public positives plus eight Boolean/mixed-carrier
+atom-count, independent-pair, depth, packet-node, arity and shared-ITE refusals
+pass. Existing Int controls remain refusals, not arithmetic development.
+
+The frozen binary establishes ten same-route declines. Old-binary control
+identities bind to frozen sources, not concurrently edited worktree bytes.
+All166 retained signatures and996 artifacts remain exact. Authenticate524
+proof source/mirror/checked identities,171 kernels and unchanged replay harness
+in14.857s. Reuse successful sixteenth-atan stampaade71a0.
+All510 scoped and3347 global controls stay exact. No unnecessary F* verification,
+extraction or replay. Native rewriter runtime is the main test cost; the
+incremental build is the longest measured validation command.
+Avoid unrelated full suites, shell/bindings builds or model smoke tests.
+
+Four build workers, then two native-suite workers; a single proof-cache
+authentication process is read-only. Aggregate workers remain below eight.
+Baseline cases/controls completed before editing or building. Cache checking
+may overlap native work; do not sum command walls as elapsed task time.
+End-to-end task wall was not separately instrumented.
+
 Separate343-frame visual render:71.659s.
 
 ## Ten sixteenth-atan tangent native-only gains: 2026-12-16

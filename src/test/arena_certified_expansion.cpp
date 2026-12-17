@@ -468,6 +468,58 @@ void tst_arena_certified_expansion() {
             func_decl_ref array_from_value(m.mk_func_decl(symbol("choice_array_from_value"), carrier, guard_array), m);
             expr_ref shared_array(m.mk_app(array_from_value, shared_inner.get()), m);
             relation_guard(shared_array, az, false);
+            datatype_util guard_datatypes(m);
+            func_decl_ref dt_first(m), dt_second(m), dt_pair(m);
+            sort_ref guard_datatype = guard_datatypes.mk_pair_datatype(
+                carrier, m.mk_bool_sort(), dt_first, dt_second, dt_pair);
+            expr_ref dx(m.mk_const(symbol("choice_datatype_x"), guard_datatype), m);
+            expr_ref dy(m.mk_const(symbol("choice_datatype_y"), guard_datatype), m);
+            expr_ref dz(m.mk_const(symbol("choice_datatype_z"), guard_datatype), m);
+            func_decl_ref df(m.mk_func_decl(symbol("choice_datatype_f"), guard_datatype, guard_datatype), m);
+            func_decl_ref dg(m.mk_func_decl(symbol("choice_datatype_g"), guard_datatype, guard_datatype), m);
+            expr_ref dfx(m.mk_app(df, dx.get()), m), dfy(m.mk_app(df, dy.get()), m);
+            expr_ref dgx(m.mk_app(dg, dx.get()), m), dgy(m.mk_app(dg, dy.get()), m);
+            expr_ref dffx(m.mk_app(df, dfx.get()), m);
+            expr_ref dfgx(m.mk_app(df, dgx.get()), m), dgfy(m.mk_app(dg, dfy.get()), m);
+            expr* datatype_left[] = {dx, dx, dy, dfx, dfy, dfx, dffx, dgx, dfx, dfgx};
+            expr* datatype_right[] = {dy, dz, dz, dy, dx, dgy, dz, dgy, dfy, dgfy};
+            for (unsigned i = 0; i < 10; ++i) {
+                if (i < 5) relation_guard(datatype_left[i], datatype_right[i], true);
+                else disequality_guard(datatype_left[i], datatype_right[i], true);
+            }
+
+            expr_ref dxy(m.mk_eq(dx, dy), m), dyx(m.mk_eq(dy, dx), m), dxz(m.mk_eq(dx, dz), m);
+            expr* datatype_over_atoms[] = {p, q, r, dxy, dyx};
+            guard = m.mk_and(datatype_over_atoms);
+            guarded_choice(guard, false);
+            expr* datatype_independent[] = {p, q, dxy, dxz};
+            guard = m.mk_and(datatype_independent);
+            guarded_choice(guard, false);
+            expr* datatype_mixed_atoms[] = {p, q, dxy, xy};
+            guard = m.mk_and(datatype_mixed_atoms);
+            guarded_choice(guard, false);
+            expr* datatype_array_atoms[] = {p, q, dxy, axy};
+            guard = m.mk_and(datatype_array_atoms);
+            guarded_choice(guard, false);
+            expr_ref deep_datatype(dxy, m);
+            for (unsigned i = 0; i < 13; ++i) deep_datatype = m.mk_not(deep_datatype);
+            expr* datatype_over_depth[] = {p, q, deep_datatype, dyx};
+            guard = m.mk_and(datatype_over_depth);
+            guarded_choice(guard, false);
+            expr_ref datatype_forward(m.mk_xor(p, q), m), datatype_backward(m.mk_xor(dyx, q), m);
+            datatype_forward = m.mk_xor(datatype_forward, dxy);
+            datatype_backward = m.mk_xor(datatype_backward, p);
+            expr* datatype_over_nodes[] = {p, q, datatype_forward, datatype_backward};
+            guard = m.mk_and(datatype_over_nodes);
+            guarded_choice(guard, false);
+            expr* datatype_three[] = {dx, dy, dz};
+            expr_ref datatype_distinct(m.mk_distinct(3, datatype_three), m);
+            expr* datatype_over_arity[] = {p, q, r, datatype_distinct};
+            guard = m.mk_and(datatype_over_arity);
+            guarded_choice(guard, false);
+            func_decl_ref datatype_from_value(m.mk_func_decl(symbol("choice_datatype_from_value"), carrier, guard_datatype), m);
+            expr_ref shared_datatype(m.mk_app(datatype_from_value, shared_inner.get()), m);
+            relation_guard(shared_datatype, dz, false);
             boolean_params.reset();
             boolean_params.append(saved_params);
             basic.updt_params(params);
