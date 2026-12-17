@@ -57,6 +57,7 @@
 | Nested Leibniz instances | 2255 | 2390 | 304 | 4495 |
 | Ground Leibniz instances | 2256 | 2390 | 303 | 4495 |
 | Guarded hypothesis triggers | 2253 | 2390 | 303 | 4495 |
+| Lambda-pattern instances | 2257 | 2390 | 300 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -108,6 +109,7 @@
 | NUM814/817^5 nested Leibniz instances | 0 | 2 | 2 |
 | NUM816^5 ground Leibniz instance | 0 | 1 | 1 |
 | SEU590/681^2 guarded hypothesis triggers | 0 | 2 | 2 |
+| SEU593/701/703^2 lambda-pattern instances | 0 | 3 | 3 |
 
 ## Reproduce the comparison
 
@@ -1956,6 +1958,64 @@ The other nine cases were solved by both binaries on recheck. Fast
 Vampire proofs missed by Z3 stayed at 303 in the raw sweep. There were no
 contradictory verdicts or new `BUG` results; Vampire measurements were
 reused.
+
+### SEU593^2: instantiate universals at closed lambda-pattern terms
+
+The conjecture says that `A ⊆ B` implies `A ∩ B = A`, where
+`A ∩ B` is defined as `dsetconstr(A, λx. x ∈ B)`. Informally: by
+extensionality (`setextsub`) it suffices to show both inclusions.
+`A ∩ B ⊆ A` is the axiom `binintersectLsub`. For `A ⊆ A ∩ B`, take
+`x ∈ A`. Then `x ∈ B` by `subsetE`, so `x ∈ A ∩ B` by `binintersectI`.
+
+Vampire proves it in 0.024 s. It resolves the negated goal
+`sK7 ≠ dsetconstr(sK7, λx. x ∈ sK8)` against extensionality (`f177`).
+It discharges one side with the `binintersectLsub` instance (`f178`),
+and the other with the `subsetI1` Skolem witness through `subsetE` and
+`binintersectI` (`f122`–`f169`).
+
+Z3 timed out at 5 s. Adding the problem's facts by hand isolated two
+gaps:
+
+- **The goal disequality was ignored.** The pass added for `SEU715^2`
+  resolves goal disequalities against extensionality. It accepted only
+  terms satisfying `is_ground`, which rejects any term that contains a
+  lambda, even a closed one like `dsetconstr(a, λx. x ∈ b)`. It now
+  accepts terms without free variables.
+- **E-matching cannot fire `binintersectLsub`.** Its only trigger,
+  `dsetconstr(A, λx. x ∈ B)`, contains a lambda that captures the
+  quantified variable `B`. With that single instance added by hand, the
+  problem became unsat in 0.035 s.
+
+**Change.** A new preprocessing step, `instantiate_lambda_patterns`,
+collects subterms of universal facts that carry such a capturing lambda
+and mention every bound variable. It matches them, descending under
+binders, against closed terms of the problem, such as the Skolemized
+goal's `dsetconstr(a, λx. x ∈ b)`, and adds the instances. The step is
+bounded to 16 patterns, 64 target terms and 16 instances.
+
+The first build lost `ANA113^1` (0.03 s to timeout) on paired recheck,
+although it added no formulas there. The goal probe now saw a
+lambda-containing disequality and pinned its sides, and freeing them
+later changed the order in which AST ids are recycled, which perturbed
+the search. The probe no longer pins terms, and the matcher compares
+equality sides directly instead of building the reversed equality.
+
+The regression test proves the intersection theorem, and fails to prove
+it when the lower-subset axiom only covers `A ∩ A`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,257 of 4,495** problems versus **2,253** at baseline: eight raw
+gains and four raw losses. Paired rechecks of all twelve changed
+verdicts confirmed **three gains and no losses**:
+
+- `SEU593^2` went from timeout to **0.049 s**.
+- `SEU701^2` went from timeout to **0.052 s**. Vampire times out on it.
+- `SEU703^2` went from timeout to **0.063 s**. Vampire times out on it.
+
+The other nine cases are 2–3.4 s boundary problems solved by both
+binaries on recheck. Fast Vampire proofs missed by Z3 fell from 303
+to 300. There were no contradictory verdicts or new `BUG` results;
+Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
