@@ -1,9 +1,0 @@
-{
- "rule": "log farkas",
- "description": "a linear arithmetic lemma with Farkas coefficients",
- "expect": {
-  "scripts": {
-   "Int, wide": "ACCEPT"
-  }
- }
-}

@@ -1,0 +1,14 @@
+{
+ "rule": "log bound",
+ "description": "a lower bound on x + y rules out disjunctive upper bounds on x and y",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT",
+   "Int, unit": "ACCEPT"
+  },
+  "verified": {
+   "Int, binary": "ACCEPT",
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

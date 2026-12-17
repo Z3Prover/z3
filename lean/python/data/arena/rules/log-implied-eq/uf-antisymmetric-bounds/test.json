@@ -1,0 +1,12 @@
+{
+ "rule": "log implied-eq",
+ "description": "f(x) <= x and x <= f(x) imply f(x) = x",
+ "expect": {
+  "scripts": {
+   "Int, binary, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Int, binary, with applications": "ACCEPT"
+  }
+ }
+}

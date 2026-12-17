@@ -1,0 +1,5 @@
+{
+ "rule": "monotonicity",
+ "description": "Congruence of select on equal indices.",
+ "expect": {}
+}

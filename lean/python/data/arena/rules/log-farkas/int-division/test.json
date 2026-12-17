@@ -1,0 +1,9 @@
+{
+ "rule": "log farkas",
+ "description": "a Farkas lemma over integer division (div/mod terms)",
+ "expect": {
+  "scripts": {
+   "Int, wide": "ACCEPT"
+  }
+ }
+}

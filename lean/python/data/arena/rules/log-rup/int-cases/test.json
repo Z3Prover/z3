@@ -1,0 +1,12 @@
+{
+ "rule": "log rup",
+ "description": "all four sign combinations of two Int equalities are excluded",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

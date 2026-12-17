@@ -1,0 +1,5 @@
+{
+ "rule": "and-elim",
+ "description": "a conjunction of a universal and a negated instance of it",
+ "expect": {}
+}

@@ -1,0 +1,6 @@
+(declare-const x Int)
+(declare-const y Int)
+(assert (= x y))
+(assert (>= x 1))
+(assert (<= y 0))
+(check-sat)

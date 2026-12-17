@@ -1,5 +1,5 @@
 {
  "rule": "rewrite",
- "description": "one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+ "description": "rewriting a disjunction with a universally quantified disjunct",
  "expect": {}
 }

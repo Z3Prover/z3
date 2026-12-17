@@ -1,9 +1,0 @@
-{
- "rule": "commutativity",
- "description": "swaps the arguments of a commutative operator",
- "expect": {
-  "scripts": {
-   "= over Int": "ACCEPT"
-  }
- }
-}

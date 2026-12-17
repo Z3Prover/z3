@@ -1,9 +1,0 @@
-{
- "rule": "symm",
- "description": "from s = t, t = s",
- "expect": {
-  "scripts": {
-   "equivalence": "ACCEPT"
-  }
- }
-}

@@ -36,13 +36,15 @@ follow. The checker must reject every mutant; an accepted mutant marks its row U
 
     python3 lean_arena.py run [--jobs N] [--round NAME] [--note TEXT]
     python3 lean_arena.py record [--lower] [TEST ...]
+    python3 lean_arena.py probe FILE...
     python3 lean_arena.py report
 
 `run` checks every test, writes lean/arena/results.json (the report's data, generated), appends
 the round to lean/arena/rounds.json, and regenerates the generated part of LeanArena.md (between
 its lean-rules markers), doc/lean-arena/progress.svg, and progress.html. `record` writes the
 statuses of results.json into the tests' test.json (all tests, or those named SLUG/TEST), raising
-expectations only unless --lower is given. `report` regenerates the report from results.json.
+expectations only unless --lower is given. `probe` lists the rules and classes an input makes Z3
+use, to aim a new test at one. `report` regenerates the report from results.json.
 """
 
 import argparse
@@ -96,6 +98,15 @@ def tests(row):
     """The unit tests of a rule, by name: {TEST: its directory data/arena/rules/SLUG/TEST}."""
     return OrderedDict((path.parent.name, path.parent)
                        for path in sorted((TEST_DIR / row["slug"]).glob("*/" + INPUT)))
+
+
+def shared_inputs():
+    """{SLUG/TEST: [SLUG/TEST of the other tests with the same input.smt2]}: an input shared by
+    tests of several rules is not aimed at any one of them."""
+    by_text = {}
+    for path in sorted(TEST_DIR.glob("*/*/" + INPUT)):
+        by_text.setdefault(path.read_bytes(), []).append("%s/%s" % (path.parent.parent.name, path.parent.name))
+    return {name: [other for other in names if other != name] for names in by_text.values() for name in names}
 
 
 def spec(directory):
@@ -1044,6 +1055,7 @@ def campaign(jobs=4, keys=None, selected=None):
     rows = [row for row in ROWS if (keys is None or row["key"] in keys)
             and (selected is None or any(name.split("/")[0] == row["slug"] for name in selected))]
     candidates, missed, unlisted = collect(rows, selected)
+    shared = shared_inputs()
     entries = [entry for row in rows for entry in plan(row, candidates[row["key"]])]
     work = [entry for entry in entries if "job" in entry]
     # The first Lean check builds the Lean project; the workers then skip the build.
@@ -1076,7 +1088,8 @@ def campaign(jobs=4, keys=None, selected=None):
         result = dict(key=row["key"], group=row["group"], description=row["description"], slug=row["slug"],
                       missed=missed[row["key"]], instances=instances)
         result["tests"] = [dict(name=name, description=test.get("description", ""),
-                                expect=test.get("expect") or {}, observed=observed(result, name))
+                                expect=test.get("expect") or {}, observed=observed(result, name),
+                                shared_with=shared.get("%s/%s" % (row["slug"], name), []))
                            for name, path in tests(row).items()
                            if selected is None or "%s/%s" % (row["slug"], name) in selected
                            for test in [spec(path)]]
@@ -1157,6 +1170,28 @@ def record(rows, names=None, lower=False):
     return changed
 
 
+def probe(source):
+    """What an input makes Z3 use, without Lean: {rule key: Counter(class: steps)} over both proof
+    formats, and the number of steps of the legacy proof and entries of the clause log. A rule that
+    no row lists is keyed by its own name. For writing a test aimed at one rule and class."""
+    used, sizes = OrderedDict(), {}
+    _, by_rule = solve(source)
+    sizes["legacy steps"] = sum(len(steps) for steps in by_rule.values())
+    for row in ROWS:
+        if row["group"] != CLAUSE_GROUP:
+            steps = _legacy_steps(row, by_rule)
+            if steps:
+                used[row["key"]] = Counter(classify(step) for step in steps)
+    for key, steps in by_rule.items():
+        if key not in {row["key"] for row in ROWS}:
+            used[key] = Counter({"(not in the catalog)": len(steps)})
+    entries, _, by_log, _ = _log_steps(source)
+    sizes["clause log entries"] = len(entries)
+    for key, members in by_log.items():
+        used[key] = Counter(kind for kind, _ in members)
+    return used, sizes
+
+
 def _revision():
     try:
         return subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
@@ -1194,6 +1229,12 @@ def _test_status(test, route):
     return "UNSUPPORTED" if statuses == {"UNSUPPORTED"} else "FAIL"
 
 
+def _count(rows, targeted=None):
+    """The unit tests of rows; with targeted, those whose input no other rule's test shares."""
+    return sum(1 for row in rows for test in row.get("tests") or []
+               if targeted is None or not test.get("shared_with"))
+
+
 def _rule_tooltip(row):
     """The hover text of a rule: what it proves, its status per route, its classes and tests."""
     lines = ["%s: %s" % (row["key"], row["description"]), "Group: %s" % row["group"],
@@ -1208,8 +1249,9 @@ def _rule_tooltip(row):
                   for entry in row["classes"]]
     lines.append("Unit tests (scripts / verified):")
     for test in row["tests"]:
-        lines.append("  %s/%s: %s / %s%s" % (
+        lines.append("  %s/%s: %s / %s%s%s" % (
             row["slug"], test["name"], _test_status(test, "scripts") or "-", _test_status(test, "verified") or "-",
+            "; input shared with %d other rules" % len(test["shared_with"]) if test.get("shared_with") else "",
             "; DOES NOT MEET test.json" if test.get("problems") else ""))
     return "\n".join(lines)
 
@@ -1220,6 +1262,8 @@ def _test_tooltip(row, test, route):
              "Input: %s/%s/%s/%s" % (TEST_DIR.relative_to(ROOT), row["slug"], test["name"], INPUT)]
     if test.get("description"):
         lines.append("Exercises: %s" % test["description"])
+    if test.get("shared_with"):
+        lines.append("Shared input, not aimed at this rule: also %s" % ", ".join(test["shared_with"]))
     lines.append("Route: %s: %s" % (_ROUTE_NAMES[route], _test_status(test, route) or "-"))
     expect = (test.get("expect") or {}).get(route) or {}
     for kind, status in ((test.get("observed") or {}).get(route) or {}).items():
@@ -1334,7 +1378,7 @@ def picture(data):
     for row in rows:
         groups.setdefault(row["group"], []).append(row)
     per_line = _PANEL // _CELL
-    columns, top = 3, 262
+    columns, top = 3, 278
     # A group of many rules (the clause log) takes a whole line of the figure.
     wide = {group for group, members in groups.items() if len(members) > 3 * per_line}
     lines, line = [], []
@@ -1358,10 +1402,10 @@ def picture(data):
             tested = sum(bool(row.get("tests")) for row in members)
             parts.append('<text x="%d" y="%d" font-size="17" fill="%s">%s</text>'
                          % (x0, y0, _TEXT, html.escape(group)))
-            parts.append('<text x="%d" y="%d" font-size="13" fill="%s">%d rules, %d with a unit test, %d unit tests; '
-                         'scripts %d/%d accept; verified %s</text>'
-                         % (x0, y0 + 20, _MUTED, len(members), tested,
-                            sum(len(row.get("tests") or []) for row in members), scripts, len(members),
+            parts.append('<text x="%d" y="%d" font-size="12" fill="%s">%d rules (%d tested), %d tests (%d aimed); '
+                         'accept: scripts %d, verified %s</text>'
+                         % (x0, y0 + 20, _MUTED, len(members), tested, _count(members), _count(members, True),
+                            scripts,
                             "%d/%d" % (verified, len(applicable)) if applicable else "n/a"))
             for index, row in enumerate(members):
                 x = x0 + _CELL / 2 + (index % fit) * _CELL
@@ -1388,13 +1432,14 @@ def picture(data):
         '<rect width="100%%" height="100%%" fill="%s"/>' % _BACKGROUND,
         '<g font-family="sans-serif">',
         '<text x="24" y="34" font-size="24" fill="%s">Lean Arena: Z3 inference rules checked in Lean</text>' % _TEXT,
-        '<text x="24" y="62" font-size="15" fill="%s">Round %s: %d inference rules, %d with a unit test, %d unit '
-        'tests. Scripts route: %s.</text>'
+        '<text x="24" y="62" font-size="15" fill="%s">Round %s: %d inference rules, %d with a unit test; %d unit '
+        'tests, %d aimed at their rule, %d with an input shared by several rules.</text>'
         % (_TEXT, html.escape(data["round"]), len(rows), sum(bool(row.get("tests")) for row in rows),
-           sum(len(row.get("tests") or []) for row in rows), tally("scripts")),
-        '<text x="24" y="84" font-size="15" fill="%s">Verified checker (clause-log rules only): %s.</text>'
+           _count(rows), _count(rows, True), _count(rows) - _count(rows, True)),
+        '<text x="24" y="84" font-size="15" fill="%s">Rules on the scripts route: %s.</text>' % (_TEXT, tally("scripts")),
+        '<text x="24" y="106" font-size="15" fill="%s">Rules on the verified checker (clause-log rules only): %s.</text>'
         % (_TEXT, tally("verified")),
-    ] + _legend(140)
+    ] + _legend(156)
     return "\n".join(head + parts + ["</g>", "</svg>"]) + "\n"
 
 
@@ -1447,8 +1492,10 @@ def rule_table(data):
     for row in data["rows"]:
         kinds = row.get("classes") or []
         applicable = [entry for entry in kinds if entry["verified"] != "N/A"]
-        tests = ["<code%s>%s</code>" % (' class="bad" title="%s"' % html.escape("; ".join(test["problems"]))
-                                        if test.get("problems") else "", html.escape(test["name"]))
+        tests = ["<code%s>%s</code>" % (
+                     ' class="bad" title="%s"' % html.escape("; ".join(test["problems"])) if test.get("problems")
+                     else ' class="shared" title="%s"' % html.escape("input shared with " + ", ".join(test["shared_with"]))
+                     if test.get("shared_with") else "", html.escape(test["name"]))
                  for test in row.get("tests") or []]
         out.append("<tr><td><code>%s</code></td><td>%s</td><td>%s</td>%s%s<td>%s</td><td>%s</td></tr>" % (
             html.escape(row["key"]), html.escape(row["group"]), html.escape(row["description"]),
@@ -1487,14 +1534,15 @@ def page(data):
         "table{border-collapse:collapse;width:100%%}th,td{text-align:left;vertical-align:top;padding:4px 8px;"
         "border-bottom:1px solid #374151}th{position:sticky;top:0;background:%s}"
         ".s{display:inline-block;width:10px;height:10px;border-radius:50%%;margin-right:6px}"
-        "code{font-size:12px}code.bad{color:#fca5a5;text-decoration:underline dotted}"
+        "code{font-size:12px}code.bad{color:#fca5a5;text-decoration:underline dotted}code.shared{color:%s}"
         "#filter{width:340px;padding:4px 8px;margin:8px 0 12px;background:#1f2937;color:%s;border:1px solid %s;"
-        "border-radius:4px}</style>" % (_BACKGROUND, _TEXT, _TEXT, _RING, _BACKGROUND, _TEXT, _RING),
+        "border-radius:4px}</style>" % (_BACKGROUND, _TEXT, _TEXT, _RING, _BACKGROUND, _MUTED, _TEXT, _RING),
         "</head>", "<body>", picture(data), "<main>",
         "<h2>Inference rules</h2>",
         '<p>One row per inference rule of the catalog (<code>%s</code>); its unit tests are the directories '
         '<code>%s/SLUG/TEST/</code>, each an input (<code>input.smt2</code>) and what the test expects '
-        '(<code>test.json</code>). Underlined in red: a unit test that does not meet its test.json '
+        '(<code>test.json</code>). Gray: a test whose input is shared with other rules\' tests, so not '
+        'aimed at this rule (hover for which). Underlined in red: a unit test that does not meet its test.json '
         '(hover for why).</p>' % (html.escape(str(CATALOG.relative_to(ROOT))), html.escape(str(TEST_DIR.relative_to(ROOT)))),
         '<input id="filter" type="search" placeholder="Filter rules: name, group, status, test">',
         rule_table(data), "</main>", '<div id="tip"></div>',
@@ -1549,10 +1597,11 @@ def section(data, rounds):
               "the catalog. "
               "**UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not "
               "apply to the rules of the legacy proof object.", "",
-              "Coverage of the catalog: %d of %d inference rules have a unit test (%d tests); the scripts "
-              "accept %d of them, the verified checker %d of the %d clause-log rules." % (
-                  covered, len(rows), sum(len(row.get("tests") or []) for row in rows), scripts["ACCEPT"],
-                  verified["ACCEPT"], sum(row["group"] == CLAUSE_GROUP for row in rows)), ""]
+              "Coverage of the catalog: %d of %d inference rules have a unit test (%d tests: %d aimed at their "
+              "rule, %d with an input shared by several rules); the scripts accept %d of the rules, the verified "
+              "checker %d of the %d clause-log rules." % (
+                  covered, len(rows), _count(rows), _count(rows, True), _count(rows) - _count(rows, True),
+                  scripts["ACCEPT"], verified["ACCEPT"], sum(row["group"] == CLAUSE_GROUP for row in rows)), ""]
     if gaps:
         lines += ["Rules without a unit test (add one to `%s/SLUG/TEST/`): %s." % (
             data.get("test_dir", "lean/python/data/arena/rules"),
@@ -1593,8 +1642,8 @@ def section(data, rounds):
               "One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's "
               "steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it "
               "expects, and whether the test meets them.", "",
-              "| Test | Rule | What it exercises | Scripts | Verified checker | `test.json` |",
-              "|---|---|---|---|---|---|"]
+              "| Test | Rule | What it exercises | Input | Scripts | Verified checker | `test.json` |",
+              "|---|---|---|---|---|---|---|"]
 
     def accepted(test, route):
         by_kind = (test.get("observed") or {}).get(route)
@@ -1603,8 +1652,9 @@ def section(data, rounds):
     for row in rows:
         for test in row.get("tests") or []:
             expected = sum(len(by_kind) for by_kind in (test.get("expect") or {}).values())
-            lines.append("| `%s/%s` | `%s` | %s | %s | %s | %s |" % (
+            lines.append("| `%s/%s` | `%s` | %s | %s | %s | %s | %s |" % (
                 row["slug"], test["name"], row["key"], _cell(test.get("description") or ""),
+                "shared with %d" % len(test["shared_with"]) if test.get("shared_with") else "aimed",
                 accepted(test, "scripts"), accepted(test, "verified"),
                 ("%d classes, " % expected if expected else "") + ("FAILS" if test.get("problems") else "meets")))
     lines += ["", "</details>", ""]
@@ -1670,6 +1720,8 @@ def main(argv=None):
     run.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     run.add_argument("--round", default=None, help="the round's name (default: the date)")
     run.add_argument("--note", default="")
+    look = commands.add_parser("probe", help="the rules and classes an input makes Z3 use (no Lean)")
+    look.add_argument("inputs", nargs="+", help="SMT-LIB files")
     keep = commands.add_parser("record", help="write the statuses of results.json into the tests' test.json")
     keep.add_argument("--lower", action="store_true", help="also lower expectations (default: only raise)")
     keep.add_argument("tests", nargs="*", help="SLUG/TEST (default: every test)")
@@ -1696,6 +1748,12 @@ def main(argv=None):
             for test in row["tests"]:
                 for problem in test["problems"]:
                     print("does not meet test.json: %s/%s" % (row["slug"], problem))
+    elif args.command == "probe":
+        for name in args.inputs:
+            used, sizes = probe(Path(name).read_text(encoding="utf-8"))
+            print("%s: %s" % (name, ", ".join("%s %d" % item for item in sizes.items())))
+            for key, kinds in used.items():
+                print("  %s: %s" % (key, ", ".join("%s (%d)" % item for item in sorted(kinds.items()))))
     elif args.command == "record":
         data = json.loads(RESULTS.read_text(encoding="utf-8"))
         for name in record(data["rows"], set(args.tests) or None, args.lower):

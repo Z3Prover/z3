@@ -1,9 +1,0 @@
-{
- "rule": "th-lemma arith bound",
- "description": "a bound implied by other bounds",
- "expect": {
-  "scripts": {
-   "Int, unit": "ACCEPT"
-  }
- }
-}

@@ -1,9 +1,0 @@
-{
- "rule": "th-lemma arith farkas",
- "description": "linear arithmetic conflict with Farkas coefficients",
- "expect": {
-  "scripts": {
-   "Int, binary": "ACCEPT"
-  }
- }
-}

@@ -1,9 +1,0 @@
-{
- "rule": "log array",
- "description": "an array axiom: read over write, extensionality",
- "expect": {
-  "scripts": {
-   "Int, unit": "ACCEPT"
-  }
- }
-}

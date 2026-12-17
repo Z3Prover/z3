@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "An existential whose conjunction contains a refuted ground conjunct.",
+ "expect": {}
+}

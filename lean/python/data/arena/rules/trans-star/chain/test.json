@@ -1,9 +1,0 @@
-{
- "rule": "trans*",
- "description": "transitivity along a chain of equalities",
- "expect": {
-  "scripts": {
-   "equality over Int": "ACCEPT"
-  }
- }
-}

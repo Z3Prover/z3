@@ -1,0 +1,11 @@
+{
+ "rule": "monotonicity",
+ "description": "Rewriting a conjunction with a double negation under a Bool-argument predicate.",
+ "expect": {
+  "scripts": {
+   "and": "ACCEPT",
+   "function over Bool": "ACCEPT",
+   "not": "ACCEPT"
+  }
+ }
+}

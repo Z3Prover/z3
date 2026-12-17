@@ -1,5 +1,0 @@
-{
- "rule": "quant-inst",
- "description": "instantiates a universal formula",
- "expect": {}
-}

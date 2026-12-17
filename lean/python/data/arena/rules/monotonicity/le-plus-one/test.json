@@ -1,0 +1,10 @@
+{
+ "rule": "monotonicity",
+ "description": "Rewriting both sides of an Int <= with offsets.",
+ "expect": {
+  "scripts": {
+   "<= over Int": "ACCEPT",
+   "not": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "rule": "log assume",
+ "description": "a Boolean disjunction refuted by the negations of its disjuncts",
+ "expect": {
+  "scripts": {
+   "Bool, binary": "ACCEPT",
+   "Bool, unit": "ACCEPT"
+  },
+  "verified": {
+   "Bool, binary": "ACCEPT",
+   "Bool, unit": "ACCEPT"
+  }
+ }
+}

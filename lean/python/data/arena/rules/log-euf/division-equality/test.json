@@ -1,0 +1,9 @@
+{
+ "rule": "log euf",
+ "description": "an equality lemma by transitivity through an integer division term",
+ "expect": {
+  "scripts": {
+   "equalities": "ACCEPT"
+  }
+ }
+}

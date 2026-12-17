@@ -1,5 +1,0 @@
-{
- "rule": "unit-resolution",
- "description": "resolves a clause with unit literals",
- "expect": {}
-}

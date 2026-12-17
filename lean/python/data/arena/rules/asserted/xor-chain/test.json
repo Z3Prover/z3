@@ -1,9 +1,0 @@
-{
- "rule": "asserted",
- "description": "an assertion of the input",
- "expect": {
-  "scripts": {
-   "xor": "ACCEPT"
-  }
- }
-}

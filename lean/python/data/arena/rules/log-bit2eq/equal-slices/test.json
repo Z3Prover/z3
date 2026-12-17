@@ -1,5 +1,0 @@
-{
- "rule": "log bit2eq",
- "description": "a and b agree on all bits, so h(a) = h(b)",
- "expect": {}
-}

@@ -1,5 +1,0 @@
-{
- "rule": "proof-bind",
- "description": "a proof abstracted over bound variables",
- "expect": {}
-}

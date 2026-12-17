@@ -1,5 +1,0 @@
-{
- "rule": "and-elim",
- "description": "a conjunct of a proved conjunction",
- "expect": {}
-}

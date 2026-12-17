@@ -1,5 +1,0 @@
-{
- "rule": "nnf-neg",
- "description": "negation normal form of a negated formula",
- "expect": {}
-}

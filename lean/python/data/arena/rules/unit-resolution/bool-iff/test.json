@@ -1,0 +1,10 @@
+{
+ "rule": "unit-resolution",
+ "description": "a Boolean equivalence asserted with one side true and the other false",
+ "expect": {
+  "scripts": {
+   "1 unit, to a clause": "ACCEPT",
+   "2 units, to false": "ACCEPT"
+  }
+ }
+}

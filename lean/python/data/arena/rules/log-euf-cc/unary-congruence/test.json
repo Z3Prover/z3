@@ -1,9 +1,0 @@
-{
- "rule": "log euf cc",
- "description": "x = y gives f(x) = f(y)",
- "expect": {
-  "scripts": {
-   "with applications": "ACCEPT"
-  }
- }
-}

@@ -1,0 +1,5 @@
+{
+ "rule": "quant-intro",
+ "description": "An existential with a doubly negated body contradicted by a universal.",
+ "expect": {}
+}

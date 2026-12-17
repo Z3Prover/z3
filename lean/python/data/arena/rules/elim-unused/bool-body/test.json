@@ -1,0 +1,5 @@
+{
+ "rule": "elim-unused",
+ "description": "A universal over one variable with a body not mentioning it.",
+ "expect": {}
+}

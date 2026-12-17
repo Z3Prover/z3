@@ -1,5 +1,0 @@
-{
- "rule": "refl",
- "description": "t = t",
- "expect": {}
-}

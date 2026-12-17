@@ -1,0 +1,11 @@
+{
+ "rule": "rewrite",
+ "description": "a select over a store at the same index is rewritten to the stored value",
+ "expect": {
+  "scripts": {
+   "= over Int": "ACCEPT",
+   "not": "ACCEPT",
+   "select": "ACCEPT"
+  }
+ }
+}

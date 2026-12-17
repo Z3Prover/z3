@@ -108,5 +108,27 @@
    "UNSOUND": 0
   },
   "note": "one directory per unit test (input.smt2, test.json); catalog in data/arena/catalog.json; steps chosen per test"
+ },
+ {
+  "round": "targeted unit tests",
+  "timestamp": "2026-12-17T03:26:59.296272+00:00",
+  "revision": "8604daaaa10988bffa6c6a11159844bdf4b71d7d",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 9,
+   "PARTIAL": 3,
+   "FAIL": 4,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "every test's input is written for its rule; the 203 copies of 41 shared fixtures removed once targeted tests held their coverage and failure reasons"
  }
 ]

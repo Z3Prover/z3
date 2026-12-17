@@ -1,9 +1,0 @@
-{
- "rule": "th-lemma arith lp-linear",
- "description": "a linear combination of the LP solver's explanation",
- "expect": {
-  "scripts": {
-   "Bool, empty": "ACCEPT"
-  }
- }
-}

@@ -1,9 +1,0 @@
-{
- "rule": "monotonicity",
- "description": "congruence: equal arguments give equal applications",
- "expect": {
-  "scripts": {
-   "function over Int": "ACCEPT"
-  }
- }
-}

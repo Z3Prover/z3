@@ -1,9 +1,0 @@
-{
- "rule": "th-lemma arith lp-input",
- "description": "an input bound of the LP solver's explanation",
- "expect": {
-  "scripts": {
-   "Real, unit": "ACCEPT"
-  }
- }
-}

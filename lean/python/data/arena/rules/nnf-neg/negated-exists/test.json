@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-neg",
+ "description": "A negated existential contradicted by one ground instance.",
+ "expect": {}
+}

@@ -1,9 +1,0 @@
-{
- "rule": "true-axiom",
- "description": "proves true",
- "expect": {
-  "scripts": {
-   "all": "ACCEPT"
-  }
- }
-}
