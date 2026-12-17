@@ -54,6 +54,7 @@
 | Goal disequality term literals | 2249 | 2390 | 309 | 4495 |
 | Induction goal instances | 2251 | 2390 | 308 | 4495 |
 | Diagonal existential consequences | 2253 | 2390 | 305 | 4495 |
+| Nested Leibniz instances | 2255 | 2390 | 304 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -102,6 +103,7 @@
 | SEU604/ANA113 goal disequality term literals | 0 | 2 | 2 |
 | NUM636^3 induction goal instance | 0 | 1 | 1 |
 | SYN731^5 diagonal existential consequence | 0 | 1 | 1 |
+| NUM814/817^5 nested Leibniz instances | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -1827,6 +1829,40 @@ raw sweep. Paired rechecks of all ten changed verdicts confirmed
 (0.034 s in the sweep). The other nine problems were solved by both
 binaries on recheck. There were no contradictory verdicts or new `BUG`
 results; Vampire measurements were reused.
+
+### NUM817^5: expose a predicate under a negated existential
+
+The problem defines an element as even if every predicate containing `0`
+and closed under `S(S(x))` contains it. It asks for an element that is not
+even, given that `S` is injective and `0` is not in its range.
+
+**Informal proof.** Take `S(0)` and use the predicate `P(x) := x != S(0)`.
+It contains `0`, and `S(S(x))` cannot equal `S(0)`: injectivity would
+give `S(x) = 0`, which is excluded. Thus `P` is closed under the double
+successor, but it does not contain `S(0)`.
+
+**What Vampire did.** After unfolding and clausifying (`f21`–`f31`),
+Leibniz equality elimination used the predicate `x != w` (`f102`).
+It then derived that every element other than `0` is a double successor
+(`f144`). At `w = S(0)`, injectivity would put `0` in the range of `S`
+(`f151`–`f223`). The fresh Vampire proof took 0.024 s.
+
+**Change.** The TPTP Leibniz pass now recognizes an asserted
+`not (exists x. not (forall y. B))` as `forall x y. B` when looking
+for predicate instances. Combining the binders preserves the variable
+indices in `B`. The pass adds only the existing Leibniz consequences
+and leaves the original assertion in place. The regression test also
+removes the axiom excluding `0` from the range of `S`; then a one-element
+model with `S(0) = 0` shows the conjecture is not valid.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,255 of
+4,495** problems versus **2,253** at baseline: seven gains and five
+losses. Fast Vampire proofs missed by Z3 fell from 305 to 304 in the
+raw sweep. Paired rechecks of all twelve changed verdicts confirmed
+**two gains and no losses**: `NUM817^5` (0.030 s) and `NUM814^5`
+(0.042 s) both went from timeout to theorem. The other ten cases
+were solved by both binaries on recheck. There were no contradictory
+verdicts or new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
