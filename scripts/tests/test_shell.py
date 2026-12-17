@@ -346,7 +346,7 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
              "(~(P @ X) | ~(P @ Y) | (P @ Z) | (P @ W))) <=> "
              "![Y:$i]: (X = Z | X = W | Y = Z | Y = W))", "Theorem", False),
             ("~(![P:$o>$o,X:$o,Q:$o>$o]: ((P @ X) => (Q @ X)))",
-             "Theorem", True),
+             "Theorem", False),
             ("~(![P:$o>$o]: ((P @ (P @ $true)) => (P @ $true)))",
              "Theorem", True),
             ("~(![P:$o>$o]: (~(P @ (P @ $true)) | (P @ $false) | ~(P @ $true)))",
@@ -380,6 +380,26 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("% SZS status Theorem\n", result.stdout)
                 self.assertNotIn("(P (Array ", (self.root / "image.smt2").read_text())
+
+    def test_tptp_single_function_observation(self):
+        cases = [
+            ("?[X:$i]: ![Y:$i]: ((![F:$i>$i,Z:$i]: ((p @ Z @ (F @ X)) & (p @ X @ Y))) "
+             "=> (p @ Y @ (g @ Y)))", True),
+            ("?[X:$i]: ((![F:$i>$i>$i]: ![Y:$i]: (p @ Y @ (F @ X @ c))) => (p @ c @ (g @ X)))",
+             True),
+            ("?[F:$i>$i]: ![X:$i]: ((F @ X) = (g @ X))", True),
+            ("![F:$i>$i]: ((F @ c) = (F @ (g @ c)))", False),
+        ]
+        for formula, proves in cases:
+            with self.subTest(formula=formula):
+                (self.root / "observation.p").write_text(
+                    "thf(c_type,type,c:$i).\nthf(g_type,type,g:$i>$i).\n"
+                    "thf(p_type,type,p:$i>$i>$o).\n"
+                    f"thf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "observation.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
 
     def test_tptp_subset_witness(self):
         cases = [

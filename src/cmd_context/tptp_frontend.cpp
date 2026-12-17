@@ -3351,6 +3351,92 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return match(lhs, rhs) || match(rhs, lhs);
     }
 
+    // Finds the single argument tuple at which the function variable with
+    // index `function` is observed in `body`. Every occurrence must be a full
+    // application whose arguments do not depend on binders inside `body`.
+    bool single_observation(expr* body, unsigned function, unsigned arity, expr_ref& observation) {
+        constexpr unsigned max_depth = 1u << 16;
+        std::unordered_set<uint64_t> visited;
+        inv_var_shifter shift(m);
+        auto visit = [&](auto& self, expr* e, unsigned depth) -> bool {
+            if (depth >= max_depth)
+                return false;
+            if (!visited.insert((static_cast<uint64_t>(e->get_id()) << 16) | depth).second)
+                return true;
+            if (is_var(e))
+                return to_var(e)->get_idx() != function + depth;
+            if (is_quantifier(e))
+                return self(self, to_quantifier(e)->get_expr(), depth + to_quantifier(e)->get_num_decls());
+            expr* head = e;
+            unsigned layers = 0;
+            while (layers < arity && a.is_select(head) && to_app(head)->get_num_args() == 2) {
+                head = to_app(head)->get_arg(0);
+                ++layers;
+            }
+            if (layers == arity && is_var(head) && to_var(head)->get_idx() == function + depth) {
+                expr_free_vars vars(e);
+                for (unsigned i = 0; i < depth; ++i)
+                    if (vars.contains(i))
+                        return false;
+                expr_ref lowered(m);
+                shift(e, depth, lowered);
+                if (!observation)
+                    observation = lowered;
+                else if (observation != lowered)
+                    return false;
+                for (expr* arg = e; arg != head; arg = to_app(arg)->get_arg(0))
+                    if (expr_free_vars(to_app(arg)->get_arg(1)).contains(function + depth))
+                        return false;
+                return true;
+            }
+            for (expr* arg : *to_app(e))
+                if (!self(self, arg, depth))
+                    return false;
+            return true;
+        };
+        return visit(visit, body, 0) && observation;
+    }
+
+    bool eliminate_single_observation(quantifier* q, expr* body, expr_ref& result) {
+        constexpr unsigned max_body_size = 4096;
+        unsigned n = q->get_num_decls();
+        if (get_num_exprs(body) > max_body_size)
+            return false;
+        ptr_vector<sort> sorts;
+        for (unsigned i = 0; i < n; ++i)
+            sorts.push_back(q->get_decl_sort(i));
+        expr_ref instance(body, m);
+        bool changed = false;
+        for (unsigned i = 0; i < n; ++i) {
+            sort* range = sorts[i];
+            ptr_vector<sort> arrays;
+            if (!a.is_array(range) || !unary_array_layers(range, arrays))
+                continue;
+            unsigned index = n - i - 1;
+            expr_ref observation(m);
+            if (!single_observation(instance, index, arrays.size(), observation))
+                continue;
+            // A function observed at one argument tuple can take any value
+            // there: the constant function realizes each value of the range.
+            expr_ref value(m.mk_var(index, range), m);
+            expr_safe_replace subst(m);
+            subst.apply_substitution(observation, value, instance);
+            sorts[i] = range;
+            changed = true;
+        }
+        if (!changed)
+            return false;
+        // Only rewrite when the whole block becomes first-order; partially
+        // eliminating functions widens instantiation of the remaining ones.
+        expr_free_vars used(instance);
+        for (unsigned i = 0; i < n; ++i)
+            if (a.is_array(sorts[i]) && used.contains(n - i - 1))
+                return false;
+        result = m.mk_quantifier(q->get_kind(), n, sorts.data(), q->get_decl_names(), instance,
+                                 q->get_weight());
+        return true;
+    }
+
     bool eliminate_function_observations(quantifier* q, expr* premise, expr* conclusion,
                                          expr_ref& result) {
         if (q->get_num_decls() != 1)
@@ -3413,6 +3499,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             result = m.mk_true();
             return true;
         }
+        if (eliminate_single_observation(q, body, result))
+            return true;
         bool universal = is_forall(q);
         expr *refl, *x, *y;
         if (!(universal ? m.is_or(body) : m.is_and(body)))
