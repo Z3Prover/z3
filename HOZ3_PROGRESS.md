@@ -40,6 +40,7 @@
 | Pointwise choice functions | 2164 | 2390 | 354 | 4495 |
 | Choice-gated pointwise functions | 2162 | 2390 | 355 | 4495 |
 | Equality relation instances | 2154 | 2390 | 356 | 4495 |
+| Curried pattern loop guard | 2182 | 2390 | 343 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -74,6 +75,7 @@
 | SEU844 function space equality | 0 | 1 | 1 |
 | SYO527 pointwise choice function | 0 | 1 | 1 |
 | SEU945 equality relation instance | 0 | 1 | 1 |
+| SEU712 curried pattern loop guard | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1169,6 +1171,75 @@ Disabling `tptp.lambda_witnesses` restores `GaveUp`.
 **Full-corpus comparison.** The 16-worker sweep solved **2,154** of 4,495 problems at 5 s, compared with **2,162** in the preceding published sweep under the same settings. Fast Vampire misses changed **355 -> 356**. An Ubuntu `unattended-upgrade` ran in WSL during the sweep, and the raw comparison had 7 gains and 15 losses. A six-worker paired recheck reproduced 2 gains and no losses; every raw loss was a 2-4 s problem solved by both binaries. There were no contradictory verdicts or new `BUG` results, and `SEV304^5.p` matched its expected `CounterSatisfiable` status. Vampire measurements were reused.
 
 Reproduced gains: `SEU945^5.p`, `SEV304^5.p`.
+
+### SEU712^2: keep looping partial applications out of multi-patterns
+
+Vampire proved `Problems/SEU/SEU712^2.p` in **0.06 s**. The preceding
+Z3 timed out. The problem is first order: it gives the power set
+introduction and elimination rules as Boolean definitions. A
+hand-written first-order SMT-LIB version is `unsat` immediately, and
+the curried encoding is `unsat` with `smt.ematching=false` or with
+explicit full-application patterns.
+
+**Informal proof.** Assume `X ∈ P(A)`. By `powersetI` it suffices to
+show `Y ∈ P(A)` for every `Y ∈ P(X)`. By `powersetE`, `Y ∈ P(X)` gives
+`Y ⊆ X`, and `X ∈ P(A)` gives `X ⊆ A`. Hence `Y ⊆ A`, and `powersetI`
+gives `Y ∈ P(A)`.
+
+**What Vampire did.** FOOL elimination turned the Boolean definitions
+into first-order axioms. Clausification skolemized the subset witness
+of `powersetI`, and a few resolution steps chained the two subset
+facts.
+
+**Diagnosis.** In the curried encoding `in X B` is
+`select(select(in, X), B)`. Pattern inference decomposes a full
+application into a multi-pattern of its arguments. For the
+skolemized `powersetI` clause it produced the multi-pattern
+`{select(in, X), select(powerset, A)}`, whose first piece is a
+partial application. Every instance creates
+`select(in, sk(A, B))`, a fresh term that matches the same piece
+again, so E-matching loops.
+
+**Change.** A new `pi.curried_patterns` parameter, set by
+`tptp.curried_patterns` (default on), adds a loop check to pattern
+inference. A partial application (an array-valued `select`) is
+*looping* if it is strictly more general than another candidate term
+in the same body that contains a non-ground Skolem term, such as
+`select(in, X)` versus `select(in, sk(A, B))`. Under the parameter,
+`mk_pattern` keeps the full application rather than decomposing into
+a looping piece, and `candidates2multi_patterns` does not use looping
+pieces. Two broader versions were rejected after paired rechecks:
+- Dropping every partial application as a pattern candidate gained
+  124 raw problems but lost 81. Patterns such as `R x`, where `R` is
+  a variable or a choice term `epsii P` used as a value, are the
+  right triggers (`SYO541^1.p`, `SEV157^5.p`, `ALG251^2.p`).
+- Never decomposing curried applications lost 17, because liberal
+  multi-patterns such as `{real_le x, sup s}` are needed
+  (`SEV492^1.p`). Restricting the check to Skolem candidates and to
+  partial applications fixed `ALG251^2.p` and `QUA004^1.p`. Also
+  guarding `candidates2multi_patterns` fixed `SEU815^2.p`.
+
+A test covers a `SEU712`-style power set theorem: it is proved by
+default and not proved with `tptp.curried_patterns=false`.
+
+**Focused comparison.** Z3 now proves `SEU712^2.p` in **0.02 s**.
+Disabling `tptp.curried_patterns` restores the timeout.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,182** of 4,495 problems at 5 s, compared with **2,154** in the preceding published sweep under the same settings. Fast Vampire misses changed **356 -> 343**. Six-worker paired rechecks of the 226 raw changes from all four sweeps of this cycle reproduced 23 gains and 2 losses. There were no contradictory verdicts or new `BUG` results, and Vampire measurements were reused.
+
+Reproduced gains: `SEU509^1.p`, `SEU518^1.p`, `SEU521^1.p`,
+`SEU522^1.p`, `SEU523^1.p`, `SEU524^1.p`, `SEU573^1.p`, `SEU578^1.p`,
+`SEU579^1.p`, `SEU633^1.p`, `SEU646^1.p`, `SEU658^1.p`, `SEU710^1.p`,
+`SEU711^1.p`, `SEU712^2.p`, `SEU717^1.p`, `SEU753^2.p`, `SEU757^2.p`,
+`SEU796^1.p`, `SEU797^1.p`, `SEU823^2.p`, `SEU824^2.p`, `SYO879^1.p`.
+
+Reproduced losses: `SYO858^1.p` (1.0 s -> timeout) and `SEU681^2.p`
+(0.02 s -> timeout). Both use the liberal multi-pattern of a set
+elimination axiom (`x ∈ ⋃A -> ∃y. x ∈ y ∧ y ∈ A`, or the Cartesian
+product analogue) as a term generator. The same pattern makes
+`SEU712^2.p` and `SEU815^2.p` loop, and no syntactic criterion found
+so far separates the two cases. Instead of trading these problems
+back, the guard is published for its net gain of 21 problems.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
