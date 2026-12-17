@@ -1025,6 +1025,20 @@ cover negative-middle cases, sharing, roots, atom/depth/node limits and
 four-argument OR refusals with proofs on/off. Use public mk_app for exact
 n-ary refusal fixtures. Reuse authenticated unchanged proof/cache identities.
 
+For a Boolean-ITE guard with an unrelated selector and exactly one value arm
+equal to the outer condition or its exact NOT, substitute that arm's branch
+truth. A true then arm gives OR(selector,other); a false then arm gives
+AND(NOT(selector),other). A true else arm gives OR(NOT(selector),other);
+a false else arm gives AND(selector,other). Keep the other arm unchanged and
+negate the selector only through the builder's exact NOT cancellation.
+Retain the selector-specialization path and all existing gates/packet bounds.
+Do not recursively cofactor or admit two matching value arms through this path.
+Freeze ten declines, then cover both arm positions, literal polarities, outer
+branches and negated other arms with direct/public checks and proofs on/off.
+Keep unrelated guards, two-matching-arm guards, atom/depth/node limits,
+sharing and retained-root refusals. Authenticate unchanged proof/cache
+identities rather than rerunning F*/Pulse for this caller-only change.
+
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
 setup receipts before retrying; never publish renamed checksum metadata.
