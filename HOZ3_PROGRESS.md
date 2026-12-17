@@ -48,6 +48,7 @@
 | Preserve polymorphic lambda definitions | 2242 | 2390 | 317 | 4495 |
 | Universal diagonal conflicts | 2239 | 2390 | 317 | 4495 |
 | Singleton predicate witnesses | 2241 | 2390 | 317 | 4495 |
+| Guarded lambda closure instances | 2243 | 2390 | 315 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -90,6 +91,7 @@
 | ANA123 polymorphic lambda definition | 0 | 1 | 1 |
 | SEU768 universal diagonal conflict | 0 | 1 | 1 |
 | SYO222 singleton predicate witness | 0 | 1 | 1 |
+| NUM705 guarded lambda closure instance | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1561,6 +1563,42 @@ Paired rechecks of all ten changes confirmed **two gains and no losses**:
 **0.040 s**, respectively. The other eight verdict changes did not
 reproduce. There were no contradictory verdicts or new `BUG` results;
 Vampire measurements were reused.
+
+### NUM705^1: instantiate guarded lambda closure rules
+
+Vampire proved `Problems/NUM/NUM705^1.p` in under 0.1 s. The previous
+Z3 timed out. The conjecture says that the predicate of minima of `p`
+satisfies `some` and contains at most one element.
+
+**Informal proof.** Specialize the closure axiom at `p`. The fact
+`some(p)` then implies `some(minima(p))`. If `x` and `y` are both
+minima, each is in `p`, so `lessis(x,y)` and `lessis(y,x)` both hold.
+The second fact rules out `more(y,x)`, and the first, together with
+that negation, gives `x = y`.
+
+**What Vampire did.** It specialized the closure clause at `p` and
+used `some(p)` to force the AVATAR component for `some(minima(p))`
+(`f49`, `f77`–`f78`). In the counterexample branch with two unequal
+minima, resolution derived both order facts and then equality
+(`f85`, `f96`–`f103`). AVATAR combined the conflicts (`f105`).
+
+**Change.** Z3 now adds a bounded instance of
+`forall P. H(P) => H(lambda ...)` when `H(c)` is an asserted fact
+with a named constant `c` and an exact match on `H`. Substitution
+under the lambda is capture-avoiding. The original rule is retained,
+and newly added facts are not fed back into the same pass. The
+instance is an immediate consequence of the rule and fact, not a
+guess at a predicate. Tests cover the minimum theorem and check
+that it is not proved in the absence of the triggering fact.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,243**
+of 4,495 problems, versus **2,241** in the preceding sweep. Raw gains
+and losses were 7 and 5, and fast Vampire misses changed **317 -> 315**.
+Paired rechecks of all 12 changes confirmed **one gain and no losses**:
+`NUM705^1.p` went from timeout to **0.022 s** (0.088 s in the sweep).
+The other 11 verdict changes did not reproduce. There were no
+contradictory verdicts or new `BUG` results; Vampire measurements
+were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
