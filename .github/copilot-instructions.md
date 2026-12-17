@@ -1232,6 +1232,15 @@ identities and all old scoped controls. No native build is needed for this
 checker-only change; require compiled PARTIAL baselines and compiled ACCEPT0
 native DAGs, not just a theorem or smaller pending count.
 
+For exact1/32-atan offsets, retain that shared fractional path and three final
+period routes. The small cosine lemma takes19ms, shared helpers60-150ms and
+the final bridge294ms at unchanged limits. Preserve all six earlier guarded
+families, their original artifacts, old controls and canonical row253 PARTIAL.
+Keep the actual `tan(atan(x)/32)` endpoint, unreduced subtraction and arbitrary
+pole choices; do not generalize to unsupported rational/negative coefficients.
+Use compiled native-DAG PARTIAL baselines and ACCEPT0 replay, complete proof
+closures and exact nonempty preservation scopes. No native build is needed.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

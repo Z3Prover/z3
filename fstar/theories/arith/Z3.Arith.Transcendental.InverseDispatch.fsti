@@ -208,7 +208,8 @@ let fractional_atan (e:expr) : bool =
   | App f [n; x] ->
     f = X.arithmetic_decl X.Multiply && get_sort n = A.real_s &&
     (A.numeral n = Some (1, 2) || A.numeral n = Some (1, 4) ||
-     A.numeral n = Some (1, 8) || A.numeral n = Some (1, 16)) && Some? (atan_argument x)
+     A.numeral n = Some (1, 8) || A.numeral n = Some (1, 16) ||
+     A.numeral n = Some (1, 32)) && Some? (atan_argument x)
   | _ -> false
 let fractional_guarded_angle (e:expr) : option (expr & expr & int) =
   match e with

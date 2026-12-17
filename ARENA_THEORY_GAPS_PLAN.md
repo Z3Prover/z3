@@ -1,3 +1,62 @@
+## Current arena1 handoff: ten thirtysecond-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for thirtysecond atan plus odd
+integral pi. Keep exact1/32 multiplication, tan(atan(r)/32), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Contract the principal
+range by thirty-two and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8,1/16 or1/32; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+557 scoped controls and14 harness tests pass. Retain sixty guarded accepts/
+360 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers19-150ms,
+final bridge294ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-thirtysecond-tangent.
+
+Preserve344 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame345. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+## Published opaque-datatype-relation Choice milestone: 2026-12-16
+
+Committed and pushed287111f21 to origin/arena1. Immediately dispatched Bench
+run49939606884 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3, Pages or live-visual verification. The actual post-push
+pull --no-commit --no-ff origin arena returned Already up to date;
+HEAD and origin/arena1 match.
+
+Ten genuine same-route declines now produce exact native PASS on Basic row39.
+Five reversed-equality and five equality/distinct-complement guards over opaque
+datatype terms share the existing relation map with uninterpreted/array guards.
+No constructor/selector/injectivity/disjointness expansion or new atom allowance.
+Eight refusals cover extra Boolean atoms, independent pairs, U/datatype and
+array/datatype mixed budgets, depth, packet nodes, ternary distinct and a shared
+ITE beneath a datatype-valued UF. All privacy/resource/rollback guards persist.
+
+Both affected suites pass; all166 retained signatures/996 artifacts are exact.
+Next native inventory:176 signatures/1056 artifacts. Four-worker build43.213s,
+two-worker native suites21.007s; read-only cache authentication14.857s.
+No failed build/proof retry, native arithmetic/BV/sequence development,
+proof/kernel/harness change, F* verification or fresh Pulse replay.
+One344-frame render70.847s; audit736 attested/746 staged inputs passes.
+Preserve343 exact frames,37 scopes and1145 case dictionaries; append only
+producer frame344. Matrix1130 ACCEPT/15 PARTIAL/zero unsupported is unchanged.
+Evidence:build/arena-producer-choice-datatype-guard.
+Native SHA256:d69990cef65f19efe1c4920d873b61bbd86e28d9d3b0c37eab19f7d98b4e4e4e.
+Reuse successful proof stampaade71a0;524 checked source identities,
+171 producers,510 scoped and3347 global controls authenticate unchanged.
+
+Next track: ten genuine compiled native-DAG PARTIAL-to-ACCEPT0 conversions.
+Freeze exact baselines before semantic edits; preserve arbitrary choices and
+all existing acceptance artifacts. Keep small lemmas, complete dependency
+closures and bounded parallelism. Assert exact nonempty extraction scopes.
+Schedule#5 remains active; preserve the original conflicted checkout/stashes.
+Include this local publication handoff only with the next genuine milestone.
+
 ## Current arena1 handoff: ten opaque-datatype-relation Choice gains
 
 Ten genuine same-route certified declines become exact native PASS on row39.
