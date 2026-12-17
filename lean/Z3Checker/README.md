@@ -13,7 +13,7 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 |---|---|
 | `Basic.lean` | linear forms, key nodes, the graph and its semantics (`value`, `holds`) |
 | `Keys.lean` | the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
-| `Check.lean` | steps, Farkas and split lemmas, reverse unit propagation, `check` |
+| `Check.lean` | steps, Farkas and split lemmas, reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
 | `Parse.lean` | the `z3cert 1` text format |
 | `Main.lean` | the `z3check` executable |
 | `Proof/*.lean` | the soundness proof |

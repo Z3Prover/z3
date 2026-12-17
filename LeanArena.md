@@ -126,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-17 03:26 UTC on revision `8604daaaa` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-17 18:41 UTC on revision `259f4460b` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -705,5 +705,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | rule catalog | 2026-12-17 | `ac231ab3b` | 32 | 7 | 1 | 17 | 21 | 9 | 0 | one case directory per inference rule; clause-log rules split to sub-rules (Tseitin gates, euf cc/comm, cut, nla, datatype, inst, bv, fpa) |
 | unit test directories | 2026-12-17 | `2d3be71c2` | 32 | 7 | 1 | 17 | 21 | 9 | 0 | one directory per unit test (input.smt2, test.json); catalog in data/arena/catalog.json; steps chosen per test |
 | targeted unit tests | 2026-12-17 | `8604daaaa` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | every test's input is written for its rule; the 203 copies of 41 shared fixtures removed once targeted tests held their coverage and failure reasons |
+| 169 | 2026-12-17 | `259f4460b` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | z3check finds the conjunct of an input clause in an index of the conjuncts of its assertion, each answer checked, a key entered once per assertion and the index bounded by the key table; no certificate and no outcome changed |
 
 <!-- lean-rules:end -->

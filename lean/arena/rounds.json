@@ -130,5 +130,27 @@
    "UNSOUND": 0
   },
   "note": "every test's input is written for its rule; the 203 copies of 41 shared fixtures removed once targeted tests held their coverage and failure reasons"
+ },
+ {
+  "round": "169",
+  "timestamp": "2026-12-17T18:41:48.016104+00:00",
+  "revision": "259f4460b7e7a105ab18a114b807110c2c6285c5",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 9,
+   "PARTIAL": 3,
+   "FAIL": 4,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3check finds the conjunct of an input clause in an index of the conjuncts of its assertion, each answer checked, a key entered once per assertion and the index bounded by the key table; no certificate and no outcome changed"
  }
 ]

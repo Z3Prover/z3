@@ -166,13 +166,50 @@ theorem target_sound (tab : Tab) (ν : IVal) (β nv : Nat → Bool) (ks : List N
       exact ⟨i, hi, by rw [hmi]; simp [hm.2, hmv]⟩
     · simp at hm
 
+/-- A key that a way leads up from holds when the key it leads to does: a conjunction's members
+hold with it. -/
+theorem conjunctOf_sound {tab : Tab} (hg : tab.Good) (ν : IVal) (β nv : Nat → Bool) (root : Nat)
+    (hroot : keyEval tab.nodes ν β nv root = true) :
+    ∀ (way : Way) (m : Nat), conjunctOf tab root m way = true → keyEval tab.nodes ν β nv m = true := by
+  intro way
+  induction way with
+  | nil =>
+    intro m h
+    simp only [conjunctOf, beq_iff_eq] at h
+    rw [h]; exact hroot
+  | cons e way ih =>
+    intro m h
+    obtain ⟨p, j⟩ := e
+    simp only [conjunctOf] at h
+    split at h
+    · rename_i ms hms
+      simp only [Bool.and_eq_true, beq_iff_eq] at h
+      have hp := ih p h.2
+      rw [keyEval_and hg ν β nv hms] at hp
+      exact List.all_eq_true.mp hp m (Array.mem_toList_iff.mpr (Array.mem_of_getElem? h.1))
+    · simp at h
+
+/-- The conjunct lookup is sound whatever the index holds: a key that `viaConjunct` accepts
+implies the target clause, in every model. -/
+theorem viaConjunct_sound {idx : Conjuncts} {tab : Tab} (hg : tab.Good) {tgt : List Nat} {k : Nat}
+    (h : viaConjunct idx tab tgt k = true) (ν : IVal) (β nv : Nat → Bool)
+    (hk : keyEval tab.nodes ν β nv k = true) : tgt.any (keyEval tab.nodes ν β nv) = true := by
+  unfold viaConjunct at h
+  obtain ⟨e, _, he⟩ := List.any_eq_true.mp h
+  obtain ⟨⟨m, way⟩, _, hm⟩ := List.any_eq_true.mp he
+  simp only [Bool.and_eq_true, Bool.or_eq_true] at hm
+  have hmv := conjunctOf_sound hg ν β nv k hk way m hm.2
+  rcases hm.1 with hc | hi
+  · exact List.any_eq_true.mpr ⟨m, List.elem_iff.mp hc, hmv⟩
+  · exact implies_sound hg hi ν β nv hmv
+
 /-- A checked step other than an obligation holds in every model of the assertions where the
 database's clauses hold. -/
-theorem stepOk_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
+theorem stepOk_sound {idx : Conjuncts} {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
     (hi : InfoOk c.nodes tab inf) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs)
     (hA : ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β φ a = true)
     {db : Array (Option (Array Int))} (hdb : DbHolds (holds c.nodes ρ σ β φ) db)
-    (s : Step) (hs : stepOk c inf tab db s = true) (hno : ∀ i lits, s ≠ .obligation i lits) :
+    (s : Step) (hs : stepOk idx c inf tab db s = true) (hno : ∀ i lits, s ≠ .obligation i lits) :
     s.lits.toList.any (litTrue (holds c.nodes ρ σ β φ)) = true := by
   cases s with
   | assume id i lits =>
@@ -187,7 +224,12 @@ theorem stepOk_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
       rw [hget] at hkey
       have hhold : holds c.nodes ρ σ β φ ai = true := hA ai (by
         simp only [Array.mem_toList_iff]; exact Array.mem_of_getElem? hai)
-      have := target_sound tab _ β _ ks (implies_sound hg hs _ β (holds c.nodes ρ σ β φ) (by rw [hkey, hhold]))
+      have hroot : keyEval tab.nodes (av c.nodes ρ σ β φ) β (holds c.nodes ρ σ β φ) a.key = true := by
+        rw [hkey, hhold]
+      have := target_sound tab _ β _ ks (by
+        rcases Bool.or_eq_true_iff.mp hs with h | h
+        · exact viaConjunct_sound hg h _ β _ hroot
+        · exact implies_sound hg h _ β _ hroot)
       rw [(mapM_litKey hg hi lits.toList ks hks).2 ρ σ β φ] at this
       exact this
     · simp at hs
@@ -243,9 +285,9 @@ theorem DbHolds.push {val : Nat → Bool} {db : Array (Option (Array Int))} (h :
   · exact h i c hi
 
 /-- Obligations are only ever added. -/
-theorem checkGo_obligations (c : Cert) (inf : Array Info) (tab : Tab) :
+theorem checkGo_obligations (idx : Conjuncts) (c : Cert) (inf : Array Info) (tab : Tab) :
     ∀ (ss : List Step) (db : Array (Option (Array Int))) (r : Result),
-      ∀ o ∈ r.obligations.toList, o ∈ (checkGo c inf tab ss db r).obligations.toList := by
+      ∀ o ∈ r.obligations.toList, o ∈ (checkGo idx c inf tab ss db r).obligations.toList := by
   intro ss
   induction ss with
   | nil => intro db r o ho; exact ho
@@ -264,14 +306,14 @@ theorem checkGo_obligations (c : Cert) (inf : Array Info) (tab : Tab) :
         · exact ih _ _ o ho'
       · exact ih _ _ o ho
 
-theorem checkGo_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
+theorem checkGo_sound (idx : Conjuncts) {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
     (hi : InfoOk c.nodes tab inf) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs)
     (hA : ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β φ a = true) :
     ∀ (ss : List Step) (db : Array (Option (Array Int))) (r : Result),
       DbHolds (holds c.nodes ρ σ β φ) db → r.empty = false →
-      (∀ o ∈ (checkGo c inf tab ss db r).obligations.toList,
+      (∀ o ∈ (checkGo idx c inf tab ss db r).obligations.toList,
         o.toList.any (litTrue (holds c.nodes ρ σ β φ)) = true) →
-      (checkGo c inf tab ss db r).empty = false := by
+      (checkGo idx c inf tab ss db r).empty = false := by
   intro ss
   induction ss with
   | nil => intro db r _ he _; exact he
@@ -281,7 +323,7 @@ theorem checkGo_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
     by_cases hid : (s.id != db.size) = true
     · simp only [hid, ↓reduceIte] at hO ⊢; exact he
     · simp only [hid, Bool.false_eq_true, ↓reduceIte] at hO ⊢
-      by_cases hok : stepOk c inf tab db s = true
+      by_cases hok : stepOk idx c inf tab db s = true
       · simp only [hok, ↓reduceIte] at hO ⊢
         have hsl : s.lits.toList.any (litTrue (holds c.nodes ρ σ β φ)) = true := by
           by_cases hob : ∃ i lits, s = .obligation i lits
@@ -291,7 +333,7 @@ theorem checkGo_sound {c : Cert} {inf : Array Info} {tab : Tab} (hg : tab.Good)
             by_cases hemp : lits.isEmpty = true
             · simp only [hemp, ↓reduceIte]; simp
             · simp only [hemp, Bool.false_eq_true, ↓reduceIte]
-              exact checkGo_obligations c inf tab ss _ _ lits (by simp)
+              exact checkGo_obligations idx c inf tab ss _ _ lits (by simp)
           · exact stepOk_sound hg hi ρ σ β φ hA hdb s hok (fun i lits h => hob ⟨i, lits, h⟩)
         by_cases hemp : s.lits.isEmpty = true
         · have : s.lits.toList = [] := by simpa using hemp
@@ -312,7 +354,7 @@ theorem check_sound (c : Cert) (h : (check c).empty = true) (ρ : Nat → Int) (
     intro o ho
     have := hO o ho
     simpa [clauseHolds, litHolds, litTrue, Array.any_eq] using this
-  have := checkGo_sound hg hi ρ σ β φ hA c.steps.toList #[]
+  have := checkGo_sound (conjunctIndex c (infos c.nodes).1 (infos c.nodes).2) hg hi ρ σ β φ hA c.steps.toList #[]
     { empty := false, checked := 0, failed := 0, obligations := #[] }
     (fun i c' hc' => by simp at hc') rfl hO'
   simp only [check] at h

@@ -120,6 +120,9 @@ def children(kind, args):
 # Nested and/or keys with at most this many members are spliced into their parent (Lean:
 # Z3Checker.spliceMax).
 SPLICE_MAX = 256
+# Conjunctions are entered in the index of conjuncts while it holds at most this many times the
+# size of the key table (Lean: Z3Checker.indexFactor).
+INDEX_FACTOR = 4
 
 
 class Keys:
@@ -130,6 +133,9 @@ class Keys:
         self.nodes = nodes
         self.kn, self.kidx, self.kneg = [], {}, []
         self.lins, self.pos, self.defs = [], [], []
+        self.conjunct_index = {}  # per conjunction key; a key never changes once interned
+        self.conjunct_entries = 0  # the entries of all of them
+        self.size = 0              # the keys and the members of and/or keys (Lean: Tab.size)
         self.extend()
 
     def intern(self, t):
@@ -140,9 +146,12 @@ class Keys:
         self.kn.append(t); self.kidx[t] = i; self.kneg.append(None)
         nt = self.neg_tuple(t)
         j = self.kidx.get(nt)
+        members = 1 + len(t[1]) if t[0] in ("and", "or") else 1
+        self.size += members
         if j is None:
             j = len(self.kn)
             self.kn.append(nt); self.kidx[nt] = j; self.kneg.append(i)
+            self.size += members
         elif self.kneg[j] is None:
             self.kneg[j] = i
         self.kneg[i] = j
@@ -292,7 +301,9 @@ class Keys:
         return out
 
     def implies(self, k, target):
-        """Whether key k implies the disjunction of the key ids in target (a set)."""
+        """Whether key k implies the disjunction of the key ids in target (a set). A conjunction
+        is first looked up in the index of its conjuncts (Lean: Z3Checker.viaConjunct), then
+        walked: the walk costs the position of the conjunct that implies the target."""
         memo = {}
         def go(x):
             r = memo.get(x)
@@ -309,7 +320,46 @@ class Keys:
                 r = x in target
             memo[x] = r
             return r
+        if self.kn[k][0] == "and":
+            # the conjuncts that are a target key or a disjunction with one, fewest first
+            index = self.conjuncts(k) or {}
+            for members in sorted((index[t] for t in target if t in index), key=len):
+                for m in members:
+                    if m in target or go(m):
+                        return True
         return go(k)
+
+    def conjuncts(self, k):
+        """The conjuncts of conjunction k, through nested conjunctions, by key id: a conjunct is
+        entered under its own id and, a disjunction, under each of its members (Lean:
+        Z3Checker.indexConjuncts; there the index is a hint, and every conjunct it gives is
+        checked to be one by the way that leads from it up to k). Keys share members: a key is
+        entered once, however many ways lead to it through nested conjunctions, so one index
+        has at most `size` entries and one. None, and `implies` walks, once the indexes together
+        hold more than INDEX_FACTOR times `size` entries (Lean: Z3Checker.conjunctIndex):
+        conjunctions over one shared conjunction would each enter it again."""
+        index = self.conjunct_index.get(k)
+        if index is None:
+            if self.conjunct_entries > INDEX_FACTOR * self.size:
+                return None
+            index, stack, seen, entries = {k: [k]}, [k], set(), 1
+            while stack:
+                for m in self.kn[stack.pop()][1]:
+                    if m in seen:
+                        continue
+                    seen.add(m)
+                    index.setdefault(m, []).append(m)
+                    entries += 1
+                    t = self.kn[m]
+                    if t[0] == "or":
+                        for d in t[1]:
+                            index.setdefault(d, []).append(m)
+                        entries += len(t[1])
+                    elif t[0] == "and":
+                        stack.append(m)
+            self.conjunct_index[k] = index
+            self.conjunct_entries += entries
+        return index
 
     def complemented(self, k, flat):
         n = self.kneg[k]

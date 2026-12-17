@@ -6813,6 +6813,55 @@ looks for a point of the bounds first (`_integer_solution`): bounds with one
 have no tree, and on dense random bounds over twenty atoms the search spent
 48 to 70 s before giving up, where z3 finds such a point within 0.3 s.
 
+### The verified checker finds an input clause's conjunct by its key (2026-12-17)
+
+Scale of the verified route (`lean/Z3Checker`, `z3check`). An input-clause
+step `a ID ASSERTION LIT...` was justified by `implies` on the assertion's
+key: a walk over the members of the conjunction up to the one that implies
+the clause, with a table made for that step. The steps of one wide
+assertion cost their number times its width: 29.2 of z3check's 29.5 s on
+QF_IDL parity 10.700.graph (6,175 such steps, one `and` of 115,040
+operands). `check` now builds once an index of the conjuncts of every
+asserted conjunction, through nested conjunctions (`indexConjuncts` in
+`Check.lean`): a conjunct is entered under its own key and, a disjunction,
+under each of its members, with the way that leads from it up to the
+assertion (the conjunctions passed and the position in each). Keys are
+shared, so a key is entered once for an assertion, by the first way found
+(entered once per way, 16 levels of a conjunction that holds the one below
+twice, a 93 kB certificate, took 4.1 GB where the walk takes 7 MB), and
+assertions are entered while the index holds at most `indexFactor` (4)
+times the size of the key table: assertions that share no conjunct never
+reach that, 2,000 assertions over one conjunction of 2,000 members would
+hold it 2,000 times (974 MB; now 30 MB, the assertions past the bound are
+walked as before). `stepOk` looks the clause's keys up (`viaConjunct`),
+the key with the fewest conjuncts first, since one member may be shared by
+all of them (a guard), and falls back to the walk, so what was accepted
+still is. A disjunction is entered under its direct members only: a clause
+that its conjunct implies through a nested member (`(or g (and a b))` for
+the clause `g a`) is found under the shared `g` alone, among all its
+conjuncts, and such steps still cost the width. Nothing is
+taken on the index's word: `conjunctOf` checks a way against the key table
+(position by position: a conjunction, and its member there is the key
+before), the conjunct must be one of the clause's keys or imply them by
+the existing `implies`, and `stepOk_sound` is proved for any index
+(`conjunctOf_sound`, `viaConjunct_sound` in `Proof/Sound.lean`).
+`check_sound` and `check_unsat` keep their statements and axioms. The same
+lookup is in `Keys.implies` of `lean/checker/refcheck.py`, which the
+normalizer's `find_assertion` uses, with the same two bounds. Same
+certificates, before -> after (processor seconds of z3check, peak memory,
+one quiet back-to-back run): parity 10.700.graph 31.6 -> 0.59 s, 181 ->
+223 MB; 13.400.graph 6.8 -> 0.18 s, 66 -> 79 MB; PO4-10-PO4 (a chain of
+41,822 binary conjunctions) 3.9 -> 1.29 s, 230 -> 243 MB; the normalizer
+on PO4-10-PO4 20.4 -> 12.9 s. The index is the memory: about 360 bytes per
+conjunct of an assertion on the parity files, and at most 5 times the key
+table's size in entries over all assertions. Tests:
+`test_proof_to_lean_checker_wide_conjunction.py` (growth of z3check's
+processor time and of refcheck's calls over an implication chain asserted
+as one conjunction, in five forms; a conjunct found by one literal that
+does not imply the clause is rejected; z3check's peak memory and
+refcheck's allocations over conjunctions that share a conjunction, and
+over many assertions that hold one).
+
 ### The verified checker reads applications of uninterpreted functions (2026-12-14)
 
 Breadth of the verified route (`lean/Z3Checker`, `z3check`). Its graph had
