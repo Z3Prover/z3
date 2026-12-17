@@ -4817,6 +4817,107 @@ public:
     }
 };
 
+// forall xs. C or (forall ys. P and forall zs. Q) is equivalent to the clauses
+// forall xs ys. C or P and forall xs zs. C or Q. The split is applied only when
+// some x occurs solely under the nested universals: no trigger of the outer
+// quantifier can bind it, so E-matching could never instantiate it.
+class tptp_nested_universal_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_decls = 8;
+    static constexpr unsigned max_clauses = 8;
+
+    bool split(quantifier* q, expr_ref_vector& result) {
+        unsigned n = q->get_num_decls();
+        expr* body = q->get_expr();
+        ptr_vector<expr> disjuncts;
+        if (m.is_or(body))
+            disjuncts.append(to_app(body)->get_num_args(), to_app(body)->get_args());
+        else
+            disjuncts.push_back(body);
+        unsigned chosen = disjuncts.size();
+        for (unsigned j = 0; j < disjuncts.size(); ++j) {
+            expr* d = disjuncts[j];
+            // Merging a single nested universal into its parent only changes
+            // which triggers are inferred; Z3 handles that case already.
+            bool nested = m.is_and(d) &&
+                std::any_of(to_app(d)->begin(), to_app(d)->end(), [](expr* c) { return is_forall(c); });
+            if (!nested)
+                continue;
+            if (chosen != disjuncts.size())
+                return false;
+            chosen = j;
+        }
+        if (chosen == disjuncts.size())
+            return false;
+        ptr_vector<expr> conjuncts;
+        expr* d = disjuncts[chosen];
+        conjuncts.append(to_app(d)->get_num_args(), to_app(d)->get_args());
+        if (conjuncts.size() > max_clauses)
+            return false;
+        // Variables visible outside the nested universals.
+        expr_free_vars visible;
+        for (unsigned j = 0; j < disjuncts.size(); ++j)
+            if (j != chosen)
+                visible.accumulate(disjuncts[j]);
+        for (expr* c : conjuncts)
+            if (!is_forall(c))
+                visible.accumulate(c);
+        bool hidden = false;
+        for (unsigned j = 0; j < n && !hidden; ++j)
+            hidden = !visible.contains(j);
+        if (!hidden)
+            return false;
+        var_shifter shift(m);
+        for (expr* c : conjuncts) {
+            unsigned k = is_forall(c) ? to_quantifier(c)->get_num_decls() : 0;
+            if (n + k > max_decls)
+                return false;
+            expr_ref_vector clause(m);
+            for (unsigned j = 0; j < disjuncts.size(); ++j) {
+                if (j == chosen)
+                    continue;
+                expr_ref shifted(m);
+                shift(disjuncts[j], k, shifted);
+                clause.push_back(shifted);
+            }
+            clause.push_back(k ? to_quantifier(c)->get_expr() : c);
+            sort_ref_vector sorts(m);
+            svector<symbol> names;
+            for (unsigned j = 0; j < n; ++j) {
+                sorts.push_back(q->get_decl_sort(j));
+                names.push_back(q->get_decl_name(j));
+            }
+            for (unsigned j = 0; j < k; ++j) {
+                sorts.push_back(to_quantifier(c)->get_decl_sort(j));
+                names.push_back(to_quantifier(c)->get_decl_name(j));
+            }
+            result.push_back(m.mk_forall(n + k, sorts.data(), names.data(), mk_or(clause)));
+        }
+        return true;
+    }
+
+public:
+    tptp_nested_universal_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s) {}
+    char const* name() const override { return "tptp-nested-universal"; }
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        unsigned tail = qtail();
+        for (unsigned i = qhead(); i < tail; ++i) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep() || !is_forall(f) || get_num_exprs(f) > 4096)
+                continue;
+            expr_ref_vector clauses(m);
+            if (!split(to_quantifier(f), clauses))
+                continue;
+            IF_VERBOSE(3, verbose_stream() << "(tptp.nested-universal-split " << clauses.size() << ")\n");
+            m_fmls.update(i, dependent_expr(m, clauses.get(0), nullptr, nullptr));
+            for (unsigned j = 1; j < clauses.size(); ++j)
+                m_fmls.add(dependent_expr(m, clauses.get(j), nullptr, nullptr));
+        }
+    }
+};
+
 // A top-level universal over a function sort is instantiated with the function
 // witnesses of top-level existentials of that sort. Existentials are Skolemized
 // to constants, and with choice, forall y. exists x. phi becomes
@@ -5443,6 +5544,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
+                t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
                 if (do_lambda) {
                     t->add_simplifier(alloc(lambda_simplifier, m, p, st));
                     t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
