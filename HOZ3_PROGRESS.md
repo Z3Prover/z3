@@ -37,6 +37,7 @@
 | Image predicate elimination | 2151 | 2390 | 375 | 4495 |
 | Single function observations | 2148 | 2390 | 376 | 4495 |
 | Function space equality | 2142 | 2390 | 375 | 4495 |
+| Pointwise choice functions | 2164 | 2390 | 354 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -69,6 +70,7 @@
 | SEU906 image predicate | 0 | 1 | 1 |
 | SYO257 single function observation | 0 | 1 | 1 |
 | SEU844 function space equality | 0 | 1 | 1 |
+| SYO527 pointwise choice function | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1074,3 +1076,82 @@ Disabling `tptp.lambda_witnesses` restores the five-second timeout.
 **Full-corpus comparison.** The 16-worker sweep solved **2,142** of 4,495 problems at 5 s, compared with **2,148** in the preceding published sweep under the same settings. Fast Vampire misses changed **376 -> 375**. The raw comparison had 5 gains and 11 losses. A six-worker paired recheck reproduced 1 gain and no losses; every raw loss was a 2-3 s problem solved by both binaries. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEU844^5.p`.
+
+### SYO527^1: eliminate choice functions applied pointwise
+
+Vampire proved `Problems/SYO/SYO527^1.p` (the Skolem form of choice)
+in **0.01 s**. The preceding Z3 timed out at five seconds.
+
+**Informal proof.** The axiom says every `x : a` has some `y : b` with
+`r(x, y)`. By choice, pick such a `y` for each `x`; the resulting
+function `F` satisfies `r(x, F(x))` for every `x`.
+
+**What Vampire did.** Skolemizing the axiom gave the function
+`sK0` with `r(X0, sK0(X0))` (`f9`, `f11`). The negated conjecture
+became `forall F. ~r(sK1(F), F(sK1(F)))` (`f12`). Constrained
+superposition instantiated the function variable `F` with the
+Skolem function `sK0` itself and closed the proof (`f15`, `f16`).
+
+**Change.** Z3 rewrites `exists F. forall xs. B(xs, F(xs))` to
+`forall xs. exists y. B(xs, y)` when `F` occurs only fully applied to
+exactly the point variables `xs` (each once, in any order). The
+universal dual is handled the same way. This is the converse of
+Skolemization and is valid under choice, which the TPTP status of
+`SYO527^1.p` and its siblings assumes. It generalizes the Boolean
+pointwise predicate rewrite to arbitrary ranges and curried
+functions. An initial version also removed pure definitions
+`exists F. forall xs. F(xs) = t`. That is trivially valid, but it
+discarded the Skolemized lambda that Z3 uses as an instantiation
+term, and it lost `ALG251^2.p` and `ALG251^3.p` in the paired recheck.
+Such definitions are now left alone. Tests cover an enclosing
+parameter, a curried two-argument function with permuted arguments,
+and two non-theorems where `F` is not applied to exactly the point
+variables.
+
+**Focused comparison.** Z3 now proves `SYO527^1.p`, `SYO516^1.p`,
+`LCL727^5.p` and `SYO268^5.p` in about **0.03 s** each. Disabling
+`tptp.lambda_witnesses` restores the five-second timeouts.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,164** of 4,495 problems at 5 s, compared with **2,142** in the preceding published sweep under the same settings. Fast Vampire misses changed **375 -> 354**. The raw comparison had 30 gains and 8 losses. A six-worker paired recheck reproduced 26 gains and no losses; every raw loss solved under both binaries. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `LCL727^5.p`-`LCL731^5.p`, `LCL733^5.p`-`LCL736^5.p`, `LCL738^5.p`-`LCL741^5.p`, `SEV430^1.p`, `SEV432^1.p`, `SYN996^1.p`, `SYN997^1.p`, `SYO268^5.p`, `SYO332^5.p`, `SYO513^1.p`, `SYO516^1.p`, `SYO517^1.p`, `SYO527^1.p`, `SYO531^1.p`, `SYO532^1.p`, `SYO548^1.p`.
+
+## Roadmap: AVATAR-style superposition inside the SMT core
+
+The preprocessing rewrites above each close a narrow pattern. Many of
+the remaining fast Vampire proofs (for example `SYO257^5.p` before its
+rewrite, and `SEU844^5.p`) are short superposition derivations that
+instantiate a function variable by unification against a ground
+literal. A more general alternative is to run superposition inside Z3
+when the ground abstraction is satisfiable:
+
+- **Placement.** A `quantifier_manager_plugin` (or theory solver)
+  hooks `final_check_eh` (`src/smt/smt_quantifier.h`), where MBQI runs
+  today. It is invoked only when the SMT core has a ground-satisfiable
+  assignment.
+- **AVATAR split.** Quantified clauses are split into variable-disjoint
+  components, each named by a Boolean atom owned by the SMT core, as in
+  Vampire's AVATAR. The SAT/SMT core then decides component
+  assignments, and conflicts become ordinary learned clauses over the
+  component atoms.
+- **Clause selection by the ground model.** The current assignment
+  prunes the superposition search. Only components whose name atoms are
+  asserted participate, and the assigned ground literals (with their
+  E-graph classes) serve as unit clauses. Given-clause selection
+  prefers clauses that unify with literals in the current model.
+- **Higher-order inferences.** Use Vampire's rules adjusted for
+  higher-order terms: constrained superposition with deferred
+  unification constraints, imitation and projection for flex heads
+  (the constant-function witnesses above are the projection-free
+  imitation case), argument congruence and negative extensionality.
+- **Results.** A derived empty clause under assumptions becomes a
+  conflict clause over the component atoms. Ground consequences of
+  short derivations become new instances for the SMT core, like
+  E-matching instances. A saturated, model-consistent state lets the
+  final check return `done`.
+
+This would subsume several of the frontend rewrites and could address
+the remaining fast misses that need multi-step equational reasoning.
+It is a multi-cycle project. A first milestone is a first-order
+unit-superposition prototype in the final check, measured on the same
+5-second suite.
