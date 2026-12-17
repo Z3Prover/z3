@@ -131,6 +131,13 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                     }
                 }
             }
+            if (status == BR_FAILED && b.is_basic(e, OP_ITE) &&
+                b.a.num_args(e) == 3 && single_use(e) && b.equal(t, b.a.arg(e, 2))) {
+                auto negative = b.negate(b.a.arg(e, 0));
+                auto condition = b.mk_basic(OP_OR, {c, negative});
+                result = b.mk_basic(OP_ITE, {condition, t, b.a.arg(e, 1)});
+                status = BR_REWRITE_FULL;
+            }
         }
         if (status == BR_FAILED || b.equal(n, result)) {
             b.a.rollback(mark);

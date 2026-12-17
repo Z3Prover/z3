@@ -851,6 +851,16 @@ Cover mixed budgets across carriers and two moduli, independent pairs,
 depth/packet/arity bounds and shared-ITE privacy. Keep unsupported Int and
 fp.eq refusals. Validate Basic's direct/public paths and session privacy;
 authenticate unchanged proof/producer/harness bytes without F*/Pulse replay.
+
+For the opposite-common-leaf else-ITE rule,
+`ite(c,a,ite(p,b,a)) -> ite(or(c,not(p)),a,b)`, propose the candidate only
+under ite_extra_rules, elim_ite and !elim_and. Require the inner else-ITE
+to be private/single-use and not another root. The existing Choice packet
+must validate it with unchanged32-node/depth12/three-atom bounds; do not
+add a new primitive axiom or bypass rollback. Cover direct exact/public
+semantic paths, parameter gates, extra atoms, depth/packet bounds, opaque
+relations, unrelated leaves, shared inner choices and an inner root.
+Authenticate unchanged proof/producer/harness identities, not fresh F*/Pulse.
 Use Basic direct/public tests and the affected arena integration; when the
 retained tactic-switch merge first enters a native build, include
 `tactic_unused_params`. Authenticate unchanged proof/harness identities without

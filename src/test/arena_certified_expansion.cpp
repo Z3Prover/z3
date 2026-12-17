@@ -822,6 +822,64 @@ void tst_arena_certified_expansion() {
             func_decl_ref field_from_value(m.mk_func_decl(symbol("choice_field_from_value"), carrier, guard_field), m);
             expr_ref shared_field(m.mk_app(field_from_value, shared_inner.get()), m);
             relation_guard(shared_field, ez, false);
+
+            auto else_opposite = [&](expr* condition, bool accepted) {
+                expr_ref inner(m.mk_ite(condition, b_value, a_value), m);
+                expr_ref source(m.mk_ite(p, a_value, inner), m);
+                expr* positive = nullptr;
+                expr_ref negative(m.is_not(condition, positive) ? positive : m.mk_not(condition), m);
+                expr_ref combined(m.mk_or(p, negative), m);
+                expr_ref expected(m.mk_ite(combined, a_value, b_value), m);
+                if (accepted) boolean_check(source, expected, true);
+                else check(basic, source, nullptr);
+            };
+            expr_ref qr_or(m.mk_or(q, r), m), qr_implies(m.mk_implies(q, r), m);
+            expr_ref qr_equal(m.mk_eq(q, r), m), qr_xor(m.mk_xor(q, r), m);
+            expr_ref not_r(m.mk_not(r), m), qr_opposite(m.mk_eq(q, not_r), m);
+            expr* else_conditions[] = {q, r, not_q, not_r, qr, qr_or, qr_implies,
+                                        qr_equal, qr_xor, qr_opposite};
+            for (expr* condition : else_conditions)
+                else_opposite(condition, true);
+            expr* else_atoms[] = {q, r, fourth};
+            expr_ref else_over_atoms(m.mk_and(else_atoms), m);
+            else_opposite(else_over_atoms, false);
+            else_opposite(deep, false);
+            expr_ref else_over_nodes(m.mk_eq(forward, backward), m);
+            else_opposite(else_over_nodes, false);
+            expr* else_opaque_atoms[] = {q, r, opaque_distinct};
+            expr_ref else_opaque(m.mk_and(else_opaque_atoms), m);
+            else_opposite(else_opaque, false);
+            expr_ref unrelated_else(m.mk_ite(q, b_value, c_value), m);
+            expr_ref unrelated_source(m.mk_ite(p, a_value, unrelated_else), m);
+            check(basic, unrelated_source, nullptr);
+            expr_ref retained_else(m.mk_ite(q, b_value, a_value), m);
+            expr_ref retained_equal(m.mk_eq(retained_else, relation_z), m);
+            expr_ref retained_guard(m.mk_and(p, retained_equal), m);
+            expr_ref retained_source(m.mk_ite(retained_guard, a_value, retained_else), m);
+            check(basic, retained_source, nullptr);
+            {
+                auto mark = a.mark();
+                expr_ref source(m.mk_ite(p, a_value, retained_else), m);
+                auto id = bridge.import_expr(source);
+                auto slot = a.add_root(a.arg(id, 2));
+                auto nodes = a.num_nodes();
+                arena::node_id result;
+                symbol label;
+                ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
+                ++rejected;
+                a.remove_root(slot);
+                a.rollback(mark);
+                ENSURE(a.num_nodes() == 0 && a.check_invariant());
+            }
+            auto else_params = boolean_params;
+            for (unsigned i = 0; i < 3; ++i) {
+                boolean_params.reset();
+                boolean_params.append(else_params);
+                boolean_params.set_bool(i == 0 ? "ite_extra_rules" : i == 1 ? "elim_ite" : "elim_and",
+                                        i == 2);
+                basic.updt_params(boolean_params);
+                else_opposite(q, false);
+            }
             boolean_params.reset();
             boolean_params.append(saved_params);
             basic.updt_params(params);
