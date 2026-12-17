@@ -457,6 +457,32 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, bool(seed))
 
+    def test_tptp_equational_witness_instance(self):
+        declarations = (
+            "thf(e_type,type,e:$i).\nthf(add_type,type,add:$i>$i>$i).\n"
+            "thf(u_type,type,u:$i>$i).\nthf(p_type,type,p:$i>$i>$o).\n"
+            "thf(pair_type,type,is_pair:$i>$o).\n"
+            "thf(left_type,type,left:$o).\nthf(right_type,type,right:$o).\n"
+        )
+
+        def pair(x, y):
+            return f"(add @ (add @ {x} @ e) @ (add @ (add @ {x} @ (add @ {y} @ e)) @ e))"
+
+        constructor = pair("X", "Y")
+        for right in ("Y", "X"):
+            with self.subTest(right=right):
+                (self.root / "equational_witness.p").write_text(
+                    declarations
+                    + f"thf(def,definition,is_pair = (^[A:$i]: (?[X:$i]: "
+                      f"((p @ X @ (u @ A)) & (?[Y:$i]: ((p @ Y @ (u @ A)) & (A = {constructor}))))))).\n"
+                    + f"thf(l,definition,left = (![X:$i,Y:$i]: (p @ X @ (u @ {constructor})))).\n"
+                    + f"thf(r,definition,right = (![X:$i,Y:$i]: (p @ {right} @ (u @ {constructor})))).\n"
+                    + f"thf(goal,conjecture,left => (right => (![X:$i,Y:$i]: (is_pair @ {constructor})))).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "equational_witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, right == "Y")
+
     def test_tptp_nonempty_predicate_witness(self):
         declarations = ("thf(f_type,type,f:$i>$i).\nthf(a_type,type,a:$i).\n"
                         "thf(p_type,type,p:$i>$o).\n")

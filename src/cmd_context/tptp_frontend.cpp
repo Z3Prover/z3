@@ -4221,6 +4221,114 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         }
     }
 
+    bool match_witness_terms(expr* pattern, expr* target, ptr_vector<expr>& args) {
+        ptr_vector<expr> todo;
+        todo.push_back(pattern);
+        todo.push_back(target);
+        for (unsigned steps = 0; !todo.empty(); ++steps) {
+            if (steps == 512)
+                return false;
+            expr* t = todo.back();
+            todo.pop_back();
+            expr* p = todo.back();
+            todo.pop_back();
+            if (is_var(p) && to_var(p)->get_idx() < args.size()) {
+                expr*& arg = args[to_var(p)->get_idx()];
+                if (p->get_sort() != t->get_sort() || (arg && arg != t))
+                    return false;
+                arg = t;
+            }
+            else if (p != t) {
+                if (!is_app(p) || !is_app(t) || to_app(p)->get_decl() != to_app(t)->get_decl() ||
+                    to_app(p)->get_num_args() != to_app(t)->get_num_args())
+                    return false;
+                for (unsigned i = 0; i < to_app(p)->get_num_args(); ++i) {
+                    todo.push_back(to_app(p)->get_arg(i));
+                    todo.push_back(to_app(t)->get_arg(i));
+                }
+            }
+        }
+        return std::all_of(args.begin(), args.end(), [](expr* e) { return e != nullptr; });
+    }
+
+    void instantiate_equational_witnesses() {
+        unsigned tail = qtail();
+        if (tail - qhead() > 12)
+            return;
+        var_shifter lift(m);
+        inv_var_shifter lower(m);
+        var_subst subst(m, false);
+        th_rewriter rewrite(m);
+        for (unsigned i = qhead(); i < tail; ++i) {
+            expr* goal;
+            if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), goal) || !is_forall(goal))
+                continue;
+            quantifier* all = to_quantifier(goal);
+            expr* body = all->get_expr();
+            if (!is_exists(body) || get_num_exprs(body) > 512)
+                continue;
+
+            // Collect the conjunction in the innermost existential scope.
+            unsigned n = 0;
+            expr_ref_vector conjuncts(m);
+            while (body && is_exists(body)) {
+                quantifier* ex = to_quantifier(body);
+                unsigned k = ex->get_num_decls();
+                n += k;
+                if (n > 4)
+                    break;
+                for (unsigned j = 0; j < conjuncts.size(); ++j) {
+                    expr_ref lifted(m);
+                    lift(conjuncts.get(j), k, lifted);
+                    conjuncts.set(j, lifted);
+                }
+                body = nullptr;
+                expr* matrix = ex->get_expr();
+                auto collect = [&](expr* e) {
+                    if (!is_exists(e))
+                        conjuncts.push_back(e);
+                    else if (!body)
+                        body = e;
+                    else
+                        conjuncts.push_back(e);
+                };
+                if (m.is_and(matrix))
+                    for (expr* e : *to_app(matrix))
+                        collect(e);
+                else
+                    collect(matrix);
+            }
+            if (n > 4 || conjuncts.size() > 8)
+                continue;
+            for (expr* e : conjuncts) {
+                expr *lhs, *rhs;
+                if (!m.is_eq(e, lhs, rhs) || m.is_bool(lhs) || has_quantifiers(lhs) || has_quantifiers(rhs))
+                    continue;
+                ptr_vector<expr> args(n, static_cast<expr*>(nullptr));
+                auto match = [&](expr* p, expr* t) {
+                    if (is_var(p) || is_ground(p))
+                        return false;
+                    expr_free_vars vars(t);
+                    for (unsigned j = 0; j < n; ++j)
+                        if (vars.contains(j))
+                            return false;
+                    std::fill(args.begin(), args.end(), nullptr);
+                    return match_witness_terms(p, t, args);
+                };
+                if (!match(lhs, rhs) && !match(rhs, lhs))
+                    continue;
+                expr_ref matrix(m.mk_and(conjuncts), m);
+                expr_ref instance = subst(matrix, args);
+                lower(instance, n, instance);
+                // A failed universal existential also fails for this particular choice.
+                instance = m.mk_not(m.update_quantifier(all, instance));
+                rewrite(instance);
+                m_fmls.add(dependent_expr(m, instance, nullptr, nullptr));
+                break;
+            }
+        }
+    }
+
 public:
     tptp_lambda_witness_simplifier(ast_manager& m, dependent_expr_state& s, bool choice) :
         dependent_expr_simplifier(m, s), m_choice(choice) {}
@@ -4267,6 +4375,7 @@ public:
         }
         close_diagonal_conflict();
         instantiate_lambda_closures();
+        instantiate_equational_witnesses();
     }
 };
 
