@@ -46,6 +46,7 @@
 | Bounded equational overlaps | 2200 | 2390 | 333 | 4495 |
 | Diagonal function witnesses | 2194 | 2390 | 334 | 4495 |
 | Preserve polymorphic lambda definitions | 2242 | 2390 | 317 | 4495 |
+| Universal diagonal conflicts | 2239 | 2390 | 317 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -86,6 +87,7 @@
 | NUM713 bounded equational overlaps | 0 | 1 | 1 |
 | SEU894 diagonal function witness | 0 | 1 | 1 |
 | ANA123 polymorphic lambda definition | 0 | 1 | 1 |
+| SEU768 universal diagonal conflict | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1482,6 +1484,44 @@ one ANA, five COM, seven DAT, and thirteen ITP problems. In particular,
 `ANA123^1.p` changed from `GaveUp` to `Theorem` in **0.027 s**. The other
 26 verdict changes did not reproduce. No contradictory verdicts or
 new `BUG` results were found; Vampire measurements were reused.
+
+### SEU768^2: close exact universal diagonal conflicts
+
+Vampire proved `Problems/SEU/SEU768^2.p` in under 0.1 s. The previous
+Z3 timed out. The premise states that a property holding on all
+eligible pairs from `A` and `B` holds on every element of a relation
+`R` contained in `A × B`. The goal specializes both sets to `A`.
+
+**Informal proof.** For arbitrary `A`, `R`, and property `P`, take
+`B = A` in the premise. The containment condition becomes
+`R ⊆ A × A`, and the assumptions and conclusion are exactly those
+of the goal after unfolding the relation definitions.
+
+**What Vampire did.** The negated goal supplies a counterexample set,
+relation, predicate and element (`f33`–`f35`, `f56`). Superposition
+against the `A × A` containment fact specializes both set variables
+of the general relation clauses to the same set. The pair premises
+are then discharged (`f76`–`f89`), and the instantiated conclusion
+forces the predicate on the counterexample element (`f90`–`f96`),
+contradicting `f34` in `f98`.
+
+**Change.** After lambda unfolding, preprocessing checks whether a
+negated universal is an exact diagonal instance of an asserted
+universal, including one exposed by an asserted Boolean definition.
+It tries identifying one binder with another of the same sort, using
+capture-avoiding substitution under nested binders and checking exact
+body equality. An exact match entails a contradiction; unsuccessful
+matches leave the search unchanged. The check is bounded and does
+not add speculative instances. Regression tests also cover an
+unasserted definition and a body that does not match.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,239**
+of 4,495 problems, versus **2,242** in the preceding sweep. Raw gains
+and losses were 4 and 7, and fast Vampire misses stayed at **317**.
+Paired rechecks of all 11 changes confirmed **one gain and no losses**:
+`SEU768^2.p` went from timeout to **0.027 s** (0.060 s in the sweep).
+The other ten verdict changes did not reproduce. No contradictory
+verdicts or new `BUG` results were found; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
