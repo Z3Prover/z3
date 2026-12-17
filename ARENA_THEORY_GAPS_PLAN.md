@@ -1,3 +1,82 @@
+## Current arena1 handoff: ten negated ternary AND/OR branch-context inner ITE Choice gains
+
+Ten genuine frozen Basic row39 certified declines become exact native PASS:
+ite(c,ite(not(and(c,p,q)),a,b),d) -> ite(c,ite(not(and(p,q)),a,b),d), plus negated ternary AND/OR
+specialization in either outer branch, literal polarity and operand position. The existing Choice packet
+checks the candidate. Keep ite_extra_rules, elim_ite and !elim_and gates,
+single-use/root/privacy checks,32 nodes,depth12, three atoms, four leaves,
+64 choices, cancellation and rollback. No carrier/model/kernel/harness change.
+Ten new branch-context direct/public positives, focused refusals and both affected suites pass.
+Retain426 signatures/2556 artifacts,524 proof identities,171 producers,
+1732 scoped/3347 global controls,395 exact frames,37 scopes and1145 cases.
+Append producer frame396, zero checker acceptance/matrix producer-tick gains.
+Current native inventory becomes436 signatures/2616 artifacts.
+Use the shared compact history writer; preserve every historical object.
+No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-context-negated-ternary.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before switching to ten genuine native-DAG ACCEPT gains.
+Keep the two-minute idle schedule active.
+
+## Published arena1 handoff: nine-tenths tangent acceptance complete
+
+Published `b21bf6bec7db02ec6fde07c53287129047d26dce` to origin/arena1.
+Immediately dispatched Bench run50051118362 with arena_ref=arena1 and
+refresh_nfv=false, then actually pulled origin arena with --no-commit --no-ff:
+already up to date. HEAD equals origin/arena1. No publisher, CoZ3, Pages or
+live-visual verification was performed. Carry this local receipt into the
+next genuine milestone; do not make a standalone handoff push.
+
+Next track is rewrite. SQL marks accept-after-choice-context-negated-ite-selector
+done and rewrite-after-atan9tenths-tangent pending. Keep schedule5 active.
+Do not overlap worktree/cache writers; aggregate worker ceiling eight,
+normally four proof/build and two native-test workers.
+Work only in C:\z3arena-gaps on arena1. Preserve C:\z3arena and stashes.
+
+Ten actual exact9/10-atan native proof DAGs converted PARTIAL1 to ACCEPT0.
+Frozen321-DAG baseline:310 earlier guarded ACCEPT0, ten new PARTIAL1 and
+canonical253 PARTIAL1. Changed351-DAG replay:350 ACCEPT0 and canonical253
+PARTIAL1. All340 earlier accepted DAGs retain their2040 exact artifacts;
+the ten gains retain all60 original artifacts and ten distinct proof hashes.
+No native source/binary or matrix-row acceptance change.
+
+Preserve395 exact history frames,37 matrix scopes,1145 case dictionaries,
+1130 matrix ACCEPT/15 PARTIAL/zero unsupported and426 native rewrite
+signatures/2556 artifacts. History is83,122,541 bytes. Always use
+run.write_certification_history(history), retaining every historical object,
+receipt and artifact hash and the100MiB regular-blob ceiling.
+
+Complete30-source proof closure16.616s, first attempt. Cosine19ms,
+fractional shape116ms, shared semantics830ms, angle56ms, period312ms.
+Keep small proof steps and unchanged limits; split composition further if
+the shared semantic lemma becomes expensive, rather than raising limits.
+Fourteen targeted harness tests23.832s; fixture dependency parsing3.779s.
+Frozen baseline227.068s, changed/preservation replay314.267s:
+production54.631, four fixtures150.261, Cherry23.265, GCC33.632,
+preparation/authentication/runtime residual52.478 seconds.
+The fixture phase, not the19ms positivity lemma, remains the largest phase.
+Cache authentication9.836s;395-frame local render79.285s.
+No failed proof retries, native rebuild, unrelated tests or second preservation
+library. These command walls are not an end-to-end timeline.
+
+Retain524 production proof inputs,522 other proof-source identities,
+171 producer identities,1732 scoped controls and3347 global controls.
+New native IDs59900..59909 and scoped controls60100..60146 are in use;
+60000..60041 are existing sequence controls, not a free future control block.
+Authenticate the complete control dictionaries before allocating IDs.
+Evidence:build/arena-accept-atan9tenths-tangent.
+Session templates:atan9tenths-tangent-{prepare,round,controls,cache,record,audit}.py.
+Each completed phase has immutable receipts; never rerun it in place.
+
+Native SHA256:cadb1f9535eeedadcda3dead4748df3d7d175713f7ced437ba279b206c4faea8.
+Production stamp:d99b6a2b2bb76f294e19f09d80646df329d68e5ea69b60c702c0edcf321710d5.
+Private warm cache remains
+/home/nbjorner/.cache/copilot-runs/arena-integrate-ae357ba44-checker-bb11b4ed.
+Windows Python extracts Windows native DAGs; WSL handles proofs/replay/cache.
+No owned validation/build process remains. Next batch needs at least ten
+genuine report-linked rewrite improvements outside arithmetic, bit-vectors,
+sequences/regex, preserving all existing signatures and refusal/root guards.
+
 ## Current arena1 handoff: ten ninetenths-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for ninetenths atan plus odd

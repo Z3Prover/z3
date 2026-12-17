@@ -1381,7 +1381,8 @@ void tst_arena_certified_expansion() {
                 expr_ref negated_atoms_guard(m.mk_and(literal, context_atoms), m);
                 expr_ref negated_depth_guard(m.mk_and(literal, deep), m);
                 expr_ref negated_nodes_guard(m.mk_and(literal, else_over_nodes), m);
-                expr_ref negated_nary_guard(m.mk_and(literal, q, r), m);
+                expr* negated_nary_args[] = {literal, q, r, q};
+                expr_ref negated_nary_guard(m.mk_app(m.get_basic_family_id(), OP_AND, 4, negated_nary_args), m);
                 expr_ref negated_over_atoms(m.mk_not(negated_atoms_guard), m);
                 expr_ref negated_over_depth(m.mk_not(negated_depth_guard), m);
                 expr_ref negated_over_nodes(m.mk_not(negated_nodes_guard), m);
@@ -1410,6 +1411,65 @@ void tst_arena_certified_expansion() {
                         a.remove_root(slot);
                         a.rollback(mark);
                         ENSURE(a.num_nodes() == 0 && a.check_invariant());
+                    }
+                }
+            }
+            expr_ref negated_and3_context(m.mk_not(and3_context), m);
+            expr_ref negated_or3_context(m.mk_not(or3_context), m);
+            for (bool disjunction : {false, true}) {
+                for (bool complemented : {false, true}) {
+                    expr_ref literal(complemented ? context_not_p : p, m);
+                    expr_ref remaining(disjunction ? or3_rest : and3_rest, m);
+                    expr_ref residual(m.mk_not(remaining), m);
+                    for (unsigned position = 0; position < 3; ++position) {
+                        expr* args[] = {literal, q, r};
+                        if (position > 0) std::swap(args[0], args[1]);
+                        if (position > 1) std::swap(args[1], args[2]);
+                        expr_ref positive(m.mk_app(m.get_basic_family_id(), disjunction ? OP_OR : OP_AND, 3, args), m);
+                        expr_ref guard(m.mk_not(positive), m);
+                        for (bool left : {true, false}) {
+                            bool truth = complemented ? !left : left;
+                            bool dominating = disjunction ? truth : !truth;
+                            contextual(guard, dominating ? nullptr : residual.get(), left, true,
+                                       dominating && (disjunction ? left : !left));
+                        }
+                    }
+                    expr* args[] = {literal, q, r};
+                    expr_ref positive(m.mk_app(m.get_basic_family_id(), disjunction ? OP_OR : OP_AND, 3, args), m);
+                    expr_ref guard(m.mk_not(positive), m);
+                    expr* atoms_args[] = {literal, context_atoms, q};
+                    expr* depth_args[] = {literal, deep, q};
+                    expr* nodes_args[] = {literal, else_over_nodes, q};
+                    expr* unrelated_args[] = {q, r, q};
+                    expr_ref atoms(m.mk_app(m.get_basic_family_id(), disjunction ? OP_OR : OP_AND, 3, atoms_args), m);
+                    expr_ref depth(m.mk_app(m.get_basic_family_id(), disjunction ? OP_OR : OP_AND, 3, depth_args), m);
+                    expr_ref nodes(m.mk_app(m.get_basic_family_id(), disjunction ? OP_OR : OP_AND, 3, nodes_args), m);
+                    expr_ref unrelated(m.mk_app(m.get_basic_family_id(), disjunction ? OP_OR : OP_AND, 3, unrelated_args), m);
+                    expr_ref over_atoms(m.mk_not(atoms), m), over_depth(m.mk_not(depth), m);
+                    expr_ref over_nodes(m.mk_not(nodes), m), unmatched(m.mk_not(unrelated), m);
+                    for (bool left : {true, false}) {
+                        contextual(over_atoms, nullptr, left, false);
+                        contextual(over_depth, nullptr, left, false);
+                        contextual(over_nodes, nullptr, left, false);
+                        contextual(unmatched, nullptr, left, false);
+                        expr_ref source(contextual_source(guard, left), m);
+                        expr* inner = to_app(source)->get_arg(left ? 1 : 2);
+                        expr_ref observer(m.mk_app(relation_f, inner), m);
+                        expr_ref shared(left ? m.mk_ite(p, inner, observer) : m.mk_ite(p, observer, inner), m);
+                        check(basic, shared, nullptr);
+                        {
+                            auto mark = a.mark();
+                            auto id = bridge.import_expr(source);
+                            auto slot = a.add_root(a.arg(id, left ? 1 : 2));
+                            auto nodes = a.num_nodes();
+                            arena::node_id result;
+                            symbol label;
+                            ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
+                            ++rejected;
+                            a.remove_root(slot);
+                            a.rollback(mark);
+                            ENSURE(a.num_nodes() == 0 && a.check_invariant());
+                        }
                     }
                 }
             }
@@ -1579,6 +1639,10 @@ void tst_arena_certified_expansion() {
                 contextual(negated_ite_context, not_r, false, false);
                 contextual(negated_ite_negative_else, r, true, false);
                 contextual(negated_ite_negative_else, context_not_q, false, false);
+                contextual(negated_and3_context, nullptr, true, false);
+                contextual(negated_and3_context, nullptr, false, false);
+                contextual(negated_or3_context, nullptr, true, false);
+                contextual(negated_or3_context, nullptr, false, false);
             }
             boolean_params.reset();
             boolean_params.append(else_params);
