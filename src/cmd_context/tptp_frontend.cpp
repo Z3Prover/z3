@@ -4997,12 +4997,49 @@ public:
 };
 
 // forall xs. C or (forall ys. P and forall zs. Q) is equivalent to the clauses
-// forall xs ys. C or P and forall xs zs. C or Q. The split is applied only when
-// some x occurs solely under the nested universals: no trigger of the outer
-// quantifier can bind it, so E-matching could never instantiate it.
+// forall xs ys. C or P and forall xs zs. C or Q. Triggers of the outer
+// quantifier cannot use terms under the nested universals, so the split is
+// applied when some x occurs only there, or when a nested body has a single
+// term mentioning all of xs and its own variables, which then becomes a
+// trigger of the split clause.
 class tptp_nested_universal_simplifier : public dependent_expr_simplifier {
     static constexpr unsigned max_decls = 8;
     static constexpr unsigned max_clauses = 8;
+
+    // c is forall ys. P under n outer variables: does P contain a term outside
+    // further binders whose free variables include all outer and inner ones?
+    bool has_covering_term(expr* c, unsigned n) {
+        if (!is_forall(c))
+            return false;
+        quantifier* q = to_quantifier(c);
+        unsigned total = n + q->get_num_decls();
+        if (total > max_decls)
+            return false;
+        ptr_vector<expr> todo;
+        todo.push_back(q->get_expr());
+        expr_mark visited;
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            todo.pop_back();
+            if (visited.is_marked(e) || !is_app(e))
+                continue;
+            visited.mark(e, true);
+            app* a = to_app(e);
+            // Boolean atoms such as membership make broad triggers; a covering
+            // non-Boolean term is typically the left side of a recursion equation.
+            if (a->get_family_id() != m.get_basic_family_id() && !m.is_bool(a)) {
+                expr_free_vars vars(a);
+                bool all = true;
+                for (unsigned j = 0; j < total && all; ++j)
+                    all = vars.contains(j);
+                if (all)
+                    return true;
+            }
+            for (expr* arg : *a)
+                todo.push_back(arg);
+        }
+        return false;
+    }
 
     bool split(quantifier* q, expr_ref_vector& result) {
         unsigned n = q->get_num_decls();
@@ -5043,7 +5080,7 @@ class tptp_nested_universal_simplifier : public dependent_expr_simplifier {
         bool hidden = false;
         for (unsigned j = 0; j < n && !hidden; ++j)
             hidden = !visible.contains(j);
-        if (!hidden)
+        if (!hidden && !std::any_of(conjuncts.begin(), conjuncts.end(), [&](expr* c) { return has_covering_term(c, n); }))
             return false;
         var_shifter shift(m);
         for (expr* c : conjuncts) {

@@ -495,21 +495,24 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
 
     def test_tptp_nested_universal_split(self):
         declarations = ("thf(it_type,type,it:($i>$i>$i)>$i>($i>$i)>$i).\nthf(mon_type,type,mon:($i>$i>$i)>$o).\n"
-                        "thf(s_type,type,s:$i>$i).\nthf(seg_type,type,seg:$i>$i).\n"
-                        "thf(add_type,type,add:$i>$i>$i).\nthf(mul_type,type,mul:$i>$i>$i).\n"
-                        "thf(clauses,axiom,![F:$i>$i,Op:$i>$i>$i]: ((mon @ Op) => "
-                        "((![N:$i]: ((it @ Op @ (seg @ N) @ F) = (F @ N))) & "
-                        "(![N:$i]: ((it @ Op @ (s @ N) @ F) = (Op @ (it @ Op @ N @ F) @ (F @ (s @ N)))))))).\n")
-        for op, proved in [("add", True), ("mul", False)]:
-            with self.subTest(proved=proved):
-                (self.root / "nested_universal.p").write_text(
-                    declarations + f"thf(monoidal,axiom,mon @ {op}).\n"
-                    + "thf(goal,conjecture,![F:$i>$i,N:$i]: ((it @ add @ (s @ N) @ F) = "
-                      "(add @ (it @ add @ N @ F) @ (F @ (s @ N))))).\n"
-                )
-                result = self.run_z3("-tptp", "-T:5", "nested_universal.p")
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+                        "thf(s_type,type,s:$i>$i).\nthf(seg_type,type,seg:$i>$i).\nthf(e_type,type,e:$i).\n"
+                        "thf(add_type,type,add:$i>$i>$i).\nthf(mul_type,type,mul:$i>$i>$i).\n")
+        # The first conjunct hides F under a universal; the second keeps F and
+        # Op visible, but only in a term absent from the goal.
+        for first in ("(![N:$i]: ((it @ Op @ (seg @ N) @ F) = (F @ N)))", "((it @ Op @ e @ F) = (F @ e))"):
+            for op, proved in [("add", True), ("mul", False)]:
+                with self.subTest(first=first, proved=proved):
+                    (self.root / "nested_universal.p").write_text(
+                        declarations
+                        + f"thf(clauses,axiom,![F:$i>$i,Op:$i>$i>$i]: ((mon @ Op) => ({first} & "
+                          "(![N:$i]: ((it @ Op @ (s @ N) @ F) = (Op @ (it @ Op @ N @ F) @ (F @ (s @ N)))))))).\n"
+                        + f"thf(monoidal,axiom,mon @ {op}).\n"
+                        + "thf(goal,conjecture,![F:$i>$i,N:$i]: ((it @ add @ (s @ N) @ F) = "
+                          "(add @ (it @ add @ N @ F) @ (F @ (s @ N))))).\n"
+                    )
+                    result = self.run_z3("-tptp", "-T:5", "nested_universal.p")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
     def test_tptp_lambda_pattern_instances(self):
         declarations = ("thf(in_type,type,in:$i>$i>$o).\nthf(dsetconstr_type,type,dsetconstr:$i>($i>$o)>$i).\n"
