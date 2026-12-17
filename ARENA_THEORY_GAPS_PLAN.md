@@ -1,3 +1,79 @@
+## Current arena1 handoff: ten XOR branch-context inner ITE Choice gains
+
+Ten genuine frozen Basic row39 certified declines become exact native PASS:
+ite(c,ite(xor(c,p),a,b),d) -> ite(c,ite(not(p),a,b),d), plus binary XOR
+specialization in either outer branch and guard operand. The existing Choice packet
+checks the candidate. Keep ite_extra_rules, elim_ite and !elim_and gates,
+single-use/root/privacy checks,32 nodes,depth12, three atoms, four leaves,
+64 choices, cancellation and rollback. No carrier/model/kernel/harness change.
+Ten new branch-context direct/public positives, focused refusals and both affected suites pass.
+Retain326 signatures/1956 artifacts,524 proof identities,171 producers,
+1262 scoped/3347 global controls,375 exact frames,37 scopes and1145 cases.
+Append producer frame376, zero checker acceptance/matrix producer-tick gains.
+Current native inventory becomes336 signatures/2016 artifacts.
+No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-context-xor.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before switching to ten genuine native-DAG ACCEPT gains.
+Keep the two-minute idle schedule active.
+
+## Published arena1 handoff: exact1/1048576 tangent acceptance
+
+Published `175ed4c760f3a44696c843e2aea8b50d79a26ea0` to `origin/arena1`.
+Immediately dispatched Bench run50001797238 with arena_ref=arena1 and
+refresh_nfv=false. Dispatch only: no publisher/Pages/live-artifact verification.
+Then actually ran `git pull --no-commit --no-ff origin arena`: already up to date.
+No unfinished validation or local merge. Preserve the conflicted original
+checkout and stashes; work only in `C:\z3arena-gaps` on `arena1`.
+
+Ten distinct exact1/1048576-atan native DAGs changed from frozen compiled PARTIAL1
+to ACCEPT0. Zero matrix-row gains. Preserve240 retained native ACCEPT0 DAGs/
+1440 exact artifacts and bare253 PARTIAL1; selected sixty artifacts are unchanged.
+Append frame375, retaining374 exact frames,37 matrix scopes and1145 case
+dictionaries. Matrix bytes remain1130 ACCEPT/15 PARTIAL/zero unsupported.
+Native inventory remains326 signatures/1956 artifacts; all171 producer
+identities and3347 global controls remain exact. Scoped controls now1262.
+
+Focused complete30-source proof16.842s;14 harness tests21.780s;
+fixture dependency parsing3.823s; frozen221-DAG baseline189.696s, including625
+archived sources. Current251-DAG replay263.603s covers rows240..270 and220
+guarded variants in one library. Production gate54.715s, four fixtures103.260s,
+Cherry19.637s, GCC15 compilation28.460s; residual57.532s is not separately
+partitioned. Cosine19ms, shape96ms, semantics509ms, angle-value60ms,
+final bridge303ms at unchanged limits. No failed attempt, native rebuild or
+unrelated tests. Cache authentication10.547s;375-frame render57.670s.
+
+Production stamp:
+`b6bf05ddfb9e57b8187ad4cb5c9cf60c778f828310946a5b4334d584d607be46`.
+Native binary:
+`7be43afea101fe52c5f53be05d5ccc05186554862f40ad40d4bf1f9a1f301cc7`.
+Basic source:
+`5fafee964caff18b5f150310004ab7a8e8a7a9e67f9f8b1e58a166a642d287a9`.
+Expansion-test source:
+`77c3a58d2bc6e0ebb1557282a19a12016356dcec071384211e83e9b68e454ac4`.
+Exact private warm cache and four-worker budget remain unchanged.
+
+SQL next_track=rewrite; accept-after-choice-context-complement is done.
+Next todo:rewrite-after-atan1048576-tangent. No next candidate has been frozen.
+Deliver at least ten genuine report-linked native rewrite improvements outside
+arithmetic/BV/sequence-regex. Retain all326 signatures, refusal/root/privacy/
+scope/budget guards and arbitrary unspecified choices. Latest native helpers:
+choice-context-complement-{prepare,round,record,cache,audit}.py.
+Authenticate unchanged proof/cache identities instead of a fresh F*/Pulse replay
+for caller-only changes. Aggregate worker ceiling8; normally4 build/2 tests.
+
+Acceptance evidence:build/arena-accept-atan1048576-tangent. All phases complete;
+do not rerun freeze/baseline/proof/replay/record/audit helpers. Windows Python for
+Windows native extraction; WSL for F*/Pulse. The1048576 helpers retain complete
+receipts but summarize successful console output; do not fabricate historical
+wrong-host failures from older templates.
+
+History65.17MB: push succeeded with a size recommendation; preserve all
+evidence rather than rewriting, dropping or force-pushing history. Keep schedule5
+active; skip genuinely busy ticks without changing tracks. Push each validated
+milestone only to arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before advancing.
+
 ## Current arena1 handoff: ten onemillionfortyeightthousandfivehundredseventysixth-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for onemillionfortyeightthousandfivehundredseventysixth atan plus odd

@@ -962,6 +962,14 @@ when the other operand is NOT, plus both orientations of the existing refusal
 controls. Do not infer semantic equivalence, recurse through arbitrary guards
 or change the independently checked Choice packet or its bounds.
 
+Branch-context specialization also supports binary XOR with either exact outer
+literal polarity. XOR negates the other operand only when the selected literal
+is true; use rewrite_builder::negate so an existing NOT cancels exactly.
+Test both operand orders, literal polarities and outer branches, plus negated
+other operands. Earlier unsupported-XOR controls intentionally become positives;
+keep unsupported implication and unrelated-XOR refusals. Preserve the same
+private/non-root checks, option gates, packet limits and all AND/OR/EQ artifacts.
+
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
 setup receipts before retrying; never publish renamed checksum metadata.
