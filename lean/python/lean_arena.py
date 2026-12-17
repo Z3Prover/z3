@@ -1,6 +1,8 @@
 """Lean Arena: Z3's inference rules, each targeted by its own unit tests and checked in Lean.
 
-Data and execution are separate. The data is under data/arena/ (DATA_DIR):
+Data and execution are separate. The data is under DATA_DIR: the directory Z3_LEAN_ARENA_DIR names
+if it is set; else data/arena/ next to this file, where a checkout has it; else
+test_inputs/lean-arena/ of a Z3Prover/bench checkout next to the Z3 checkout. It holds:
 
     catalog.json                  the inference rules of Z3's two proof formats, by group
     rules/SLUG/TEST/input.smt2    a unit test's input: a standalone, unsatisfiable SMT-LIB script
@@ -10,16 +12,16 @@ The catalog lists the rules of the legacy proof object (one per proof rule kind,
 theory and hint) and those of the sat.smt clause log (one per justification Z3's own proof checker
 knows, down to its sub-rule: a Tseitin clause per gate, a congruence lemma by `cc` or `comm`, an
 arithmetic lemma per hint, and so on). SLUG is the rule's directory (row["slug"]). Each unit test
-has a directory of its own, as each row of ArenaCertified.md on the arena branch has its own
-rewrite fixture: input.smt2 is written to make Z3 use the rule, and runs as is (`z3 input.smt2`).
+has its own directory. Its input.smt2 is written to make Z3 use the rule and runs as is
+(`z3 input.smt2`).
 A test whose input does not make Z3 use its rule is MISSED and fails; a rule without a test is
 NO CASE, a visible gap of the catalog, whatever benchmarks happen to exercise.
 
 test.json's "expect" maps a route ("scripts", "verified") to {class: status}: the status each
 class of the rule's steps in this input must reach at least, ACCEPT (every step of the class checks
-and every mutant is rejected) or PARTIAL (some step checks). `record` writes the observed ACCEPT and
+and no mutant is accepted) or PARTIAL (some step checks). `record` writes the observed ACCEPT and
 PARTIAL statuses there; a gap is pinned by adding a class with ACCEPT. Whatever "expect" says, a
-test fails when its input does not make Z3 use its rule or when a mutant is accepted.
+test fails when its input misses its rule or a mutant is accepted.
 
 A test cuts the steps of its rule out of its input's proof, up to INSTANCES per class: a step's
 premises become assertions of a new SMT input, the input also asserts the negation of the step's
@@ -33,6 +35,9 @@ log, and checked on two routes: the scripts and the verified checker z3check.
 Each instance also has a mutant: the same step claiming the negation of its conclusion (or, for a
 step that concludes false, missing its last premise), kept only when Z3 confirms the claim does not
 follow. The checker must reject every mutant; an accepted mutant marks its row UNSOUND.
+
+Run lean_arena_tests.py to check the cases (test_proof_to_lean_arena.py runs the same tests in
+the reconstruction suite).
 
     python3 lean_arena.py run [--jobs N] [--round NAME] [--note TEXT]
     python3 lean_arena.py record [--lower] [TEST ...]
@@ -79,23 +84,43 @@ PICTURE = ROOT / "doc" / "lean-arena" / "progress.svg"
 PAGE = ROOT / "doc" / "lean-arena" / "progress.html"
 START, END = "<!-- lean-rules:start -->", "<!-- lean-rules:end -->"
 
-INSTANCES = 2          # unit tests per class of a rule's steps in one test's input
+INSTANCES = 2          # sampled steps per class in one test's input
 TIMEOUT = 120          # seconds for one Lean check
 
-DATA_DIR = Path(__file__).resolve().parent / "data" / "arena"
+
+def _data_dir():
+    """The directory of the catalog and the unit tests: Z3_LEAN_ARENA_DIR if set; else data/arena/
+    next to this file, if it holds a catalog; else a Z3Prover/bench checkout next to Z3's."""
+    if os.environ.get("Z3_LEAN_ARENA_DIR"):
+        return Path(os.environ["Z3_LEAN_ARENA_DIR"])
+    local = Path(__file__).resolve().parent / "data" / "arena"
+    if (local / "catalog.json").is_file():
+        return local
+    return ROOT.parent / "bench" / "test_inputs" / "lean-arena"
+
+
+DATA_DIR = _data_dir()
 CATALOG = DATA_DIR / "catalog.json"
 TEST_DIR = DATA_DIR / "rules"
 INPUT, SPEC = "input.smt2", "test.json"
 
 
+def _shown(path):
+    """A data path as the report shows it: relative to the repository if it is inside it."""
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def slug(key):
-    """The directory name of a rule's tests: data/arena/rules/SLUG."""
+    """The directory name of a rule's tests: rules/SLUG."""
     text = key.replace("*", " star").replace("~", " oeq").replace("=>", "implies")
     return "-".join("".join(c if c.isalnum() else " " for c in text).split())
 
 
 def tests(row):
-    """The unit tests of a rule, by name: {TEST: its directory data/arena/rules/SLUG/TEST}."""
+    """The unit tests of a rule, by name: {TEST: its directory rules/SLUG/TEST}."""
     return OrderedDict((path.parent.name, path.parent)
                        for path in sorted((TEST_DIR / row["slug"]).glob("*/" + INPUT)))
 
@@ -131,8 +156,9 @@ def build_z3check(target="z3check"):
     if result.returncode != 0 or not Z3CHECK.exists():
         raise RuntimeError("lake build %s failed:\n" % target + (result.stdout + result.stderr)[-3000:])
 
+
 def _catalog():
-    """The rows of data/arena/catalog.json: one per inference rule, with its group and its Z3 proof
+    """The rows of catalog.json: one per inference rule, with its group and its Z3 proof
     rule kind (None on the clause log, whose entries both routes read) and th-lemma or log hint."""
     rows = []
     for group in json.loads(CATALOG.read_text(encoding="utf-8")):
@@ -144,6 +170,8 @@ def _catalog():
 
 
 ROWS = _catalog()
+if not ROWS:
+    raise ValueError("the Lean Arena rule catalog is empty: %s" % CATALOG)
 if len({row["slug"] for row in ROWS}) != len(ROWS):
     raise ValueError("two rules share a test directory")
 ROUTES = ("scripts", "verified")
@@ -188,9 +216,12 @@ def solve(source):
     context = z3.Context(proof=True)
     solver = z3.Solver(ctx=context)
     solver.set("combined_solver.ignore_solver1", True)  # the smt core, as export_certificate
+    solver.set("timeout", TIMEOUT * 1000)
     solver.add(z3.parse_smt2_string(source, ctx=context))
-    if solver.check() != z3.unsat:
-        raise ValueError("the case is not unsatisfiable")
+    result = solver.check()
+    if result != z3.unsat:
+        detail = solver.reason_unknown() if result == z3.unknown else str(result)
+        raise ValueError("the case did not return unsat: %s" % detail)
     steps, seen, pending = {}, set(), [solver.proof()]
     while pending:
         step = pending.pop()
@@ -493,9 +524,8 @@ def _clause_log(source):
 
 # ---------------------------------------------------------------- classes of steps
 #
-# A rule is split into classes by the shape of its steps, so that the figure has one point per
-# class: what a rewrite rewrites, which gate a Tseitin clause belongs to, over which arithmetic a
-# theory lemma reasons, and so on. The class is computed from the step itself.
+# A rule is split into classes by the shape of its steps: what a rewrite rewrites, which gate
+# a Tseitin clause belongs to, over which arithmetic a theory lemma reasons, and so on.
 
 _CONNECTIVES = {z3.Z3_OP_AND: "and", z3.Z3_OP_OR: "or", z3.Z3_OP_NOT: "not", z3.Z3_OP_IMPLIES: "=>",
                 z3.Z3_OP_XOR: "xor", z3.Z3_OP_ITE: "ite", z3.Z3_OP_IFF: "iff", z3.Z3_OP_DISTINCT: "distinct"}
@@ -946,7 +976,7 @@ def collect(rows, selected=None):
                                      if key not in {other["key"] for other in ROWS}})
                     steps = [(classify(step), name, (context, step), len(_conclusion(step).sexpr()))
                              for step in _legacy_steps(row, by_rule)]
-            except Exception as error:  # noqa: BLE001 -- reported as a test that misses its rule
+            except (ValueError, z3.Z3Exception, proof_certificate.ProofExportError) as error:
                 misses[name] = "Z3 gives no proof: %s" % str(error)[:200]
                 continue
             if not steps:
@@ -1241,7 +1271,7 @@ def _rule_tooltip(row):
              "Scripts: %s; verified checker: %s" % (row["status"], row.get("verified", "N/A"))]
     if not row.get("tests"):
         lines.append("No unit test makes Z3 use this rule yet: add one to %s/%s/TEST/."
-                     % (TEST_DIR.relative_to(ROOT), row.get("slug", slug(row["key"]))))
+                     % (_shown(TEST_DIR), row.get("slug", slug(row["key"]))))
         return "\n".join(lines)
     if row.get("classes"):
         lines.append("Classes of its steps (scripts / verified, steps):")
@@ -1259,7 +1289,7 @@ def _rule_tooltip(row):
 def _test_tooltip(row, test, route):
     """The hover text of one unit test on one route: its input, classes, steps and outcomes."""
     lines = ["Unit test %s/%s (rule %s)" % (row["slug"], test["name"], row["key"]),
-             "Input: %s/%s/%s/%s" % (TEST_DIR.relative_to(ROOT), row["slug"], test["name"], INPUT)]
+             "Input: %s/%s/%s/%s" % (_shown(TEST_DIR), row["slug"], test["name"], INPUT)]
     if test.get("description"):
         lines.append("Exercises: %s" % test["description"])
     if test.get("shared_with"):
@@ -1504,7 +1534,7 @@ def rule_table(data):
              + (" / %d/%d" % (sum(entry["verified"] == "ACCEPT" for entry in applicable), len(applicable))
                 if applicable else "")) if kinds else "-",
             (("%d: " % len(tests)) + ", ".join(tests)) if tests else "none yet (<code>%s/%s/TEST/</code>)"
-            % (html.escape(str(TEST_DIR.relative_to(ROOT))), html.escape(row["slug"]))))
+            % (html.escape(_shown(TEST_DIR)), html.escape(row["slug"]))))
     out.append("</tbody></table>")
     return "\n".join(out)
 
@@ -1543,7 +1573,7 @@ def page(data):
         '<code>%s/SLUG/TEST/</code>, each an input (<code>input.smt2</code>) and what the test expects '
         '(<code>test.json</code>). Gray: a test whose input is shared with other rules\' tests, so not '
         'aimed at this rule (hover for which). Underlined in red: a unit test that does not meet its test.json '
-        '(hover for why).</p>' % (html.escape(str(CATALOG.relative_to(ROOT))), html.escape(str(TEST_DIR.relative_to(ROOT)))),
+        '(hover for why).</p>' % (html.escape(_shown(CATALOG)), html.escape(_shown(TEST_DIR))),
         '<input id="filter" type="search" placeholder="Filter rules: name, group, status, test">',
         rule_table(data), "</main>", '<div id="tip"></div>',
         "<script>%s%s</script>" % (_PAGE_SCRIPT, _TABLE_SCRIPT), "</body>", "</html>", ""])
@@ -1720,8 +1750,8 @@ def main(argv=None):
     run.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     run.add_argument("--round", default=None, help="the round's name (default: the date)")
     run.add_argument("--note", default="")
-    look = commands.add_parser("probe", help="the rules and classes an input makes Z3 use (no Lean)")
-    look.add_argument("inputs", nargs="+", help="SMT-LIB files")
+    look = commands.add_parser("probe", help="list the rules and classes an input makes Z3 use (no Lean)")
+    look.add_argument("inputs", nargs="+", type=Path, help="SMT-LIB files")
     keep = commands.add_parser("record", help="write the statuses of results.json into the tests' test.json")
     keep.add_argument("--lower", action="store_true", help="also lower expectations (default: only raise)")
     keep.add_argument("tests", nargs="*", help="SLUG/TEST (default: every test)")
@@ -1732,7 +1762,7 @@ def main(argv=None):
         now = datetime.now(timezone.utc).isoformat()
         data = dict(version=2, timestamp=now, round=args.round or now[:10], revision=_revision(),
                     z3_version="Z3 " + z3.get_version_string(), lean_version=_lean_version(),
-                    test_dir=str(TEST_DIR.relative_to(ROOT)), unlisted=unlisted, rows=rows)
+                    test_dir=_shown(TEST_DIR), unlisted=unlisted, rows=rows)
         DATA.mkdir(parents=True, exist_ok=True)
         RESULTS.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
         rounds = json.loads(ROUNDS.read_text(encoding="utf-8")) if ROUNDS.exists() else []
@@ -1749,9 +1779,9 @@ def main(argv=None):
                 for problem in test["problems"]:
                     print("does not meet test.json: %s/%s" % (row["slug"], problem))
     elif args.command == "probe":
-        for name in args.inputs:
-            used, sizes = probe(Path(name).read_text(encoding="utf-8"))
-            print("%s: %s" % (name, ", ".join("%s %d" % item for item in sizes.items())))
+        for source in args.inputs:
+            used, sizes = probe(source.read_text(encoding="utf-8"))
+            print("%s: %s" % (source, ", ".join("%s %d" % item for item in sizes.items())))
             for key, kinds in used.items():
                 print("  %s: %s" % (key, ", ".join("%s (%d)" % item for item in sorted(kinds.items()))))
     elif args.command == "record":

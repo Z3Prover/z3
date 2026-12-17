@@ -1860,9 +1860,13 @@ Lean and in the verified checker, each with a mutant that must be rejected.
 `python3 lean_arena.py run` records the results in lean/arena/results.json and
 regenerates LeanArena.md at the repository root with its picture in
 doc/lean-arena/; `python3 lean_arena.py record` raises the expectations in
-test.json to what the run reached. test_proof_to_lean_arena.py has one test per
-test directory and fails when the input misses its rule, a mutant is accepted,
-or a class falls below its expectation.
+test.json to what the run reached. lean_arena_tests.py has one test per test
+directory and fails when the input misses its rule, a mutant is accepted, or a
+class falls below its expectation; CI runs it once, by name (see
+[../README.md](../README.md)), and test_proof_to_lean_arena.py runs the same
+tests as part of the reconstruction suite. The data directory is the one
+`Z3_LEAN_ARENA_DIR` names if it is set, else data/arena/ where the checkout has
+it, else `test_inputs/lean-arena` of a Z3Prover/bench checkout next to Z3's.
 
 Audit preprocessing proof evidence
 ---------------------------------
