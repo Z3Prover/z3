@@ -61,6 +61,7 @@
 | Nested universal clauses | 2265 | 2390 | 299 | 4495 |
 | Existential witness instances | 2263 | 2390 | 297 | 4495 |
 | Covering nested-universal splits | 2264 | 2390 | 297 | 4495 |
+| Defined-constant witnesses | 2267 | 2390 | 294 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -116,6 +117,7 @@
 | ANA111^1, NUN050^1 nested universal clauses | 0 | 2 | 2 |
 | ANA122^1, CAT038^2 existential witness instances | 0 | 2 | 2 |
 | SEV478^1 covering nested-universal split | 0 | 1 | 1 |
+| NUM021/800/801^1 defined-constant witnesses | 0 | 3 | 3 |
 
 ## Reproduce the comparison
 
@@ -2180,6 +2182,51 @@ confirmed **one gain and no losses**:
 The other ten cases are 2–3.4 s boundary problems solved by both
 binaries on recheck. Fast Vampire proofs missed by Z3 stayed at 297 in
 the raw sweep. There were no contradictory verdicts or new `BUG`
+results; Vampire measurements were reused.
+
+### NUM801^1: try defined constants as existential witnesses
+
+The conjecture asks, over Church numerals, for `N` and `M` with
+`mult N four = plus five M`. Informally: take `N = two` and `M = three`.
+Both sides then denote `λf x. f⁸ x`.
+
+Vampire proves it in 0.036 s. It unfolds the numeral and arithmetic
+definitions in the negated goal (`f47`). After β-η normalization, higher-order
+unification against the Skolemized extensionality literals (`f57`–`f64`)
+finds the witnesses.
+
+Z3 timed out at 5 s. The definitions of `zero` … `ten`, `plus` and
+`mult` are eliminated as macros, so after preprocessing the problem is
+the single universal `∀N M. ∃X. N(X⁴) ≠ λY. X⁵(M X Y)`. The constants
+`two` and `three` no longer occur anywhere, so neither E-matching nor
+MBQI has a candidate for `N` or `M`.
+
+**Change.** A new preprocessing step, `tptp_definition_witness_simplifier`,
+runs before macro elimination. For a closed goal `¬∃ys. B` with at most
+three binders, it tries the defined constants of each binder's sort as
+witnesses (at most 16 per sort, 512 tuples). It expands the definitions
+in `B[ws]` and simplifies with Z3's rewriter. It adds the instance
+`¬B[ws]` only when the body rewrites to `true`, so the instance refutes
+the goal. Instances are always sound, and nothing is added when no
+tuple works.
+
+The regression test proves `∃N M. N + N = 1 + M` over Church numerals,
+and does not prove the unsolvable `∃N. N + N = 3`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,267 of 4,495** problems versus **2,264** at baseline: ten raw gains
+and seven raw losses. Paired rechecks of all seventeen changed verdicts
+confirmed **three gains and no losses**:
+
+- `NUM801^1` went from timeout to **0.023 s**.
+- `NUM800^1` (`∃H. H two three = six ∧ …`, witness `mult`) went from
+  timeout to **0.019 s**.
+- `NUM021^1` (`∃Op. Op two three = five ∧ …`, witness `plus`) went from
+  timeout to **0.019 s**.
+
+The other fourteen cases are 2.3–3.5 s boundary problems solved by both
+binaries on recheck. Fast Vampire proofs missed by Z3 fell from 297 to
+294 in the raw sweep. There were no contradictory verdicts or new `BUG`
 results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
