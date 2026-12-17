@@ -1,3 +1,73 @@
+## Full QF_BV Ramon rerun: 2026-12-17 UTC
+
+Both `Z3Prover/bench` `ramon.yml` runs completed successfully at pinned Z3
+commit `4fbe35d844313c0362235ffc8bfb1ab2a8571efc` on `arena2`.
+They use the original
+`https://zenodo.org/records/16740866/files/QF_BV.tar.zst?download=1`
+archive, `rise-runner-2`, 32 workers, raw inputs,
+`-T:5 -st model_validate=true tactic.arena_simplify=false/true` and
+`--limit-time 5`. Their benchmark phases ran sequentially, not concurrently.
+Workflow source: `429ef8417d5ecd208be52002739d14a9685256b6`.
+
+| All 46191 matching input names | Original legacy | Original arena | New legacy | Fixed arena |
+|---|---:|---:|---:|---:|
+| Revision |39274616|39274616|4fbe35d84|4fbe35d84|
+| SAT + UNSAT |41000|27984|41476|34386|
+| External signal-15 kills |5191|18187|4715|11785|
+| Unknown |0|19|0|20|
+| Solver-reported timeout |0|1|0|0|
+| PAR2 seconds |68316.284|200162.803|60529.961|139952.293|
+
+PAR2 charges 10 seconds for every unsolved five-second run and measured process
+wall time for completed SAT/UNSAT runs. Compared with the historical arena
+report, the fixed arena gains 6410 solves and loses eight: net +6402 (+22.9%),
+with PAR2 down 30.1%. Recovered cases include 3489 `sage`, 1812 `Sage2` and
+666 `20221012-MCMPC` inputs. SAGE app1 `bench_1146` now returns SAT in 2.305s
+instead of reaching the five-second external cap; new legacy takes 0.251s.
+
+The gap remains material: against the new same-revision legacy baseline,
+arena loses 7220 inputs and wins 130, a net deficit of 7090.
+Leading remaining loss families are `sage` (3217), `Sage2` (1701), `spear`
+(1540), `20210219-Sydr` (235) and `uclid` (156).
+The eight losses against historical arena are six `Sage2` inputs
+(`bench_10048`, `bench_10741`, `bench_11343`, `bench_15995`, `bench_6826`,
+`bench_9795`) and two `asp` inputs (GraphColouring nodes=130/density=0.1/
+instance=2 and MazeGeneration width=15/height=15/density=0.01/run=5).
+Their old times are 3.619-4.388s; all now hit the external cap.
+These are retained regressions, not assumed timing noise.
+
+All four reports have exactly the same 46191 input names. Every jointly
+completed SAT/UNSAT result agrees across all six pairings of the reports.
+This is not a same-revision before/after isolation of the hash patch:
+the historical runs use `39274616`, while the rerun pair uses `4fbe35d84`;
+legacy itself gains 476 solves. The controlled local comparison in the next
+section isolates the native patch. Neither data set establishes legacy parity.
+
+| Actions phase, seconds | New legacy | Fixed arena |
+|---|---:|---:|
+| Clone and build Z3 |135|135|
+| Maybe download inputs |791|962|
+| Parallel solver campaign |1309|2633|
+| Summarize Ramon |11|17|
+
+These are step timestamp differences at one-second resolution, not summed
+worker durations or whole-task elapsed time. Ccache was enabled; cache hit
+rates and cold-build costs were not measured.
+
+Run receipts:
+[legacy](https://github.com/Z3Prover/bench/actions/runs/49981378802) and
+[arena](https://github.com/Z3Prover/bench/actions/runs/49981383434).
+Published statistics:
+[legacy run1561](https://z3prover.github.io/coz3/run-1561-arena2-qfbv-simplify-4fbe35d8-stats.md) and
+[arena run1562](https://z3prover.github.io/coz3/run-1562-arena2-qfbv-arena-simplify-4fbe35d8-stats.md).
+Local immutable reports are
+`build\arena_bv_perf\ramon-legacy\ramon_stats.md` and
+`build\arena_bv_perf\ramon-arena\ramon_stats.md`;
+`ramon-full-comparison.json` records report hashes, complete gained/lost input
+lists, family counts and answer comparisons. `ramon-dispatch.json` and
+`ramon-completed-runs.json` retain workflow identity and phase timestamps.
+No native or proof input changed for this reporting update.
+
 ## QF_BV arena structural-hash performance review: 2026-12-17 UTC
 
 Measured source: `arena2` at `503b0db0199c199acf21e417b454463dae217b8c`
