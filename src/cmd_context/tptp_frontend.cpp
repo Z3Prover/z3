@@ -4257,6 +4257,192 @@ public:
     }
 };
 
+// Leibniz instances for predicate variables applied to universally bound
+// variables. For forall P : T -> Bool. Phi where Phi contains P(y) with y
+// bound universally inside Phi, the instance P := (fun z => z != w) for a
+// fresh universal w makes P(y) false at y := w, which exposes the remaining
+// literals as facts about w. A negative occurrence uses P := (fun z => z = w).
+// The opposite literal must apply P to a non-variable term t, so that the
+// instance yields an equation w = t; induction over a relation such as
+// membership, where P is only applied to variables, gives no such equation.
+// This is the Leibniz equality elimination step of superposition provers;
+// for an induction axiom it yields the case analysis "w is a base element or
+// a successor".
+class tptp_leibniz_variable_simplifier : public dependent_expr_simplifier {
+    array_util m_array;
+    unsigned m_outer = 0;
+
+    struct frame {
+        unsigned num_decls;
+        bool universal;
+    };
+
+    // Is variable index idx (relative to the body at the current depth) bound
+    // universally, by a nested frame or by the outer quantifier other than P?
+    static bool bound_universally(svector<frame> const& frames, unsigned idx, unsigned predicate,
+                                  unsigned outer) {
+        for (unsigned k = frames.size(); k-- > 0;) {
+            if (idx < frames[k].num_decls)
+                return frames[k].universal;
+            idx -= frames[k].num_decls;
+        }
+        return idx < outer && idx != predicate;
+    }
+
+    static unsigned depth(svector<frame> const& frames) {
+        unsigned d = 0;
+        for (auto const& f : frames)
+            d += f.num_decls;
+        return d;
+    }
+
+    // Collect polarities of P(y) with y bound universally below the predicate binder.
+    void collect(expr* e, bool positive, unsigned predicate, svector<frame>& frames, bool& pos, bool& neg,
+                 bool& pos_term, bool& neg_term) {
+        expr *a, *b, *c;
+        if (m.is_not(e, a))
+            return collect(a, !positive, predicate, frames, pos, neg, pos_term, neg_term);
+        if (m.is_and(e) || m.is_or(e)) {
+            for (expr* arg : *to_app(e))
+                collect(arg, positive, predicate, frames, pos, neg, pos_term, neg_term);
+            return;
+        }
+        if (m.is_implies(e, a, b)) {
+            collect(a, !positive, predicate, frames, pos, neg, pos_term, neg_term);
+            collect(b, positive, predicate, frames, pos, neg, pos_term, neg_term);
+            return;
+        }
+        if (m.is_ite(e, a, b, c) && m.is_bool(b)) {
+            collect(b, positive, predicate, frames, pos, neg, pos_term, neg_term);
+            collect(c, positive, predicate, frames, pos, neg, pos_term, neg_term);
+            return;
+        }
+        if (is_quantifier(e)) {
+            quantifier* q = to_quantifier(e);
+            if (is_lambda(q))
+                return;
+            frames.push_back({q->get_num_decls(), is_forall(q) == positive});
+            collect(q->get_expr(), positive, predicate, frames, pos, neg, pos_term, neg_term);
+            frames.pop_back();
+            return;
+        }
+        if (m_array.is_select(e) && to_app(e)->get_num_args() == 2) {
+            expr* p = to_app(e)->get_arg(0);
+            expr* y = to_app(e)->get_arg(1);
+            if (!is_var(p) || to_var(p)->get_idx() != predicate + depth(frames))
+                return;
+            if (is_var(y) && bound_universally(frames, to_var(y)->get_idx(), predicate, m_outer))
+                (positive ? pos : neg) = true;
+            else if (!is_var(y))
+                (positive ? pos_term : neg_term) = true;
+        }
+    }
+
+    // Does variable idx occur in e other than as the head of an application?
+    bool occurs_unapplied(expr* e, unsigned idx) {
+        if (is_var(e))
+            return to_var(e)->get_idx() == idx;
+        if (is_quantifier(e)) {
+            quantifier* q = to_quantifier(e);
+            return occurs_unapplied(q->get_expr(), idx + q->get_num_decls());
+        }
+        app* a = to_app(e);
+        for (unsigned i = 0; i < a->get_num_args(); ++i) {
+            expr* arg = a->get_arg(i);
+            if (i == 0 && m_array.is_select(a) && is_var(arg))
+                continue;
+            if (occurs_unapplied(arg, idx))
+                return true;
+        }
+        return false;
+    }
+
+    // Does a quantifier in e bind a function?
+    bool has_function_binder(expr* e) {
+        for (expr* t : subterms::all(expr_ref(e, m)))
+            if (is_quantifier(t) && !is_lambda(t))
+                for (unsigned i = 0; i < to_quantifier(t)->get_num_decls(); ++i)
+                    if (m_array.is_array(to_quantifier(t)->get_decl_sort(i)))
+                        return true;
+        return false;
+    }
+
+    // Instances that still quantify over functions are left to E-matching and MBQI.
+    void add_instance(quantifier* q, unsigned i, bool equal) {
+        expr_ref f = instance(q, i, equal);
+        if (!has_function_binder(f))
+            m_fmls.add(dependent_expr(m, f, nullptr, nullptr));
+    }
+
+    expr_ref instance(quantifier* q, unsigned i, bool equal) {
+        unsigned n = q->get_num_decls();
+        sort* predicate = q->get_decl_sort(i);
+        sort* domain = get_array_domain(predicate, 0);
+        ptr_vector<sort> sorts;
+        svector<symbol> names;
+        sorts.push_back(domain);
+        names.push_back(symbol("w"));
+        for (unsigned j = 0; j < n; ++j)
+            if (j != i) {
+                sorts.push_back(q->get_decl_sort(j));
+                names.push_back(q->get_decl_name(j));
+            }
+        unsigned r = sorts.size();
+        // Inside the lambda, z is var 0 and w is var r.
+        expr_ref z(m.mk_var(0, domain), m), w(m.mk_var(r, domain), m);
+        expr_ref eq(m.mk_eq(z, w), m);
+        symbol zname("z");
+        expr_ref witness(m.mk_lambda(1, &domain, &zname, equal ? eq.get() : m.mk_not(eq)), m);
+        expr_ref_vector args(m);
+        for (unsigned j = 0, pos = 1; j < n; ++j)
+            args.push_back(j == i ? witness.get() : m.mk_var(r - 1 - pos++, q->get_decl_sort(j)));
+        var_subst subst(m, true);
+        expr_ref body = subst(q->get_expr(), args);
+        expr_ref result(m.mk_quantifier(q->get_kind(), r, sorts.data(), names.data(), body, q->get_weight()), m);
+        th_rewriter rw(m);
+        rw(result);
+        return result;
+    }
+
+public:
+    tptp_leibniz_variable_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), m_array(m) {}
+
+    char const* name() const override { return "tptp-leibniz-variable"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        unsigned head = qhead(), tail = qtail();
+        for (unsigned idx = head; idx < tail; ++idx) {
+            if (m_fmls[idx].dep())
+                continue;
+            expr* f = m_fmls[idx].fml();
+            if (!is_forall(f))
+                continue;
+            quantifier* q = to_quantifier(f);
+            unsigned n = q->get_num_decls();
+            for (unsigned i = 0; i < n; ++i) {
+                sort* s = q->get_decl_sort(i);
+                if (!m_array.is_array(s) || get_array_arity(s) != 1 || !m.is_bool(get_array_range(s)))
+                    continue;
+                // A predicate passed as an argument (e.g. to a choice operator) would turn the
+                // witness into a new higher-order term.
+                if (occurs_unapplied(q->get_expr(), n - 1 - i))
+                    continue;
+                bool pos = false, neg = false, pos_term = false, neg_term = false;
+                svector<frame> frames;
+                m_outer = n;
+                collect(q->get_expr(), true, n - 1 - i, frames, pos, neg, pos_term, neg_term);
+                if (pos && neg_term)
+                    add_instance(q, i, false);
+                if (neg)
+                    add_instance(q, i, true);
+            }
+        }
+    }
+};
+
 // A shrinking equality can overlap an instance of another equality without
 // waiting for the common redex to appear as a ground E-matching term.
 class tptp_equational_simplifier : public dependent_expr_simplifier {
@@ -4415,14 +4601,15 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
         // Must be installed before set_solver_factory(), which eagerly builds the solver.
         if (tptp().unfold_lambda_macros() || tptp().leibniz_instantiation() ||
             tptp().equational_overlaps() || tptp().lambda_witnesses() ||
-            tptp().function_witnesses()) {
+            tptp().function_witnesses() || tptp().leibniz_variables()) {
             bool do_lambda = tptp().unfold_lambda_macros();
             bool do_leibniz = tptp().leibniz_instantiation();
             bool do_equational = tptp().equational_overlaps();
             bool do_witness = tptp().lambda_witnesses();
             bool do_function_witness = tptp().function_witnesses();
+            bool do_leibniz_variables = tptp().leibniz_variables();
             bool choice = tptp().choice();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, choice](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 if (do_lambda) {
@@ -4437,6 +4624,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                     t->add_simplifier(alloc(tptp_lambda_witness_simplifier, m, st, choice));
                 if (do_function_witness)
                     t->add_simplifier(alloc(tptp_function_witness_simplifier, m, st, choice));
+                if (do_leibniz_variables)
+                    t->add_simplifier(alloc(tptp_leibniz_variable_simplifier, m, st));
                 if (do_equational)
                     t->add_simplifier(alloc(tptp_equational_simplifier, m, st));
                 return t.detach();

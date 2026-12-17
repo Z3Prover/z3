@@ -430,6 +430,33 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         result = self.run_z3("-tptp", "-T:2", "tptp.choice=false", "function_witness.p")
         self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_leibniz_variable_instance(self):
+        axioms = (
+            "thf(one_type,type,one:$i).\nthf(succ_type,type,succ:$i>$i).\n"
+            "thf(first,axiom,![X:$i]: ((succ @ X) != one)).\n"
+            "thf(injective,axiom,![X:$i,Y:$i]: (((succ @ X) = (succ @ Y)) => (X = Y))).\n"
+        )
+        nested = "![M:$i>$o]: (((M @ one) & ![X:$i]: ((M @ X) => (M @ (succ @ X)))) => ![Y:$i]: (M @ Y))"
+        prenex = "![M:$i>$o,Y:$i]: (((M @ one) & ![X:$i]: ((M @ X) => (M @ (succ @ X)))) => (M @ Y))"
+        theorem = "![X:$i]: ((X != one) => ?[U:$i]: (X = (succ @ U)))"
+        cases = [
+            (nested, theorem, True),
+            (prenex, theorem, True),
+            (nested, "![X:$i]: (X = one)", False),
+        ]
+        for induction, goal, proves in cases:
+            with self.subTest(induction=induction, goal=goal):
+                (self.root / "leibniz_variable.p").write_text(
+                    f"{axioms}thf(induction,axiom,{induction}).\nthf(goal,conjecture,{goal}).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "leibniz_variable.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
+                if proves:
+                    result = self.run_z3("-tptp", "-T:2", "tptp.leibniz_variables=false",
+                                         "leibniz_variable.p")
+                    self.assertNotIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_equality_relation_instance(self):
         cases = [
             ("?[R:$i>$i>$o]: ![X:$i,Y:$i]: (((R @ X) = (R @ Y)) => (X = Y))", True),
