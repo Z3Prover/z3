@@ -270,7 +270,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                               floats.is_float(b.a.get_sort(children[0]))) &&
                              b.a.get_sort(children[0]) == b.a.get_sort(children[1])) {
                         auto x = b.a.find(children[0]), y = b.a.find(children[1]);
-                        auto equal = variable(relations, std::minmax(x.index, y.index));
+                        auto equal = x == y ? emit(1) : variable(relations, std::minmax(x.index, y.index));
                         out = b.is_basic(id, OP_DISTINCT) ? emit(3, equal) : equal;
                     }
                     else if (b.is_basic(id, OP_ITE) && children.size() == 3) {

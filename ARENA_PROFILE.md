@@ -1,3 +1,58 @@
+Separate352-frame visual render:68.766s.
+
+## Ten reflexive-relation Choice signatures: 2026-12-16
+
+Ten genuine native producer gains on Basic row39. No checker acceptance gain
+or matrix producer tick. Retain all206 signatures and1236 exact artifacts.
+No proof/kernel/harness change. Reflexive SMT relations encode constants before atom allocation;
+keep the existing carrier allowlist and resource limits.
+
+| Phase | Wall seconds |
+|---|---:|
+| build-1 | 39.202 |
+| native-tests | 20.044 |
+| cache | 10.967 |
+| baseline | 0.497 |
+| current | 0.268 |
+| baseline-controls | 2.250 |
+| current-controls | 2.234 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build-1                 #################### 39.202s
+native-tests            ########## 20.044s
+cache                   ##### 10.967s
+baseline                # 0.497s
+current                 # 0.268s
+baseline-controls       # 2.250s
+current-controls        # 2.234s
+```
+
+The39.202s four-worker incremental test-z3 build includes
+Git-version CMake reconfiguration and version-header dependents, not a clean
+build. No failed build/proof retry. Both affected native suites pass in
+20.044s with two workers, including shared-choice
+session privacy. Ten direct/public positives, five cross-carrier positives and nine
+atom-count, independent/mixed-pair, depth, packet, arity, shared-ITE, Int and
+opaque-fp.eq refusal classes pass. Existing Int controls remain refusals, not arithmetic development.
+
+The frozen binary establishes ten same-route declines.
+Old-binary control
+identities bind to frozen sources, not concurrently edited worktree bytes.
+All206 retained signatures and1236 artifacts remain exact. Authenticate524
+proof source/mirror/checked identities,171 kernels and unchanged replay harness
+in10.967s. Reuse successful exact1/256-atan stamp8c9b7ce5.
+All698 scoped and3347 global controls stay exact. No unnecessary F* verification,
+extraction or replay. Native rewriter runtime is the main test cost; the
+incremental build is the longest measured validation command.
+Avoid unrelated full suites, shell/bindings builds or model smoke tests.
+
+Four build workers, then two native-suite workers; a single proof-cache
+authentication process is read-only. Aggregate workers remain below eight.
+Baseline cases/controls completed before editing or building. Cache checking
+may overlap native work; do not sum command walls as elapsed task time.
+End-to-end task wall was not separately instrumented.
+
 Separate351-frame visual render:69.671s.
 
 ## Ten twohundredfiftysixth-atan tangent native-only gains: 2026-12-16

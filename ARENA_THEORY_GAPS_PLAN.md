@@ -1,3 +1,71 @@
+## Current arena1 handoff: ten reflexive-relation Choice gains
+
+Ten genuine Basic row39 certified declines become exact native PASS.
+Encode identical SMT equality operands as true and binary DISTINCT as its
+complement before allocating relation atoms, only for the existing allowlist.
+No new carriers, arithmetic/FP evaluation or conflation with fp.eq.
+Keep all budgets, shared-ITE privacy, parameters, cancellation and rollback.
+Ten direct/public positives, five cross-carrier positives and nine refusal
+classes pass in both focused native suites. Unsupported Int stays opaque.
+All206 retained signatures/1236 artifacts remain exact. Authenticate524 proof
+sources/171 kernels, unchanged harness and698 scoped/3347 global controls.
+No fresh F*/Pulse replay. Evidence:build/arena-producer-choice-reflexive-guard.
+
+Preserve351 exact frames/37 scopes/1145 dictionaries; append producer frame352.
+Matrix1130 ACCEPT/15 PARTIAL/zero unsupported remains byte-identical.
+Push only arena1, immediately dispatch Bench without publisher verification,
+then actually pull arena before switching to ten genuine native-DAG
+PARTIAL-to-ACCEPT0 conversions. Keep the two-minute idle schedule active.
+
+## Published exact1/256 acceptance milestone: next track REWRITE
+
+Pushed `93ca2796f` to origin/arena1 after the focused publication audit passed.
+Immediately dispatched Bench update-coz3-pages run49954547671 with
+arena_ref=arena1 and refresh_nfv=false. Do not query publisher/CoZ3/Pages
+completion. The actual subsequent arena pull was already up to date.
+Schedule5 remains active on its two-minute idle cadence; next track rewrite.
+
+Ten genuine compiled native-DAG PARTIAL1-to-ACCEPT0 conversions; zero matrix-row
+gains. Exact1/256 joins the shared fractional path and three period routes.
+Preserve native endpoints, unreduced subtraction, arbitrary poles, all earlier
+families/controls and canonical253 PARTIAL1. No native source change or build.
+
+Frozen baseline141.906s includes625-source archival before semantic edits.
+Complete30-source focused closure16.068s, first attempt. Cosine20ms,
+fractional shape77ms, semantics199ms, angle-value57ms, final bridge269ms.
+Proof limits remain rlimit10/factor16. Fourteen harness tests34.237s; changed
+fixture dependency parsing3.965s. No failed proof retries or widened scopes.
+
+One compiled131-DAG current replay (rows240..270 plus100 guarded variants)
+took207.147s: production gate54.119s, four fixtures59.250s, Cherry15.210s,
+GCC15 -O0 compilation21.370s, preparation/authentication/runtime residual57.198s.
+Those are non-overlapping phases of that wrapper, not separate extra checks.
+Do not double-count the shared preservation replay or historical cached times.
+All ten new cases become ACCEPT0;120 retained DAGs/720 artifacts stay exact.
+All698 scoped and3347 global controls pass. Cache authentication10.653s;
+render69.671s. Audit734 attested/744 staged inputs passed for13 owned files.
+Preserve351 exact frames/37 scopes/1145 matrix cases/1130 ACCEPT/15 PARTIAL.
+
+Current production stamp:
+8c9b7ce58f8fbda7efc0a2eeaf7f3db6749e70cedcdeb37703ecf8a20576fecd
+replaces302abc60;524 production sources,522 retained identities,171 producers.
+Native binary remains:
+0b69f1db68df05b4f12022f818cdcde521bcba4e203c12762e995713a8b67136
+Native inventory remains206 signatures/1236 artifacts from choice-float.
+Evidence:build/arena-accept-atan256-tangent. Final atan256-tangent session
+helpers preserve combined replay and exact source/artifact/history checks.
+Do not rerun historical helpers against the newly published HEAD.
+
+Next deliver ten genuine native rewrite gains outside arithmetic/BV/sequence-
+regex; no candidate is yet chosen or frozen. The choice-float helpers are the
+latest native templates. Update their parent/binary/proof-stamp identities,
+use prior current acceptance receipt from arena-accept-atan256-tangent, and
+retain206 signatures/1236 artifacts. For caller-only changes authenticate
+the unchanged524-source closure/171 kernels,698 scoped controls and harness
+instead of F*/Pulse replay. Keep four build/two native-test workers and exact
+nonempty scopes. Push arena1, immediately dispatch Bench without polling,
+then actually pull arena before changing tracks.
+
 ## Current arena1 handoff: ten twohundredfiftysixth-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for twohundredfiftysixth atan plus odd

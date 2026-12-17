@@ -699,6 +699,59 @@ void tst_arena_certified_expansion() {
             func_decl_ref float_from_value(m.mk_func_decl(symbol("choice_float_from_value"), carrier, guard_float), m);
             expr_ref shared_float(m.mk_app(float_from_value, shared_inner.get()), m);
             relation_guard(shared_float, vz, false);
+            auto reflexive_guard = [&](expr* left, expr* right, bool distinct, bool accepted) {
+                expr_ref first(m.mk_eq(left, left), m), second(m);
+                if (distinct) {
+                    expr* pair[] = {right, right};
+                    second = m.mk_distinct(2, pair);
+                }
+                else second = m.mk_eq(right, right);
+                expr* conjuncts[] = {p, q, first, second};
+                expr_ref condition(m.mk_and(conjuncts), m);
+                guarded_choice(condition, accepted);
+            };
+            for (unsigned i = 0; i < 10; ++i)
+                reflexive_guard(relation_left[i], relation_right[i], i >= 5, true);
+            reflexive_guard(ax, ay, false, true);
+            reflexive_guard(dx, dy, true, true);
+            reflexive_guard(sx, sy, false, true);
+            reflexive_guard(rx, ry, true, true);
+            reflexive_guard(vx, vy, false, true);
+
+            expr_ref reflexive_x(m.mk_eq(relation_x, relation_x), m);
+            expr_ref reflexive_y(m.mk_eq(relation_y, relation_y), m);
+            expr* reflexive_over_atoms[] = {p, q, r, fourth, reflexive_x};
+            guard = m.mk_and(reflexive_over_atoms);
+            guarded_choice(guard, false);
+            expr* reflexive_independent[] = {p, q, xy, xz};
+            guard = m.mk_and(reflexive_independent);
+            guarded_choice(guard, false);
+            expr* reflexive_mixed[] = {p, q, xy, axy};
+            guard = m.mk_and(reflexive_mixed);
+            guarded_choice(guard, false);
+            expr_ref deep_reflexive(reflexive_x, m);
+            for (unsigned i = 0; i < 13; ++i) deep_reflexive = m.mk_not(deep_reflexive);
+            expr* reflexive_over_depth[] = {p, q, deep_reflexive};
+            guard = m.mk_and(reflexive_over_depth);
+            guarded_choice(guard, false);
+            expr_ref reflexive_forward(m.mk_xor(p, q), m);
+            expr_ref reflexive_backward(m.mk_xor(reflexive_y, q), m);
+            reflexive_forward = m.mk_xor(reflexive_forward, reflexive_x);
+            reflexive_backward = m.mk_xor(reflexive_backward, p);
+            expr* reflexive_over_nodes[] = {p, q, reflexive_forward, reflexive_backward};
+            guard = m.mk_and(reflexive_over_nodes);
+            guarded_choice(guard, false);
+            expr* reflexive_triple[] = {relation_x, relation_y, relation_x};
+            expr_ref reflexive_distinct(m.mk_distinct(3, reflexive_triple), m);
+            expr* reflexive_over_arity[] = {p, q, r, reflexive_distinct};
+            guard = m.mk_and(reflexive_over_arity);
+            guarded_choice(guard, false);
+            reflexive_guard(shared_term, relation_z, false, false);
+            reflexive_guard(integer_guard, integer_zero, false, false);
+            expr_ref ieee_reflexive(guard_floats.mk_float_eq(vx, vx), m);
+            expr* ieee_reflexive_atoms[] = {p, q, r, ieee_reflexive};
+            guard = m.mk_and(ieee_reflexive_atoms);
+            guarded_choice(guard, false);
             boolean_params.reset();
             boolean_params.append(saved_params);
             basic.updt_params(params);

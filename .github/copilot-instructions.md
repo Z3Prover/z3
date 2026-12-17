@@ -832,6 +832,15 @@ Cover separate `fp.eq` and SMT-equality atoms, mixed FP32/FP64 pairs, earlier
 carrier budgets, depth/packet/arity limits and shared-ITE privacy. Validate
 Basic's direct/public paths and session privacy; authenticate unchanged
 proof/kernel/harness identities instead of running unrelated FP proofs.
+
+Within Choice's existing opaque-carrier allowlist, identical SMT equality
+operands encode true before allocating a relation atom; binary DISTINCT
+complements that constant. Do not move this shortcut before the carrier,
+sort or declaration guards, add carriers, infer disequality from distinct IDs,
+or apply it to fp.eq (NaN is not IEEE-reflexive). Test paired reflexive guards,
+cross-carrier constants, four-atom/independent/mixed pairs, depth/packet/arity
+bounds, unsupported Int and shared-ITE-under-UF privacy. Preserve all earlier
+relation signatures and authenticate unchanged proof/producer/harness bytes.
 Use Basic direct/public tests and the affected arena integration; when the
 retained tactic-switch merge first enters a native build, include
 `tactic_unused_params`. Authenticate unchanged proof/harness identities without
