@@ -1422,6 +1422,15 @@ Compare cache paths using `Path.as_posix()` in cross-platform helper preflights:
 Windows `str(Path(...))` does not match a POSIX spelling. Keep cache identities
 distinct from frame/native-DAG counts when cloning numeric templates.
 
+Exact1/16384-atan offsets use the same path and three period routes:
+cosine17ms, shape86ms, semantics336ms, angle-value57ms, final bridge292ms.
+Keep limits unchanged,150 earlier guarded ACCEPT0 DAGs, old controls and
+bare253 PARTIAL1. Freeze row253/160 variants before proof edits, then batch
+rows240..270/160 variants (191 DAGs) into one current replay; independently
+authenticate all thirty retained rows' historical artifacts and ACCEPT0.
+Retain arbitrary poles, native endpoints, unreduced subtraction and all
+coefficient/declaration/root/scope/budget guards. No native build is needed.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
