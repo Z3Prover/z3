@@ -457,6 +457,26 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, bool(seed))
 
+    def test_tptp_goal_disequality_extensionality(self):
+        declarations = ("thf(in_type,type,in:$i>$i>$o).\nthf(powerset_type,type,powerset:$i>$i).\n"
+                        "thf(setext_type,type,setext:$o).\nthf(powersetE_type,type,powersetE:$o).\n")
+        setext = ("thf(setext,definition,setext = (![A:$i,B:$i]: ((![Xx:$i]: ((in @ Xx @ A) => (in @ Xx @ B))) => "
+                  "((![Xx:$i]: ((in @ Xx @ B) => (in @ Xx @ A))) => (A = B))))).\n"
+                  "thf(powersetE,definition,powersetE = (![A:$i,B:$i,Xx:$i]: ((in @ B @ (powerset @ A)) => "
+                  "((in @ Xx @ B) => (in @ Xx @ A))))).\n")
+        for back, proved in [("(in @ Xx @ A) => ((in @ Xx @ Y) => (in @ Xx @ X))", True),
+                             ("(in @ Xx @ A) => ((in @ Xx @ X) => (in @ Xx @ X))", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "goal_disequality.p").write_text(
+                    declarations + setext
+                    + "thf(goal,conjecture,setext => (powersetE => (![A:$i,X:$i]: ((in @ X @ (powerset @ A)) => "
+                      "(![Y:$i]: ((in @ Y @ (powerset @ A)) => ((![Xx:$i]: ((in @ Xx @ A) => ((in @ Xx @ X) => (in @ Xx @ Y)))) => "
+                      f"((![Xx:$i]: ({back})) => (X = Y))))))))).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "goal_disequality.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_equational_witness_instance(self):
         declarations = (
             "thf(e_type,type,e:$i).\nthf(add_type,type,add:$i>$i>$i).\n"

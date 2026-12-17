@@ -4165,6 +4165,102 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         }
     }
 
+    // Skolemize the negation of g: not(forall xs. body) becomes not(body[cs])
+    // for fresh constants cs, and not(or ds) becomes the conjunction of not(d).
+    // Ground disequalities exposed this way are collected in diseqs.
+    expr_ref skolemize_goal(expr* g, vector<std::pair<expr*, expr*>>& diseqs, expr_ref_vector& pinned, unsigned depth) {
+        expr *lhs, *rhs, *arg;
+        if (depth < 8 && is_forall(g)) {
+            quantifier* q = to_quantifier(g);
+            expr_ref_vector consts(m);
+            for (unsigned i = 0; i < q->get_num_decls(); ++i)
+                consts.push_back(m.mk_fresh_const(q->get_decl_name(i).str(), q->get_decl_sort(i)));
+            var_subst subst(m);
+            expr_ref body = subst(q->get_expr(), consts);
+            return skolemize_goal(body, diseqs, pinned, depth + 1);
+        }
+        if (depth < 8 && m.is_or(g)) {
+            expr_ref_vector conj(m);
+            for (expr* d : *to_app(g))
+                conj.push_back(skolemize_goal(d, diseqs, pinned, depth + 1));
+            return expr_ref(mk_and(conj), m);
+        }
+        if (m.is_not(g, arg))
+            return expr_ref(arg, m);
+        if (m.is_eq(g, lhs, rhs) && !m.is_bool(lhs) && is_ground(lhs) && is_ground(rhs) && lhs != rhs) {
+            pinned.push_back(lhs);
+            pinned.push_back(rhs);
+            diseqs.push_back({lhs, rhs});
+        }
+        return expr_ref(m.mk_not(g), m);
+    }
+
+    // Resolve a goal disequality s != t against a universal clause
+    // forall x y. x = y or C[x, y], adding the instances C[s, t] and C[t, s].
+    void instantiate_goal_disequalities() {
+        if (qtail() - qhead() > 24)
+            return;
+        expr_mark asserted;
+        for (unsigned i : indices())
+            if (!m_fmls[i].dep())
+                asserted.mark(m_fmls[i].fml(), true);
+        ptr_vector<quantifier> universals;
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep())
+                continue;
+            expr *lhs, *rhs;
+            if (m.is_eq(f, lhs, rhs)) {
+                if (asserted.is_marked(lhs))
+                    f = rhs;
+                else if (asserted.is_marked(rhs))
+                    f = lhs;
+            }
+            if (!is_forall(f) || to_quantifier(f)->get_num_decls() != 2 ||
+                !m.is_or(to_quantifier(f)->get_expr()) || get_num_exprs(f) > 512)
+                continue;
+            for (expr* d : *to_app(to_quantifier(f)->get_expr())) {
+                if (m.is_eq(d, lhs, rhs) && is_var(lhs) && is_var(rhs) && lhs != rhs) {
+                    universals.push_back(to_quantifier(f));
+                    break;
+                }
+            }
+        }
+        if (universals.empty() || universals.size() > 8)
+            return;
+        unsigned tail = qtail();
+        for (unsigned i = qhead(); i < tail; ++i) {
+            expr* goal;
+            if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), goal) || !is_forall(goal))
+                continue;
+            vector<std::pair<expr*, expr*>> diseqs;
+            expr_ref_vector pinned(m);
+            expr_ref skolemized = skolemize_goal(goal, diseqs, pinned, 0);
+            bool used = false;
+            var_subst subst(m);
+            for (auto [s, t] : diseqs) {
+                for (quantifier* q : universals) {
+                    if (q->get_decl_sort(0) != s->get_sort() || q->get_decl_sort(1) != s->get_sort())
+                        continue;
+                    for (unsigned k = 0; k < 2; ++k) {
+                        expr* const args[2] = { k ? t : s, k ? s : t };
+                        expr_ref instance = subst(q->get_expr(), 2, args);
+                        th_rewriter rw(m);
+                        rw(instance);
+                        if (!asserted.is_marked(instance)) {
+                            m_fmls.add(dependent_expr(m, instance, nullptr, nullptr));
+                            asserted.mark(instance, true);
+                            used = true;
+                        }
+                    }
+                }
+            }
+            // The Skolemized goal entails the original and is satisfiable whenever it is.
+            if (used)
+                m_fmls.update(i, dependent_expr(m, skolemized, nullptr, m_fmls[i].dep()));
+        }
+    }
+
     void instantiate_lambda_closures() {
         unsigned tail = qtail();
         if (tail - qhead() > 12)
@@ -4374,6 +4470,7 @@ public:
                 m_fmls.update(i, dependent_expr(m, f, nullptr, m_fmls[i].dep()));
         }
         close_diagonal_conflict();
+        instantiate_goal_disequalities();
         instantiate_lambda_closures();
         instantiate_equational_witnesses();
     }
