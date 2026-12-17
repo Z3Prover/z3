@@ -1,3 +1,61 @@
+Separate348-frame visual render:52.980s.
+
+## Ten opaque-rounding-mode-relation Choice signatures: 2026-12-16
+
+Ten genuine native producer gains on Basic row39. No checker acceptance gain
+or matrix producer tick. Retain all186 signatures and1116 exact artifacts.
+No proof/kernel/harness change. Both equality polarities and operand orders
+share the combined three-atom allowance; no larger resource limits.
+
+| Phase | Wall seconds |
+|---|---:|
+| build-1 | 60.578 |
+| native-tests | 19.745 |
+| cache | 12.078 |
+| baseline | 0.505 |
+| current | 0.272 |
+| baseline-controls | 2.143 |
+| current-controls | 2.055 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build-1                 ############################## 60.578s
+native-tests            ########## 19.745s
+cache                   ###### 12.078s
+baseline                # 0.505s
+current                 # 0.272s
+baseline-controls       # 2.143s
+current-controls        # 2.055s
+```
+
+The60.578s four-worker incremental test-z3 build includes
+Git-version CMake reconfiguration, version-header dependents and retained
+tactic-parameter clients from the local merge in a26-step Ninja plan, not a
+clean build. No failed build/proof retry. All three selected native suites pass in
+19.745s with two workers, including shared-choice
+session privacy. Ten direct/public positives plus ten Boolean/mixed-carrier
+atom-count, independent-pair, depth, packet-node, arity and shared-ITE refusals
+pass. Existing Int controls remain refusals, not arithmetic development.
+
+The frozen binary establishes ten same-route declines. It predates the
+default-off incoming tactic switch; these fixtures use direct Choice/
+arena_rewriter, not tactic-factory routing. The rebuilt integration also
+runs tactic_unused_params for the first native build of that local merge. Old-binary control
+identities bind to frozen sources, not concurrently edited worktree bytes.
+All186 retained signatures and1116 artifacts remain exact. Authenticate524
+proof source/mirror/checked identities,171 kernels and unchanged replay harness
+in12.078s. Reuse successful exact1/64-atan stampbfa0f205.
+All604 scoped and3347 global controls stay exact. No unnecessary F* verification,
+extraction or replay. Native rewriter runtime is the main test cost; the
+incremental build is the longest measured validation command.
+Avoid unrelated full suites, shell/bindings builds or model smoke tests.
+
+Four build workers, then two native-suite workers; a single proof-cache
+authentication process is read-only. Aggregate workers remain below eight.
+Baseline cases/controls completed before editing or building. Cache checking
+may overlap native work; do not sum command walls as elapsed task time.
+End-to-end task wall was not separately instrumented.
+
 Separate347-frame visual render:68.140s.
 
 ## Ten sixtyfourth-atan tangent native-only gains: 2026-12-16

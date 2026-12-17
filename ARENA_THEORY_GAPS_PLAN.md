@@ -1,3 +1,71 @@
+## Current arena1 handoff: ten opaque-rounding-mode-relation Choice gains
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Matching rounding-mode equality/distinct guards now share the existing symmetric
+equality/complement atom map. Share one Boolean/relation three-atom counter
+across both polarities and operand orders. Retain uninterpreted/array/datatype/finite-set relations.
+Different AST IDs do not imply disequality; other carriers and higher arities
+remain opaque. No rounding-mode evaluation, equality distribution or shared-ITE dismantling.
+Preserve32 nodes,depth12, four leaves,64 visited choices and all parameter,
+cancellation, privacy and rollback guards.
+No native arithmetic/BV/sequence-regex, model, kernel, adapter or harness change.
+
+All three selected suites, ten direct/public positives and ten refusal controls pass.
+All186 retained signatures and1116 artifacts remain exact. Authenticate524 proof
+source/mirror/checked identities,171 kernels, unchanged harness,604 scoped and
+3347 global controls. No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-rounding-mode-guard.
+
+Preserve347 exact frames,37 matrix scopes and1145 case dictionaries; append
+only producer frame348. Totals1130 ACCEPT/15 PARTIAL/zero unsupported and
+matrix producer ticks remain unchanged. Push only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena
+before switching to ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active.
+
+## Published exact1/64 acceptance milestone: next track REWRITE
+
+Pushed `daffb5997e268775b44002187631d2aa133d9770` to origin/arena1.
+Immediately dispatched Bench update-coz3-pages run49946342255 with
+arena_ref=arena1 and refresh_nfv=false. Do not poll or verify publication.
+Ten genuine compiled native-DAG PARTIAL1-to-ACCEPT0 conversions; zero matrix-row
+gains. All60 selected artifacts, seventy older guarded DAGs/420 artifacts and
+thirty other affected DAGs/180 artifacts remain exact. Canonical253 is PARTIAL1.
+
+The30-source focused closure passed first try16.374s: cosine19ms, shape74ms,
+fractional semantics159ms, angle-value56ms and final period bridge305ms.
+Keep rlimit10/factor16, the shared fractional path and three period routes.
+Baseline160.416s includes625-source archival. Current pipeline196.828s:
+production gate53.996s, fixtures50.274s, Cherry14.885s, GCC15 -O0 20.125s,
+preparation/authentication/runtime residual57.548s. Retained replay85.131s,
+cache authentication9.015s,14 harness tests28.848s, fixture parsing3.776s.
+No native build, proof retry or widened extraction. One347-frame render68.140s.
+Audit734 attested/744 staged inputs passed. Preserve346 prior frames,37 scopes
+and1145 dictionaries; matrix1130 ACCEPT/15 PARTIAL/zero unsupported unchanged.
+Evidence:build/arena-accept-sixtyfourth-tangent.
+
+The actual post-push arena pull brought in392746168 and a profile conflict.
+Preserve both exact profiling streams; the incoming tactic.arena_simplify
+switch is default-off and affects tactic construction, not the native
+direct-th_rewriter route used here. All734 replay/producer inputs authenticate
+unchanged in1.588s; no unrelated native build or proof replay was required.
+A setup assertion incorrectly assumed our profile ended with the ancestor;
+retain local appended history instead. Restore the separator blank line and
+verify that removing the exact incoming65-line addition recovers our full
+profile. Receipt:build/arena-accept-sixtyfourth-tangent/integration.json.
+
+Resolved integration commit `d606041bfc9f267705b50e1fb961a637faa677ed`
+is LOCAL ONLY. Keep it until the next genuine milestone push. No merge remains.
+Do not push a standalone integration/publication-only round.
+
+Current native binary remains
+`2cb76ae6b44d7cca6f5b6c20f800ba22ee617b8db8038c8a942871c205ced0bd`;
+it predates the unrelated incoming tactic switch. Production proof stamp:
+`bfa0f2053c6b6b464d8a6028b16371d0c6a25ae6b0f8f49a10562363805ce87c`.
+Keep524 proof sources,171 producers,604 scoped and3347 global controls exact.
+Next: ten native rewrite gains outside arithmetic/BV/sequence-regex. Retain
+186 signatures/1116 artifacts. Preserve original checkout/stashes and schedule.
+
 ## Current arena1 handoff: ten sixtyfourth-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for sixtyfourth atan plus odd

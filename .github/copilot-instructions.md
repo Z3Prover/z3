@@ -817,6 +817,17 @@ finite-set-valued UF. Validate Basic's direct/public paths and session privacy;
 keep the finite-set producer/adapter unchanged. Authenticate unchanged proof,
 producer and harness bytes instead of rebuilding F*/Pulse.
 
+Choice guard relations also admit matching `RoundingMode` sorts as opaque
+symmetric equality/complement atoms. Preserve all earlier carriers and the
+shared three-atom allowance; do not evaluate rounding modes or FP arithmetic.
+Cover mixed budgets with uninterpreted, array, datatype and finite-set atoms,
+independent pairs, extra Boolean atoms, depth/packet bounds, ternary distinct
+and shared-ITE privacy. Keep the existing FP producer/adapter unchanged.
+Use Basic direct/public tests and the affected arena integration; when the
+retained tactic-switch merge first enters a native build, include
+`tactic_unused_params`. Authenticate unchanged proof/harness identities without
+fresh F*/Pulse verification or replay for this caller-only extension.
+
 Opaque equality in the top-level Boolean fallback uses `ast_manager::is_uninterp`,
 which covers both null-family and parsed user-sort identities. Share symmetric relation
 atoms and Boolean guards within the same three-atom budget; different opaque
