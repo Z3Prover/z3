@@ -938,6 +938,21 @@ Extend the independent-guard test helper with crossed mode; cover atomic/negated
 guard pairs, both shared positions, option gates, budgets and each inner root.
 Retain the aligned independent-guard path and all earlier native artifacts.
 
+Branch-context Choice specialization can simplify a private inner ITE guard
+that is binary AND/OR/Boolean-EQ with an operand exactly equal to the outer
+condition. Substitute true only in the outer then branch and false only in its
+else branch. For example,
+`ite(c,ite(and(c,p),a,b),d) -> ite(c,ite(p,a,b),d)`.
+Select the inner branch directly for constant AND/OR results; false-context
+equality uses rewrite_builder::negate for exact NOT cancellation. Preserve the
+inner ITE's single-use/privacy/non-root checks, option gates, rollback and
+unchanged Choice packet limits. No arbitrary Boolean-equivalence inference,
+recursive cofactoring or shared-node mutation is needed. Cover both outer
+branches and guard operand orders, unrelated/unsupported guards, atom/depth/
+packet overflow, sharing and retained roots with proofs on/off. Retain all
+aligned/crossed sibling factoring artifacts. Authenticate unchanged proof and
+replay identities instead of a fresh F*/Pulse replay for this caller-only change.
+
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
 setup receipts before retrying; never publish renamed checksum metadata.

@@ -155,6 +155,37 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                     status = BR_REWRITE_FULL;
                 }
             }
+            if (status == BR_FAILED) {
+                auto specialize = [&](node_id inner, bool branch, node_id& value) {
+                    if (!b.is_basic(inner, OP_ITE) || b.a.num_args(inner) != 3 || !single_use(inner))
+                        return false;
+                    auto guard = b.a.arg(inner, 0);
+                    if (b.a.num_args(guard) != 2 ||
+                        !(b.is_basic(guard, OP_AND) || b.is_basic(guard, OP_OR) || b.is_basic(guard, OP_EQ)))
+                        return false;
+                    auto left = b.a.arg(guard, 0), right = b.a.arg(guard, 1);
+                    if (!b.equal(c, left) && !b.equal(c, right)) return false;
+                    auto condition = b.equal(c, left) ? right : left;
+                    if (b.is_basic(guard, OP_AND) && !branch)
+                        value = b.a.arg(inner, 2);
+                    else if (b.is_basic(guard, OP_OR) && branch)
+                        value = b.a.arg(inner, 1);
+                    else {
+                        if (b.is_basic(guard, OP_EQ) && !branch) condition = b.negate(condition);
+                        value = b.mk_basic(OP_ITE, {condition, b.a.arg(inner, 1), b.a.arg(inner, 2)});
+                    }
+                    return true;
+                };
+                node_id value;
+                if (specialize(t, true, value)) {
+                    result = b.mk_basic(OP_ITE, {c, value, e});
+                    status = BR_REWRITE_FULL;
+                }
+                else if (specialize(e, false, value)) {
+                    result = b.mk_basic(OP_ITE, {c, t, value});
+                    status = BR_REWRITE_FULL;
+                }
+            }
             if (status == BR_FAILED && b.is_basic(t, OP_ITE) && b.a.num_args(t) == 3 &&
                 b.is_basic(e, OP_ITE) && b.a.num_args(e) == 3 && single_use(t) && single_use(e)) {
                 auto p = b.a.arg(t, 0), q = b.a.arg(e, 0);

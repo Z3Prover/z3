@@ -941,6 +941,71 @@ void tst_arena_certified_expansion() {
             boolean_params.reset();
             boolean_params.append(else_params);
             basic.updt_params(boolean_params);
+            auto contextual_source = [&](expr* condition, bool left) {
+                expr_ref inner(m.mk_ite(condition, left ? a_value : b_value, left ? b_value : c_value), m);
+                return expr_ref(left ? m.mk_ite(p, inner, c_value) :
+                                       m.mk_ite(p, a_value, inner), m);
+            };
+            auto contextual = [&](expr* condition, expr* specialized, bool left, bool accepted) {
+                expr_ref source(contextual_source(condition, left), m);
+                expr_ref selected(left ? a_value : c_value, m);
+                if (specialized)
+                    selected = m.mk_ite(specialized, left ? a_value : b_value, left ? b_value : c_value);
+                expr_ref expected(left ? m.mk_ite(p, selected, c_value) :
+                                         m.mk_ite(p, a_value, selected), m);
+                if (accepted) boolean_check(source, expected, true);
+                else check(basic, source, nullptr);
+            };
+            expr_ref context_and(m.mk_and(p, q), m), context_and_reverse(m.mk_and(q, p), m);
+            expr_ref context_or(m.mk_or(p, q), m), context_or_reverse(m.mk_or(q, p), m);
+            expr_ref context_equal(m.mk_eq(p, q), m), context_not_q(m.mk_not(q), m);
+            expr* context_guards[] = {context_and, context_and_reverse, context_or, context_or_reverse, context_equal};
+            expr* context_true[] = {q, q, nullptr, nullptr, q};
+            expr* context_false[] = {nullptr, nullptr, q, q, context_not_q};
+            expr_ref context_atoms(m.mk_and(q, r, fourth), m);
+            expr_ref context_over_atoms(m.mk_and(p, context_atoms), m);
+            expr_ref context_over_depth(m.mk_and(p, deep), m);
+            expr_ref context_over_nodes(m.mk_and(p, else_over_nodes), m);
+            expr_ref context_unrelated(m.mk_and(q, r), m);
+            for (bool left : {true, false}) {
+                for (unsigned i = 0; i < 5; ++i)
+                    contextual(context_guards[i], left ? context_true[i] : context_false[i], left, true);
+                contextual(context_over_atoms, nullptr, left, false);
+                contextual(context_over_depth, nullptr, left, false);
+                contextual(context_over_nodes, nullptr, left, false);
+                contextual(context_unrelated, nullptr, left, false);
+                contextual(pq_xor, nullptr, left, false);
+                expr_ref source(contextual_source(context_and, left), m);
+                expr* inner = to_app(source)->get_arg(left ? 1 : 2);
+                expr_ref observer(m.mk_app(relation_f, inner), m);
+                expr_ref shared(left ? m.mk_ite(p, inner, observer) : m.mk_ite(p, observer, inner), m);
+                check(basic, shared, nullptr);
+                {
+                    auto mark = a.mark();
+                    auto id = bridge.import_expr(source);
+                    auto slot = a.add_root(a.arg(id, left ? 1 : 2));
+                    auto nodes = a.num_nodes();
+                    arena::node_id result;
+                    symbol label;
+                    ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
+                    ++rejected;
+                    a.remove_root(slot);
+                    a.rollback(mark);
+                    ENSURE(a.num_nodes() == 0 && a.check_invariant());
+                }
+            }
+            for (unsigned i = 0; i < 3; ++i) {
+                boolean_params.reset();
+                boolean_params.append(else_params);
+                boolean_params.set_bool(i == 0 ? "ite_extra_rules" : i == 1 ? "elim_ite" : "elim_and",
+                                        i == 2);
+                basic.updt_params(boolean_params);
+                contextual(context_and, q, true, false);
+                contextual(context_and, nullptr, false, false);
+            }
+            boolean_params.reset();
+            boolean_params.append(else_params);
+            basic.updt_params(boolean_params);
             auto sibling_source = [&](expr* condition, bool common_then, unsigned orientation = 0, bool crossed = false) {
                 expr_ref left_condition(orientation == 2 ? m.mk_not(condition) : condition, m);
                 expr_ref left(m.mk_ite(left_condition, a_value, common_then ? b_value : c_value), m);
