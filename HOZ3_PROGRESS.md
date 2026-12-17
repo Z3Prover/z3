@@ -34,6 +34,7 @@
 | Quantified identity witnesses | 2149 | 2390 | 377 | 4495 |
 | Mixed-binder constant outputs | 2153 | 2390 | 376 | 4495 |
 | Subset witness elimination | 2154 | 2390 | 375 | 4495 |
+| Image predicate elimination | 2151 | 2390 | 375 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -998,3 +999,7 @@ including an enclosing parameter in the property.
 
 **Focused comparison.** Z3 now proves `SEU906^5.p` in **0.022 s**.
 Disabling `tptp.lambda_witnesses` restores the five-second timeout.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,151** of 4,495 problems at 5 s, compared with **2,154** in the preceding published sweep under the same settings. Fast Vampire misses changed **375 -> 375**. The raw comparison had 3 gains and 6 losses. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEU906^5.p`.
