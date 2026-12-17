@@ -4449,6 +4449,7 @@ class tptp_equational_simplifier : public dependent_expr_simplifier {
     static constexpr unsigned max_equations = 48;
     static constexpr unsigned max_term_size = 24;
     static constexpr unsigned max_decls = 6;
+    bool m_bounded_growth;
 
     struct equation {
         quantifier* q;
@@ -4493,6 +4494,13 @@ class tptp_equational_simplifier : public dependent_expr_simplifier {
         replace(lhs);
         if (lhs == rhs || get_num_exprs(lhs) > max_term_size || get_num_exprs(rhs) > max_term_size)
             return result;
+        // A consequence larger than both premises only nests them (e.g. distributivity
+        // under another product); such chains crowd out E-matching.
+        if (m_bounded_growth &&
+            get_num_exprs(lhs) + get_num_exprs(rhs) >
+            std::max(get_num_exprs(from.lhs) + get_num_exprs(from.rhs),
+                     get_num_exprs(into.lhs) + get_num_exprs(into.rhs)))
+            return result;
 
         ptr_buffer<sort> sorts;
         for (auto* q : {into.q, from.q})
@@ -4505,8 +4513,8 @@ class tptp_equational_simplifier : public dependent_expr_simplifier {
     }
 
 public:
-    tptp_equational_simplifier(ast_manager& m, dependent_expr_state& s) :
-        dependent_expr_simplifier(m, s) {}
+    tptp_equational_simplifier(ast_manager& m, dependent_expr_state& s, bool bounded_growth) :
+        dependent_expr_simplifier(m, s), m_bounded_growth(bounded_growth) {}
 
     char const* name() const override { return "tptp-equational"; }
 
@@ -4609,7 +4617,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool do_function_witness = tptp().function_witnesses();
             bool do_leibniz_variables = tptp().leibniz_variables();
             bool choice = tptp().choice();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool bounded_overlaps = tptp().bounded_overlaps();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 if (do_lambda) {
@@ -4627,7 +4636,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 if (do_leibniz_variables)
                     t->add_simplifier(alloc(tptp_leibniz_variable_simplifier, m, st));
                 if (do_equational)
-                    t->add_simplifier(alloc(tptp_equational_simplifier, m, st));
+                    t->add_simplifier(alloc(tptp_equational_simplifier, m, st, bounded_overlaps));
                 return t.detach();
             };
             ctx.set_simplifier_factory(factory);

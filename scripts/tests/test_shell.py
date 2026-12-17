@@ -430,6 +430,22 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         result = self.run_z3("-tptp", "-T:2", "tptp.choice=false", "function_witness.p")
         self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_bounded_equational_overlaps(self):
+        problem = (
+            "thf(n_type,type,n:$tType).\nthf(x_type,type,x:n).\nthf(y_type,type,y:n).\n"
+            "thf(z_type,type,z:n).\nthf(pl_type,type,pl:n>n>n).\nthf(ts_type,type,ts:n>n>n).\n"
+            "thf(m,axiom,?[U:n]: (x = (pl @ y @ U))).\n"
+            "thf(comm,axiom,![X:n,Y:n]: ((ts @ X @ Y) = (ts @ Y @ X))).\n"
+            "thf(dist,axiom,![X:n,Y:n,Z:n]: ((ts @ X @ (pl @ Y @ Z)) = (pl @ (ts @ X @ Y) @ (ts @ X @ Z)))).\n"
+            "thf(goal,conjecture,?[U:n]: ((ts @ x @ z) = (pl @ (ts @ y @ z) @ U))).\n"
+        )
+        (self.root / "bounded_overlaps.p").write_text(problem)
+        result = self.run_z3("-tptp", "-T:5", "bounded_overlaps.p")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("% SZS status Theorem\n", result.stdout)
+        result = self.run_z3("-tptp", "-T:2", "tptp.bounded_overlaps=false", "bounded_overlaps.p")
+        self.assertNotIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_leibniz_variable_instance(self):
         axioms = (
             "thf(one_type,type,one:$i).\nthf(succ_type,type,succ:$i>$i).\n"

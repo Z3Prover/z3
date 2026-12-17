@@ -21,6 +21,7 @@ Abstract:
   BOOL_  (unfold_lambda_macros,   "unfold_lambda_macros",   true,   "pre-process the goal by unfolding constants that are defined as lambda terms (shallow embeddings of higher-order/modal operators), inlining and beta-reducing their occurrences") \
   BOOL_  (leibniz_instantiation,  "leibniz_instantiation",  false,  "pre-process the goal by synthesizing and adding Leibniz-equality style instantiations of universally quantified predicate variables applied to distinct argument terms") \
   BOOL_  (equational_overlaps,    "equational_overlaps",    true,   "add bounded consequences of overlapping universal equations in small higher-order goals") \
+  BOOL_  (bounded_overlaps,       "bounded_overlaps",       true,   "only keep equational overlap consequences that are no larger than the larger premise") \
   BOOL_  (lambda_witnesses,        "lambda_witnesses",       true,   "simplify TPTP formulas using lambda witnesses, including equality as a reflexive relation") \
   BOOL_  (choice,                  "choice",                 true,   "assume the axiom of choice, as TPTP's primary THF status does; enables rewrites that reverse Skolemization of function variables") \
   BOOL_  (function_witnesses,      "function_witnesses",     true,   "instantiate top-level universals over function sorts with Skolem function witnesses of top-level existentials of the same sort") \
