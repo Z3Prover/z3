@@ -1620,12 +1620,81 @@ let twelvethirteenths_guarded_refusals : list (expr & expr) = [
   guarded_pair (twelvethirteenths_atan_term large) X.pi_term
 ]
 
+let thirteenfourteenths_atan_term (arg:expr) = X.binary X.Multiply (U.fraction 13 14) (U.unary U.Atan arg)
+let thirteenfourteenths_atan_x = thirteenfourteenths_atan_term x
+let thirteenfourteenths_guarded_a, thirteenfourteenths_guarded_b = guarded_pair thirteenfourteenths_atan_x X.pi_term
+let thirteenfourteenths_guarded_refusals : list (expr & expr) = [
+  guarded_pair (X.binary X.Multiply (U.fraction 13 14) x) X.pi_term;
+  guarded_pair (X.binary X.Multiply (U.fraction 13 14) (U.unary U.Atanh x)) X.pi_term;
+  guarded_pair (X.binary X.Multiply (U.fraction 13 14) (U.unary U.Asin x)) X.pi_term;
+  guarded_pair (X.binary X.Multiply (U.fraction 13 14) (U.unary U.Acos zero)) X.pi_term;
+  guarded_pair (X.binary X.Multiply (U.fraction 1 3) atan_x) X.pi_term;
+  guarded_pair (X.binary X.Multiply (U.fraction (-13) 14) atan_x) X.pi_term;
+  guarded_pair (X.binary X.Multiply (X.number 2) atan_x) X.pi_term;
+  guarded_pair (X.binary X.Multiply zero atan_x) X.pi_term;
+  guarded_pair (X.binary X.Multiply
+    (App { decl_name = "Real"; domain = []; range = A.real_s; interp = None; int_params = [13;14] } [])
+    atan_x) X.pi_term;
+  guarded_pair (App { (X.arithmetic_decl X.Multiply) with decl_name = "fake-mul" }
+    [U.fraction 13 14; atan_x]) X.pi_term;
+  guarded_pair (App { (X.arithmetic_decl X.Multiply) with int_params = [1] }
+    [U.fraction 13 14; atan_x]) X.pi_term;
+  guarded_pair (App { (X.arithmetic_decl X.Multiply) with domain = [A.int_s; A.real_s] }
+    [U.fraction 13 14; atan_x]) X.pi_term;
+  guarded_pair (App { (X.arithmetic_decl X.Multiply) with range = A.int_s }
+    [U.fraction 13 14; atan_x]) X.pi_term;
+  guarded_pair (X.binary X.Multiply (U.fraction 13 14)
+    (App { (U.declaration U.Atan) with decl_name = "fake-atan" } [x])) X.pi_term;
+  guarded_pair (X.binary X.Multiply (U.fraction 13 14)
+    (App { (U.declaration U.Atan) with interp = None } [x])) X.pi_term;
+  guarded_pair (X.binary X.Multiply (U.fraction 13 14)
+    (App { (U.declaration U.Atan) with domain = [A.int_s] } [x])) X.pi_term;
+  guarded_pair thirteenfourteenths_atan_x X.half_pi;
+  (thirteenfourteenths_guarded_a, y);
+  guarded_pair (thirteenfourteenths_atan_term free) X.pi_term;
+  guarded_pair (thirteenfourteenths_atan_term large) X.pi_term
+]
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 61000 && I.v index < 61020) {
+  if (I.v index >= 61300 && I.v index < 61320) {
+    let slot = I.v index - 61300;
+    match L.nth guarded_offsets (slot / 2) {
+      Some k -> {
+        let offset = if (k = 1) { X.pi_term } else { U.pi_multiple k 1 };
+        let a,b = guarded_pair thirteenfourteenths_atan_x offset;
+        if (slot % 2 = 0) { ArenaReplay.check (Rewrite a b) a b }
+        else { ArenaReplay.check (Rewrite b a) b a }
+      }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index >= 61320 && I.v index < 61340) {
+    match L.nth thirteenfourteenths_guarded_refusals (I.v index - 61320) {
+      Some pair -> { let a,b = pair; ArenaReplay.check (Rewrite a b) a b }
+      None -> { 4294967294ul }
+    }
+  } else if (I.v index = 61340) {
+    ArenaReplay.check (Rewrite thirteenfourteenths_guarded_a thirteenfourteenths_guarded_b) thirteenfourteenths_guarded_a zero
+  } else if (I.v index = 61341) {
+    ArenaReplay.check (Trans (Rewrite thirteenfourteenths_guarded_a thirteenfourteenths_guarded_b) (Refl zero)) thirteenfourteenths_guarded_a zero
+  } else if (I.v index = 61342) {
+    let a,b = guarded_pair (X.binary X.Multiply (U.fraction 13 14) x) X.pi_term;
+    let bad = Rewrite a b;
+    ArenaReplay.check (Trans bad (Sym bad)) a a
+  } else if (I.v index = 61343 || I.v index = 61344) {
+    let arg = if (I.v index = 61343) { free } else { large };
+    let a,b = guarded_pair (thirteenfourteenths_atan_term arg) X.pi_term;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index = 61345 || I.v index = 61346) {
+    let angle = X.binary X.Add X.pi_term thirteenfourteenths_atan_x;
+    let a = X.unary X.Tan angle;
+    let b = X.unary X.Tan (X.binary X.Subtract angle X.pi_term);
+    if (I.v index = 61345) { ArenaReplay.check (Rewrite a b) a b }
+    else { ArenaReplay.check (Rewrite b a) b a }
+  } else if (I.v index >= 61000 && I.v index < 61020) {
     let slot = I.v index - 61000;
     match L.nth guarded_offsets (slot / 2) {
       Some k -> {

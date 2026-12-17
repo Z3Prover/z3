@@ -662,6 +662,13 @@ let lemma_twelvethirteenths_atan_cos_positive (b:T.analytic_basis) (p:T.principa
   b.T.law_upper_semicircle (a +. b.T.pi /. 2.0R);
   assert (T.cos b a >. 0.0R)
 
+let lemma_thirteenfourteenths_atan_cos_positive (b:T.analytic_basis) (p:T.principal_basis b) (x:real)
+  : Lemma (T.cos b (13.0R *. T.atan b p x /. 14.0R) >. 0.0R) =
+  let a = 13.0R *. T.atan b p x /. 14.0R in
+  T.lemma_trig_phase b a;
+  b.T.law_upper_semicircle (a +. b.T.pi /. 2.0R);
+  assert (T.cos b a >. 0.0R)
+
 #push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims FStar.Real FStar.Pervasives FStar.Pervasives.Native Z3.Ast.Syntax Z3.Arith.Linear.Syntax Z3.Arith.Transcendental.InverseDispatch Z3.Arith.Transcendental.RewriteDispatch'"
 let lemma_negative_angle_shape (angle base offset:expr) (k:int)
   : Lemma (requires negative_guarded_angle angle == Some (base, offset, k))
@@ -727,7 +734,8 @@ let lemma_fractional_ratio_cos_positive (m:interpretation) (n:expr) (x:real)
            A.numeral n == Some (9, 10) \/
            A.numeral n == Some (10, 11) \/
            A.numeral n == Some (11, 12) \/
-           A.numeral n == Some (12, 13)))
+           A.numeral n == Some (12, 13) \/
+           A.numeral n == Some (13, 14)))
           (ensures T.cos m.base.X.basis
             (value m n *. T.atan m.base.X.basis m.base.X.principal x) >. 0.0R) =
   if A.numeral n = Some (1, 5) then (
@@ -763,9 +771,12 @@ let lemma_fractional_ratio_cos_positive (m:interpretation) (n:expr) (x:real)
   else if A.numeral n = Some (11, 12) then (
     lemma_numeral_value m n 11 12;
     lemma_eleventwelfths_atan_cos_positive m.base.X.basis m.base.X.principal x)
-  else (
+  else if A.numeral n = Some (12, 13) then (
     lemma_numeral_value m n 12 13;
     lemma_twelvethirteenths_atan_cos_positive m.base.X.basis m.base.X.principal x)
+  else (
+    lemma_numeral_value m n 13 14;
+    lemma_thirteenfourteenths_atan_cos_positive m.base.X.basis m.base.X.principal x)
 
 let lemma_fractional_atan (m:interpretation) (e:expr)
   : Lemma (requires fractional_atan e)
