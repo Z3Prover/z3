@@ -38,6 +38,7 @@
 | Single function observations | 2148 | 2390 | 376 | 4495 |
 | Function space equality | 2142 | 2390 | 375 | 4495 |
 | Pointwise choice functions | 2164 | 2390 | 354 | 4495 |
+| Choice-gated pointwise functions | 2162 | 2390 | 355 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -1096,8 +1097,15 @@ Skolem function `sK0` itself and closed the proof (`f15`, `f16`).
 `forall xs. exists y. B(xs, y)` when `F` occurs only fully applied to
 exactly the point variables `xs` (each once, in any order). The
 universal dual is handled the same way. This is the converse of
-Skolemization and is valid under choice, which the TPTP status of
-`SYO527^1.p` and its siblings assumes. It generalizes the Boolean
+Skolemization and is valid only under the axiom of choice. TPTP's
+primary THF status assumes choice: `SYN996^1.p` and `SYN997^1.p` are
+listed as Theorem and, in their headers, as CounterSatisfiable without
+choice. The rewrite is therefore gated on a new `tptp.choice`
+parameter, which defaults to true to match TPTP's primary status. With
+`tptp.choice=false` the rewrite is disabled. A regression test checks
+that the Skolem property is then not reported as a theorem;
+`SYO527^1.p`, `SYN996^1.p` and `SYN997^1.p` return to timeouts.
+It generalizes the Boolean
 pointwise predicate rewrite to arbitrary ranges and curried
 functions. An initial version also removed pure definitions
 `exists F. forall xs. F(xs) = t`. That is trivially valid, but it
@@ -1115,6 +1123,8 @@ variables.
 **Full-corpus comparison.** The 16-worker sweep solved **2,164** of 4,495 problems at 5 s, compared with **2,142** in the preceding published sweep under the same settings. Fast Vampire misses changed **375 -> 354**. The raw comparison had 30 gains and 8 losses. A six-worker paired recheck reproduced 26 gains and no losses; every raw loss solved under both binaries. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `LCL727^5.p`-`LCL731^5.p`, `LCL733^5.p`-`LCL736^5.p`, `LCL738^5.p`-`LCL741^5.p`, `SEV430^1.p`, `SEV432^1.p`, `SYN996^1.p`, `SYN997^1.p`, `SYO268^5.p`, `SYO332^5.p`, `SYO513^1.p`, `SYO516^1.p`, `SYO517^1.p`, `SYO527^1.p`, `SYO531^1.p`, `SYO532^1.p`, `SYO548^1.p`.
+
+**Choice guard sweep.** After adding `tptp.choice` (default true), a fresh 16-worker sweep solved **2,162** of 4,495 problems with 355 fast Vampire misses. The raw comparison with the unguarded binary had 7 gains and 9 losses, all 2-3 s `ITP`, `GRA` and `NUM` problems. A six-worker paired recheck solved every one under both binaries, so default behavior is unchanged. There were no contradictory verdicts or new `BUG` results.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
