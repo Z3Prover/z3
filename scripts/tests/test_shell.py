@@ -496,6 +496,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_equational_induction_instance(self):
+        declarations = ("thf(n_type,type,n:$tType).\nthf(z_type,type,z:n).\nthf(s_type,type,s:n>n).\n"
+                        "thf(plus_type,type,plus:n>n>n).\nthf(ind_type,type,ind:$o).\n"
+                        "thf(ind_def,definition,ind = (![P:n>n,Q:n>n]: ((((P @ z) = (Q @ z)) & "
+                        "(![X:n]: (((P @ X) = (Q @ X)) => ((P @ (s @ X)) = (Q @ (s @ X)))))) => "
+                        "(![X:n]: ((P @ X) = (Q @ X)))))).\n")
+        axioms = ("(![X:n]: ((plus @ X @ z) = X)) & "
+                  "(![X:n,Y:n]: ((plus @ X @ (s @ Y)) = (s @ (plus @ X @ Y)))) & ind")
+        # Induction with P := plus x z, Q := plus z x proves 0 + x = x + 0; the
+        # same instance cannot prove the false variant with s z.
+        for left, proved in [("z", True), ("(s @ z)", False)]:
+            with self.subTest(left=left):
+                (self.root / "equational_induction.p").write_text(
+                    declarations
+                    + f"thf(goal,conjecture,({axioms}) => (![X:n]: ((plus @ X @ z) = (plus @ {left} @ X)))).\n")
+                result = self.run_z3("-tptp", "-T:2", "equational_induction.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_existential_witness_instances(self):
         declarations = ("thf(g_type,type,g:$i>$i>$i).\nthf(z_type,type,z:$i).\nthf(h_type,type,h:($i>$i)>$i).\n"
                         "thf(cst_type,type,cst:($i>$i)>$o).\n"

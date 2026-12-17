@@ -4668,6 +4668,99 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         }
     }
 
+    // An equational induction rule forall P Q. not(premises) or forall x. P x = Q x
+    // (asserted directly or as a Boolean definition c = forall ... with c
+    // asserted) specialized to a goal not(forall x. l = r): P := lambda x. l and
+    // Q := lambda x. r, the two sides of the equation denied by the goal.
+    void instantiate_equational_induction_goal() {
+        if (qtail() - qhead() > 16)
+            return;
+        array_util arrays(m);
+        expr_mark asserted;
+        for (unsigned i : indices())
+            if (!m_fmls[i].dep())
+                asserted.mark(m_fmls[i].fml(), true);
+        // Each rule records the outer variable indices of P and Q in the body.
+        struct rule { quantifier* q; unsigned p, r; };
+        vector<rule> rules;
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep())
+                continue;
+            expr *lhs, *rhs;
+            if (m.is_eq(f, lhs, rhs) && m.is_bool(lhs)) {
+                if (asserted.is_marked(lhs))
+                    f = rhs;
+                else if (asserted.is_marked(rhs))
+                    f = lhs;
+            }
+            if (!is_forall(f) || get_num_exprs(f) > 256)
+                continue;
+            quantifier* q = to_quantifier(f);
+            if (q->get_num_decls() != 2 || !m.is_or(q->get_expr()) || to_app(q->get_expr())->get_num_args() != 2)
+                continue;
+            expr* premises = nullptr;
+            for (expr* d : *to_app(q->get_expr()))
+                if (m.is_not(d, premises) && m.is_and(premises))
+                    break;
+                else
+                    premises = nullptr;
+            if (!premises)
+                continue;
+            for (expr* d : *to_app(q->get_expr())) {
+                expr *a, *b;
+                if (!is_forall(d) || to_quantifier(d)->get_num_decls() != 1 ||
+                    !m.is_eq(to_quantifier(d)->get_expr(), a, b))
+                    continue;
+                auto head = [&](expr* t) -> int {
+                    if (!arrays.is_select(t) || to_app(t)->get_num_args() != 2)
+                        return -1;
+                    expr* fn = to_app(t)->get_arg(0);
+                    expr* x = to_app(t)->get_arg(1);
+                    if (!is_var(fn) || !is_var(x) || to_var(x)->get_idx() != 0 || to_var(fn)->get_idx() < 1 ||
+                        to_var(fn)->get_idx() > 2)
+                        return -1;
+                    return to_var(fn)->get_idx() - 1;
+                };
+                int hp = head(a), hq = head(b);
+                if (hp >= 0 && hq >= 0 && hp != hq)
+                    rules.push_back({q, (unsigned)hp, (unsigned)hq});
+            }
+        }
+        if (rules.empty())
+            return;
+        var_subst subst(m, false);
+        th_rewriter rewrite(m);
+        unsigned tail = qtail();
+        for (unsigned i = qhead(); i < tail; ++i) {
+            expr *g, *l, *r;
+            if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), g) || !is_forall(g))
+                continue;
+            quantifier* goal = to_quantifier(g);
+            if (goal->get_num_decls() != 1 || !m.is_eq(goal->get_expr(), l, r) || m.is_bool(l) ||
+                has_quantifiers(goal->get_expr()) || get_num_exprs(g) > 128)
+                continue;
+            sort* domain = goal->get_decl_sort(0);
+            symbol name = goal->get_decl_name(0);
+            expr_ref lp(m.mk_lambda(1, &domain, &name, l), m);
+            expr_ref rp(m.mk_lambda(1, &domain, &name, r), m);
+            for (auto const& [q, p, s] : rules) {
+                if (lp->get_sort() != q->get_decl_sort(1 - p) || rp->get_sort() != q->get_decl_sort(1 - s))
+                    continue;
+                expr* args[2] = { nullptr, nullptr };
+                args[p] = lp;
+                args[s] = rp;
+                expr_ref instance = subst(q->get_expr(), 2, args);
+                rewrite(instance);
+                if (asserted.is_marked(instance))
+                    continue;
+                IF_VERBOSE(3, verbose_stream() << "(tptp.equational-induction-instance " << mk_pp(instance, m) << ")\n");
+                m_fmls.add(dependent_expr(m, instance, nullptr, nullptr));
+                asserted.mark(instance, true);
+            }
+        }
+    }
+
     void instantiate_lambda_closures() {
         unsigned tail = qtail();
         if (tail - qhead() > 12)
@@ -5234,6 +5327,7 @@ public:
         instantiate_lambda_patterns();
         instantiate_existential_witnesses();
         instantiate_induction_goal();
+        instantiate_equational_induction_goal();
         instantiate_lambda_closures();
         instantiate_equational_witnesses();
     }
