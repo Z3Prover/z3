@@ -1225,7 +1225,7 @@ default and not proved with `tptp.curried_patterns=false`.
 **Focused comparison.** Z3 now proves `SEU712^2.p` in **0.02 s**.
 Disabling `tptp.curried_patterns` restores the timeout.
 
-**Full-corpus comparison.** The 16-worker sweep solved **2,182** of 4,495 problems at 5 s, compared with **2,154** in the preceding published sweep under the same settings. Fast Vampire misses changed **356 -> 343**. Six-worker paired rechecks of the 226 raw changes from all four sweeps of this cycle reproduced 23 gains and 2 losses. There were no contradictory verdicts or new `BUG` results, and Vampire measurements were reused.
+**Full-corpus comparison.** The 16-worker sweep solved **2,182** of 4,495 problems at 5 s, compared with **2,154** in the preceding published sweep under the same settings. Fast Vampire misses changed **356 -> 343**. The raw comparison of this final sweep with the preceding one had 37 gains and 9 losses (net +28). Six-worker paired rechecks covered all 46 of them, as part of the 226 raw changes from the four sweeps of this cycle. They reproduced 23 gains and 2 losses (net +21). The remaining 21 raw changes (14 gains, 7 losses, net +7) were 2-3 s `ITP`, `NUM`, `SEU` and `COM` problems with the same verdict under both binaries. Much of that +7 is the preceding sweep's noise: it ran during an Ubuntu `unattended-upgrade` and lost several such problems, which this sweep solved again. The paired net change of +21 is the measured effect of the guard. There were no contradictory verdicts or new `BUG` results, and Vampire measurements were reused.
 
 Reproduced gains: `SEU509^1.p`, `SEU518^1.p`, `SEU521^1.p`,
 `SEU522^1.p`, `SEU523^1.p`, `SEU524^1.p`, `SEU573^1.p`, `SEU578^1.p`,
