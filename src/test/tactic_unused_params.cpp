@@ -23,6 +23,8 @@ Abstract:
 #include <iostream>
 #include <sstream>
 #include "ast/reg_decl_plugins.h"
+#include "ast/arith_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "cmd_context/cmd_context.h"
 #include "cmd_context/tactic_cmds.h"
 #include "tactic/tactical.h"
@@ -179,8 +181,45 @@ static void tst_tactics() {
     ENSURE(num_round_trip > 90);
 }
 
+static void tst_arena_simplifier_selection() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+        reg_decl_plugins(m);
+        arith_util arith(m);
+        array_util arrays(m);
+        sort_ref array_sort(arrays.mk_array_sort(arith.mk_int(), arith.mk_int()), m);
+        expr_ref a(m.mk_const("selection_array", array_sort), m);
+        expr_ref i(m.mk_const("selection_index", arith.mk_int()), m);
+        expr_ref x(m.mk_const("selection_value", arith.mk_int()), m);
+        expr_ref sum(arith.mk_add(x, arith.mk_int(0)), m);
+        expr* store_args[] = {a, i, sum};
+        expr_ref store(arrays.mk_store(3, store_args), m);
+        expr_ref read(arrays.mk_select(store, i), m);
+        expr_ref fact(m.mk_eq(read, x), m);
+        char const* settings[] = {nullptr, "true", "false"};
+        for (char const* setting : settings) {
+            gparams::reset();
+            if (setting) gparams::set("tactic.arena_simplify", setting);
+            tactic_ref t = mk_simplify_tactic(m);
+            goal_ref g = alloc(goal, m, proofs, true);
+            g->assert_expr(fact);
+            goal_ref_buffer result;
+            (*t)(g, result);
+            ENSURE(result.size() == 1 && result[0]->is_decided_sat());
+            statistics st;
+            t->collect_statistics(st);
+            bool arena = false;
+            for (unsigned j = 0; j < st.size(); ++j)
+                arena |= std::string(st.get_key(j)) == "arena.allocations";
+            ENSURE(arena == (setting && std::string(setting) == "true"));
+        }
+    }
+    gparams::reset();
+}
+
 void tst_tactic_unused_params() {
     tst_display();
     tst_display_global();
     tst_tactics();
+    tst_arena_simplifier_selection();
 }

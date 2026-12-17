@@ -1,3 +1,68 @@
+## Simplify/arena-simplify benchmark switch: 2026-12-16
+
+Source: `3aec4db161e37db7f1a292783c87e4b89606dbd8` plus
+`src\params\tactic_params.hpp`, `src\tactic\core\simplify_tactic.cpp`,
+`src\test\tactic_unused_params.cpp` and the Arena/profile documentation.
+`tactic.arena_simplify=false` preserves the legacy default; `true` selects the
+actual arena tactic when constructing simplify steps. Existing tactic instances,
+internal theory rewriters and the standalone simplify APIs are not replaced.
+The older bounded Boolean/BV adapter is not used as a proxy for this comparison.
+
+### Actual measured validation
+
+Existing Windows ARM64 MSVC 14.52.37025 CMake/Ninja Release tree, four local build
+workers and two native test workers. Both builds are incremental after the pull,
+not cold measurements. Preserve the failed compilation and reuse its completed
+objects rather than restarting or cleaning the tree.
+
+| Phase | Wall seconds | Result |
+|---|---:|---|
+| Initial `shell test-z3 --parallel 4` rebuild | 167.038 | Retained failure: new regression used the wrong `mk_store` overload |
+| Corrected incremental rebuild, same targets/workers | 31.980 | PASS, 19 remaining Ninja steps |
+| `/j:2 tactic_unused_params qfbv_default_params arena_rewriter` | 12.425 | Three PASS |
+| Public default-solver controls, ten logics x two settings | 0.602 | All 20 PASS; verbose trace confirms the selected tactic |
+| Twenty-entry Ramon dry-run audit | Not timed | Exact categories, paired options, source pins, runner and limits verified |
+
+Receipts: `build\arena-simplifier-switch-{build,native}.log.timing.json`,
+the retained `build-attempt1` log/sidecar, and
+`build\arena-simplifier-switch-public.log.timing.json`.
+Native checks cover factory routing in proof-disabled/enabled modes, resetting
+to the legacy backend, an arithmetic/array rewrite outside the old bounded
+adapter, existing tactic parameter routing and arena integration.
+
+```text
+Measured phase walls only; one # approximately 10 seconds
+initial rebuild (failed) ################# 167.038 s
+corrected warm rebuild  ###                31.980 s
+native selection        #                  12.425 s
+public path controls    .                   0.602 s
+```
+
+End-to-end elapsed time was not instrumented and includes an authorization wait;
+do not sum phase walls into a whole-task duration. No F* verification, extraction
+or producer regeneration was required. Two newly checked-out StringToInt proof
+files had CRLF instead of their committed LF bytes: restore only those exact
+committed bytes, retaining all 171 producer identities and the hash gate.
+Generated C compilation remains part of native build work, not a separately
+measured proof or extraction phase.
+
+### Benchmark setup and hotspots
+
+The local `C:\bench\arena-simplify-qf10.ps1` setup submits paired `ramon.yml`
+runs for the first ten entries of `benchmarks-qf.txt`, in original order:
+QF_ABV, QF_ABVFP, QF_ABVFPLRA, QF_ALIA, QF_ANIA, QF_AUFBV, QF_AUFBVFP,
+QF_AUFLIA, QF_AUFNIA and QF_AX. Both arms pin the same published Z3 commit,
+use `-T:5 -st model_validate=true`, set Ramon `--limit-time 5`, and request
+`rise-runner-2`, `jlevel=128`, ccache enabled. Only the global simplifier flag
+differs between the paired solver options. This is setup/validation evidence,
+not completed corpus measurements or a performance/certification gain.
+
+The post-pull incremental build dominates local work; the corrected run reuses
+the preceding compiled objects. Remote jobs retain Ramon's existing isolated
+workspaces and ccache, without introducing shared build outputs. No proof-source
+optimization is claimed: F* contracts, dependency closures, resource limits and
+provenance checks are unchanged by this switch.
+
 ## Arena unconstrained elimination publication: 2026-12-16
 
 Validated source tree: `1822c743e1b91f4a6c1a58f6d5a1be27a4398b36`,

@@ -1,5 +1,22 @@
 # Arena-based rewriter infrastructure
 
+## Selecting simplification in solver tactic pipelines
+
+Set `tactic.arena_simplify=true` to construct `arena-simplify` in place of
+`simplify` steps in solver tactic pipelines. The default is `false`, retaining
+the legacy simplifier. Set the global option before constructing the solver or
+tactic; existing tactic instances are not replaced dynamically.
+
+```powershell
+.\build\z3.exe -T:5 tactic.arena_simplify=false input.smt2
+.\build\z3.exe -T:5 tactic.arena_simplify=true input.smt2
+```
+
+This chooses the actual arena tactic, unlike the bounded Boolean/BV-only
+`rewriter.arena_backend` adapter. It does not replace internal theory rewriters,
+the standalone `simplify` SMT-LIB command or the `Z3_simplify` API. Explicit
+`arena-simplify` invocations remain available regardless of the switch.
+
 ## Arena-driven unconstrained-variable elimination
 
 The opt-in `elim-unconstrained-arena` tactic/simplifier maintains a worklist
