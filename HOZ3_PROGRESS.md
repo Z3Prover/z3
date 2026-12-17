@@ -42,6 +42,7 @@
 | Equality relation instances | 2154 | 2390 | 356 | 4495 |
 | Curried pattern loop guard | 2182 | 2390 | 343 | 4495 |
 | Function witness instances | 2189 | 2390 | 342 | 4495 |
+| Leibniz variable instances | 2199 | 2390 | 333 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -78,6 +79,7 @@
 | SEU945 equality relation instance | 0 | 1 | 1 |
 | SEU712 curried pattern loop guard | 0 | 1 | 1 |
 | SEU957 function witness instance | 0 | 1 | 1 |
+| NUM637 Leibniz variable instance | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1300,6 +1302,68 @@ With `tptp.function_witnesses=false` or `tptp.choice=false` it times out.
 **Full-corpus comparison.** The 16-worker sweep solved **2,189** of 4,495 problems at 5 s, compared with **2,182** in the preceding published sweep under the same settings. Fast Vampire misses changed **343 -> 342**. The raw comparison had 13 gains and 6 losses. A six-worker paired recheck of all 19 reproduced 1 gain and no losses; the other 18 were 2-3 s `ITP`, `NUM`, `GRA` and `COM` problems solved by both binaries. There were no contradictory verdicts or new `BUG` results, and Vampire measurements were reused.
 
 Reproduced gain: `SEU957^5.p`.
+
+### NUM637^2: Leibniz instances for predicates applied to universal variables
+
+Vampire proved `Problems/NUM/NUM637^2.p` in **0.02 s**. The preceding
+Z3 timed out. The axioms are Peano's: `one` is not a successor, `succ`
+is injective, and induction holds for every predicate `M`. The
+conjecture is that every `x != one` is a successor.
+
+**Informal proof.** Apply induction to `M(z) = (z = one or exists u. z = succ u)`.
+`M(one)` holds, and `M(succ x)` holds for every `x`. Hence every `x`
+satisfies `M`.
+
+**What Vampire did.** Vampire did not need this predicate. The
+clausified induction axiom is
+`not M(succ(sk(M))) or M(y) or not M(one)` (`f18`). It contains `M`
+applied to the variable `y` in a positive literal and to other terms in
+negative literals. Leibniz equality elimination instantiated
+`M := (fun z => z != y)` (`f51`). That makes `M(y)` false and turns the
+negative literals into equations:
+`y = one or succ(sk(fun z => z != y)) = y` (`f71`). So every `y` is
+`one` or a successor. Superposition with the negated conjecture
+(`f15`) closed the proof (`f78`-`f90`).
+
+**Diagnosis.** Z3 only instantiates `M` with terms that occur in the
+problem, and the existing `tptp.leibniz_instantiation` builds
+witnesses only from ground arguments. Adding the instance
+`forall w. Phi[M := (fun z => z != w)]` by hand gives `unsat` at once.
+
+**Change.** A new preprocessing pass, `tptp.leibniz_variables` (default
+on), handles a top-level `forall P : T -> Bool. Phi`. When `Phi`
+applies `P` to a variable bound universally (by the outer quantifier,
+or by a nested quantifier of universal polarity), it adds:
+- `forall w. Phi[P := (fun z => z != w)]` for a positive occurrence
+  `P(y)`;
+- `forall w. Phi[P := (fun z => z = w)]` for a negative occurrence.
+
+The instances follow from the universal, which is kept. Three
+restrictions came from paired rechecks of the first version, which
+had 8 gains and 3 losses:
+- `P` may occur only as the head of applications. In the choice axiom
+  `forall P. (exists x. P x) => P (eps P)`, the instance creates
+  `eps (fun z => z = w)` terms, and `SYO530^1.p` and `SYO547^1.p` lost
+  their 0.03 s proofs.
+- The `!=` instance needs a negative literal that applies `P` to a
+  non-variable term, as `not M(one)` does here, so that it yields an
+  equation `w = t`.
+- Instances whose body still quantifies over a function sort are
+  skipped. The universe-closure induction of `SYO879^1.p` produced
+  one, and the 0.5 s proof was lost.
+
+The last restriction also gives up the raw gains `SYO858^1.p` and
+`SYO873^1.p`, which need that kind of instance. Tests cover the
+induction theorem with a nested and a prenex conclusion, and a
+non-theorem.
+
+**Focused comparison.** Z3 now proves `NUM637^2.p` in **0.03 s**.
+Disabling `tptp.leibniz_variables` restores the timeout.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,199** of 4,495 problems at 5 s, compared with **2,189** in the preceding published sweep under the same settings. Fast Vampire misses changed **342 -> 333**. The raw comparison had 14 gains and 4 losses. A six-worker paired recheck of all 18 reproduced 6 gains and no losses; the other 12 were 2-3 s `ITP`, `NUM` and `GRA` problems solved by both binaries. There were no contradictory verdicts or new `BUG` results, and Vampire measurements were reused.
+
+Reproduced gains: `DAT288^1.p`, `DAT290^1.p`, `ITP061^1.p`,
+`NUM636^2.p`, `NUM637^2.p`, `SEV273^5.p`.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
