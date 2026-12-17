@@ -63,6 +63,7 @@
 | SEV057 quantified identity witness | 0 | 1 | 1 |
 | SEU882 mixed-binder constant output | 0 | 1 | 1 |
 | SEV236 subset witness | 0 | 1 | 1 |
+| SEU906 image predicate | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -972,3 +973,28 @@ of an upper bound that refers to the eliminated predicate.
 **Full-corpus comparison.** The 16-worker sweep solved **2,154** of 4,495 problems at 5 s, compared with **2,153** in the preceding published sweep under the same settings. Fast Vampire misses changed **376 -> 375**. The raw comparison had 5 gains and 4 losses. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
 
 Reproduced gains: `SEV236^5.p`.
+
+### SEU906^5: eliminate predicates defined on an image
+
+Vampire proved `Problems/SEU/SEU906^5.p` in **0.170 s**. The preceding
+Z3 timed out at five seconds.
+
+**Informal proof.** Define `P(y)` to hold when there is an `x` with
+`f(x) = y` and `S(x)`. Injectivity ensures that if `y = f(a)`, the
+only possible preimage is `a`. Hence `P(f(a))` agrees with `S(a)`.
+
+**What Vampire did.** It introduced a left inverse from injectivity
+(`f11`) and used imitation to build a candidate predicate `S(g(y))`
+with an unknown function `g` (`f16`, `f17`). Superposition chose the
+left inverse for `g`, reducing the negated goal to a reflexive
+disequality (`f21`, `f22`).
+
+**Change.** Z3 rewrites `exists P. forall x. P(f(x)) = B(x)` to
+`forall x y. f(x) = f(y) => B(x) = B(y)` when both the image term
+and property are independent of `P`. Agreement on equal images is
+necessary by congruence and sufficient by the existential preimage
+construction above. Tests cover injective and constant images,
+including an enclosing parameter in the property.
+
+**Focused comparison.** Z3 now proves `SEU906^5.p` in **0.022 s**.
+Disabling `tptp.lambda_witnesses` restores the five-second timeout.

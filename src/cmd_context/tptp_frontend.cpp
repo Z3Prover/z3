@@ -3312,6 +3312,45 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return true;
     }
 
+    bool eliminate_image_predicate(quantifier* q, expr* body, expr_ref& result) {
+        if (!is_exists(q) || q->get_num_decls() != 1 || !is_forall(body))
+            return false;
+        auto* all = to_quantifier(body);
+        expr *lhs, *rhs;
+        if (all->get_num_decls() != 1 || !m.is_eq(all->get_expr(), lhs, rhs) || !m.is_bool(lhs) ||
+            get_num_exprs(all->get_expr()) > max_witness_body_size)
+            return false;
+        auto match = [&](expr* application, expr* property) {
+            expr* head;
+            expr* image = predicate_arg(application, head);
+            if (!image || to_var(head)->get_idx() != 1 || is_var(image))
+                return false;
+            expr_free_vars vars;
+            vars.accumulate(image);
+            vars.accumulate(property);
+            if (vars.contains(1))
+                return false;
+
+            // Replace the predicate binder with a second point. The original
+            // point and all enclosing variables keep their indices.
+            sort* domain = all->get_decl_sort(0);
+            expr_ref x(m.mk_var(0, domain), m), y(m.mk_var(1, domain), m);
+            expr_safe_replace subst(m);
+            subst.insert(x, y);
+            expr_ref other_image(m), other_property(m);
+            subst(image, other_image);
+            subst(property, other_property);
+            expr_ref same_image(m.mk_eq(image, other_image), m);
+            expr_ref same_property(m.mk_eq(property, other_property), m);
+            expr_ref compatibility(m.mk_implies(same_image, same_property), m);
+            sort* sorts[] = {domain, domain};
+            symbol names[] = {symbol("other"), all->get_decl_name(0)};
+            result = m.mk_forall(2, sorts, names, compatibility);
+            return true;
+        };
+        return match(lhs, rhs) || match(rhs, lhs);
+    }
+
     bool eliminate_function_observations(quantifier* q, expr* premise, expr* conclusion,
                                          expr_ref& result) {
         if (q->get_num_decls() != 1)
@@ -3365,6 +3404,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         if (eliminate_defined_lambda(q, body, result))
             return true;
         if (eliminate_pointwise_predicate(q, body, result))
+            return true;
+        if (eliminate_image_predicate(q, body, result))
             return true;
         if (eliminate_subset_witness(q, body, result))
             return true;

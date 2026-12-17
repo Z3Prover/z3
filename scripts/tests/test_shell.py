@@ -362,6 +362,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 dump = (self.root / "leibniz.smt2").read_text()
                 self.assertEqual("(P (Array " in dump, retains_predicate)
 
+    def test_tptp_image_predicate(self):
+        cases = [
+            ("![C:$i]: ((![X:$i,Y:$i]: ((f @ X) = (f @ Y) => X = Y)) => "
+             "?[P:$i>$o]: ![X:$i]: ((X = C) <=> (P @ (f @ X))))"),
+            ("![C:$i,D:$i]: ((C != D) => "
+             "~(?[P:$i>$o]: ![X:$i]: ((P @ c) <=> (X = C))))"),
+        ]
+        for formula in cases:
+            with self.subTest(formula=formula):
+                (self.root / "image.p").write_text(
+                    "thf(c_type,type,c:$i).\nthf(f_type,type,f:$i>$i).\n"
+                    f"thf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5",
+                                     "tptp.dump_smt2=image.smt2", "image.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("% SZS status Theorem\n", result.stdout)
+                self.assertNotIn("(P (Array ", (self.root / "image.smt2").read_text())
+
     def test_tptp_subset_witness(self):
         cases = [
             ("![C:$i,R:$i>$o]: ((R @ C) <=> ?[P:$i>$o]: "
