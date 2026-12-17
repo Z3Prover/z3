@@ -1353,6 +1353,16 @@ and ACCEPT0, all110 earlier guarded ACCEPT0 DAGs, old controls and bare253 PARTI
 Keep new controls family-local, arbitrary pole choices and unreduced subtraction;
 do not replace native-DAG replay with a theorem or pending-count reduction.
 
+For exact1/2048-atan offsets, retain that bounded fractional path and three
+period routes. Add only `(1,2048)`, a small cosine lemma and shared semantic
+branch. Measured cosine19ms, shape79ms, semantics266ms, angle-value56ms and
+bridge280ms pass at unchanged limits. Freeze ten compiled PARTIAL1 cases
+before semantic edits; preserve120 earlier guarded ACCEPT0 DAGs and bare253.
+Use a row253/130-variant baseline and one rows240..270/130-variant current
+replay (161 DAGs), independently authenticating the thirty preserved rows'
+six artifacts and ACCEPT0. Keep old controls, arbitrary poles, unreduced
+subtraction and declaration/root/scope/budget guards exact.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
