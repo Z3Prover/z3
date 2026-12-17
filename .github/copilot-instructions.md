@@ -1315,6 +1315,14 @@ historical artifacts and ACCEPT0. Keep arbitrary poles and primitive models,
 the exact coefficient/declaration/root/scope/budget guards and unchanged
 proof limits. Do not generalize to arbitrary rationals without a proof.
 
+For exact1/512-atan offsets, retain that small-lemma fractional path and three
+period routes. Freeze ten compiled PARTIAL1 DAGs before semantic edits; keep
+one hundred earlier guarded ACCEPT0 DAGs, old controls and canonical253 PARTIAL1.
+Use a row253/110-variant baseline and one rows240..270/110-variant current
+replay (141 DAGs), independently authenticating the thirty preserved rows'
+six artifacts and ACCEPT0. Keep native endpoints, unreduced subtraction,
+arbitrary pole choices and all declaration/root/scope/budget guards exact.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
