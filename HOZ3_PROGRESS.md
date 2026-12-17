@@ -50,6 +50,7 @@
 | Singleton predicate witnesses | 2241 | 2390 | 317 | 4495 |
 | Guarded lambda closure instances | 2243 | 2390 | 315 | 4495 |
 | Nested equational witnesses | 2235 | 2390 | 313 | 4495 |
+| Goal disequality instances | 2241 | 2390 | 314 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -94,6 +95,7 @@
 | SYO222 singleton predicate witness | 0 | 1 | 1 |
 | NUM705 guarded lambda closure instance | 0 | 1 | 1 |
 | SEU619 nested equational witnesses | 0 | 1 | 1 |
+| SEU517/600/649/715 goal disequality instances | 0 | 4 | 4 |
 
 ## Reproduce the comparison
 
@@ -1635,6 +1637,66 @@ raw losses. Fast Vampire proofs missed by Z3 fell from **315 to 313**.
 Paired rechecks of all 16 verdict changes confirmed **one gain and no
 losses**. `SEU619^2` went from timeout to **0.030 s** (0.039 s in the
 sweep); the other 15 changes did not reproduce. No verdicts became
+contradictory and no new `BUG` results appeared. Vampire measurements
+were reused.
+
+### SEU715^2: resolve goal disequalities against extensionality
+
+The conjecture says that two members `X`, `Y` of `powerset(A)` are
+equal if each contains the elements of `A` that the other contains.
+The axioms are set extensionality (`setext`) and the powerset
+elimination rule (`powersetE`), both given as Boolean definitions.
+
+**Informal proof.** Fix `A`, `X`, `Y` and assume `X ≠ Y`. By
+extensionality there is either an `x ∈ X` with `x ∉ Y` or an
+`x ∈ Y` with `x ∉ X`. In the first case `x ∈ A` by `powersetE`
+because `X ∈ powerset(A)`, so the first inclusion hypothesis gives
+`x ∈ Y`, a contradiction. The second case is symmetric.
+
+**What Vampire did.** It Skolemized the negated goal into ground facts,
+including `sK7 ≠ sK9` and `sK7, sK9 ∈ powerset(sK8)` (`f36`–`f42`).
+Setext became four clauses with the literal `X4 = X5` and Skolem
+witnesses `sK2/sK3(X5,X4)` (`f56`–`f60`). Superposition with the goal
+facts specialized these clauses to `(sK7, sK9)` (`f69`–`f92`), and
+`powersetE` with the inclusion hypotheses closed the proof
+(`f103`–`f104`). The fresh Vampire run took 0.02 s; the pinned Z3
+baseline reached the 5 s timeout.
+
+**Why Z3 missed it.** In the frontend's pattern configuration
+(`pi.avoid_skolems=false`), setext's only patterns were its own Skolem
+terms `Xx!0(A,B)`, which no ground term matches. MBQI then
+instantiated setext at arbitrary model values such as
+`powerset(Xx!0(…))`. Each instance created new Skolem terms, which fed
+`powersetE`'s multi-pattern and never reached `(X, Y)`. The pinned
+binary solved the SMT dump of the problem with default pattern
+settings, but only because MBQI happened to choose `(X, Y)` there.
+
+**Change.** When a top-level negated universal goal is present, the
+TPTP lambda-witness pass Skolemizes it with fresh constants, turning
+`not (or …)` into a conjunction of negated disjuncts. It collects the
+resulting ground disequalities `s ≠ t`. For each two-variable
+universal clause with a positive `x = y` literal (including one
+exposed by an asserted Boolean definition), it adds `C[s,t]` and
+`C[t,s]` and replaces the goal with its Skolemized form. This is
+Vampire's resolution step with a ground unit, done once during
+preprocessing. The Skolemized goal implies the original and is
+satisfiable whenever the original is. A test covers the powerset
+theorem and a variant whose reverse inclusion is vacuous.
+
+An attempt to also remove "local" Skolem patterns (Skolem functions
+that occur in only one quantifier) during pattern inference was
+dropped. It disabled the curried-pattern loop guard, which relies on
+seeing those Skolem candidates, and it turned an array-sorted
+counter-satisfiable regression test into `GaveUp`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,241**
+of 4,495 problems, versus **2,235** at baseline: 15 raw gains and 9
+raw losses. Fast Vampire proofs missed by Z3 went from **313 to
+314** in the raw sweep. All 24 changes were rechecked in pairs. Four
+gains were confirmed and there were **no losses**: `SEU517^2`,
+`SEU600^2`, `SEU649^2` and `SEU715^2` each went from timeout to about
+**0.02 s**. The other 20 changes are ITP, GRA and NUM problems solved
+by both binaries in 2–3.3 s, so they flip with load. No verdicts became
 contradictory and no new `BUG` results appeared. Vampire measurements
 were reused.
 

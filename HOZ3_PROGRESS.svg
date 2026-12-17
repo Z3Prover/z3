@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="810" height="5815" viewBox="0 0 810 5815" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" width="810" height="5887" viewBox="0 0 810 5887" role="img" aria-labelledby="title">
 <title id="title">Higher-order TPTP: solved benchmarks and fast Vampire proofs missed by Z3</title>
 <rect width="100%" height="100%" fill="white"/>
 <g font-family="sans-serif" fill="#24292f">
@@ -331,211 +331,218 @@
 <text x="499.44" y="3346" font-size="12">2390</text>
 <rect x="200" y="3351" width="38.30" height="11" fill="#9a6700"/>
 <text x="245.30" y="3361" font-size="12">313</text>
-<text x="15" y="3420" font-size="14">Focused comparisons (baseline vs. patched Z3)</text>
-<text x="15" y="3456" font-size="13">ALG270-289, version 5</text>
-<rect x="200" y="3437" width="137.50" height="11" fill="#57606a"/>
-<text x="344.50" y="3446" font-size="12">5/20</text>
-<rect x="200" y="3452" width="192.50" height="11" fill="#0969da"/>
-<text x="399.50" y="3461" font-size="12">7/20</text>
-<text x="15" y="3514" font-size="13">SYO lambda witnesses</text>
-<rect x="200" y="3495" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="3504" font-size="12">0/6</text>
-<rect x="200" y="3510" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="3519" font-size="12">6/6</text>
-<text x="15" y="3572" font-size="13">SEV383 predicate witness</text>
-<rect x="200" y="3553" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="3562" font-size="12">0/1</text>
-<rect x="200" y="3568" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="3577" font-size="12">1/1</text>
-<text x="15" y="3630" font-size="13">NUM418 projection witness</text>
-<rect x="200" y="3611" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="3620" font-size="12">0/1</text>
-<rect x="200" y="3626" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="3635" font-size="12">1/1</text>
-<text x="15" y="3688" font-size="13">SYN991 universal predicate</text>
-<rect x="200" y="3669" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="3678" font-size="12">0/1</text>
-<rect x="200" y="3684" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="3693" font-size="12">1/1</text>
-<text x="15" y="3746" font-size="13">SEV121 relational equality</text>
-<rect x="200" y="3727" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="3736" font-size="12">0/1</text>
-<rect x="200" y="3742" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="3751" font-size="12">1/1</text>
-<text x="15" y="3804" font-size="13">SEV048 compound predicate witness</text>
-<rect x="200" y="3785" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="3794" font-size="12">0/1</text>
-<rect x="200" y="3800" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="3809" font-size="12">1/1</text>
-<text x="15" y="3862" font-size="13">SYO379 defined lambda witness</text>
-<rect x="200" y="3843" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="3852" font-size="12">0/1</text>
-<rect x="200" y="3858" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="3867" font-size="12">1/1</text>
-<text x="15" y="3920" font-size="13">SEV260 guarded lambda definition</text>
-<rect x="200" y="3901" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="3910" font-size="12">0/1</text>
-<rect x="200" y="3916" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="3925" font-size="12">1/1</text>
-<text x="15" y="3978" font-size="13">SYO194 nested projection witness</text>
-<rect x="200" y="3959" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="3968" font-size="12">0/1</text>
-<rect x="200" y="3974" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="3983" font-size="12">1/1</text>
-<text x="15" y="4036" font-size="13">SYO005 Leibniz equality</text>
-<rect x="200" y="4017" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4026" font-size="12">0/1</text>
-<rect x="200" y="4032" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4041" font-size="12">1/1</text>
-<text x="15" y="4094" font-size="13">SYO311 Boolean truth table</text>
-<rect x="200" y="4075" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4084" font-size="12">0/1</text>
-<rect x="200" y="4090" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4099" font-size="12">1/1</text>
-<text x="15" y="4152" font-size="13">SYO364 mixed-binder Leibniz equality</text>
-<rect x="200" y="4133" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4142" font-size="12">0/1</text>
-<rect x="200" y="4148" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4157" font-size="12">1/1</text>
-<text x="15" y="4210" font-size="13">NUM419 iteration witness</text>
-<rect x="200" y="4191" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4200" font-size="12">0/1</text>
-<rect x="200" y="4206" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4215" font-size="12">1/1</text>
-<text x="15" y="4268" font-size="13">SEV084 equality relation witness</text>
-<rect x="200" y="4249" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4258" font-size="12">0/1</text>
-<rect x="200" y="4264" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4273" font-size="12">1/1</text>
-<text x="15" y="4326" font-size="13">SYO259 joint constant predicates</text>
-<rect x="200" y="4307" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4316" font-size="12">0/1</text>
-<rect x="200" y="4322" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4331" font-size="12">1/1</text>
-<text x="15" y="4384" font-size="13">SYO263 pointwise lambda definition</text>
-<rect x="200" y="4365" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4374" font-size="12">0/1</text>
-<rect x="200" y="4380" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4389" font-size="12">1/1</text>
-<text x="15" y="4442" font-size="13">SYO227 predicate separation</text>
-<rect x="200" y="4423" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4432" font-size="12">0/1</text>
-<rect x="200" y="4438" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4447" font-size="12">1/1</text>
-<text x="15" y="4500" font-size="13">SYO266 pointwise predicate</text>
-<rect x="200" y="4481" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4490" font-size="12">0/1</text>
-<rect x="200" y="4496" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4505" font-size="12">1/1</text>
-<text x="15" y="4558" font-size="13">SYO885 constant function</text>
-<rect x="200" y="4539" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4548" font-size="12">0/1</text>
-<rect x="200" y="4554" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4563" font-size="12">1/1</text>
-<text x="15" y="4616" font-size="13">SYO024 connective argument</text>
-<rect x="200" y="4597" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4606" font-size="12">0/1</text>
-<rect x="200" y="4612" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4621" font-size="12">1/1</text>
-<text x="15" y="4674" font-size="13">SEV239 nested lambda definition</text>
-<rect x="200" y="4655" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4664" font-size="12">0/1</text>
-<rect x="200" y="4670" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4679" font-size="12">1/1</text>
-<text x="15" y="4732" font-size="13">SYO218 function observations</text>
-<rect x="200" y="4713" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4722" font-size="12">0/1</text>
-<rect x="200" y="4728" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4737" font-size="12">1/1</text>
-<text x="15" y="4790" font-size="13">SEV057 quantified identity witness</text>
-<rect x="200" y="4771" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4780" font-size="12">0/1</text>
-<rect x="200" y="4786" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4795" font-size="12">1/1</text>
-<text x="15" y="4848" font-size="13">SEU882 mixed-binder constant output</text>
-<rect x="200" y="4829" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4838" font-size="12">0/1</text>
-<rect x="200" y="4844" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4853" font-size="12">1/1</text>
-<text x="15" y="4906" font-size="13">SEV236 subset witness</text>
-<rect x="200" y="4887" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4896" font-size="12">0/1</text>
-<rect x="200" y="4902" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4911" font-size="12">1/1</text>
-<text x="15" y="4964" font-size="13">SEU906 image predicate</text>
-<rect x="200" y="4945" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="4954" font-size="12">0/1</text>
-<rect x="200" y="4960" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="4969" font-size="12">1/1</text>
-<text x="15" y="5022" font-size="13">SYO257 single function observation</text>
-<rect x="200" y="5003" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5012" font-size="12">0/1</text>
-<rect x="200" y="5018" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5027" font-size="12">1/1</text>
-<text x="15" y="5080" font-size="13">SEU844 function space equality</text>
-<rect x="200" y="5061" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5070" font-size="12">0/1</text>
-<rect x="200" y="5076" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5085" font-size="12">1/1</text>
-<text x="15" y="5138" font-size="13">SYO527 pointwise choice function</text>
-<rect x="200" y="5119" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5128" font-size="12">0/1</text>
-<rect x="200" y="5134" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5143" font-size="12">1/1</text>
-<text x="15" y="5196" font-size="13">SEU945 equality relation instance</text>
-<rect x="200" y="5177" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5186" font-size="12">0/1</text>
-<rect x="200" y="5192" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5201" font-size="12">1/1</text>
-<text x="15" y="5254" font-size="13">SEU712 curried pattern loop guard</text>
-<rect x="200" y="5235" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5244" font-size="12">0/1</text>
-<rect x="200" y="5250" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5259" font-size="12">1/1</text>
-<text x="15" y="5312" font-size="13">SEU957 function witness instance</text>
-<rect x="200" y="5293" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5302" font-size="12">0/1</text>
-<rect x="200" y="5308" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5317" font-size="12">1/1</text>
-<text x="15" y="5370" font-size="13">NUM637 Leibniz variable instance</text>
-<rect x="200" y="5351" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5360" font-size="12">0/1</text>
-<rect x="200" y="5366" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5375" font-size="12">1/1</text>
-<text x="15" y="5428" font-size="13">NUM713 bounded equational overlaps</text>
-<rect x="200" y="5409" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5418" font-size="12">0/1</text>
-<rect x="200" y="5424" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5433" font-size="12">1/1</text>
-<text x="15" y="5486" font-size="13">SEU894 diagonal function witness</text>
-<rect x="200" y="5467" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5476" font-size="12">0/1</text>
-<rect x="200" y="5482" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5491" font-size="12">1/1</text>
-<text x="15" y="5544" font-size="13">ANA123 polymorphic lambda definition</text>
-<rect x="200" y="5525" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5534" font-size="12">0/1</text>
-<rect x="200" y="5540" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5549" font-size="12">1/1</text>
-<text x="15" y="5602" font-size="13">SEU768 universal diagonal conflict</text>
-<rect x="200" y="5583" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5592" font-size="12">0/1</text>
-<rect x="200" y="5598" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5607" font-size="12">1/1</text>
-<text x="15" y="5660" font-size="13">SYO222 singleton predicate witness</text>
-<rect x="200" y="5641" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5650" font-size="12">0/1</text>
-<rect x="200" y="5656" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5665" font-size="12">1/1</text>
-<text x="15" y="5718" font-size="13">NUM705 guarded lambda closure instance</text>
-<rect x="200" y="5699" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5708" font-size="12">0/1</text>
-<rect x="200" y="5714" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5723" font-size="12">1/1</text>
-<text x="15" y="5776" font-size="13">SEU619 nested equational witnesses</text>
-<rect x="200" y="5757" width="0.00" height="11" fill="#57606a"/>
-<text x="207.00" y="5766" font-size="12">0/1</text>
-<rect x="200" y="5772" width="550.00" height="11" fill="#0969da"/>
-<text x="757.00" y="5781" font-size="12">1/1</text>
+<text x="15" y="3415" font-size="13">Goal disequality instances (4495)</text>
+<rect x="200" y="3393" width="274.20" height="11" fill="#0969da"/>
+<text x="481.20" y="3403" font-size="12">2241</text>
+<rect x="200" y="3408" width="292.44" height="11" fill="#1a7f37"/>
+<text x="499.44" y="3418" font-size="12">2390</text>
+<rect x="200" y="3423" width="38.42" height="11" fill="#9a6700"/>
+<text x="245.42" y="3433" font-size="12">314</text>
+<text x="15" y="3492" font-size="14">Focused comparisons (baseline vs. patched Z3)</text>
+<text x="15" y="3528" font-size="13">ALG270-289, version 5</text>
+<rect x="200" y="3509" width="137.50" height="11" fill="#57606a"/>
+<text x="344.50" y="3518" font-size="12">5/20</text>
+<rect x="200" y="3524" width="192.50" height="11" fill="#0969da"/>
+<text x="399.50" y="3533" font-size="12">7/20</text>
+<text x="15" y="3586" font-size="13">SYO lambda witnesses</text>
+<rect x="200" y="3567" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="3576" font-size="12">0/6</text>
+<rect x="200" y="3582" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="3591" font-size="12">6/6</text>
+<text x="15" y="3644" font-size="13">SEV383 predicate witness</text>
+<rect x="200" y="3625" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="3634" font-size="12">0/1</text>
+<rect x="200" y="3640" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="3649" font-size="12">1/1</text>
+<text x="15" y="3702" font-size="13">NUM418 projection witness</text>
+<rect x="200" y="3683" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="3692" font-size="12">0/1</text>
+<rect x="200" y="3698" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="3707" font-size="12">1/1</text>
+<text x="15" y="3760" font-size="13">SYN991 universal predicate</text>
+<rect x="200" y="3741" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="3750" font-size="12">0/1</text>
+<rect x="200" y="3756" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="3765" font-size="12">1/1</text>
+<text x="15" y="3818" font-size="13">SEV121 relational equality</text>
+<rect x="200" y="3799" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="3808" font-size="12">0/1</text>
+<rect x="200" y="3814" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="3823" font-size="12">1/1</text>
+<text x="15" y="3876" font-size="13">SEV048 compound predicate witness</text>
+<rect x="200" y="3857" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="3866" font-size="12">0/1</text>
+<rect x="200" y="3872" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="3881" font-size="12">1/1</text>
+<text x="15" y="3934" font-size="13">SYO379 defined lambda witness</text>
+<rect x="200" y="3915" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="3924" font-size="12">0/1</text>
+<rect x="200" y="3930" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="3939" font-size="12">1/1</text>
+<text x="15" y="3992" font-size="13">SEV260 guarded lambda definition</text>
+<rect x="200" y="3973" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="3982" font-size="12">0/1</text>
+<rect x="200" y="3988" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="3997" font-size="12">1/1</text>
+<text x="15" y="4050" font-size="13">SYO194 nested projection witness</text>
+<rect x="200" y="4031" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4040" font-size="12">0/1</text>
+<rect x="200" y="4046" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4055" font-size="12">1/1</text>
+<text x="15" y="4108" font-size="13">SYO005 Leibniz equality</text>
+<rect x="200" y="4089" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4098" font-size="12">0/1</text>
+<rect x="200" y="4104" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4113" font-size="12">1/1</text>
+<text x="15" y="4166" font-size="13">SYO311 Boolean truth table</text>
+<rect x="200" y="4147" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4156" font-size="12">0/1</text>
+<rect x="200" y="4162" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4171" font-size="12">1/1</text>
+<text x="15" y="4224" font-size="13">SYO364 mixed-binder Leibniz equality</text>
+<rect x="200" y="4205" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4214" font-size="12">0/1</text>
+<rect x="200" y="4220" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4229" font-size="12">1/1</text>
+<text x="15" y="4282" font-size="13">NUM419 iteration witness</text>
+<rect x="200" y="4263" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4272" font-size="12">0/1</text>
+<rect x="200" y="4278" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4287" font-size="12">1/1</text>
+<text x="15" y="4340" font-size="13">SEV084 equality relation witness</text>
+<rect x="200" y="4321" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4330" font-size="12">0/1</text>
+<rect x="200" y="4336" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4345" font-size="12">1/1</text>
+<text x="15" y="4398" font-size="13">SYO259 joint constant predicates</text>
+<rect x="200" y="4379" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4388" font-size="12">0/1</text>
+<rect x="200" y="4394" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4403" font-size="12">1/1</text>
+<text x="15" y="4456" font-size="13">SYO263 pointwise lambda definition</text>
+<rect x="200" y="4437" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4446" font-size="12">0/1</text>
+<rect x="200" y="4452" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4461" font-size="12">1/1</text>
+<text x="15" y="4514" font-size="13">SYO227 predicate separation</text>
+<rect x="200" y="4495" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4504" font-size="12">0/1</text>
+<rect x="200" y="4510" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4519" font-size="12">1/1</text>
+<text x="15" y="4572" font-size="13">SYO266 pointwise predicate</text>
+<rect x="200" y="4553" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4562" font-size="12">0/1</text>
+<rect x="200" y="4568" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4577" font-size="12">1/1</text>
+<text x="15" y="4630" font-size="13">SYO885 constant function</text>
+<rect x="200" y="4611" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4620" font-size="12">0/1</text>
+<rect x="200" y="4626" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4635" font-size="12">1/1</text>
+<text x="15" y="4688" font-size="13">SYO024 connective argument</text>
+<rect x="200" y="4669" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4678" font-size="12">0/1</text>
+<rect x="200" y="4684" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4693" font-size="12">1/1</text>
+<text x="15" y="4746" font-size="13">SEV239 nested lambda definition</text>
+<rect x="200" y="4727" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4736" font-size="12">0/1</text>
+<rect x="200" y="4742" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4751" font-size="12">1/1</text>
+<text x="15" y="4804" font-size="13">SYO218 function observations</text>
+<rect x="200" y="4785" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4794" font-size="12">0/1</text>
+<rect x="200" y="4800" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4809" font-size="12">1/1</text>
+<text x="15" y="4862" font-size="13">SEV057 quantified identity witness</text>
+<rect x="200" y="4843" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4852" font-size="12">0/1</text>
+<rect x="200" y="4858" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4867" font-size="12">1/1</text>
+<text x="15" y="4920" font-size="13">SEU882 mixed-binder constant output</text>
+<rect x="200" y="4901" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4910" font-size="12">0/1</text>
+<rect x="200" y="4916" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4925" font-size="12">1/1</text>
+<text x="15" y="4978" font-size="13">SEV236 subset witness</text>
+<rect x="200" y="4959" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="4968" font-size="12">0/1</text>
+<rect x="200" y="4974" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="4983" font-size="12">1/1</text>
+<text x="15" y="5036" font-size="13">SEU906 image predicate</text>
+<rect x="200" y="5017" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5026" font-size="12">0/1</text>
+<rect x="200" y="5032" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5041" font-size="12">1/1</text>
+<text x="15" y="5094" font-size="13">SYO257 single function observation</text>
+<rect x="200" y="5075" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5084" font-size="12">0/1</text>
+<rect x="200" y="5090" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5099" font-size="12">1/1</text>
+<text x="15" y="5152" font-size="13">SEU844 function space equality</text>
+<rect x="200" y="5133" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5142" font-size="12">0/1</text>
+<rect x="200" y="5148" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5157" font-size="12">1/1</text>
+<text x="15" y="5210" font-size="13">SYO527 pointwise choice function</text>
+<rect x="200" y="5191" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5200" font-size="12">0/1</text>
+<rect x="200" y="5206" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5215" font-size="12">1/1</text>
+<text x="15" y="5268" font-size="13">SEU945 equality relation instance</text>
+<rect x="200" y="5249" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5258" font-size="12">0/1</text>
+<rect x="200" y="5264" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5273" font-size="12">1/1</text>
+<text x="15" y="5326" font-size="13">SEU712 curried pattern loop guard</text>
+<rect x="200" y="5307" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5316" font-size="12">0/1</text>
+<rect x="200" y="5322" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5331" font-size="12">1/1</text>
+<text x="15" y="5384" font-size="13">SEU957 function witness instance</text>
+<rect x="200" y="5365" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5374" font-size="12">0/1</text>
+<rect x="200" y="5380" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5389" font-size="12">1/1</text>
+<text x="15" y="5442" font-size="13">NUM637 Leibniz variable instance</text>
+<rect x="200" y="5423" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5432" font-size="12">0/1</text>
+<rect x="200" y="5438" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5447" font-size="12">1/1</text>
+<text x="15" y="5500" font-size="13">NUM713 bounded equational overlaps</text>
+<rect x="200" y="5481" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5490" font-size="12">0/1</text>
+<rect x="200" y="5496" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5505" font-size="12">1/1</text>
+<text x="15" y="5558" font-size="13">SEU894 diagonal function witness</text>
+<rect x="200" y="5539" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5548" font-size="12">0/1</text>
+<rect x="200" y="5554" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5563" font-size="12">1/1</text>
+<text x="15" y="5616" font-size="13">ANA123 polymorphic lambda definition</text>
+<rect x="200" y="5597" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5606" font-size="12">0/1</text>
+<rect x="200" y="5612" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5621" font-size="12">1/1</text>
+<text x="15" y="5674" font-size="13">SEU768 universal diagonal conflict</text>
+<rect x="200" y="5655" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5664" font-size="12">0/1</text>
+<rect x="200" y="5670" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5679" font-size="12">1/1</text>
+<text x="15" y="5732" font-size="13">SYO222 singleton predicate witness</text>
+<rect x="200" y="5713" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5722" font-size="12">0/1</text>
+<rect x="200" y="5728" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5737" font-size="12">1/1</text>
+<text x="15" y="5790" font-size="13">NUM705 guarded lambda closure instance</text>
+<rect x="200" y="5771" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5780" font-size="12">0/1</text>
+<rect x="200" y="5786" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5795" font-size="12">1/1</text>
+<text x="15" y="5848" font-size="13">SEU619 nested equational witnesses</text>
+<rect x="200" y="5829" width="0.00" height="11" fill="#57606a"/>
+<text x="207.00" y="5838" font-size="12">0/1</text>
+<rect x="200" y="5844" width="550.00" height="11" fill="#0969da"/>
+<text x="757.00" y="5853" font-size="12">1/1</text>
 </g>
 </svg>
