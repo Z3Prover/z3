@@ -47,6 +47,7 @@
 | Diagonal function witnesses | 2194 | 2390 | 334 | 4495 |
 | Preserve polymorphic lambda definitions | 2242 | 2390 | 317 | 4495 |
 | Universal diagonal conflicts | 2239 | 2390 | 317 | 4495 |
+| Singleton predicate witnesses | 2241 | 2390 | 317 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -88,6 +89,7 @@
 | SEU894 diagonal function witness | 0 | 1 | 1 |
 | ANA123 polymorphic lambda definition | 0 | 1 | 1 |
 | SEU768 universal diagonal conflict | 0 | 1 | 1 |
+| SYO222 singleton predicate witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1522,6 +1524,43 @@ Paired rechecks of all 11 changes confirmed **one gain and no losses**:
 `SEU768^2.p` went from timeout to **0.027 s** (0.060 s in the sweep).
 The other ten verdict changes did not reproduce. No contradictory
 verdicts or new `BUG` results were found; Vampire measurements were reused.
+
+### SYO222^5: reduce nonempty predicate witnesses to singleton elements
+
+Vampire proved `Problems/SYO/SYO222^5.p` in under 0.1 s. The previous
+Z3 timed out. The goal asks for a predicate `A` such that `A(f(x))`
+implies `P(x)`, and `A` is nonempty if `P(a)` holds and `f` is
+injective.
+
+**Informal proof.** If `P(a)` holds and `f` is injective, let `A` be
+the singleton `{f(a)}`. If `f(x)` belongs to it, then `f(x) = f(a)`,
+so `x = a` and `P(x)` holds. Otherwise use the empty predicate.
+
+**What Vampire did.** In the negated conjecture, Leibniz equality
+elimination specializes the predicate to a singleton (`f35`).
+Superposition with injectivity forces the corresponding preimage
+of `f(a)` to be `a` (`f49`–`f57`), contradicting that branch.
+Primitive instantiation at the empty predicate closes the
+other branch (`f63`–`f70`), and AVATAR combines the conflicts (`f73`).
+
+**Change.** The lambda-witness pass reduces
+`exists A. (forall x. A(t(x)) => Q(x)) and (D or exists y. A(y))`
+to `D or exists y. forall x. t(x) = y => Q(x)`, provided `D`, `t`,
+and `Q` do not refer to `A`. If `D` holds, the empty predicate
+satisfies the original. Otherwise, any element of a feasible
+predicate gives a feasible singleton, and the converse uses
+exactly that singleton as `A`. The rewrite removes the predicate
+binder instead of asking the solver to guess a predicate value.
+Tests cover the theorem and a non-theorem with unguarded nonemptiness.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,241**
+of 4,495 problems, versus **2,239** in the preceding sweep. Raw gains
+and losses were 6 and 4, and fast Vampire misses stayed at **317**.
+Paired rechecks of all ten changes confirmed **two gains and no losses**:
+`SYO222^5.p` and `SYO317^5.p` went from timeouts to **0.031 s** and
+**0.040 s**, respectively. The other eight verdict changes did not
+reproduce. There were no contradictory verdicts or new `BUG` results;
+Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
