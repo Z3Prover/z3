@@ -32,6 +32,7 @@
 | Nested existential lambda definitions | 2153 | 2390 | 378 | 4495 |
 | Function observation elimination | 2152 | 2390 | 377 | 4495 |
 | Quantified identity witnesses | 2149 | 2390 | 377 | 4495 |
+| Mixed-binder constant outputs | 2153 | 2390 | 376 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -934,3 +935,7 @@ of a recursive output.
 
 **Focused comparison.** Z3 now proves `SEU882^5.p` in **0.019 s**.
 Disabling `tptp.lambda_witnesses` restores the five-second timeout.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,153** of 4,495 problems at 5 s, compared with **2,149** in the preceding published sweep under the same settings. Fast Vampire misses changed **377 -> 376**. The raw comparison had 5 gains and 1 loss. A six-worker paired recheck reproduced 1 gain and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEU882^5.p`.
