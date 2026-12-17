@@ -200,6 +200,19 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                     }
                     status = BR_REWRITE_FULL;
                 }
+                else if (b.equal(x, v) || b.equal(y, u)) {
+                    auto negative = b.negate(q);
+                    auto condition = b.mk_basic(OP_ITE, {c, p, negative});
+                    if (b.equal(x, v)) {
+                        auto other = b.mk_basic(OP_ITE, {c, y, u});
+                        result = b.mk_basic(OP_ITE, {condition, x, other});
+                    }
+                    else {
+                        auto other = b.mk_basic(OP_ITE, {c, x, v});
+                        result = b.mk_basic(OP_ITE, {condition, other, y});
+                    }
+                    status = BR_REWRITE_FULL;
+                }
             }
         }
         if (status == BR_FAILED || b.equal(n, result)) {

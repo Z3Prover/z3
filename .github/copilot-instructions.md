@@ -929,6 +929,15 @@ Test both positions and positive/negated independent guard pairs with proofs
 on/off. Caller-only changes authenticate unchanged source/mirror/checked
 identities and harness bytes instead of rerunning F*/Pulse.
 
+For cross-position shared values under independent sibling guards, propose
+`ite(c,ite(p,a,b),ite(q,d,a)) -> ite(ite(c,p,not(q)),a,ite(c,b,d))`
+and its common-else mirror. Normalize the negated else guard with
+rewrite_builder::negate, preserving exact NOT cancellation and allocation order.
+Keep both private/non-root checks and the unchanged bounded Choice checker.
+Extend the independent-guard test helper with crossed mode; cover atomic/negated
+guard pairs, both shared positions, option gates, budgets and each inner root.
+Retain the aligned independent-guard path and all earlier native artifacts.
+
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
 setup receipts before retrying; never publish renamed checksum metadata.

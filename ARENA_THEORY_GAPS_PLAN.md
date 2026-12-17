@@ -1,3 +1,75 @@
+## Current arena1 handoff: ten crossed independent-guard sibling ITE Choice gains
+
+Ten genuine frozen Basic row39 certified declines become exact native PASS:
+ite(c,ite(p,a,b),ite(q,d,a)) -> ite(ite(c,p,not(q)),a,ite(c,b,d)), and its common-else mirror. The existing Choice packet
+checks the candidate. Keep ite_extra_rules, elim_ite and !elim_and gates,
+single-use/root/privacy checks,32 nodes,depth12, three atoms, four leaves,
+64 choices, cancellation and rollback. No carrier/model/kernel/harness change.
+Ten new guard-pair direct/public positives, focused refusals and both affected suites pass.
+Retain296 signatures/1776 artifacts,524 proof identities,171 producers,
+1121 scoped/3347 global controls,369 exact frames,37 scopes and1145 cases.
+Append producer frame370, zero checker acceptance/matrix producer-tick gains.
+Current native inventory becomes306 signatures/1836 artifacts.
+No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-independent-cross.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before switching to ten genuine native-DAG ACCEPT gains.
+Keep the two-minute idle schedule active.
+
+## Published exact1/131072 acceptance milestone: next native REWRITE
+
+Pushed732977dabacf52cc4371b1eaee41c10f7df47c66 to origin/arena1.
+Immediately dispatched Bench run49990429176 with arena_ref=arena1 and
+refresh_nfv=false. No publisher, CoZ3, Pages or live visuals were queried.
+The required actual post-push arena pull was already up to date.
+Schedule5 retains its two-minute idle cadence; the next track is rewrite.
+
+Ten genuine compiled native-DAG PARTIAL1-to-ACCEPT0 conversions, zero matrix-row
+gains. Exact1/131072 extends the shared fractional path and three period routes.
+Preserve arbitrary poles, native endpoints, unreduced subtraction and bare253
+PARTIAL1. All210 retained DAGs/1260 artifacts remain exact; ten gains retain60
+artifacts. Preserve369 frames/37 scopes/1145 cases/1130 ACCEPT/15 PARTIAL/
+zero unsupported. Matrix results are byte-identical.
+Native inventory296 signatures/1776 artifacts is unchanged.
+
+Frozen baseline175.254s includes625-source archival before semantic edits.
+Initial extraction wrongly used WSL for the Windows executable and failed in
+5.259s before proof checking. Preserve setup-wsl-extract and its receipt in
+the native-only frame. Correct Windows extraction2.971s; current3.511s.
+Native extraction must use Windows Python for Windows test-z3; F*/Pulse runs
+in WSL. This batch's failure-specific record/audit guards are historical;
+do not require or fabricate that attempt when cloning a future batch.
+Complete30-source focused closure15.831s: cosine20ms, shape98ms,
+semantics410ms, angle-value56ms, final bridge284ms, unchanged limits.
+Fourteen harness tests21.122s; changed fixture dependency parsing3.596s.
+One221-DAG current replay238.502s: production54.502s, four fixtures90.640s,
+Cherry19.018s, GCC15 compilation26.390s; residual47.952s includes preparation,
+authentication and runtime. Cache authentication9.172s; render55.519s.
+Audit734 attested/744 staged inputs passed for13 owned files.
+No failed proof retry, cold cache, native build or unrelated test.
+
+Production stamp:
+a6a6e828c5ad3fb907d1b89eaface632b0e77d417367c4f9a232300429bcc400
+524 production sources,171 producers,1121 scoped/3347 global controls.
+Native binary remains:
+181d69d6dbc44d920ab450ab7c0c1151f81789d2fa930a2f2ceb04c63341e78f
+Basic source remains:
+92de731268ef582a2f805ce69f851ad1bc8db7b8f33cbefaf0e3db708a7e6f30
+Expansion source remains:
+0922633a999638c320046c26f7a2a4aca69eeef1ccff45ccb795a6e9f0dd1865
+
+Evidence:build/arena-accept-atan131072-tangent.
+Latest native templates:choice-siblings-independent; acceptance:atan131072-tangent.
+Completed historical helpers must not rerun. No next rewrite candidate is
+selected/frozen. Freeze ten genuine report-linked declines and retain296
+signatures/1776 artifacts before edits, outside arithmetic/BV/sequence-regex.
+Keep171 producer identity constants separate from native-DAG library counts.
+History JSON53.80MB triggered a recommendation, not a failed push; preserve
+all exact historical evidence and provenance. Use the exact private warm cache,
+small proof lemmas and complete dependency closures.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before changing tracks.
+
 ## Current arena1 handoff: ten onehundredthirtyonethousandseventysecond-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for onehundredthirtyonethousandseventysecond atan plus odd

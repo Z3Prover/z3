@@ -1028,14 +1028,19 @@ void tst_arena_certified_expansion() {
             boolean_params.reset();
             boolean_params.append(else_params);
             basic.updt_params(boolean_params);
-            auto independent_source = [&](expr* left_guard, expr* right_guard, bool common_then) {
+            auto independent_source = [&](expr* left_guard, expr* right_guard, bool common_then, bool crossed = false) {
                 expr_ref left(m.mk_ite(left_guard, a_value, common_then ? b_value : c_value), m);
-                expr_ref right(m.mk_ite(right_guard, common_then ? a_value : b_value, c_value), m);
+                expr* yes = common_then ? a_value.get() : b_value.get();
+                expr* no = c_value.get();
+                if (crossed) std::swap(yes, no);
+                expr_ref right(m.mk_ite(right_guard, yes, no), m);
                 return expr_ref(m.mk_ite(p, left, right), m);
             };
-            auto independent = [&](expr* left_guard, expr* right_guard, bool common_then, bool accepted) {
-                expr_ref source(independent_source(left_guard, right_guard, common_then), m);
-                expr_ref guard(m.mk_ite(p, left_guard, right_guard), m);
+            auto independent = [&](expr* left_guard, expr* right_guard, bool common_then, bool accepted, bool crossed = false) {
+                expr_ref source(independent_source(left_guard, right_guard, common_then, crossed), m);
+                expr_ref right(right_guard, m);
+                if (crossed) right = m.is_not(right_guard) ? to_app(right_guard)->get_arg(0) : m.mk_not(right_guard);
+                expr_ref guard(m.mk_ite(p, left_guard, right), m);
                 expr_ref other(m.mk_ite(p, common_then ? b_value : a_value,
                                          common_then ? c_value : b_value), m);
                 expr_ref expected(common_then ? m.mk_ite(guard, a_value, other) :
@@ -1045,32 +1050,34 @@ void tst_arena_certified_expansion() {
             };
             expr* independent_guards[][2] = {{q, r}, {q, not_r}, {not_q, r}, {not_q, not_r}, {r, q}};
             expr_ref fourth_guard(m.mk_and(r, fourth), m);
-            for (bool common_then : {true, false}) {
-                for (auto const& guards : independent_guards)
-                    independent(guards[0], guards[1], common_then, true);
-                independent(q, fourth_guard, common_then, false);
-                independent(q, deep, common_then, false);
-                independent(q, else_over_nodes, common_then, false);
-                expr_ref source(independent_source(q, r, common_then), m);
-                expr* left = to_app(source)->get_arg(1);
-                expr* right = to_app(source)->get_arg(2);
-                for (unsigned side : {1u, 2u}) {
-                    expr* inner = side == 1 ? left : right;
-                    expr_ref observed(m.mk_eq(inner, relation_z), m);
-                    expr_ref shared_guard(m.mk_and(p, observed), m);
-                    expr_ref shared(m.mk_ite(shared_guard, left, right), m);
-                    check(basic, shared, nullptr);
-                    auto mark = a.mark();
-                    auto id = bridge.import_expr(source);
-                    auto slot = a.add_root(a.arg(id, side));
-                    auto nodes = a.num_nodes();
-                    arena::node_id result;
-                    symbol label;
-                    ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
-                    ++rejected;
-                    a.remove_root(slot);
-                    a.rollback(mark);
-                    ENSURE(a.num_nodes() == 0 && a.check_invariant());
+            for (bool crossed : {false, true}) {
+                for (bool common_then : {true, false}) {
+                    for (auto const& guards : independent_guards)
+                        independent(guards[0], guards[1], common_then, true, crossed);
+                    independent(q, fourth_guard, common_then, false, crossed);
+                    independent(q, deep, common_then, false, crossed);
+                    independent(q, else_over_nodes, common_then, false, crossed);
+                    expr_ref source(independent_source(q, r, common_then, crossed), m);
+                    expr* left = to_app(source)->get_arg(1);
+                    expr* right = to_app(source)->get_arg(2);
+                    for (unsigned side : {1u, 2u}) {
+                        expr* inner = side == 1 ? left : right;
+                        expr_ref observed(m.mk_eq(inner, relation_z), m);
+                        expr_ref shared_guard(m.mk_and(p, observed), m);
+                        expr_ref shared(m.mk_ite(shared_guard, left, right), m);
+                        check(basic, shared, nullptr);
+                        auto mark = a.mark();
+                        auto id = bridge.import_expr(source);
+                        auto slot = a.add_root(a.arg(id, side));
+                        auto nodes = a.num_nodes();
+                        arena::node_id result;
+                        symbol label;
+                        ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
+                        ++rejected;
+                        a.remove_root(slot);
+                        a.rollback(mark);
+                        ENSURE(a.num_nodes() == 0 && a.check_invariant());
+                    }
                 }
             }
             for (unsigned i = 0; i < 3; ++i) {
@@ -1081,6 +1088,8 @@ void tst_arena_certified_expansion() {
                 basic.updt_params(boolean_params);
                 independent(q, r, true, false);
                 independent(q, r, false, false);
+                independent(q, r, true, false, true);
+                independent(q, r, false, false, true);
             }
             boolean_params.reset();
             boolean_params.append(saved_params);
