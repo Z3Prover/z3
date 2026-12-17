@@ -178,9 +178,13 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                             else {
                                 auto yes = b.a.arg(positive, 1), no = b.a.arg(positive, 2);
                                 auto yes_sign = polarity(yes), no_sign = polarity(no);
-                                if (yes_sign == no_sign) return false;
+                                if (!yes_sign && !no_sign) return false;
                                 sign = yes_sign ? yes_sign : no_sign;
                                 bool truth = sign > 0 ? branch : !branch;
+                                if (yes_sign == no_sign) {
+                                    value = b.a.arg(inner, truth ? 2 : 1);
+                                    return true;
+                                }
                                 auto selector = b.a.arg(positive, 0);
                                 if (yes_sign && no_sign)
                                     condition = truth ? selector : b.negate(selector);
@@ -259,9 +263,13 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         else {
                             auto yes = b.a.arg(guard, 1), no = b.a.arg(guard, 2);
                             auto yes_sign = polarity(yes), no_sign = polarity(no);
-                            if (yes_sign == no_sign) return false;
+                            if (!yes_sign && !no_sign) return false;
                             sign = yes_sign ? yes_sign : no_sign;
                             bool truth = sign > 0 ? branch : !branch;
+                            if (yes_sign == no_sign) {
+                                value = b.a.arg(inner, truth ? 1 : 2);
+                                return true;
+                            }
                             auto selector = b.a.arg(guard, 0);
                             if (yes_sign && no_sign)
                                 condition = truth ? selector : b.negate(selector);

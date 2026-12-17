@@ -76,6 +76,15 @@ the 100MiB regular-blob ceiling. Storage work is not an acceptance gain.
 Validate changed history behavior with `test_rules.CertificationHistoryStorage`
 and the targeted `scripts/tests/test_arena_progress.py` suite.
 
+Near the blob ceiling, forecast both alternating tracks before expensive work.
+The usual4MiB acceptance reserve is conservative, not the actual blob limit.
+If it would reject a fitting round, use the latest comparable acceptance frame's
+compact encoded size plus the largest growth between the last four acceptance
+frames and64KiB padding. Record the calculation and require remaining headroom
+to exceed it; retain the final actual encoded-size audit below100MiB.
+Never obtain room by dropping historical objects, changing schema or weakening
+artifact/proof/provenance checks. Storage forecasts are not acceptance gains.
+
 ## Incremental native builds and multicore execution
 
 Use CMake with Ninja for new build directories; reuse an existing compatible
@@ -1041,7 +1050,7 @@ AND(NOT(selector),other). A true else arm gives OR(NOT(selector),other);
 a false else arm gives AND(selector,other). Keep the other arm unchanged and
 negate the selector only through the builder's exact NOT cancellation.
 Retain the selector-specialization path and all existing gates/packet bounds.
-Do not recursively cofactor or admit same-polarity duplicate value arms.
+Do not recursively cofactor or infer Boolean equivalence between value arms.
 When both value arms are opposite exact outer-condition literals, substitute
 both branch truths: the guard becomes selector if its then arm is true,
 NOT(selector) otherwise. Preserve compound selectors, exact NOT cancellation,
@@ -1085,7 +1094,7 @@ selector is the exact outer condition or its exact NOT. Substitute the outer
 branch truth, select the corresponding Boolean arm and negate that arm through
 the builder's exact NOT cancellation. Preserve compound selected arms without
 recursive negation pushing. Otherwise use the separate value-arm paths below.
-Keep unrelated guards, same-polarity duplicate arms without a matching selector, packet bounds,
+Keep unrelated guards, packet bounds,
 sharing, retained roots and option-gate refusals. Freeze ten genuine declines;
 test both selector polarities, arm orders, NOT cancellation and outer branches,
 plus compound arms and refusals, with direct/public checks and proofs on/off.
@@ -1110,7 +1119,8 @@ AND/OR without pushing the negation. A true then arm gives OR(selector,other);
 a false then arm gives AND(NOT(selector),other). A true else arm gives
 OR(NOT(selector),other); a false else arm gives AND(selector,other).
 Preserve the other arm, exact selector-NOT cancellation and selector-first
-specialization. Same-polarity duplicate arms and unrelated guards remain refused.
+specialization. Unrelated guards remain refused; identical literal arms use the
+separate constant-selection path below.
 Freeze ten declines and test both arm positions, literal polarities, negative
 selectors/other arms and both outer branches with direct/public proofs on/off.
 Retain gate, atom/depth/node, sharing and retained-root controls. Authenticate
@@ -1121,11 +1131,21 @@ literals with opposite polarities, substitute both branch truths. The positive
 ITE becomes selector when its then arm is true, NOT(selector) otherwise;
 apply the enclosing NOT with exact cancellation. Preserve compound selectors,
 selector-first and one-value-arm paths; do not infer Boolean equivalence.
-Same-polarity duplicate arms remain refused. Freeze ten genuine declines and
+Identical literal arms use the separate constant-selection path. Freeze ten genuine declines and
 cover both arm orders, selector polarities, compound selectors and outer branches
 with direct/public proofs on/off. Retain option, atom/depth/node, sharing and
 retained-root refusals. Preserve prior signature artifacts and authenticate the
 unchanged proof/cache identities without unnecessary replay.
+
+For a Boolean ITE whose two value arms are the same exact outer-condition
+literal, substitute the outer branch truth and select the inner then/else value.
+Allow one enclosing NOT by reversing that selection. Require an exact literal
+match, not arbitrary Boolean equivalence; preserve selector-first, single-arm
+and opposite-arm paths. Freeze ten genuine declines. Test both literal
+polarities, optional NOT, compound selectors and outer branches with proofs
+on/off. Even when the selector becomes irrelevant, retain original packet
+atom/depth/node bounds, option gates, sharing and retained-root refusals.
+Authenticate unchanged proof/cache identities rather than replaying F*/Pulse.
 
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed

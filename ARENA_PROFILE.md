@@ -1,3 +1,65 @@
+Separate404-frame visual render:79.603s.
+
+## Ten Boolean-ITE duplicate-arm branch-context inner ITE Choice signatures: 2026-12-17
+
+Ten genuine Basic row39 native producer gains, zero checker acceptance gains.
+Branch-context Boolean-ITE duplicate-arm specialization reuses the bounded packet and primitive model.
+Retain466 signatures/2796 artifacts; no proof/kernel/harness change.
+Frozen source basedb51ef12836bd517033853edba14cdf5d4bc2175 includes the last
+validated acceptance milestone; all proof and replay identities remain unchanged.
+
+| Phase | Wall seconds |
+|---|---:|
+| build | 30.484 |
+| native-tests | 20.807 |
+| cache | 11.601 |
+| baseline | 0.497 |
+| current | 0.267 |
+| baseline-controls | 4.864 |
+| current-controls | 5.141 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build                   ############### 30.484s
+native-tests            ########## 20.807s
+cache                   ###### 11.601s
+baseline                # 0.497s
+current                 # 0.267s
+baseline-controls       ## 4.864s
+current-controls        ### 5.141s
+```
+
+Four-worker final incremental test-z3 build:30.484s.
+Includes Git-version reconfiguration/dependents, not a clean build.
+Two focused native suites:20.807s, two workers.
+Ten new branch-context direct/public positives and focused refusal controls pass with proofs
+on/off, covering parameter/atom/depth/packet bounds, unsupported/unrelated guards
+and each inner ITE's sharing/root protection. Positives check duplicate-arm literal polarities, optional enclosing NOT,
+literal polarities and both outer branches.
+Retain aligned/crossed independent-guard positives; count only the ten newly frozen
+branch-context signatures as this milestone's gains.
+No failed proof or increased limits.
+Old-binary sources bind to the frozen receipt, not edited worktree hashes.
+Retain466 signatures/2796 exact artifacts. Read-only proof/cache authentication:
+11.601s,524 sources/171 producers and unchanged harness.
+Reuse exact13/14 stamp7ee0db86;1920 scoped/3347 global controls stay exact.
+No unnecessary F*/Pulse replay, shell/bindings builds or unrelated suites.
+Native build and arena_rewriter runtime are validation costs, not proof costs.
+Four build workers, then two test workers; aggregate ceiling eight.
+Read-only proof-cache authentication runs independently using at most one
+additional worker; aggregate concurrency is capped at five, not eight per pool.
+Actual CPU overlap was not separately instrumented.
+End-to-end task wall was not separately instrumented; do not sum overlapping
+command walls. Record the single visual render separately.
+
+Next acceptance storage forecast: history101345427 bytes,
+free3512173 bytes below100MiB. Latest four acceptance frame sizes:
+[2938565, 3014840, 3092131, 3168503]. Maximum recent growth77291 bytes plus65536 bytes padding
+gives a3311330-byte reserve, which fits. This measured reserve can replace
+the overly conservative fixed4MiB preflight for the next acceptance; the actual
+encoded-size/provenance audit remains unchanged. No historical object or schema
+is changed to obtain room, and no storage work is counted as a gain.
+
 Separate403-frame visual render:79.611s.
 
 ## Ten thirteenfourteenths-atan tangent native-only gains: 2026-12-17
