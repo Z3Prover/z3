@@ -1068,10 +1068,22 @@ does the reverse. Negated implication selects the inner else arm for a false
 antecedent or true consequent. Otherwise its residual is NOT(other) for a
 matched antecedent, other for a matched consequent. Preserve implication
 order, exact-NOT polarity/cancellation and the earlier AND/OR behavior.
-Keep negated ITE/n-ary and unrelated guards refused, along with gates, atom/
-depth/node limits and sharing/retained-root guards. Freeze ten declines before
+Keep negated ITEs with unmatched selectors, n-ary and unrelated guards refused,
+along with gates, atom/depth/node limits and sharing/retained-root guards.
+Freeze ten declines before
 edits; test both branches/orders/polarities with direct/public proofs on/off.
 Keep the checker unchanged and authenticate its cache instead of replaying it.
+
+For exactly one NOT around a Boolean-ITE guard, specialize only when its
+selector is the exact outer condition or its exact NOT. Substitute the outer
+branch truth, select the corresponding Boolean arm and negate that arm through
+the builder's exact NOT cancellation. Preserve compound selected arms without
+recursive negation pushing. A matching value arm alone is not enough.
+Keep unmatched/unrelated selectors, value-arm-only matches, packet bounds,
+sharing, retained roots and option-gate refusals. Freeze ten genuine declines;
+test both selector polarities, arm orders, NOT cancellation and outer branches,
+plus compound arms and refusals, with direct/public checks and proofs on/off.
+Authenticate the unchanged checker/cache instead of rerunning F*/Pulse.
 
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed

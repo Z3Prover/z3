@@ -1297,6 +1297,61 @@ void tst_arena_certified_expansion() {
                     }
                 }
             }
+            expr_ref negated_ite_context(m.mk_not(ite_context), m);
+            expr_ref negated_ite_negative(m.mk_not(ite_negative), m);
+            expr_ref negated_ite_negative_then(m.mk_not(ite_negative_then), m);
+            expr_ref negated_ite_negative_else(m.mk_not(ite_negative_else), m);
+            expr_ref negated_ite_exchanged(m.mk_not(ite_exchanged), m);
+            expr* negated_ite_guards[] = {negated_ite_context, negated_ite_negative, negated_ite_negative_then,
+                                         negated_ite_negative_else, negated_ite_exchanged};
+            expr* negated_ite_true[] = {context_not_q, not_r, q, r, not_r};
+            expr* negated_ite_false[] = {not_r, context_not_q, not_r, context_not_q, context_not_q};
+            expr_ref negated_ite_compound_guard(m.mk_ite(p, and3_rest, q), m);
+            expr_ref negated_ite_compound(m.mk_not(negated_ite_compound_guard), m);
+            expr_ref negated_ite_compound_expected(m.mk_not(and3_rest), m);
+            expr_ref negated_ite_unmatched_guard(m.mk_ite(context_and, q, r), m);
+            expr_ref negated_ite_unmatched(m.mk_not(negated_ite_unmatched_guard), m);
+            expr_ref negated_ite_unrelated(m.mk_not(ite_unrelated), m);
+            for (bool left : {true, false}) {
+                for (unsigned i = 0; i < 5; ++i)
+                    contextual(negated_ite_guards[i], left ? negated_ite_true[i] : negated_ite_false[i], left, true);
+                contextual(negated_ite_compound, left ? negated_ite_compound_expected.get() : context_not_q.get(),
+                           left, true);
+            }
+            for (bool complemented : {false, true}) {
+                expr_ref literal(complemented ? context_not_p : p, m);
+                expr_ref negated_ite_atoms_guard(m.mk_ite(literal, context_atoms, q), m);
+                expr_ref negated_ite_depth_guard(m.mk_ite(literal, deep, q), m);
+                expr_ref negated_ite_nodes_guard(m.mk_ite(literal, else_over_nodes, q), m);
+                expr_ref negated_ite_atoms(m.mk_not(negated_ite_atoms_guard), m);
+                expr_ref negated_ite_depth(m.mk_not(negated_ite_depth_guard), m);
+                expr_ref negated_ite_nodes(m.mk_not(negated_ite_nodes_guard), m);
+                for (bool left : {true, false}) {
+                    contextual(negated_ite_atoms, nullptr, left, false);
+                    contextual(negated_ite_depth, nullptr, left, false);
+                    contextual(negated_ite_nodes, nullptr, left, false);
+                    contextual(negated_ite_unmatched, nullptr, left, false);
+                    contextual(negated_ite_unrelated, nullptr, left, false);
+                    expr_ref source(contextual_source(complemented ? negated_ite_negative : negated_ite_context, left), m);
+                    expr* inner = to_app(source)->get_arg(left ? 1 : 2);
+                    expr_ref observer(m.mk_app(relation_f, inner), m);
+                    expr_ref shared(left ? m.mk_ite(p, inner, observer) : m.mk_ite(p, observer, inner), m);
+                    check(basic, shared, nullptr);
+                    {
+                        auto mark = a.mark();
+                        auto id = bridge.import_expr(source);
+                        auto slot = a.add_root(a.arg(id, left ? 1 : 2));
+                        auto nodes = a.num_nodes();
+                        arena::node_id result;
+                        symbol label;
+                        ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
+                        ++rejected;
+                        a.remove_root(slot);
+                        a.rollback(mark);
+                        ENSURE(a.num_nodes() == 0 && a.check_invariant());
+                    }
+                }
+            }
             expr_ref negated_and(m.mk_not(context_and), m);
             expr_ref negated_and_reverse(m.mk_not(context_and_reverse), m);
             expr_ref negated_or(m.mk_not(context_or), m);
@@ -1520,6 +1575,10 @@ void tst_arena_certified_expansion() {
                 contextual(negated_equal, q, false, false);
                 contextual(negated_implies, context_not_q, true, false);
                 contextual(negated_implies, nullptr, false, false);
+                contextual(negated_ite_context, context_not_q, true, false);
+                contextual(negated_ite_context, not_r, false, false);
+                contextual(negated_ite_negative_else, r, true, false);
+                contextual(negated_ite_negative_else, context_not_q, false, false);
             }
             boolean_params.reset();
             boolean_params.append(else_params);

@@ -168,6 +168,14 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                     };
                     if (b.is_basic(guard, OP_NOT) && b.a.num_args(guard) == 1) {
                         auto positive = b.a.arg(guard, 0);
+                        if (b.is_basic(positive, OP_ITE) && b.a.num_args(positive) == 3) {
+                            auto sign = polarity(b.a.arg(positive, 0));
+                            if (!sign) return false;
+                            bool truth = sign > 0 ? branch : !branch;
+                            auto condition = b.negate(b.a.arg(positive, truth ? 1 : 2));
+                            value = b.mk_basic(OP_ITE, {condition, b.a.arg(inner, 1), b.a.arg(inner, 2)});
+                            return true;
+                        }
                         if (b.a.num_args(positive) != 2 ||
                             !(b.is_basic(positive, OP_AND) || b.is_basic(positive, OP_OR) ||
                               b.is_basic(positive, OP_EQ) || b.is_basic(positive, OP_XOR) ||
