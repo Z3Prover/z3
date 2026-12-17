@@ -7,7 +7,7 @@ from html import escape
 from math import cos, pi, sin
 from pathlib import Path
 
-from lean_proof_summary import ARENA_COLUMNS, arena_results, read_records
+from lean_proof_summary import ARENA_COLUMNS, arena_results, arena_rule_label, read_records
 
 
 COLORS = {
@@ -59,7 +59,7 @@ def rule_graphic(rule):
             note = "; expectations not met" if problems else ""
             parts.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="2" fill="{COLORS[status]}"{stroke}>'
                          f'<title>Case {i}, {name}: {status}{note}</title></circle>')
-    parts.append(f'</svg><code>{key}</code></li>')
+    parts.append(f'</svg><code>{escape(arena_rule_label(rule["key"], rule["group"]))}</code></li>')
     return "".join(parts)
 
 
@@ -86,7 +86,8 @@ def page(records, revision, run_id, date):
     rows = []
     for key, group, ok, total, scripts, verified in results:
         cells = "".join(f"<td>{escape(text)}</td>" for text in (group, f"{ok}/{total}", scripts, verified))
-        rows.append(f'<tr><th scope="row"><code>{escape(key)}</code></th>{cells}</tr>')
+        label = escape(arena_rule_label(key, group))
+        rows.append(f'<tr><th scope="row" title="{escape(key)}"><code>{label}</code></th>{cells}</tr>')
     run_link = (f' <a href="https://github.com/Z3Prover/z3/actions/runs/{run_id}">Nightly run and logs</a>.'
                 if run_id is not None else "")
     legend = " ".join(

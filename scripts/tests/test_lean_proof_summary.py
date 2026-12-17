@@ -137,9 +137,10 @@ class TestLeanProofSummary(unittest.TestCase):
             dict(key="rewrite", slug="rewrite", group="Legacy proof object", status="PARTIAL", verified="N/A",
                  tests=[dict(name="known-gap", problems=[]),
                         dict(name="regression", problems=["regression: expected ACCEPT, got FAIL"])]),
-            dict(key="log-bv", slug="log-bv", group="Clause log", status="UNSUPPORTED", verified="UNSUPPORTED",
+            dict(key="log bv", slug="log-bv", group="Clause log (sat.smt)", status="UNSUPPORTED", verified="UNSUPPORTED",
                  tests=[dict(name="known-unsupported", problems=[])]),
-            dict(key="log-rup", slug="log-rup", group="Clause log", status="NO CASE", verified="NO CASE", tests=[]),
+            dict(key="log rup", slug="log-rup", group="Clause log (sat.smt)", status="NO CASE", verified="NO CASE",
+                 tests=[]),
         ]
         text = self.summarize([("Lean Arena inference rule tests", "arena", "gate", 1, 21, ""),
                                ("Lean reconstruction tests", "unittest", "gate", 0, 5, self.log)], arena=arena)
@@ -147,8 +148,8 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertLess(text.index("coverage by inference rule"), text.index("### Lean reconstruction tests"))
         self.assertIn("**3 cases** target **2 of 3 inference rules**", text)
         self.assertIn("| `rewrite` | Legacy proof object | 1/2 | PARTIAL | N/A |", text)
-        self.assertIn("| `log-bv` | Clause log | 1/1 | UNSUPPORTED | UNSUPPORTED |", text)
-        self.assertIn("| `log-rup` | Clause log | 0/0 | NO CASE | NO CASE |", text)
+        self.assertIn("| `bv` | Clause log (sat.smt) | 1/1 | UNSUPPORTED | UNSUPPORTED |", text)
+        self.assertIn("| `rup` | Clause log (sat.smt) | 0/0 | NO CASE | NO CASE |", text)
         self.assertIn("| `rewrite/regression` | regression: expected ACCEPT, got FAIL |", text)
 
     def test_arena_setup_failure_does_not_report_unmeasured_coverage(self):
@@ -161,7 +162,8 @@ class TestLeanProofSummary(unittest.TestCase):
             dict(key="rewrite <x>", group="Legacy", status="PARTIAL", verified="N/A",
                  tests=[dict(name="internal case name", problems=["internal case detail"],
                              observed=dict(scripts={"a": "ACCEPT", "b": "FAIL"}))]),
-            dict(key="log-rup", group="Clause log", status="NO CASE", verified="NO CASE", tests=[]),
+            dict(key="log rup", group="Clause log (sat.smt)", status="NO CASE", verified="NO CASE", tests=[]),
+            dict(key="th-lemma arith farkas", group="Theory lemmas", status="NO CASE", verified="N/A", tests=[]),
         ]
         html = page(records, "abc123", 42, "2026-12-17 02:00 UTC")
         self.assertIn("0/1 cases passed", html)
@@ -174,6 +176,11 @@ class TestLeanProofSummary(unittest.TestCase):
         self.assertIn('data-rule="rewrite &lt;x&gt;"', html)
         self.assertIn("Lean scripts PARTIAL, verified checker N/A", html)
         self.assertIn("Case 1, Lean scripts: PARTIAL; expectations not met", html)
+        figure, table = html.split("</figure>", 1)
+        for key, label in (("log rup", "rup"), ("th-lemma arith farkas", "arith farkas")):
+            self.assertIn(f'data-rule="{key}"', figure)
+            self.assertIn(f'<code>{label}</code>', figure)
+            self.assertIn(f'title="{key}"><code>{label}</code>', table)
         self.assertIn('stroke-dasharray="3 3"', html)
         self.assertNotIn("internal case name", html)
         self.assertNotIn("internal case detail", html)
