@@ -1708,6 +1708,19 @@ namespace smt {
             static_cast<theory_special_relations*>(th)->get_specrels(rels);
     }
 
+    void context::get_extensible_specrels(func_decl_set& rels) const {
+        family_id fid = m.get_family_id("specrels");
+        theory* th = get_theory(fid);
+        if (th)
+            static_cast<theory_special_relations*>(th)->get_extensible_specrels(rels);
+    }
+
+    bool context::extend_tc_models(func_decl_set const& rels, proto_model& mdl, func_decl_ref_vector& tcs) const {
+        family_id fid = m.get_family_id("specrels");
+        theory* th = get_theory(fid);
+        return !th || static_cast<theory_special_relations*>(th)->extend_tc_models(rels, mdl, tcs);
+    }
+
 
     void context::relevant_eh(expr * n) {
         if (b_internalized(n)) {

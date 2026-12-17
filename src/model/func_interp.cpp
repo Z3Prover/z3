@@ -248,6 +248,7 @@ void func_interp::init_table() {
 }
 
 void func_interp::del_entry(unsigned idx) {
+    reset_interp_cache();
     auto* e = m_entries[idx];
     if (m_entry_table) 
         m_entry_table->remove(e);    
