@@ -1,3 +1,94 @@
+## Current arena1 handoff: ten tenelevenths-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for tenelevenths atan plus odd
+integral pi. Keep exact10/11 multiplication, tan(10*atan(r)/11), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Scale the principal
+range by10/11 and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8,1/16,1/32,1/64,1/128,1/256,1/512,1/1024,1/2048,1/4096,1/8192,1/16384,1/32768,1/65536,1/131072,1/262144,1/524288,1/1048576,1/2097152,1/5,2/3,3/4,4/5,5/6,6/7,7/8,8/9,9/10 or10/11; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+1779 scoped controls and14 harness tests pass. Retain three hundred twenty guarded accepts/
+1920 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers19-882ms,
+final bridge312ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-atan10elevenths-tangent.
+
+Changed and preservation checks share one361-DAG compiled replay:31 matrix
+rows and330 variants. Validate all thirty retained rows' historical artifacts
+and ACCEPT0 outcomes; no separate preservation library or timing is needed.
+
+Preserve396 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame397. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+Always call run.write_certification_history(history). Preserve every historical object, receipt and artifact hash without
+schema changes, pretty-printing, evidence removal or Git history rewriting.
+
+## Published arena1 handoff: negated ternary context rewrites complete
+
+Published `d90b44e5ad467156427dce42f7b070b9505aabb5` to origin/arena1.
+Immediately dispatched Bench run50052680284 with arena_ref=arena1 and
+refresh_nfv=false, then actually pulled origin arena with --no-commit --no-ff:
+already up to date. HEAD equals origin/arena1. No publisher, CoZ3, Pages or
+live-visual verification was performed. Carry this local receipt into the
+next genuine milestone; do not make a standalone handoff push.
+
+Next track is accept. SQL marks rewrite-after-atan9tenths-tangent done and
+accept-after-choice-context-negated-ternary pending. Keep schedule5 active.
+Do not overlap worktree/cache writers; aggregate worker ceiling eight,
+normally four proof/build and two native-test workers.
+Work only in C:\z3arena-gaps on arena1. Preserve C:\z3arena and stashes.
+
+Ten genuine Basic row39 frozen native declines became exact PASS.
+Match one NOT around ternary AND/OR, with an operand exactly the outer
+condition or its exact NOT. A dominating literal selects the correct
+inner arm; otherwise retain NOT around the binary remainder in original
+operand order. Do not recursively push negations or infer equivalence.
+Keep all option gates, single-use/privacy/non-root checks and the independent
+Choice packet's32 nodes/depth12/three atoms/four leaves/64 choices.
+Four-argument, unrelated and value-arm-only negated-ITE guards stay refused.
+
+Direct/public checks cover both operators, all three operand positions,
+literal polarities, both outer branches, gates, extra atoms, depth/nodes,
+sharing and retained roots, with proofs on/off.
+First incremental four-worker build31.942s; two native suites20.962s.
+Frozen/current ten-case commands0.510/0.260s.
+All426 prior signatures/2556 artifacts remain exact: retained replay
+4.641/4.520s. Native inventory is now436 signatures/2616 artifacts.
+Read-only proof/cache authentication11.756s;396-frame local render77.958s.
+No failed builds, increased proof limits, F*/Pulse replay, unrelated tests
+or second native build. Command walls are not an end-to-end timeline.
+
+Preserve396 exact history frames,37 matrix scopes,1145 case dictionaries,
+1130 matrix ACCEPT/15 PARTIAL/zero unsupported and350 earlier native-DAG
+ACCEPT0 cases. Matrix bytes unchanged. History is84,275,008 bytes.
+Always call run.write_certification_history(history), retaining every
+historical object, receipt and artifact hash and the100MiB blob ceiling.
+
+All524 proof-source/mirror/checked identities,171 producers,1732 scoped
+controls and3347 global controls authenticate unchanged.
+Evidence:build/arena-producer-choice-context-negated-ternary.
+Latest native templates:choice-context-negated-ternary-{prepare,round,record,cache,audit}.py.
+Latest clean acceptance templates:atan9tenths-tangent-{prepare,round,controls,cache,record,audit}.py.
+Never rerun completed phases in place or overwrite historical receipts.
+Current acceptance source supports exact9/10 as well as earlier whitelist
+entries; bare253 remains PARTIAL1 and arbitrary rationals stay unsupported.
+No next acceptance candidate or helper has been prepared.
+
+Native SHA256:7d281bad91491443cb7d85f659f62e7e55b61224bc58af03453de9a7c7211efd.
+Basic source:9110632202ba1de3a20c357f38c01564b96020e390a75c987b5d4cf2a5115c22.
+Expansion test:d3a3ab160ca2303a832c62f4ac8cbe0a985a3e15198d7e0dc0baadb3bb98d373.
+Production stamp:d99b6a2b2bb76f294e19f09d80646df329d68e5ea69b60c702c0edcf321710d5.
+Private warm cache remains
+/home/nbjorner/.cache/copilot-runs/arena-integrate-ae357ba44-checker-bb11b4ed.
+Windows Python extracts Windows native DAGs; WSL handles proofs/replay/cache.
+No owned validation/build process remains. Next batch needs ten real
+compiled PARTIAL-to-ACCEPT0 conversions, not plumbing or pending-count gains.
+
 ## Current arena1 handoff: ten negated ternary AND/OR branch-context inner ITE Choice gains
 
 Ten genuine frozen Basic row39 certified declines become exact native PASS:
