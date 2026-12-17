@@ -44,6 +44,7 @@
 | Function witness instances | 2189 | 2390 | 342 | 4495 |
 | Leibniz variable instances | 2199 | 2390 | 333 | 4495 |
 | Bounded equational overlaps | 2200 | 2390 | 333 | 4495 |
+| Diagonal function witnesses | 2194 | 2390 | 334 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -82,6 +83,7 @@
 | SEU957 function witness instance | 0 | 1 | 1 |
 | NUM637 Leibniz variable instance | 0 | 1 | 1 |
 | NUM713 bounded equational overlaps | 0 | 1 | 1 |
+| SEU894 diagonal function witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1410,6 +1412,41 @@ With `tptp.bounded_overlaps=false` it times out.
 **Full-corpus comparison.** The 16-worker sweep solved **2,200** of 4,495 problems at 5 s, compared with **2,199** in the preceding published sweep under the same settings. Fast Vampire misses stayed at **333**. The raw comparison had 8 gains and 7 losses. A six-worker paired recheck of all 15 reproduced 2 gains and no losses; the other 13 were 2-3 s `ITP`, `NUM` and `COM` problems solved by both binaries. There were no contradictory verdicts or new `BUG` results, and Vampire measurements were reused.
 
 Reproduced gains: `ALG280^5.p`, `NUM713^1.p`.
+
+### SEU894^5: project existential conclusions at a diagonal witness
+
+Vampire proved `Problems/SEU/SEU894^5.p` in under 0.1 s. The previous
+Z3 timed out on the 5 s run.
+
+**Informal proof.** For any `F`, choose `G = F`. If the antecedent holds,
+`G` has a unique fixed point and therefore has a fixed point. That point
+is also a fixed point of `F`. Neither uniqueness nor the closure
+condition on `G` is needed for this implication.
+
+**What Vampire did.** Negating the conjecture gives a Skolem function
+`sK0` with no fixed point (`f14`), but also gives a fixed point `sK2(G)`
+for every `G` (`f10`). Constrained superposition substitutes `G = sK0`
+and overlaps the equations at `sK0(sK2(sK0))`, producing a reflexive
+disequality (`f20`) and then the empty clause (`f21`).
+
+**Change.** The lambda-witness simplifier now recognizes a direct
+projection of an existential premise into an existential conclusion
+after choosing an enclosing variable of the function's sort. It checks
+that the conclusion is independent of the witness binder, the inner
+binders have matching sorts, and an exact conjunct match holds after
+abstracting the enclosing function to the witness binder. It then
+replaces the whole witness existential by `true`; it does not add
+quantifier instances to the search. Tests check the projection and
+reject a near match with the opposite equality polarity.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,194**
+of 4,495 problems, versus **2,200** in the preceding sweep. Raw gains
+and losses were 9 and 15; fast Vampire misses changed **333 -> 334**.
+Paired rechecks of all 24 changes reproduced one gain and no losses:
+`SEU894^5.p` went from timeout to **0.017 s** (0.052 s in the sweep).
+Both binaries solved the other 23 cases in the paired runs. There were
+no contradictory verdicts or new `BUG` results; Vampire measurements
+were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
