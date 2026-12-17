@@ -52,6 +52,7 @@
 | Nested equational witnesses | 2235 | 2390 | 313 | 4495 |
 | Goal disequality instances | 2241 | 2390 | 314 | 4495 |
 | Goal disequality term literals | 2249 | 2390 | 309 | 4495 |
+| Induction goal instances | 2251 | 2390 | 308 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -98,6 +99,7 @@
 | SEU619 nested equational witnesses | 0 | 1 | 1 |
 | SEU517/600/649/715 goal disequality instances | 0 | 4 | 4 |
 | SEU604/ANA113 goal disequality term literals | 0 | 2 | 2 |
+| NUM636^3 induction goal instance | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1754,6 +1756,39 @@ gains and 4 raw losses. Fast Vampire proofs missed by Z3 fell from
 problems solved by both binaries in 2.1–3.0 s. No verdicts became
 contradictory and no new `BUG` results appeared. Vampire measurements
 were reused.
+
+### NUM636^3: instantiate induction with the goal predicate
+
+The conjecture says `succ` has no fixed point. The problem supplies
+induction and the base and step lemmas for `m(x) := succ(x) != x`.
+
+**Vampire's proof.** Skolemizing the negated goal gives `succ(c) = c`
+(`f44`). Since `one` is not a successor, `one != c` (`f50`).
+Injectivity then gives `succ(x) = c => x = c` (`f52`). Thus the
+predicate `x != c` holds at `one` and is preserved by `succ`. Induction
+makes it hold everywhere, contradicting `c = c`. Vampire specializes
+the induction clauses to this predicate (`f227`) and closes the
+contradiction in `f261`–`f278`. The fresh proof took 0.05 s wall time.
+
+**Z3's route.** The problem already provides a shorter proof: induction
+with `m` gives the goal directly from its base and step lemmas.
+Lambda unfolding had removed the named predicate `m`, and search did
+not recover the corresponding induction instance in 5 s. Z3 now builds
+the lambda from a negated unary universal goal and adds one instance
+of a matching universal predicate rule. The rule must conclude that
+the predicate holds everywhere and have an asserted instance of a
+ground base case. The instance keeps all of the rule's premises; the
+base check only controls when to generate it. The regression test
+times out on the pinned old binary and passes with the change.
+
+**Full-corpus comparison.** At 5 s per problem with 16 workers,
+Z3 solved **2,251 of 4,495**, versus **2,249** before. The raw sweep
+showed six gains and four losses; fast Vampire proofs missed fell
+from **309 to 308**. Paired rechecks of all ten changed verdicts
+confirmed one gain and no losses: `NUM636^3` went from timeout to
+**0.027 s** (0.030 s in the sweep). Both binaries solved the other
+nine cases in the recheck. There were no contradictory verdicts or
+new `BUG` results, and the Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
