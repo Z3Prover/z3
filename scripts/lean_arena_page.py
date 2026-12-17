@@ -4,9 +4,75 @@
 import argparse
 from datetime import datetime, timezone
 from html import escape
+from math import cos, pi, sin
 from pathlib import Path
 
-from lean_proof_summary import ARENA_COLUMNS, arena_results, read_records
+from lean_proof_summary import ARENA_COLUMNS, arena_results, arena_rule_label, read_records
+
+
+COLORS = {
+    "ACCEPT": "#34d399",
+    "PARTIAL": "#fb923c",
+    "UNSUPPORTED": "#c084fc",
+    "FAIL": "#f87171",
+    "UNSOUND": "#f472b6",
+    "NO CASE": "none",
+    "N/A": "#4b5563",
+}
+
+
+def case_status(test, route):
+    states = set(test.get("observed", {}).get(route, {}).values())
+    if "UNSOUND" in states:
+        return "UNSOUND"
+    if states == {"ACCEPT"}:
+        return "ACCEPT"
+    if states & {"ACCEPT", "PARTIAL"}:
+        return "PARTIAL"
+    if states:
+        return "UNSUPPORTED" if states == {"UNSUPPORTED"} else "FAIL"
+    return None
+
+
+def rule_graphic(rule):
+    key = escape(rule["key"])
+    scripts, verified = rule["status"], rule["verified"]
+    label = f"{key}: Lean scripts {scripts}, verified checker {verified}"
+    parts = [f'<li class="rule" data-rule="{key}"><svg width="64" height="62" viewBox="0 0 64 62" '
+             f'role="img" aria-label="{label}"><title>{label}</title>']
+    if scripts == "NO CASE" and verified in ("NO CASE", "N/A"):
+        parts.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-dasharray="3 3"/>')
+    else:
+        parts.extend(
+            f'<path d="M32 16a15 15 0 0 {sweep} 0 30Z" fill="{COLORS[status]}"/>'
+            for sweep, status in enumerate((scripts, verified))
+        )
+        parts.append('<circle cx="32" cy="31" r="15" fill="none" stroke="#9ca3af" stroke-width=".75"/>')
+        parts.append('<path d="M32 16v30" stroke="#111827"/>')
+    for route, side, name in (("scripts", -1, "Lean scripts"), ("verified", 1, "Verified checker")):
+        dots = [(i, status, test["problems"]) for i, test in enumerate(rule["tests"], 1)
+                if (status := case_status(test, route))]
+        for n, (i, status, problems) in enumerate(dots):
+            angle = pi * ((n + .5) / len(dots) - .5)
+            x, y = 32 + side * 22 * cos(angle), 31 + 22 * sin(angle)
+            stroke = ' stroke="white"' if problems else ""
+            note = "; expectations not met" if problems else ""
+            parts.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="2" fill="{COLORS[status]}"{stroke}>'
+                         f'<title>Case {i}, {name}: {status}{note}</title></circle>')
+    parts.append(f'</svg><code>{escape(arena_rule_label(rule["key"], rule["group"]))}</code></li>')
+    return "".join(parts)
+
+
+def coverage_graphic(records):
+    groups = {}
+    for rule in records:
+        groups.setdefault(rule["group"], []).append(rule)
+    panels = []
+    for group, rules in groups.items():
+        wide = " wide" if len(rules) > 12 else ""
+        panels.append(f'<div class="rule-group{wide}"><h2>{escape(group)}</h2><ul>'
+                      + "".join(rule_graphic(rule) for rule in rules) + "</ul></div>")
+    return '<figure class="coverage" aria-label="Inference rule coverage graphic">\n' + "\n".join(panels) + "\n</figure>"
 
 
 def page(records, revision, run_id, date):
@@ -20,7 +86,14 @@ def page(records, revision, run_id, date):
     rows = []
     for key, group, ok, total, scripts, verified in results:
         cells = "".join(f"<td>{escape(text)}</td>" for text in (group, f"{ok}/{total}", scripts, verified))
-        rows.append(f'<tr><th scope="row"><code>{escape(key)}</code></th>{cells}</tr>')
+        label = escape(arena_rule_label(key, group))
+        rows.append(f'<tr><th scope="row" title="{escape(key)}"><code>{label}</code></th>{cells}</tr>')
+    run_link = (f' <a href="https://github.com/Z3Prover/z3/actions/runs/{run_id}">Nightly run and logs</a>.'
+                if run_id is not None else "")
+    legend = " ".join(
+        f'<span><i class="swatch" style="background:{color}"></i>{status}</span>'
+        for status, color in COLORS.items() if status != "NO CASE"
+    )
     return f"""<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -29,14 +102,31 @@ def page(records, revision, run_id, date):
 <style>
   :root {{ color-scheme: light dark; }}
   body {{ font: 1rem system-ui, sans-serif; max-width: 70rem; margin: auto; padding: 1rem; }}
+  .coverage {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+    gap: 1rem; margin: 0 0 1.5rem; }}
+  .rule-group {{ background: #111827; color: #e5e7eb; padding: 1rem; border-radius: .5rem; }}
+  .rule-group.wide {{ grid-column: 1 / -1; }}
+  .rule-group h2 {{ margin: 0 0 .5rem; font-size: 1rem; }}
+  .rule-group ul {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    gap: .5rem; padding: 0; margin: 0; list-style: none; }}
+  .rule {{ display: flex; flex-direction: column; align-items: center; text-align: center;
+    overflow-wrap: anywhere; font-size: .8rem; }}
+  .legend {{ display: flex; flex-wrap: wrap; gap: .75rem; }}
+  .swatch {{ display: inline-block; width: .75rem; height: .75rem; margin-right: .25rem;
+    border-radius: 50%; border: 1px solid GrayText; }}
   .results {{ overflow-x: auto; }}
   table {{ width: 100%; border-collapse: collapse; }}
   th, td {{ text-align: left; padding: .5rem; border-bottom: 1px solid GrayText; }}
 </style>
+<main>
+{coverage_graphic(records)}
 <h1>Lean Arena: Z3 inference rules</h1>
-<p>Measured {escape(date)} on Z3 revision <code>{escape(revision[:12])}</code>.
-<a href="https://github.com/Z3Prover/z3/actions/runs/{run_id}">Nightly run and logs</a>.</p>
+<p>Measured {escape(date)} on Z3 revision <code>{escape(revision[:12])}</code>.{run_link}</p>
 <p><strong>{passed}/{cases} cases passed</strong>, targeting {targeted} of {len(results)} catalog rules.</p>
+<p>Each disk is one inference rule: Lean scripts on the left, verified checker on the right.
+Dots show observed case results. A white outline on a dot marks a case that missed its expectations.
+A dashed disk means no rule step was observed. Hover over a disk or dot for its status.</p>
+<p class="legend">{legend}</p>
 <p>The case count measures pinned expectations. The route columns show what the checkers accepted:
 ACCEPT (all sampled steps), PARTIAL (some), FAIL or UNSUPPORTED (none), UNSOUND (a mutant accepted),
 NO CASE (no observed step), and N/A (verified checker not applicable).</p>
@@ -48,6 +138,7 @@ NO CASE (no observed step), and N/A (verified checker not applicable).</p>
 </tbody>
 </table>
 </div>
+</main>
 </html>
 """
 

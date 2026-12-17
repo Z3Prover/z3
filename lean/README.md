@@ -40,9 +40,10 @@ rules without cases, and separates script coverage from verified checker
 coverage. Whole-proof regressions and benchmark probes remain separate.
 
 Scheduled Z3 nightly runs also update the [public Lean Arena page](https://z3prover.github.io/coz3/lean-arena.html)
-from the same rule results. It links back to the run that measured them and
-keeps the previous report if a nightly run produces no Arena data. Manual runs
-do not publish to the site.
+from the same rule results. The rule graphic comes first, followed by its
+legend and the results table. The page links back to the run that measured
+the results and keeps the previous report if a nightly run produces no Arena
+data. Manual runs do not publish to the site.
 
 Bench is private. The workflow uses the `Z3_CI_APP_CLIENT_ID` and
 `Z3_CI_APP_PRIVATE_KEY` of the Z3 CI GitHub App to read only that repository,

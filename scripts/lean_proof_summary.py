@@ -186,6 +186,14 @@ def rule_summary(rules, limit=5):
 ARENA_COLUMNS = ("Inference rule", "Group", "Cases passed / total", "Lean scripts", "Verified checker")
 
 
+def arena_rule_label(key, group):
+    """Omit the prefix already given by the display group."""
+    for label, prefix in (("Clause log (sat.smt)", "log "), ("Theory lemmas", "th-lemma ")):
+        if group == label and key.startswith(prefix):
+            return key[len(prefix):]
+    return key
+
+
 def arena_results(records):
     rows = []
     for rule in records:
@@ -215,7 +223,8 @@ def arena_section(checks, records):
               "`PARTIAL` means some checked; `FAIL` or `UNSUPPORTED` means none checked; "
               "`UNSOUND` means a mutant was accepted. `NO CASE` means no step was observed. "
               "`N/A` means the verified checker does not apply to legacy proof rules.", ""]
-    lines += table(ARENA_COLUMNS, [["`%s`" % key, group, "%d/%d" % (passed, total), scripts, verified]
+    lines += table(ARENA_COLUMNS, [["`%s`" % arena_rule_label(key, group), group,
+                                    "%d/%d" % (passed, total), scripts, verified]
                                   for key, group, passed, total, scripts, verified in results])
     if failures:
         lines += ["", "**Cases that failed their expectations**", ""]
