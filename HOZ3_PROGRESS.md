@@ -66,6 +66,7 @@
 | Definition witnesses via unit facts | 2271 | 2390 | 294 | 4495 |
 | Surjectivity hypothesis instances | 2272 | 2390 | 291 | 4495 |
 | Primitive equality witnesses | 2275 | 2390 | 291 | 4495 |
+| Joint primitive equality witnesses | 2279 | 2390 | 286 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -126,6 +127,7 @@
 | PUZ140^1 definition witness via unit facts | 0 | 1 | 1 |
 | SYO334^5 surjectivity hypothesis instances | 0 | 1 | 1 |
 | SEV085^5 primitive equality witness | 0 | 1 | 1 |
+| SEV064/066/095/100/101^5 joint primitive equality witnesses | 0 | 5 | 5 |
 
 ## Reproduce the comparison
 
@@ -2421,6 +2423,48 @@ The other eight cases are 2.2–2.9 s GRA, ITP, NUM and SEU boundary
 problems solved by both binaries on recheck. The raw count of fast
 Vampire proofs missed by Z3 stayed at 291. There were no contradictory
 verdicts or new `BUG` results; Vampire measurements were reused.
+
+### SEV064^5: joint primitive witnesses for relations with extra arguments
+
+The conjecture asks for two relations `R₂₇, R₂₈ : ($i>$o) → ($i>$o) → $i →
+o` whose pointwise disjunction `R w := R₂₇ · · w ∨ R₂₈ · · w` is reflexive
+and transitive at every `w`, yet fails to relate `λx. ⊤` and `λx. ⊥` at
+some `w`. Informally: take both relations to be `λX Y w. X = Y`. The
+disjunction is then equality, which is reflexive and transitive, and
+`λx. ⊤ ≠ λx. ⊥`.
+
+Vampire proves it in 0.029 s with six primitive instantiations followed
+by β-normalization and equality-proxy clausification, the same route as
+SEV085^5. The SEV085^5 pass did not fire here because it accepted only
+`A → A → o` binders, not relations with a trailing world argument. It
+also replaced just the first qualifying binder, while this goal needs
+both.
+
+**Change.** `tptp_primitive_witness_simplifier` now:
+- also accepts curried relations `A → A → Zs → o` and uses the witness
+  `λx y zs. x = y`, which ignores the trailing arguments;
+- instantiates all qualifying binders together in one instance and keeps
+  the remaining binders existential, so disjunctions and conjunctions of
+  reflexive relations are covered.
+
+The regression test adds a disjunctive two-relation case with a world
+argument. It is proved over sets and not over `$i`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,279 of 4,495** problems versus **2,275** at baseline: seven raw gains
+and three raw losses. Paired rechecks of all ten changed verdicts
+confirmed **five gains and no losses**:
+
+- `SEV064^5`: timeout → **0.020 s** (Vampire 0.029 s)
+- `SEV066^5`: timeout → **0.021 s** (Vampire 0.042 s)
+- `SEV095^5`: timeout → **0.023 s** (Vampire 4.347 s)
+- `SEV100^5`: timeout → **0.023 s** (Vampire 0.024 s)
+- `SEV101^5`: timeout → **0.017 s** (Vampire 0.030 s)
+
+The other five cases are 2.3–2.9 s GRA, ITP and NUM boundary problems
+solved by both binaries on recheck. Fast Vampire proofs missed by Z3 fell
+from 291 to 286 in the raw sweep. There were no contradictory verdicts or
+new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
