@@ -458,6 +458,23 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
 
+    def test_tptp_curried_patterns(self):
+        (self.root / "curried.p").write_text(
+            "thf(in_type,type,in:$i>$i>$o).\nthf(pow_type,type,pow:$i>$i).\n"
+            "thf(i,axiom,![A:$i,B:$i]: ((![X:$i]: ((in @ X @ B) => (in @ X @ A))) "
+            "=> (in @ B @ (pow @ A)))).\n"
+            "thf(e,axiom,![A:$i,B:$i,X:$i]: ((in @ B @ (pow @ A)) => ((in @ X @ B) => (in @ X @ A)))).\n"
+            "thf(goal,conjecture,![A:$i,X:$i]: ((in @ X @ (pow @ A)) "
+            "=> (in @ (pow @ X) @ (pow @ (pow @ A))))).\n"
+        )
+        result = self.run_z3("-tptp", "-T:5", "curried.p")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("% SZS status Theorem\n", result.stdout)
+        # Multi-patterns of partial applications in[X] and pow[A] loop.
+        result = self.run_z3("-tptp", "-T:2", "tptp.curried_patterns=false", "curried.p")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_subset_witness(self):
         cases = [
             ("![C:$i,R:$i>$o]: ((R @ C) <=> ?[P:$i>$o]: "

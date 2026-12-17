@@ -38,6 +38,7 @@ struct pattern_inference_params {
     bool                          m_pi_pull_quantifiers;
     int                           m_pi_nopat_weight = -1;
     bool                          m_pi_avoid_skolems = true;
+    bool                          m_pi_curried_patterns = false;
     bool                          m_pi_warnings;
     
     pattern_inference_params(params_ref const & p = params_ref()) {

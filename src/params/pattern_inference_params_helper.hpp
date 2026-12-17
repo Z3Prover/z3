@@ -26,6 +26,7 @@ Abstract:
   UINT_(non_nested_arith_weight,  "non_nested_arith_weight",  10,     "default weight for quantifiers where the only available pattern has non nested arithmetic terms") \
   BOOL_(pull_quantifiers,         "pull_quantifiers",         true,   "pull nested quantifiers, if no pattern was found") \
   BOOL_(avoid_skolems,            "avoid_skolems",            true,   "avoid skolem functions when computing patterns") \
+  BOOL_(curried_patterns,         "curried_patterns",         false,  "do not decompose a pattern into a multi-pattern when one of its pieces is strictly more general than another candidate term (a looping partial application in curried encodings)") \
   BOOL_(warnings,                 "warnings",                 false,  "enable/disable warning messages in the pattern inference module")
 
 Z3_DEFINE_MODULE_PARAMS(pattern_inference_params_helper, "pi", PATTERN_INFERENCE_PARAMS_HELPER_LIST, "pattern inference (heuristics) for universal formulas (without annotation)");

@@ -189,6 +189,7 @@ class pattern_inference_cfg :  public default_rewriter_cfg {
 
     ptr_buffer<app> m_args;
     app* mk_pattern(app* candidate);
+    bool is_looping_partial_application(app* p);
 
     void candidates2unary_patterns(ptr_vector<app> const & candidate_patterns,
                                    ptr_vector<app> & remaining_candidate_patterns,
