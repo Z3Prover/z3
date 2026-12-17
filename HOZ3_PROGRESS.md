@@ -59,6 +59,7 @@
 | Guarded hypothesis triggers | 2253 | 2390 | 303 | 4495 |
 | Lambda-pattern instances | 2257 | 2390 | 300 | 4495 |
 | Nested universal clauses | 2265 | 2390 | 299 | 4495 |
+| Existential witness instances | 2263 | 2390 | 297 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -112,6 +113,7 @@
 | SEU590/681^2 guarded hypothesis triggers | 0 | 2 | 2 |
 | SEU593/701/703^2 lambda-pattern instances | 0 | 3 | 3 |
 | ANA111^1, NUN050^1 nested universal clauses | 0 | 2 | 2 |
+| ANA122^1, CAT038^2 existential witness instances | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -2070,6 +2072,62 @@ confirmed **two gains and no losses**:
 The other ten cases are 2–3.2 s boundary problems solved by both
 binaries on recheck. Fast Vampire proofs missed by Z3 fell from 300
 to 299 in the raw sweep. There were no contradictory verdicts or new
+`BUG` results; Vampire measurements were reused.
+
+### ANA122^1: instantiate negated existentials with closed-term witnesses
+
+The conjecture is HOL Light's `POLYNOMIAL_FUNCTION_CONST`: every
+constant function `λx. c` is a polynomial function, where
+`polynomial_function f` is defined as
+`∃n a. ∀x. f x = sum (0..n) (λi. a i * x^i)`. Informally: take `n = 0`
+and the coefficients `a = λi. c`. Then `sum (0..0) g = g 0`
+(`SUM_SING_NUMSEG`), `x^0 = 1` and `c * 1 = c`, so both sides agree.
+
+Vampire proves it in 0.026 s. Superposition of the definition's clause
+with `SUM_SING_NUMSEG` (`f27`) fixes `n = 0`. Demodulation by `x^0 = 1`
+and `c * 1 = c` (`f30`, `f31`) leaves `c ≠ a(0)` (`f36`), and imitation
+chooses `a = λi. c` (`f37`).
+
+Z3 timed out at 5 s. Reduced variants showed where it stopped. With the
+definition unfolded and even with `n = 0` supplied, Z3 still timed out.
+With the coefficient witness `λi. c` also substituted, it proved the
+goal in 0.023 s. The existing constant-witness passes accept a
+candidate only when the body rewrites to true on its own. Here the check
+needs three axioms, so they never fired.
+
+**Change.** A new preprocessing step, `instantiate_existential_witnesses`,
+looks for goals that entail `¬∃ys. B`, either directly or through a
+Boolean definition `∀xs. P xs = ∃ys. B` applied in a negative goal
+literal. It then adds the instances `¬B[ys := ws]`, which follow from
+the goal by instantiation. The candidate witnesses `ws` are closed
+subterms of `B` of each binder's sort, plus constant functions returning
+closed subterms of the binder's range. The step runs only when some
+binder is function-sorted, with at most 4 candidates per binder and
+8 instances.
+
+A first build again lost `ANA113^1`, although the step added nothing
+there: building the probe terms changed later AST ids. The step now
+probes only goals that contain a function-sorted existential or a
+symbol defined by such a Boolean definition.
+
+The regression test hides the function variable inside a lambda, as
+`sum (λi. a i * x^i)` does. It proves the goal when the constant
+witness works, and must not prove it when the axiom makes the witness
+useless.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,263 of 4,495** problems versus **2,265** at baseline: four raw gains
+and six raw losses. Paired rechecks of all ten changed verdicts
+confirmed **two gains and no losses**:
+
+- `ANA122^1` went from timeout to **0.023 s**.
+- `CAT038^2` (`∀X Y. ∃F. F X = Y ∧ F Y = X`) went from timeout to
+  **0.034 s**. The constant-function instances give `X ≠ Y`, after
+  which Z3 finds the swap function.
+
+The other eight cases are 1.9–3.1 s boundary problems solved by both
+binaries on recheck. Fast Vampire proofs missed by Z3 fell from 299
+to 297 in the raw sweep. There were no contradictory verdicts or new
 `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
