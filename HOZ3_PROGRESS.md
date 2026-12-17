@@ -69,6 +69,7 @@
 | Joint primitive equality witnesses | 2279 | 2390 | 286 | 4495 |
 | Primitive equality hypothesis instances | 2278 | 2390 | 284 | 4495 |
 | Extensionality equivalence instances | 2277 | 2390 | 286 | 4495 |
+| Equational induction instances | 2281 | 2390 | 282 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -132,6 +133,7 @@
 | SEV064/066/095/100/101^5 joint primitive equality witnesses | 0 | 5 | 5 |
 | SYO276^5 primitive equality hypothesis instance | 0 | 1 | 1 |
 | SEV603^1, DAT326^1 extensionality equivalence instances | 0 | 2 | 2 |
+| NUM827^5 equational induction instance | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -2602,6 +2604,61 @@ by both binaries on recheck. The raw count of fast Vampire proofs missed
 by Z3 rose from 284 to 286, from raw-sweep noise. None of the raw losses
 reproduced. There were no contradictory verdicts or new `BUG`
 results; Vampire measurements were reused.
+
+### NUM827^5: equational induction instances at the goal's sides
+
+The conjecture proves `x + 0 = 0 + x` from three Boolean definitions:
+`PA_1` (`x + 0 = x`), `PA_2` (`x + S y = S (x + y)`) and the equational
+induction principle `PA_IND_EQ`:
+`∀P Q : n → n. (P 0 = Q 0 ∧ ∀x. P x = Q x → P (S x) = Q (S x)) →
+∀x. P x = Q x`. Informally: induct with `P := λx. x + 0` and
+`Q := λx. 0 + x`.
+- The base case is `0 + 0 = 0 + 0`.
+- For the step, `S x + 0 = S x` by `PA_1`, and
+  `0 + S x = S (0 + x) = S (x + 0) = S x` by `PA_2`, the induction
+  hypothesis and `PA_1`.
+
+Vampire proves it in 0.010–0.023 s.
+1. Demodulation with `PA_1` turns the Skolemized goal into
+   `0 + sK0 ≠ sK0` (`f55`).
+2. Superposing it into the induction conclusion `P x = Q x` (`f52`) binds
+   `P := (+) 0` (`f116`).
+3. Projection binds `Q := λy. y` (`f168`).
+4. The step and base cases close with `PA_2` and `PA_1`
+   (`f189`–`f215`).
+
+The witnesses are thus read off the two sides of the goal equation.
+
+Z3 timed out at 5 s. Neither E-matching nor MBQI constructs the two
+functions. The existing `instantiate_induction_goal` only handles
+predicate induction `∀P. ¬premises ∨ ∀x. P x`, and it requires the rule
+to be asserted directly. Here the rule is the body of the asserted
+definition `PA_IND_EQ`.
+
+**Change.** A new step, `instantiate_equational_induction_goal`, handles
+a goal `¬∀x. l = r` with a non-Boolean equation.
+- It looks for rules `∀P Q. ¬(premises) ∨ ∀x. P x = Q x`, either asserted
+  or as the right side of `c = ∀…` with `c` asserted.
+- It adds the instance with `P := λx. l` and `Q := λx. r`.
+- After β-reduction, the conclusion is exactly the denied goal, so the
+  instance reduces the goal to the base and step cases. These are then
+  ground or first-order equational obligations.
+
+The regression test proves `x + 0 = 0 + x` from a definitional
+induction principle. It does not prove the false variant
+`x + 0 = S 0 + x`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,281 of 4,495** problems versus **2,277** at baseline: eight raw gains
+and four raw losses. Paired rechecks of all twelve changed verdicts
+confirmed **one gain and no losses**:
+
+- `NUM827^5` went from timeout to **0.031 s** (Vampire 0.023 s).
+
+The other eleven cases are 2.2–3.2 s COM, GRA, ITP, NUM and SEU boundary
+problems solved by both binaries on recheck. Fast Vampire proofs missed
+by Z3 fell from 286 to 282 in the raw sweep. There were no contradictory
+verdicts or new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
