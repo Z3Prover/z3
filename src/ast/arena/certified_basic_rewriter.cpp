@@ -174,7 +174,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         value = b.mk_basic(OP_ITE, {condition, b.a.arg(inner, 1), b.a.arg(inner, 2)});
                         return true;
                     }
-                    if (b.is_basic(guard, OP_AND) && b.a.num_args(guard) == 3) {
+                    if ((b.is_basic(guard, OP_AND) || b.is_basic(guard, OP_OR)) && b.a.num_args(guard) == 3) {
                         unsigned selected = 0;
                         int sign = 0;
                         for (; selected < 3; ++selected) {
@@ -183,12 +183,13 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         }
                         if (!sign) return false;
                         bool truth = sign > 0 ? branch : !branch;
-                        if (!truth)
-                            value = b.a.arg(inner, 2);
+                        bool conjunction = b.is_basic(guard, OP_AND);
+                        if (conjunction ? !truth : truth)
+                            value = b.a.arg(inner, conjunction ? 2 : 1);
                         else {
                             auto first = b.a.arg(guard, selected == 0 ? 1 : 0);
                             auto second = b.a.arg(guard, selected == 2 ? 1 : 2);
-                            auto condition = b.mk_basic(OP_AND, {first, second});
+                            auto condition = b.mk_basic(conjunction ? OP_AND : OP_OR, {first, second});
                             value = b.mk_basic(OP_ITE, {condition, b.a.arg(inner, 1), b.a.arg(inner, 2)});
                         }
                         return true;

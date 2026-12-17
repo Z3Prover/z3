@@ -1015,6 +1015,16 @@ plus atom/depth/node limits, unrelated guards, four-argument guards,
 sharing and retained roots. Freeze genuine declines before editing and
 authenticate unchanged proof/cache identities without a fresh F*/Pulse replay.
 
+The three-argument guard helper also supports OR by duality: a true matched
+literal selects the inner then value; a false literal leaves a binary OR of
+the other two operands in their original order. Keep AND behavior unchanged,
+including false-literal selection of its inner else value. Retain all binary
+and Boolean-ITE paths, gates, privacy/root checks and independent Choice bounds.
+Freeze ten declines spanning matched positions/polarities/outer branches;
+cover negative-middle cases, sharing, roots, atom/depth/node limits and
+four-argument OR refusals with proofs on/off. Use public mk_app for exact
+n-ary refusal fixtures. Reuse authenticated unchanged proof/cache identities.
+
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
 setup receipts before retrying; never publish renamed checksum metadata.
