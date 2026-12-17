@@ -1068,18 +1068,19 @@ does the reverse. Negated implication selects the inner else arm for a false
 antecedent or true consequent. Otherwise its residual is NOT(other) for a
 matched antecedent, other for a matched consequent. Preserve implication
 order, exact-NOT polarity/cancellation and the earlier AND/OR behavior.
-Keep negated ITEs with unmatched selectors, four-or-more-operand and unrelated guards refused,
+Keep negated ITEs without a matching selector or exactly one matching value arm,
+four-or-more-operand and unrelated guards refused,
 along with gates, atom/depth/node limits and sharing/retained-root guards.
 Freeze ten declines before
 edits; test both branches/orders/polarities with direct/public proofs on/off.
 Keep the checker unchanged and authenticate its cache instead of replaying it.
 
-For exactly one NOT around a Boolean-ITE guard, specialize only when its
+For exactly one NOT around a Boolean-ITE guard, first specialize when its
 selector is the exact outer condition or its exact NOT. Substitute the outer
 branch truth, select the corresponding Boolean arm and negate that arm through
 the builder's exact NOT cancellation. Preserve compound selected arms without
-recursive negation pushing. A matching value arm alone is not enough.
-Keep unmatched/unrelated selectors, value-arm-only matches, packet bounds,
+recursive negation pushing. Otherwise use the separate one-value-arm path below.
+Keep unrelated guards, two-matching-arm guards without a matching selector, packet bounds,
 sharing, retained roots and option-gate refusals. Freeze ten genuine declines;
 test both selector polarities, arm orders, NOT cancellation and outer branches,
 plus compound arms and refusals, with direct/public checks and proofs on/off.
@@ -1096,6 +1097,19 @@ Construct allocating AST arguments separately. When moving a literal between
 test operands, preserve the other operands' order for exact native comparisons.
 Freeze ten declines, preserve all prior signatures/artifacts, run only the
 affected native suites and authenticate the unchanged proof/cache identities.
+
+For one NOT around a Boolean ITE with an unmatched selector, require exactly
+one value arm to be the outer condition or its exact NOT. Substitute its branch
+truth using the non-negated value-arm rules, then negate the resulting binary
+AND/OR without pushing the negation. A true then arm gives OR(selector,other);
+a false then arm gives AND(NOT(selector),other). A true else arm gives
+OR(NOT(selector),other); a false else arm gives AND(selector,other).
+Preserve the other arm, exact selector-NOT cancellation and selector-first
+specialization. Two matching arms and unrelated guards remain refused.
+Freeze ten declines and test both arm positions, literal polarities, negative
+selectors/other arms and both outer branches with direct/public proofs on/off.
+Retain gate, atom/depth/node, sharing and retained-root controls. Authenticate
+the unchanged checker/cache instead of running unrelated F*/Pulse checks.
 
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
