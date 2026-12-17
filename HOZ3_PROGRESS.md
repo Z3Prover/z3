@@ -2433,12 +2433,44 @@ some `w`. Informally: take both relations to be `λX Y w. X = Y`. The
 disjunction is then equality, which is reflexive and transitive, and
 `λx. ⊤ ≠ λx. ⊥`.
 
-Vampire proves it in 0.029 s with six primitive instantiations followed
-by β-normalization and equality-proxy clausification, the same route as
-SEV085^5. The SEV085^5 pass did not fire here because it accepted only
+Vampire proves it in 0.015–0.029 s. The step numbers below come from
+`vampire --mode casc -t 5 Problems/SEV/SEV064^5.p`. The negated conjecture is
+clausified with the relation variables `X1 = R₂₇` and `X0 = R₂₈` still
+universal. The Skolem terms depend on them:
+- `sK5` at world `sK4` breaks reflexivity.
+- `sK2`, `sK1` and `sK0` (`X`, `Y`, `Z`) at world `sK3` break
+  transitivity.
+
+The key inference is **primitive instantiation with equality**. It is
+applied six times, each time binding a relation variable to
+`λY0 Y1 Y2. Y0 = Y1`:
+
+1. `f19`: `f13` with `R₂₇ := (=)`. After β-normalization (`f26`), the
+   reflexivity literal becomes `sK5 ≠ sK5` and is deleted (`f27`–`f29`).
+   This leaves `R₂₈ ⊤ ⊥ w ∨ ¬R₂₈ X Z sK3 ∨ (λ_. ⊤) = (λ_. ⊥)`.
+2. AVATAR splits this clause (`f47`): `spl6_1` is the `R₂₈` part, and
+   `spl6_2` is `(λ_. ⊤) = (λ_. ⊥)`.
+3. `f78`–`f85` refute `spl6_2`. Argument congruence gives `⊥ = ⊤`
+   pointwise.
+4. `f158`: under `spl6_1`, `R₂₈ := (=)` turns the transitivity
+   conclusion into `X ≠ Z` (`f178`).
+5. `f308`/`f337` and `f466`/`f500` instantiate both relations in the two
+   transitivity premises (clauses `f9` and `f11`). They give `Y = Z`
+   (`f381`) and `Y = X` (`f542`).
+6. Demodulation gives `X = Z` (`f544`), which contradicts `f178`. The SAT
+   solver closes `spl6_1 ∨ spl6_2`, `¬spl6_2` and `¬spl6_1 ∨ spl6_2`
+   (`f549`).
+
+So the proof is exactly the informal argument. With both relations
+replaced by equality:
+- reflexivity is trivial;
+- transitivity reduces to `X = Y ∧ Y = Z → X = Z`;
+- the remaining goal is `λx. ⊤ ≠ λx. ⊥`.
+
+The SEV085^5 pass did not fire here because it accepted only
 `A → A → o` binders, not relations with a trailing world argument. It
-also replaced just the first qualifying binder, while this goal needs
-both.
+also replaced just the first qualifying binder, while this proof needs
+equality for both relations at once.
 
 **Change.** `tptp_primitive_witness_simplifier` now:
 - also accepts curried relations `A → A → Zs → o` and uses the witness
