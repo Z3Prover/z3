@@ -65,6 +65,7 @@
 | Hypothesis Skolem witnesses | 2258 | 2390 | 295 | 4495 |
 | Definition witnesses via unit facts | 2271 | 2390 | 294 | 4495 |
 | Surjectivity hypothesis instances | 2272 | 2390 | 291 | 4495 |
+| Primitive equality witnesses | 2275 | 2390 | 291 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -124,6 +125,7 @@
 | SEV076^5 hypothesis Skolem witness | 0 | 1 | 1 |
 | PUZ140^1 definition witness via unit facts | 0 | 1 | 1 |
 | SYO334^5 surjectivity hypothesis instances | 0 | 1 | 1 |
+| SEV085^5 primitive equality witness | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -2378,6 +2380,47 @@ The other eight cases are 2.2–3.1 s ITP, NUM and SEU boundary problems
 solved by both binaries on recheck. Fast Vampire proofs missed by Z3 fell
 from 294 to 291 in the raw sweep. There were no contradictory verdicts or
 new `BUG` results; Vampire measurements were reused.
+
+### SEV085^5: primitive equality witnesses for relation goals
+
+The conjecture asks for a relation `R` on sets `$i > $o` that relates some
+pair, fails to relate some pair, and is reflexive and transitive.
+Informally: take `R := λX Y. X = Y`. Every set equals itself, equality is
+transitive, and `λx. ⊤ ≠ λx. ⊥` gives the unrelated pair.
+
+Vampire proves it in 0.027 s. Primitive instantiation binds the
+predicate variable of the Skolemized goal clause to `λY0 Y1. Y0 = Y1`
+(`f15`). After β-normalization and clausification (`f21`–`f26`), AVATAR
+splits on `∀X Y. X = Y` (`f48`) and the proof closes from there.
+
+Z3 timed out at 5 s. Nothing in the problem mentions equality on sets as
+a term, so neither E-matching nor MBQI proposes it for `R`. Given the
+witness directly, Z3 proves the problem in 0.02 s.
+
+**Change.** A new pass, `tptp_primitive_witness_simplifier`, handles a
+closed negated goal `¬∃ys. B` with a binder `R : A → A → o`, curried or
+not.
+- If `B` applies `R` reflexively (`R t t`), it adds the instance
+  `¬∃ys'. B[R := λx y. x = y]`, keeping the other binders.
+- Equality is the least reflexive relation, so it is the natural
+  primitive substitution for such goals. The instance is always sound.
+- The pass runs after the definition-witness pass.
+
+The regression test proves the existence of a reflexive, transitive,
+non-total relation on sets. It does not prove the same statement over
+`$i`, which fails in a one-element domain.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,275 of 4,495** problems versus **2,272** at baseline: six raw gains
+and three raw losses. Paired rechecks of all nine changed verdicts
+confirmed **one gain and no losses**:
+
+- `SEV085^5` went from timeout to **0.019 s**.
+
+The other eight cases are 2.2–2.9 s GRA, ITP, NUM and SEU boundary
+problems solved by both binaries on recheck. The raw count of fast
+Vampire proofs missed by Z3 stayed at 291. There were no contradictory
+verdicts or new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
