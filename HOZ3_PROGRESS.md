@@ -56,6 +56,7 @@
 | Diagonal existential consequences | 2253 | 2390 | 305 | 4495 |
 | Nested Leibniz instances | 2255 | 2390 | 304 | 4495 |
 | Ground Leibniz instances | 2256 | 2390 | 303 | 4495 |
+| Guarded hypothesis triggers | 2253 | 2390 | 303 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -106,6 +107,7 @@
 | SYN731^5 diagonal existential consequence | 0 | 1 | 1 |
 | NUM814/817^5 nested Leibniz instances | 0 | 2 | 2 |
 | NUM816^5 ground Leibniz instance | 0 | 1 | 1 |
+| SEU590/681^2 guarded hypothesis triggers | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -1897,6 +1899,61 @@ and no losses**: `NUM816^5` went from timeout to **0.023 s**
 (0.047 s in the sweep). The other ten cases were solved by both binaries
 on recheck. There were no contradictory verdicts or new `BUG` results;
 Vampire measurements were reused.
+
+### SEU681^2: add guarded forward-chaining multi-patterns
+
+The conjecture says that a property `phi` holding on every pair
+`kpair(x, y) ∈ R` with `x ∈ A`, `y ∈ B` holds on every element of a
+relation `R ⊆ A × B`. Informally: take `u ∈ R`. Since `R ⊆ A × B`,
+`u ∈ A × B`; by the product membership axiom `u = kpair(a, b)` with
+`a ∈ A` and `b ∈ B`. The hypothesis on pairs then gives `phi(kpair(a, b))`,
+that is `phi(u)`.
+
+Vampire found exactly this first-order refutation in 0.007 s. Its key
+step (`f59`) superposes the ground fact `subset(R, A × B)` into the
+clause `¬subset(X, Y) ∨ ¬in(Z, X) ∨ in(Z, Y)`, chaining forward to
+`in(u, A × B)` (`f62`). The rest unfolds the Skolemized product
+membership and closes with the pair hypothesis.
+
+Z3 timed out at 5 s. The subset clause has no single-term pattern, and
+the TPTP frontend limits inference to one extra multi-pattern. Both
+generated multi-patterns contain the conclusion `in(Z, Y)`:
+`{in(Z, Y), in(Z, X)}` and `{in(Z, Y), subset(X, Y)}`. They fire only
+once `in(u, A × B)` already exists, which is the very term the proof
+needs to derive. The forward trigger `{in(Z, X), subset(X, Y)}` was
+never produced, so the run depended on MBQI and diverged.
+
+The new pattern-inference option `pi.hypothesis_patterns`, enabled by
+the TPTP frontend, keeps every inferred pattern. When a quantifier has
+no unary pattern and no multi-pattern made only of terms from negated
+literals, it adds one multi-pattern built from those hypothesis terms.
+The trigger must contain a *guard* piece: one whose head symbol, looking
+through curried `select` applications, does not occur in a positive
+literal. This excludes self-feeding rules such as transitivity.
+
+Two earlier variants were rejected after paired rechecks:
+
+- Reordering candidates so that hypotheses came first changed the
+  patterns of many quantifiers. It gave 9 gains and 10 losses.
+- An unguarded additive trigger lost `ANA079^1`. Forward-chaining
+  `real_le` transitivity flooded the search there.
+
+The regression test checks the definitional form of the problem.
+Without the product membership hypothesis it must not prove the goal.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,253 of 4,495** problems versus **2,256** at baseline: four gains
+and seven losses. All seven raw losses are about 2.5 s boundary problems.
+Paired rechecks of all eleven changed verdicts confirmed **two gains
+and no losses**:
+
+- `SEU681^2` went from timeout to **0.026 s**.
+- `SEU590^2` went from timeout to **0.026 s**.
+
+The other nine cases were solved by both binaries on recheck. Fast
+Vampire proofs missed by Z3 stayed at 303 in the raw sweep. There were no
+contradictory verdicts or new `BUG` results; Vampire measurements were
+reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
