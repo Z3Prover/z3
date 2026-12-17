@@ -3239,6 +3239,69 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return false;
     }
 
+    bool eliminate_nonempty_predicate(quantifier* q, expr* body, expr_ref& result) {
+        if (!is_exists(q) || q->get_num_decls() != 1 || !m.is_and(body) ||
+            to_app(body)->get_num_args() != 2)
+            return false;
+        app* conjunction = to_app(body);
+        for (unsigned i = 0; i < 2; ++i) {
+            expr* bound = conjunction->get_arg(i);
+            expr* requirement = conjunction->get_arg(1 - i);
+            if (!is_forall(bound) || to_quantifier(bound)->get_num_decls() != 1)
+                continue;
+            expr* guard = nullptr;
+            if (m.is_or(requirement) && to_app(requirement)->get_num_args() == 2) {
+                app* disjunction = to_app(requirement);
+                unsigned j = is_exists(disjunction->get_arg(0)) ? 0 : 1;
+                requirement = disjunction->get_arg(j);
+                guard = disjunction->get_arg(1 - j);
+            }
+            if (!is_exists(requirement) || (guard && expr_free_vars(guard).contains(0)))
+                continue;
+            quantifier* some = to_quantifier(requirement);
+            expr* head;
+            expr* point = predicate_arg(some->get_expr(), head);
+            if (some->get_num_decls() != 1 || !point || !is_var(point) ||
+                to_var(point)->get_idx() != 0 || to_var(head)->get_idx() != 1 ||
+                !m.is_bool(some->get_expr()))
+                continue;
+
+            quantifier* all = to_quantifier(bound);
+            expr* clause = all->get_expr();
+            if (!m.is_or(clause) || to_app(clause)->get_num_args() != 2)
+                continue;
+            for (unsigned j = 0; j < 2; ++j) {
+                expr* literal;
+                if (!m.is_not(to_app(clause)->get_arg(j), literal))
+                    continue;
+                expr* arg = predicate_arg(literal, head);
+                expr* upper = to_app(clause)->get_arg(1 - j);
+                if (!arg || to_var(head)->get_idx() != 1 || arg->get_sort() != point->get_sort() ||
+                    expr_free_vars(arg).contains(1) || expr_free_vars(upper).contains(1))
+                    continue;
+
+                // Use the empty predicate if the guard holds, otherwise a singleton.
+                // The singleton element takes the old predicate's binder slot.
+                sort* domain = all->get_decl_sort(0);
+                sort* range = some->get_decl_sort(0);
+                symbol x = all->get_decl_name(0), y = some->get_decl_name(0);
+                expr_ref value(m.mk_var(1, range), m);
+                expr_ref equal(m.mk_eq(arg, value), m);
+                expr_ref implication(m.mk_implies(equal, upper), m);
+                expr_ref bounded(m.mk_forall(1, &domain, &x, implication), m);
+                result = m.mk_exists(1, &range, &y, bounded);
+                if (guard) {
+                    expr_ref lowered(m);
+                    inv_var_shifter shift(m);
+                    shift(guard, 1, lowered);
+                    result = m.mk_or(lowered, result);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool eliminate_predicate_separation(quantifier* q, app* body, expr_ref& result) {
         constexpr unsigned max_literals = 8;
         if (body->get_num_args() > max_literals)
@@ -3651,6 +3714,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         if (eliminate_image_predicate(q, body, result))
             return true;
         if (eliminate_subset_witness(q, body, result))
+            return true;
+        if (eliminate_nonempty_predicate(q, body, result))
             return true;
         if (eliminate_function_space_equality(q, body, result))
             return true;

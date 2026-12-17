@@ -430,6 +430,24 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         result = self.run_z3("-tptp", "-T:2", "tptp.choice=false", "function_witness.p")
         self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_nonempty_predicate_witness(self):
+        declarations = ("thf(f_type,type,f:$i>$i).\nthf(a_type,type,a:$i).\n"
+                        "thf(p_type,type,p:$i>$o).\n")
+        bound = "![X:$i]: ((A @ (f @ X)) => (p @ X))"
+        injective = "![X:$i,Y:$i]: (((f @ X) = (f @ Y)) => (X = Y))"
+        nonempty = "?[Y:$i]: (A @ Y)"
+        for requirement, status in [
+            (f"(((p @ a) & ({injective})) => ({nonempty}))", "Theorem"),
+            (nonempty, "CounterSatisfiable"),
+        ]:
+            with self.subTest(requirement=requirement):
+                (self.root / "nonempty_witness.p").write_text(
+                    f"{declarations}thf(goal,conjecture,?[A:$i>$o]: (({bound}) & ({requirement}))).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "nonempty_witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"% SZS status {status}\n", result.stdout)
+
     def test_tptp_diagonal_universal_instance(self):
         body = (
             "((r @ A @ B @ R) => ![P:$i>$o]: "
