@@ -45,6 +45,7 @@
 | Leibniz variable instances | 2199 | 2390 | 333 | 4495 |
 | Bounded equational overlaps | 2200 | 2390 | 333 | 4495 |
 | Diagonal function witnesses | 2194 | 2390 | 334 | 4495 |
+| Preserve polymorphic lambda definitions | 2242 | 2390 | 317 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -84,6 +85,7 @@
 | NUM637 Leibniz variable instance | 0 | 1 | 1 |
 | NUM713 bounded equational overlaps | 0 | 1 | 1 |
 | SEU894 diagonal function witness | 0 | 1 | 1 |
+| ANA123 polymorphic lambda definition | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1447,6 +1449,39 @@ Paired rechecks of all 24 changes reproduced one gain and no losses:
 Both binaries solved the other 23 cases in the paired runs. There were
 no contradictory verdicts or new `BUG` results; Vampire measurements
 were reused.
+
+### ANA123^1: preserve polymorphic lambda definitions
+
+Vampire proved `Problems/ANA/ANA123^1.p` in under 0.1 s; the previous
+Z3 returned `GaveUp`. The problem states that the identity lambda on
+the real type is a polynomial function and asks whether the named
+polymorphic identity specialized to the real type is polynomial.
+
+**Informal proof.** Specialize `I[A] = (fun x : A => x)` at the real
+type. The goal then becomes the given polynomial-function axiom.
+
+**What Vampire did.** Definition unfolding (`f16`, using `f13`)
+specialized the identity definition at the real type in the negated
+goal, which contradicted the polynomial-function axiom (`f12`,
+`f17`).
+
+**Diagnosis and change.** The lambda macro pass keyed substitutions
+by exact declaration, so the generic declaration did not match
+its concrete use. The pass discarded the defining equality anyway,
+before on-demand type instantiation could use it. It now leaves
+polymorphic constants and type-variable-bearing definitions to the
+polymorphism engine; ordinary monomorphic macro unfolding is
+unchanged. The regression test uses the same identity definition
+at two distinct types.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,242**
+of 4,495 problems, versus **2,194** in the preceding sweep. Raw gains
+and losses were 50 and 2, and fast Vampire misses fell **334 -> 317**.
+Paired rechecks of all 52 changes confirmed **26 gains and no losses**:
+one ANA, five COM, seven DAT, and thirteen ITP problems. In particular,
+`ANA123^1.p` changed from `GaveUp` to `Theorem` in **0.027 s**. The other
+26 verdict changes did not reproduce. No contradictory verdicts or
+new `BUG` results were found; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
