@@ -4432,6 +4432,129 @@ class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
         }
     }
 
+    // forall v. exists us. ... and s[us] = v and ...: every value of v's sort
+    // is in the range of s. Returns v's sort when h has this shape.
+    sort* surjection_sort(expr* h) {
+        if (!is_forall(h) || to_quantifier(h)->get_num_decls() != 1)
+            return nullptr;
+        expr* e = to_quantifier(h)->get_expr();
+        if (!is_exists(e))
+            return nullptr;
+        quantifier* ex = to_quantifier(e);
+        unsigned v = ex->get_num_decls();
+        expr_ref_vector conjuncts(m);
+        flatten_and(ex->get_expr(), conjuncts);
+        for (expr* c : conjuncts) {
+            expr *lhs, *rhs;
+            if (!m.is_eq(c, lhs, rhs) || m.is_bool(lhs))
+                continue;
+            for (unsigned k = 0; k < 2; ++k, std::swap(lhs, rhs))
+                if (is_var(lhs) && to_var(lhs)->get_idx() == v && has_free_vars(rhs) &&
+                    !occurs(lhs, rhs))
+                    return to_quantifier(h)->get_decl_sort(0);
+        }
+        return nullptr;
+    }
+
+    void collect_surjection_hyps(expr* f, ptr_vector<quantifier>& hyps, vector<std::pair<expr*, expr*>>& diseqs) {
+        expr_ref_vector conjuncts(m);
+        flatten_and(f, conjuncts);
+        for (expr* c : conjuncts) {
+            expr *e, *lhs, *rhs;
+            if (surjection_sort(c))
+                hyps.push_back(to_quantifier(c));
+            else if (m.is_not(c, e) && m.is_eq(e, lhs, rhs) && !m.is_bool(lhs) &&
+                     !has_free_vars(lhs) && !has_free_vars(rhs))
+                diseqs.push_back({lhs, rhs});
+        }
+    }
+
+    // A hypothesis forall v. exists us. s[us] = v (a surjectivity statement)
+    // cannot be triggered by E-matching on the bare v, and the Skolem function
+    // replacing us occurs nowhere else. Instantiate v with the closed terms of
+    // its sort in the goal disequalities, as superposition of s[sk(v)] = v
+    // into the goal would.
+    void instantiate_surjections() {
+        constexpr unsigned max_terms = 8;
+        if (qtail() - qhead() > 24)
+            return;
+        auto relevant = [&](ptr_vector<quantifier> const& hyps, vector<std::pair<expr*, expr*>> const& diseqs) {
+            for (quantifier* h : hyps) {
+                sort* s = surjection_sort(h);
+                for (auto [l, r] : diseqs)
+                    for (expr* side : { l, r })
+                        for (expr* t : subterms::all(expr_ref(side, m)))
+                            if (t->get_sort() == s && !is_var(t))
+                                return true;
+            }
+            return false;
+        };
+        // Probe the goals with placeholder constants; Skolemize a goal only
+        // when its hypotheses and disequalities can produce an instance.
+        ptr_vector<quantifier> top_hyps;
+        vector<std::pair<expr*, expr*>> top_diseqs;
+        for (unsigned i : indices())
+            if (!m_fmls[i].dep())
+                collect_surjection_hyps(m_fmls[i].fml(), top_hyps, top_diseqs);
+        unsigned tail = qtail();
+        bool skolemized_goal = false;
+        for (unsigned i = qhead(); i < tail; ++i) {
+            expr* goal;
+            if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), goal) || !is_forall(goal) || get_num_exprs(goal) > 2048)
+                continue;
+            bool found = false;
+            {
+                vector<std::pair<expr*, expr*>> probes;
+                expr_ref_vector pinned(m);
+                expr_ref probed = skolemize_goal(goal, probes, pinned, 0, true);
+                ptr_vector<quantifier> hyps(top_hyps);
+                collect_surjection_hyps(probed, hyps, probes);
+                found = probes.size() <= 8 && relevant(hyps, probes);
+            }
+            if (!found)
+                continue;
+            vector<std::pair<expr*, expr*>> diseqs;
+            expr_ref_vector pinned(m);
+            expr_ref skolemized = skolemize_goal(goal, diseqs, pinned, 0, false);
+            // The Skolemized goal entails the original and is satisfiable whenever it is.
+            m_fmls.update(i, dependent_expr(m, skolemized, nullptr, m_fmls[i].dep()));
+            skolemized_goal = true;
+        }
+        ptr_vector<quantifier> hyps;
+        vector<std::pair<expr*, expr*>> diseqs;
+        expr_mark asserted;
+        for (unsigned i : indices()) {
+            if (m_fmls[i].dep())
+                continue;
+            asserted.mark(m_fmls[i].fml(), true);
+            collect_surjection_hyps(m_fmls[i].fml(), hyps, diseqs);
+        }
+        if (hyps.empty() || diseqs.empty() || diseqs.size() > 8 || (!skolemized_goal && !relevant(hyps, diseqs)))
+            return;
+        var_subst subst(m);
+        for (quantifier* h : hyps) {
+            sort* s = surjection_sort(h);
+            ptr_vector<expr> terms;
+            expr_mark seen;
+            for (auto [l, r] : diseqs)
+                for (expr* side : { l, r })
+                    for (expr* t : subterms::all(expr_ref(side, m)))
+                        if (t->get_sort() == s && !is_var(t) && !seen.is_marked(t) && !has_free_vars(t) &&
+                            terms.size() < max_terms) {
+                            seen.mark(t, true);
+                            terms.push_back(t);
+                        }
+            for (expr* t : terms) {
+                expr_ref instance = subst(h->get_expr(), t);
+                if (asserted.is_marked(instance))
+                    continue;
+                IF_VERBOSE(3, verbose_stream() << "(tptp.surjection-instance " << mk_pp(instance, m) << ")\n");
+                m_fmls.add(dependent_expr(m, instance, nullptr, nullptr));
+                asserted.mark(instance, true);
+            }
+        }
+    }
+
     void instantiate_induction_goal() {
         if (qtail() - qhead() > 16)
             return;
@@ -5072,6 +5195,7 @@ public:
         }
         close_diagonal_conflict();
         instantiate_goal_disequalities();
+        instantiate_surjections();
         instantiate_lambda_patterns();
         instantiate_existential_witnesses();
         instantiate_induction_goal();

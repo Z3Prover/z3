@@ -542,6 +542,24 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_surjection_instances(self):
+        declarations = ("thf(a_type,type,a:$tType).\nthf(b_type,type,b:$tType).\nthf(c_type,type,c:$tType).\n"
+                        "thf(f_type,type,f:a>b).\nthf(k_type,type,k:a>b).\nthf(g_type,type,g:a>c).\n"
+                        "thf(h_type,type,h:b>c).\nthf(sa_type,type,sa:a>a>a).\nthf(sb_type,type,sb:b>b>b).\n"
+                        "thf(sc_type,type,sc:c>c>c).\n"
+                        "thf(hf,axiom,![X:a]: ((h @ (f @ X)) = (g @ X))).\n"
+                        "thf(fhom,axiom,![X:a,Y:a]: ((f @ (sa @ X @ Y)) = (sb @ (f @ X) @ (f @ Y)))).\n"
+                        "thf(ghom,axiom,![X:a,Y:a]: ((g @ (sa @ X @ Y)) = (sc @ (g @ X) @ (g @ Y)))).\n"
+                        "thf(goal,conjecture,![X:b,Y:b]: ((h @ (sb @ X @ Y)) = (sc @ (h @ X) @ (h @ Y)))).\n")
+        # h is a homomorphism when f is onto; k being onto says nothing about h.
+        for onto, proved in [("f", True), ("k", False)]:
+            with self.subTest(onto=onto):
+                (self.root / "surjection.p").write_text(
+                    declarations + f"thf(onto,axiom,![Y:b]: ?[X:a]: (({onto} @ X) = Y)).\n")
+                result = self.run_z3("-tptp", "-T:2", "surjection.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_nested_universal_split(self):
         declarations = ("thf(it_type,type,it:($i>$i>$i)>$i>($i>$i)>$i).\nthf(mon_type,type,mon:($i>$i>$i)>$o).\n"
                         "thf(s_type,type,s:$i>$i).\nthf(seg_type,type,seg:$i>$i).\nthf(e_type,type,e:$i).\n"
