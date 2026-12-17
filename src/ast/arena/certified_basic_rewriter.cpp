@@ -150,6 +150,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
         if (source.kind != 0) {
             array_util arrays(b.m);
             datatype_util datatypes(b.m);
+            finite_set_util sets(b.m);
             vector<node_id> leaves;
             std::unordered_map<unsigned, unsigned> visited, variables;
             std::map<std::pair<unsigned, unsigned>, unsigned> relations;
@@ -262,7 +263,8 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                     else if ((b.is_basic(id, OP_EQ) || b.is_basic(id, OP_DISTINCT)) && children.size() == 2 &&
                              (b.m.is_uninterp(b.a.get_sort(children[0])) ||
                               arrays.is_array(b.a.get_sort(children[0])) ||
-                              datatypes.is_datatype(b.a.get_sort(children[0]))) &&
+                              datatypes.is_datatype(b.a.get_sort(children[0])) ||
+                              sets.is_finite_set(b.a.get_sort(children[0]))) &&
                              b.a.get_sort(children[0]) == b.a.get_sort(children[1])) {
                         auto x = b.a.find(children[0]), y = b.a.find(children[1]);
                         auto equal = variable(relations, std::minmax(x.index, y.index));

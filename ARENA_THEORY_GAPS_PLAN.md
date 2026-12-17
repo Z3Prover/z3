@@ -1,3 +1,68 @@
+## Current arena1 handoff: ten opaque-finite-set-relation Choice gains
+
+Ten genuine same-route certified declines become exact native PASS on row39.
+Matching finite-set equality/distinct guards now share the existing symmetric
+equality/complement atom map. Share one Boolean/relation three-atom counter
+across both polarities and operand orders. Retain uninterpreted/array/datatype relations.
+Different AST IDs do not imply disequality; other carriers and higher arities
+remain opaque. No set-operator expansion, equality distribution or shared-ITE dismantling.
+Preserve32 nodes,depth12, four leaves,64 visited choices and all parameter,
+cancellation, privacy and rollback guards.
+No native arithmetic/BV/sequence-regex, model, kernel, adapter or harness change.
+
+Both affected suites, ten direct/public positives and nine refusal controls pass.
+All176 retained signatures and1056 artifacts remain exact. Authenticate524 proof
+source/mirror/checked identities,171 kernels, unchanged harness,557 scoped and
+3347 global controls. No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-finite-set-guard.
+
+Preserve345 exact frames,37 matrix scopes and1145 case dictionaries; append
+only producer frame346. Totals1130 ACCEPT/15 PARTIAL/zero unsupported and
+matrix producer ticks remain unchanged. Push only origin/arena1, immediately
+dispatch Bench without publisher verification, then actually pull arena
+before switching to ten genuine native-DAG PARTIAL-to-ACCEPT0 conversions.
+Keep the two-minute idle schedule active.
+
+## Published exact1/32-atan tangent acceptance milestone: 2026-12-16
+
+Committed and pushedaac20b4d1 to origin/arena1. Immediately dispatched Bench
+run49942325710 with arena_ref=arena1 and refresh_nfv=false. No publisher,
+CoZ3, Pages or live-visual verification. The actual post-push
+pull --no-commit --no-ff origin arena returned Already up to date;
+HEAD and origin/arena1 match.
+
+Ten genuine compiled native-DAG PARTIAL1-to-ACCEPT0 conversions; all60
+selected artifacts are exact. Admit exact1/32 through the shared fractional
+path, retaining1/2,1/4,1/8,1/16 and the same three final period routes.
+Preserve native endpoints, unreduced subtraction, arbitrary poles and canonical
+row253 PARTIAL1. No native source change or native build.
+
+The30-source focused closure passes first try17.358s: cosine19ms, shared
+helpers60-150ms and final bridge294ms at unchanged limits. Baseline181.236s
+includes archival of625 sources. Production/replay207.506s: gate57.588s,
+four-fixture verification52.481s, Cherry16.054s, GCC15 -O0 compilation20.939s,
+preparation/authentication/runtime residual60.444s. The main costs are not
+the sub-second proof bodies; retain phase receipts rather than guessing which
+part of the unpartitioned residual dominates.
+
+All557 scoped controls and14 harness tests pass. Sixty old guarded DAGs and
+thirty other affected DAGs retain540 exact artifacts and ACCEPT0. Preserve
+522 other proof identities,171 producers and3347 global controls.
+The exact thirty-row preservation replay passes107.699s; cache auth13.004s.
+No failed proof retries or broadened extraction. One345-frame render70.410s;
+audit734 attested/744 staged inputs passes. Preserve344 exact frames,
+37 scopes and1145 case dictionaries; append native-only frame345.
+Matrix1130 ACCEPT/15 PARTIAL/zero unsupported remains byte-identical.
+Evidence:build/arena-accept-thirtysecond-tangent.
+Successful production stamp:
+1ce7d104b75c4d2bc2443bf4ebb189a162af7989c1bca8eb6141414af071bfd7.
+
+Next track: ten genuine report-linked native rewrite improvements outside
+arithmetic/BV/sequence-regex. Preserve176 signatures/1056 artifacts and native
+binaryd69990cef65f19efe1c4920d873b61bbd86e28d9d3b0c37eab19f7d98b4e4e4e.
+Keep schedule#5 active and the original conflicted checkout/stashes untouched.
+Include this local publication handoff only with the next genuine milestone.
+
 ## Current arena1 handoff: ten thirtysecond-atan tangent native-only accepts
 
 Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for thirtysecond atan plus odd

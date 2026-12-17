@@ -1,3 +1,67 @@
+Separate346-frame visual render:70.989s.
+
+## Ten opaque-finite-set-relation Choice signatures: 2026-12-16
+
+Ten genuine native producer gains on Basic row39. No checker acceptance gain
+or matrix producer tick. Retain all176 signatures and1056 exact artifacts.
+No proof/kernel/harness change. Both equality polarities and operand orders
+share the combined three-atom allowance; no larger resource limits.
+
+| Phase | Wall seconds |
+|---|---:|
+| build-1 | 47.096 |
+| native-tests | 21.170 |
+| cache | 23.348 |
+| baseline | 0.532 |
+| current | 0.277 |
+| baseline-controls | 2.285 |
+| current-controls | 2.070 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build-1                 ######################## 47.096s
+native-tests            ########### 21.170s
+cache                   ############ 23.348s
+baseline                # 0.532s
+current                 # 0.277s
+baseline-controls       # 2.285s
+current-controls        # 2.070s
+```
+
+The47.096s four-worker incremental test-z3 build includes
+Git-version CMake reconfiguration and version-header dependents, not a clean
+build. No failed build/proof retry. Both affected native suites pass in
+21.170s with two workers, including shared-choice
+session privacy. Ten direct/public positives plus nine Boolean/mixed-carrier
+atom-count, independent-pair, depth, packet-node, arity and shared-ITE refusals
+pass. Existing Int controls remain refusals, not arithmetic development.
+
+The frozen binary establishes ten same-route declines. Old-binary control
+identities bind to frozen sources, not concurrently edited worktree bytes.
+All176 retained signatures and1056 artifacts remain exact. Authenticate524
+proof source/mirror/checked identities,171 kernels and unchanged replay harness
+in23.348s. Reuse successful exact1/32-atan stamp1ce7d104.
+All557 scoped and3347 global controls stay exact. No unnecessary F* verification,
+extraction or replay. Native rewriter runtime is the main test cost; the
+incremental build is the longest measured validation command.
+Avoid unrelated full suites, shell/bindings builds or model smoke tests.
+
+Four build workers, then two native-suite workers; a single proof-cache
+authentication process is read-only. Aggregate workers remain below eight.
+Baseline cases/controls completed before editing or building. Cache checking
+may overlap native work; do not sum command walls as elapsed task time.
+End-to-end task wall was not separately instrumented.
+
+The first retained-control attempts reported native PASS but the publication
+preflight rejected missing artifacts caused by recursively prefixed IDs
+exceeding Windows path limits. Preserve both attempts under
+`baseline-controls-long-path-error` (2.307s)
+and `current-controls-long-path-error` (2.278s).
+Repeat only these controls with compact deterministic IDs and explicit
+`retained_case_id` mappings; require all six files for every PASS.
+The repeated baseline uses the frozen old binary and archived source identities.
+No native rebuild, proof retry or historical evidence rename was needed.
+
 Separate345-frame visual render:70.410s.
 
 ## Ten thirtysecond-atan tangent native-only gains: 2026-12-16

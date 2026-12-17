@@ -37,6 +37,11 @@ An empty `args.rows` selects the entire matrix, not zero rows; a reversed or
 empty range can accidentally widen validation. Keep failed setup receipts and
 their timings distinct from successful proof/replay commands.
 
+Keep retained native fixture IDs compact; do not recursively prepend
+`retained_` across rounds. Preserve original IDs in explicit provenance mappings.
+On Windows, require all six expected artifacts for each native PASS: an
+overlong output path can otherwise leave a successful status without files.
+
 | Change | Required local validation |
 |---|---|
 | Instructions or prose only | `git diff --check`; check referenced commands/paths. No solver build, F*, bindings or unit tests. |
@@ -801,6 +806,16 @@ and array/datatype over-budget refusals, higher-arity datatype distinct, packet/
 depth overflow and a shared ITE beneath a datatype-valued UF. Validate the
 direct exact/public semantic paths and session privacy; no F* rebuild/replay
 is needed when proof, producer and harness identities authenticate unchanged.
+
+Choice guard relations also admit matching `FiniteSet` sorts as opaque
+symmetric equality/complement atoms. Preserve uninterpreted, array and datatype
+relations and their shared Boolean/atom budget. Do not inspect membership,
+cardinality or set operators, or infer disequality from AST IDs. Test all three
+mixed-carrier over-budget cases, independent pairs, extra Boolean atoms,
+depth/packet overflow, higher-arity distinct and a shared ITE beneath a
+finite-set-valued UF. Validate Basic's direct/public paths and session privacy;
+keep the finite-set producer/adapter unchanged. Authenticate unchanged proof,
+producer and harness bytes instead of rebuilding F*/Pulse.
 
 Opaque equality in the top-level Boolean fallback uses `ast_manager::is_uninterp`,
 which covers both null-family and parsed user-sort identities. Share symmetric relation
