@@ -381,6 +381,23 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertIn("% SZS status Theorem\n", result.stdout)
                 self.assertNotIn("(P (Array ", (self.root / "image.smt2").read_text())
 
+    def test_tptp_function_space_equality(self):
+        cases = [
+            ("(![S:$i>$o,T:$i>$o]: (S = T)) => (p @ c @ c)", True),
+            ("(![F:$i>$i>$i,G:$i>$i>$i]: (F = G)) => ![X:$i,Y:$i]: (X = Y)", True),
+            ("?[F:$i>$o,G:$i>$o]: (F != G)", True),
+            ("(![F:$i>$i,G:$i>$i]: (F = G)) => (p @ c @ c)", False),
+        ]
+        for formula, proves in cases:
+            with self.subTest(formula=formula):
+                (self.root / "space.p").write_text(
+                    "thf(c_type,type,c:$i).\nthf(p_type,type,p:$i>$i>$o).\n"
+                    f"thf(goal,conjecture,({formula})).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "space.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
+
     def test_tptp_single_function_observation(self):
         cases = [
             ("?[X:$i]: ![Y:$i]: ((![F:$i>$i,Z:$i]: ((p @ Z @ (F @ X)) & (p @ X @ Y))) "

@@ -3437,6 +3437,34 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         return true;
     }
 
+    // Two variables of a function sort are always equal exactly when the range
+    // is a singleton: constant functions realize every pair of range values.
+    bool eliminate_function_space_equality(quantifier* q, expr* body, expr_ref& result) {
+        bool universal = is_forall(q);
+        expr *eq = body, *lhs, *rhs;
+        if (!universal && !m.is_not(body, eq))
+            return false;
+        if (!m.is_eq(eq, lhs, rhs) || !is_var(lhs) || !is_var(rhs) || lhs == rhs ||
+            to_var(lhs)->get_idx() >= q->get_num_decls() ||
+            to_var(rhs)->get_idx() >= q->get_num_decls() || !a.is_array(lhs->get_sort()))
+            return false;
+        sort* range = lhs->get_sort();
+        ptr_vector<sort> arrays;
+        if (!unary_array_layers(range, arrays))
+            return false;
+        if (m.is_bool(range)) {
+            result = universal ? m.mk_false() : m.mk_true();
+            return true;
+        }
+        sort* sorts[] = {range, range};
+        symbol names[] = {symbol("u"), symbol("v")};
+        expr_ref values(m.mk_eq(m.mk_var(0, range), m.mk_var(1, range)), m);
+        if (!universal)
+            values = m.mk_not(values);
+        result = m.mk_quantifier(q->get_kind(), 2, sorts, names, values);
+        return true;
+    }
+
     bool eliminate_function_observations(quantifier* q, expr* premise, expr* conclusion,
                                          expr_ref& result) {
         if (q->get_num_decls() != 1)
@@ -3494,6 +3522,8 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         if (eliminate_image_predicate(q, body, result))
             return true;
         if (eliminate_subset_witness(q, body, result))
+            return true;
+        if (eliminate_function_space_equality(q, body, result))
             return true;
         if (is_exists(q) && has_witness(q, body)) {
             result = m.mk_true();
