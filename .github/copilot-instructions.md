@@ -1611,6 +1611,17 @@ retained rows' historical artifacts and bare253 PARTIAL1. Add only exact Real
 the three period routes, arbitrary poles and all declaration/root/scope/budget
 guards. Do not generalize to arbitrary rationals or rebuild the native binary.
 
+Exact2/3-atan offsets extend that same path to a non-unit numerator:
+cosine20ms, shape102ms, semantics606ms, angle-value61ms, final bridge301ms.
+The complete30-source focused closure takes16.184s at unchanged limits.
+Freeze row253/250 variants before edits, then replay rows240..270/250 variants
+(281 DAGs) in one library. Preserve240 earlier guarded ACCEPT0 DAGs, all thirty
+retained rows' historical artifacts and bare253 PARTIAL1. Authenticate both
+numerator2 and denominator3 in lemma_numeral_value and the scoped controls;
+do not turn the unsupported1/3 control into an unintended positive. Keep
+negative2/3, malformed declarations, roots, scope and budget refusals intact.
+Reuse one small positivity lemma, shared helpers and the three period routes.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it
