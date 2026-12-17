@@ -67,6 +67,7 @@
 | Surjectivity hypothesis instances | 2272 | 2390 | 291 | 4495 |
 | Primitive equality witnesses | 2275 | 2390 | 291 | 4495 |
 | Joint primitive equality witnesses | 2279 | 2390 | 286 | 4495 |
+| Primitive equality hypothesis instances | 2278 | 2390 | 284 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -128,6 +129,7 @@
 | SYO334^5 surjectivity hypothesis instances | 0 | 1 | 1 |
 | SEV085^5 primitive equality witness | 0 | 1 | 1 |
 | SEV064/066/095/100/101^5 joint primitive equality witnesses | 0 | 5 | 5 |
+| SYO276^5 primitive equality hypothesis instance | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -2496,6 +2498,50 @@ confirmed **five gains and no losses**:
 The other five cases are 2.3–2.9 s GRA, ITP and NUM boundary problems
 solved by both binaries on recheck. Fast Vampire proofs missed by Z3 fell
 from 291 to 286 in the raw sweep. There were no contradictory verdicts or
+new `BUG` results; Vampire measurements were reused.
+
+### SYO276^5: primitive equality instances of universal hypotheses
+
+The conjecture (Bledsoe–Feng) assumes an induction-like principle,
+`∀A. (A 0 0 ∧ ∀x y. A x y → A (s x) (s y)) → A n m`, together with
+`P n`, and concludes `P m`. Informally: take `A := λx y. x = y`. Then
+`0 = 0` holds, and `x = y → s x = s y` holds, so the principle gives
+`n = m`. Rewriting `P n` with it gives `P m`.
+
+Vampire proves it in 0.029 s. The relation variable stays universal in
+the hypothesis clauses (`f8`, `f9`, where Skolem terms `sK0 A`, `sK1 A`
+witness a failing step). Primitive instantiation binds `A := (=)` in
+`f9` (`f14`). After β-normalization and clausification this gives
+`n = m ∨ sK1 (=) = sK0 (=)` (`f39`). AVATAR splits on the two disjuncts
+(`f43`, `f47`), and the proof closes from there: `n = m` with `P n`
+and `¬P m` is contradictory.
+
+Z3 gave up (`GaveUp`) after 0.04 s. MBQI cannot construct the
+equality relation for `A`, and no ground term suggests it. The
+SEV085^5 pass did not apply because it only looked at negated
+existential goals.
+
+**Change.** `tptp_primitive_witness_simplifier` now also treats closed
+universal hypotheses `∀ys. B` like negated goals `¬∃ys. B`.
+- Every relation binder `R : A → A → Zs → o` used reflexively in `B` is
+  replaced by `λx y zs. x = y`, and the instance `∀ys'. B[…]` is added.
+- Any instance of a universal hypothesis is sound, and the reflexive-use
+  gate keeps the pass silent on other hypotheses.
+
+The regression test proves the Bledsoe–Feng statement. It does not
+prove the variant whose principle concludes `A n n`, which yields
+nothing about `m`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,278 of 4,495** problems versus **2,279** at baseline: four raw gains
+and five raw losses. Paired rechecks of all nine changed verdicts
+confirmed **one gain and no losses**:
+
+- `SYO276^5` went from `GaveUp` to **0.025 s**.
+
+The other eight cases are 2.4–2.9 s GRA, ITP and NUM boundary problems
+solved by both binaries on recheck. Fast Vampire proofs missed by Z3 fell
+from 286 to 284 in the raw sweep. There were no contradictory verdicts or
 new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
