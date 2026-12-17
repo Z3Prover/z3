@@ -31,6 +31,7 @@
 | THF connective arguments | 2140 | 2390 | 387 | 4495 |
 | Nested existential lambda definitions | 2153 | 2390 | 378 | 4495 |
 | Function observation elimination | 2152 | 2390 | 377 | 4495 |
+| Quantified identity witnesses | 2149 | 2390 | 377 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -904,3 +905,7 @@ down from a five-second timeout, and `SEU917^5.p` in **0.021 s**,
 where the previous build gave up. Both gains disappear with
 `tptp.lambda_witnesses=false`. The related `SEV080^5.p`, which states
 unique preimages through an equality between lambdas, still times out.
+
+**Full-corpus comparison.** The 16-worker sweep solved **2,149** of 4,495 problems at 5 s, compared with **2,152** in the preceding published sweep under the same settings. Fast Vampire misses changed **377 -> 377**. The raw comparison had 3 gains and 6 losses. A six-worker paired recheck reproduced 2 gains and no losses. There were no contradictory verdicts or new `BUG` results. Vampire measurements were reused.
+
+Reproduced gains: `SEU917^5.p`, `SEV057^5.p`.
