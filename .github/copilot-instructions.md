@@ -1296,6 +1296,16 @@ frozen baseline. Validate the thirty other rows' six original artifacts and
 ACCEPT0 outcomes independently; batching must not weaken historical checks.
 Keep controls family-local and attribute shared command timing only once.
 
+For exact1/256-atan offsets, extend the same fractional recognizer with one
+small cosine-positivity lemma and shared semantic branch, not another period
+route. Freeze ten compiled PARTIAL1 DAGs before semantic edits; preserve their
+six native artifacts, ninety earlier guarded ACCEPT0 DAGs, all old controls
+and bare253 PARTIAL1. Batch rows240..270 plus100 guarded variants (131 DAGs)
+into one current replay; compare thirty retained rows independently against
+historical artifacts and ACCEPT0. Keep arbitrary poles and primitive models,
+the exact coefficient/declaration/root/scope/budget guards and unchanged
+proof limits. Do not generalize to arbitrary rationals without a proof.
+
 For slow decimal checker proofs, separate pure AST-match facts from the quantified
 semantic model, then compose established semantic lemmas at fuel zero. Move scalar
 substitution into a tiny Prims-only lemma rather than letting SMT rediscover it

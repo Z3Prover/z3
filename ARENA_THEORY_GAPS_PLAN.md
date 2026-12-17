@@ -1,3 +1,73 @@
+## Current arena1 handoff: ten twohundredfiftysixth-atan tangent native-only accepts
+
+Ten genuine compiled PARTIAL1 DAGs become ACCEPT0 for twohundredfiftysixth atan plus odd
+integral pi. Keep exact1/256 multiplication, tan(atan(r)/256), unreduced subtraction,
+arbitrary pole choices and primitive interpretations. Contract the principal
+range by256 and share fractional helpers/three period routes.
+Admit exactly1/2,1/4,1/8,1/16,1/32,1/64,1/128 or1/256; other scalings remain unsupported.
+Canonical row253 stays PARTIAL1. Ten native-only gains, zero matrix-row gains.
+
+The30-source focused closure,524-source production gate, four fixture roots,
+698 scoped controls and14 harness tests pass. Retain ninety guarded accepts/
+540 artifacts, thirty older transcendental accepts/180 artifacts,522 other
+proof identities,171 producers and3347 global controls. Helpers20-199ms,
+final bridge269ms at unchanged limits, no failed proof retries.
+No native build or unrelated tests. Evidence:build/arena-accept-atan256-tangent.
+
+Changed and preservation checks share one131-DAG compiled replay:31 matrix
+rows and100 variants. Validate all thirty retained rows' historical artifacts
+and ACCEPT0 outcomes; no separate preservation library or timing is needed.
+
+Preserve350 exact frames,37 matrix scopes and1145 dictionaries; append native-only
+frame351. Matrix results remain byte-identical at1130 ACCEPT/15 PARTIAL/
+zero unsupported. Publish only origin/arena1, immediately dispatch Bench without
+publisher verification, then actually pull arena before switching to ten native
+rewrite gains outside arithmetic/BV/sequence-regex. Keep the two-minute idle
+schedule active.
+
+## Published arena1 handoff: opaque-float Choice, next acceptance track
+
+Published `90e96de0d` to origin/arena1 after the focused audit passed.
+Immediately dispatched Bench run49952351755 with arena_ref=arena1 and
+refresh_nfv=false. Dispatch only: publisher/CoZ3/Pages completion was not
+queried. The required actual post-push arena pull was already up to date.
+Schedule5 remains on the two-minute idle cadence; the next track is accept.
+
+Ten new opaque floating-point SMT equality/distinct Choice signatures changed
+from frozen certified decline to exact native PASS. These are native rewrite
+gains, not checker ACCEPT gains. Do not equate SMT equality with fp.eq or
+interpret NaN, signed zeros or FP arithmetic. Ten direct/public positives and
+thirteen refusal classes pass, including separate fp.eq and cross-width
+budgets. All196 retained signatures and1176 artifacts remain byte-identical.
+The next native inventory is206 signatures/1236 artifacts.
+
+Four-worker incremental test-z3 build38.995s; two affected suites20.307s;
+unchanged proof/cache authentication11.340s; one350-frame render68.938s.
+No fresh F*/Pulse replay or extra native suite. Keep shared timing honest.
+Audit736 attested/746 staged inputs passed for ten owned files.
+Preserve350 frames/37 scopes/1145 matrix cases/1130 ACCEPT/15 PARTIAL.
+Basic source SHA e9895bfd56a5c95c16d353d09f4a760afc1ca5b1c3e24fad4c764dac37fa8dd5.
+Expansion SHA1917a3ce808b61d480cfa53036bc620a0579fbce08432bbc23993da27849c8a7.
+Native binary0b69f1db68df05b4f12022f818cdcde521bcba4e203c12762e995713a8b67136.
+Production proof stamp302abc60f7965a3218c793ef95a332ece56c72c5516a4f262e8390ea2b364b54
+is unchanged;524 sources/171 kernels,651 scoped/3347 global controls authenticate.
+
+Evidence:build/arena-producer-choice-float-guard. Session helpers
+choice-float-{prepare,round,cache,record,audit}.py are historical templates;
+do not rerun them against the published HEAD. Native tests were edited with
+apply_patch, not a tests helper. Acceptance templates remain the final
+atan128-tangent helpers, including the combined121-DAG current/preservation
+replay. Reuse final helpers, not assumptions from older prepare generators.
+
+Next deliver ten genuine compiled native-DAG PARTIAL-to-ACCEPT0 conversions.
+The exact guarded fractional-atan chain is a candidate, not an implemented
+gain. Freeze actual pending compiled baselines before semantic changes; keep
+bare253 pending and preserve arbitrary unspecified primitive choices.
+Split any hard new proof into small lemmas and verify the complete closure.
+Batch compatible retained rows into the same current replay, preserving all
+six artifacts and actual ACCEPT0. Push arena1, dispatch Bench without polling,
+then actually pull arena before changing tracks.
+
 ## Current arena1 handoff: ten opaque-float-relation Choice gains
 
 Ten genuine same-route certified declines become exact native PASS on row39.
