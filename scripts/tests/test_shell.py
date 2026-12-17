@@ -430,6 +430,36 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         result = self.run_z3("-tptp", "-T:2", "tptp.choice=false", "function_witness.p")
         self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_diagonal_universal_instance(self):
+        body = (
+            "((r @ A @ B @ R) => ![P:$i>$o]: "
+            "((![X:$i]: ((mem @ X @ A) => ((mem2 @ X @ B) => (P @ X)))) "
+            "=> ![X:$i]: ((mem @ X @ R) => (P @ X))))"
+        )
+        axioms = (
+            "thf(r_type,type,r:$i>$i>$i>$o).\n"
+            "thf(mem_type,type,mem:$i>$i>$o).\n"
+            "thf(mem2_type,type,mem2:$i>$i>$o).\n"
+            "thf(all_type,type,all:$o).\n"
+            f"thf(d,definition,(all = (![A:$i,B:$i,R:$i]: {body}))).\n"
+        )
+        diagonal = body.replace("@ B", "@ A")
+        for guard, goal_body, closes in [
+            ("all => ", diagonal, True),
+            ("", diagonal, False),
+            ("all => ", diagonal.replace("r @ A @ A @ R", "r @ A @ A @ A"), False),
+        ]:
+            with self.subTest(guard=guard, goal_body=goal_body):
+                (self.root / "universal_diagonal.p").write_text(
+                    f"{axioms}thf(goal,conjecture,({guard}(![A:$i,R:$i]: {goal_body}))).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "tptp.dump_smt2=universal_diagonal.smt2",
+                                     "universal_diagonal.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                dump = (self.root / "universal_diagonal.smt2").read_text()
+                self.assertEqual("(assert false)" in dump, closes)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, closes)
+
     def test_tptp_polymorphic_lambda_definition(self):
         (self.root / "poly_lambda.p").write_text(
             "thf(a_type,type,a:$tType).\n"

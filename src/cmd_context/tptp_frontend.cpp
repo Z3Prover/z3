@@ -4033,6 +4033,73 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
 
 class tptp_lambda_witness_simplifier : public dependent_expr_simplifier {
     bool m_choice;
+
+    bool is_diagonal_instance(quantifier* source, quantifier* target) {
+        unsigned n = source->get_num_decls(), k = target->get_num_decls();
+        if (n != k + 1 || n > 6 || get_num_exprs(source->get_expr()) > 512)
+            return false;
+        // Identify one source binder with another, keeping the remaining order.
+        var_subst subst(m);
+        for (unsigned omitted = 0; omitted < n; ++omitted) {
+            bool compatible = true;
+            for (unsigned i = 0, j = 0; i < n; ++i)
+                if (i != omitted && source->get_decl_sort(i) != target->get_decl_sort(j++)) {
+                    compatible = false;
+                    break;
+                }
+            if (!compatible)
+                continue;
+            for (unsigned repeated = 0; repeated < k; ++repeated) {
+                if (source->get_decl_sort(omitted) != target->get_decl_sort(repeated))
+                    continue;
+                expr_ref_vector args(m);
+                for (unsigned i = 0, j = 0; i < n; ++i) {
+                    unsigned idx = i == omitted ? repeated : j++;
+                    args.push_back(m.mk_var(k - 1 - idx, target->get_decl_sort(idx)));
+                }
+                if (subst(source->get_expr(), args) == target->get_expr())
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    void close_diagonal_conflict() {
+        if (qtail() - qhead() > 24)
+            return;
+        expr_mark asserted;
+        for (unsigned i : indices())
+            if (!m_fmls[i].dep())
+                asserted.mark(m_fmls[i].fml(), true);
+        ptr_vector<quantifier> universals;
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep())
+                continue;
+            expr *lhs, *rhs;
+            if (m.is_eq(f, lhs, rhs)) {
+                if (asserted.is_marked(lhs))
+                    f = rhs;
+                else if (asserted.is_marked(rhs))
+                    f = lhs;
+            }
+            if (is_forall(f))
+                universals.push_back(to_quantifier(f));
+        }
+        if (universals.empty())
+            return;
+        for (unsigned i : indices()) {
+            expr* goal;
+            if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), goal) || !is_forall(goal))
+                continue;
+            for (quantifier* source : universals)
+                if (is_diagonal_instance(source, to_quantifier(goal))) {
+                    m_fmls.add(dependent_expr(m, m.mk_false(), nullptr, nullptr));
+                    return;
+                }
+        }
+    }
+
 public:
     tptp_lambda_witness_simplifier(ast_manager& m, dependent_expr_state& s, bool choice) :
         dependent_expr_simplifier(m, s), m_choice(choice) {}
@@ -4077,6 +4144,7 @@ public:
             if (f != original)
                 m_fmls.update(i, dependent_expr(m, f, nullptr, m_fmls[i].dep()));
         }
+        close_diagonal_conflict();
     }
 };
 
