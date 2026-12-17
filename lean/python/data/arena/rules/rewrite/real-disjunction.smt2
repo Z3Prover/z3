@@ -1,0 +1,6 @@
+; rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)
+(declare-const a Real)
+(assert (or (< a 0.0) (> a 10.0)))
+(assert (>= a 1.0))
+(assert (<= a 2.0))
+(check-sat)

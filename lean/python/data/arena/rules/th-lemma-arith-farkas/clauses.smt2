@@ -1,0 +1,11 @@
+; th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients
+(declare-const p Bool)
+(declare-const q Bool)
+(declare-const x Int)
+(declare-const y Int)
+(assert (or p q))
+(assert (not p))
+(assert (=> q (> y x)))
+(assert (< y 0))
+(assert (> x 0))
+(check-sat)

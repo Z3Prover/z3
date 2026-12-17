@@ -1,0 +1,5 @@
+; rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)
+(declare-const x Int)
+(declare-fun P (Int) Bool)
+(assert (not (forall ((x Int)) (or (P x) (not (P x))))))
+(check-sat)

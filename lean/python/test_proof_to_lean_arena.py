@@ -1,15 +1,18 @@
-"""Lean Arena regression: every Z3 proof rule checks at least as well as in lean/arena/results.json.
+"""Lean Arena regression: every Z3 inference rule checks at least as well as in lean/arena/results.json.
 
-One test per row of lean_arena.ROWS. Each run cuts the steps out of the fixtures' proofs and
-clause logs again and checks them on both routes: the scripts (proof_to_lean.py and Lean's
-kernel, about half a second a step) and, for clause-log steps, the verified checker z3check
-(built here by `lake build z3check`). A rule that checks fewer unit tests on a route than the
-checked-in results fails its test; an accepted mutant fails test_no_mutant_is_accepted. After an intended change, record it with
+One test per row of lean_arena.ROWS, the catalog of Z3's inference rules. A rule's unit tests come
+from its own cases, the standalone SMT-LIB scripts in data/arena/rules/SLUG/ (lean_arena.CASE_DIR,
+SLUG = row["slug"]). Each run solves the cases again, cuts the steps of the rule out of their proofs
+and clause logs, and checks them on both routes: the scripts (proof_to_lean.py and Lean's kernel,
+about half a second a step) and, for clause-log steps, the verified checker z3check (built here by
+`lake build z3check`). A rule that checks fewer unit tests on a route than the checked-in results
+fails its test; a case that does not make Z3 use its rule fails test_every_case_uses_its_rule; an
+accepted mutant fails test_no_mutant_is_accepted. After an intended change, record it with
 `python3 lean_arena.py run --round <name> --note <what changed>`.
 
 check_class pins one class of one rule on one route, for a test that a fix must make pass, for
-example `self.check_class("monotonicity", "+ over Int", "scripts")`; a fixture that a gap needs
-goes in data/arena/NAME.smt2 (see lean_arena.FIXTURE_DIR).
+example `self.check_class("monotonicity", "+ over Int", "scripts")`. A rule or class that no case
+exercises yet gets a case: a new file data/arena/rules/SLUG/NAME.smt2.
 """
 
 import json
@@ -39,6 +42,16 @@ class TestLeanArena(unittest.TestCase):
     def test_the_rows_are_those_of_the_checked_in_results(self):
         self.assertEqual(list(self.rows), list(self.baseline))
 
+    def test_every_case_uses_its_rule(self):
+        missed = ["%s/%s: %s" % (row["slug"], name, why) for row in self.rows.values()
+                  for name, why in row["missed"].items()]
+        self.assertEqual(missed, [], "cases that do not make Z3 use their rule")
+
+    def test_every_case_directory_is_a_rule(self):
+        slugs = {row["slug"] for row in lean_arena.ROWS}
+        strays = sorted(path.name for path in lean_arena.CASE_DIR.iterdir() if path.name not in slugs)
+        self.assertEqual(strays, [], "case directories that name no rule of lean_arena.ROWS")
+
     def test_no_mutant_is_accepted(self):
         accepted = ["%s (%s, %s)" % (key, item["fixture"], route) for key, row in self.rows.items()
                     for item in row["instances"] for route in lean_arena.ROUTES
@@ -61,13 +74,13 @@ class TestLeanArena(unittest.TestCase):
         """Every unit test of class kind of rule key checks on route, and its mutants are rejected."""
         row = self.rows[key]
         known = sorted({item["kind"] for item in row["instances"]})
-        self.assertIn(kind, known, "%s has no class %r in the fixtures' proofs; its classes: %s" % (key, kind, known))
+        self.assertIn(kind, known, "%s has no class %r in its cases' proofs; its classes: %s" % (key, kind, known))
         items = [item for item in row["instances"] if item["kind"] == kind]
         status = lean_arena.route_status(dict(row, instances=items), route)
         failed = [(item["fixture"], result.get("outcome"), (result.get("detail") or "")[:300],
                    (result.get("mutant") or {}).get("outcome"))
                   for item in items for result in [lean_arena._route(item, route) or {}]]
-        self.assertEqual(status, "ACCEPT", "%s / %s on %s: %s; unit tests (fixture, outcome, detail, mutant): %s"
+        self.assertEqual(status, "ACCEPT", "%s / %s on %s: %s; unit tests (case, outcome, detail, mutant): %s"
                          % (key, kind, route, status, failed))
 
     # Uninterpreted function applications in the verified checker. A step whose literals mention

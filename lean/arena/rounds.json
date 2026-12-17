@@ -64,5 +64,27 @@
    "UNSOUND": 0
   },
   "note": "verified checker: applications of uninterpreted functions are terms of the graph (five more classes check)"
+ },
+ {
+  "round": "rule catalog",
+  "timestamp": "2026-12-17T02:18:50.742114+00:00",
+  "revision": "ac231ab3bf3efd110af896c1106f09bd3789a5a5",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 9,
+   "PARTIAL": 3,
+   "FAIL": 4,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "one case directory per inference rule; clause-log rules split to sub-rules (Tseitin gates, euf cc/comm, cut, nla, datatype, inst, bv, fpa)"
  }
 ]

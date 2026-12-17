@@ -1,0 +1,10 @@
+; log tseitin ite: the Boolean if-then-else is an argument of P
+(declare-const x Int)
+(declare-const y Int)
+(declare-fun P (Bool) Bool)
+(declare-const q Bool)
+(assert (P (ite q (> x 0) (> y 0))))
+(assert (not (P true)))
+(assert q)
+(assert (> x 0))
+(check-sat)
