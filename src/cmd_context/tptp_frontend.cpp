@@ -5464,8 +5464,9 @@ public:
     }
 };
 
-// A goal not(exists ys. B) entails not(B[Rs := lambda x y zs. x = y]) for
-// binders R : A -> A -> Zs -> Bool. Equality is the least reflexive relation,
+// A goal not(exists ys. B) entails not(B[Rs := lambda x y zs. x = y]), and a
+// hypothesis forall ys. B entails B[Rs := lambda x y zs. x = y], for binders
+// R : A -> A -> Zs -> Bool. Equality is the least reflexive relation,
 // so it is the natural witness when B requires R to be reflexive (R t t
 // occurs); this is the primitive instantiation with equality used by HO
 // provers. All such binders are instantiated together, so a disjunction of
@@ -5549,9 +5550,14 @@ public:
             return;
         unsigned tail = qtail();
         for (unsigned i = qhead(); i < tail; ++i) {
-            expr* e;
-            if (m_fmls[i].dep() || !m.is_not(m_fmls[i].fml(), e) || !is_exists(e) || has_free_vars(e) ||
-                get_num_exprs(e) > 2048)
+            expr* f = m_fmls[i].fml();
+            expr* e = nullptr;
+            // A goal not(exists ys. B) and a hypothesis forall ys. B are
+            // instantiated alike; only the polarity of the instance differs.
+            bool negated = m.is_not(f, e) && is_exists(e);
+            if (!negated)
+                e = f;
+            if (m_fmls[i].dep() || !(negated || is_forall(e)) || has_free_vars(e) || get_num_exprs(e) > 2048)
                 continue;
             quantifier* q = to_quantifier(e);
             unsigned n = q->get_num_decls();
@@ -5584,8 +5590,9 @@ public:
             var_subst subst(m, false);
             expr_ref instance = subst(q->get_expr(), args.size(), args.data());
             if (!sorts.empty())
-                instance = m.mk_exists(sorts.size(), sorts.data(), names.data(), instance);
-            m_fmls.add(dependent_expr(m, m.mk_not(instance), nullptr, nullptr));
+                instance = negated ? m.mk_exists(sorts.size(), sorts.data(), names.data(), instance)
+                                   : m.mk_forall(sorts.size(), sorts.data(), names.data(), instance);
+            m_fmls.add(dependent_expr(m, negated ? m.mk_not(instance) : instance.get(), nullptr, nullptr));
         }
     }
 };

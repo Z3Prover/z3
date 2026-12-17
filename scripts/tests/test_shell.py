@@ -565,6 +565,19 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 result = self.run_z3("-tptp", "-T:2", "primitive_witness.p")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+        # A universal hypothesis over a reflexive relation, instantiated with
+        # equality, yields n = m; the variant concluding A n n yields nothing.
+        decls = ("thf(m_type,type,m:$i).\nthf(n_type,type,n:$i).\nthf(o_type,type,o:$i).\n"
+                 "thf(s_type,type,s:$i>$i).\nthf(p_type,type,p:$i>$o).\n")
+        for last, proved in [("m", True), ("n", False)]:
+            with self.subTest(hypothesis=last):
+                (self.root / "primitive_witness.p").write_text(
+                    decls + "thf(goal,conjecture,((![A:$i>$i>$o]: (((A @ o @ o) & "
+                    "(![X:$i,Y:$i]: ((A @ X @ Y) => (A @ (s @ X) @ (s @ Y))))) => "
+                    f"(A @ n @ {last}))) & (p @ n)) => (p @ m)).\n")
+                result = self.run_z3("-tptp", "-T:2", "primitive_witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
     def test_tptp_surjection_instances(self):
         declarations = ("thf(a_type,type,a:$tType).\nthf(b_type,type,b:$tType).\nthf(c_type,type,c:$tType).\n"
