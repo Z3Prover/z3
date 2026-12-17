@@ -162,9 +162,9 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                                      b.equal(p, b.a.arg(q, 0))) ||
                                     (b.is_basic(p, OP_NOT) && b.a.num_args(p) == 1 &&
                                      b.equal(q, b.a.arg(p, 0)));
+                auto x = b.a.arg(t, 1), y = b.a.arg(t, 2);
+                auto u = b.a.arg(e, complemented ? 2 : 1), v = b.a.arg(e, complemented ? 1 : 2);
                 if (b.equal(p, q) || complemented) {
-                    auto x = b.a.arg(t, 1), y = b.a.arg(t, 2);
-                    auto u = b.a.arg(e, complemented ? 2 : 1), v = b.a.arg(e, complemented ? 1 : 2);
                     if (b.equal(x, u)) {
                         auto other = b.mk_basic(OP_ITE, {c, y, v});
                         result = b.mk_basic(OP_ITE, {p, x, other});
@@ -187,6 +187,18 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                         result = b.mk_basic(OP_ITE, {condition, other, y});
                         status = BR_REWRITE_FULL;
                     }
+                }
+                else if (b.equal(x, u) || b.equal(y, v)) {
+                    auto condition = b.mk_basic(OP_ITE, {c, p, q});
+                    if (b.equal(x, u)) {
+                        auto other = b.mk_basic(OP_ITE, {c, y, v});
+                        result = b.mk_basic(OP_ITE, {condition, x, other});
+                    }
+                    else {
+                        auto other = b.mk_basic(OP_ITE, {c, x, u});
+                        result = b.mk_basic(OP_ITE, {condition, other, y});
+                    }
+                    status = BR_REWRITE_FULL;
                 }
             }
         }

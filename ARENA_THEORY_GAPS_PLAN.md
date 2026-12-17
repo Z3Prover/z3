@@ -1,3 +1,21 @@
+## Current arena1 handoff: ten independent-guard sibling ITE Choice gains
+
+Ten genuine frozen Basic row39 certified declines become exact native PASS:
+ite(c,ite(p,a,b),ite(q,a,d)) -> ite(ite(c,p,q),a,ite(c,b,d)), and its common-else mirror. The existing Choice packet
+checks the candidate. Keep ite_extra_rules, elim_ite and !elim_and gates,
+single-use/root/privacy checks,32 nodes,depth12, three atoms, four leaves,
+64 choices, cancellation and rollback. No carrier/model/kernel/harness change.
+Ten new guard-pair direct/public positives, focused refusals and both affected suites pass.
+Retain286 signatures/1716 artifacts,524 proof identities,171 producers,
+1074 scoped/3347 global controls,367 exact frames,37 scopes and1145 cases.
+Append producer frame368, zero checker acceptance/matrix producer-tick gains.
+Current native inventory becomes296 signatures/1776 artifacts.
+No unnecessary F* verification or fresh replay.
+Evidence:build/arena-producer-choice-siblings-independent.
+Push only arena1, immediately dispatch Bench without checking publication,
+then actually pull arena before switching to ten genuine native-DAG ACCEPT gains.
+Keep the two-minute idle schedule active.
+
 ## Published exact1/65536 acceptance milestone: integration validated, next REWRITE
 
 Pushed9b1ebe09cf111fa50616d866d70d042947202c3b to origin/arena1.

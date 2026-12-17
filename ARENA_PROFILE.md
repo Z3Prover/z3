@@ -1,3 +1,53 @@
+Separate368-frame visual render:72.266s.
+
+## Ten independent-guard sibling ITE Choice signatures: 2026-12-17
+
+Ten genuine Basic row39 native producer gains, zero checker acceptance gains.
+Two independent-guard Choice compositions reuse the bounded packet and primitive model.
+Retain286 signatures/1716 artifacts; no proof/kernel/harness change.
+Frozen source base7a8985983260461f2f74c4c8ebe42eecc7b70a36 already includes
+incoming arena d88db39a9, whose integration was validated separately.
+
+| Phase | Wall seconds |
+|---|---:|
+| build | 42.154 |
+| native-tests | 19.861 |
+| cache | 17.788 |
+| baseline | 0.520 |
+| current | 0.244 |
+| baseline-controls | 3.090 |
+| current-controls | 3.061 |
+
+```text
+Command walls, not an elapsed timeline; one # is about2 seconds
+build                   ##################### 42.154s
+native-tests            ########## 19.861s
+cache                   ######### 17.788s
+baseline                # 0.520s
+current                 # 0.244s
+baseline-controls       ## 3.090s
+current-controls        ## 3.061s
+```
+
+Four-worker final incremental test-z3 build:42.154s.
+Includes Git-version reconfiguration/dependents, not a clean build.
+Two focused native suites:19.861s, two workers.
+Ten new guard-pair direct/public positives and focused refusal controls pass with proofs
+on/off, covering parameter/atom/depth/packet bounds, unmatched values
+and each inner ITE's sharing/root protection.
+Existing unrelated-guard controls now assert positive certified factoring;
+the ten frozen signature gains are counted separately from those controls.
+No failed proof or increased limits.
+Old-binary sources bind to the frozen receipt, not edited worktree hashes.
+Retain286 signatures/1716 exact artifacts. Read-only proof/cache authentication:
+17.788s,524 sources/171 producers and unchanged harness.
+Reuse exact1/65536 stamp6c2bf486;1074 scoped/3347 global controls stay exact.
+No unnecessary F*/Pulse replay, shell/bindings builds or unrelated suites.
+Native build and arena_rewriter runtime are validation costs, not proof costs.
+Four build workers, then two test workers; aggregate ceiling eight.
+End-to-end task wall was not separately instrumented; do not sum overlapping
+command walls. Record the single visual render separately.
+
 ## Post-push arena integration: 2026-12-17
 
 Integrate incoming `d88db39a9ed54ee5da0de72beb2a9e7a343260bd` into published

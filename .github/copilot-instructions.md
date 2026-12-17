@@ -917,6 +917,18 @@ complemented conjunctions must retain their bounded refusal behavior.
 Equality-sorting tests must choose the unsorted input by declaration ID;
 allocation history can invalidate an assumed x-before-y ordering.
 
+Aligned shared values can also factor independent sibling guards:
+`ite(c,ite(p,a,b),ite(q,a,d)) -> ite(ite(c,p,q),a,ite(c,b,d))`,
+with the common-else mirror. Keep the existing same/complementary fast paths
+and both inner ITE privacy/root guards. Construct the Boolean guard, residual
+ITE and outer ITE in separate statements; the unchanged bounded Choice packet
+must certify every proposal. Unrelated guards alone are no longer a refusal
+when an aligned value is shared; unmatched values, option gates, extra atoms,
+depth/packet overflow and either shared/rooted inner ITE remain guarded.
+Test both positions and positive/negated independent guard pairs with proofs
+on/off. Caller-only changes authenticate unchanged source/mirror/checked
+identities and harness bytes instead of rerunning F*/Pulse.
+
 Numeric helper cloning must protect every identifier/receipt key containing
 sha256, not just hash literals or the standalone function name. Archive failed
 setup receipts before retrying; never publish renamed checksum metadata.
