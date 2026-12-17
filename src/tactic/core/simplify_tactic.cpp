@@ -17,8 +17,10 @@ Notes:
 
 --*/
 #include "tactic/core/simplify_tactic.h"
+#include "tactic/core/arena_simplify_tactic.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/ast_pp.h"
+#include "params/tactic_params.hpp"
 
 struct simplify_tactic::imp {
     ast_manager &   m_manager;
@@ -134,6 +136,8 @@ unsigned simplify_tactic::get_num_steps() const {
 }
 
 tactic * mk_simplify_tactic(ast_manager & m, params_ref const & p) {
+    if (tactic_params().arena_simplify())
+        return mk_arena_simplify_tactic(m, p);
     return clean(alloc(simplify_tactic, m, p));
 }
 
