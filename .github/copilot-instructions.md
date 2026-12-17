@@ -841,6 +841,16 @@ or apply it to fp.eq (NaN is not IEEE-reflexive). Test paired reflexive guards,
 cross-carrier constants, four-atom/independent/mixed pairs, depth/packet/arity
 bounds, unsupported Int and shared-ITE-under-UF privacy. Preserve all earlier
 relation signatures and authenticate unchanged proof/producer/harness bytes.
+
+Choice guard relations admit matching finite-field sorts as opaque symmetric
+SMT equality/complement atoms, including the existing reflexive shortcut.
+This is Basic relation handling, not field arithmetic: do not inspect moduli,
+numerals or field operators, add algebraic assumptions, or change primitive
+models. Preserve every earlier carrier and one shared three-atom allowance.
+Cover mixed budgets across carriers and two moduli, independent pairs,
+depth/packet/arity bounds and shared-ITE privacy. Keep unsupported Int and
+fp.eq refusals. Validate Basic's direct/public paths and session privacy;
+authenticate unchanged proof/producer/harness bytes without F*/Pulse replay.
 Use Basic direct/public tests and the affected arena integration; when the
 retained tactic-switch merge first enters a native build, include
 `tactic_unused_params`. Authenticate unchanged proof/harness identities without

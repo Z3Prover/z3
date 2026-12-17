@@ -152,6 +152,7 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
             datatype_util datatypes(b.m);
             finite_set_util sets(b.m);
             fpa_util floats(b.m);
+            ff_util fields(b.m);
             vector<node_id> leaves;
             std::unordered_map<unsigned, unsigned> visited, variables;
             std::map<std::pair<unsigned, unsigned>, unsigned> relations;
@@ -267,7 +268,8 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                               datatypes.is_datatype(b.a.get_sort(children[0])) ||
                               sets.is_finite_set(b.a.get_sort(children[0])) ||
                               floats.is_rm(b.a.get_sort(children[0])) ||
-                              floats.is_float(b.a.get_sort(children[0]))) &&
+                              floats.is_float(b.a.get_sort(children[0])) ||
+                              fields.is_ff(b.a.get_sort(children[0]))) &&
                              b.a.get_sort(children[0]) == b.a.get_sort(children[1])) {
                         auto x = b.a.find(children[0]), y = b.a.find(children[1]);
                         auto equal = x == y ? emit(1) : variable(relations, std::minmax(x.index, y.index));
