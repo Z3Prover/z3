@@ -477,6 +477,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_leibniz_under_negated_existential(self):
+        declarations = (
+            "thf(c0_type,type,c0:$i).\nthf(cS_type,type,cS:$i>$i).\n"
+            "thf(cEVEN1_type,type,cEVEN1:$i>$o).\nthf(cODD1_type,type,cODD1:$i>$o).\n"
+            "thf(cEVEN1_def,definition,cEVEN1 = (^[Xn:$i]: ![Xp:$i>$o]: "
+            "(((Xp @ c0) & (![Xx:$i]: ((Xp @ Xx) => (Xp @ (cS @ (cS @ Xx)))))) "
+            "=> (Xp @ Xn)))).\n"
+            "thf(cODD1_def,definition,cODD1 = (^[Xn:$i]: ~(cEVEN1 @ Xn))).\n"
+            "thf(injective,axiom,![Xv:$i,Xw:$i]: (((cS @ Xv) = (cS @ Xw)) => (Xv = Xw))).\n"
+        )
+        for axiom, proved in [("thf(no_pred,axiom,![Xu:$i]: ((cS @ Xu) != c0)).\n", True), ("", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "nested_leibniz.p").write_text(
+                    declarations + axiom + "thf(goal,conjecture,?[Xn:$i]: (cODD1 @ Xn)).\n"
+                )
+                result = self.run_z3("-tptp", "-T:5", "nested_leibniz.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_diagonal_existential_consequence(self):
         for last, proved in [("W", True), ("Z", False)]:
             with self.subTest(last=last):

@@ -4883,6 +4883,26 @@ class tptp_leibniz_variable_simplifier : public dependent_expr_simplifier {
     array_util m_array;
     unsigned m_outer = 0;
 
+    expr_ref expose_universal(expr* f) {
+        expr *outer, *inner;
+        if (!m.is_not(f, outer) || !is_exists(outer) ||
+            !m.is_not(to_quantifier(outer)->get_expr(), inner) || !is_forall(inner))
+            return expr_ref(f, m);
+
+        // not (exists x. not (forall y. B)) is forall x y. B.
+        // Concatenating the binders preserves the de Bruijn indices in B.
+        ptr_vector<sort> sorts;
+        svector<symbol> names;
+        for (expr* e : {outer, inner}) {
+            quantifier* q = to_quantifier(e);
+            for (unsigned i = 0; i < q->get_num_decls(); ++i) {
+                sorts.push_back(q->get_decl_sort(i));
+                names.push_back(q->get_decl_name(i));
+            }
+        }
+        return expr_ref(m.mk_forall(sorts.size(), sorts.data(), names.data(), to_quantifier(inner)->get_expr()), m);
+    }
+
     struct frame {
         unsigned num_decls;
         bool universal;
@@ -5028,7 +5048,7 @@ public:
         for (unsigned idx = head; idx < tail; ++idx) {
             if (m_fmls[idx].dep())
                 continue;
-            expr* f = m_fmls[idx].fml();
+            expr_ref f = expose_universal(m_fmls[idx].fml());
             if (!is_forall(f))
                 continue;
             quantifier* q = to_quantifier(f);
