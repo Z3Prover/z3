@@ -49,6 +49,7 @@
 | Universal diagonal conflicts | 2239 | 2390 | 317 | 4495 |
 | Singleton predicate witnesses | 2241 | 2390 | 317 | 4495 |
 | Guarded lambda closure instances | 2243 | 2390 | 315 | 4495 |
+| Nested equational witnesses | 2235 | 2390 | 313 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -92,6 +93,7 @@
 | SEU768 universal diagonal conflict | 0 | 1 | 1 |
 | SYO222 singleton predicate witness | 0 | 1 | 1 |
 | NUM705 guarded lambda closure instance | 0 | 1 | 1 |
+| SEU619 nested equational witnesses | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -1600,6 +1602,42 @@ The other 11 verdict changes did not reproduce. There were no
 contradictory verdicts or new `BUG` results; Vampire measurements
 were reused.
 
+### SEU619^2: use an equation to choose nested witnesses
+
+The conjecture says that the set constructed by `pair(x,y)` satisfies
+`iskpair`. Its two hypotheses say that `x` and `y`, respectively, are
+members of the union of `pair(x,y)`.
+
+**Informal proof.** Fix arbitrary `x,y` and unfold `iskpair(pair(x,y))`.
+Choose `x` and `y` for its two existential witnesses. The constructor
+equation becomes `pair(x,y) = pair(x,y)`, and the two membership
+obligations are exactly the hypotheses. No injectivity of `pair` is
+needed.
+
+**What Vampire did.** It unfolded the definitions and negated the
+witness condition to a universal clause (`f31`–`f46`). Equality
+resolution on the constructor disequality selected both witnesses
+(`f49`). Demodulation with the two membership axioms eliminated the
+remaining literals (`f50`–`f53`). The fresh Vampire run took 0.05 s
+wall time; the pinned Z3 baseline reached the 5 s timeout.
+
+**Change.** For a small negated universal with conjunctive existential
+witnesses, Z3 looks for an equation whose two sides match when all
+existential variables are assigned terms that refer only to the outer
+scope. It adds the consequence that those particular witnesses fail,
+but retains the original assertion: uninterpreted constructor terms
+can coincide even with different arguments. Tests cover the nested
+pair theorem and a variant with one membership premise missing.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,235**
+of 4,495 problems, versus **2,243** at baseline: four raw gains and 12
+raw losses. Fast Vampire proofs missed by Z3 fell from **315 to 313**.
+Paired rechecks of all 16 verdict changes confirmed **one gain and no
+losses**. `SEU619^2` went from timeout to **0.030 s** (0.039 s in the
+sweep); the other 15 changes did not reproduce. No verdicts became
+contradictory and no new `BUG` results appeared. Vampire measurements
+were reused.
+
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
 The preprocessing rewrites above each close a narrow pattern. Many of
@@ -1629,13 +1667,17 @@ when the ground abstraction is satisfiable:
   (the constant-function witnesses above are the projection-free
   imitation case), argument congruence and negative extensionality.
 - **Results.** A derived empty clause under assumptions becomes a
-  conflict clause over the component atoms. Ground consequences of
-  short derivations become new instances for the SMT core, like
-  E-matching instances. A saturated, model-consistent state lets the
-  final check return `done`.
+  conflict clause over the component atoms and any assigned ground
+  literals used by the derivation. Ground consequences of short
+  derivations become new instances for the SMT core, like E-matching
+  instances. Exhausting the superposition budget does not establish
+  satisfiability; the existing quantifier checks still have to accept
+  the model.
 
 This would subsume several of the frontend rewrites and could address
 the remaining fast misses that need multi-step equational reasoning.
-It is a multi-cycle project. A first milestone is a first-order
+It is a multi-cycle project. A first milestone is a bounded first-order
 unit-superposition prototype in the final check, measured on the same
-5-second suite.
+5-second suite. `SEU619^2` gives a concrete test: with the frontend
+witness pass disabled, the prototype should resolve the constructor
+disequality and close the branch using the two membership units.
