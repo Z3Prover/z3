@@ -17,6 +17,7 @@ Author:
 
 #include "ast/simplifiers/lambda_simplifier.h"
 #include "ast/occurs.h"
+#include "ast/polymorphism_util.h"
 #include "util/uint_set.h"
 
 void lambda_simplifier::collect_macros(obj_map<func_decl, expr*>& raw_defs,
@@ -24,6 +25,7 @@ void lambda_simplifier::collect_macros(obj_map<func_decl, expr*>& raw_defs,
                                         obj_map<func_decl, unsigned>& def_idx,
                                         expr_ref_vector& pinned,
                                         proof_ref_vector& pinned_pr) {
+    polymorphism::util poly(m);
     for (unsigned idx : indices()) {
         expr* f = m_fmls[idx].fml();
         expr* lhs = nullptr, * rhs = nullptr;
@@ -42,6 +44,9 @@ void lambda_simplifier::collect_macros(obj_map<func_decl, expr*>& raw_defs,
             swapped = true;
         }
         else
+            continue;
+        // Exact AST replacement cannot unfold specializations introduced later.
+        if (m.has_type_vars() && (c->is_polymorphic() || poly.has_type_vars(f)))
             continue;
         if (m_fmls.frozen(c))
             continue;

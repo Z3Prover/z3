@@ -430,6 +430,22 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         result = self.run_z3("-tptp", "-T:2", "tptp.choice=false", "function_witness.p")
         self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_polymorphic_lambda_definition(self):
+        (self.root / "poly_lambda.p").write_text(
+            "thf(a_type,type,a:$tType).\n"
+            "thf(b_type,type,b:$tType).\n"
+            "thf(i_type,type,id: !>[A:$tType]: (A>A)).\n"
+            "thf(p_type,type,p:(a>a)>$o).\n"
+            "thf(q_type,type,q:(b>b)>$o).\n"
+            "thf(id_def,definition,![A:$tType]: ((id @ A) = (^[X:A]: X))).\n"
+            "thf(p_id,axiom,p @ (^[X:a]: X)).\n"
+            "thf(q_id,axiom,q @ (^[X:b]: X)).\n"
+            "thf(goal,conjecture,((p @ (id @ a)) & (q @ (id @ b)))).\n"
+        )
+        result = self.run_z3("-tptp", "-T:5", "poly_lambda.p")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_diagonal_function_witness(self):
         prefix = (
             "thf(goal,conjecture,![F:$i>$i]: ?[G:$i>$i]: "
