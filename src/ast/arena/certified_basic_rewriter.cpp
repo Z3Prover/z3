@@ -138,6 +138,23 @@ br_status certified_basic_rewriter::reduce_choice(node_id n, node_id& result, sy
                 result = b.mk_basic(OP_ITE, {condition, t, b.a.arg(e, 1)});
                 status = BR_REWRITE_FULL;
             }
+            if (status == BR_FAILED) {
+                auto opposite = [&](node_id inner) {
+                    if (!b.is_basic(inner, OP_ITE) || b.a.num_args(inner) != 3 || !single_use(inner))
+                        return false;
+                    auto condition = b.a.arg(inner, 0);
+                    return b.is_basic(condition, OP_NOT) && b.a.num_args(condition) == 1 &&
+                        b.equal(c, b.a.arg(condition, 0));
+                };
+                if (opposite(t)) {
+                    result = b.mk_basic(OP_ITE, {c, b.a.arg(t, 2), e});
+                    status = BR_REWRITE_FULL;
+                }
+                else if (opposite(e)) {
+                    result = b.mk_basic(OP_ITE, {c, t, b.a.arg(e, 1)});
+                    status = BR_REWRITE_FULL;
+                }
+            }
         }
         if (status == BR_FAILED || b.equal(n, result)) {
             b.a.rollback(mark);

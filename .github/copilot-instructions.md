@@ -861,6 +861,16 @@ add a new primitive axiom or bypass rollback. Cover direct exact/public
 semantic paths, parameter gates, extra atoms, depth/packet bounds, opaque
 relations, unrelated leaves, shared inner choices and an inner root.
 Authenticate unchanged proof/producer/harness identities, not fresh F*/Pulse.
+
+Complementary-condition Choice pruning handles
+`ite(c,ite(not(c),a,b),d) -> ite(c,b,d)` and the mirrored else-ITE case.
+Match the exact complemented condition, require a private single-use inner ITE
+that is not another root, and retain ite_extra_rules/elim_ite/!elim_and gates.
+The existing bounded Choice packet must certify the candidate; preserve all
+atom/depth/node/leaf/visited limits and refusal rollback. Test both positions
+with atomic/AND/OR/XOR guards, plus unrelated guards, shared inner choices,
+retained inner roots, option gates and packet/depth/atom overflow. Authenticate
+unchanged proof/kernel/harness bytes rather than running unrelated proofs.
 Use Basic direct/public tests and the affected arena integration; when the
 retained tactic-switch merge first enters a native build, include
 `tactic_unused_params`. Authenticate unchanged proof/harness identities without

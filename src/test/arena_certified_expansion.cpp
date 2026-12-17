@@ -881,6 +881,64 @@ void tst_arena_certified_expansion() {
                 else_opposite(q, false);
             }
             boolean_params.reset();
+            boolean_params.append(else_params);
+            basic.updt_params(boolean_params);
+            auto complementary_source = [&](expr* condition, bool left) {
+                expr_ref negative(m.mk_not(condition), m);
+                expr_ref inner(m.mk_ite(negative, left ? a_value : b_value, left ? b_value : c_value), m);
+                return expr_ref(left ? m.mk_ite(condition, inner, c_value) :
+                                       m.mk_ite(condition, a_value, inner), m);
+            };
+            auto complementary = [&](expr* condition, bool left, bool accepted) {
+                expr_ref source(complementary_source(condition, left), m);
+                expr_ref expected(m.mk_ite(condition, left ? b_value : a_value, left ? c_value : b_value), m);
+                if (accepted) boolean_check(source, expected, true);
+                else check(basic, source, nullptr);
+            };
+            expr_ref pq_xor(m.mk_xor(p, q), m);
+            expr* complementary_conditions[] = {p, q, pq, p_or_q, pq_xor};
+            expr* complementary_atoms[] = {p, q, r, fourth};
+            expr_ref complementary_over_atoms(m.mk_and(complementary_atoms), m);
+            expr_ref complementary_over_depth(m.mk_and(q, deep), m);
+            for (bool left : {true, false}) {
+                for (expr* condition : complementary_conditions)
+                    complementary(condition, left, true);
+                complementary(complementary_over_atoms, left, false);
+                complementary(complementary_over_depth, left, false);
+                complementary(else_over_nodes, left, false);
+                expr_ref unrelated(m.mk_ite(not_q, left ? a_value : b_value, left ? b_value : c_value), m);
+                expr_ref unrelated_source(left ? m.mk_ite(p, unrelated, c_value) :
+                                                 m.mk_ite(p, a_value, unrelated), m);
+                check(basic, unrelated_source, nullptr);
+                expr_ref source(complementary_source(p, left), m);
+                expr* inner = to_app(source)->get_arg(left ? 1 : 2);
+                expr_ref observer(m.mk_app(relation_f, inner), m);
+                expr_ref shared(left ? m.mk_ite(p, inner, observer) : m.mk_ite(p, observer, inner), m);
+                check(basic, shared, nullptr);
+                {
+                    auto mark = a.mark();
+                    auto id = bridge.import_expr(source);
+                    auto slot = a.add_root(a.arg(id, left ? 1 : 2));
+                    auto nodes = a.num_nodes();
+                    arena::node_id result;
+                    symbol label;
+                    ENSURE(basic.reduce(id, result, label) == BR_FAILED && a.num_nodes() == nodes);
+                    ++rejected;
+                    a.remove_root(slot);
+                    a.rollback(mark);
+                    ENSURE(a.num_nodes() == 0 && a.check_invariant());
+                }
+            }
+            for (unsigned i = 0; i < 3; ++i) {
+                boolean_params.reset();
+                boolean_params.append(else_params);
+                boolean_params.set_bool(i == 0 ? "ite_extra_rules" : i == 1 ? "elim_ite" : "elim_and",
+                                        i == 2);
+                basic.updt_params(boolean_params);
+                complementary(p, true, false);
+                complementary(p, false, false);
+            }
+            boolean_params.reset();
             boolean_params.append(saved_params);
             basic.updt_params(params);
         }
