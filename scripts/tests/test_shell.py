@@ -613,6 +613,22 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("CounterSatisfiable", result.stdout)
 
+    def test_tptp_lambda_chain_trigger(self):
+        # The step P J => P (lambda x. F (J x)) is triggered on P J, so the
+        # identity gives P F and then P (F o F). Closure under F says nothing
+        # about an unrelated G.
+        for goal, proved in [("(F @ (F @ X))", True), ("(G @ X)", False)]:
+            with self.subTest(goal=goal):
+                (self.root / "lambda_chain.p").write_text(
+                    "thf(a_type,type,a:$tType).\n"
+                    "thf(goal,conjecture,![F:a>a,G:a>a,P:(a>a)>$o]: (((P @ (^[U:a]: U)) & "
+                    "(![J:a>a]: ((P @ J) => (P @ (^[X:a]: (F @ (J @ X))))))) => "
+                    f"(P @ (^[X:a]: {goal})))).\n")
+                result = self.run_z3("-tptp", "-T:2", "lambda_chain.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+                self.assertNotIn("CounterSatisfiable", result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels

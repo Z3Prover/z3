@@ -5974,6 +5974,12 @@ public:
 // also chains forward. The chain grows by one term per instance, bounded by
 // instance generations. Without a consumer, as in saturating
 // counter-satisfiable problems, the rule is left alone.
+// When the conclusion contains a lambda, e.g. p(j) -> p(lambda x. f(j x)),
+// the inferred trigger is the conclusion, which E-matching cannot match
+// against other lambda arguments of p. Such rules, at any depth of a
+// formula and also when p is a variable bound outside (as in a conjecture
+// over p), get the forward trigger p(j) alone. Instances are beta/eta-reduced,
+// so p(lambda u. u) yields p(f) rather than a growing term.
 class tptp_chain_trigger_simplifier : public dependent_expr_simplifier {
     array_util m_arrays;
 
@@ -6026,8 +6032,6 @@ public:
                 if (func_decl* d = head(h))
                     consumed.insert(d);
         }
-        if (consumed.empty())
-            return;
         for (unsigned i = qhead(); i < qtail(); ++i) {
             expr* f = m_fmls[i].fml();
             if (!is_forall(f) || to_quantifier(f)->get_num_patterns() > 0)
@@ -6051,7 +6055,87 @@ public:
             IF_VERBOSE(3, verbose_stream() << "(tptp.chain-trigger " << d->get_name() << ")\n");
             m_fmls.update(i, dependent_expr(m, r, nullptr, m_fmls[i].dep()));
         }
+        lambda_chain_cfg cfg(*this);
+        rewriter_tpl<lambda_chain_cfg> rw(m, false, cfg);
+        expr_ref r(m);
+        proof_ref pr(m);
+        for (unsigned i = qhead(); i < qtail(); ++i) {
+            expr* f = m_fmls[i].fml();
+            if (!has_quantifiers(f) || has_free_vars(f))
+                continue;
+            rw(f, r, pr);
+            if (r != f)
+                m_fmls.update(i, dependent_expr(m, r, nullptr, m_fmls[i].dep()));
+        }
     }
+
+private:
+    expr* head_term(expr* e) {
+        while (m_arrays.is_select(e))
+            e = to_app(e)->get_arg(0);
+        return e;
+    }
+
+    // Matches forall xs. not p(ts) or p(ss) where p(ss) contains a lambda
+    // and p(ts) does not; p may be a constant or a variable bound outside.
+    app* lambda_chain_hypothesis(quantifier* q, expr* body) {
+        ptr_vector<expr> hyps, concls;
+        literals(body, hyps, concls);
+        if (hyps.size() != 1 || concls.size() != 1 || !m_arrays.is_select(hyps[0]) || !m_arrays.is_select(concls[0]))
+            return nullptr;
+        if (has_quantifiers(hyps[0]) || !has_quantifiers(concls[0]))
+            return nullptr;
+        expr* h = head_term(hyps[0]);
+        if (h != head_term(concls[0]) || !(is_var(h) || (is_app(h) && to_app(h)->get_family_id() == null_family_id)))
+            return nullptr;
+        if (is_var(h) && to_var(h)->get_idx() < q->get_num_decls())
+            return nullptr;
+        if (!covers(hyps[0], q->get_num_decls()))
+            return nullptr;
+        // The hypothesis applies p to bound variables only, and one of them
+        // is wrapped by a lambda of the conclusion: a step p(j) -> p(F[j]).
+        unsigned n = q->get_num_decls();
+        for (expr* e = hyps[0]; m_arrays.is_select(e); e = to_app(e)->get_arg(0))
+            for (unsigned i = 1; i < to_app(e)->get_num_args(); ++i)
+                if (!is_var(to_app(e)->get_arg(i)) || to_var(to_app(e)->get_arg(i))->get_idx() >= n)
+                    return nullptr;
+        if (!wraps_bound_variable(concls[0], n))
+            return nullptr;
+        return to_app(hyps[0]);
+    }
+
+    // Some variable bound by the enclosing rule (index < n, shifted by the
+    // binders above it) occurs under a lambda in e.
+    bool wraps_bound_variable(expr* e, unsigned n) {
+        for (expr* t : subterms::all(expr_ref(e, m))) {
+            if (!is_lambda(t))
+                continue;
+            quantifier* l = to_quantifier(t);
+            used_vars uv;
+            uv(l->get_expr());
+            unsigned k = l->get_num_decls();
+            for (unsigned i = k; i < uv.get_max_found_var_idx_plus_1(); ++i)
+                if (uv.contains(i) && i - k < n)
+                    return true;
+        }
+        return false;
+    }
+
+    struct lambda_chain_cfg : public default_rewriter_cfg {
+        tptp_chain_trigger_simplifier& s;
+        lambda_chain_cfg(tptp_chain_trigger_simplifier& s) : s(s) {}
+        bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*, expr_ref& result, proof_ref&) {
+            if (!is_forall(q) || q->get_num_patterns() > 0)
+                return false;
+            app* forward = s.lambda_chain_hypothesis(q, body);
+            if (!forward)
+                return false;
+            expr* pat = s.m.mk_pattern(1, &forward);
+            result = s.m.update_quantifier(q, 1, &pat, 0, nullptr, body);
+            IF_VERBOSE(3, verbose_stream() << "(tptp.chain-trigger " << q->get_decl_name(0) << " :lambda)\n");
+            return true;
+        }
+    };
 };
 
 // Bounded hyperresolution over the ground Horn fragment. Rules are clauses
