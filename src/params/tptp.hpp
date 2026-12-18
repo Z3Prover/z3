@@ -27,7 +27,8 @@ Abstract:
   BOOL_  (function_witnesses,      "function_witnesses",     true,   "instantiate top-level universals over function sorts with Skolem function witnesses of top-level existentials of the same sort") \
   BOOL_  (leibniz_variables,       "leibniz_variables",      true,   "instantiate a universal predicate variable P applied to a universally bound variable with the Leibniz witnesses (fun z => z != w) or (fun z => z = w) for a fresh universal w") \
   BOOL_  (curried_patterns,        "curried_patterns",       true,   "do not decompose curried applications into looping multi-patterns of partial applications (sets pi.curried_patterns)") \
-  BOOL_  (uncurry,                 "uncurry",                true,   "replace uninterpreted constants of function sort that occur only fully applied by first-order function symbols")
+  BOOL_  (uncurry,                 "uncurry",                true,   "replace uninterpreted constants of function sort that occur only fully applied by first-order function symbols") \
+  BOOL_  (narrowing,               "narrowing",              true,   "find witnesses of existential equational goals by bounded narrowing with the universal equations")
 
 Z3_DEFINE_MODULE_PARAMS(tptp, "tptp", TPTP_LIST, "TPTP frontend parameters");
 

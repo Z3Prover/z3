@@ -872,6 +872,26 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_narrowing_witness(self):
+        # In a group with left unit and left inverse, W := y * j(x) solves
+        # W * x = y. Narrowing the goal with associativity, the inverse and the
+        # derived right unit finds the witness. Without inverses W need not exist.
+        def problem(inverse):
+            lines = ["thf(a_type,type,a:$tType).", "thf(p_type,type,p:a>a>a).",
+                     "thf(e_type,type,e:a).", "thf(j_type,type,j:a>a).",
+                     "thf(assoc,axiom,![X:a,Y:a,Z:a]: ((p @ (p @ X @ Y) @ Z) = (p @ X @ (p @ Y @ Z)))).",
+                     "thf(unit,axiom,![X:a]: ((p @ e @ X) = X))."]
+            if inverse:
+                lines.append("thf(inverse,axiom,![X:a]: ((p @ (j @ X) @ X) = e)).")
+            lines.append("thf(goal,conjecture,![X:a,Y:a]: ?[W:a]: ((p @ W @ X) = Y)).")
+            return "\n".join(lines) + "\n"
+        for inverse in (True, False):
+            with self.subTest(inverse=inverse):
+                (self.root / "group.p").write_text(problem(inverse))
+                result = self.run_z3("-tptp", "-T:3", "group.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, inverse)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
@@ -1279,8 +1299,11 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         result = self.run_z3("-tptp", "-T:5", "bounded_overlaps.p")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("% SZS status Theorem\n", result.stdout)
-        result = self.run_z3("-tptp", "-T:2", "tptp.bounded_overlaps=false", "tptp.uncurry=false", "bounded_overlaps.p")
-        self.assertNotIn("% SZS status Theorem\n", result.stdout)
+        # Unbounded overlaps used to crowd out E-matching; demodulation of the
+        # consequences now keeps them in check.
+        result = self.run_z3("-tptp", "-T:5", "tptp.bounded_overlaps=false", "tptp.uncurry=false",
+                             "tptp.narrowing=false", "bounded_overlaps.p")
+        self.assertIn("% SZS status Theorem\n", result.stdout)
 
     def test_tptp_leibniz_variable_instance(self):
         axioms = (

@@ -8135,6 +8135,275 @@ public:
     }
 };
 
+// Bounded narrowing of existential goals. A goal exists ws. s = t in a negative
+// position (or forall ws. s != t in a positive one) is narrowed with the
+// universal equations of the problem: a subterm of s or t is unified with a
+// side of an equation and replaced by the other side, until s and t unify.
+// The accumulated substitution gives witnesses u for ws, as in
+// W * a = b ~> W1 * (W2 * a) = b ~> W1 * e = b ~> W1 = b, which yields
+// W := b * j(a) in a group. The goal is replaced by the equivalent
+// s[u] = t or exists ws. s = t, so the core sees the ground instance that
+// E-matching cannot synthesize, since b * j(a) is not a ground term yet.
+class tptp_narrowing_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_depth = 4;
+    static constexpr unsigned max_nodes = 20000;
+    static constexpr unsigned max_rules = 64;
+    static constexpr unsigned max_term_size = 24;
+    static constexpr unsigned max_vars = 64;
+    static constexpr unsigned max_goals = 8;
+    static constexpr unsigned max_problem_size = 2000;
+
+    struct rule {
+        expr* lhs;
+        expr* rhs;
+        unsigned num_vars;
+    };
+
+    array_util m_array;
+    vector<rule> m_rules;
+    unifier m_unify;
+    substitution m_subst;
+    unsigned m_nodes = 0;
+    unsigned m_goals = 0;
+
+    void add_rule(expr* f) {
+        unsigned n = 0;
+        if (is_forall(f)) {
+            n = to_quantifier(f)->get_num_decls();
+            f = to_quantifier(f)->get_expr();
+        }
+        expr *l, *r;
+        if (m_rules.size() >= max_rules || !m.is_eq(f, l, r) || m.is_bool(l) || has_quantifiers(f) ||
+            get_num_exprs(l) > max_term_size || get_num_exprs(r) > max_term_size || n > max_vars)
+            return;
+        used_vars uv;
+        uv(f);
+        if (uv.get_max_found_var_idx_plus_1() > n)
+            return;
+        m_rules.push_back({l, r, n});
+    }
+
+    // Narrows s = t with flexible variables below nvars; ws are the witness terms.
+    bool search(expr* s, expr* t, expr_ref_vector const& ws, unsigned nvars, unsigned depth, expr_ref_vector& out) {
+        if (++m_nodes > max_nodes || !m.inc())
+            return false;
+        used_vars uv;
+        uv(s);
+        uv(t);
+        if (uv.get_max_found_var_idx_plus_1() > nvars || nvars > max_vars)
+            return false;
+        unsigned deltas0[] = {0, 0};
+        m_subst.reset();
+        if (m_unify(s, t, m_subst, false)) {
+            out.reset();
+            for (expr* w : ws) {
+                expr_ref r(m);
+                m_subst.apply(2, deltas0, expr_offset(w, 0), r);
+                if (!is_ground(r))
+                    return false;
+                out.push_back(r);
+            }
+            return true;
+        }
+        if (depth == 0)
+            return false;
+        for (unsigned side = 0; side < 2; ++side) {
+            expr* a = side == 0 ? s : t;
+            expr* b = side == 0 ? t : s;
+            ptr_vector<expr> todo;
+            expr_mark visited;
+            todo.push_back(a);
+            while (!todo.empty()) {
+                expr* u = todo.back();
+                todo.pop_back();
+                if (!is_app(u) || visited.is_marked(u))
+                    continue;
+                visited.mark(u, true);
+                for (expr* arg : *to_app(u))
+                    todo.push_back(arg);
+                for (rule const& r : m_rules) {
+                    if (nvars + r.num_vars > max_vars)
+                        continue;
+                    for (unsigned dir = 0; dir < 2; ++dir) {
+                        expr* l = dir == 0 ? r.lhs : r.rhs;
+                        expr* rr = dir == 0 ? r.rhs : r.lhs;
+                        if (!is_app(l) || to_app(l)->get_decl() != to_app(u)->get_decl())
+                            continue;
+                        m_subst.reset();
+                        if (!m_unify(u, l, m_subst))
+                            continue;
+                        unsigned deltas[] = {0, nvars};
+                        expr_ref a1(m), b1(m), u1(m), r1(m);
+                        m_subst.apply(2, deltas, expr_offset(a, 0), a1);
+                        m_subst.apply(2, deltas, expr_offset(b, 0), b1);
+                        m_subst.apply(2, deltas, expr_offset(u, 0), u1);
+                        m_subst.apply(2, deltas, expr_offset(rr, 1), r1);
+                        expr_ref_vector ws1(m);
+                        for (expr* w : ws) {
+                            expr_ref w1(m);
+                            m_subst.apply(2, deltas, expr_offset(w, 0), w1);
+                            ws1.push_back(w1);
+                        }
+                        expr_safe_replace replace(m);
+                        replace.insert(u1, r1);
+                        replace(a1);
+                        if (get_num_exprs(a1) > max_term_size || get_num_exprs(b1) > max_term_size)
+                            continue;
+                        if (search(a1, b1, ws1, nvars + r.num_vars, depth - 1, out))
+                            return true;
+                        if (m_nodes > max_nodes)
+                            return false;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // Replaces variables at or above k by the constants rigid[idx - k].
+    expr_ref rigidify(expr* e, unsigned k, expr_ref_vector& rigid) {
+        if (is_var(e)) {
+            unsigned idx = to_var(e)->get_idx();
+            if (idx < k)
+                return expr_ref(e, m);
+            idx -= k;
+            if (rigid.size() <= idx)
+                rigid.resize(idx + 1);
+            if (!rigid.get(idx))
+                rigid[idx] = m.mk_fresh_const("narrow", e->get_sort());
+            return expr_ref(rigid.get(idx), m);
+        }
+        if (!is_app(e))
+            return expr_ref(e, m);
+        expr_ref_vector args(m);
+        for (expr* arg : *to_app(e))
+            args.push_back(rigidify(arg, k, rigid));
+        return expr_ref(m.mk_app(to_app(e)->get_decl(), args.size(), args.data()), m);
+    }
+
+    expr_ref unrigidify(expr* e, expr_ref_vector const& rigid) {
+        for (unsigned i = 0; i < rigid.size(); ++i)
+            if (rigid.get(i) == e)
+                return expr_ref(m.mk_var(i, e->get_sort()), m);
+        if (!is_app(e))
+            return expr_ref(e, m);
+        expr_ref_vector args(m);
+        for (expr* arg : *to_app(e))
+            args.push_back(unrigidify(arg, rigid));
+        return expr_ref(m.mk_app(to_app(e)->get_decl(), args.size(), args.data()), m);
+    }
+
+    // The body of a quantifier with k binders, var j := ws[j] and outer
+    // variables shifted down by k.
+    expr_ref instance(expr* e, unsigned k, expr_ref_vector const& ws) {
+        if (is_var(e)) {
+            unsigned idx = to_var(e)->get_idx();
+            if (idx < k)
+                return expr_ref(ws.get(idx), m);
+            return expr_ref(m.mk_var(idx - k, e->get_sort()), m);
+        }
+        if (!is_app(e))
+            return expr_ref(e, m);
+        expr_ref_vector args(m);
+        for (expr* arg : *to_app(e))
+            args.push_back(instance(arg, k, ws));
+        return expr_ref(m.mk_app(to_app(e)->get_decl(), args.size(), args.data()), m);
+    }
+
+    // Witnesses, indexed by variable, for the binders of q whose body is s = t.
+    bool witnesses(quantifier* q, expr* s, expr* t, expr_ref_vector& args) {
+        unsigned k = q->get_num_decls();
+        for (unsigned i = 0; i < k; ++i)
+            if (m_array.is_array(q->get_decl_sort(i)) || m.is_bool(q->get_decl_sort(i)))
+                return false;
+        if (has_quantifiers(s) || has_quantifiers(t) || ++m_goals > max_goals)
+            return false;
+        expr_ref_vector rigid(m);
+        expr_ref s1 = rigidify(s, k, rigid), t1 = rigidify(t, k, rigid);
+        expr_ref_vector ws(m), out(m);
+        for (unsigned j = 0; j < k; ++j)
+            ws.push_back(m.mk_var(j, q->get_decl_sort(k - 1 - j)));
+        m_nodes = 0;
+        for (unsigned depth = 1; depth <= max_depth; ++depth) {
+            if (!search(s1, t1, ws, k, depth, out))
+                continue;
+            args.reset();
+            for (unsigned j = 0; j < k; ++j)
+                args.push_back(unrigidify(out.get(j), rigid));
+            return true;
+        }
+        return false;
+    }
+
+    expr_ref rebuild(expr* e, bool pos) {
+        expr *a, *b;
+        if (m.is_not(e, a))
+            return expr_ref(m.mk_not(rebuild(a, !pos)), m);
+        if (m.is_implies(e, a, b))
+            return expr_ref(m.mk_implies(rebuild(a, !pos), rebuild(b, pos)), m);
+        if (m.is_and(e) || m.is_or(e)) {
+            expr_ref_vector args(m);
+            for (expr* arg : *to_app(e))
+                args.push_back(rebuild(arg, pos));
+            return expr_ref(m.mk_app(to_app(e)->get_decl(), args.size(), args.data()), m);
+        }
+        if (!is_quantifier(e) || is_lambda(e))
+            return expr_ref(e, m);
+        quantifier* q = to_quantifier(e);
+        expr *body = q->get_expr(), *s, *t, *n;
+        bool negated = m.is_not(body, n);
+        if (negated)
+            body = n;
+        // exists ws. s = t in a negative position, or forall ws. s != t in a positive one.
+        bool goal = m.is_eq(body, s, t) && !m.is_bool(s) &&
+            ((is_exists(q) && !pos && !negated) || (is_forall(q) && pos && negated));
+        if (!goal) {
+            expr_ref nb = rebuild(q->get_expr(), pos);
+            return expr_ref(m.update_quantifier(q, nb), m);
+        }
+        expr_ref_vector args(m);
+        if (!witnesses(q, s, t, args))
+            return expr_ref(e, m);
+        expr_ref inst = instance(q->get_expr(), q->get_num_decls(), args);
+        IF_VERBOSE(3, verbose_stream() << "(tptp.narrowing-witness " << mk_pp(inst, m) << ")\n");
+        if (is_exists(q))
+            return expr_ref(m.mk_or(inst, q), m);
+        return expr_ref(m.mk_and(inst, q), m);
+    }
+
+public:
+    tptp_narrowing_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), m_array(m), m_unify(m), m_subst(m) {
+        m_subst.reserve(2, 2 * max_vars);
+    }
+
+    char const* name() const override { return "tptp-narrowing"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        unsigned size = 0;
+        for (unsigned i : indices())
+            size += get_num_exprs(m_fmls[i].fml());
+        if (size > max_problem_size)
+            return;
+        m_rules.reset();
+        m_goals = 0;
+        for (unsigned i : indices())
+            add_rule(m_fmls[i].fml());
+        if (m_rules.empty())
+            return;
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep() || (is_forall(f) && m.is_eq(to_quantifier(f)->get_expr())))
+                continue;
+            expr_ref g = rebuild(f, true);
+            if (g != f)
+                m_fmls.update(i, dependent_expr(m, g, nullptr, nullptr));
+        }
+    }
+};
+
 // A shrinking equality can overlap an instance of another equality without
 // waiting for the common redex to appear as a ground E-matching term.
 class tptp_equational_simplifier : public dependent_expr_simplifier {
@@ -8166,6 +8435,95 @@ class tptp_equational_simplifier : public dependent_expr_simplifier {
         return true;
     }
 
+    vector<equation> m_equations;
+
+    static unsigned tree_size(expr* e) {
+        if (!is_app(e))
+            return 1;
+        unsigned n = 1;
+        for (expr* arg : *to_app(e))
+            n += tree_size(arg);
+        return n;
+    }
+
+    static void count_vars(expr* e, unsigned_vector& counts) {
+        if (is_var(e)) {
+            unsigned idx = to_var(e)->get_idx();
+            counts.reserve(idx + 1, 0);
+            ++counts[idx];
+            return;
+        }
+        if (is_app(e))
+            for (expr* arg : *to_app(e))
+                count_vars(arg, counts);
+    }
+
+    // big -> small decreases the tree size of every instance.
+    static bool is_shrinking(expr* big, expr* small) {
+        if (!is_app(big) || has_quantifiers(big) || has_quantifiers(small) ||
+            tree_size(big) <= tree_size(small))
+            return false;
+        unsigned_vector cb, cs;
+        count_vars(big, cb);
+        count_vars(small, cs);
+        for (unsigned i = 0; i < cs.size(); ++i)
+            if (cs[i] > (i < cb.size() ? cb[i] : 0))
+                return false;
+        return true;
+    }
+
+    // One-way matching of the pattern's variables; variables of t are rigid.
+    static bool match(expr* p, expr* t, expr_ref_vector& b) {
+        if (is_var(p)) {
+            unsigned idx = to_var(p)->get_idx();
+            if (idx >= b.size() || p->get_sort() != t->get_sort())
+                return false;
+            if (b.get(idx))
+                return b.get(idx) == t;
+            b[idx] = t;
+            return true;
+        }
+        if (!is_app(p) || !is_app(t) || to_app(p)->get_decl() != to_app(t)->get_decl())
+            return false;
+        for (unsigned i = 0; i < to_app(p)->get_num_args(); ++i)
+            if (!match(to_app(p)->get_arg(i), to_app(t)->get_arg(i), b))
+                return false;
+        return true;
+    }
+
+    // Rewrites t to a normal form of the shrinking equations.
+    void demodulate(expr_ref& t) {
+        for (unsigned step = 0; step < 32; ++step) {
+            bool changed = false;
+            expr_ref cur(t);
+            for (expr* u : subterms::all(cur)) {
+                if (!is_app(u) || !to_app(u)->get_num_args())
+                    continue;
+                for (equation const& e : m_equations) {
+                    if (!is_shrinking(e.lhs, e.rhs))
+                        continue;
+                    expr_ref_vector b(m);
+                    b.resize(e.q->get_num_decls());
+                    if (!match(e.lhs, u, b))
+                        continue;
+                    var_subst subst(m, false);
+                    expr_ref reduct = subst(e.rhs, b.size(), b.data());
+                    expr_safe_replace replace(m);
+                    replace.insert(u, reduct);
+                    expr_ref r(t);
+                    replace(r);
+                    t = r;
+                    changed = true;
+                    break;
+                }
+                if (changed)
+                    break;
+            }
+            if (!changed)
+                return;
+        }
+    }
+
     expr_ref overlap(equation const& from, equation const& into, expr* side, expr* other,
                      app* subterm, unifier& unify, substitution& subst) {
         expr_ref result(m);
@@ -8184,15 +8542,26 @@ class tptp_equational_simplifier : public dependent_expr_simplifier {
         expr_safe_replace replace(m);
         replace.insert(redex, reduct);
         replace(lhs);
+        // Demodulate by the shrinking equations, so that e.g. e * x = j(y) * (y * x)
+        // becomes x = j(y) * (y * x) instead of piling up instances of e * x.
+        demodulate(lhs);
+        demodulate(rhs);
         if (lhs == rhs || get_num_exprs(lhs) > max_term_size || get_num_exprs(rhs) > max_term_size)
             return result;
         // A consequence larger than both premises only nests them (e.g. distributivity
-        // under another product); such chains crowd out E-matching.
+        // under another product); such chains crowd out E-matching. Shrinking rules whose
+        // larger side stays within the premises' sides, such as j(j(x)) * y = x * y, are
+        // simplifications and are kept.
         if (m_bounded_growth &&
             get_num_exprs(lhs) + get_num_exprs(rhs) >
             std::max(get_num_exprs(from.lhs) + get_num_exprs(from.rhs),
-                     get_num_exprs(into.lhs) + get_num_exprs(into.rhs)))
-            return result;
+                     get_num_exprs(into.lhs) + get_num_exprs(into.rhs))) {
+            expr* big = get_num_exprs(lhs) >= get_num_exprs(rhs) ? lhs.get() : rhs.get();
+            expr* small = big == lhs.get() ? rhs.get() : lhs.get();
+            if (!is_shrinking(big, small) ||
+                get_num_exprs(big) > std::max(get_num_exprs(from.lhs), get_num_exprs(into.lhs)))
+                return result;
+        }
 
         ptr_buffer<sort> sorts;
         for (auto* q : {into.q, from.q})
@@ -8213,7 +8582,8 @@ public:
     void reduce() override {
         if (proofs_enabled() || qtail() - qhead() > 12)
             return;
-        vector<equation> equations;
+        vector<equation>& equations = m_equations;
+        equations.reset();
         expr_mark seen;
         array_util arrays(m);
         bool has_higher_order_application = false;
@@ -8267,6 +8637,7 @@ public:
                             if (!get_equation(f, derived))
                                 continue;
                             SASSERT(is_well_sorted(m, f));
+                            IF_VERBOSE(4, verbose_stream() << "(tptp.overlap " << mk_pp(f, m) << ")\n");
                             m_fmls.add(dependent_expr(m, f, nullptr, nullptr));
                             seen.mark(f, true);
                             equations.push_back(derived);
@@ -8311,7 +8682,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool choice = tptp().choice();
             bool bounded_overlaps = tptp().bounded_overlaps();
             bool do_uncurry = tptp().uncurry();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_narrowing = tptp().narrowing();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
@@ -8334,6 +8706,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                     t->add_simplifier(alloc(tptp_leibniz_variable_simplifier, m, st));
                 if (do_equational)
                     t->add_simplifier(alloc(tptp_equational_simplifier, m, st, bounded_overlaps));
+                if (do_narrowing)
+                    t->add_simplifier(alloc(tptp_narrowing_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_polarity_equivalence_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_chain_trigger_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_horn_saturation_simplifier, m, st));
