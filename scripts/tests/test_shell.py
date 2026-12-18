@@ -530,6 +530,20 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_empty_family_instance(self):
+        # Openness of every union yields openness of the empty set through
+        # K := lambda S. false; it says nothing about the full set.
+        for goal, proved in [("$false", True), ("$true", False)]:
+            with self.subTest(goal=goal):
+                (self.root / "family.p").write_text(
+                    "thf(a_type,type,a:$tType).\nthf(open_type,type,open:(a>$o)>$o).\n"
+                    "thf(goal,conjecture,(![K:(a>$o)>$o]: ((![X:a>$o]: ((K @ X) => (open @ X))) => "
+                    "(open @ (^[X:a]: ?[S:a>$o]: ((K @ S) & (S @ X)))))) => "
+                    f"(open @ (^[X:a]: {goal}))).\n")
+                result = self.run_z3("-tptp", "-T:2", "family.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_existential_witness_instances(self):
         declarations = ("thf(g_type,type,g:$i>$i>$i).\nthf(z_type,type,z:$i).\nthf(h_type,type,h:($i>$i)>$i).\n"
                         "thf(cst_type,type,cst:($i>$i)>$o).\n"

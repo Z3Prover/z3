@@ -5704,11 +5704,15 @@ public:
     }
 };
 
-// forall F. Phi is equivalent to (forall F. Phi) and Phi[F := lambda y. y], and
-// exists F. Phi to (exists F. Phi) or Phi[F := lambda y. y], at any polarity.
-// The identity is the projection instance HO provers try first; it is added
-// for binders F : A -> A whose body equates a variable with an application
-// F t, where the identity makes the image of F reach every element.
+// forall F. Phi is equivalent to (forall F. Phi) and Phi[F := w], and
+// exists F. Phi to (exists F. Phi) or Phi[F := w], at any polarity, for a
+// closed term w. These are the projection and primitive instances HO provers
+// try first:
+// - the identity w = lambda y. y for binders F : A -> A whose body equates a
+//   variable with an application F t, where the identity makes the image of
+//   F reach every element;
+// - the empty family w = lambda S. false for binders K : (A -> Bool) -> Bool
+//   applied to a bound set K S, e.g. as the index of a union.
 struct tptp_projection_cfg : public default_rewriter_cfg {
     static constexpr unsigned max_instances = 8;
     ast_manager& m;
@@ -5736,24 +5740,47 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         unsigned n = q->get_num_decls();
         for (unsigned k = 0; k < n; ++k) {
             sort* s = q->get_decl_sort(k);
-            if (!a.is_array(s) || get_array_arity(s) != 1 || get_array_domain(s, 0) != get_array_range(s))
+            expr_ref witness = mk_witness(body, s);
+            if (!witness)
                 continue;
-            sort* dom = get_array_domain(s, 0);
-            if (!reaches_variable(body, s, dom))
-                continue;
-            symbol y("y");
-            expr_ref id(m.mk_lambda(1, &dom, &y, m.mk_var(0, dom)), m);
             expr_safe_replace rep(m);
-            rep.insert(m.mk_var(n - 1 - k, s), id);
+            rep.insert(m.mk_var(n - 1 - k, s), witness);
             expr_ref projected(m);
             rep(body, projected);
             expr_ref original(m.update_quantifier(q, body), m);
             expr_ref instance(m.update_quantifier(q, 0, nullptr, 0, nullptr, projected), m);
             result = is_forall(q) ? m.mk_and(original, instance) : m.mk_or(original, instance);
-            IF_VERBOSE(3, verbose_stream() << "(tptp.projection-instance " << q->get_decl_name(k) << ")\n");
+            IF_VERBOSE(3, verbose_stream() << "(tptp.projection-instance " << q->get_decl_name(k) << " " << mk_pp(witness, m) << ")\n");
             ++m_count;
             return true;
         }
+        return false;
+    }
+
+    // The identity for F : A -> A, or the empty family lambda S. false for a
+    // family K : (A -> Bool) -> Bool used as a guard K S of a bound set S.
+    expr_ref mk_witness(expr* body, sort* s) {
+        if (!a.is_array(s) || get_array_arity(s) != 1)
+            return expr_ref(m);
+        sort* dom = get_array_domain(s, 0);
+        if (dom == get_array_range(s) && reaches_variable(body, s, dom)) {
+            symbol y("y");
+            return expr_ref(m.mk_lambda(1, &dom, &y, m.mk_var(0, dom)), m);
+        }
+        if (m.is_bool(get_array_range(s)) && a.is_array(dom) && m.is_bool(get_array_range(dom)) &&
+            guards_variable(body, s, dom)) {
+            symbol S("S");
+            return expr_ref(m.mk_lambda(1, &dom, &S, m.mk_false()), m);
+        }
+        return expr_ref(m);
+    }
+
+    bool guards_variable(expr* body, sort* s, sort* dom) {
+        for (expr* t : subterms::all(expr_ref(body, m)))
+            if (a.is_select(t) && to_app(t)->get_num_args() == 2 && is_var(to_app(t)->get_arg(0)) &&
+                to_app(t)->get_arg(0)->get_sort() == s && is_var(to_app(t)->get_arg(1)) &&
+                to_app(t)->get_arg(1)->get_sort() == dom)
+                return true;
         return false;
     }
 };
