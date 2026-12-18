@@ -80,6 +80,7 @@
 | Lambda chain step triggers | 2295 | 2390 | 268 | 4495 |
 | Verified hypothesis match witnesses | 2302 | 2390 | 265 | 4495 |
 | Pulled Skolem witness patterns | 2306 | 2390 | 260 | 4495 |
+| Polarity equivalence of Boolean equations | 2312 | 2390 | 258 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -154,6 +155,7 @@
 | SEU927^5 forward triggers for lambda chain steps | 0 | 1 | 1 |
 | SYO309^5 and 7 more: witnesses by matching hypotheses | 0 | 8 | 8 |
 | SEV009^5 and 4 more: pulled Skolem witness patterns | 0 | 5 | 5 |
+| SEU477^1, SEV272^5: polarity equivalence of Boolean equations | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -3384,6 +3386,98 @@ variant should keep the gains without the flooding: instantiate a
 guarded-witness axiom only at sets the goal mentions. The AVATAR roadmap
 below, which uses the ground assignment to select clauses, is another
 route.
+
+### SEU477^1: equations equal up to negation pushing
+
+This cycle replaces the SEU805^2 negative result above with a published
+solver change.
+
+`SEU477^1` defines a well-founded relation:
+
+```
+term = λR. ∀A. (∃X. A X) → ∃X. A X ∧ ∀Y. A Y → ¬R X Y
+```
+
+It then conjectures the "no infinite descending chain" form:
+
+```
+term = λR. ¬∃A. (∃X. A X) ∧ ∀X. A X → ∃Y. A Y ∧ R X Y
+```
+
+Vampire proves it in 0.041 s. Z3 timed out.
+
+**Informal proof.**
+1. After unfolding `term`, both sides are predicates on `R`.
+2. By extensionality, it is enough to show the two bodies are equivalent for
+   an arbitrary `R`.
+3. Push the negation in the goal through `∃A`, `∧`, `∀X`, `→` and `∃Y`. This
+   gives `∀A. (∃X. A X) → ∃X. A X ∧ ∀Y. A Y → ¬R X Y`, which is the
+   definition word for word.
+
+Vampire's derivation:
+- It applies extensionality at a Skolem `sK0`.
+- It clausifies both directions of the resulting Boolean equivalence, with
+  Skolems `sK1` and `sK2` for the inner sets and elements.
+- It closes each direction by resolution.
+
+**Why Z3 fails.** Preprocessing turns the negated conjecture into
+`∀R. ¬(E = F)`, where `F` is the negation normal form of `¬E`. Ground
+rewriting does not identify quantified formulas that differ only in where
+negations sit. The equation reaches E-matching and MBQI as an opaque
+`(= Bool Bool)` between two quantifiers, and neither engine finds the
+instances that would close it.
+
+**Change.** A new TPTP preprocessing pass,
+`tptp_polarity_equivalence_simplifier` in `tptp_frontend.cpp`, compares
+both sides of each Boolean equation in which both sides contain
+quantifiers. The comparison `polar_equal(a, pa, b, pb)` works as follows:
+- `¬` flips polarity.
+- Two quantifiers match if their effective kinds agree (`∀` under positive
+  polarity is `∃` under negative), they bind the same sorts, and their
+  bodies match. Bound-variable names and quantifier ids are ignored.
+- `∧`, `∨` and `→` are matched as conjunctions or disjunctions with the
+  polarities of their arguments.
+- Any other subterms must be identical atoms with equal polarity.
+
+If the sides match, the equation becomes `true`. If the negation of one
+side matches the other, it becomes `false`. `th_rewriter` then
+re-simplifies the result. The pass does nothing when proofs are enabled.
+This is a sound syntactic decision: matching formulas are equivalent in
+every interpretation.
+
+`SEV272^5` is the second gain. Its conjecture equates two λ-abstractions
+that are alpha-equivalent: the induction predicate is called `P` on one
+side and `S` on the other. After definition unfolding, the two
+quantifiers are not hash-consed to the same term. The structural
+comparison, which ignores names, identifies them.
+
+**Test.** `test_tptp_polarity_equivalence` in `scripts/tests/test_shell.py`
+uses a two-formula reduction of `SEU477^1`. It requires `Theorem` for the
+`R @ X @ Y` form. It also checks that the swapped `R @ Y @ X` form is not
+proved and that neither form is reported `CounterSatisfiable`. The test
+fails on the previous binary.
+
+**Sweep.** Commit `429fa1940` solved **2,312** against 2,306. All ten
+changed verdicts were rechecked in pairs:
+
+| Problem | Before | After | Vampire |
+| --- | --- | --- | --- |
+| `SEU477^1` | Timeout | Theorem 0.020 s | 0.041 s |
+| `SEV272^5` | Timeout | Theorem 0.019 s | 0.163 s |
+
+The other eight changes are 2.2–3.3 s GRA, ITP and NUM problems that both
+binaries solve on recheck:
+- raw gains `GRA111^1`, `GRA167^1`, `ITP173^2`, `ITP234^1`, `ITP234^3`,
+  `NUM658^4`;
+- raw losses `ITP038^2`, `NUM657^4`.
+
+There were no paired losses, no contradictory verdicts and no `BUG` rows.
+The noise nets to +4, so the paired-adjusted total is **2,308**. The table
+and graphic keep the measured **2,312**.
+
+**Still open.** `SEU546^1`, `SEU525^1`, `SEU545^1` and `SEU550^1` state
+related relation properties and still time out. This pass does not apply
+to them; their root causes have not been analyzed yet.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
