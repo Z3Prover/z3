@@ -78,6 +78,7 @@
 | Horn saturation | 2295 | 2390 | 269 | 4495 |
 | Lambda argument soundness | 2291 | 2390 | 270 | 4495 |
 | Lambda chain step triggers | 2295 | 2390 | 268 | 4495 |
+| Verified hypothesis match witnesses | 2302 | 2390 | 265 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -150,6 +151,7 @@
 | SYO386/387/388/391^5 bounded Horn saturation | 0 | 4 | 4 |
 | SEU927^5 (unsound before), SYO328^5 lambda-argument models | 1 | 0 | 2 |
 | SEU927^5 forward triggers for lambda chain steps | 0 | 1 | 1 |
+| SYO309^5 and 7 more: witnesses by matching hypotheses | 0 | 8 | 8 |
 
 ## Reproduce the comparison
 
@@ -3144,6 +3146,82 @@ The other eleven are 2.3–3.3 s GRA, ITP, NUM and SEU boundary problems
 solved by both binaries on recheck. `SEU701^2` (0.04 s) and `SEU703^2`
 (0.05 s) still solve. There were no contradictory verdicts and no `BUG`
 rows; Vampire measurements were reused.
+
+### SYO309^5: witnesses found by matching the goal against a hypothesis
+
+`SYO309^5`: Vampire proves it in 0.10 s, and Z3 (`z3-lambda-chain2`)
+timed out. The problem:
+- **Hypothesis:** `∀x. (∃u. R x (Q u)) ⇔ ¬∃v. R (S x) (Q v)`.
+- **Conjecture:** `∃A. ∀x. A x ⇔ ¬A (S x)`.
+
+**Informal proof.** Take `A := λx. ∃u. R x (Q u)`. After β-reduction, the
+goal body is the hypothesis, letter for letter.
+
+Vampire reaches this indirectly. It applies primitive instantiation
+(`A := λy. ¬X y`) to the Skolemized negated goal, then runs a long
+sequence of constrained superpositions, equality resolutions and AVATAR
+splits (`f28`–`f898`). The unifier that closes the proof is the same
+λ-term.
+
+**Why Z3 timed out.** The negated goal `∀A. ∃x. ¬(A (S x) = A x)` needs a
+predicate witness. None of the projection witnesses applied:
+- the identity and empty-family witnesses have the wrong sort;
+- no unit fact supplies values for `A`;
+- `A` is not observed through closed functions.
+
+MBQI and E-matching do not invent λ-terms over the formula `∃u. R x (Q u)`.
+
+**Change.** The projection pass gets a fifth witness source: higher-order
+pattern matching against asserted hypotheses.
+- **Matching:** a quantified subformula of the body of a binder `F` is
+  matched structurally against each closed quantified hypothesis (up to
+  64), with an operation budget. Equations and binary connectives are
+  tried in both orders. `F` is the only pattern variable.
+- **Witness:** the first occurrence `F y1 … yn`, with distinct `ys` bound
+  inside the subformula, against a hypothesis term `t` whose free
+  variables are among the `ys`, gives `F := λys. t`. Non-pattern
+  occurrences such as `A (S x)` are skipped while matching.
+- **Verification:** the witness is kept only if the β-reduced
+  `p[F := w]` equals the hypothesis again. This also checks the skipped
+  occurrences.
+- **Soundness:** as for the other witnesses, the rewrite is the
+  equivalence `∀F.Φ ⇔ (∀F.Φ) ∧ Φ[w]`. The witness is a heuristic choice;
+  the resulting formula is equivalent for any witness.
+
+**First sweep, rejected.** Without the verification step, the sweep
+(`e5345f163`, 'Hypothesis match witnesses') lost `PUZ105^5`, a correct
+`CounterSatisfiable` in 0.03 s, to a timeout. There, the induction
+binder `Xp` in `∀u. Xp u → Xp (s (s u))` matched a hypothesis about
+`cCKB6_NUM` with `Xp (s (s u))` skipped. The unverified instance
+`Xp := cCKB6_NUM` blocked model construction. With verification,
+`PUZ105^5` gets no instance and stays `CounterSatisfiable`, and every
+gain is kept.
+
+The regression test proves the shape of `SYO309^5`. If the hypothesis
+does not mention `s x`, the goal is not valid (`s` may have a fixed
+point). No witness is then verified, and the goal is not proved.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep (`619c1014a`)
+solved **2,302 of 4,495** problems versus **2,295** at baseline: eleven
+raw gains and four raw losses. Paired rechecks of all fifteen changed
+verdicts confirmed **eight gains and no losses**:
+
+| Problem | Before | After | Vampire | Matched witness |
+| --- | --- | --- | --- | --- |
+| `SYO309^5` | Timeout | Theorem 0.023 s | 0.099 s | `λx. ∃u. R x (Q u)` |
+| `SYO239^5` | Timeout | Theorem 0.025 s | Timeout | `λx. ∃u. x = c* c2 u` |
+| `SEV190^5` | Timeout | Theorem 0.027 s | 2.661 s | `λx. JOIN x x x` |
+| `NUM808^5` | Timeout | Theorem 0.033 s | 0.470 s | `λx. r x x` |
+| `NUM810^5` | Timeout | Theorem 0.044 s | 2.692 s | `λx. ∃y. DOUBLE x y` |
+| `DAT312^1` | Timeout | Theorem 0.034 s | Timeout | list predicate |
+| `DAT314^1` | Timeout | Theorem 0.034 s | 0.049 s | list predicate |
+| `DAT325^1` | Timeout | Theorem 0.022 s | Timeout | list predicate |
+
+Three of these (`SYO239^5`, `DAT312^1`, `DAT325^1`) are not solved by
+Vampire within 5 s. The other seven verdict changes are 2.4–3.4 s GRA,
+ITP and NUM boundary problems solved by both binaries on recheck. There
+were no contradictory verdicts and no `BUG` rows; Vampire measurements
+were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
