@@ -89,6 +89,7 @@
 | Singleton witnesses | 2323 | 2390 | 249 | 4495 |
 | First-order uncurrying | 2355 | 2390 | 244 | 4495 |
 | Narrowing witnesses | 2350 | 2390 | 246 | 4495 |
+| Skolem set-witness trigger fallback | 2356 | 2390 | 244 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -172,6 +173,7 @@
 | SEU875^5: singleton witnesses for guard-only set variables | 0 | 1 | 1 |
 | PUZ094^5 and 28 more: uncurrying first-order problems | 0 | 29 | 29 |
 | ALG282^5 and 2 more: narrowing witnesses with demodulated overlaps | 0 | 3 | 3 |
+| SEV028^5, SEV010^5, SEV032^5: triggers for Skolem set witnesses | 0 | 3 | 3 |
 
 ## Reproduce the comparison
 
@@ -4178,6 +4180,93 @@ previous adjusted total; the table and graphic show the measured
 family are still unsolved. Their goals are conjunctions of equations,
 or their hypotheses sit inside higher-order definitions that the
 narrowing pass does not unfold.
+
+### SEV028^5: triggers for Skolem set witnesses
+
+**Problem.** Suppose every element `x` lies in a unique nonempty
+`Q`-class `P`, that is, a set with `P x` such that
+`∀u. P u → ∀y. (P y ⇔ Q u y)`. Show that `Q` is reflexive, symmetric
+and transitive. Vampire proves it in 0.24 s; Z3 crashed with a
+segmentation fault after 0.2 s.
+
+**Informal proof.** Let `P` be the class of `x`.
+1. Reflexive: `P x`, so `P x ⇔ Q x x`, which gives `Q x x`.
+2. Symmetric: from `Q x y` and `P x` we get `P y`. Then `P y` gives
+   `P x ⇔ Q y x`, so `Q y x`.
+3. Transitive: from `Q x y` we get `P y`, and `P y` with `Q y z` gives
+   `P z`. Then `P x` gives `P z ⇔ Q x z`, so `Q x z`.
+
+Uniqueness of the class is not needed.
+
+**Vampire's key inference.** The refutation (saved as
+`/root/hoz3-data/SEV028-vampire.txt`) Skolemizes the class as a binary
+predicate `sK9 x`. It gets the clauses `sK9 x x` and
+`¬sK9 x u ∨ (sK9 x y ⇔ Q u y)`, and splits the three goals with AVATAR.
+Each case is then a few first-order resolution steps.
+
+**Why Z3 failed.** There were two problems:
+1. **Crash.** The projection pass matches goal subformulas against
+   hypotheses. Its matcher compared arguments of two applications with
+   the same declaration, but `and` and `or` take any number of
+   arguments. Matching a 3-way conjunction against a 4-way one read past
+   the argument array. The demodulation matcher added for ALG282^5 had
+   the same flaw for `+`.
+2. **Starving trigger.** With the crash fixed, Z3 timed out. The frontend
+   lets pattern inference use Skolem functions (`pi.avoid_skolems=false`).
+   The hypothesis `∀x. ∃P. …` becomes `∀x. (∀u y. …) ∧ P!0(x) x`, and its
+   only triggers are the Skolem terms `P!0(x)` and `Z!0(x)`. Such terms
+   only arise from instances of this same quantifier, so it never fires.
+   MBQI does not recover it either, because of the nested quantifier.
+   With `pi.avoid_skolems=true`, the dumped SMT-LIB problem is `unsat`
+   immediately.
+
+   Pattern inference already pulled the nested quantifiers when all
+   triggers were Skolem witnesses, and switched to single Skolem-free
+   terms. Here the outer `x` occurs only under `P!0`, so no single term
+   covers all variables, and it kept the starving triggers.
+
+**Change.**
+- Both TPTP matchers require equal argument counts.
+- In `pattern_inference`, when the escape finds no single Skolem-free
+  trigger and some trigger is a Skolem set witness (an array with Boolean
+  range), the pulled quantifier now gets the patterns `avoid_skolems`
+  would give it: Skolem-free multi-patterns, or none, which leaves it to
+  MBQI.
+
+The rule had to be this narrow. A first version applied to every Skolem
+witness and lost 83 problems, mostly `SEU5xx`–`SEU7xx^1`. Those use
+first-order and relation-valued witnesses, such as the closure relation
+`S!11(x)` in `SEU490^1`, and siblings of the quantifier do produce those
+terms. Restricting the rule to array witnesses still lost `SEU490^1`;
+restricting it to set witnesses removed all losses.
+
+**Tests.** `test_tptp_skolem_witness_patterns` states the problem in its
+own words and must give `Theorem`. Without the conjunct `P x` it must
+not be proved, since an empty class allows any `Q`. The previous binary
+crashes on both variants (exit -11).
+
+**Sweep.** Commit `be783cb9b` solved **2,356** against 2,350 for the
+previous binary. All 16 changed verdicts were rechecked with both
+binaries at the same 5-second limit. The three confirmed gains:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEV028^5` | Crash (exit -11) | Theorem 0.03 s | Theorem 0.237 s |
+| `SEV010^5` | Timeout | Theorem 0.036 s | Theorem 1.611 s |
+| `SEV032^5` | Timeout | Theorem 0.67 s | Timeout |
+
+`SEV010^5` is the converse: the classes of an equivalence relation form
+such a partition. Vampire does not solve `SEV032^5` within 5 s.
+
+Both binaries solved the other 13 changed problems on recheck:
+- raw gains `GRA147^1`, `ITP040^2`, `ITP141^2`, `ITP146^1`, `NUM417^1`,
+  `NUM657^4`, `NUM658^4` and `SEU735^1`;
+- raw losses `ITP193^2`, `ITP202^2`, `ITP205^2`, `ITP227^3` and
+  `NUM659^4`, all at 1.2–2.6 s.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,350**, 3 above the previous adjusted total; the
+table and graphic show the measured **2,356**.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
