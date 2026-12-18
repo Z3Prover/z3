@@ -1040,6 +1040,31 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 else:
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_extremal_instances(self):
+        # x * 0 = 0 from x = sup {x}, 0 = sup {} and sup X * sup Y = sup (X * Y):
+        # the set product with Y = {} must become the constant empty set, and
+        # sup {x} = x must be instantiated with the Skolem constant of the goal.
+        # Without sup {x} = x, the goal does not follow.
+        decls = ["thf(sup_type,type,sup:($i>$o)>$i).", "thf(zero_type,type,zero:$i).",
+                 "thf(mult_type,type,mult:$i>$i>$i).",
+                 "thf(sup_es,axiom,(sup @ (^[X:$i]: $false)) = zero).",
+                 "thf(mult_def,axiom,![X:$i>$o,Y:$i>$o]: ((mult @ (sup @ X) @ (sup @ Y)) = "
+                 "(sup @ (^[A:$i]: ?[X1:$i,Y1:$i]: ((X @ X1) & (Y @ Y1) & (A = (mult @ X1 @ Y1))))))).",
+                 "thf(goal,conjecture,![X:$i]: ((mult @ X @ zero) = zero))."]
+        retract = "thf(sup_singleton,axiom,![X:$i]: ((sup @ (^[U:$i]: (U = X))) = X))."
+        cases = [("both", decls[:3] + [retract] + decls[3:], [], "Theorem"),
+                 ("no-retraction", decls, [], None),
+                 ("ablation", decls[:3] + [retract] + decls[3:], ["tptp.extremal_instances=false"], None)]
+        for name, lines, params, status in cases:
+            with self.subTest(case=name):
+                (self.root / "sup.p").write_text("\n".join(lines) + "\n")
+                result = self.run_z3("-tptp", "-T:3", *params, "sup.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if status:
+                    self.assertIn(f"% SZS status {status}\n", result.stdout)
+                else:
+                    self.assertNotIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels

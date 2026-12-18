@@ -8844,6 +8844,193 @@ public:
         }
     }
 };
+// Instances that superposition provers find by unification with ground
+// terms, but that E-matching does not produce.
+// (1) A universal over a set variable Y : T -> Bool, such as
+//   forall X Y. sup X * sup Y = sup (lambda z. exists x y. X x and Y y and z = x * y),
+// is instantiated with the empty and the full set when rewriting the instance
+// removes a quantifier: the set-builder lambda then becomes a constant set.
+// In the axiom itself, preprocessing names the quantified lambda body, so an
+// E-matching instance with Y = {} only equals sup {} after an extensionality
+// step that the SMT core does not take.
+// (2) A retraction axiom forall x. s[x] = x whose left side contains a lambda
+// over x, such as sup {x} = x, is never triggered: no ground term matches s.
+// Superposition uses it to rewrite any term x backwards. It is instantiated
+// with the constants of the conjecture
+// and the Skolem constants of top-level existentials over its sort, such as
+// the negated conjecture.
+// Instances of universals are sound, and Skolemization preserves
+// satisfiability.
+class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_formulas = 64;
+    static constexpr unsigned max_decls = 4;
+    static constexpr unsigned max_instances = 16;
+    static constexpr unsigned max_constants = 8;
+    array_util a;
+    std::shared_ptr<tptp_goal_info> m_info;
+
+    unsigned num_quantifiers(expr* e) {
+        unsigned n = 0;
+        for (expr* t : subterms::all(expr_ref(e, m)))
+            if (is_quantifier(t))
+                ++n;
+        return n;
+    }
+
+    // forall over the decls of q except decl k, of q's body with decl k := v.
+    expr_ref instantiate(quantifier* q, unsigned k, expr* v) {
+        unsigned n = q->get_num_decls();
+        ptr_vector<sort> sorts;
+        svector<symbol> names;
+        for (unsigned j = 0; j < n; ++j)
+            if (j != k) {
+                sorts.push_back(q->get_decl_sort(j));
+                names.push_back(q->get_decl_name(j));
+            }
+        // Variable i is decl n - 1 - i.
+        expr_ref_vector sub(m);
+        for (unsigned i = 0; i < n; ++i) {
+            unsigned d = n - 1 - i;
+            if (d == k)
+                sub.push_back(v);
+            else
+                sub.push_back(m.mk_var(n - 2 - (d < k ? d : d - 1), q->get_decl_sort(d)));
+        }
+        var_subst subst(m, false);
+        expr_ref body = subst(q->get_expr(), sub);
+        if (n == 1)
+            return body;
+        return expr_ref(m.mk_forall(n - 1, sorts.data(), names.data(), body), m);
+    }
+
+    void add_set_instances(quantifier* q, unsigned& count) {
+        unsigned n = q->get_num_decls();
+        if (n > max_decls)
+            return;
+        unsigned before = num_quantifiers(q);
+        th_rewriter rewrite(m);
+        for (unsigned k = 0; k < n && count < max_instances; ++k) {
+            sort* s = q->get_decl_sort(k);
+            if (!a.is_array(s) || get_array_arity(s) != 1 || !m.is_bool(get_array_range(s)))
+                continue;
+            for (bool full : { false, true }) {
+                if (count >= max_instances)
+                    return;
+                expr_ref v(a.mk_const_array(s, full ? m.mk_true() : m.mk_false()), m);
+                expr_ref inst = instantiate(q, k, v);
+                rewrite(inst);
+                if (m.is_true(inst) || num_quantifiers(inst) + (n == 1 ? 1 : 0) >= before)
+                    continue;
+                IF_VERBOSE(3, verbose_stream() << "(tptp.extremal-set " << q->get_decl_name(k) << " " << (full ? "full" : "empty") << ")\n");
+                m_fmls.add(dependent_expr(m, inst, nullptr, nullptr));
+                ++count;
+            }
+        }
+    }
+
+    // The sort of x in forall x. s[x] = x, where s contains a lambda over x,
+    // such as sup {x}: no ground term matches s, so E-matching never uses
+    // the axiom.
+    sort* retraction_sort(expr* f) {
+        if (!is_forall(f) || to_quantifier(f)->get_num_decls() != 1)
+            return nullptr;
+        quantifier* q = to_quantifier(f);
+        expr *l, *r;
+        if (!m.is_eq(q->get_expr(), l, r))
+            return nullptr;
+        if (is_var(l))
+            std::swap(l, r);
+        if (!is_var(r) || is_var(l) || !m.is_uninterp(r->get_sort()) || !has_free_vars(l))
+            return nullptr;
+        for (expr* t : subterms::all(expr_ref(l, m)))
+            if (is_lambda(t) && has_free_vars(t))
+                return r->get_sort();
+        return nullptr;
+    }
+
+    void add_retraction_instances(unsigned& count) {
+        unsigned_vector rets;
+        obj_hashtable<sort> demand;
+        for (unsigned i : indices())
+            if (sort* s = retraction_sort(m_fmls[i].fml())) {
+                rets.push_back(i);
+                demand.insert(s);
+            }
+        if (rets.empty())
+            return;
+        var_subst subst(m);
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            expr* g;
+            bool negated = m.is_not(f, g);
+            quantifier* ex = nullptr;
+            if (!negated && is_exists(f))
+                ex = to_quantifier(f);
+            else if (negated && is_forall(g))
+                ex = to_quantifier(g);
+            if (!ex || ex->get_num_decls() > max_decls)
+                continue;
+            bool demanded = false;
+            for (unsigned k = 0; k < ex->get_num_decls(); ++k)
+                demanded |= demand.contains(ex->get_decl_sort(k));
+            if (!demanded)
+                continue;
+            expr_ref_vector consts(m);
+            for (unsigned k = 0; k < ex->get_num_decls(); ++k)
+                consts.push_back(m.mk_fresh_const(ex->get_decl_name(k).str(), ex->get_decl_sort(k)));
+            expr_ref body = subst(ex->get_expr(), consts);
+            if (negated)
+                body = m.mk_not(body);
+            m_fmls.update(i, dependent_expr(m, body, nullptr, nullptr));
+        }
+        // Constants of the conjecture and fresh constants, per sort.
+        obj_map<sort, ptr_vector<expr>> constants;
+        expr_mark seen;
+        for (unsigned i : indices())
+            for (expr* t : subterms::all(expr_ref(m_fmls[i].fml(), m)))
+                if (is_uninterp_const(t) && demand.contains(t->get_sort()) && !seen.is_marked(t) &&
+                    m_info->about_goal(to_app(t)->get_decl())) {
+                    seen.mark(t, true);
+                    constants.insert_if_not_there(t->get_sort(), ptr_vector<expr>()).push_back(t);
+                }
+        for (unsigned i : rets) {
+            quantifier* q = to_quantifier(m_fmls[i].fml());
+            auto* cs = constants.find_core(q->get_decl_sort(0));
+            if (!cs || cs->get_data().m_value.size() > max_constants)
+                continue;
+            for (expr* c : cs->get_data().m_value) {
+                if (count >= max_instances)
+                    return;
+                IF_VERBOSE(3, verbose_stream() << "(tptp.retraction " << mk_pp(c, m) << ")\n");
+                m_fmls.add(dependent_expr(m, subst(q->get_expr(), c), nullptr, nullptr));
+                ++count;
+            }
+        }
+    }
+
+public:
+    tptp_extremal_instance_simplifier(ast_manager& m, dependent_expr_state& s, std::shared_ptr<tptp_goal_info> info) :
+        dependent_expr_simplifier(m, s), a(m), m_info(std::move(info)) {}
+
+    char const* name() const override { return "tptp-extremal-instance"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled() || qtail() - qhead() > max_formulas)
+            return;
+        for (unsigned i : indices())
+            if (m_fmls[i].dep())
+                return;
+        unsigned count = 0;
+        unsigned head = qhead(), tail = qtail();
+        for (unsigned i = head; i < tail; ++i) {
+            expr* f = m_fmls[i].fml();
+            if (is_forall(f) && has_quantifiers(to_quantifier(f)->get_expr()))
+                add_set_instances(to_quantifier(f), count);
+        }
+        add_retraction_instances(count);
+    }
+};
+
 // Induction with an abstracted goal. An induction rule
 //   forall V. not(base) or not(step) or forall x : T. Q(x, V)
 // proves the goal F(c) about a constant c only when V is instantiated with
@@ -9575,7 +9762,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool do_lift = tptp().lift_lambdas();
             bool do_goal_induction = tptp().goal_induction();
             bool do_diagonal = tptp().diagonal_witnesses();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift, do_goal_induction, do_diagonal, goal_info = p.goal_info()](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_extremal = tptp().extremal_instances();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift, do_goal_induction, do_diagonal, do_extremal, goal_info = p.goal_info()](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
@@ -9612,6 +9800,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 t->add_simplifier(alloc(tptp_untriggered_instance_simplifier, m, st));
                 if (do_diagonal)
                     t->add_simplifier(alloc(tptp_diagonal_simplifier, m, st));
+                if (do_extremal)
+                    t->add_simplifier(alloc(tptp_extremal_instance_simplifier, m, st, goal_info));
                 if (do_goal_induction)
                     t->add_simplifier(alloc(tptp_goal_induction_simplifier, m, st, goal_info));
                 if (do_lift)
