@@ -85,6 +85,7 @@
 | Untriggered case splits at equation witnesses | 2316 | 2390 | 254 | 4495 |
 | Horn facts seeded from negative goals | 2316 | 2390 | 255 | 4495 |
 | Guard comprehension witnesses | 2311 | 2390 | 254 | 4495 |
+| Joint match witnesses | 2318 | 2390 | 250 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -164,6 +165,7 @@
 | NUM696^1: untriggered case splits at equation witnesses | 0 | 1 | 1 |
 | SYO103^5: Horn facts seeded from negative goals | 0 | 1 | 1 |
 | SEU940^5: guard comprehension witnesses | 0 | 1 | 1 |
+| NUM824^5: joint match witnesses with rigid-head matching | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -3815,6 +3817,77 @@ Both binaries solved the other 12 cases on recheck, in 1.9–3.0 s:
 There were no paired losses, contradictory verdicts, or new errors. The
 adjusted total is **2,313**, one above the previous adjusted total; the
 table and graphic show the measured **2,311**.
+
+### NUM824^5: joint match witnesses
+
+`NUM824^5` gives a mutual induction principle for even and odd numbers,
+
+```
+∀p q. p 0 ∧ (∀u. p u → q (S u)) ∧ (∀v. q v → p (S v))
+      → (∀x. EVEN x → p x) ∧ (∀x. ODD x → q x)
+```
+
+together with `N 0` and `∀n. N n → N (S n)`, and asks for
+`∀m. EVEN m ∨ ODD m → N m`. The pinned Vampire run proves it in 0.046 s;
+the previous Z3 binary timed out at 5 s.
+
+**Informal proof.** Take `p := N` and `q := N`. The premises become
+`N 0` and two copies of `N u → N (S u)`, which hold. So every even and
+every odd number is in `N`.
+
+**Vampire's key inference.** The refutation (saved as
+`/root/hoz3-data/NUM824-vampire.txt`) uses no primitive instantiation:
+17 constrained superposition steps with AVATAR splitting. Superposition
+unifies the flex literals `p u` and `q (S u)` of the clausified induction
+axiom with the rigid literals `N n` and `N (S n)`, which binds both
+predicate variables to `N` in one step.
+
+**Why Z3 failed.** The match witness of the projection pass treats one
+binder at a time. Matching `∀u. p u → q (S u)` against
+`∀n. N n → N (S n)` for `p` alone left `q` free, so verification
+rejected it. For `q` alone, the occurrence `q (S u)` is not a
+higher-order pattern, so abstraction failed. The pass then fell back to
+the guard witness `p := λx. q (S x)`, which uses the binder's only
+instance and does not help.
+
+**Change.** Two additions to `tptp_projection_cfg`:
+- **Joint match.** For a quantifier with two or more binders, a quantified
+  subformula is matched against each closed hypothesis with every
+  function-typed binder as a pattern variable. Each binder is matched in
+  turn while applications of the others are wildcards. If at least two
+  binders get witnesses, the simultaneous instance is beta-reduced and
+  must equal the hypothesis. The joint instance is tried before the
+  single-binder witnesses.
+- **Rigid-head match.** When abstraction fails for an occurrence `F s̄`
+  matched against `c t̄`, where `c` is a closed head of `F`'s sort and the
+  arguments match pairwise, the witness is `F := c`. This is the
+  first-order part of higher-order unification that Vampire uses here.
+
+The instance is conjoined with the original quantifier, so the change is
+sound for any witness.
+
+**Test.** `test_tptp_joint_match_witness` uses a reduced version of the
+problem with the closure axiom of `N`, and requires `Theorem`. Without
+the closure axiom the goal does not follow and must not be proved. The
+first case fails on the previous binary. The existing witness tests still
+pass.
+
+**Sweep.** Commit `f75823f0c` solved **2,318** against 2,311. All 11
+changed verdicts were rechecked with both binaries at the same 5-second
+limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `NUM824^5` | Timeout | Theorem 0.022 s | Theorem 0.046 s |
+
+Both binaries solved the other 10 cases on recheck, in 1.9–3.4 s:
+- raw gains `COM205^1`, `GRA082^1`, `GRA111^1`, `GRA136^1`, `GRA138^1`,
+  `GRA166^1`, `ITP071^2`, `ITP171^2`;
+- raw losses `ITP234^1`, `SEU757^1`.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,314**, one above the previous adjusted total; the
+table and graphic show the measured **2,318**.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
