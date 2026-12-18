@@ -550,6 +550,7 @@ namespace smt {
 
     template<typename Ext>
     void theory_arith<Ext>::mk_div_axiom(expr * p, expr * q) {
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         if (!m_util.is_zero(q)) {
             expr_ref div(m), zero(m), eqz(m), eq(m);
             TRACE(div_axiom_bug, tout << "expanding div_axiom for: " << mk_pp(p, m) << " / " << mk_pp(q, m) << "\n";);
@@ -564,6 +565,10 @@ namespace smt {
 
     template<typename Ext>
     void theory_arith<Ext>::mk_idiv_mod_axioms(expr * dividend, expr * divisor) {
+        // The axioms of div, mod, rem, to_int and is_int are created once, when the term is
+        // internalized or becomes relevant, and nothing creates them again while the term stays.
+        // A resource limit that has run out must not cut them short: mk_axiom returns early then.
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         th_rewriter & s  = ctx.get_rewriter();
         if (!m_util.is_zero(divisor)) {
             // if divisor is zero, then idiv and mod are uninterpreted functions.
@@ -647,6 +652,7 @@ namespace smt {
 
     template<typename Ext>
     void theory_arith<Ext>::mk_rem_axiom(expr * dividend, expr * divisor) {
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         // if divisor is zero, then rem is an uninterpreted function.
         expr * zero        = m_util.mk_numeral(rational(0), true);
         expr * rem         = m_util.mk_rem(dividend, divisor);
@@ -668,6 +674,7 @@ namespace smt {
     //
     template<typename Ext>
     void theory_arith<Ext>::mk_to_int_axiom(app * n) {
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         SASSERT(m_util.is_to_int(n));
         expr* x = n->get_arg(0);
 
@@ -706,6 +713,7 @@ namespace smt {
 
     template<typename Ext>
     void theory_arith<Ext>::mk_is_int_axiom(app * n) {
+        scoped_suspend_rlimit _suspend_cancel(m.limit());
         SASSERT(m_util.is_is_int(n));
         expr* x = n->get_arg(0);
         expr* eq = m.mk_eq(m_util.mk_to_real(m_util.mk_to_int(x)), x);

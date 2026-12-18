@@ -113,6 +113,7 @@
     X(old_interval) \
     X(get_implied_equalities) \
     X(grobner) \
+    X(arith_axioms_rlimit) \
     X(arith_simplifier_plugin) \
     X(matcher) \
     X(object_allocator) \
