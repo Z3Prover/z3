@@ -6870,6 +6870,68 @@ lemma, the sample file, certificates changed into certificates of
 satisfiable problems, refcheck's keys against their atoms on a box of
 points), four tests of `log-cut` in `test_proof_to_lean_arena.py`.
 
+### The normalizer splits on an atom where a lemma rounds a sum of its premises (2026-12-17)
+
+Breadth of the verified route, the follow-up of the note above, with no
+change to the checker or its proof. `x + y = 3` and `x - y = 2` have the
+rational solution x = 5/2, y = 1/2 and no integer one; each premise alone
+has integer points, so the divided keys say nothing and no Farkas sum of
+the premises is a contradiction. Z3 logs such lemmas as `cut` (its hint has
+coefficients 1 only and names no sum) and as `euf` or `implied-eq` lemmas
+that conclude an equality without an integer root; the normalizer left
+them unjustified. Now `Normalizer.rounded` (`lean/checker/z3cert.py`), tried
+after the rational attempts and not for `tseitin` hints, refutes the
+premises over the integers by a tree (`split_tree`). A node is a Farkas sum
+(an `f` step) or an atom `d.x <= k` with a subtree for the premises and the
+atom and one for the premises and its complement, joined by a unit
+propagation (an `r` step). The atom is a node of the graph that no
+assertion need mention, and the rounding happens where it is proved: the
+key of the complement is `d.x >= k + 1`. The atom is found in three ways.
+First, a sum to round: the equalities of the premises, with the bounds that
+hold with equality in every rational solution (`implicit_equalities`, one
+LP per round: `2 < x + y < 4` is `x + y = 3` after the keys' rounding), are
+reduced by integer elimination with the multipliers kept (`rounded_sum`),
+which ends in a row `g * (d.x) + c = 0` with `g` not dividing `c` exactly
+when they have no common integer root; `k` is the integer below `-c / g`
+and both subtrees are Farkas sums. The elimination is exact, so it answers
+at once on a lemma it cannot help, where the prototype's mixed integer
+query to z3 ran to its 20 s limit. Second (added after the review, which
+found the case in a sample file), a bound that those equalities round:
+`x = 4y` has integer roots and `1 <= x + 4z <= 3` is not tight, yet no
+integer root has `x + 4z = 3`. The same elimination on the equalities and
+one bound taken as an equality gives the atom, here `y + z <= 0`; the bound
+refutes one side of it by a Farkas sum, and on the other side the atom is
+the bound moved to the next integer point. Failing both, branch and bound:
+`x <= k` for the first variable with a fractional value in a rational
+solution of the premises. A Gomory cut is refuted this way. The rational
+solution is asked of a solver in a z3 context of its own, so a lemma's tree
+does not depend on what the process did with z3 before. The search stops at
+256 atoms for a lemma, 32 on a branch (rational solutions without end where
+only a sum of bounds is rounded: 0.2 s), or at a rational solution that is
+an integer one (the lemma does not hold: mutants); the lemma is then an `x`
+step as before and the route rejects the input. A run that has an `x` step
+already stops searching once 256 atoms went into lemmas it did not refute,
+so an input that stays rejected pays for a bounded number of failed
+searches. Arena round 171, verified route: `log cut` PARTIAL -> ACCEPT
+(class `Int, wide`, and the new class `Int, wide, with applications`),
+`log euf / equalities` on `equality-without-integer-root` PARTIAL ->
+ACCEPT; no other unit test changes, no mutant is accepted, and the verified
+route's time over the arena's unit steps and mutants is unchanged (1.4 s).
+QF_LIA cut_lemma_03_012 now certifies: its two Gomory cuts (26 bounds over
+15 variables each) take 3 and 45 atoms, 50 Farkas leaves together, at most
+15 atoms deep; normalizer 3.4 -> 7.7 s, certificate 120 -> 142 kB, z3check
+0.02 s. So does QF_LIA ring_2exp4_5vars_3ite_unsat (arithmetic modulo 16):
+its 16 cut lemmas, 3 bounds and 3 to 5 equalities each, round a bound
+through the equalities and take one to three atoms; normalizer 0.5 s,
+certificate 9 -> 15 kB, 121 steps. Inputs that certified before have the
+same certificates: the search runs only where an `x` step was written.
+Tests: `test_proof_to_lean_checker_rounded_sum.py` (36 whole inputs, the
+benchmark, certificates changed into certificates of satisfiable problems,
+`rounded_sum` against Z3 on 300 random systems, the limits, a rejected run
+of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
+`sum-of-strict-bounds`, `even-term-equals-odd-application`,
+`equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
+
 ### The verified checker finds an input clause's conjunct by its key (2026-12-17)
 
 Scale of the verified route (`lean/Z3Checker`, `z3check`). An input-clause

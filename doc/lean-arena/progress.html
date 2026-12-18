@@ -12,9 +12,9 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 170: 78 inference rules, 57 with a unit test; 158 unit tests, 122 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 171: 78 inference rules, 57 with a unit test; 161 unit tests, 125 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 31 accept, 8 partial, 1 fail, 17 unsupported, 21 no case.</text>
-<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 9 accept, 4 partial, 3 fail, 8 unsupported, 10 no case.</text>
+<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 10 accept, 3 partial, 3 fail, 8 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
 Group: 
 Scripts: ACCEPT; verified checker: PARTIAL
@@ -1578,7 +1578,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll(x, Or(Not(x == a), P(x)))) == (ForAll(x, P(a))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="974.5" cy="726.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="726.0" r="1.9" fill="#c084fc"/></g>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 52 tests (51 aimed); accept: scripts 16, verified 9/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 55 tests (54 aimed); accept: scripts 16, verified 10/34</text>
 <g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: PARTIAL; verified checker: PARTIAL
@@ -2267,20 +2267,24 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(x + -1*f(x) &lt;= 0), Not(x + -1*f(x) &gt;= 0)): accepted, mutant rejected</title><circle cx="1085.0" cy="869.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1085.0" cy="869.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log cut"><title>log cut: an integer cut
 Group: Clause log (sat.smt)
-Scripts: ACCEPT; verified checker: PARTIAL
+Scripts: ACCEPT; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
   Int, binary: ACCEPT / ACCEPT, 3
   Int, ternary: ACCEPT / ACCEPT, 1
-  Int, wide: ACCEPT / FAIL, 1
+  Int, wide: ACCEPT / ACCEPT, 3
+  Int, wide, with applications: ACCEPT / ACCEPT, 1
 Unit tests (scripts / verified):
   log-cut/doubled-difference-cycle: ACCEPT / ACCEPT
+  log-cut/equality-and-loose-bounds: ACCEPT / ACCEPT
+  log-cut/even-term-equals-odd-application: ACCEPT / ACCEPT
   log-cut/multiple-of-three: ACCEPT / ACCEPT
   log-cut/odd-equals-even: ACCEPT / ACCEPT
   log-cut/odd-even-sum: ACCEPT / ACCEPT
-  log-cut/sum-of-equalities: ACCEPT / FAIL</title>
+  log-cut/sum-of-equalities: ACCEPT / ACCEPT
+  log-cut/sum-of-strict-bounds: ACCEPT / ACCEPT</title>
 <rect x="1116.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/>
 <path d="M1158.0 847.0a11 11 0 0 0 0 22 Z" fill="#34d399"/>
-<path d="M1158.0 847.0a11 11 0 0 1 0 22 Z" fill="#fb923c"/>
+<path d="M1158.0 847.0a11 11 0 0 1 0 22 Z" fill="#34d399"/>
 <circle cx="1158.0" cy="858.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/>
 <line x1="1158.0" y1="847.0" x2="1158.0" y2="869.0" stroke="#111827" stroke-width="0.8"/>
 <text x="1158.0" y="883.0" font-size="10" text-anchor="middle" fill="#e5e7eb">cut</text>
@@ -2290,62 +2294,97 @@ Input: lean/python/data/arena/rules/log-cut/doubled-difference-cycle/input.smt2
 Exercises: a cycle of three doubled differences: each is at least 1 once divided by 2, and they sum to 0
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, ternary: ACCEPT (expects ACCEPT)
-    step Or(Not(2*x + -2*y &gt;= 1), Not(2*z + -2*x &gt;= -3), Not(2*y + -2*z &gt;= 1)): accepted, mutant rejected</title><circle cx="1153.2" cy="843.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1153.2" cy="843.3" r="1.9" fill="#34d399"/></g>
+    step Or(Not(2*x + -2*y &gt;= 1), Not(2*z + -2*x &gt;= -3), Not(2*y + -2*z &gt;= 1)): accepted, mutant rejected</title><circle cx="1155.0" cy="842.8" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1155.0" cy="842.8" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-cut/equality-and-loose-bounds scripts"><title>Unit test log-cut/equality-and-loose-bounds (rule log cut)
+Input: lean/python/data/arena/rules/log-cut/equality-and-loose-bounds/input.smt2
+Exercises: x = 4y and 1 &lt;= x + 4z &lt;= 3 leave 1 &lt;= 4(y + z) &lt;= 3: the cut rounds bounds that are not tight, through an equality with integer roots
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, wide: ACCEPT (expects ACCEPT)
+    step Or(Not(1 &lt;= x + 4*z), Not(x + 4*z &lt;= 3), Not(x == 4*y), Not(x == 4*y)): accepted, mutant rejected</title><circle cx="1149.4" cy="845.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1149.4" cy="845.1" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-cut/even-term-equals-odd-application scripts"><title>Unit test log-cut/even-term-equals-odd-application (rule log cut)
+Input: lean/python/data/arena/rules/log-cut/even-term-equals-odd-application/input.smt2
+Exercises: 2x = f(y) and f(y) = 3 sum to 2x = 3: the cut rounds a sum of two equalities over an application
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, wide, with applications: ACCEPT (expects ACCEPT)
+    step Or(Not(2*x == f(y)), Not(2*x == f(y)), Not(f(y) == 3), Not(f(y) == 3)): accepted, mutant skipped</title><circle cx="1145.1" cy="849.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1145.1" cy="849.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-cut/multiple-of-three scripts"><title>Unit test log-cut/multiple-of-three (rule log cut)
 Input: lean/python/data/arena/rules/log-cut/multiple-of-three/input.smt2
 Exercises: 3x - 3y lies strictly between two multiples of 3
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, binary: ACCEPT (expects ACCEPT)
-    step Or(Not(1 &lt;= 3*x + -3*y), Not(3*x + -3*y &lt;= 2)): accepted, mutant rejected</title><circle cx="1145.5" cy="848.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1145.5" cy="848.9" r="1.9" fill="#34d399"/></g>
+    step Or(Not(1 &lt;= 3*x + -3*y), Not(3*x + -3*y &lt;= 2)): accepted, mutant rejected</title><circle cx="1142.8" cy="855.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1142.8" cy="855.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-cut/odd-equals-even scripts"><title>Unit test log-cut/odd-equals-even (rule log cut)
 Input: lean/python/data/arena/rules/log-cut/odd-equals-even/input.smt2
 Exercises: one equality atom as both premises of the cut: 2x + 2y = 2z + 1 has no integer solution
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, binary: ACCEPT (expects ACCEPT)
-    step Or(Not(2*x + 2*y == 1 + 2*z), Not(2*x + 2*y == 1 + 2*z)): accepted, mutant skipped</title><circle cx="1142.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1142.5" cy="858.0" r="1.9" fill="#34d399"/></g>
+    step Or(Not(2*x + 2*y == 1 + 2*z), Not(2*x + 2*y == 1 + 2*z)): accepted, mutant skipped</title><circle cx="1142.8" cy="861.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1142.8" cy="861.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-cut/odd-even-sum scripts"><title>Unit test log-cut/odd-even-sum (rule log cut)
 Input: lean/python/data/arena/rules/log-cut/odd-even-sum/input.smt2
 Exercises: 2x + 4y is even, so it is not 3
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, binary: ACCEPT (expects ACCEPT)
-    step Or(Not(2*x + 4*y &gt;= 3), Not(2*x + 4*y &lt;= 3)): accepted, mutant rejected</title><circle cx="1145.5" cy="867.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1145.5" cy="867.1" r="1.9" fill="#34d399"/></g>
+    step Or(Not(2*x + 4*y &gt;= 3), Not(2*x + 4*y &lt;= 3)): accepted, mutant rejected</title><circle cx="1145.1" cy="866.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1145.1" cy="866.6" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-cut/sum-of-equalities scripts"><title>Unit test log-cut/sum-of-equalities (rule log cut)
 Input: lean/python/data/arena/rules/log-cut/sum-of-equalities/input.smt2
 Exercises: x + y = 3 and x - y = 2 sum to 2x = 5: the cut rounds a sum of premises, not one premise
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, wide: ACCEPT (expects ACCEPT)
-    step Or(Not(2 == x + -1*y), Not(2 == x + -1*y), Not(x + y == 3), Not(x + y == 3)): accepted, mutant skipped</title><circle cx="1153.2" cy="872.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1153.2" cy="872.7" r="1.9" fill="#34d399"/></g>
+    step Or(Not(2 == x + -1*y), Not(2 == x + -1*y), Not(x + y == 3), Not(x + y == 3)): accepted, mutant skipped</title><circle cx="1149.4" cy="870.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1149.4" cy="870.9" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-cut/sum-of-strict-bounds scripts"><title>Unit test log-cut/sum-of-strict-bounds (rule log cut)
+Input: lean/python/data/arena/rules/log-cut/sum-of-strict-bounds/input.smt2
+Exercises: 2 &lt; x + y &lt; 4 and 1 &lt; x - y &lt; 3 leave 2x = 5: the cut rounds a sum of bounds, and each bound alone has integer points
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, wide: ACCEPT (expects ACCEPT)
+    step Or(x + y &lt;= 2, 4 &lt;= x + y, x + -1*y &lt;= 1, 3 &lt;= x + -1*y): accepted, mutant rejected</title><circle cx="1155.0" cy="873.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1155.0" cy="873.2" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-cut/doubled-difference-cycle verified"><title>Unit test log-cut/doubled-difference-cycle (rule log cut)
 Input: lean/python/data/arena/rules/log-cut/doubled-difference-cycle/input.smt2
 Exercises: a cycle of three doubled differences: each is at least 1 once divided by 2, and they sum to 0
 Route: verified checker (z3check): ACCEPT
   Int, ternary: ACCEPT (expects ACCEPT)
-    step Or(Not(2*x + -2*y &gt;= 1), Not(2*z + -2*x &gt;= -3), Not(2*y + -2*z &gt;= 1)): accepted, mutant rejected</title><circle cx="1162.8" cy="843.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1162.8" cy="843.3" r="1.9" fill="#34d399"/></g>
+    step Or(Not(2*x + -2*y &gt;= 1), Not(2*z + -2*x &gt;= -3), Not(2*y + -2*z &gt;= 1)): accepted, mutant rejected</title><circle cx="1161.0" cy="842.8" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1161.0" cy="842.8" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-cut/equality-and-loose-bounds verified"><title>Unit test log-cut/equality-and-loose-bounds (rule log cut)
+Input: lean/python/data/arena/rules/log-cut/equality-and-loose-bounds/input.smt2
+Exercises: x = 4y and 1 &lt;= x + 4z &lt;= 3 leave 1 &lt;= 4(y + z) &lt;= 3: the cut rounds bounds that are not tight, through an equality with integer roots
+Route: verified checker (z3check): ACCEPT
+  Int, wide: ACCEPT (expects ACCEPT)
+    step Or(Not(1 &lt;= x + 4*z), Not(x + 4*z &lt;= 3), Not(x == 4*y), Not(x == 4*y)): accepted, mutant rejected</title><circle cx="1166.6" cy="845.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1166.6" cy="845.1" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-cut/even-term-equals-odd-application verified"><title>Unit test log-cut/even-term-equals-odd-application (rule log cut)
+Input: lean/python/data/arena/rules/log-cut/even-term-equals-odd-application/input.smt2
+Exercises: 2x = f(y) and f(y) = 3 sum to 2x = 3: the cut rounds a sum of two equalities over an application
+Route: verified checker (z3check): ACCEPT
+  Int, wide, with applications: ACCEPT (expects ACCEPT)
+    step Or(Not(2*x == f(y)), Not(2*x == f(y)), Not(f(y) == 3), Not(f(y) == 3)): accepted, mutant skipped</title><circle cx="1170.9" cy="849.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1170.9" cy="849.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-cut/multiple-of-three verified"><title>Unit test log-cut/multiple-of-three (rule log cut)
 Input: lean/python/data/arena/rules/log-cut/multiple-of-three/input.smt2
 Exercises: 3x - 3y lies strictly between two multiples of 3
 Route: verified checker (z3check): ACCEPT
   Int, binary: ACCEPT (expects ACCEPT)
-    step Or(Not(1 &lt;= 3*x + -3*y), Not(3*x + -3*y &lt;= 2)): accepted, mutant rejected</title><circle cx="1170.5" cy="848.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1170.5" cy="848.9" r="1.9" fill="#34d399"/></g>
+    step Or(Not(1 &lt;= 3*x + -3*y), Not(3*x + -3*y &lt;= 2)): accepted, mutant rejected</title><circle cx="1173.2" cy="855.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1173.2" cy="855.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-cut/odd-equals-even verified"><title>Unit test log-cut/odd-equals-even (rule log cut)
 Input: lean/python/data/arena/rules/log-cut/odd-equals-even/input.smt2
 Exercises: one equality atom as both premises of the cut: 2x + 2y = 2z + 1 has no integer solution
 Route: verified checker (z3check): ACCEPT
   Int, binary: ACCEPT (expects ACCEPT)
-    step Or(Not(2*x + 2*y == 1 + 2*z), Not(2*x + 2*y == 1 + 2*z)): accepted, mutant skipped</title><circle cx="1173.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1173.5" cy="858.0" r="1.9" fill="#34d399"/></g>
+    step Or(Not(2*x + 2*y == 1 + 2*z), Not(2*x + 2*y == 1 + 2*z)): accepted, mutant skipped</title><circle cx="1173.2" cy="861.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1173.2" cy="861.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-cut/odd-even-sum verified"><title>Unit test log-cut/odd-even-sum (rule log cut)
 Input: lean/python/data/arena/rules/log-cut/odd-even-sum/input.smt2
 Exercises: 2x + 4y is even, so it is not 3
 Route: verified checker (z3check): ACCEPT
   Int, binary: ACCEPT (expects ACCEPT)
-    step Or(Not(2*x + 4*y &gt;= 3), Not(2*x + 4*y &lt;= 3)): accepted, mutant rejected</title><circle cx="1170.5" cy="867.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1170.5" cy="867.1" r="1.9" fill="#34d399"/></g>
+    step Or(Not(2*x + 4*y &gt;= 3), Not(2*x + 4*y &lt;= 3)): accepted, mutant rejected</title><circle cx="1170.9" cy="866.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1170.9" cy="866.6" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-cut/sum-of-equalities verified"><title>Unit test log-cut/sum-of-equalities (rule log cut)
 Input: lean/python/data/arena/rules/log-cut/sum-of-equalities/input.smt2
 Exercises: x + y = 3 and x - y = 2 sum to 2x = 5: the cut rounds a sum of premises, not one premise
-Route: verified checker (z3check): FAIL
-  Int, wide: FAIL
-    step Or(Not(2 == x + -1*y), Not(2 == x + -1*y), Not(x + y == 3), Not(x + y == 3)): rejected, mutant skipped
-      the normalizer could not justify every step ({&#x27;a&#x27;: 4, &#x27;x&#x27;: 1, &#x27;r&#x27;: 1, &#x27;fail_reasons&#x27;: {&#x27;cut lemma not justified&#x27;: 1}})</title><circle cx="1162.8" cy="872.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1162.8" cy="872.7" r="1.9" fill="#f87171"/></g>
+Route: verified checker (z3check): ACCEPT
+  Int, wide: ACCEPT (expects ACCEPT)
+    step Or(Not(2 == x + -1*y), Not(2 == x + -1*y), Not(x + y == 3), Not(x + y == 3)): accepted, mutant skipped</title><circle cx="1166.6" cy="870.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1166.6" cy="870.9" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-cut/sum-of-strict-bounds verified"><title>Unit test log-cut/sum-of-strict-bounds (rule log cut)
+Input: lean/python/data/arena/rules/log-cut/sum-of-strict-bounds/input.smt2
+Exercises: 2 &lt; x + y &lt; 4 and 1 &lt; x - y &lt; 3 leave 2x = 5: the cut rounds a sum of bounds, and each bound alone has integer points
+Route: verified checker (z3check): ACCEPT
+  Int, wide: ACCEPT (expects ACCEPT)
+    step Or(x + y &lt;= 2, 4 &lt;= x + y, x + -1*y &lt;= 1, 3 &lt;= x + -1*y): accepted, mutant rejected</title><circle cx="1161.0" cy="873.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1161.0" cy="873.2" r="1.9" fill="#34d399"/></g>
 <g data-rule="log nla"><title>log nla: a nonlinear arithmetic lemma
 Group: Clause log (sat.smt)
 Scripts: FAIL; verified checker: FAIL
@@ -2415,7 +2454,7 @@ Classes of its steps (scripts / verified, steps):
   equalities: ACCEPT / PARTIAL, 5
 Unit tests (scripts / verified):
   log-euf/division-equality: ACCEPT / UNSUPPORTED
-  log-euf/equality-without-integer-root: ACCEPT / PARTIAL
+  log-euf/equality-without-integer-root: ACCEPT / ACCEPT
   log-euf/int-transitive-chain: ACCEPT / ACCEPT</title>
 <rect x="1368.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/>
 <path d="M1410.0 847.0a11 11 0 0 0 0 22 Z" fill="#34d399"/>
@@ -2456,11 +2495,10 @@ Route: verified checker (z3check): UNSUPPORTED
 <g data-rule="log-euf/equality-without-integer-root verified"><title>Unit test log-euf/equality-without-integer-root (rule log euf)
 Input: lean/python/data/arena/rules/log-euf/equality-without-integer-root/input.smt2
 Exercises: 3y = 12x and 3 = 3y give 3 = 12x, an equality no integer satisfies: the lemma concludes an atom the verified checker reads as false
-Route: verified checker (z3check): PARTIAL
-  equalities: PARTIAL (expects PARTIAL)
+Route: verified checker (z3check): ACCEPT
+  equalities: ACCEPT (expects ACCEPT)
     step Or(Not(If(p, x, y) == x), x == If(p, x, y)): accepted, mutant rejected
-    step Or(Not(3*y == 12*x), Not(3 == 3*y), 3 == 12*x): rejected, mutant rejected
-      the normalizer could not justify every step ({&#x27;a&#x27;: 3, &#x27;x&#x27;: 1, &#x27;r&#x27;: 1, &#x27;fail_reasons&#x27;: {&#x27;euf lemma not justified&#x27;: 1}})</title><circle cx="1425.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1425.5" cy="858.0" r="1.9" fill="#fb923c"/></g>
+    step Or(Not(3*y == 12*x), Not(3 == 3*y), 3 == 12*x): accepted, mutant rejected</title><circle cx="1425.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1425.5" cy="858.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf/int-transitive-chain verified"><title>Unit test log-euf/int-transitive-chain (rule log euf)
 Input: lean/python/data/arena/rules/log-euf/int-transitive-chain/input.smt2
 Exercises: x = y and y = z contradict x != z over Int
@@ -2924,7 +2962,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <tr><td><code>log farkas</code></td><td>Clause log (sat.smt)</td><td>a linear arithmetic lemma with Farkas coefficients</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td>9/9 / 8/9</td><td>10: <code>int-bound-split</code>, <code>int-division</code>, <code>int-equal-opposite-bounds</code>, <code>int-excluded-bound</code>, <code>int-pairwise-sum</code>, <code>int-uf-bound-split</code>, <code>real-bound-split</code>, <code>real-equal-opposite-bounds</code>, <code>real-excluded-bound</code>, <code>real-uf-bound-split</code></td></tr>
 <tr><td><code>log bound</code></td><td>Clause log (sat.smt)</td><td>a bound implied by other bounds</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>1: <code>sum-with-disjunctive-bounds</code></td></tr>
 <tr><td><code>log implied-eq</code></td><td>Clause log (sat.smt)</td><td>an equality implied by arithmetic</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>2: <code>antisymmetric-bounds</code>, <code>uf-antisymmetric-bounds</code></td></tr>
-<tr><td><code>log cut</code></td><td>Clause log (sat.smt)</td><td>an integer cut</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td>3/3 / 2/3</td><td>5: <code>doubled-difference-cycle</code>, <code>multiple-of-three</code>, <code>odd-equals-even</code>, <code>odd-even-sum</code>, <code>sum-of-equalities</code></td></tr>
+<tr><td><code>log cut</code></td><td>Clause log (sat.smt)</td><td>an integer cut</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>4/4 / 4/4</td><td>8: <code>doubled-difference-cycle</code>, <code>equality-and-loose-bounds</code>, <code>even-term-equals-odd-application</code>, <code>multiple-of-three</code>, <code>odd-equals-even</code>, <code>odd-even-sum</code>, <code>sum-of-equalities</code>, <code>sum-of-strict-bounds</code></td></tr>
 <tr><td><code>log nla</code></td><td>Clause log (sat.smt)</td><td>a nonlinear arithmetic lemma</td><td><span class="s" style="background:#f87171"></span>FAIL</td><td><span class="s" style="background:#f87171"></span>FAIL</td><td>0/1 / 0/1</td><td>1: <code>prime-product</code></td></tr>
 <tr><td><code>log arith</code></td><td>Clause log (sat.smt)</td><td>an arithmetic lemma without a named hint</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>1/1 / 0/1</td><td>1: <code>mod-above-divisor</code></td></tr>
 <tr><td><code>log euf</code></td><td>Clause log (sat.smt)</td><td>an equality lemma by transitivity, without congruence</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td>1/1 / 0/1</td><td>3: <code>division-equality</code>, <code>equality-without-integer-root</code>, <code>int-transitive-chain</code></td></tr>

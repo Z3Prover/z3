@@ -335,6 +335,7 @@ class Normalizer:
         self.out, self.clauses, self.next_id = [], {}, 0
         self.by_dep = {}
         self.stats = {}
+        self.unrefuted = 0  # atoms of `rounded` spent on lemmas it did not refute
 
     def graph_view(self):
         return self.g.nodes
@@ -500,6 +501,47 @@ class Normalizer:
                 return None
             return self.emit("s", lits, " ; %s ; %s" % (" ".join(map(str, c1)), " ".join(map(str, c2))))
         return None
+
+    def rounded(self, lits):
+        """Emit the lemma `lits` when its premises have rational solutions and no integer one: an
+        argument that rounds. No key of the lemma carries a sum of its premises (x + y = 3 and
+        x - y = 2 sum to 2x = 5), so the argument goes through more atoms, d.x <= k for an integer
+        direction d and an integer k: nodes of the graph that the input need not mention. The
+        premises with the atom and the premises with its complement are each refuted, by a
+        Farkas sum (an `f` step over the lemma and the atom) or by a further atom, and resolving
+        the two on the atom gives the lemma (an `r` step). The rounding itself is the checker's:
+        the complement of d.x <= k is the key of d.x >= k + 1. `split_tree` looks for the atoms.
+        Returns the id of the lemma's step, or None with nothing emitted. Once the run has an `x`
+        step its certificate is lost whatever follows, so from then on the search stops when
+        ROUNDED_SPLITS atoms have gone into lemmas it did not refute: an input that stays
+        rejected pays for a bounded number of failed searches, not for one at every lemma."""
+        keys = [self.k.lit_key(l) for l in lits]
+        premises = [self.k.kn[self.k.neg(key)] for key in keys]
+        rows = [p for p in premises if p[0] != "const"]
+        if not rows or not all((p[0] == "le" or (p[0] == "eq" and p[2])) and refcheck.lin_is_int(p[1])
+                               for p in rows):
+            return None
+        if self.stats.get("x") and self.unrefuted >= ROUNDED_SPLITS:
+            return None
+        budget = [ROUNDED_SPLITS]
+        tree = split_tree(premises, budget)
+        if tree is None:
+            self.unrefuted += ROUNDED_SPLITS - budget[0]
+            return None
+        return self.emit_splits(lits, tree)
+
+    def emit_splits(self, lits, tree):
+        """The steps of a tree of `split_tree` for the clause `lits`; the id of the last."""
+        if tree[0] == "f":
+            return self.emit("f", lits, " ; " + " ".join(map(str, tree[1])))
+        _, direction, bound, below, above = tree
+        terms = [n if c == 1 else self.g.node("*", [Fraction(c), n], "Int")
+                 for n, c in ((v // 2, c) for v, c in direction)]
+        total = terms[0] if len(terms) == 1 else self.g.node("+", terms, "Int")
+        atom = self.g.node("<=", [total, self.g.node("k", [Fraction(bound)], "Int")], "Bool") + 1
+        first = self.emit_splits(lits + [-atom], below)  # the premises and d.x <= k
+        second = self.emit_splits(lits + [atom], above)  # the premises and d.x >= k + 1
+        return self.emit("r", lits, " ; %d %d" % (first, second))
 
     # propositional lemmas the bounded tautology search misses
     CONNECTIVES = ("&", "|", "=>", "<=>", "xor", "ite", "T", "F")
@@ -759,6 +801,12 @@ class Normalizer:
                 got = self.by_cases(lits, conflict_limit=500, theory=50)
                 if got is not None:
                     return got
+        if got is None and name != "tseitin":
+            # no rational argument: one that rounds a sum of the premises, over the integers
+            got = self.rounded(lits)
+            if got is not None:
+                return got
+            got = self.rounded(lemma) if premises and sorted(lemma) != sorted(lits) else None
         if got is None:
             return self.fail(lits, "%s lemma not justified" % name)
         self.index(got)
@@ -1058,6 +1106,196 @@ def farkas(premises):
             scale = scale * v.denominator // math.gcd(scale, v.denominator)
         return [int(v * scale) for v in values]
     return None
+
+
+# The search of `Normalizer.rounded` gives up after this many atoms for one lemma, or this many
+# on one branch: counts, so that a run does not depend on the machine. (A branch grows without
+# end where the rational solutions are unbounded and only a sum of bounds is rounded:
+# 1 - u <= 4x - 4y <= 3 + w with u <= 0 and w <= 0.)
+ROUNDED_SPLITS = 256
+ROUNDED_DEPTH = 32
+
+
+def split_tree(premises, budget, depth=0):
+    """A refutation over the integers of the premises (key tuples: t <= 0, t = 0 over integer
+    forms, constants), or None. It is ("f", multipliers) when a Farkas sum of the premises is a
+    contradiction, else ("split", d, k, below, above): refutations of the premises with
+    d.x <= k and of the premises with d.x >= k + 1, the last premise of each.
+
+    The atom is, first, a sum of the premises that has to be rounded: the equalities among them
+    and the bounds that hold with equality in every rational solution put some d.x strictly
+    between k and k + 1 (`rounded_sum`), and then both sides are Farkas sums. Second, a bound
+    that those equalities round: they have integer roots, but none where a further bound
+    t <= 0 holds with equality (x = 4y and x + 4z <= 3, that is 4(y + z) <= 3). `rounded_sum`
+    of the equalities and t = 0 then gives the atom (y + z <= 0): the bound refutes one side of
+    it by a Farkas sum, and on the other side the atom is the bound moved to the next integer
+    point. An atom the branch has already is passed over. Failing both it is x <= k for the
+    first variable x with a fractional value in a rational solution of the premises, k the
+    integer below that value (branch and bound; Gomory cuts over bounded variables are refuted
+    this way). None when a rational solution is an integer one, when budget[0], the number of
+    atoms left for the whole tree, is used up, or on a branch that is ROUNDED_DEPTH atoms
+    deep."""
+    coeffs = farkas(premises)
+    if coeffs is not None:
+        return ("f", coeffs)
+    if budget[0] <= 0 or depth >= ROUNDED_DEPTH:
+        return None
+    budget[0] -= 1
+    rows = [p for p in premises if p[0] != "const"]
+    tight = implicit_equalities(rows)
+    equalities = [p[1] for i, p in enumerate(rows) if p[0] == "eq" or i in tight]
+    sides = lambda d, k: (refcheck.norm_le((d, -k)), refcheck.norm_le((refcheck.lin_neg((d, 0))[0], k + 1)))
+    found = rounded_sum(equalities)
+    if found is None and equalities:
+        for i, p in enumerate(rows):
+            if p[0] == "le" and i not in tight:
+                found = rounded_sum(equalities + [p[1]])
+                if found is not None and not set(sides(*found)) & set(premises):
+                    break  # an atom this branch does not have yet
+                found = None
+    if found is None:
+        point = rational_point(rows)
+        fractional = [v for v in sorted(point or ()) if point[v].denominator != 1]
+        if not fractional:
+            return None
+        found = ((fractional[0], 1),), math.floor(point[fractional[0]])
+    direction, bound = found
+    low, high = sides(direction, bound)
+    below = split_tree(premises + [low], budget, depth + 1)
+    above = below and split_tree(premises + [high], budget, depth + 1)
+    return ("split", direction, bound, below, above) if below and above else None
+
+
+def rational_point(premises):
+    """A rational solution of the premises t <= 0 and t = 0, variable -> Fraction, or None.
+    Which solution z3 returns decides the atoms of `split_tree`, so the solver has a z3 context
+    of its own: the answer does not depend on what the process did with z3 before."""
+    variables = sorted({v for p in premises for v, _ in p[1][0]})
+    context = z3.Context()
+    xs = {v: z3.Real("x%d" % v, context) for v in variables}
+    s = z3.Solver(ctx=context)
+    for p in premises:
+        t = z3.Sum([c * xs[v] for v, c in p[1][0]]) + p[1][1]
+        s.add(t <= 0 if p[0] == "le" else t == 0)
+    if s.check() != z3.sat:
+        return None
+    m = s.model()
+    return {v: Fraction(str(m.eval(xs[v], model_completion=True).as_fraction())) for v in variables}
+
+
+def implicit_equalities(premises):
+    """The positions of the premises t_i <= 0 that every rational solution of the premises
+    (t_i <= 0 or t_i = 0) satisfies with equality: those with a positive multiplier in a
+    combination of the premises that is identically zero (3 - x - y <= 0 and x + y - 3 <= 0).
+    One LP per round, and every round finds a premise more."""
+    bounds = [i for i, p in enumerate(premises) if p[0] == "le"]
+    variables = sorted({v for p in premises for v, _ in p[1][0]})
+    found = set()
+    while len(found) < len(bounds):
+        s = z3.Solver()
+        ys = [z3.Real("y%d" % i) for i in range(len(premises))]
+        s.add([ys[i] >= 0 for i in bounds])
+        for v in variables:
+            s.add(z3.Sum([y * dict(p[1][0]).get(v, 0) for y, p in zip(ys, premises)]) == 0)
+        s.add(z3.Sum([y * p[1][1] for y, p in zip(ys, premises)]) == 0)
+        s.add(z3.Sum([ys[i] for i in bounds if i not in found]) >= 1)
+        if s.check() != z3.sat:
+            break
+        m = s.model()
+        found.update(i for i in bounds if z3.is_true(m.eval(ys[i] > 0, model_completion=True)))
+    return found
+
+
+# `rounded_sum` gives up after this many row and column operations, or at a coefficient of more
+# than this many bits.
+ROUNDED_SUM_OPERATIONS = 20000
+ROUNDED_SUM_BITS = 4096
+
+
+def rounded_sum(equalities):
+    """For integer forms t_i with no common integer root of the equalities t_i = 0 (and with a
+    rational one): (d, k), d a tuple of (variable, integer) pairs with gcd 1 and k an integer,
+    such that a rational combination of the t_i is g * (d.x) + c with k < -c / g < k + 1; so the
+    equalities put d.x strictly between k and k + 1. None when they have an integer root, or over
+    the limits above.
+
+    Integer elimination with the multipliers kept. A row is a combination of the t_i. A row
+    whose coefficients have a gcd that does not divide its constant is the answer. Otherwise the
+    row is divided by the gcd; a variable with coefficient 1 or -1 in a row is eliminated from the
+    other rows by that row, which is then dropped (it has an integer solution whatever the other
+    variables are); and when the smallest coefficient a of a row is not 1, another variable u of
+    the row with coefficient b = q * a + r, 0 < r < |a|, takes it over: the substitution
+    v := v - q * u, made in every row, leaves r as the coefficient of u. Substitutions are
+    invertible over the integers, so they change neither integer solvability nor the gcd of a
+    row's coefficients, which is why they need no record: the combination is recomputed from the
+    multipliers over the original variables."""
+    rows = [[dict(t[0]), t[1], {i: Fraction(1)}] for i, t in enumerate(equalities)]
+    operations = 0
+    answer = None
+    while rows and answer is None:
+        live = []
+        for coefs, const, mult in rows:
+            g = 0
+            for c in coefs.values():
+                g = math.gcd(g, c)
+            if g == 0:
+                continue  # 0 = const: nothing over the integers (const != 0 has no rational root)
+            if const % g:
+                answer = mult
+                break
+            if g > 1:
+                coefs, const = {v: c // g for v, c in coefs.items()}, const // g
+                mult = {i: m / g for i, m in mult.items()}
+            live.append([coefs, const, mult])
+        rows = live
+        if answer is not None or not rows:
+            break
+        _, r, v = min((abs(c), i, v) for i, row in enumerate(rows) for v, c in row[0].items())
+        coefs, const, mult = rows[r]
+        a = coefs[v]
+        operations += len(rows)
+        if operations > ROUNDED_SUM_OPERATIONS or a.bit_length() > ROUNDED_SUM_BITS:
+            return None
+        if abs(a) == 1:
+            for i, other in enumerate(rows):
+                c = other[0].get(v, 0)
+                if i == r or not c:
+                    continue
+                scale = -c * a  # other - (c / a) * row
+                for w, x in coefs.items():
+                    other[0][w] = other[0].get(w, 0) + scale * x
+                    if not other[0][w]:
+                        del other[0][w]
+                other[1] += scale * const
+                for j, m in mult.items():
+                    other[2][j] = other[2].get(j, 0) + scale * m
+            del rows[r]
+        else:
+            u, b = next((w, x) for w, x in sorted(coefs.items()) if x % a)
+            q = b // a
+            for other in rows:
+                c = other[0].get(v, 0)
+                if c:
+                    other[0][u] = other[0].get(u, 0) - q * c
+                    if not other[0][u]:
+                        del other[0][u]
+    if answer is None:
+        return None
+    total, const = {}, Fraction(0)
+    for i, m in answer.items():
+        for v, c in equalities[i][0]:
+            total[v] = total.get(v, 0) + m * c
+        const += m * equalities[i][1]
+    scale = 1
+    for x in list(total.values()) + [const]:
+        scale = scale * x.denominator // math.gcd(scale, x.denominator)
+    total = {v: int(c * scale) for v, c in total.items() if c}
+    const, g = int(const * scale), 0
+    for c in total.values():
+        g = math.gcd(g, c)
+    if g == 0 or const % g == 0:
+        return None
+    return tuple(sorted((v, c // g) for v, c in total.items())), (-const) // g
 
 
 def certificate(source, log_text):

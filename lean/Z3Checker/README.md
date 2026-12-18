@@ -45,14 +45,22 @@ and the certificate is rejected. Linear integer arithmetic (QF_LIA) is checked a
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
 its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`
 is false), which covers the atoms Z3 divides before it logs them and the `cut` lemmas that
-round each premise by itself. A cut that rounds a sum of several premises (`x + y = 3`,
-`x - y = 2`) is not justified. Neither is a lemma that concludes an equality without an integer
-root (an `euf` or `implied-eq` lemma: `3y = 12x` and `3 = 3y` give `3 = 12x`): its conclusion is
-the constant false, so what is left to justify is that the premises have no integer solution,
-again a rounded sum. Before the keys were divided such a conclusion was an ordinary atom and the
-lemma a split step, so the few inputs with one certified then and are rejected now (arena test
-`log-euf/equality-without-integer-root`). Other theories are not supported yet: `z3cert.py` stops with
-`unsupported operator` or `unsupported sort`.
+round each premise by itself. A lemma that holds only after a sum of several premises is
+rounded (a `cut` over `x + y = 3`, `x - y = 2`, whose sum is `2x = 5`; an `euf` or `implied-eq`
+lemma that concludes an equality without an integer root, `3y = 12x` and `3 = 3y` give
+`3 = 12x`; a Gomory cut) has no key that carries the sum. The checker has no rule for it and
+needs none: `z3cert.py` (`Normalizer.rounded`) adds an atom `d.x <= k` to the graph, a node no
+assertion mentions, and writes the lemma as two Farkas steps, one over the lemma and the atom
+and one over the lemma and its complement, and a unit propagation; the rounding is in the key
+of the atom's complement, `d.x >= k + 1`. The atom is a sum of the premises' equalities that
+has no integer root (integer elimination), or a bound that the equalities round (`x = 4y` and
+`1 <= x + 4z <= 3` give `y + z <= 0`), or else a bound `x <= k` of a variable with a
+fractional value in a rational solution, and then each side may need atoms of its own (branch
+and bound, at most 256 atoms for a lemma and 32 on a branch). A lemma the search does not
+refute is an unjustified step and the certificate is rejected; that is the case of a lemma
+that rounds a sum of several bounds, none of them tight, over unbounded variables. Other
+theories are not supported yet: `z3cert.py` stops with `unsupported operator` or
+`unsupported sort`.
 Each run writes `ex.*` into `D`, overwriting the
 previous one.
 

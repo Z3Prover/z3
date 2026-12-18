@@ -174,5 +174,27 @@
    "UNSOUND": 0
   },
   "note": "z3check divides an integer atom by the gcd of its coefficients: log cut lemmas that round each premise, and the atoms Z3 divides; a new log euf test shows what the keys lose, a lemma that concludes an equality without an integer root"
+ },
+ {
+  "round": "171",
+  "timestamp": "2026-12-18T01:19:44.945424+00:00",
+  "revision": "024fe3de6bef9794054c65d9eb3374dd60e0e63d",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 10,
+   "PARTIAL": 3,
+   "FAIL": 3,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: z3cert.py refutes a lemma that rounds a sum of its premises by splitting on atoms the input does not have (integer elimination over the equalities, a bound rounded through them, then branch and bound); no checker change"
  }
 ]
