@@ -77,6 +77,7 @@
 | Chain rule triggers | 2292 | 2390 | 272 | 4495 |
 | Horn saturation | 2295 | 2390 | 269 | 4495 |
 | Lambda argument soundness | 2291 | 2390 | 270 | 4495 |
+| Lambda chain step triggers | 2295 | 2390 | 268 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -148,6 +149,7 @@
 | SYO383^5, SYO385^5, ITP060^1 forward triggers for chain rules | 0 | 3 | 3 |
 | SYO386/387/388/391^5 bounded Horn saturation | 0 | 4 | 4 |
 | SEU927^5 (unsound before), SYO328^5 lambda-argument models | 1 | 0 | 2 |
+| SEU927^5 forward triggers for lambda chain steps | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -3078,6 +3080,70 @@ solved by both binaries on recheck. `SEU927^5` changed from `BUG` to
 `GaveUp`, and `HOZ3.md` now has **no `BUG` rows**. Proving `SEU927^5`
 needs higher-order matching of `P (λx. f (j x))` against `P (λu. u)`. It
 remains a candidate for a later cycle.
+
+**Process note.** This repair was not an eligible improvement cycle. When
+it started, Z3 gave `SEU927^5` a definitive (wrong) answer, and it was
+published with a confirmed loss (`SYO328^5`). It is kept as a soundness
+fix. The next cycle, below, treats `SEU927^5` as a regular candidate:
+after this repair, current Z3 gives up on it, which makes it eligible.
+
+### SEU927^5: forward triggers for lambda chain steps
+
+With the λ-argument repair in place, `SEU927^5` is eligible: Vampire
+proves it in 0.010–0.016 s, and current Z3 (`z3-lambda-arg2`) gives up.
+The conjecture:
+`P (λu. u) ∧ (∀j. P j → P (λx. f (j x))) → P (λx. f (f x))`.
+
+Informally:
+1. The identity satisfies `P`.
+2. The step at `j := λu. u` gives `P (λx. f x)`, that is, `P f`.
+3. The step at `j := f` gives `P (λx. f (f x))`.
+
+Vampire derives exactly this.
+- Constrained superposition of the step clause `f11` into `P (λu. u)`
+  (`f9`) gives `P (λY0. f ((λY1. Y1) Y0))` (`f14`).
+- β/η-normalization turns it into `P f` (`f16`).
+- A second constrained superposition (`f17`) gives `P (λY0. f (f Y0))`,
+  which subsumption-resolves with the denied goal `f10` (`f19`).
+
+Z3 gave up. Trigger inference rejects the hypothesis `P j` as a looping
+trigger, because it matches the rule's own conclusion. It therefore picks
+the conclusion `P (λx. f (j x))`, which contains a λ. E-matching cannot
+match that against the ground `P (λu. u)`, so it creates no instances.
+With the trigger `P j` given by hand, two instances prove the reproducer:
+`λx. f ((λu. u) x)` simplifies to `f`.
+
+**Change.** `tptp_chain_trigger_simplifier` now also handles chain steps
+`∀xs. ¬p(xs) ∨ p(… λ… x …)`, at any depth of a formula.
+- **Shape:** the hypothesis applies `p` to bound variables only. The
+  conclusion has the same head `p` and wraps one of those variables in a
+  λ. Here `p` may be a constant, or a variable bound outside the rule (as
+  for the conjecture's `∀P`, which the frontend has not yet Skolemized).
+- **Trigger:** the rule gets the single trigger `p(xs)`. Instances are
+  β/η-reduced, so each step yields a small ground term such as `P f`
+  rather than an unboundedly nested λ.
+- **First sweep:** a looser shape (any rule whose conclusion contains a λ)
+  also matched `in x {y} → in x (dsetconstr A (λz. …))`. That lost
+  `SEU701^2` and `SEU703^2` (0.06 s → timeout). Requiring the bound
+  variable inside the λ fixed both. It also dropped an incidental gain,
+  `SYO873^1`.
+
+The regression test proves the `SEU927^5` statement. It does not prove
+the variant whose goal is `P (λx. g x)` for an unrelated `g`, and it never
+reports `CounterSatisfiable`.
+
+**Full-corpus comparison.** The gated 16-worker, 5 s sweep solved
+**2,295 of 4,495** problems versus **2,291** at baseline: eight raw gains
+and four raw losses. Paired rechecks of all twelve changed verdicts
+confirmed **one gain and no losses**:
+
+- `SEU927^5` went from GaveUp to a Theorem in **0.027 s** (Vampire
+  0.016 s).
+
+The other eleven are 2.3–3.3 s GRA, ITP, NUM and SEU boundary problems
+solved by both binaries on recheck. `SEU701^2` (0.04 s) and `SEU703^2`
+(0.05 s) still solve. There were no contradictory verdicts and no `BUG`
+rows; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
