@@ -92,6 +92,7 @@
 | Skolem set-witness trigger fallback | 2356 | 2390 | 244 | 4495 |
 | Injective inverses | 2355 | 2390 | 241 | 4495 |
 | Unification witnesses | 2372 | 2390 | 233 | 4495 |
+| Lambda lifting | 2398 | 2390 | 220 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -178,6 +179,7 @@
 | SEV028^5, SEV010^5, SEV032^5: triggers for Skolem set witnesses | 0 | 3 | 3 |
 | SEV429^1 and 3 more: left inverses of injective functions | 0 | 4 | 4 |
 | SYO883^1 and 5 more: unification witnesses by projection and imitation | 0 | 6 | 6 |
+| SYO535^1 and 27 more: lifting lambdas with existential bodies | 0 | 28 | 28 |
 
 ## Reproduce the comparison
 
@@ -4425,6 +4427,130 @@ search. Both problems still solve, but `GRA148^1` is now near the limit.
 **Open.** `SYO882^1` needs a Boolean projection: `Y b = g $false` and
 `Y a = g $true` with `a ≠ b` give `Y := λz. g (z = a)`. The synthesis
 does not build equality tests yet.
+
+### SYO535^1: lifting lambdas with existential bodies
+
+**Problem.** `SYO535^1` defines two dependent choices from choice
+operators `eps : ($i>$o)>$i` and `epsii : (($i>$i)>$o)>$i>$i`:
+`epsa R := eps (λX. ∃Y. R X Y)` and
+`epsb R := epsii (λY. R (epsa R) Y)`. It asks to show
+`(∃X Y. R X Y) ⇒ R (epsa R) (epsb R)`. Vampire proves it in 0.148 s;
+Z3 timed out. `SYO536^1` and `SYO537^1` permute the argument sorts, and
+`SYO534^1` is the one-level version.
+
+**Informal proof.** Fix `R` with `R x₀ y₀`, and write
+`S := λX. ∃Y. R X Y` and `e := eps S`.
+1. `S x₀` holds (witness `y₀`), so choice for `eps` gives `S e`, that is,
+   `∃Y. R e Y`.
+2. Choice for `epsii` on `R e` then gives `R e (epsii (R e))`, which is
+   the goal `R (epsa R) (epsb R)`.
+
+**Vampire's key inference.** The refutation (saved as
+`/root/hoz3-data/SYO535-vampire.txt`) unfolds the two definitions,
+beta-eta normalizes `epsb` to `λR. epsii (R (epsa R))`, and clausifies
+the choice axioms to `P (eps P) ∨ ¬P X`. Superposition then instantiates
+`P` with the set `λX. ∃Y. R X Y`. Vampire's clausifier names
+the quantified body, so the existential becomes an ordinary Skolem term.
+
+**Why Z3 failed.** Z3 has the right ground triggers: `eps S` and
+`epsii (R (eps S))` occur in the negated goal. However, the instance of
+the choice axiom for `P := S` beta-reduces `S (eps S)` during search to
+the quantified atom `∃Y. R e Y`. The SMT core treats quantifiers created
+during search as atoms: it neither Skolemizes a true existential nor
+relates `∃Y. R e Y` to the universal `∀Y. ¬R e Y` from the second
+choice instance. Replacing `S` by an opaque constant in the dumped
+problem makes Z3 prove it at once.
+
+**Change.** A new last preprocessing pass,
+`tptp_lambda_lifting_simplifier` (`tptp.lift_lambdas=false` disables
+it), lifts such lambdas. It replaces `λx̄. body` by `f(ȳ)` for a fresh
+`f` over the lambda's free variables `ȳ`, and adds the definition of `f`
+as two quantifiers:
+- `∀ȳ x̄. f(ȳ)[x̄] ⇒ body`, triggered on `f(ȳ)[x̄]`;
+- `∀ȳ x̄. body ⇒ f(ȳ)[x̄]`.
+
+Preprocessing Skolemizes and clausifies both like any other axiom. A
+single equivalence instead loses its trigger in NNF and does not work.
+Arrays are extensional, so `f(ȳ) = λx̄. body` follows and the
+replacement is an equivalence. The first version lifted every Boolean
+lambda with a quantified body: it gained 36 problems but lost 7 on
+paired recheck, and so was not published. The losses fixed these
+restrictions:
+
+| Restriction | Problems that motivated it |
+| --- | --- |
+| The body has an outer existential in effect (`∃` positive or `∀` negative). A true universal atom is instantiated by the SMT core; lifting it only adds instances. | `ITP219^1`, `ITP219^3`, `NUM635^4`, `SYO879^1` |
+| Some quantifier in the body uses the lambda's own variables. Otherwise the quantifiers are fixed truth values. | `SYO556^1` |
+| No free variable is a universal of higher-order sort. An instance with a set, such as the empty set, simplifies the lambda but not `f(ȳ)`. | `QUA011^1`, `QUA012^1` |
+| A top-level definition `c = λx̄. body` over sets is kept, as is any lambda equated to such a `c` (bodies are still lifted). Model construction needs the lambda, as does extensionality in `c ≠ λx̄. body₂`. | `SEV304^5` (CounterSatisfiable), `SEV293^5`, `SEV300^5` |
+
+Two implementation details also mattered:
+- A lambda lifted in one formula is replaced in all formulas, in a second
+  round if needed. A definition and the goal that repeat a subformula
+  then stay identical (`SEU667^2`).
+- The pass releases all visited terms afterwards. Keeping them alive
+  shifted AST ids and lost `SEV212^5` and `SYO341^5`, even with nothing
+  lifted.
+
+**Tests.** `test_tptp_lift_quantified_lambdas` checks three cases:
+- the nested-choice goal is `Theorem`;
+- without the premise `∃X Y. R X Y` it is not proved;
+- with `tptp.lift_lambdas=false` it is not proved.
+
+The previous binary times out on the first case.
+
+**Sweep.** Commit `27765efe9` solved **2,398** against 2,372 for the
+previous binary. All 36 changed verdicts were rechecked with both
+binaries at the same 5-second limit. The 28 confirmed gains:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `ITP037^1` | Timeout | Theorem 0.072 s | Theorem 0.060 s |
+| `ITP089^1` | Timeout | Theorem 0.114 s | Theorem 0.400 s |
+| `ITP089^2` | Timeout | Theorem 0.172 s | Theorem 0.395 s |
+| `ITP090^1` | Timeout | Theorem 0.104 s | Theorem 0.370 s |
+| `ITP090^2` | Timeout | Theorem 0.162 s | Theorem 0.364 s |
+| `ITP091^1` | Timeout | Theorem 0.097 s | Theorem 0.371 s |
+| `ITP091^2` | Timeout | Theorem 0.163 s | Theorem 0.379 s |
+| `ITP178^1` | Timeout | Theorem 0.109 s | Theorem 0.278 s |
+| `SEV021^5` | Timeout | Theorem 0.040 s | Timeout |
+| `SEV021^6` | Timeout | Theorem 0.037 s | Timeout |
+| `SEV021^7` | Timeout | Theorem 0.040 s | Timeout |
+| `SEV025^5` | Timeout | Theorem 0.032 s | Timeout |
+| `SEV030^5` | Timeout | Theorem 0.041 s | Timeout |
+| `SEV238^5` | Timeout | Theorem 0.036 s | Timeout |
+| `SEV243^5` | Timeout | Theorem 0.033 s | Theorem 1.555 s |
+| `SEV244^6` | Timeout | Theorem 0.040 s | Theorem 1.464 s |
+| `SEV246^5` | Timeout | Theorem 0.106 s | Theorem 1.389 s |
+| `SEV246^6` | Timeout | Theorem 0.045 s | Theorem 1.384 s |
+| `SEV252^5` | Timeout | Theorem 0.039 s | Theorem 1.561 s |
+| `SEV254^5` | Timeout | Theorem 0.031 s | Timeout |
+| `SEV299^5` | Timeout | Theorem 0.031 s | Theorem 0.529 s |
+| `SEV472^1` | Timeout | Theorem 0.023 s | Timeout |
+| `SEV486^1` | Timeout | Theorem 0.021 s | Theorem 0.082 s |
+| `SYO325^5` | Timeout | Theorem 0.034 s | Theorem 1.391 s |
+| `SYO534^1` | Timeout | Theorem 0.027 s | Theorem 0.154 s |
+| `SYO535^1` | Timeout | Theorem 0.023 s | Theorem 0.148 s |
+| `SYO536^1` | Timeout | Theorem 0.020 s | Theorem 0.150 s |
+| `SYO537^1` | Timeout | Theorem 0.024 s | Theorem 0.156 s |
+
+Eight of these are problems that Vampire does not solve within 5 s. They
+are set-theory facts such as `SEV021^5`, which characterizes partitions
+by the lambda `λXs. (∃Xz. Xs Xz) ∧ ∀Xx. …`. Both binaries solved the
+other 8 changed problems (`ITP140^2`, `ITP141^2`, `ITP146^1`,
+`ITP180^2`, `ITP234^1`, `NUM656^4`, `NUM657^4`, `SEU735^1`) on recheck,
+at 2.2–3.3 s. There were no paired losses, contradictory verdicts, or
+new errors. The adjusted total is **2,388**, 28 above the previous
+adjusted total; the table and graphic show the measured **2,398**.
+
+**Open.** The unrestricted pass also proved `SEV189^5`, `SEV289^5`,
+`SEV295^5`, `SEV302^5`, `SEV303^5`, `SEV310^5`, `ALG294^5`, `SYO873^1`
+and the `ITP078`/`ITP098`/`ITP155^1` problems. These need lambdas with
+universal bodies, such as `cNAT := λXn. ∀Xp. … ⇒ Xp Xn`, or lambdas over
+higher-order universals. That is the same shape as the losses above. A
+criterion that separates the two (for example, lift a universal body
+only when its lambda is an argument of an uninterpreted symbol in the
+goal) is the next step.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
