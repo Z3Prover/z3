@@ -917,6 +917,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, member)
 
+    def test_tptp_injective_inverse(self):
+        # An injective f has a left inverse G with G (f x) = x. Z3 adds a fresh
+        # inverse as in Vampire's injectivity rule and finds G := inverse by
+        # matching the goal against the inverse axiom.
+        goal = "thf(goal,conjecture,?[G:$i>$i]: ![X:$i]: ((G @ (f @ X)) = X))."
+        inj = "thf(inj,axiom,![X:$i,Y:$i]: (((f @ X) = (f @ Y)) => (X = Y)))."
+        inv = "thf(inv,axiom,![X:$i]: ((g @ (f @ X)) = X))."
+        decls = "thf(f_type,type,f:$i>$i).\nthf(g_type,type,g:$i>$i).\n"
+        cases = [("injective", [inj], [], True),
+                 ("not injective", [], [], False),
+                 ("ablation", [inj], ["tptp.injectivity=false"], False),
+                 ("given inverse", [inv], ["tptp.injectivity=false"], True)]
+        for name, axioms, params, theorem in cases:
+            with self.subTest(case=name):
+                (self.root / "inverse.p").write_text(decls + "\n".join(axioms + [goal]) + "\n")
+                result = self.run_z3("-tptp", "-T:3", *params, "inverse.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, theorem)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels

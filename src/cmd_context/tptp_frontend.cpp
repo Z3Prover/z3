@@ -5978,6 +5978,9 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         if (!a.is_array(s) || get_array_arity(s) != 1)
             return expr_ref(m);
         sort* dom = get_array_domain(s, 0);
+        // A witness verified against a hypothesis is preferred over guesses.
+        if (expr_ref w = mk_match_witness(body, idx, s))
+            return w;
         if (dom == get_array_range(s) && reaches_variable(body, s, dom)) {
             symbol y("y");
             return expr_ref(m.mk_lambda(1, &dom, &y, m.mk_var(0, dom)), m);
@@ -5990,8 +5993,6 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         if (expr_ref w = mk_fact_witness(body, s, dom))
             return w;
         if (expr_ref w = mk_pair_witness(body, s, dom, fresh))
-            return w;
-        if (expr_ref w = mk_match_witness(body, idx, s))
             return w;
         unsigned pos = 0;
         if (find_leibniz(body, idx, s, pos))
@@ -6519,6 +6520,108 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
                 to_app(t)->get_arg(1)->get_sort() == dom)
                 return true;
         return false;
+    }
+};
+
+// Vampire's injectivity rule: an axiom forall x y. f x = f y => x = y gives a
+// fresh left inverse g with forall x. g (f x) = x. The extension is
+// conservative since sorts are nonempty, and g is a closed witness for goals
+// such as exists G. forall x. G (f x) = x.
+class tptp_injectivity_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_inverses = 4;
+    array_util a;
+    obj_hashtable<expr> m_done;
+    expr_ref_vector m_pinned;
+
+    // The function F of an application F x of a closed function, as an array
+    // select or an uninterpreted unary function.
+    expr* function_of(expr* t, unsigned idx) {
+        if (a.is_select(t) && to_app(t)->get_num_args() == 2) {
+            expr* f = to_app(t)->get_arg(0);
+            expr* x = to_app(t)->get_arg(1);
+            if (is_var(x) && to_var(x)->get_idx() == idx && !has_free_vars(f) && get_array_arity(f->get_sort()) == 1)
+                return f;
+            return nullptr;
+        }
+        if (is_app(t) && to_app(t)->get_num_args() == 1 && is_uninterp(t)) {
+            expr* x = to_app(t)->get_arg(0);
+            if (is_var(x) && to_var(x)->get_idx() == idx)
+                return t;
+        }
+        return nullptr;
+    }
+
+    void add_inverse(expr* f) {
+        if (!is_forall(f) || to_quantifier(f)->get_num_decls() != 2 || m_done.size() >= max_inverses)
+            return;
+        quantifier* q = to_quantifier(f);
+        sort* s = q->get_decl_sort(0);
+        if (s != q->get_decl_sort(1))
+            return;
+        expr *body = q->get_expr(), *lhs, *rhs, *eq, *t1, *t2, *u, *v;
+        if (!m.is_or(body, lhs, rhs))
+            return;
+        if (!m.is_not(lhs, eq))
+            std::swap(lhs, rhs);
+        if (!m.is_not(lhs, eq) || !m.is_eq(eq, t1, t2) || !m.is_eq(rhs, u, v))
+            return;
+        if (!is_var(u) || !is_var(v) || u == v || u->get_sort() != s)
+            return;
+        unsigned iu = to_var(u)->get_idx(), iv = to_var(v)->get_idx();
+        expr* fu = function_of(t1, iu);
+        expr* fv = function_of(t2, iv);
+        if (!fu || !fv) {
+            fu = function_of(t2, iu);
+            fv = function_of(t1, iv);
+        }
+        if (!fu || !fv)
+            return;
+        // f is the array F, or the declaration of the unary application f(x).
+        bool is_array_fn = a.is_select(t1);
+        if (is_array_fn ? fu != fv : to_app(fu)->get_decl() != to_app(fv)->get_decl())
+            return;
+        // Key array functions by themselves and unary functions by an
+        // application to a fixed variable.
+        expr* key = is_array_fn ? fu : m.mk_app(to_app(fu)->get_decl(), m.mk_var(0, s));
+        if (m_done.contains(key))
+            return;
+        m_pinned.push_back(key);
+        m_done.insert(key);
+        sort* range = is_array_fn ? get_array_range(fu->get_sort()) : fu->get_sort();
+        sort* inv_sort = a.mk_array_sort(range, s);
+        func_decl* inv = m.mk_fresh_func_decl("inv", 0, nullptr, inv_sort, false);
+        m_fmls.model_trail().hide(inv);
+        expr_ref x(m.mk_var(0, s), m);
+        expr_ref fx(is_array_fn ? a.mk_select(fu, x) : m.mk_app(to_app(fu)->get_decl(), x.get()), m);
+        expr_ref inv_fx(a.mk_select(m.mk_const(inv), fx), m);
+        symbol name("x");
+        expr_ref ax(m.mk_forall(1, &s, &name, m.mk_eq(inv_fx, x)), m);
+        IF_VERBOSE(3, verbose_stream() << "(tptp.injective-inverse " << mk_pp(ax, m) << ")\n");
+        m_fmls.add(dependent_expr(m, ax, nullptr, nullptr));
+    }
+
+    void visit(expr* f) {
+        if (m.is_and(f)) {
+            for (expr* arg : *to_app(f))
+                visit(arg);
+            return;
+        }
+        add_inverse(f);
+    }
+
+public:
+    tptp_injectivity_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), a(m), m_pinned(m) {}
+
+    char const* name() const override { return "tptp-injectivity"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        unsigned tail = qtail();
+        for (unsigned i = qhead(); i < tail; ++i)
+            if (!m_fmls[i].dep())
+                visit(m_fmls[i].fml());
     }
 };
 
@@ -8685,12 +8788,15 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool bounded_overlaps = tptp().bounded_overlaps();
             bool do_uncurry = tptp().uncurry();
             bool do_narrowing = tptp().narrowing();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_injectivity = tptp().injectivity();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_definition_witness_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_primitive_witness_simplifier, m, st));
+                if (do_injectivity)
+                    t->add_simplifier(alloc(tptp_injectivity_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_projection_simplifier, m, st));
                 if (do_lambda) {
                     t->add_simplifier(alloc(lambda_simplifier, m, p, st));
