@@ -72,6 +72,7 @@
 | Equational induction instances | 2281 | 2390 | 282 | 4495 |
 | Identity projection instances | 2285 | 2390 | 281 | 4495 |
 | Empty family instances | 2286 | 2390 | 280 | 4495 |
+| Pair instances | 2283 | 2390 | 280 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -138,6 +139,7 @@
 | NUM827^5 equational induction instance | 0 | 1 | 1 |
 | SEU897^5, SEV080^5 identity projection instances | 0 | 2 | 2 |
 | SEV256^5, SEV257^5 empty family instances | 0 | 2 | 2 |
+| SEV162^5, SEV164^5, SYO300^5 pair instances | 0 | 3 | 3 |
 
 ## Reproduce the comparison
 
@@ -2762,6 +2764,61 @@ confirmed **two gains and no losses**:
 The other nine are 2.4–3.2 s GRA, ITP, NUM and SEU boundary problems
 solved by both binaries on recheck. There were no contradictory verdicts
 or new `BUG` results; Vampire measurements were reused.
+
+### SEV162^5: pair instances of functions observed through projections
+
+The conjecture relates a relation `R : a → a → o` to Church-encoded pairs:
+`(∀x y. R x y) ⇔ ∀P : (a → a → a) → a. R (P (λx y. x)) (P (λx y. y))`.
+`P` stands for a pair, and the two closed functions extract its
+components. Informally:
+- `⇒`: `P (λx y. x)` and `P (λx y. y)` are just two elements of `a`.
+- `⇐`: given `x`, `y`, take `P := λf. f x y`. Then
+  `P (λx y. x) = x` and `P (λx y. y) = y`, so `R x y`.
+
+Vampire proves it in 0.06 s.
+1. AVATAR splits the two directions.
+2. In the `⇐` branch, constrained superposition (`f49`) of the
+   hypothesis `R (X4 π1) (X4 π2)` into the denied `¬R sK2 sK3` leaves
+   the unification constraints `X4 π1 ≠ sK2` and `X4 π2 ≠ sK3`.
+3. These are refuted (`f50`–`f54`) by the imitation
+   `X4 := λf. f sK2 sK3`.
+
+Z3 timed out at 5 s. Neither E-matching nor MBQI synthesizes a function
+that inverts both projections.
+
+**Change.** The polarity-independent instance pass
+(`tptp_projection_cfg`) gets a third witness: the pair `λf. f u1 … un`.
+- It applies to binders `P : (A1 → … → An → B) → B` whose every
+  application has a closed λ-term argument.
+- The fresh `u1 … un` become additional binders of the instance:
+  `∀P. Φ` becomes `(∀P. Φ) ∧ ∀P us. Φ[P := λf. f us]`, and dually for
+  `∃`. These are equivalences, at any polarity.
+- β-reduction then turns `P (λx y. x)` into `u1`, so `R u1 u2` appears.
+- It uses the existing instance cap and 300-expression problem gate,
+  with at most four components.
+
+`SEV164^5` is the existential variant. `SYO300^5` is a higher-order
+unification problem: find `X : (ι → ι) → ι` with
+`P (λU. U (X (λv. v))) X` given `∀z. P z z`. With `X := λf. f u`, we get
+`X (λv. v) = u`, so `λU. U u = X`.
+
+The regression test proves the pair equivalence. It does not prove the
+variant where both observations use the first projection: its right side
+only constrains the diagonal `R x x`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,283 of
+4,495** problems versus **2,286** at baseline: four raw gains and seven
+raw losses. Paired rechecks of all eleven changed verdicts confirmed
+**three gains and no losses**:
+
+- `SEV162^5` went from timeout to **0.028 s**.
+- `SEV164^5` went from timeout to **0.027 s**.
+- `SYO300^5` went from timeout to **0.029 s**.
+
+The other eight are 2.2–3.2 s GRA, ITP, NUM and SEU boundary problems
+solved by both binaries on recheck. The lower raw count is sweep noise at
+the 5 s boundary. There were no contradictory verdicts or new `BUG`
+results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
