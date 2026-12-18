@@ -97,6 +97,7 @@
 | Diagonal witnesses | 2400 | 2390 | 217 | 4495 |
 | Extremal instances | 2412 | 2390 | 211 | 4495 |
 | Surjection instances | 2416 | 2390 | 209 | 4495 |
+| Partial pointwise functions | 2411 | 2390 | 210 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -188,6 +189,7 @@
 | SET557^1, SYO219^5 and 3 more: Cantor diagonal witnesses | 0 | 5 | 5 |
 | QUA005^1, QUA006^1 and 1 more: extremal set and retraction instances | 0 | 3 | 3 |
 | SET741^4: surjection instances at goal constants | 0 | 1 | 1 |
+| SYO244^5 and 4 more: un-Skolemizing partially applied function variables | 0 | 5 | 5 |
 
 ## Reproduce the comparison
 
@@ -4923,6 +4925,87 @@ table and graphic show the measured **2,416**.
 function or a closed array. A general approach would derive Vampire's
 left-inverse lemma directly: an injective composite through `f`, plus a
 right inverse of `f`, makes that right inverse two-sided.
+
+## Cycle: un-Skolemizing partially applied function variables (SYO244^5)
+
+**Problem.** `SYO244^5` (Vampire 0.044 s) states a set equality for a
+family of families `A`:
+`(λx. ∀Xa∈A. ∃Xb∈Xa. Xb x) = (λx. ∃Xf. ∀Xa∈A. Xa(Xf Xa) ∧ Xf Xa x)`.
+The left side says that every member of `A` has a member containing `x`.
+The right side says that one choice function `Xf` picks such a member for
+every `Xa ∈ A` at once. The problem includes a choice hypothesis. Z3
+timed out.
+
+**Informal proof.** By extensionality, fix `x`. Right to left: given
+`Xf`, the set `Xf Xa` is the member of `Xa` that contains `x`. Left to
+right: for each `Xa ∈ A`, pick a member `Xb_Xa ∈ Xa` with `Xb_Xa x`; the
+function `Xa ↦ Xb_Xa` is the required `Xf`. This is the axiom of choice
+in its pointwise form, `(∀a. ∃b. P a b) → ∃f. ∀a. P a (f a)`, with
+set-valued `b`.
+
+**Vampire's key inference.** Vampire never uses the choice hypothesis.
+After extensionality it Skolemizes the left side's `∃Xb` into a function
+`sK8 : Xa ↦ Xb`. Unifying the right side's `Xf` with `sK8` then closes
+the goal in a few resolution steps.
+
+**Why Z3 failed.** `eliminate_pointwise_function` (enabled by
+`tptp.choice`) already rewrites `∃F. ∀xs. B(xs, F xs)` to
+`∀xs. ∃y. B(xs, y)`, a sound use of choice. However, it required `F` to
+be applied to exactly all its arguments. Here `Xf : set-family → set` is
+applied as `Xf Xa x`, with one argument too many, so the rewrite did not
+fire. Z3 was then left with a higher-order existential over functions
+under a negated goal, and MBQI never found the witness.
+
+**Change.** `eliminate_pointwise_function` now peels exactly `n` array
+layers for `n` point variables, so the value `F xs` may itself be a
+function or set that is applied further, as in `F xs y`. The observation
+`F xs` is replaced by a first-order existential of the value sort.
+
+**Refinement.** The first sweep (commit `671524a2e`) had 5 paired gains
+and 1 paired loss: `SEV218^5` went from 0.076 s to a timeout. There, the
+set-valued `∃Xf` is a hypothesis, so it is effectively existential, and
+Z3's own Skolemization gives a function symbol that E-matching uses
+well. The gained problems have `∃F` effectively universal, in a negated
+conjecture or under a lambda, where Z3 cannot Skolemize.
+- The final version (commit `5a806f8e1`) marks the quantifiers that
+  preprocessing will Skolemize. These are the quantifiers that are
+  existential in effect and reachable through `not`, `and`, `or`,
+  `implies` and other quantifiers, but not through lambdas, `iff`,
+  equality or `ite`.
+- The partial-application case is skipped for these marked quantifiers.
+  The fully applied case is unchanged.
+- The marks are recomputed before each rewrite round.
+
+**Tests.** `test_tptp_pointwise_set_function_choice` states the
+SYO244-style equivalence and expects `Theorem`; with `tptp.choice=false`
+it is not proved. The previous binary times out.
+
+**Sweep.** Commit `5a806f8e1` measured 2,411 against 2,416 for the
+previous binary. Every one of the 17 changed verdicts was rechecked with
+both binaries at the same 5-second limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SYO244^5` | Timeout | Theorem 0.027 s | Theorem 0.044 s |
+| `SYO246^5` | Timeout | Theorem 0.034 s | Theorem 0.098 s |
+| `SYO287^5` | GaveUp | Theorem 0.031 s | Timeout |
+| `SYO288^5` | Timeout | Theorem 0.018 s | Timeout |
+| `SYO514^1` | Timeout | Theorem 0.036 s | Theorem 0.386 s |
+
+The 11 measured losses (`ITP040^2`, `ITP140^2`, `ITP141^2`, `ITP171^2`,
+`ITP173^2`, `ITP193^2`, `NUM654^4`, `NUM656^4`, `NUM658^4`, `NUM659^4`
+and `SEU735^1`), and the measured gain `ITP071^2`, are load noise. All
+of them take 2.4–3.5 s and are solved by both binaries on recheck.
+`SEV218^5` is solved in this sweep.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,404**, 5 above the previous adjusted total; the
+table and graphic show the measured **2,411**.
+
+**Open.** The marks only follow Boolean structure. An existential under
+`iff` or `ite` that Z3 Skolemizes after case splitting is still
+rewritten. A cost-based choice between Skolemizing and using choice
+would generalize this.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
