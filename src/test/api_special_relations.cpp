@@ -770,7 +770,75 @@ static void tst_tree_order_closure() {
     Z3_del_context(ctx);
 }
 
+// The model of a linear order is a linear order also on the elements that the asserted atoms
+// do not order, and on the elements that do not occur in an atom. The same for the components
+// of a piecewise linear order.
+static void tst_linear_order_model() {
+    auto check = [](char const* decls, char const* script, char const* expected) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string input = decls;
+        input += script;
+        std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+        if (result != expected)
+            std::cout << input << "\nproduced: " << result << "expected: " << expected;
+        ENSURE(result == expected);
+        Z3_del_context(ctx);
+    };
+    char const* antisym = "(eval (or (and (R a c) (R c a)) (and (R b d) (R d b)) (and (R a d) (R d a)) (and (R b c) (R c b))))";
+    char const* total = "(eval (and (or (R a c) (R c a)) (or (R b d) (R d b)) (or (R a d) (R d a)) (or (R b c) (R c b))))";
+    for (char const* order : { "linear-order", "piecewise-linear-order" }) {
+        std::string usort = R"(
+            (declare-sort U 0)
+            (declare-const a U) (declare-const b U) (declare-const c U) (declare-const d U)
+            (define-fun R ((x U) (y U)) Bool ((_ )";
+        usort += order;
+        usort += " 0) x y))";
+        std::string isort = R"(
+            (declare-const a Int) (declare-const b Int) (declare-const c Int) (declare-const d Int)
+            (define-fun R ((x Int) (y Int)) Bool ((_ )";
+        isort += order;
+        isort += " 0) x y))";
+        // c and d do not occur in an atom
+        std::string s1 = std::string("(assert (R a b)) (assert (distinct a b c d)) (check-sat) ") + antisym;
+        check(usort.c_str(), s1.c_str(), "sat\nfalse\n");
+        check(isort.c_str(), s1.c_str(), "sat\nfalse\n");
+        // two chains that no atom orders
+        std::string s2 = std::string("(assert (R a b)) (assert (R c d)) (assert (distinct a b c d)) (check-sat) ") + antisym;
+        check(usort.c_str(), s2.c_str(), "sat\nfalse\n");
+        check(isort.c_str(), s2.c_str(), "sat\nfalse\n");
+        check(isort.c_str(), "(assert (R a b)) (check-sat) (eval (and (R 5 7) (R 7 5)))", "sat\nfalse\n");
+    }
+    // c1 only occurs in an atom that the search does not assign: its value is the value of c0 in
+    // the model. Its number in the graph must not decide the order of c0.
+    for (char const* order : { "linear-order", "piecewise-linear-order" }) {
+        std::string decls = R"(
+            (declare-sort U 0)
+            (declare-const c0 U) (declare-const c1 U) (declare-const c2 U)
+            (declare-const c3 U) (declare-const c4 U) (declare-const c5 U)
+            (define-fun R ((x U) (y U)) Bool ((_ )";
+        decls += order;
+        decls += " 0) x y))";
+        check(decls.c_str(), "(assert (R c3 c0)) (assert (or (ite (R c3 c4) (R c2 c5) (R c4 c1)) (R c4 c3))) (check-sat) "
+              "(eval (and (R c3 c0) (or (ite (R c3 c4) (R c2 c5) (R c4 c1)) (R c4 c3))))", "sat\ntrue\n");
+    }
+    // Preprocessing replaces c1 by (+ c2 1), which is not a value: the entry of that argument must
+    // be the value of its class, not the term.
+    check(R"(
+        (declare-const c1 Int) (declare-const c2 Int) (declare-const c3 Int)
+        (define-fun R ((x Int) (y Int)) Bool ((_ linear-order 0) x y)))",
+          "(assert (R c3 c1)) (assert (= (+ c2 (- 1)) (+ c1 (- 2)))) (check-sat) (eval (R c3 c1))", "sat\ntrue\n");
+    std::string ulo = R"(
+        (declare-sort U 0)
+        (declare-const a U) (declare-const b U) (declare-const c U) (declare-const d U)
+        (define-fun R ((x U) (y U)) Bool ((_ linear-order 0) x y)))";
+    std::string s3 = std::string("(assert (R a b)) (assert (R c d)) (assert (distinct a b c d)) (check-sat) ") + total;
+    check(ulo.c_str(), s3.c_str(), "sat\ntrue\n");
+}
+
 void tst_api_special_relations() {
+    tst_linear_order_model();
     tst_tree_order();
     tst_tree_order_relations();
     tst_tree_order_closure();
