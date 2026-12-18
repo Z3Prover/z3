@@ -1072,6 +1072,31 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_singleton_sorts(self):
+        # SEU961-style: when $i has one element, all functions $i > $i are
+        # equal, so any property of j holds for k. Without the axiom, or with
+        # the pass disabled, this is not proved. With one element, c and d
+        # cannot be told apart, so the last conjecture is not a theorem.
+        one = "![Xa:$i,Xb:$i]: (Xa = Xb)"
+        ext = "![Xf:$i>$i,Xg:$i>$i]: ((![Xx:$i]: ((Xf @ Xx) = (Xg @ Xx))) => (Xf = Xg))"
+        goal = ("![Xj:$i>$i,Xk:$i>$i]: ((![Xp:($i>$i)>$o]: (((Xp @ Xj) & ![Xi:$i>$i]: ((Xp @ Xi) => "
+                "(Xp @ ^[Xx:$i]: (Xj @ (Xi @ Xx))))) => (Xp @ ^[Xx:$i]: (Xk @ (Xj @ Xx))))) => "
+                "![Xp:($i>$i)>$o]: (((Xp @ Xj) & ![Xi:$i>$i]: ((Xp @ Xi) => "
+                "(Xp @ ^[Xx:$i]: (Xj @ (Xi @ Xx))))) => (Xp @ Xk)))")
+        sep = "?[Xp:$i>$o]: ((Xp @ c) & ~(Xp @ d))"
+        cases = [(f"(({one}) & ({ext})) => ({goal})", [], True),
+                 (f"({ext}) => ({goal})", [], False),
+                 (f"(({one}) & ({ext})) => ({goal})", ["tptp.singleton_sorts=false"], False),
+                 (f"({one}) => ({sep})", [], False)]
+        for conjecture, options, proved in cases:
+            with self.subTest(conjecture=conjecture, options=options):
+                (self.root / "one.p").write_text(
+                    "thf(c_type,type,c:$i).\nthf(d_type,type,d:$i).\n"
+                    f"thf(goal,conjecture,{conjecture}).\n")
+                result = self.run_z3("-tptp", "-T:3", *options, "one.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_diagonal_witnesses(self):
         # Cantor: no G maps $i onto $i > $o (diagonal lambda x. ~ G x x), and
         # none maps onto $i > $i when s has no fixed point (lambda x. s (G x x)).

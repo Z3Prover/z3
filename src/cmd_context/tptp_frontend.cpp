@@ -7201,6 +7201,155 @@ private:
     };
 };
 
+// A sort S is a singleton when an axiom forall x y : S. x = y, or
+// forall x : S. x = t for a closed t, holds at a conjunctive top-level
+// position, such as the hypothesis of a negated conjecture. By
+// extensionality, every function sort A -> S is then a singleton too. Each
+// term of a singleton sort, including bound variables and lambdas, is
+// replaced by one constant of its sort: in every model of the input, they
+// all denote the same element, so the result is equisatisfiable. A copy of
+// each axiom is kept so that models of the result have singleton sorts as
+// well. This exposes that, for example, all functions $i > $i are equal
+// when $i has one element, which needs extensionality and instantiation
+// otherwise.
+class tptp_singleton_sort_simplifier : public dependent_expr_simplifier {
+    array_util a;
+    obj_hashtable<sort> m_base;
+    obj_map<sort, expr*> m_rep;
+    expr_ref_vector m_pinned;
+    ptr_vector<expr> m_axioms;
+
+    bool is_singleton(sort* s) {
+        while (a.is_array(s))
+            s = get_array_range(s);
+        return m_base.contains(s);
+    }
+
+    // The sort S of forall x y : S. x = y or forall x : S. x = t.
+    sort* singleton_axiom(expr* e) {
+        if (!is_forall(e))
+            return nullptr;
+        quantifier* q = to_quantifier(e);
+        unsigned n = q->get_num_decls();
+        expr *l, *r;
+        if (!m.is_eq(q->get_expr(), l, r))
+            return nullptr;
+        if (is_var(r) && !is_var(l))
+            std::swap(l, r);
+        if (!is_var(l) || to_var(l)->get_idx() >= n)
+            return nullptr;
+        sort* s = l->get_sort();
+        if (!m.is_uninterp(s))
+            return nullptr;
+        if (is_var(r) && to_var(r)->get_idx() < n && r != l)
+            return s;
+        if (n == 1 && !has_free_vars(r))
+            return s;
+        return nullptr;
+    }
+
+    // Singleton axioms at conjunctive positions; no allocation.
+    void find_axioms() {
+        expr_mark pos_seen, neg_seen;
+        ptr_vector<expr> todo;
+        svector<bool> pols;
+        for (unsigned i : indices()) {
+            todo.push_back(m_fmls[i].fml());
+            pols.push_back(true);
+        }
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            bool pos = pols.back();
+            todo.pop_back();
+            pols.pop_back();
+            expr_mark& seen = pos ? pos_seen : neg_seen;
+            if (seen.is_marked(e))
+                continue;
+            seen.mark(e, true);
+            auto push = [&](expr* t, bool p) { todo.push_back(t); pols.push_back(p); };
+            expr *x, *y;
+            if (pos) {
+                if (sort* s = singleton_axiom(e)) {
+                    if (!m_base.contains(s))
+                        m_axioms.push_back(e);
+                    m_base.insert(s);
+                    continue;
+                }
+            }
+            if (m.is_not(e, x))
+                push(x, !pos);
+            else if (pos && m.is_and(e)) {
+                for (expr* arg : *to_app(e))
+                    push(arg, true);
+            }
+            else if (!pos && m.is_or(e)) {
+                for (expr* arg : *to_app(e))
+                    push(arg, false);
+            }
+            else if (!pos && m.is_implies(e, x, y)) {
+                push(x, true);
+                push(y, false);
+            }
+            else if (is_quantifier(e) && !is_lambda(e))
+                push(to_quantifier(e)->get_expr(), pos);
+        }
+    }
+
+    struct cfg : public default_rewriter_cfg {
+        tptp_singleton_sort_simplifier& s;
+        cfg(tptp_singleton_sort_simplifier& s) : s(s) {}
+        bool get_subst(expr* e, expr*& t, proof*& pr) {
+            if (s.m.is_bool(e) || !s.is_singleton(e->get_sort()))
+                return false;
+            expr* rep = nullptr;
+            if (!s.m_rep.find(e->get_sort(), rep)) {
+                rep = s.m.mk_fresh_const("one", e->get_sort());
+                s.m_pinned.push_back(rep);
+                s.m_rep.insert(e->get_sort(), rep);
+            }
+            if (rep == e)
+                return false;
+            t = rep;
+            pr = nullptr;
+            return true;
+        }
+    };
+
+public:
+    tptp_singleton_sort_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), a(m), m_pinned(m) {}
+
+    char const* name() const override { return "tptp-singleton-sort"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled() || qhead() != 0 || !m_base.empty())
+            return;
+        for (unsigned i : indices())
+            if (m_fmls[i].dep())
+                return;
+        find_axioms();
+        if (m_base.empty())
+            return;
+        expr_ref_vector axioms(m);
+        for (expr* ax : m_axioms)
+            axioms.push_back(ax);
+        IF_VERBOSE(3, verbose_stream() << "(tptp.singleton-sorts " << m_base.size() << ")\n");
+        cfg c(*this);
+        rewriter_tpl<cfg> rw(m, false, c);
+        th_rewriter simp(m);
+        expr_ref r(m);
+        for (unsigned i : indices()) {
+            rw(m_fmls[i].fml(), r);
+            if (r != m_fmls[i].fml()) {
+                simp(r);
+                m_fmls.update(i, dependent_expr(m, r, nullptr, nullptr));
+            }
+        }
+        for (expr* ax : axioms)
+            m_fmls.add(dependent_expr(m, ax, nullptr, nullptr));
+    }
+};
+
 // Uninterpreted constants of function sort A1 -> .. -> An -> B that occur
 // only as heads of full applications c a1 .. an are first-order symbols in
 // curried array clothing. Replacing each full application by f_c(a1, .., an)
@@ -10592,9 +10741,12 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool do_goal_induction = tptp().goal_induction();
             bool do_diagonal = tptp().diagonal_witnesses();
             bool do_extremal = tptp().extremal_instances();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift, do_goal_induction, do_diagonal, do_extremal, goal_info = p.goal_info()](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_singleton = tptp().singleton_sorts();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift, do_goal_induction, do_diagonal, do_extremal, do_singleton, goal_info = p.goal_info()](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
+                if (do_singleton)
+                    t->add_simplifier(alloc(tptp_singleton_sort_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_definition_witness_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_primitive_witness_simplifier, m, st));
