@@ -94,6 +94,7 @@
 | Unification witnesses | 2372 | 2390 | 233 | 4495 |
 | Lambda lifting | 2398 | 2390 | 220 | 4495 |
 | Goal induction | 2401 | 2390 | 217 | 4495 |
+| Diagonal witnesses | 2400 | 2390 | 217 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -182,6 +183,7 @@
 | SYO883^1 and 5 more: unification witnesses by projection and imitation | 0 | 6 | 6 |
 | SYO535^1 and 27 more: lifting lambdas with existential bodies | 0 | 28 | 28 |
 | NUM636^1, NUM637^1: induction with the abstracted goal | 0 | 2 | 2 |
+| SET557^1, SYO219^5 and 3 more: Cantor diagonal witnesses | 0 | 5 | 5 |
 
 ## Reproduce the comparison
 
@@ -4646,6 +4648,84 @@ total; the table and graphic show the measured **2,401**.
 that mention `c`. Goals that need a generalization, such as strengthening
 `c + 0 = c` to `∀z. c + z = z + c`, are out of reach. So are induction
 rules stated as Boolean definitions (`c_nat = λn. ∀P. …`).
+
+## Cycle: Cantor diagonal witnesses (SET557^1, SYO219^5)
+
+**Problem.** `SET557^1` (Vampire 0.700 s) and `SYO219^5` (Vampire
+0.141 s) are forms of Cantor's theorem: no `G : A → (A → B)` is
+surjective, `¬∃G. ∀F. ∃X. G X = F`. In `SET557^1`, `B` is `o`. In
+`SYO219^5`, `B` carries a function with no fixed point, so that
+`∀M. f M ≠ M` holds. Z3 timed out on both.
+
+**Informal proof.** Assume `G` is surjective. Take the diagonal
+`D = λx. d(G x x)`, where `d` is negation over `o`, or the fixpoint-free
+`f`. By surjectivity, some `X` satisfies `G X = D`. Applying both sides
+to `X` gives `G X X = d(G X X)`, which contradicts `d` having no fixed
+point.
+
+**Vampire's key inference.** Vampire skolemizes `G` and the witness
+`X0(F)`, then uses equality factoring and extensionality resolution on
+`sK0 (X0 F) = F`. The derivation instantiates `F` with the diagonal
+`λY0. ¬(sK0 Y0 (X0 Y0))` in `SET557^1`, or with a composition through
+`cS` in `SYO219^5`, and closes by resolution. Everything depends on
+guessing that one higher-order instance of `F`.
+
+**Why Z3 failed.** Neither E-matching nor MBQI produces the lambda term
+`λx. d(G x x)`. The only ground `F` terms come from the problem, and none
+of them is diagonal. Adding the instance by hand makes both problems
+unsat at once.
+
+**Change.** A new pass, `tptp_diagonal_simplifier`
+(`tptp.diagonal_witnesses=false` disables it), runs before goal
+induction. It matches quantifiers `QF:(A → B). φ(F)`, where `φ` contains
+an equation `Q'X:A. t(X) = F` and `t(X)` mentions `X` but not `F`. It
+builds `diag = λx. d(t(x) x)` and beta-reduces it. `d` is:
+- `not`, when `B` is `o`;
+- `f M`, when some axiom `∀M. f M ≠ M` is present.
+
+The pass then adds the instance:
+- `∀F. φ(F)` becomes `(∀F. φ(F)) ∧ φ(diag)`;
+- `∃F. φ(F)` becomes `(∃F. φ(F)) ∨ φ(diag)`.
+
+The rewrite is sound because it only adds an instance of a quantifier
+that remains in the formula. The substitution passes every outer bound
+variable explicitly, so the instance stays well scoped when the
+quantifier is nested.
+
+**Tests.** `test_tptp_diagonal_witnesses` checks four cases:
+- the Boolean Cantor problem is `Theorem`;
+- the fixpoint-free version is `Theorem`;
+- without the fixpoint-free axiom it is not proved;
+- with `tptp.diagonal_witnesses=false` it is not proved.
+
+The previous binary times out on the first two cases.
+
+**Sweep.** Commit `b978cd9ae` solved 2,400 problems, against 2,401 for
+the previous binary. All 17 changed verdicts were rechecked with both
+binaries at the same 5-second limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SET557^1` | Timeout | Theorem 0.028 s | Theorem 0.700 s |
+| `SYO208^5` | Timeout | Theorem 0.024 s | Theorem 0.822 s |
+| `SYO209^5` | Timeout | Theorem 0.029 s | Theorem 1.210 s |
+| `SYO213^5` | Timeout | Theorem 0.026 s | Theorem 1.145 s |
+| `SYO219^5` | Timeout | Theorem 0.025 s | Theorem 0.141 s |
+
+The other 12 changed verdicts were timing noise; both binaries solved
+them on recheck, at 2.5–3.1 s:
+- 9 sweep losses: `GRA111^1`, `GRA153^1`, `ITP141^2`, `ITP171^2`,
+  `ITP180^2`, `NUM654^4`, `NUM655^4`, `NUM658^4`, `SEU735^1`;
+- 3 sweep gains: `ITP193^2`, `ITP234^1`, `NUM657^4`.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,395**, 5 above the previous adjusted total; the
+table and graphic show the measured **2,400**.
+
+**Open.** The pass only recognizes a diagonal when the surjectivity
+equation `t(X) = F` is syntactically visible. Cantor variants stated
+through set membership or an injective `F ↦ G F` still need a new
+witness pattern.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
