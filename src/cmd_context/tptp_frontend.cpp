@@ -6150,6 +6150,107 @@ public:
     }
 };
 
+// An equation between Boolean formulas whose sides agree up to pushing
+// negations inward, e.g. (not exists A. P A and Q A) = (forall A. not P A or
+// not Q A), is true; when one side agrees with the negation of the other,
+// as for an alternative definition stated in negated form, it is false.
+// Quantifier bodies are compared through matching binder structure, so bound
+// variables coincide, and other atoms must be identical.
+struct tptp_polarity_equivalence_cfg : public default_rewriter_cfg {
+    ast_manager& m;
+    tptp_polarity_equivalence_cfg(ast_manager& m) : m(m) {}
+
+    // Decompose e^p (e if p, not e otherwise) as a conjunction or disjunction
+    // of arguments with polarities.
+    bool decompose(expr* e, bool p, bool& conj, ptr_buffer<expr>& args, bool_vector& pols) {
+        expr *x, *y;
+        if (m.is_and(e) || m.is_or(e)) {
+            conj = m.is_and(e) ? p : !p;
+            for (expr* arg : *to_app(e)) {
+                args.push_back(arg);
+                pols.push_back(p);
+            }
+            return true;
+        }
+        if (m.is_implies(e, x, y)) {
+            conj = !p;
+            args.push_back(x);
+            pols.push_back(!p);
+            args.push_back(y);
+            pols.push_back(p);
+            return true;
+        }
+        return false;
+    }
+
+    bool polar_equal(expr* a, bool pa, expr* b, bool pb) {
+        expr* x;
+        while (m.is_not(a, x)) { a = x; pa = !pa; }
+        while (m.is_not(b, x)) { b = x; pb = !pb; }
+        if (a == b)
+            return pa == pb;
+        if (is_quantifier(a) && is_quantifier(b)) {
+            quantifier* qa = to_quantifier(a);
+            quantifier* qb = to_quantifier(b);
+            if (is_lambda(qa) || is_lambda(qb) || (is_forall(qa) == pa) != (is_forall(qb) == pb) ||
+                qa->get_num_decls() != qb->get_num_decls())
+                return false;
+            for (unsigned i = 0; i < qa->get_num_decls(); ++i)
+                if (qa->get_decl_sort(i) != qb->get_decl_sort(i))
+                    return false;
+            return polar_equal(qa->get_expr(), pa, qb->get_expr(), pb);
+        }
+        bool ca, cb;
+        ptr_buffer<expr> as, bs;
+        bool_vector ps, qs;
+        if (!decompose(a, pa, ca, as, ps) || !decompose(b, pb, cb, bs, qs) || ca != cb || as.size() != bs.size())
+            return false;
+        for (unsigned i = 0; i < as.size(); ++i)
+            if (!polar_equal(as[i], ps[i], bs[i], qs[i]))
+                return false;
+        return true;
+    }
+
+    br_status reduce_app(func_decl* f, unsigned num, expr* const* args, expr_ref& result, proof_ref& result_pr) {
+        if (num != 2 || !m.is_eq(f) || !m.is_bool(args[0]) || args[0] == args[1] ||
+            !has_quantifiers(args[0]) || !has_quantifiers(args[1]))
+            return BR_FAILED;
+        if (polar_equal(args[0], true, args[1], true))
+            result = m.mk_true();
+        else if (polar_equal(args[0], false, args[1], true))
+            result = m.mk_false();
+        else
+            return BR_FAILED;
+        IF_VERBOSE(3, verbose_stream() << "(tptp.polarity-equivalence " << (m.is_true(result) ? "true" : "false") << ")\n");
+        return BR_DONE;
+    }
+};
+
+class tptp_polarity_equivalence_simplifier : public dependent_expr_simplifier {
+public:
+    tptp_polarity_equivalence_simplifier(ast_manager& m, dependent_expr_state& s) : dependent_expr_simplifier(m, s) {}
+    char const* name() const override { return "tptp-polarity-equivalence"; }
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        tptp_polarity_equivalence_cfg cfg(m);
+        rewriter_tpl<tptp_polarity_equivalence_cfg> rw(m, false, cfg);
+        th_rewriter rewrite(m);
+        expr_ref r(m);
+        proof_ref pr(m);
+        for (unsigned i = qhead(); i < qtail(); ++i) {
+            expr* f = m_fmls[i].fml();
+            if (!has_quantifiers(f))
+                continue;
+            rw(f, r, pr);
+            if (r == f)
+                continue;
+            rewrite(r);
+            m_fmls.update(i, dependent_expr(m, r, nullptr, m_fmls[i].dep()));
+        }
+    }
+};
+
 // A chain rule forall xs. not p(ts) or p(ss), whose hypothesis and
 // conclusion each cover xs, gets only the backward trigger p(ss) from pattern
 // inference when p(ts) matches its own conclusion, e.g. p(x, y) and
@@ -7341,6 +7442,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                     t->add_simplifier(alloc(tptp_leibniz_variable_simplifier, m, st));
                 if (do_equational)
                     t->add_simplifier(alloc(tptp_equational_simplifier, m, st, bounded_overlaps));
+                t->add_simplifier(alloc(tptp_polarity_equivalence_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_chain_trigger_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_horn_saturation_simplifier, m, st));
                 return t.detach();

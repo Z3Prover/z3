@@ -663,6 +663,24 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_polarity_equivalence(self):
+        # term R says every nonempty A has an R-minimal element; the goal
+        # states it in negated form. Pushing the negation through the goal
+        # gives the definition, so the equation of lambdas is valid. With the
+        # relation's arguments swapped in the goal, the sides differ.
+        for rel, proved in [("(R @ X @ Y)", True), ("(R @ Y @ X)", False)]:
+            with self.subTest(rel=rel):
+                (self.root / "polarity.p").write_text(
+                    "thf(term_type,type,term:($i>$i>$o)>$o).\n"
+                    "thf(terminating,definition,(term = (^[R:$i>$i>$o]: ![A:$i>$o]: "
+                    "((?[X:$i]: (A @ X)) => (?[X:$i]: ((A @ X) & ![Y:$i]: ((A @ Y) => ~ (R @ X @ Y)))))))).\n"
+                    "thf(goal,conjecture,(term = (^[R:$i>$i>$o]: ~ ?[A:$i>$o]: "
+                    f"((?[X:$i]: (A @ X)) & ![X:$i]: ((A @ X) => ?[Y:$i]: ((A @ Y) & {rel})))))).\n")
+                result = self.run_z3("-tptp", "-T:2", "polarity.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+                self.assertNotIn("CounterSatisfiable", result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
