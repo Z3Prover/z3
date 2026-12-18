@@ -544,6 +544,21 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_pair_instance(self):
+        # P : (a > a > a) > a observed through both projections ranges over
+        # all pairs, witnessed by P := lambda f. f u v. Observing the first
+        # projection twice only covers the diagonal R x x.
+        for second, proved in [("Y", True), ("X", False)]:
+            with self.subTest(second=second):
+                (self.root / "pair.p").write_text(
+                    "thf(a_type,type,a:$tType).\n"
+                    "thf(goal,conjecture,![R:a>a>$o]: ((![X:a,Y:a]: (R @ X @ Y)) <=> "
+                    "(![P:(a>a>a)>a]: (R @ (P @ (^[X:a,Y:a]: X)) @ "
+                    f"(P @ (^[X:a,Y:a]: {second})))))).\n")
+                result = self.run_z3("-tptp", "-T:2", "pair.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_existential_witness_instances(self):
         declarations = ("thf(g_type,type,g:$i>$i>$i).\nthf(z_type,type,z:$i).\nthf(h_type,type,h:($i>$i)>$i).\n"
                         "thf(cst_type,type,cst:($i>$i)>$o).\n"

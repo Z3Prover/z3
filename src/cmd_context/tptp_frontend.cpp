@@ -5712,7 +5712,10 @@ public:
 //   variable with an application F t, where the identity makes the image of
 //   F reach every element;
 // - the empty family w = lambda S. false for binders K : (A -> Bool) -> Bool
-//   applied to a bound set K S, e.g. as the index of a union.
+//   applied to a bound set K S, e.g. as the index of a union;
+// - the pair w = lambda f. f u1 .. un, with fresh variables us bound by the
+//   instance, for binders P : (A1 -> .. -> An -> B) -> B observed only through
+//   closed functions such as the projections lambda x y. x and lambda x y. y.
 struct tptp_projection_cfg : public default_rewriter_cfg {
     static constexpr unsigned max_instances = 8;
     ast_manager& m;
@@ -5740,15 +5743,39 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         unsigned n = q->get_num_decls();
         for (unsigned k = 0; k < n; ++k) {
             sort* s = q->get_decl_sort(k);
-            expr_ref witness = mk_witness(body, s);
+            ptr_vector<sort> fresh;
+            expr_ref witness = mk_witness(body, s, fresh);
             if (!witness)
                 continue;
+            // The witness may mention fresh variables bound after the
+            // original ones; they are the innermost binders of the instance.
+            unsigned num_fresh = fresh.size();
+            expr_ref shifted(body, m);
+            if (num_fresh > 0) {
+                var_shifter shift(m);
+                shift(body, num_fresh, shifted);
+            }
             expr_safe_replace rep(m);
-            rep.insert(m.mk_var(n - 1 - k, s), witness);
+            rep.insert(m.mk_var(n - 1 - k + num_fresh, s), witness);
             expr_ref projected(m);
-            rep(body, projected);
+            rep(shifted, projected);
             expr_ref original(m.update_quantifier(q, body), m);
-            expr_ref instance(m.update_quantifier(q, 0, nullptr, 0, nullptr, projected), m);
+            expr_ref instance(m);
+            if (num_fresh == 0)
+                instance = m.update_quantifier(q, 0, nullptr, 0, nullptr, projected);
+            else {
+                ptr_vector<sort> sorts;
+                svector<symbol> names;
+                for (unsigned j = 0; j < n; ++j) {
+                    sorts.push_back(q->get_decl_sort(j));
+                    names.push_back(q->get_decl_name(j));
+                }
+                for (unsigned j = 0; j < num_fresh; ++j) {
+                    sorts.push_back(fresh[j]);
+                    names.push_back(symbol("u"));
+                }
+                instance = m.mk_quantifier(q->get_kind(), sorts.size(), sorts.data(), names.data(), projected);
+            }
             result = is_forall(q) ? m.mk_and(original, instance) : m.mk_or(original, instance);
             IF_VERBOSE(3, verbose_stream() << "(tptp.projection-instance " << q->get_decl_name(k) << " " << mk_pp(witness, m) << ")\n");
             ++m_count;
@@ -5758,8 +5785,10 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
     }
 
     // The identity for F : A -> A, or the empty family lambda S. false for a
-    // family K : (A -> Bool) -> Bool used as a guard K S of a bound set S.
-    expr_ref mk_witness(expr* body, sort* s) {
+    // family K : (A -> Bool) -> Bool used as a guard K S of a bound set S, or
+    // the pair lambda f. f u1 .. un with fresh us for P : (A1 -> .. -> An -> B)
+    // -> B observed through closed functions (e.g. P (lambda x y. x)).
+    expr_ref mk_witness(expr* body, sort* s, ptr_vector<sort>& fresh) {
         if (!a.is_array(s) || get_array_arity(s) != 1)
             return expr_ref(m);
         sort* dom = get_array_domain(s, 0);
@@ -5772,7 +5801,48 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
             symbol S("S");
             return expr_ref(m.mk_lambda(1, &dom, &S, m.mk_false()), m);
         }
-        return expr_ref(m);
+        return mk_pair_witness(body, s, dom, fresh);
+    }
+
+    expr_ref mk_pair_witness(expr* body, sort* s, sort* dom, ptr_vector<sort>& fresh) {
+        static constexpr unsigned max_components = 4;
+        sort* r = dom;
+        while (a.is_array(r)) {
+            for (unsigned j = 0; j < get_array_arity(r); ++j)
+                fresh.push_back(get_array_domain(r, j));
+            r = get_array_range(r);
+        }
+        if (r != get_array_range(s) || fresh.empty() || fresh.size() > max_components ||
+            !observed_by_closed_functions(body, s)) {
+            fresh.reset();
+            return expr_ref(m);
+        }
+        // Under lambda f, fresh variable j (of num_fresh innermost binders) is
+        // var(num_fresh - j), since f is var(0).
+        unsigned num_fresh = fresh.size(), j = 0;
+        expr_ref t(m.mk_var(0, dom), m);
+        for (sort* level = dom; a.is_array(level); level = get_array_range(level)) {
+            ptr_vector<expr> args;
+            args.push_back(t);
+            for (unsigned i = 0; i < get_array_arity(level); ++i, ++j)
+                args.push_back(m.mk_var(num_fresh - j, fresh[j]));
+            t = a.mk_select(args.size(), args.data());
+        }
+        symbol f("f");
+        return expr_ref(m.mk_lambda(1, &dom, &f, t), m);
+    }
+
+    bool observed_by_closed_functions(expr* body, sort* s) {
+        bool found = false;
+        for (expr* t : subterms::all(expr_ref(body, m))) {
+            if (!a.is_select(t) || !is_var(to_app(t)->get_arg(0)) || to_app(t)->get_arg(0)->get_sort() != s)
+                continue;
+            if (to_app(t)->get_num_args() != 2 || !is_lambda(to_app(t)->get_arg(1)) ||
+                has_free_vars(to_app(t)->get_arg(1)))
+                return false;
+            found = true;
+        }
+        return found;
     }
 
     bool guards_variable(expr* body, sort* s, sort* dom) {
