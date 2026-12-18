@@ -5733,7 +5733,10 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
     // Closed quantified hypotheses, for matching witnesses.
     expr_ref_vector m_hyps;
 
-    tptp_projection_cfg(ast_manager& m) : m(m), a(m), m_facts(m), m_hyps(m) {}
+    // Quantifiers that received an instance.
+    expr_ref_vector m_instantiated;
+
+    tptp_projection_cfg(ast_manager& m) : m(m), a(m), m_facts(m), m_hyps(m), m_instantiated(m) {}
 
     void add_hypothesis(expr* f) {
         if (m.is_and(f)) {
@@ -5828,6 +5831,10 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*, expr_ref& result, proof_ref&) {
         if (is_lambda(q) || m_count >= max_instances || get_num_exprs(body) > 512)
             return false;
+        // A second rewriting round sees quantifiers that already have an instance.
+        expr_ref rebuilt(m.update_quantifier(q, body), m);
+        if (m_instantiated.contains(rebuilt))
+            return false;
         unsigned n = q->get_num_decls();
         for (unsigned k = 0; k < n; ++k) {
             sort* s = q->get_decl_sort(k);
@@ -5867,6 +5874,7 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
             result = is_forall(q) ? m.mk_and(original, instance) : m.mk_or(original, instance);
             IF_VERBOSE(3, verbose_stream() << "(tptp.projection-instance " << q->get_decl_name(k) << " " << mk_pp(witness, m) << ")\n");
             ++m_count;
+            m_instantiated.push_back(original);
             return true;
         }
         return false;
@@ -5875,7 +5883,9 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
     // The identity for F : A -> A, or the empty family lambda S. false for a
     // family K : (A -> Bool) -> Bool used as a guard K S of a bound set S, or
     // the pair lambda f. f u1 .. un with fresh us for P : (A1 -> .. -> An -> B)
-    // -> B observed through closed functions (e.g. P (lambda x y. x)).
+    // -> B observed through closed functions (e.g. P (lambda x y. x)), or a
+    // projection lambda as. ai for a congruence F ss = F ts, or lambda ys. t
+    // for an equation F ys = t.
     expr_ref mk_witness(expr* body, unsigned idx, sort* s, ptr_vector<sort>& fresh) {
         if (!a.is_array(s) || get_array_arity(s) != 1)
             return expr_ref(m);
@@ -5893,7 +5903,124 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
             return w;
         if (expr_ref w = mk_pair_witness(body, s, dom, fresh))
             return w;
-        return mk_match_witness(body, idx, s);
+        if (expr_ref w = mk_match_witness(body, idx, s))
+            return w;
+        unsigned pos = 0;
+        if (find_leibniz(body, idx, s, pos))
+            return mk_projection(s, pos);
+        unsigned budget = 4000;
+        expr_ref w(m);
+        if (find_equation(body, 0, idx, s, w, budget))
+            return w;
+        return expr_ref(m);
+    }
+
+    // Collects the argument sorts of all (curried) levels of s and its final range.
+    sort* flat_domains(sort* s, ptr_vector<sort>& doms) {
+        doms.reset();
+        while (a.is_array(s)) {
+            for (unsigned j = 0; j < get_array_arity(s); ++j)
+                doms.push_back(get_array_domain(s, j));
+            s = get_array_range(s);
+        }
+        return s;
+    }
+
+    // Arguments of t if t applies var(fidx) of sort s, over all curried levels.
+    bool var_app_args(expr* t, unsigned fidx, sort* s, ptr_vector<expr>& args) {
+        args.reset();
+        while (a.is_select(t)) {
+            app* sel = to_app(t);
+            for (unsigned j = sel->get_num_args(); j-- > 1;)
+                args.push_back(sel->get_arg(j));
+            t = sel->get_arg(0);
+        }
+        args.reverse();
+        return !args.empty() && is_var(t) && to_var(t)->get_idx() == fidx && t->get_sort() == s;
+    }
+
+    // The projection lambda a1 .. an. ai of sort s.
+    expr_ref mk_projection(sort* s, unsigned i) {
+        ptr_vector<sort> doms;
+        flat_domains(s, doms);
+        unsigned n = doms.size();
+        expr_ref body(m.mk_var(n - 1 - i, doms[i]), m);
+        ptr_vector<sort> levels;
+        for (sort* l = s; a.is_array(l); l = get_array_range(l))
+            levels.push_back(l);
+        for (unsigned j = levels.size(); j-- > 0;) {
+            sort* l = levels[j];
+            unsigned k = get_array_arity(l);
+            svector<symbol> names(k, symbol("a"));
+            ptr_vector<sort> ds;
+            for (unsigned j2 = 0; j2 < k; ++j2)
+                ds.push_back(get_array_domain(l, j2));
+            body = m.mk_lambda(k, ds.data(), names.data(), body);
+        }
+        IF_VERBOSE(3, verbose_stream() << "(tptp.leibniz-projection " << mk_pp(body, m) << ")\n");
+        return body;
+    }
+
+    // Visits the Boolean structure of e, including nested quantifiers, at
+    // binder depth d below the body of the binder var(idx).
+    template<typename Visit>
+    bool find_in_formula(expr* e, unsigned d, unsigned& budget, Visit& visit) {
+        if (budget == 0 || !m.is_bool(e))
+            return false;
+        --budget;
+        if (is_quantifier(e)) {
+            if (is_lambda(e))
+                return false;
+            quantifier* q = to_quantifier(e);
+            return find_in_formula(q->get_expr(), d + q->get_num_decls(), budget, visit);
+        }
+        expr *l, *r;
+        if (m.is_eq(e, l, r) && !m.is_bool(l))
+            return visit(l, r, d);
+        if (m.is_not(e) || m.is_and(e) || m.is_or(e) || m.is_implies(e) || m.is_iff(e) || m.is_ite(e) || m.is_eq(e))
+            for (expr* arg : *to_app(e))
+                if (find_in_formula(arg, d, budget, visit))
+                    return true;
+        return false;
+    }
+
+    // A Leibniz-style congruence forall F. F ss = F ts, whose body is an
+    // equation between full applications of the binder F of sort
+    // A1 -> .. -> An -> B, differing at a position i with Ai = B. The
+    // projection lambda as. ai turns it into si = ti. Equations nested deeper
+    // in the body are laws of F, such as commutativity F x y = F y x, where
+    // a projection would only add noise.
+    bool find_leibniz(expr* body, unsigned idx, sort* s, unsigned& pos) {
+        ptr_vector<sort> doms;
+        sort* range = flat_domains(s, doms);
+        if (doms.empty() || doms.size() > 8)
+            return false;
+        m.is_not(body, body);
+        expr *l, *r;
+        ptr_vector<expr> largs, rargs;
+        if (!m.is_eq(body, l, r) || !var_app_args(l, idx, s, largs) || !var_app_args(r, idx, s, rargs) ||
+            largs.size() != doms.size() || rargs.size() != doms.size())
+            return false;
+        for (unsigned i = 0; i < doms.size(); ++i)
+            if (largs[i] != rargs[i] && doms[i] == range) {
+                pos = i;
+                return true;
+            }
+        return false;
+    }
+
+    // An equation F ys = t, for distinct variables ys bound inside the body
+    // and t without F, yields F := lambda ys. t. Other variables of t that are
+    // bound inside the body are replaced by an argument of the same sort.
+    bool find_equation(expr* body, unsigned d0, unsigned idx, sort* s, expr_ref& w, unsigned& budget) {
+        ptr_vector<expr> args;
+        auto visit = [&](expr* l, expr* r, unsigned d) {
+            for (unsigned i = 0; i < 2; ++i, std::swap(l, r))
+                if (var_app_args(l, idx + d, s, args) && is_pattern(args, d) && abstract(args, r, d, s, w, true))
+                    return true;
+            return false;
+        };
+        return find_in_formula(body, d0, budget, visit);
     }
 
     // Matches a quantified subformula of the body against an asserted
@@ -6029,8 +6156,9 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
     }
 
     // Builds lambda ys. t for distinct local variables ys covering the free
-    // variables of t, provided the lambda has sort s.
-    bool abstract(ptr_vector<expr> const& args, expr* t, unsigned depth, sort* s, expr_ref& w) {
+    // variables of t, provided the lambda has sort s. With fill, other local
+    // variables of t are replaced by an argument of the same sort.
+    bool abstract(ptr_vector<expr> const& args, expr* t, unsigned depth, sort* s, expr_ref& w, bool fill = false) {
         unsigned n = args.size();
         expr_ref_vector subst(m);
         subst.resize(depth);
@@ -6041,9 +6169,17 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         }
         used_vars uv;
         uv.process(t);
-        for (unsigned i = 0; i < uv.get_max_found_var_idx_plus_1(); ++i)
-            if (uv.get(i) && (i >= depth || !subst.get(i)))
+        for (unsigned i = 0; i < uv.get_max_found_var_idx_plus_1(); ++i) {
+            if (!uv.get(i) || (i < depth && subst.get(i)))
+                continue;
+            if (!fill || i >= depth)
                 return false;
+            for (unsigned j = 0; j < n && !subst.get(i); ++j)
+                if (args[j]->get_sort() == uv.get(i))
+                    subst[i] = m.mk_var(n - 1 - j, uv.get(i));
+            if (!subst.get(i))
+                return false;
+        }
         for (unsigned i = 0; i < depth; ++i)
             if (!subst.get(i))
                 subst[i] = m.mk_var(i, m.mk_bool_sort());
@@ -6145,6 +6281,17 @@ public:
             if (r == f)
                 continue;
             rewrite(r);
+            // Beta-reducing an instance can equate lambdas, e.g.
+            // (lambda G. G x x) = (lambda G. G y y), which the rewriter
+            // expands by extensionality to forall G. G x x = G y y. One more
+            // round gives such new universals their witnesses.
+            rewriter_tpl<tptp_projection_cfg> rw2(m, false, cfg);
+            expr_ref r2(m);
+            rw2(r, r2, pr);
+            if (r2 != r) {
+                r = r2;
+                rewrite(r);
+            }
             m_fmls.update(i, dependent_expr(m, r, nullptr, m_fmls[i].dep()));
         }
     }

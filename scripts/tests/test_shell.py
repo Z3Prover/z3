@@ -681,6 +681,30 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
                 self.assertNotIn("CounterSatisfiable", result.stdout)
 
+    def test_tptp_projection_and_equation_witnesses(self):
+        # Leibniz equality at a non-Boolean sort: the projection lambda a b. a
+        # (or the identity) turns the congruence into x = y. With equal
+        # arguments the congruence is trivial and x = y does not follow.
+        cases = [
+            ("![X:a,Y:a]: ((![G:a>a]: ((G @ X) = (G @ Y))) => (X = Y))", True),
+            ("![X:a,Y:a]: ((![G:a>a>a]: ((G @ X @ X) = (G @ Y @ Y))) => (X = Y))", True),
+            ("![X:a,Y:a]: ((![G:a>a>a]: ((G @ X @ X) = (G @ X @ X))) => (X = Y))", False),
+            # The equation F X = lambda G. G X Y suggests F := lambda X G. G X X,
+            # which is injective by the projection a b. a. A constant pair is not.
+            ("?[F:a>(a>a>a)>a]: ((![X:a,Y:a]: (((F @ X) = (F @ Y)) => (X = Y))) & "
+             "![X:a]: ?[Y:a]: ((F @ X) = (^[G:a>a>a]: (G @ X @ Y))))", True),
+            ("?[F:a>(a>a>a)>a]: ((![X:a,Y:a]: (((F @ X) = (F @ Y)) => (X = Y))) & "
+             "![X:a]: ((F @ X) = (^[G:a>a>a]: (G @ c @ c))))", False),
+        ]
+        for goal, proved in cases:
+            with self.subTest(goal=goal):
+                (self.root / "witness.p").write_text(
+                    "thf(a_type,type,a:$tType).\nthf(c_type,type,c:a).\n"
+                    f"thf(goal,conjecture,{goal}).\n")
+                result = self.run_z3("-tptp", "-T:2", "witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
