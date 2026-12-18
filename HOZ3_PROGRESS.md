@@ -3331,6 +3331,60 @@ Those near-limit changes net to −1, so the paired-adjusted total is
 **2,306**. There were no contradictory verdicts and no `BUG` rows; Vampire
 measurements were reused.
 
+### SEU805^2: foundation instances (negative result, not published)
+
+`SEU805^2` asks for an element `X` of a nonempty set `A` with
+`X ∩ A = ∅`. The hypotheses are foundation, "nonempty sets have
+elements", and "sets with no common element have empty intersection".
+Vampire proves it in 0.021 s. Z3 times out.
+
+**Informal proof.**
+1. `A ≠ ∅`, so some `x ∈ A`.
+2. By foundation, `A` has a member `B` with no element in common with `A`.
+3. By disjointness, `B ∩ A = ∅`, so `X := B`.
+
+Vampire's derivation:
+- It Skolemizes foundation as `x ∉ A ∨ sK3(A) ∈ A` and
+  `y ∉ sK3(A) ∨ y ∉ A ∨ x ∉ A` (clauses 68 and 74).
+- Combining with nonemptiness, `A = ∅ ∨ sK3(A) ∈ A` (79).
+- Superposing the disjointness Skolem `sK2` gives
+  `A = ∅ ∨ sK3(A) ∩ A = ∅` (121).
+- That refutes the negated goal at `sK7`.
+
+**Why Z3 fails.** The previous cycle's fix does not apply. Foundation
+reads `∀A. (∀x. x ∉ A) ∨ (B(A) ∈ A ∧ ∀y. ¬(y ∈ B(A) ∧ y ∈ A))`, and its
+only trigger is the dead Skolem witness `B(A)`. Pulling *both* nested
+quantifiers leaves no single trigger covering `A`, `x` and `y`, so the
+pull is rejected and nothing instantiates foundation at the goal's set.
+
+**Attempted change.** When the full pull fails, pull one top-level nested
+universal at a time: `∀A. (∀x.φ) ∨ ψ ≡ ∀A x. φ ∨ ψ`. For foundation this
+gives the trigger `x ∈ A`. The exploratory sweep solved **2,309** against
+2,306. Paired rechecks found three gains and one loss:
+
+| Problem | Before | After | Vampire |
+| --- | --- | --- | --- |
+| `SEU805^2` | Timeout | Theorem 0.023 s | 0.021 s |
+| `SEU806^1` | Timeout | Theorem 0.83 s | Timeout |
+| `SEU807^2` | Timeout | Theorem 0.16 s | 0.76 s |
+| `SEU509^1` | Theorem 1.59 s | Timeout | 0.022 s |
+
+`SEU509^1` ("a nonempty set has an element") does not need foundation.
+But it includes foundation among 25 set axioms. There `x ∈ A` fires on
+every membership atom, and each instance adds a witness term `B(A)` that
+feeds the other axioms. With random seeds 0–7, the published binary proves
+`SEU509^1` four times and the attempted change never does.
+
+Delaying the pulled quantifier with weights 1–8 kept the three gains but
+did not restore `SEU509^1`. Problem size cannot separate the cases either:
+`SEU806^1` (700 formulas) gains while `SEU509^1` (65 formulas) loses.
+
+The change is not published because it has a paired loss. A goal-directed
+variant should keep the gains without the flooding: instantiate a
+guarded-witness axiom only at sets the goal mentions. The AVATAR roadmap
+below, which uses the ground assignment to select clauses, is another
+route.
+
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
 The preprocessing rewrites above each close a narrow pattern. Many of
