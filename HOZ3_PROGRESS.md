@@ -95,6 +95,7 @@
 | Lambda lifting | 2398 | 2390 | 220 | 4495 |
 | Goal induction | 2401 | 2390 | 217 | 4495 |
 | Diagonal witnesses | 2400 | 2390 | 217 | 4495 |
+| Extremal instances | 2412 | 2390 | 211 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -184,6 +185,7 @@
 | SYO535^1 and 27 more: lifting lambdas with existential bodies | 0 | 28 | 28 |
 | NUM636^1, NUM637^1: induction with the abstracted goal | 0 | 2 | 2 |
 | SET557^1, SYO219^5 and 3 more: Cantor diagonal witnesses | 0 | 5 | 5 |
+| QUA005^1, QUA006^1 and 1 more: extremal set and retraction instances | 0 | 3 | 3 |
 
 ## Reproduce the comparison
 
@@ -4726,6 +4728,112 @@ table and graphic show the measured **2,400**.
 equation `t(X) = F` is syntactically visible. Cantor variants stated
 through set membership or an injective `F ↦ G F` still need a new
 witness pattern.
+
+## Cycle: extremal set and retraction instances (QUA005^1, QUA006^1)
+
+**Problem.** `QUA005^1` (Vampire 0.038 s) and `QUA006^1` (Vampire
+0.041 s) state that zero annihilates multiplication in a quantale,
+`x · 0 = 0` and `0 · x = 0`. The axioms of `QUA001^0.ax` define the
+following:
+- `0 = sup ∅`;
+- `sup {x} = x`;
+- `sup X · sup Y = sup (X ⊗ Y)`, where
+  `X ⊗ Y = λz. ∃x y. X x ∧ Y y ∧ z = x · y`.
+
+Z3 timed out on both.
+
+**Informal proof.** Write `x = sup {x}` and `0 = sup ∅`. Then
+`x · 0 = sup {x} · sup ∅ = sup ({x} ⊗ ∅)`. No `y` lies in `∅`, so
+`{x} ⊗ ∅` is empty, and `x · 0 = sup ∅ = 0`. `QUA006^1` is symmetric.
+
+**Vampire's key inference.** Vampire uses constrained superposition of
+`0 = sup (λy. ⊥)` into the product axiom. This gives
+`X ⊗ Y ≠ ∅ ∨ sup X · sup Y = 0`, a clause with a unification constraint
+on the set argument. Negative extensionality and clausification reduce
+the constraint to `X ⊗ (λy. ⊥)` being empty, which yields
+`∀X. sup X · 0 = 0`. A last superposition uses `sup (= x) = x`
+backwards, unifying `sup X` with the goal's Skolem `x`, and closes the
+proof.
+
+**Why Z3 failed.** Two higher-order steps are missing.
+- **The empty product.** Preprocessing names the quantified body of the
+  set-builder lambda `z3name!0(A, Y, X)`. An E-matching instance with
+  `Y = ∅` is then `sup (λA. z3name!0(A, ∅, {x}))`. It equals `sup ∅`
+  only after an extensionality case split on the two arrays, which the
+  SMT core never makes. With the rewritten instance, where
+  `λA. ∃x y. … ∧ ⊥ ∧ …` becomes `const false`, congruence closes the
+  proof at once.
+- **The retraction.** The axiom `sup {x} = x` has the left side
+  `sup (λu. u = x)`. No ground term matches that pattern, so the axiom
+  is never instantiated with the goal's Skolem constant.
+
+Adding both instances by hand makes `QUA005^1` unsat; either one alone
+times out.
+
+**Change.** A new pass, `tptp_extremal_instance_simplifier`
+(`tptp.extremal_instances=false` disables it), runs after the diagonal
+pass and adds two kinds of instance:
+- **Extremal sets.** A closed universal with a set variable
+  `Y : T → o` is instantiated with `Y := ∅` and `Y := T`. An instance
+  is kept only when rewriting it reduces the number of quantifiers
+  nested under lambdas, that is, when a set-builder lambda collapses.
+- **Retractions.** For an axiom `∀x. s[x] = x` whose left side contains
+  a lambda over `x`, top-level existentials over the sort of `x`, such
+  as the negated conjecture, are Skolemized. The axiom is then
+  instantiated with the conjecture's constants and the new Skolem
+  constants.
+
+Instances of universals are sound, and Skolemization preserves
+satisfiability. Limits are 64 formulas, 4 binders, 16 instances and 8
+constants per sort.
+
+**Refinement.** The first sweep (commit `fd807a5b7`) accepted any
+extremal instance that removed a quantifier. On recheck it had 4 gains
+(`QUA005^1`, `QUA006^1`, `SEV276^5`, `SYO873^1`) and 2 losses:
+- `SEV021^7` lost because the instance `Xp := ∅` turned a hypothesis
+  existential `∃z. Xp z` into a ground fact;
+- `SYO879^1` lost for the same reason.
+
+A first validation run also showed that retraction instances of
+triggerable axioms such as `plus X z = X` stall an equational induction
+test, which is why retractions require a lambda on the left side. The
+final version (commit `d0a985040`) only counts quantifiers under
+lambdas. With it, both losses are solved again, and `SEV276^5` is no
+longer gained.
+
+**Tests.** `test_tptp_extremal_instances` uses a small quantale-style
+problem with `sup`, `0 = sup ∅`, and the product axiom, and checks three
+cases:
+- with `sup {x} = x` the goal `x · 0 = 0` is `Theorem`;
+- without that axiom it is not proved;
+- with `tptp.extremal_instances=false` it is not proved.
+
+The previous binary times out on the first case.
+
+**Sweep.** Commit `d0a985040` solved 2,412 problems, against 2,400 for
+the previous binary. All 12 changed verdicts were rechecked with both
+binaries at the same 5-second limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `QUA005^1` | Timeout | Theorem 0.030 s | Theorem 0.038 s |
+| `QUA006^1` | Timeout | Theorem 0.025 s | Theorem 0.041 s |
+| `SYO873^1` | Timeout | Theorem 0.087 s | Theorem 3.665 s |
+
+The other 9 changed verdicts were sweep gains that were timing noise;
+both binaries solved them on recheck, at 2.6–3.5 s: `GRA153^1`,
+`ITP140^2`, `ITP141^2`, `ITP171^2`, `ITP173^2`, `ITP180^2`,
+`NUM654^4`, `NUM655^4`, `NUM658^4`.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,398**, 3 above the previous adjusted total; the
+table and graphic show the measured **2,412**.
+
+**Open.** Extremal instances only use the empty and the full set. Other
+set constants, such as the singletons of goal constants, could collapse
+set-builder lambdas in the same way. A more general approach would let
+the SMT core make the extensionality case split on array arguments of
+congruent terms.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
