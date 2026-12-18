@@ -887,6 +887,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_uncurry_skolemized_function_variables(self):
+        # SEV019^5: if every x lies in a set P that is a Q-class of each of its
+        # members, then Q is an equivalence. The existential P is Skolemized
+        # as a first-order function sk(x, y), so the problem is uncurried.
+        def problem(member):
+            return ("thf(a_type,type,a:$tType).\nthf(q_type,type,q:a>a>$o).\n"
+                    "thf(goal,conjecture,(![X:a]: ?[P:a>$o]: ((?[Z:a]: (P @ Z)) & "
+                    "(![X0:a]: ((P @ X0) => ![Y:a]: ((P @ Y) <=> (q @ X0 @ Y))))"
+                    + (" & (P @ X)" if member else "") + ")) => "
+                    "((![X:a]: (q @ X @ X)) & (![X:a,Y:a]: ((q @ X @ Y) => (q @ Y @ X))) & "
+                    "(![X:a,Y:a,Z:a]: (((q @ X @ Y) & (q @ Y @ Z)) => (q @ X @ Z))))).\n")
+        for member, options, proved in ((True, [], True), (False, [], False),
+                                        (True, ["tptp.uncurry=false"], False)):
+            with self.subTest(member=member, options=options):
+                (self.root / "classes.p").write_text(problem(member))
+                result = self.run_z3("-tptp", "-T:3", *options, "classes.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_narrowing_witness(self):
         # In a group with left unit and left inverse, W := y * j(x) solves
         # W * x = y. Narrowing the goal with associativity, the inverse and the
@@ -1721,7 +1740,9 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("% SZS status Theorem\n", result.stdout)
                 dump = (self.root / "pointwise.smt2").read_text()
-                self.assertEqual("(P (Array " not in dump, eliminates)
+                # A kept P may also be Skolemized into a first-order P!n.
+                kept = "(P (Array " in dump or "(declare-fun P!" in dump
+                self.assertEqual(not kept, eliminates)
 
     def test_tptp_boolean_table_witnesses(self):
         cases = [

@@ -7260,7 +7260,8 @@ class tptp_uncurry_simplifier : public dependent_expr_simplifier {
 
     // Marks constants that occur other than as heads of full applications and
     // collects the sorts of bound variables.
-    void collect(expr* root, obj_hashtable<func_decl>& seen, obj_hashtable<func_decl>& bad, obj_hashtable<sort>& var_sorts) {
+    void collect(expr* root, obj_hashtable<func_decl>& seen, obj_hashtable<func_decl>& bad, obj_hashtable<sort>& var_sorts,
+                 obj_hashtable<quantifier> const& skolemized) {
         expr_mark visited;
         ptr_vector<expr> todo, args;
         todo.push_back(root);
@@ -7272,8 +7273,9 @@ class tptp_uncurry_simplifier : public dependent_expr_simplifier {
             visited.mark(e, true);
             if (is_quantifier(e)) {
                 quantifier* q = to_quantifier(e);
-                for (unsigned i = 0; i < q->get_num_decls(); ++i)
-                    var_sorts.insert(q->get_decl_sort(i));
+                if (!skolemized.contains(q))
+                    for (unsigned i = 0; i < q->get_num_decls(); ++i)
+                        var_sorts.insert(q->get_decl_sort(i));
                 todo.push_back(q->get_expr());
                 for (unsigned i = 0; i < q->get_num_patterns(); ++i)
                     todo.push_back(q->get_pattern(i));
@@ -7299,6 +7301,260 @@ class tptp_uncurry_simplifier : public dependent_expr_simplifier {
         }
     }
 
+    // Function variables of quantifiers that preprocessing Skolemizes anyway,
+    // such as P in ![X]: ?[P: a > $o]: .. P @ X .., become first-order
+    // Skolem functions f(X, y) when P only occurs fully applied, so that the
+    // problem stays first-order. Only quantifiers reachable through Boolean
+    // connectives and quantifiers, with an effectively existential polarity,
+    // are selected; this check does not allocate.
+    struct sk_entry {
+        bool kept;
+        sort* s;
+        func_decl* sk;
+    };
+    svector<sk_entry> m_ctx;
+    std::vector<obj_map<expr, expr*>> m_cache;
+    expr_ref_vector m_cache_pin;
+    obj_hashtable<quantifier> m_skolemized;
+    bool m_skolem_failed = false;
+
+    unsigned select_depth(sort* s) {
+        unsigned d = 0;
+        for (; a.is_array(s); s = get_array_range(s))
+            ++d;
+        return d;
+    }
+
+    bool only_applied(quantifier* q) {
+        unsigned n = q->get_num_decls();
+        auto is_target = [&](expr* e, unsigned d) {
+            if (!is_var(e))
+                return false;
+            unsigned idx = to_var(e)->get_idx();
+            return idx >= d && idx < d + n && a.is_array(e->get_sort());
+        };
+        svector<std::pair<expr*, unsigned>> todo;
+        std::set<std::pair<unsigned, unsigned>> seen;
+        ptr_vector<expr> args;
+        todo.push_back({q->get_expr(), 0});
+        while (!todo.empty()) {
+            auto [e, d] = todo.back();
+            todo.pop_back();
+            if (!seen.insert({e->get_id(), d}).second)
+                continue;
+            if (is_target(e, d))
+                return false;
+            if (is_var(e))
+                continue;
+            if (is_quantifier(e)) {
+                quantifier* r = to_quantifier(e);
+                if (r->get_num_patterns() > 0 || r->get_num_no_patterns() > 0)
+                    return false;
+                todo.push_back({r->get_expr(), d + r->get_num_decls()});
+                continue;
+            }
+            if (a.is_select(e)) {
+                unsigned depth;
+                expr* head = peel(a, e, args, depth);
+                if (is_target(head, d)) {
+                    if (depth != select_depth(head->get_sort()))
+                        return false;
+                    for (expr* x : args)
+                        todo.push_back({x, d});
+                    continue;
+                }
+            }
+            for (expr* arg : *to_app(e))
+                todo.push_back({arg, d});
+        }
+        return true;
+    }
+
+    void find_skolemizable() {
+        m_skolemized.reset();
+        obj_hashtable<quantifier> other;
+        expr_mark pos_seen, neg_seen;
+        ptr_vector<expr> todo;
+        svector<bool> pols;
+        for (unsigned i : indices()) {
+            todo.push_back(m_fmls[i].fml());
+            pols.push_back(true);
+        }
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            bool pos = pols.back();
+            todo.pop_back();
+            pols.pop_back();
+            expr_mark& seen = pos ? pos_seen : neg_seen;
+            if (seen.is_marked(e))
+                continue;
+            seen.mark(e, true);
+            expr *x, *y;
+            auto push = [&](expr* t, bool p) { todo.push_back(t); pols.push_back(p); };
+            if (m.is_not(e, x))
+                push(x, !pos);
+            else if (m.is_implies(e, x, y)) {
+                push(x, !pos);
+                push(y, pos);
+            }
+            else if (m.is_and(e) || m.is_or(e)) {
+                for (expr* arg : *to_app(e))
+                    push(arg, pos);
+            }
+            else if (is_quantifier(e) && !is_lambda(e)) {
+                quantifier* q = to_quantifier(e);
+                bool has_array = false, first_order = true;
+                for (unsigned i = 0; i < q->get_num_decls(); ++i) {
+                    sort* s = q->get_decl_sort(i);
+                    has_array |= a.is_array(s);
+                    ptr_vector<sort> doms;
+                    unsigned depth;
+                    sort* range;
+                    layers(a, s, doms, depth, range);
+                    doms.push_back(range);
+                    for (sort* d : doms)
+                        first_order &= !a.is_array(d) && !m.has_type_var(d);
+                }
+                if (has_array) {
+                    if (first_order && is_exists(q) == pos && q->get_num_patterns() == 0 &&
+                        q->get_num_no_patterns() == 0 && only_applied(q))
+                        m_skolemized.insert(q);
+                    else
+                        other.insert(q);
+                }
+                push(q->get_expr(), pos);
+            }
+        }
+        // A quantifier shared between positions of both polarities stays.
+        for (quantifier* q : other)
+            m_skolemized.remove(q);
+    }
+
+    // The new de Bruijn index of the binder with original index i.
+    unsigned new_index(unsigned i) {
+        unsigned r = 0, sz = m_ctx.size();
+        for (unsigned j = 0; j < i; ++j)
+            if (m_ctx[sz - 1 - j].kept)
+                ++r;
+        return r;
+    }
+
+    // The kept binders outside the binder with original index i, outermost first.
+    void skolem_args(unsigned i, expr_ref_vector& args) {
+        unsigned sz = m_ctx.size();
+        for (unsigned j = sz; j-- > i + 1;)
+            if (m_ctx[sz - 1 - j].kept)
+                args.push_back(m.mk_var(new_index(j), m_ctx[sz - 1 - j].s));
+    }
+
+    expr_ref skolemize(expr* e, int pol) {
+        expr_ref r(e, m);
+        if (m_skolem_failed)
+            return r;
+        unsigned slot = m_cache.size() - 3 + (pol + 1);
+        expr* cached = nullptr;
+        if (m_cache[slot].find(e, cached))
+            return expr_ref(cached, m);
+        if (is_var(e)) {
+            unsigned i = to_var(e)->get_idx();
+            if (i >= m_ctx.size()) {
+                m_skolem_failed = true;
+                return r;
+            }
+            sk_entry const& en = m_ctx[m_ctx.size() - 1 - i];
+            if (en.kept)
+                r = m.mk_var(new_index(i), e->get_sort());
+            else if (a.is_array(e->get_sort()))
+                m_skolem_failed = true;
+            else {
+                expr_ref_vector args(m);
+                skolem_args(i, args);
+                r = m.mk_app(en.sk, args.size(), args.data());
+            }
+        }
+        else if (is_quantifier(e)) {
+            quantifier* q = to_quantifier(e);
+            bool elim = m_skolemized.contains(q);
+            if (elim && pol != (is_exists(q) ? 1 : -1)) {
+                m_skolem_failed = true;
+                return r;
+            }
+            ptr_vector<sort> outer;
+            for (sk_entry const& en : m_ctx)
+                if (en.kept)
+                    outer.push_back(en.s);
+            unsigned n = q->get_num_decls();
+            for (unsigned k = 0; k < n; ++k) {
+                sort* s = q->get_decl_sort(k);
+                func_decl* sk = nullptr;
+                if (elim) {
+                    ptr_vector<sort> dom(outer);
+                    unsigned depth;
+                    sort* range = s;
+                    if (a.is_array(s))
+                        layers(a, s, dom, depth, range);
+                    sk = m.mk_fresh_func_decl(q->get_decl_name(k), symbol::null, dom.size(), dom.data(), range, false);
+                    m_pinned.push_back(sk);
+                }
+                m_ctx.push_back({!elim, s, sk});
+            }
+            for (unsigned j = 0; j < 3; ++j)
+                m_cache.push_back(obj_map<expr, expr*>());
+            expr_ref body = skolemize(q->get_expr(), is_lambda(q) ? 0 : pol);
+            if (elim)
+                r = body;
+            else {
+                expr_ref_vector pats(m), nopats(m);
+                for (unsigned i = 0; i < q->get_num_patterns(); ++i)
+                    pats.push_back(skolemize(q->get_pattern(i), 0));
+                for (unsigned i = 0; i < q->get_num_no_patterns(); ++i)
+                    nopats.push_back(skolemize(q->get_no_pattern(i), 0));
+                r = m.update_quantifier(q, pats.size(), pats.data(), nopats.size(), nopats.data(), body);
+            }
+            m_cache.resize(m_cache.size() - 3);
+            m_ctx.shrink(m_ctx.size() - n);
+        }
+        else {
+            app* t = to_app(e);
+            ptr_vector<expr> flat;
+            unsigned depth;
+            expr* head = a.is_select(t) ? peel(a, t, flat, depth) : nullptr;
+            if (head && is_var(head) && to_var(head)->get_idx() < m_ctx.size() &&
+                !m_ctx[m_ctx.size() - 1 - to_var(head)->get_idx()].kept) {
+                unsigned i = to_var(head)->get_idx();
+                if (depth != select_depth(head->get_sort())) {
+                    m_skolem_failed = true;
+                    return r;
+                }
+                expr_ref_vector args(m);
+                skolem_args(i, args);
+                for (expr* x : flat)
+                    args.push_back(skolemize(x, 0));
+                r = m.mk_app(m_ctx[m_ctx.size() - 1 - i].sk, args.size(), args.data());
+            }
+            else {
+                expr_ref_vector args(m);
+                bool changed = false;
+                for (unsigned k = 0; k < t->get_num_args(); ++k) {
+                    int p = 0;
+                    if (m.is_not(t))
+                        p = -pol;
+                    else if (m.is_implies(t))
+                        p = k == 0 ? -pol : pol;
+                    else if (m.is_and(t) || m.is_or(t))
+                        p = pol;
+                    args.push_back(skolemize(t->get_arg(k), p));
+                    changed |= args.back() != t->get_arg(k);
+                }
+                if (changed)
+                    r = m.mk_app(t->get_decl(), args.size(), args.data());
+            }
+        }
+        m_cache_pin.push_back(r);
+        m_cache[slot].insert(e, r);
+        return r;
+    }
+
     struct cfg : public default_rewriter_cfg {
         tptp_uncurry_simplifier& s;
         cfg(tptp_uncurry_simplifier& s) : s(s) {}
@@ -7320,20 +7576,22 @@ class tptp_uncurry_simplifier : public dependent_expr_simplifier {
 
 public:
     tptp_uncurry_simplifier(ast_manager& m, dependent_expr_state& s) :
-        dependent_expr_simplifier(m, s), a(m), m_pinned(m) {}
+        dependent_expr_simplifier(m, s), a(m), m_pinned(m), m_cache_pin(m) {}
 
     char const* name() const override { return "tptp-uncurry"; }
 
     void reduce() override {
         if (proofs_enabled() || m.proofs_enabled() || qhead() != 0)
             return;
-        obj_hashtable<func_decl> seen, bad;
-        obj_hashtable<sort> var_sorts;
-        for (unsigned i : indices()) {
+        for (unsigned i : indices())
             if (m_fmls[i].dep())
                 return;
-            collect(m_fmls[i].fml(), seen, bad, var_sorts);
-        }
+        m_skolem_failed = false;
+        find_skolemizable();
+        obj_hashtable<func_decl> seen, bad;
+        obj_hashtable<sort> var_sorts;
+        for (unsigned i : indices())
+            collect(m_fmls[i].fml(), seen, bad, var_sorts, m_skolemized);
         // Only first-order problems in curried clothing are uncurried. Bound
         // variables of function sort, such as P in ?[P:i>i>o]: .. P .., take
         // constants and their partial applications as instances, and mixing
@@ -7365,6 +7623,26 @@ public:
         for (func_decl* c : seen)
             if (keep_curried(c))
                 return;
+        if (!m_skolemized.empty()) {
+            expr_ref_vector skolemized(m);
+            for (unsigned i : indices()) {
+                m_ctx.reset();
+                m_cache.clear();
+                m_cache.resize(3);
+                skolemized.push_back(skolemize(m_fmls[i].fml(), 1));
+            }
+            m_cache.clear();
+            m_cache_pin.reset();
+            if (m_skolem_failed)
+                return;
+            IF_VERBOSE(3, verbose_stream() << "(tptp.uncurry :skolemized " << m_skolemized.size() << ")\n");
+            unsigned j = 0;
+            for (unsigned i : indices()) {
+                if (skolemized.get(j) != m_fmls[i].fml())
+                    m_fmls.update(i, dependent_expr(m, skolemized.get(j), nullptr, nullptr));
+                ++j;
+            }
+        }
         for (func_decl* c : seen) {
             ptr_vector<sort> doms;
             unsigned depth;

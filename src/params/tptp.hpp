@@ -27,7 +27,7 @@ Abstract:
   BOOL_  (function_witnesses,      "function_witnesses",     true,   "instantiate top-level universals over function sorts with Skolem function witnesses of top-level existentials of the same sort") \
   BOOL_  (leibniz_variables,       "leibniz_variables",      true,   "instantiate a universal predicate variable P applied to a universally bound variable with the Leibniz witnesses (fun z => z != w) or (fun z => z = w) for a fresh universal w") \
   BOOL_  (curried_patterns,        "curried_patterns",       true,   "do not decompose curried applications into looping multi-patterns of partial applications (sets pi.curried_patterns)") \
-  BOOL_  (uncurry,                 "uncurry",                true,   "replace uninterpreted constants of function sort that occur only fully applied by first-order function symbols") \
+  BOOL_  (uncurry,                 "uncurry",                true,   "replace uninterpreted constants of function sort that occur only fully applied by first-order function symbols, after Skolemizing function variables of effectively existential quantifiers that occur only fully applied") \
   BOOL_  (narrowing,               "narrowing",              true,   "find witnesses of existential equational goals by bounded narrowing with the universal equations") \
   BOOL_  (injectivity,             "injectivity",            true,   "add a fresh left inverse for each closed function asserted to be injective, as in Vampire's injectivity rule") \
   BOOL_  (unification_witnesses,   "unification_witnesses",  true,   "instantiate a function variable F in exists F. F ss = t goals (or forall F. F ss != t axioms) with closed arguments by higher-order unification with projection and imitation") \
