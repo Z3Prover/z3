@@ -83,6 +83,7 @@
 | Polarity equivalence of Boolean equations | 2312 | 2390 | 258 | 4495 |
 | Projection and equation witnesses | 2311 | 2390 | 257 | 4495 |
 | Untriggered case splits at equation witnesses | 2316 | 2390 | 254 | 4495 |
+| Horn facts seeded from negative goals | 2316 | 2390 | 255 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -160,6 +161,7 @@
 | SEU477^1, SEV272^5: polarity equivalence of Boolean equations | 0 | 2 | 2 |
 | SEV171^5, SEV005^5: Leibniz projection and equation witnesses | 0 | 2 | 2 |
 | NUM696^1: untriggered case splits at equation witnesses | 0 | 1 | 1 |
+| SYO103^5: Horn facts seeded from negative goals | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -3685,6 +3687,62 @@ Adding the confirmed gain to the previous paired-adjusted total gives
   inspected; it looks like the same kind of problem.
 
 Both fit the AVATAR roadmap below.
+
+### SYO103^5: seed Horn saturation from a negative goal
+
+`SYO103^5` asks whether modus ponens, the Hilbert axiom schemas, and a
+counterexample to `p -> p` can all hold. The fresh Vampire run refutes
+them in under 0.1 s; the pinned Z3 baseline times out at 5 s.
+
+**Informal proof.** Write `T` for derivability and `->` for the
+uninterpreted implication constructor. Let `p` be the purported
+counterexample. The K schema gives both `T(p -> ((p -> p) -> p))`
+and `T(p -> (p -> p))`. Instantiate the S schema with
+`(p, p -> p, p)`. Applying modus ponens with the first K instance
+gives `T((p -> (p -> p)) -> (p -> p))`; applying it with the
+second gives `T(p -> p)`, contradicting the counterexample. The
+axiom involving negation is not needed.
+
+**Vampire's key inference.** It uses constrained superposition to combine
+modus ponens and S (lines `f43`–`f45`), then resolves the first premise
+against K (`f47`–`f55`). Another modus ponens step leaves a single
+premise `T(p -> q)` (`f64`–`f66`), which unifies with a K-derived unit
+clause. The resulting universal `T(p -> p)` closes against the
+Skolemized negative goal (`f78`–`f93`).
+
+**Change.** Z3's bounded ground Horn pass had no ground positive facts
+to start from: K and S are universal units, and the negative goal only
+exposes `p` and `p -> p` once its existential counterexample is named.
+When the initial ground fact set is empty, the pass now tries
+sort-correct instances of universal unit clauses over up to four terms
+from a negative goal. The existing matcher joins modus ponens against
+those instances. The depth limit includes the seed instances, so it
+does not discard the intermediate implication above.
+
+Unit instances are consequences of their universal clauses, a fresh
+constant can name an existential counterexample, and each Horn join
+preserves consequence. The pass returns a contradiction only if a
+negative clause fires, and leaves the assertions unchanged otherwise.
+It retains the existing fact, round and step bounds and is disabled
+when proof production is enabled.
+
+**Test.** `test_tptp_horn_saturation_seeds_from_goal` exercises the
+K/S proof without a ground positive premise and checks that dropping
+K does not produce a theorem.
+
+**Sweep.** Commit `2b18b0325` solved **2,316 of 4,495**, unchanged
+from the previous raw sweep. All six changed verdicts were rechecked
+with both binaries at the same 5-second limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SYO103^5` | Timeout | Theorem 0.027 s | Theorem 0.022 s |
+
+Both binaries solved the other five cases on recheck: the raw gains
+`GRA111^1` and `GRA167^1`, and the raw losses `ITP038^2`, `ITP140^2`,
+and `ITP206^3`. There were no paired losses, contradictory verdicts, or
+new errors. The adjusted total is **2,312**, one above the previous
+adjusted total; the table and graphic show the measured **2,316**.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
