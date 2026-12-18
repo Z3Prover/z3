@@ -79,6 +79,7 @@
 | Lambda argument soundness | 2291 | 2390 | 270 | 4495 |
 | Lambda chain step triggers | 2295 | 2390 | 268 | 4495 |
 | Verified hypothesis match witnesses | 2302 | 2390 | 265 | 4495 |
+| Pulled Skolem witness patterns | 2306 | 2390 | 260 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -152,6 +153,7 @@
 | SEU927^5 (unsound before), SYO328^5 lambda-argument models | 1 | 0 | 2 |
 | SEU927^5 forward triggers for lambda chain steps | 0 | 1 | 1 |
 | SYO309^5 and 7 more: witnesses by matching hypotheses | 0 | 8 | 8 |
+| SEV009^5 and 4 more: pulled Skolem witness patterns | 0 | 5 | 5 |
 
 ## Reproduce the comparison
 
@@ -3238,6 +3240,96 @@ The boundary changes net to −1. Counting only the paired-confirmed changes
 against the baseline gives **2,303** solved. `HOZ3.md`, the history table
 and the graphic keep the raw measured **2,302**, as for every earlier
 sweep. The paired-adjusted figure is **2,303**.
+
+### SEV009^5: triggers for quantifiers that guard their own Skolem witness
+
+`SEV009^5` says a partition of a type determines an equivalence relation.
+`P` is a family of sets such that every `x` lies in exactly one member;
+"`x` and `y` share a member of `P`" must be reflexive, symmetric and
+transitive. Vampire proves it in 0.025 s. Z3 timed out.
+
+**Informal proof.** Let `p(x)` be the unique member containing `x`.
+- *Reflexive:* `p(x)` contains `x`.
+- *Symmetric:* the same member works with `x` and `y` swapped.
+- *Transitive:* if `S1` contains `x, y` and `S2` contains `y, z`,
+  uniqueness at `y` gives `S1 = p(y) = S2`. So `S2` contains `x` and `z`.
+
+Vampire derives exactly this.
+- It Skolemizes the hypothesis to `P(sK11 x)`, `sK11 x x`, and
+  `P q ∧ q x → q = sK11 x` (clauses 21–23).
+- For the reflexive case, it superposes the negated goal into clauses 21 and
+  22 at the goal's point (`sK7`).
+- For transitivity, it applies uniqueness to both sets at `y`, getting
+  `sK4 = sK11 y = sK5` (clauses 85, 97 and 99). Argument congruence then
+  transfers membership (clauses 100–231).
+- AVATAR splits the three conjuncts.
+
+**Why Z3 failed.** The TPTP frontend allows Skolem functions in triggers
+(`pi.avoid_skolems=false`). After Skolemization, the hypothesis
+`∀x. P(p!0 x) ∧ p!0 x x ∧ ∀q. …` gets the single trigger `p!0(x)`. A
+ground `p!0(t)` term can only come from an instance of the same
+quantifier, so E-matching never fires. MBQI is left to instantiate `x`. It
+picks fresh model elements from array extensionality instead of the goal's
+points, and diverges. Even the reflexive conjunct alone timed out. With
+`pi.avoid_skolems=true`, plain Z3 pulls the nested `∀q` to get the trigger
+`q x` and proves it with 5 instances.
+
+**Change.** When Skolem functions are allowed and every inferred trigger
+of a quantifier is a single Skolem witness applied to bound variables,
+pattern inference now tries pulling the nested quantifiers. It searches
+the pulled quantifier for Skolem-free triggers, keeping only single-term
+triggers that do not apply an outer variable. If any remain, it uses the
+pulled quantifier, which is logically equivalent. For `SEV009^5` this
+gives `∀x q. … ` with trigger `q x`.
+
+**Rejected versions:**
+1. Caching `avoid_skolems` when the pattern-inference object was built
+   ignored the frontend's later update. That silently re-enabled Skolem
+   avoidance everywhere and scored **2,236** (88 losses, mostly `SEU^1`).
+2. Keeping multi-triggers over pulled variables lost most `SEU^1` set
+   theory problems. Their definitions pulled into up to 14-variable
+   multi-triggers.
+3. Keeping the trigger `phi y`, an outer predicate variable applied to a
+   pulled one, lost `SEU509^1`. It matches every predicate application in
+   the `exu` definition.
+
+Restricting the attempt to quantifiers with array-sorted binders kept
+`SEU509^1` slow and dropped the `ANA`/`SEV508` gains, so it was discarded.
+
+**Latent crash.** `ITP020^3` segfaults while internalizing an instance
+under the new build. The published baseline also crashes on it, with
+`smt.random_seed` 2, 5 and 8, so the bug predates this change; this change
+only shifts the search onto the failing path. The problem times out in
+both binaries, so its result in the table does not change. It is a
+candidate for a later cycle.
+
+The regression test proves the transitive case with uniqueness. Without
+uniqueness, sharing an element does not make two members equal, and the
+test checks that the goal is not proved.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep (`b1522ef77`)
+solved **2,306 of 4,495** problems versus **2,302** at baseline: eight raw
+gains and four raw losses. Paired rechecks of all twelve changed verdicts
+confirmed **five gains and no losses**:
+
+| Problem | Before | After | Vampire |
+| --- | --- | --- | --- |
+| `SEV009^5` | Timeout | Theorem 0.026 s | 0.025 s |
+| `SEV008^5` | Timeout | Theorem 0.039 s | 0.030 s |
+| `ANA076^1` | Timeout | Theorem 0.028 s | 0.019 s |
+| `ANA088^1` | Timeout | Theorem 0.036 s | 0.019 s |
+| `SEV508^1` | Timeout | Theorem 0.023 s | 0.066 s |
+
+All five have Vampire proofs under 0.1 s. `ANA076^1` had previously been
+skipped as a candidate. The other seven changes are 2.2–3.3 s GRA, ITP and
+NUM problems that both binaries solve on recheck:
+- raw gains `ITP171^2`, `NUM657^4`, `NUM659^4`;
+- raw losses `GRA166^1`, `ITP140^2`, `ITP146^1`, `NUM658^4`.
+
+Those near-limit changes net to −1, so the paired-adjusted total is
+**2,307**. `HOZ3.md`, the history table and the graphic keep the measured
+**2,306**. There were no contradictory verdicts and no `BUG` rows; Vampire
+measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
