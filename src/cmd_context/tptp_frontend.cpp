@@ -3048,6 +3048,48 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
     bool pre_visit(expr* e) { return has_quantifiers(e); }
     bool rewrite_patterns() const { return false; }
 
+    // Quantifiers that are existential in effect and reachable through
+    // Boolean connectives and quantifiers only: preprocessing Skolemizes them.
+    obj_hashtable<quantifier> m_skolemized;
+    expr_mark m_pos_seen, m_neg_seen;
+
+    void mark_skolemized(expr* f) {
+        m_skolemized.reset();
+        m_pos_seen.reset();
+        m_neg_seen.reset();
+        ptr_vector<expr> todo;
+        svector<bool> pols;
+        todo.push_back(f);
+        pols.push_back(true);
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            bool pos = pols.back();
+            todo.pop_back();
+            pols.pop_back();
+            expr_mark& seen = pos ? m_pos_seen : m_neg_seen;
+            if (seen.is_marked(e))
+                continue;
+            seen.mark(e, true);
+            expr *x, *y;
+            auto push = [&](expr* t, bool p) { todo.push_back(t); pols.push_back(p); };
+            if (m.is_not(e, x))
+                push(x, !pos);
+            else if (m.is_implies(e, x, y)) {
+                push(x, !pos);
+                push(y, pos);
+            }
+            else if (m.is_and(e) || m.is_or(e)) {
+                for (expr* arg : *to_app(e))
+                    push(arg, pos);
+            }
+            else if (is_quantifier(e) && !is_lambda(e)) {
+                if (is_exists(e) == pos)
+                    m_skolemized.insert(to_quantifier(e));
+                push(to_quantifier(e)->get_expr(), pos);
+            }
+        }
+    }
+
     bool eliminate_defined_lambda(quantifier* q, expr* body, expr_ref& result) {
         bool universal = is_forall(q);
         if (universal ? !m.is_or(body) : !m.is_and(body))
@@ -3424,13 +3466,22 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
         auto* point = to_quantifier(body);
         unsigned n = point->get_num_decls();
         // F's first n layers take the point variables; its value may itself
-        // be a function or set, observed as a partial application.
+        // be a function or set, observed as a partial application. Such a
+        // partial F is only eliminated where preprocessing cannot Skolemize
+        // it, as in a goal or under a lambda; elsewhere its Skolem function
+        // serves E-matching better than the pointwise existential.
         sort* range = q->get_decl_sort(0);
         for (unsigned i = 0; i < n; ++i) {
             if (!a.is_array(range) || get_array_arity(range) != 1)
                 return false;
             range = get_array_range(range);
         }
+        ptr_vector<sort> rest;
+        sort* final_range = range;
+        if (!unary_array_layers(final_range, rest))
+            return false;
+        if (!rest.empty() && m_skolemized.contains(q))
+            return false;
         expr* condition = point->get_expr();
         if (get_num_exprs(condition) > max_witness_body_size)
             return false;
@@ -5330,6 +5381,7 @@ public:
             f = original;
             // Beta reduction can expose another existential lambda definition.
             for (unsigned round = 0; round < 4; ++round) {
+                cfg.mark_skolemized(f);
                 lambda_rw(f, next, pr);
                 if (f == next)
                     break;
@@ -5339,9 +5391,11 @@ public:
                 f = next;
             }
             cfg.m_add_instances = true;
+            cfg.mark_skolemized(f);
             lambda_rw.reset();
             lambda_rw(f, next, pr);
             cfg.m_add_instances = false;
+            cfg.mark_skolemized(m.mk_true());
             lambda_rw.reset();
             if (f != next) {
                 rewrite(next);
