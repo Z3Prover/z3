@@ -74,6 +74,7 @@
 | Empty family instances | 2286 | 2390 | 280 | 4495 |
 | Pair instances | 2283 | 2390 | 280 | 4495 |
 | Lifted fact witnesses | 2286 | 2390 | 278 | 4495 |
+| Chain rule triggers | 2292 | 2390 | 272 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -142,6 +143,7 @@
 | SEV256^5, SEV257^5 empty family instances | 0 | 2 | 2 |
 | SEV162^5, SEV164^5, SYO300^5 pair instances | 0 | 3 | 3 |
 | SYO262^5 function witness lifted from a fact | 0 | 1 | 1 |
+| SYO383^5, SYO385^5, ITP060^1 forward triggers for chain rules | 0 | 3 | 3 |
 
 ## Reproduce the comparison
 
@@ -2872,6 +2874,85 @@ raw losses. Paired rechecks of all nine changed verdicts confirmed
 The other eight are 2.0–3.1 s GRA, ITP, NUM and SEU boundary problems
 solved by both binaries on recheck. There were no contradictory verdicts
 or new `BUG` results; Vampire measurements were reused.
+
+### SYO383^5: forward triggers for demanded chain rules
+
+The problem is first-order:
+- facts `Q1 a b c`, `P a a`, `P b b`, `P c c`;
+- the chain rule `∀x y. P x y → P (f x) y`;
+- the rule
+  `∀x y z u v w. Q1 x y z ∧ P (f x) u ∧ P (f y) v ∧ P (f z) w → Q2 u v w`;
+- and `∀x y z. ¬Q2 x y z`.
+
+Informally: the chain rule gives `P (f a) a`, `P (f b) b` and
+`P (f c) c`. The second rule then gives `Q2 a b c`, which is
+contradicted.
+
+Vampire proves it in 0.07 s.
+1. Resolving the chain rule with the three facts gives `P (f a) a`,
+   `P (f b) b` and `P (f c) c`.
+2. Resolution of the six-variable clause with `Q1 a b c` and with
+   `¬Q2` (`f95`–`f96`) leaves three negative `P (f _) _` literals.
+3. Subsumption resolution with those three units closes the AVATAR
+   branches (`f108`–`f114`).
+
+Z3 timed out at 5 s with thousands of E-matching instances and no
+conflict. Pattern inference drops `P x y` as a trigger for the chain rule
+because it matches the rule's own conclusion `P (f x) y`, a looping
+pattern. It keeps only the backward trigger `P (f x) y`. Since nothing
+ever creates a `P (f a) _` term, the rule never fires forward from
+`P a a`. The consumer rule needs exactly such terms, and MBQI gets lost
+in the remaining instances. With E-matching disabled, MBQI alone proves
+it.
+
+**First attempt, rejected.** In pattern inference, under
+`pi.hypothesis_patterns`, I added the single covering hypothesis of any
+one-hypothesis clause as an extra trigger.
+- It gained `SYO383^5`, `SYO385^5` and five others.
+- It also caused 13 paired losses:
+  - variable-headed hypotheses such as `S x` matched every application;
+  - Skolem predicates from the negated conjecture
+    (`SYO294^5`, `SYO316^5`, `PUZ105^5`) lost fast `CounterSatisfiable`
+    verdicts, because the chain kept the model from saturating;
+  - several SEU and GRA problems slowed.
+
+A per-quantifier test cannot tell `SYO383^5` apart from `SYO316^5`,
+whose chain rule has the same shape. The difference is global: in
+`SYO383^5` another rule consumes the chain's conclusions.
+
+**Change.** A new last TPTP preprocessing pass,
+`tptp_chain_trigger_simplifier`, sees all formulas.
+- It finds chain rules `∀xs. ¬p(ts) ∨ p(ss)` whose hypothesis and
+  conclusion each cover `xs`, with a declared non-Skolem head `p`.
+- It requires `p` to be consumed in one of at least two hypotheses of
+  another quantified clause.
+- It annotates such a rule with both the forward trigger `{p(ts)}` and
+  the backward trigger `{p(ss)}`.
+- Triggers do not affect soundness. The forward chain grows by one term
+  per instance and is bounded by instance generations.
+
+The regression test proves the pattern. It does not prove the variant
+without the fact `p c c`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,292 of
+4,495** problems versus **2,286** at baseline: ten raw gains and four
+raw losses. Paired rechecks of all fourteen changed verdicts confirmed
+**three gains and no losses**:
+
+- `SYO383^5` went from timeout to **0.026 s**.
+- `SYO385^5` went from timeout to **0.028 s**.
+- `ITP060^1` went from timeout to **0.99 s**.
+
+The other eleven are 2.0–3.1 s GRA, ITP, NUM and SEU boundary problems
+solved by both binaries on recheck. There were no contradictory verdicts
+or new `BUG` results; Vampire measurements were reused. `SYO386^5` and
+`SYO387^5` chain three and four such levels through `Q2` and `Q3`, and
+remain open.
+
+**Open soundness issue.** `SEU927^5` is reported as
+`CounterSatisfiable` by both the baseline and this cycle's binary, though
+TPTP rates it a Theorem. `HOZ3.md` lists it as `BUG`. The rejected first attempt happened
+to prove it. The wrong model should be investigated in a future cycle.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
