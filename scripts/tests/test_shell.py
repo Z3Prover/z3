@@ -644,6 +644,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_skolem_free_pulled_patterns(self):
+        # The hypothesis forall x. exists p. P p & p x & unique is skolemized to
+        # a witness p!0(x), whose only pattern p!0(x) never matches. Pulling the
+        # uniqueness quantifier gives a skolem-free pattern. Without uniqueness,
+        # sharing an element does not make the parts equal (not a theorem).
+        unique = " & ![Q:a>$o]: (((P @ Q) & (Q @ X)) => (Q = S))"
+        for extra, proved in [(unique, True), ("", False)]:
+            with self.subTest(proved=proved):
+                (self.root / "skolem_pull.p").write_text(
+                    "thf(a_type,type,a:$tType).\n"
+                    "thf(goal,conjecture,![P:(a>$o)>$o]: ("
+                    f"(![X:a]: ?[S:a>$o]: ((P @ S) & (S @ X){extra})) => "
+                    "(![X:a,Y:a,Z:a]: (((?[S:a>$o]: ((P @ S) & (S @ X) & (S @ Y))) & "
+                    "(?[S:a>$o]: ((P @ S) & (S @ Y) & (S @ Z)))) => "
+                    "(?[S:a>$o]: ((P @ S) & (S @ X) & (S @ Z))))))).\n")
+                result = self.run_z3("-tptp", "-T:2", "skolem_pull.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
