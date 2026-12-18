@@ -897,6 +897,11 @@ private:
         SASSERT(!g->proofs_enabled());
         TRACE(sat, m_solver.display(tout); g->display(tout););
 
+        // The clauses of earlier goals use the bits that m_bb_rewriter holds for their
+        // bit-vector constants, so these bits are kept when the preprocessing is interrupted.
+        // Bits that the interrupted preprocessing added are undone: the model converter
+        // that defines their constants is lost with the goal.
+        m_bb_rewriter->start_rewrite();
         try {
             if (m_is_cnf) {
                 m_subgoals.push_back(g.get());
@@ -911,12 +916,12 @@ private:
             set_reason_unknown(ex.what());
             TRACE(sat, tout << "exception: " << ex.what() << "\n";);
             m_preprocess = nullptr;
-            m_bb_rewriter = nullptr;
+            m_bb_rewriter->undo_rewrite();
             return l_undef;
         }        
         catch (...) {
             m_preprocess = nullptr;
-            m_bb_rewriter = nullptr;
+            m_bb_rewriter->undo_rewrite();
             throw;
         }
         if (m_subgoals.size() != 1) {

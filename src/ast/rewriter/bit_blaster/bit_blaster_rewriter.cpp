@@ -175,25 +175,32 @@ struct blaster_rewriter_cfg : public default_rewriter_cfg {
         if (num_scopes > 0) {
             SASSERT(num_scopes <= m_keyval_lim.size());
             unsigned new_sz = m_keyval_lim.size() - num_scopes;
-            unsigned lim = m_keyval_lim[new_sz];
-            for (unsigned i = m_keys.size(); i > lim; ) {
-                --i;
-                m_const2bits.remove(m_keys[i].get());
-            }
-            m_keys.resize(lim);
-            m_values.resize(lim);
-            m_keyval_lim.resize(new_sz);
-
-            lim = m_newbits_lim[new_sz];
-            m_newbits.shrink(lim);
+            shrink(m_keyval_lim[new_sz], m_newbits_lim[new_sz]);
+            m_keyval_lim.shrink(new_sz);
             m_newbits_lim.shrink(new_sz);
         }
     }
 
+    void shrink(unsigned num_keys, unsigned num_newbits) {
+        for (unsigned i = m_keys.size(); i > num_keys; ) {
+            --i;
+            m_const2bits.remove(m_keys[i].get());
+        }
+        m_keys.shrink(num_keys);
+        m_values.shrink(num_keys);
+        m_newbits.shrink(num_newbits);
+    }
+
     unsigned m_keypos { 0 };
+    unsigned m_newbitspos { 0 };
 
     void start_rewrite() {
         m_keypos = m_keys.size();
+        m_newbitspos = m_newbits.size();
+    }
+
+    void undo_rewrite() {
+        shrink(m_keypos, m_newbitspos);
     }
 
     void end_rewrite(obj_map<func_decl, expr*>& const2bits, ptr_vector<func_decl> & newbits) {
@@ -245,9 +252,10 @@ struct blaster_rewriter_cfg : public default_rewriter_cfg {
             m_newbits.push_back(to_app(m_out.back())->get_decl());
         }
         r = mk_mkbv(m_out);
-        m_const2bits.insert(f, r);
+        // m_keys first: shrink removes the entries of m_const2bits that it finds there.
         m_keys.push_back(f);
         m_values.push_back(r);
+        m_const2bits.insert(f, r);
         result = r;
     }
 
@@ -726,6 +734,7 @@ struct bit_blaster_rewriter::imp : public rewriter_tpl<blaster_rewriter_cfg> {
     void pop(unsigned s) { m_cfg.pop(s); }
     void start_rewrite() { m_cfg.start_rewrite(); }
     void end_rewrite(obj_map<func_decl, expr*>& const2bits, ptr_vector<func_decl> & newbits) { m_cfg.end_rewrite(const2bits, newbits); }
+    void undo_rewrite() { reset(); m_cfg.undo_rewrite(); }
     void get_translation(obj_map<func_decl, expr*>& const2bits, ptr_vector<func_decl> & newbits) { m_cfg.get_translation(const2bits, newbits); }
     void set_translation(obj_map<func_decl, expr*> const& const2bits, ptr_vector<func_decl> const& newbits) { m_cfg.set_translation(const2bits, newbits); }
     unsigned get_num_scopes() const { return m_cfg.get_num_scopes(); }
@@ -782,6 +791,10 @@ void bit_blaster_rewriter::start_rewrite() {
 
 void bit_blaster_rewriter::end_rewrite(obj_map<func_decl, expr*>& const2bits, ptr_vector<func_decl> & newbits) {
     m_imp->end_rewrite(const2bits, newbits);
+}
+
+void bit_blaster_rewriter::undo_rewrite() {
+    m_imp->undo_rewrite();
 }
 
 void bit_blaster_rewriter::get_translation(obj_map<func_decl, expr*>& const2bits, ptr_vector<func_decl> & newbits) {
