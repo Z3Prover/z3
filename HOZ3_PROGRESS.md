@@ -75,6 +75,7 @@
 | Pair instances | 2283 | 2390 | 280 | 4495 |
 | Lifted fact witnesses | 2286 | 2390 | 278 | 4495 |
 | Chain rule triggers | 2292 | 2390 | 272 | 4495 |
+| Horn saturation | 2295 | 2390 | 269 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -144,6 +145,7 @@
 | SEV162^5, SEV164^5, SYO300^5 pair instances | 0 | 3 | 3 |
 | SYO262^5 function witness lifted from a fact | 0 | 1 | 1 |
 | SYO383^5, SYO385^5, ITP060^1 forward triggers for chain rules | 0 | 3 | 3 |
+| SYO386/387/388/391^5 bounded Horn saturation | 0 | 4 | 4 |
 
 ## Reproduce the comparison
 
@@ -2953,6 +2955,64 @@ remain open.
 `CounterSatisfiable` by both the baseline and this cycle's binary, though
 TPTP rates it a Theorem. `HOZ3.md` lists it as `BUG`. The rejected first attempt happened
 to prove it. The wrong model should be investigated in a future cycle.
+
+### SYO386^5: bounded hyperresolution over the ground Horn fragment
+
+`SYO386^5` stacks three levels of the `SYO383^5` pattern, and
+`SYO387^5`, `SYO388^5` and `SYO391^5` stack more. Each level `i` has:
+- facts `P_i a a`, `P_i b b`, `P_i c c` and `∀x. P_i d x`;
+- the chain rule `P_i x y → P_i (f x) y`;
+- a consumer
+  `Q_i x y z ∧ P_i (f x) u ∧ P_i (f y) v ∧ P_i (f z) w → Q_{i+1} u v w`.
+
+The goal denies `Q_{n+1}`.
+
+Informally, the chain gives `P_i (f a) a`, `P_i (f b) b` and
+`P_i (f c) c`. The consumer then moves `Q_i a b c` to `Q_{i+1} a b c`.
+After `n` levels this contradicts the goal. Vampire proves `SYO386^5` in
+0.08 s with 21 constrained-superposition (resolution) steps.
+
+Z3 still timed out with last cycle's chain triggers. The E-matching
+search builds tens of thousands of clauses: `∀x. P_i d x` feeds the
+forward trigger an `f (f … d)` tower, and the six-variable consumers
+combine every such term. Raising the eager or lazy instantiation
+thresholds does not help. MBQI alone proves `SYO386^5` in 3.4 s.
+
+**Change.** A new final preprocessing pass,
+`tptp_horn_saturation_simplifier`, performs bounded hyperresolution.
+- **Rules:** closed Horn clauses `∀xs. ¬h1 ∨ … ∨ ¬hk [∨ c]`, where
+  hypotheses may also be grouped as `¬(h1 ∧ … ∧ hk)`. Goals are clauses
+  without a conclusion, a negated `∃xs. h1 ∧ …`, or a negated ground atom.
+- **Facts:** ground atoms, whether first-order or curried `select`
+  applications.
+- **Saturation:** hypotheses are joined against facts by matching, and
+  instantiated ground conclusions are added.
+  - A conclusion is kept only when its argument depth stays within the
+    depth used by the rules. This stops `f (f x)` chains.
+  - Limits are 16 rounds, 2,000 facts, 200,000 join steps and problems of
+    at most 4,000 expressions.
+- **Output:** if a goal clause fires, the derived atoms are asserted.
+  They are logical consequences, so this is sound. The core then refutes
+  the goal by ground instantiation.
+- Nothing is added when no goal fires, so saturating
+  counter-satisfiable problems such as `SYO316^5` are unaffected.
+
+The regression test builds a four-level chain. It does not prove the
+variant missing `P_3 c c`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,295 of 4,495** problems versus **2,292** at baseline: seven raw gains
+and four raw losses. Paired rechecks of all eleven changed verdicts
+confirmed **four gains and no losses**:
+
+- `SYO386^5` went from timeout to **0.032 s**.
+- `SYO387^5` went from timeout to **0.024 s**.
+- `SYO388^5` went from timeout to **0.028 s**.
+- `SYO391^5` went from timeout to **0.027 s**.
+
+The other seven are 2.3–3.1 s GRA, ITP, NUM and SEU boundary problems
+solved by both binaries on recheck. There were no contradictory verdicts
+or new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
