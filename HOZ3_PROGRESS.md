@@ -88,6 +88,7 @@
 | Joint match witnesses | 2318 | 2390 | 250 | 4495 |
 | Singleton witnesses | 2323 | 2390 | 249 | 4495 |
 | First-order uncurrying | 2355 | 2390 | 244 | 4495 |
+| Narrowing witnesses | 2350 | 2390 | 246 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -170,6 +171,7 @@
 | NUM824^5: joint match witnesses with rigid-head matching | 0 | 1 | 1 |
 | SEU875^5: singleton witnesses for guard-only set variables | 0 | 1 | 1 |
 | PUZ094^5 and 28 more: uncurrying first-order problems | 0 | 29 | 29 |
+| ALG282^5 and 2 more: narrowing witnesses with demodulated overlaps | 0 | 3 | 3 |
 
 ## Reproduce the comparison
 
@@ -4084,6 +4086,98 @@ table and graphic show the measured **2,355**.
 
 Both need a selection criterion (or a portfolio slice) that keeps the
 complete encoding where it is needed.
+
+### ALG282^5: narrowing witnesses for equational goals
+
+**Problem.** A group is given only by left axioms: associativity, a left
+unit `e·x = x` and a left inverse `J(x)·x = e`. The goal is
+`∀X Y ∃W. W·X = Y`, which says every equation `W·a = b` has a solution.
+Vampire proves it in 0.022 s; Z3 timed out.
+
+**Informal proof.** Take `W := b·J(a)`. Then
+`(b·J(a))·a = b·(J(a)·a) = b·e = b`. The last step needs a right unit,
+which follows from the left axioms:
+1. Associativity and the left inverse give `J(x)·(x·y) = y`.
+2. With `x := J(x)` this gives `J(J(x))·(J(x)·y) = y`. Put `y := x`:
+   the left inverse turns it into `J(J(x))·e = x`.
+3. Step 1 with `x := J(x)` and `y := x·y` gives `J(J(x))·y = x·y`.
+   With `y := e` and step 2, `x·e = x`.
+
+**Vampire's key inference.** The refutation (saved as
+`/root/hoz3-data/ALG282-vampire.txt`) first derives `J(x)·(x·y) = y`,
+`J(J(x))·y = x·y` and `x·e = x` by superposition between the axioms. It
+then superposes into the negated goal `W·a ≠ b`:
+- associativity, which instantiates `W := W1·W2`;
+- the inverse, which instantiates `W2 := J(a)`;
+- the right unit, which leaves `W1·e ≠ b`, so `W1 := b`.
+
+These steps are narrowing: they instantiate the goal's variable while
+rewriting, so the witness `b·J(a)` is built step by step.
+
+**Why Z3 failed.** E-matching and MBQI never build the term `b·J(a)`. It
+is not a ground term of the problem, and no trigger instantiates the
+goal with a product. Z3 timed out even with `x·e = x` and
+`J(x)·(x·y) = y` added as axioms. The existing bounded overlap pass
+derived junk such as `x = e·(e·x)` and hit its limit of 48 equations
+before reaching the right unit.
+
+**Change.**
+1. A new pass, `tptp_narrowing_simplifier`, runs after the equational
+   pass (`tptp.narrowing=false` disables it):
+   - it rewrites a goal `∃ws. s = t` in a negative position, or
+     `∀ws. s ≠ t` in a positive one;
+   - it narrows `s = t` with the problem's universal and ground
+     equations, in both orientations, until the two sides unify;
+   - it uses iterative deepening to depth 4, with bounds on nodes, term
+     size and problem size;
+   - the outer variables of the goal stay rigid.
+
+   A ground witness `u` adds the instance as a disjunct `s[u] = t ∨ ∃ws.
+   s = t` (or a conjunct in the positive case). This is an equivalence, so
+   it is sound for every answer.
+2. The equational overlap pass now demodulates derived equations with
+   shrinking rules. For example, it turns `x = e·(e·x)` into a tautology.
+   It also accepts a shrinking result whose larger side is no bigger than
+   the premises'. It now derives `x·e = x`, `J(J(x)) = x` and
+   `x·J(x) = e`.
+3. A fix in `substitution`. When unification fails the occurs check,
+   `acyclic()` returned early and left entries on its work stack, and
+   `reset()` did not clear the stack. The next `apply()` then visited
+   stale and possibly freed expressions. The first sweep hit this as an
+   assertion failure on `NUM925^1`, which was proved in 0.03 s before.
+   `acyclic()` and `reset()` now clear the stack.
+
+**Tests.**
+- `test_tptp_narrowing_witness` proves the group problem. Without the
+  inverse axiom it is not proved. It fails on the previous binary.
+- The ablation run of `test_tptp_bounded_equational_overlaps` now
+  expects `Theorem`, because demodulation alone proves that goal.
+- `tst_substitution` covers the stack fix. It makes the occurs check
+  fail, frees the cyclic term, then applies a substitution. Without the
+  fix it fails with the same assertion as `NUM925^1`.
+
+**Sweep.** Commit `7b2533c8f` solved **2,350** against 2,355 for the
+previous binary. All 11 changed verdicts were rechecked with both
+binaries at the same 5-second limit. The three confirmed gains:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `ALG282^5` | Timeout | Theorem 0.06 s | Theorem 0.022 s |
+| `ALG283^5` | Timeout | Theorem 0.055 s | Theorem 0.021 s |
+| `ALG285^5` | Timeout | Theorem 0.055 s | Theorem 0.025 s |
+
+Both binaries proved all eight raw losses on recheck: `ITP040^2`,
+`ITP140^2`, `ITP180^2`, `ITP206^3`, `ITP234^3`, `NUM417^1`, `NUM657^4`
+and `SEU735^1`, all at 2.3–3.2 s. The drop in the measured total is
+noise near the time limit. There were no paired losses, contradictory
+verdicts, or new errors. The adjusted total is **2,347**, 3 above the
+previous adjusted total; the table and graphic show the measured
+**2,350**.
+
+**Open.** `ALG271`–`ALG274^5`, `ALG278^5` and `ALG294^5` in the same
+family are still unsolved. Their goals are conjunctions of equations,
+or their hypotheses sit inside higher-order definitions that the
+narrowing pass does not unfold.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
