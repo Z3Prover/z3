@@ -1122,6 +1122,34 @@ namespace smt {
         TRACE(special_relations, g.display(tout););
     }
 
+    /**
+       \brief the theory variables that are arguments of an atom of r that the search assigned.
+       The other variables have no constraint from r: their number in the graph and their class
+       must not decide the order of their value, which can be the value of another element.
+     */
+    bool_vector theory_special_relations::used_vars(relation& r) {
+        bool_vector used(r.m_uf.get_num_vars(), false);
+        for (atom* a : r.m_asserted_atoms) {
+            used[a->v1()] = true;
+            used[a->v2()] = true;
+        }
+        return used;
+    }
+
+    /**
+       \brief the model value of the class of theory variable v, if v has the sort of the relation
+       and the class has a value. The tables of the models of linear and piecewise linear orders are
+       keyed by values: a term that is not a value (for example an arithmetic term) would be
+       replaced by a fresh constant in the model, unrelated to the value of the term.
+     */
+    app* theory_special_relations::value_of(theory_var v, sort* s, model_generator& mg) {
+        enode* n = get_enode(v);
+        app* val = nullptr;
+        if (n->get_expr()->get_sort() != s || !mg.get_root2value().find(n->get_root(), val))
+            return nullptr;
+        return val;
+    }
+
     expr_ref theory_special_relations::mk_inj(relation& r, model_generator& mg) {
         ast_manager& m = get_manager();
         r.push();
@@ -1132,19 +1160,43 @@ namespace smt {
         sort* const* ty = r.decl()->get_domain();
         fn = m.mk_fresh_func_decl("inj", 1, ty, arith.mk_int());
         unsigned sz = r.m_uf.get_num_vars();
+        bool_vector used = used_vars(r);
         func_interp* fi = alloc(func_interp, m, 1);
         for (unsigned i = 0; i < sz; ++i) {
+            expr* arg = used[i] ? value_of(i, *ty, mg) : nullptr;
+            if (!arg || fi->get_entry(&arg))
+                continue;
             s_integer val = r.m_graph.get_assignment(i);
-            expr* arg = get_expr(i);
             fi->insert_new_entry(&arg, arith.mk_numeral(val.to_rational(), true));
         }
         TRACE(special_relations, r.m_graph.display(tout););
         r.pop(1);
         fi->set_else(arith.mk_numeral(rational(0), true));
         mg.get_model().register_decl(fn, fi);
-        expr_ref lhs(m.mk_app(fn, m.mk_var(0, *ty)), m);
-        expr_ref rhs(m.mk_app(fn, m.mk_var(1, *ty)), m);
-        result = arith.mk_ge(lhs, rhs);
+        expr_ref x(m.mk_var(0, *ty), m), y(m.mk_var(1, *ty), m);
+        expr_ref lhs(m.mk_app(fn.get(), x.get()), m);
+        expr_ref rhs(m.mk_app(fn.get(), y.get()), m);
+        // inj is not injective: elements without an entry take the default 0, and the graph can
+        // give the same number to elements that no atom orders. Break the ties by a rank that is
+        // injective on the elements, so that the interpretation is a linear order: arithmetic
+        // elements are their own rank, the values of the classes of other sorts are numbered.
+        expr_ref rx(x, m), ry(y, m);
+        if (!arith.is_int_real(*ty)) {
+            func_decl_ref rank(m.mk_fresh_func_decl("rank", 1, ty, arith.mk_int()), m);
+            func_interp* ri = alloc(func_interp, m, 1);
+            unsigned k = 0;
+            for (auto const& kv : mg.get_root2value()) {
+                expr* arg = kv.m_value;
+                if (arg->get_sort() != *ty || ri->get_entry(&arg))
+                    continue;
+                ri->insert_new_entry(&arg, arith.mk_int(++k));
+            }
+            ri->set_else(arith.mk_int(0));
+            mg.get_model().register_decl(rank, ri);
+            rx = m.mk_app(rank.get(), x.get());
+            ry = m.mk_app(rank.get(), y.get());
+        }
+        result = m.mk_or(arith.mk_gt(lhs, rhs), m.mk_and(m.mk_eq(lhs, rhs), arith.mk_ge(rx, ry)));
         return result;
     }
 
@@ -1157,9 +1209,12 @@ namespace smt {
         sort* const* ty = r.decl()->get_domain();
         fn = m.mk_fresh_func_decl("class", 1, ty, arith.mk_int());
         unsigned sz = r.m_uf.get_num_vars();
+        bool_vector used = used_vars(r);
         for (unsigned i = 0; i < sz; ++i) {
+            expr* arg = used[i] ? value_of(i, *ty, mg) : nullptr;
+            if (!arg || fi->get_entry(&arg))
+                continue;
             unsigned val = r.m_uf.find(i);
-            expr* arg = get_expr(i);
             fi->insert_new_entry(&arg, arith.mk_numeral(rational(val), true));
         }
         fi->set_else(arith.mk_numeral(rational(0), true));
@@ -1510,10 +1565,8 @@ namespace smt {
         for (auto const& kv : m_relations) {
             switch (kv.m_value->m_property) {
             case sr_lo:
-                init_model_lo(*kv.m_value, m);
-                break;
             case sr_plo:
-                init_model_plo(*kv.m_value, m);
+                // built by finalize_model from the values of the equivalence classes.
                 break;
             case sr_to:
                 // built by finalize_model from the values of the equivalence classes.
@@ -1534,13 +1587,17 @@ namespace smt {
     }
 
     void theory_special_relations::finalize_model(model_generator & mg) {
-        // the partial orders and tree orders come first: the closure of an order is the order itself,
+        // the orders come first: the closure of an order is the order itself,
         // init_model_tc refers to its interpretation.
         for (auto const& kv : m_relations) {
             if (kv.m_value->m_property == sr_po && ctx.internalized_quantifiers())
                 finalize_model_po(*kv.m_value, mg);
             else if (kv.m_value->m_property == sr_to)
                 finalize_model_to(*kv.m_value, mg);
+            else if (kv.m_value->m_property == sr_lo)
+                init_model_lo(*kv.m_value, mg);
+            else if (kv.m_value->m_property == sr_plo)
+                init_model_plo(*kv.m_value, mg);
         }
         func_decl_set done;
         for (auto const& kv : m_relations)

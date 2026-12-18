@@ -171,6 +171,8 @@ namespace smt {
         struct forest;
         void mk_forest(relation& r, forest& f);
         bool find_path(relation& r, theory_var src, theory_var dst);
+        bool_vector used_vars(relation& r);
+        app* value_of(theory_var v, sort* s, model_generator& mg);
         expr_ref mk_inj(relation& r, model_generator& m);
         expr_ref mk_class(relation& r, model_generator& m);
         void init_model_lo(relation& r, model_generator& m);
