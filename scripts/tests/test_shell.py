@@ -936,6 +936,34 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, theorem)
 
+    def test_tptp_unification_witnesses(self):
+        # F a b c = f b a c and F c a b = f a c b are solved by imitating f and
+        # projecting: F := lambda x y z. f y x z. F a b c = f a a a and
+        # F a b c = f b a a need f a a a = f b a a, which does not follow.
+        decls = ["thf(f_type,type,f:$i>$i>$i>$i).", "thf(a_type,type,a:$i).",
+                 "thf(b_type,type,b:$i).", "thf(c_type,type,c:$i)."]
+        lhs = ["(F @ a @ b @ c)", "(F @ c @ a @ b)"]
+        good = ["(f @ b @ a @ c)", "(f @ a @ c @ b)"]
+        def goal(lhs, rhs):
+            eqs = " & ".join(f"({l} = {r})" for l, r in zip(lhs, rhs))
+            return f"thf(goal,conjecture,?[F:$i>$i>$i>$i]: ({eqs}))."
+        axiom = "thf(ax,axiom,![F:$i>$i>$i>$i]: (" + \
+            " | ".join(f"({l} != {r})" for l, r in zip(lhs, good)) + "))."
+        unsolvable = goal([lhs[0], lhs[0]], ["(f @ a @ a @ a)", "(f @ b @ a @ a)"])
+        cases = [("goal", goal(lhs, good), [], "Theorem"),
+                 ("axiom", axiom, [], "Unsatisfiable"),
+                 ("unsolvable", unsolvable, [], None),
+                 ("ablation", goal(lhs, good), ["tptp.unification_witnesses=false"], None)]
+        for name, conjecture, params, status in cases:
+            with self.subTest(case=name):
+                (self.root / "unify.p").write_text("\n".join(decls + [conjecture]) + "\n")
+                result = self.run_z3("-tptp", "-T:3", *params, "unify.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if status:
+                    self.assertIn(f"% SZS status {status}\n", result.stdout)
+                else:
+                    self.assertNotIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels

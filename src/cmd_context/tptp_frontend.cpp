@@ -8508,6 +8508,181 @@ public:
     }
 };
 
+// Higher-order unification for a function variable F with rigid arguments:
+// a goal exists F. /\ F ss_i = t_i (or an axiom forall F. \/ F ss_i != t_i)
+// with closed ss_i and t_i has the witness lambda xs. b built from the t_i by
+// projection, b := x_j where ss_ij = t_i for all i, and imitation, b := g(..)
+// where all t_i are applications of the same g. For example, F a b c = f b a
+// and F c a c = f a c give F := lambda x y z. f y x. The goal is replaced by
+// the equivalent G[w] \/ G (or G[w] /\ G for the axiom), as in narrowing.
+class tptp_unification_witness_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_body = 256;
+    array_util a;
+    obj_hashtable<quantifier> m_done;
+    expr_ref_vector m_pinned;
+
+    struct problem {
+        vector<ptr_vector<expr>> args;  // ss_i
+        ptr_vector<expr> rhs;           // t_i
+    };
+
+    // F s1 .. sn as nested selects on var 0 of sort s.
+    bool is_full_app(expr* e, sort* s, ptr_vector<expr>& args) {
+        args.reset();
+        while (a.is_select(e) && to_app(e)->get_num_args() == 2) {
+            args.push_back(to_app(e)->get_arg(1));
+            e = to_app(e)->get_arg(0);
+        }
+        if (!is_var(e) || to_var(e)->get_idx() != 0 || e->get_sort() != s || args.empty())
+            return false;
+        args.reverse();
+        unsigned n = 0;
+        for (sort* l = s; a.is_array(l) && get_array_arity(l) == 1; l = get_array_range(l))
+            ++n;
+        if (n != args.size())
+            return false;
+        for (expr* arg : args)
+            if (!is_ground(arg))
+                return false;
+        return true;
+    }
+
+    bool add_equation(expr* e, sort* s, problem& p) {
+        expr *l, *r;
+        if (!m.is_eq(e, l, r))
+            return false;
+        ptr_vector<expr> args;
+        if (!is_full_app(l, s, args))
+            std::swap(l, r);
+        if (!is_full_app(l, s, args) || !is_ground(r))
+            return false;
+        p.args.push_back(args);
+        p.rhs.push_back(r);
+        return true;
+    }
+
+    // A body b over xs with b[xs := ss_i] = t_i for every i, or null.
+    expr_ref synth(problem const& p, ptr_vector<expr> const& ts, ptr_vector<sort> const& doms, unsigned& budget) {
+        if (budget == 0)
+            return expr_ref(m);
+        --budget;
+        unsigned n = doms.size();
+        for (unsigned j = 0; j < n; ++j) {
+            bool ok = doms[j] == ts[0]->get_sort();
+            for (unsigned i = 0; ok && i < ts.size(); ++i)
+                ok = p.args[i][j] == ts[i];
+            if (ok)
+                return expr_ref(m.mk_var(n - 1 - j, doms[j]), m);
+        }
+        if (!is_app(ts[0]))
+            return expr_ref(m);
+        app* t0 = to_app(ts[0]);
+        for (expr* t : ts)
+            if (!is_app(t) || to_app(t)->get_decl() != t0->get_decl() || to_app(t)->get_num_args() != t0->get_num_args())
+                return expr_ref(m);
+        expr_ref_vector new_args(m);
+        ptr_vector<expr> sub;
+        for (unsigned k = 0; k < t0->get_num_args(); ++k) {
+            sub.reset();
+            for (expr* t : ts)
+                sub.push_back(to_app(t)->get_arg(k));
+            expr_ref b = synth(p, sub, doms, budget);
+            if (!b)
+                return b;
+            new_args.push_back(b);
+        }
+        return expr_ref(m.mk_app(t0->get_decl(), new_args.size(), new_args.data()), m);
+    }
+
+    expr_ref witness(quantifier* q, bool conj) {
+        if (q->get_num_decls() != 1 || !a.is_array(q->get_decl_sort(0)))
+            return expr_ref(m);
+        sort* s = q->get_decl_sort(0);
+        expr* body = q->get_expr();
+        problem p;
+        expr* e;
+        if (conj && m.is_and(body)) {
+            for (expr* arg : *to_app(body))
+                if (!add_equation(arg, s, p))
+                    return expr_ref(m);
+        }
+        else if (!conj && m.is_or(body)) {
+            for (expr* arg : *to_app(body))
+                if (!m.is_not(arg, e) || !add_equation(e, s, p))
+                    return expr_ref(m);
+        }
+        else if (conj ? !add_equation(body, s, p) : !(m.is_not(body, e) && add_equation(e, s, p)))
+            return expr_ref(m);
+        ptr_vector<sort> doms;
+        for (sort* l = s; a.is_array(l); l = get_array_range(l))
+            doms.push_back(get_array_domain(l, 0));
+        unsigned budget = max_body;
+        expr_ref b = synth(p, p.rhs, doms, budget);
+        if (!b)
+            return b;
+        for (unsigned j = doms.size(); j-- > 0;) {
+            symbol x("x");
+            b = m.mk_lambda(1, &doms[j], &x, b);
+        }
+        return b;
+    }
+
+    expr_ref rebuild(expr* e, bool pos) {
+        expr *a1, *b1;
+        if (m.is_not(e, a1))
+            return expr_ref(m.mk_not(rebuild(a1, !pos)), m);
+        if (m.is_implies(e, a1, b1))
+            return expr_ref(m.mk_implies(rebuild(a1, !pos), rebuild(b1, pos)), m);
+        if (m.is_and(e) || m.is_or(e)) {
+            expr_ref_vector args(m);
+            for (expr* arg : *to_app(e))
+                args.push_back(rebuild(arg, pos));
+            return expr_ref(m.mk_app(to_app(e)->get_decl(), args.size(), args.data()), m);
+        }
+        if (!is_quantifier(e) || is_lambda(e))
+            return expr_ref(e, m);
+        quantifier* q = to_quantifier(e);
+        // exists F. /\ eqs in a negative position, forall F. \/ diseqs in a positive one.
+        bool exists_goal = is_exists(q) && !pos;
+        bool forall_goal = is_forall(q) && pos;
+        if ((!exists_goal && !forall_goal) || m_done.contains(q))
+            return expr_ref(e, m);
+        m_done.insert(q);
+        m_pinned.push_back(q);
+        expr_ref w = witness(q, exists_goal);
+        if (!w)
+            return expr_ref(e, m);
+        var_subst vs(m, false);
+        expr* ws[1] = { w.get() };
+        expr_ref inst = vs(q->get_expr(), 1, ws);
+        th_rewriter rw(m);
+        rw(inst);
+        IF_VERBOSE(3, verbose_stream() << "(tptp.unification-witness " << mk_pp(w, m) << " " << mk_pp(inst, m) << ")\n");
+        if (exists_goal)
+            return expr_ref(m.mk_or(inst, q), m);
+        return expr_ref(m.mk_and(inst, q), m);
+    }
+
+public:
+    tptp_unification_witness_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), a(m), m_pinned(m) {}
+
+    char const* name() const override { return "tptp-unification-witness"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep())
+                continue;
+            expr_ref g = rebuild(f, true);
+            if (g != f)
+                m_fmls.update(i, dependent_expr(m, g, nullptr, nullptr));
+        }
+    }
+};
+
 // A shrinking equality can overlap an instance of another equality without
 // waiting for the common redex to appear as a ground E-matching term.
 class tptp_equational_simplifier : public dependent_expr_simplifier {
@@ -8789,7 +8964,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool do_uncurry = tptp().uncurry();
             bool do_narrowing = tptp().narrowing();
             bool do_injectivity = tptp().injectivity();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_unification = tptp().unification_witnesses();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
@@ -8816,6 +8992,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                     t->add_simplifier(alloc(tptp_equational_simplifier, m, st, bounded_overlaps));
                 if (do_narrowing)
                     t->add_simplifier(alloc(tptp_narrowing_simplifier, m, st));
+                if (do_unification)
+                    t->add_simplifier(alloc(tptp_unification_witness_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_polarity_equivalence_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_chain_trigger_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_horn_saturation_simplifier, m, st));
