@@ -99,6 +99,7 @@
 | Surjection instances | 2416 | 2390 | 209 | 4495 |
 | Partial pointwise functions | 2411 | 2390 | 210 | 4495 |
 | Skolemized function variables | 2441 | 2390 | 205 | 4495 |
+| Point induction | 2454 | 2390 | 202 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -192,6 +193,7 @@
 | SET741^4: surjection instances at goal constants | 0 | 1 | 1 |
 | SYO244^5 and 4 more: un-Skolemizing partially applied function variables | 0 | 5 | 5 |
 | SEV019^5 and 18 more: Skolemizing function variables into first-order functions | 0 | 19 | 19 |
+| PUZ108^5 and 9 more: point induction with goal-abstracted predicates | 0 | 10 | 10 |
 
 ## Reproduce the comparison
 
@@ -5124,6 +5126,105 @@ table and graphic show the measured **2,441**.
 keep the array form. Other passes that work on the array form, such as
 the Leibniz and witness passes, should be taught to use first-order
 Skolem functions before Skolemization is applied more widely.
+
+## Cycle: point induction with goal-abstracted predicates (PUZ108^5)
+
+**Problem.** `PUZ108^5` (Vampire 0.103 s) defines `E2 x y` as: every set
+`P` that contains `x` and is closed under `s ∘ s` contains `y`. That is,
+`y` is reached from `x` by an even number of `s`-steps. The goal is
+`E2 x y → E2 (s x) (s y)`. Z3 timed out.
+
+**Informal proof.** Let `P` contain `s x` and be closed under `s ∘ s`;
+we show `P(s y)`. Apply the hypothesis `E2 x y` to the set
+`Q = λz. P(s z)`. Then `Q x = P(s x)` holds, and `Q` is closed under
+`s ∘ s`: from `P(s u)`, closure of `P` at `s u` gives
+`P(s(s(s u)))`, which is `Q(s(s u))`. So `Q y`, which is `P(s y)`.
+
+**Vampire's key inference.** After Skolemizing the negated goal, with
+`sK3` the set `P` and `sK1` the point `y`, the hypothesis is
+`∀X. ¬X(sK0) ∨ ¬closed(X) ∨ X(sK1)`. Constrained superposition between
+this rule and the step clause of `sK3` builds the unifier
+`X := λz. sK3(s z)`, and equality resolution closes the proof.
+
+**Why Z3 failed.** The induction set `λz. P(s z)` does not occur in the
+problem, so E-matching cannot build it. The existing goal induction
+needs a rule with a universal conclusion `∀x. V x`. Here the rule
+concludes at one point, `V y`, and the whole problem sits inside a
+single negated conjecture.
+
+**Change.** `tptp_extremal_instance_simplifier` gains point-induction
+instances, enabled by `tptp.goal_induction`.
+- **Rules.** A rule is a top-level `∀V. ¬premises ∨ V[t]` over a
+  predicate `V` whose premises include a step: `V` is applied inside a
+  nested quantifier to one of that quantifier's variables.
+- **Goal facts.** Outer existentials, including those of the negated
+  conjecture, are Skolemized and conjunctions split. The small closed
+  facts `F` that mention the conclusion term `t` form the goal, and `t`
+  must mention a goal or Skolem constant.
+- **Instance.** The rule is instantiated with `V := λy. ¬F[t := y]` and
+  beta-reduced. Instances of universals are sound, and Skolemization
+  preserves satisfiability.
+
+In `PUZ108^5`, `t` is the Skolem `y`, `F = ¬P(s y)`, and the instance
+uses `λz. P(s z)`, which is exactly Vampire's unifier.
+
+**Refinement.** The first sweep (commit `f8713831f`) had 10 paired gains
+and 2 paired losses.
+- `SEV222^5` (0.04 s → timeout) got no instance. The precheck still
+  built the Skolemized copy, which perturbed the search through AST ids
+  and fresh names.
+- `PUZ105^5` (CounterSatisfiable 0.03 s → timeout) got the instance
+  `λy. ¬(P(s(s y)) ∧ ¬P y)`. Its facts include the positive base
+  `P(s(s x))`, so the property is not the negated goal. The instance only
+  burdened model construction.
+
+The final version (commit `51f1fcfcb`) fixes both:
+- An allocation-free check simulates Skolemizing and splitting. It
+  tracks which Skolemized binder each piece's variables refer to and
+  predicts whether an instance is added. The copy is built only then.
+- A term `t` with a positive atomic fact is skipped.
+- The step condition is required.
+
+Both losses are solved again, and all 10 gains remain. A variant that
+used only single negative goal literals lost 8 of the 10 gains: those
+need conjunctions with quantified facts, as in `SEU872^5`.
+
+**Tests.** `test_tptp_point_induction` checks three cases:
+- the `E2` shift problem is `Theorem`;
+- shifting only `y`, which is invalid, is not proved;
+- with `tptp.goal_induction=false`, the problem is not proved.
+
+The previous binary times out on the first case.
+
+**Sweep.** Commit `51f1fcfcb` solved 2,454 problems, against 2,441 for
+the previous binary. All 13 changed verdicts were rechecked with both
+binaries at the same 5-second limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `PUZ108^5` | Timeout | Theorem 0.024 s | Theorem 0.103 s |
+| `PUZ115^5` | Timeout | CounterSatisfiable 0.031 s | Timeout |
+| `SEU872^5` | Timeout | Theorem 0.034 s | Timeout |
+| `SEU929^5` | Timeout | Theorem 0.023 s | Timeout |
+| `SEU948^5` | Timeout | Theorem 0.026 s | Theorem 4.381 s |
+| `SEU960^5` | Timeout | Theorem 0.026 s | Theorem 4.249 s |
+| `SEU968^5` | Timeout | Theorem 0.024 s | Theorem 4.339 s |
+| `SEV132^5` | Timeout | Theorem 0.023 s | Timeout |
+| `SEV291^5` | Timeout | Theorem 0.035 s | Timeout |
+| `SEV295^5` | Timeout | Theorem 0.027 s | Timeout |
+
+The other 3 measured gains (`ITP174^2`, `NUM659^4` and `SEU735^1`)
+take 2.8–3.6 s with both binaries; they are load noise.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,433**, 10 above the previous adjusted total; the
+table and graphic show the measured **2,454**.
+
+**Open.** The precheck handles conclusion terms that are Skolemized
+variables or closed terms, not compound terms over Skolem variables
+such as `V(s y)`. Rules hidden under `iff`, or reached only after
+unfolding a definition during search, are not exposed. Vampire's
+unifier is more general: it can also project onto arguments.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
