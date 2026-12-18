@@ -81,6 +81,7 @@
 | Verified hypothesis match witnesses | 2302 | 2390 | 265 | 4495 |
 | Pulled Skolem witness patterns | 2306 | 2390 | 260 | 4495 |
 | Polarity equivalence of Boolean equations | 2312 | 2390 | 258 | 4495 |
+| Projection and equation witnesses | 2311 | 2390 | 257 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -156,6 +157,7 @@
 | SYO309^5 and 7 more: witnesses by matching hypotheses | 0 | 8 | 8 |
 | SEV009^5 and 4 more: pulled Skolem witness patterns | 0 | 5 | 5 |
 | SEU477^1, SEV272^5: polarity equivalence of Boolean equations | 0 | 2 | 2 |
+| SEV171^5, SEV005^5: Leibniz projection and equation witnesses | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -3478,6 +3480,111 @@ and graphic keep the measured **2,312**.
 **Still open.** `SEU546^1`, `SEU525^1`, `SEU545^1` and `SEU550^1` state
 related relation properties and still time out. This pass does not apply
 to them; their root causes have not been analyzed yet.
+
+### SEV171^5: Leibniz projections and equation witnesses
+
+`SEV171^5` asks for an injective `F : a → (a → a → a) → a` such that every
+`F X` is a Church pair `λG. G X Y` for some `Y`. Vampire proves it in
+0.049 s. Z3 gave up: its negated goal `∀F. ¬(inj F ∧ ∀X ∃Y. F X = λG. G X Y)`
+needs a lambda instance of `F`, and nothing in the problem supplies one.
+
+**Informal proof.**
+1. Take `F := λX G. G X X`. Then `F X = λG. G X Y` holds with `Y := X`.
+2. For injectivity, suppose `λG. G x x = λG. G y y`.
+3. Apply both sides to the first projection `λa b. a`. This gives `x = y`.
+
+**Vampire's derivation.**
+- It Skolemizes the negated goal and applies negative extensionality to the
+  disequation `(λG. G (sK0 F) X2) ≠ F (sK0 F)`.
+- Equality resolution then unifies `F (sK0 F)` with the pair
+  higher-order. Imitation binds `F` to `λY0 Y1. Y1 Y0 (X0 Y0 Y1)`.
+- Injectivity closes once the projection `λY2 Y3. Y2` is substituted for
+  the free function variable.
+
+The two key steps are imitation, which reads `F` off the equation, and
+projection, which observes a pair through a selector.
+
+**Why Z3 failed.** The projection pass already offered identity, empty-set,
+pair, fact and match witnesses. None of them applies to a binder that only
+occurs in an equation `F X = t`. Even with the right `F`, Z3 could not
+prove `(∀G : a→a. G x = G y) → x = y`, a Leibniz equality at a non-Boolean
+sort. The identity witness required an equation between a variable and
+`G t`, and the `leibniz_simplifier` handles only predicate variables.
+
+**Change.** Two new witnesses extend `tptp_projection_cfg`. Both are tried
+only after all existing witnesses, so problems that already received a
+witness are unaffected.
+- **Leibniz projection.** Applies when a binder `G : A1 → … → An → B` has
+  as its *entire* body an equation `G s̄ = G t̄` between full applications.
+  If the two sides differ at a position `i` with `Ai = B`, the instance is
+  `G := λā. a_i`, which turns the congruence into `s_i = t_i`.
+- **Equation witness.** Applies when the body contains an equation
+  `F ȳ = t`, where `ȳ` are distinct variables bound inside the body and `t`
+  does not mention `F`. The instance is `F := λȳ. t`. Any other local
+  variable of `t` is replaced by an argument of the same sort; for the
+  goal's existential `Y`, that choice is `Y := X`.
+
+**Second round.** Beta-reducing an instance can create an equation between
+lambdas. `th_rewriter` expands it by extensionality, for example to
+`∀G. G x x = G y y`. The pass then runs a second witness round with a
+fresh rewriter, skipping quantifiers that already have an instance, so the
+new universal gets its projection.
+
+Every instance is conjoined with its quantifier (`∀F. Φ ⟹ Φ[w]`), so the
+pass is sound for any witness.
+
+**First sweep and the NUN046^1 loss.** The first sweep found a paired loss
+on `NUN046^1`: Theorem in 0.024 s before, Timeout after. That version
+searched for Leibniz congruences anywhere in the body, so it also fired on
+the commutativity law `A0 x y = A0 y x` of a monoid operation. The
+projection instance `A0 := λa b. a` is useless there and disturbed the
+search. Restricting the projection to binders whose whole body is the
+congruence, the shape of Leibniz equality, removed the loss.
+
+**Tests.** `test_tptp_projection_and_equation_witnesses` in
+`scripts/tests/test_shell.py` has five cases:
+- the unary and binary Leibniz congruences must be Theorems;
+- a reduction of `SEV171^5` must be a Theorem;
+- a congruence with identical arguments must not be a Theorem;
+- a constant-pair variant must not be a Theorem (it fails on two-element
+  domains).
+
+The three positive cases fail on the previous binary.
+
+**Sweep.** Commit `94292a986` solved **2,311** against 2,312. Paired
+rechecks of all 13 changed verdicts:
+
+| Problem | Before | After | Vampire |
+| --- | --- | --- | --- |
+| `SEV171^5` | GaveUp 0.038 s | Theorem 0.021 s | 0.049 s |
+| `SEV005^5` | Timeout | Theorem 0.093 s | Timeout (4.94 s) |
+
+The other 11 changes are 2.2–3.2 s GRA, ITP and NUM problems that both
+binaries solve on recheck:
+- raw gains `ITP038^2`, `ITP040^2`, `ITP146^1`, `NUM657^4`;
+- raw losses `GRA111^1`, `ITP173^2`, `ITP180^2`, `ITP206^3`, `ITP214^2`,
+  `ITP234^1`, `ITP234^3`.
+
+There were no paired losses, no contradictory verdicts and no `BUG` rows.
+Adding the two confirmed gains to the previous paired-adjusted total gives
+**2,310**. The table and graphic keep the measured **2,311**.
+
+**SEV005^5, an indirect gain.** `SEV005^5` is Dedekind's characterization
+of modular lattices: a lattice is modular exactly when it has no pentagon
+N5. Its TPTP rating is 0.92, and Vampire does not prove it in 5 s. The
+equation witnesses `JOIN := λx y. x` and `MEET := λx y. y` come from the
+pentagon's equations. The resulting instance is logically redundant:
+refuting the goal still needs the original universal.
+
+Yet the preprocessed problem with the instance is refuted in 20 conflicts,
+while the same dump without it times out at 10 s. The extra conjunct
+evidently guides instantiation rather than supplying the proof.
+
+Soundness checks:
+- Random seeds 1–3 all prove it.
+- Negating the right-hand side of the `⟺` gives the correct
+  `CounterSatisfiable` (the one-element lattice).
+- Z3 does not prove the variant without the absorption laws.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
