@@ -3223,6 +3223,22 @@ ITP and NUM boundary problems solved by both binaries on recheck. There
 were no contradictory verdicts and no `BUG` rows; Vampire measurements
 were reused.
 
+**Reconciling the totals.** The raw net change is +7 (2,295 → 2,302),
+one less than the eight confirmed gains, because the timing noise near
+the 5 s limit did not cancel:
+
+| Raw change | Count | Problems | Paired recheck |
+| --- | ---: | --- | --- |
+| Confirmed gains | +8 | the eight above | timeout → Theorem |
+| Boundary raw gains | +3 | `GRA166^1`, `ITP140^2`, `NUM658^4` | solved by both (3.0–3.4 s) |
+| Boundary raw losses | −4 | `GRA111^1`, `GRA167^1`, `ITP171^2`, `NUM657^4` | solved by both (2.4–3.3 s) |
+| **Net** | **+7** | | |
+
+The boundary changes net to −1. Counting only the paired-confirmed changes
+against the baseline gives **2,303** solved. `HOZ3.md`, the history table
+and the graphic keep the raw measured **2,302**, as for every earlier
+sweep. The paired-adjusted figure is **2,303**.
+
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
 The preprocessing rewrites above each close a narrow pattern. Many of
