@@ -91,6 +91,7 @@
 | Narrowing witnesses | 2350 | 2390 | 246 | 4495 |
 | Skolem set-witness trigger fallback | 2356 | 2390 | 244 | 4495 |
 | Injective inverses | 2355 | 2390 | 241 | 4495 |
+| Unification witnesses | 2372 | 2390 | 233 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -176,6 +177,7 @@
 | ALG282^5 and 2 more: narrowing witnesses with demodulated overlaps | 0 | 3 | 3 |
 | SEV028^5, SEV010^5, SEV032^5: triggers for Skolem set witnesses | 0 | 3 | 3 |
 | SEV429^1 and 3 more: left inverses of injective functions | 0 | 4 | 4 |
+| SYO883^1 and 5 more: unification witnesses by projection and imitation | 0 | 6 | 6 |
 
 ## Reproduce the comparison
 
@@ -4343,6 +4345,86 @@ now close to it, so it may show up as noise in later sweeps.
 **Open.** `SEU950^5` and `SEU951^5` ask for a surjection
 `∃G. ∀Y. ∃X. G X = Y` from an injective `h`. They need `G := inv_h`
 together with `X := h Y`, which the projection pass does not combine yet.
+
+### SYO883^1: unification witnesses by projection and imitation
+
+**Problem.** The axiom is
+`∀F. F a b c c c c c c c ≠ f b a c c c c ∨ F c a c c c c c c c ≠ f a c c c c c`,
+where `F` takes 9 arguments and `f` takes 6. It is refuted by a single
+`F` that satisfies both equations. Vampire refutes it in 0.057 s; Z3
+timed out. `SYO884^1` is the same with 12 arguments. The five
+`SYO885^1` problems ask the dual question: `∃F. ⋀ᵢ F s̄ᵢ = tᵢ`, with up
+to 330 equations over 10 constants.
+
+**Informal proof.** Take `F := λx1 … x9. f x2 x1 x3 x4 x5 x6`. Then
+`F a b c … = f b a c c c c` and `F c a c … = f a c c c c c`, which
+contradicts the axiom.
+
+**Vampire's key inference.** The refutation (saved as
+`/root/hoz3-data/SYO883-vampire.txt`) splits the two disequations with
+AVATAR. It then solves each by higher-order unification, whose steps
+include imitation of `f` and projection bindings such as
+`λY0 … Y8. Y0`. Equality resolution and beta-eta normalization close
+both branches.
+
+**Why Z3 failed.** E-matching cannot instantiate a function variable with
+a term that does not exist yet, and MBQI does not search for lambda
+terms. None of the existing witness passes covered equations
+`F s̄ = t` where the arguments `s̄` are constants rather than bound
+variables.
+
+**Change.** A new pass, `tptp_unification_witness_simplifier`, runs after
+narrowing (`tptp.unification_witnesses=false` disables it). It handles a
+goal `∃F. ⋀ᵢ F s̄ᵢ = tᵢ` in a negative position, or an axiom
+`∀F. ⋁ᵢ F s̄ᵢ ≠ tᵢ` in a positive one, where all `s̄ᵢ` and `tᵢ` are
+closed. It builds `λx̄. b` position by position:
+- **projection** `b := x_j` when `s_ij = tᵢ` for all `i`;
+- **imitation** `b := g(b1, …, bk)` when every `tᵢ` is an application of
+  the same `g`, solving each argument position in turn.
+
+The beta-reduced instance is added as an equivalent disjunct (or
+conjunct), so the rewrite is sound whatever the answer.
+
+**Tests.** `test_tptp_unification_witnesses` checks four cases:
+- the goal form with `F := λx y z. f y x z` is `Theorem`;
+- the axiom form is `Unsatisfiable`;
+- a variant that needs `f a a a = f b a a` is not proved;
+- with `tptp.unification_witnesses=false` the goal is not proved.
+
+The previous binary times out on the first two.
+
+**Sweep.** Commit `505aa9ddd` solved **2,372** against 2,355 for the
+previous binary. All 19 changed verdicts were rechecked with both
+binaries at the same 5-second limit. The six confirmed gains:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SYO883^1` | Timeout | Unsatisfiable 0.020 s | Unsatisfiable 0.057 s |
+| `SYO884^1` | Timeout | Unsatisfiable 0.024 s | Unsatisfiable 0.050 s |
+| `SYO885^1.010.010` | Timeout | Theorem 0.022 s | Theorem 0.157 s |
+| `SYO885^1.010.030` | Timeout | Theorem 0.026 s | Theorem 3.737 s |
+| `SYO885^1.055.005` | Timeout | Theorem 0.017 s | Theorem 0.037 s |
+| `SYO885^1.330.100` | Timeout | Theorem 0.032 s | Theorem 0.086 s |
+
+Both binaries solved the other 13 changed problems on recheck, at
+0.8–5.0 s. There were no paired losses, contradictory verdicts, or new
+errors. The adjusted total is **2,360**, 6 above the previous adjusted
+total; the table and graphic show the measured **2,372**.
+
+**Perturbation.** The pass never fires on the `GRA` problems, but their
+timings flip back to how they were before the injectivity pass.
+Repeated runs are stable, and `tptp.unification_witnesses=false`
+restores the previous timings:
+- `GRA148^1` goes from 1.05 s to 4.5 s;
+- `GRA155^1` goes from 4.0 s to 2.0 s.
+
+The likely cause is that the pass keeps the goal-shaped quantifiers it has
+visited alive, which shifts AST ids and therefore hash order in the
+search. Both problems still solve, but `GRA148^1` is now near the limit.
+
+**Open.** `SYO882^1` needs a Boolean projection: `Y b = g $false` and
+`Y a = g $true` with `a ≠ b` give `Y := λz. g (z = a)`. The synthesis
+does not build equality tests yet.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
