@@ -71,6 +71,7 @@
 | Extensionality equivalence instances | 2277 | 2390 | 286 | 4495 |
 | Equational induction instances | 2281 | 2390 | 282 | 4495 |
 | Identity projection instances | 2285 | 2390 | 281 | 4495 |
+| Empty family instances | 2286 | 2390 | 280 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -136,6 +137,7 @@
 | SEV603^1, DAT326^1 extensionality equivalence instances | 0 | 2 | 2 |
 | NUM827^5 equational induction instance | 0 | 1 | 1 |
 | SEU897^5, SEV080^5 identity projection instances | 0 | 2 | 2 |
+| SEV256^5, SEV257^5 empty family instances | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -2715,6 +2717,51 @@ The other six are 2.1–2.9 s COM, ITP, NUM and SEU boundary problems
 solved by both binaries on recheck. `SEU796^1` (0.08 s) and `SEU797^1`
 (0.57 s) still solve with the gated pass. There were no contradictory
 verdicts or new `BUG` results; Vampire measurements were reused.
+
+### SEV256^5: empty family instances of set-family binders
+
+The conjecture: if `OPEN` is closed under arbitrary unions, i.e.
+`∀K. (∀X. K X → OPEN X) → OPEN (λx. ∃S. K S ∧ S x)`, then the empty set is
+open. Informally: take the empty family `K := λS. ⊥`. Its premise holds
+vacuously, and its union `λx. ∃S. ⊥ ∧ S x` is `λx. ⊥`, so `OPEN (λx. ⊥)`.
+
+Vampire proves it in 0.02 s.
+1. Clausifying the hypothesis gives `f9`.
+2. Primitive instantiation binds `X0 := λY0. ⊥` (`f13`).
+3. β-normalization and Boolean simplification yield
+   `OPEN (λY0. ∃Y1. ⊥)` (`f29`–`f31`).
+4. Constrained superposition with the denied goal `f7`, followed by
+   negative extensionality and σ-clausification, closes the proof
+   (`f34`–`f47`).
+
+Z3 timed out at 5 s. MBQI gives up after its theory checks, because no
+model-based instance proposes the constant predicate for `K`.
+
+**Change.** The polarity-independent instance pass of `SEU897^5`
+(`tptp_projection_cfg`) now proposes a second primitive witness.
+- For a binder `K : (A → o) → o` whose body applies `K` to a bound set
+  variable (`K S`, as in the index of a union), it adds `Φ[K := λS. ⊥]`.
+- As before, `∀K. Φ` becomes `(∀K. Φ) ∧ Φ[w]` and `∃K. Φ` becomes
+  `(∃K. Φ) ∨ Φ[w]`. Both are equivalences, under the same instance cap and
+  the 300-expression problem gate.
+
+`SEV257^5` states the same theorem inside the full topology axiom set and
+is closed the same way.
+
+The regression test proves `OPEN (λx. ⊥)` from closure under unions. It
+does not prove `OPEN (λx. ⊤)`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,286 of 4,495** problems versus **2,285** at baseline: six raw gains
+and five raw losses. Paired rechecks of all eleven changed verdicts
+confirmed **two gains and no losses**:
+
+- `SEV256^5` went from timeout to **0.019 s**.
+- `SEV257^5` went from timeout to **0.019 s**.
+
+The other nine are 2.4–3.2 s GRA, ITP, NUM and SEU boundary problems
+solved by both binaries on recheck. There were no contradictory verdicts
+or new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
