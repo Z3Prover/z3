@@ -6054,6 +6054,240 @@ public:
     }
 };
 
+// Bounded hyperresolution over the ground Horn fragment. Rules are clauses
+// forall xs. not h1 or .. or not hk [or c] and ground literals; hypotheses are
+// matched against derived ground atoms, and instantiated conclusions are
+// added when their argument depth stays within the depth used by the rules,
+// which bounds chains such as p(x, y) -> p(f(x), y). When a rule without
+// conclusion (a goal) fires, the derived atoms, all consequences of the
+// input, are asserted so that the core refutes the goal by ground
+// instantiation instead of searching through E-matching generations.
+class tptp_horn_saturation_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_rounds = 16;
+    static constexpr unsigned max_facts = 2000;
+    static constexpr unsigned max_steps = 200000;
+    static constexpr unsigned max_problem_size = 4000;
+
+    struct rule {
+        ptr_vector<expr> hyps;
+        expr* concl = nullptr;
+        unsigned num_vars = 0;
+    };
+
+    array_util m_arrays;
+    vector<rule> m_rules;
+    expr_ref_vector m_facts;
+    obj_hashtable<expr> m_fact_set;
+    obj_map<ast, ptr_vector<expr>*> m_index;
+    scoped_ptr_vector<ptr_vector<expr>> m_buckets;
+    expr_ref_vector m_subst;
+    unsigned_vector m_trail;
+    expr_ref_vector m_pending;
+    unsigned m_steps = 0;
+    unsigned m_max_depth = 0;
+    bool m_refuted = false;
+
+    ast* head(expr* e, ptr_vector<expr>& args) {
+        args.reset();
+        while (m_arrays.is_select(e) && to_app(e)->get_num_args() == 2) {
+            args.push_back(to_app(e)->get_arg(1));
+            e = to_app(e)->get_arg(0);
+        }
+        args.reverse();
+        if (!is_app(e) || to_app(e)->get_family_id() != null_family_id)
+            return nullptr;
+        if (args.empty()) {
+            if (to_app(e)->get_num_args() == 0)
+                return nullptr;
+            args.append(to_app(e)->get_num_args(), to_app(e)->get_args());
+        }
+        return to_app(e)->get_decl();
+    }
+
+    bool is_atom(expr* e) {
+        ptr_vector<expr> args;
+        return m.is_bool(e) && head(e, args) != nullptr;
+    }
+
+    unsigned arg_depth(expr* e) {
+        ptr_vector<expr> args;
+        head(e, args);
+        unsigned d = 0;
+        for (expr* a : args)
+            d = std::max(d, get_depth(a));
+        return d;
+    }
+
+    bool add_rule(expr* body, unsigned num_vars) {
+        rule r;
+        r.num_vars = num_vars;
+        ptr_buffer<expr> lits;
+        if (m.is_or(body))
+            lits.append(to_app(body)->get_num_args(), to_app(body)->get_args());
+        else
+            lits.push_back(body);
+        for (expr* l : lits) {
+            expr* a = nullptr;
+            if (m.is_not(l, a) && is_atom(a))
+                r.hyps.push_back(a);
+            else if (m.is_not(l, a) && m.is_and(a) && all_of(*to_app(a), [&](expr* h) { return is_atom(h); }))
+                r.hyps.append(to_app(a)->get_num_args(), to_app(a)->get_args());
+            else if (is_atom(l) && !r.concl)
+                r.concl = l;
+            else
+                return false;
+        }
+        if (r.hyps.empty())
+            return false;
+        if (r.concl) {
+            // Conclusions must be determined by the hypotheses.
+            used_vars hv, cv;
+            for (expr* h : r.hyps)
+                hv.process(h);
+            cv(r.concl);
+            for (unsigned i = 0; i < cv.get_max_found_var_idx_plus_1(); ++i)
+                if (cv.contains(i) && !hv.contains(i))
+                    return false;
+            m_max_depth = std::max(m_max_depth, arg_depth(r.concl));
+        }
+        for (expr* h : r.hyps)
+            m_max_depth = std::max(m_max_depth, arg_depth(h));
+        m_rules.push_back(r);
+        return true;
+    }
+
+    void add_fact(expr* f) {
+        if (m_fact_set.contains(f) || m_facts.size() >= max_facts)
+            return;
+        ptr_vector<expr> args;
+        ast* h = head(f, args);
+        m_facts.push_back(f);
+        m_fact_set.insert(f);
+        ptr_vector<expr>* b = nullptr;
+        if (!m_index.find(h, b)) {
+            b = alloc(ptr_vector<expr>);
+            m_buckets.push_back(b);
+            m_index.insert(h, b);
+        }
+        b->push_back(f);
+    }
+
+    bool match(expr* p, expr* t) {
+        if (is_var(p)) {
+            unsigned idx = to_var(p)->get_idx();
+            if (m_subst.get(idx))
+                return m_subst.get(idx) == t;
+            m_subst.set(idx, t);
+            m_trail.push_back(idx);
+            return true;
+        }
+        if (is_ground(p) || !is_app(p) || !is_app(t))
+            return p == t;
+        app* a = to_app(p);
+        app* b = to_app(t);
+        if (a->get_decl() != b->get_decl() || a->get_num_args() != b->get_num_args())
+            return false;
+        for (unsigned i = 0; i < a->get_num_args(); ++i)
+            if (!match(a->get_arg(i), b->get_arg(i)))
+                return false;
+        return true;
+    }
+
+    void join(rule const& r, unsigned i) {
+        if (m_refuted || ++m_steps > max_steps)
+            return;
+        if (i == r.hyps.size()) {
+            if (!r.concl) {
+                m_refuted = true;
+                return;
+            }
+            var_subst sub(m, false);
+            expr_ref c = sub(r.concl, m_subst.size(), m_subst.data());
+            if (is_ground(c) && arg_depth(c) <= m_max_depth && !m_fact_set.contains(c))
+                m_pending.push_back(c);
+            return;
+        }
+        ptr_vector<expr> args;
+        ptr_vector<expr>* b = nullptr;
+        if (!m_index.find(head(r.hyps[i], args), b))
+            return;
+        for (unsigned j = 0, sz = b->size(); j < sz && !m_refuted; ++j) {
+            unsigned mark = m_trail.size();
+            if (match(r.hyps[i], (*b)[j]))
+                join(r, i + 1);
+            for (unsigned k = m_trail.size(); k-- > mark; )
+                m_subst.set(m_trail[k], nullptr);
+            m_trail.shrink(mark);
+        }
+    }
+
+public:
+    tptp_horn_saturation_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), m_arrays(m), m_facts(m), m_subst(m), m_pending(m) {}
+    char const* name() const override { return "tptp-horn-saturation"; }
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        m_rules.reset();
+        m_facts.reset();
+        m_fact_set.reset();
+        m_index.reset();
+        m_buckets.reset();
+        m_steps = 0;
+        m_max_depth = 0;
+        m_refuted = false;
+        unsigned size = 0;
+        for (unsigned i = qhead(); i < qtail(); ++i)
+            size += get_num_exprs(m_fmls[i].fml());
+        if (size > max_problem_size)
+            return;
+        for (unsigned i = qhead(); i < qtail(); ++i) {
+            expr* f = m_fmls[i].fml();
+            expr* a = nullptr;
+            if (m_fmls[i].dep() || has_free_vars(f))
+                continue;
+            if (is_forall(f))
+                add_rule(to_quantifier(f)->get_expr(), to_quantifier(f)->get_num_decls());
+            else if (m.is_not(f, a) && is_exists(a)) {
+                expr_ref body(m.mk_not(to_quantifier(a)->get_expr()), m);
+                add_rule(body, to_quantifier(a)->get_num_decls());
+            }
+            else if (is_ground(f) && is_atom(f))
+                add_fact(f);
+            else if (m.is_not(f, a) && is_ground(a) && is_atom(a)) {
+                rule r;
+                r.hyps.push_back(a);
+                m_rules.push_back(r);
+            }
+        }
+        bool has_goal = any_of(m_rules, [](rule const& r) { return !r.concl; });
+        if (!has_goal || m_facts.empty())
+            return;
+        unsigned num_input = m_facts.size();
+        for (unsigned round = 0; round < max_rounds && !m_refuted && m_steps <= max_steps; ++round) {
+            unsigned before = m_facts.size();
+            for (rule const& r : m_rules) {
+                m_subst.reset();
+                m_subst.resize(r.num_vars);
+                m_trail.reset();
+                m_pending.reset();
+                join(r, 0);
+                for (expr* c : m_pending)
+                    add_fact(c);
+                if (m_refuted)
+                    break;
+            }
+            if (m_facts.size() == before)
+                break;
+        }
+        if (!m_refuted)
+            return;
+        IF_VERBOSE(3, verbose_stream() << "(tptp.horn-saturation :derived " << (m_facts.size() - num_input) << ")\n");
+        for (unsigned i = num_input; i < m_facts.size(); ++i)
+            m_fmls.add(dependent_expr(m, m_facts.get(i), nullptr, nullptr));
+    }
+};
+
 // forall xs. C or (forall ys. P and forall zs. Q) is equivalent to the clauses
 // forall xs ys. C or P and forall xs zs. C or Q. Triggers of the outer
 // quantifier cannot use terms under the nested universals, so the split is
@@ -6839,6 +7073,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 if (do_equational)
                     t->add_simplifier(alloc(tptp_equational_simplifier, m, st, bounded_overlaps));
                 t->add_simplifier(alloc(tptp_chain_trigger_simplifier, m, st));
+                t->add_simplifier(alloc(tptp_horn_saturation_simplifier, m, st));
                 return t.detach();
             };
             ctx.set_simplifier_factory(factory);

@@ -591,6 +591,36 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_horn_saturation(self):
+        # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
+        # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
+        # outgrow E-matching generations. Without p_3(c, c) the chain breaks.
+        def problem(skip):
+            lines = ["thf(f_type,type,f:$i>$i).", "thf(d_type,type,d:$i)."]
+            lines += [f"thf({c}_type,type,{c}:$i)." for c in "abc"]
+            for i in range(1, 5):
+                lines.append(f"thf(q{i}_type,type,q{i}:$i>$i>$i>$o).")
+            for i in range(1, 4):
+                lines.append(f"thf(p{i}_type,type,p{i}:$i>$i>$o).")
+            lines.append("thf(q1_ab,axiom,q1 @ a @ b @ c).")
+            for i in range(1, 4):
+                for c in "abc":
+                    if (i, c) != skip:
+                        lines.append(f"thf(p{i}_{c},axiom,p{i} @ {c} @ {c}).")
+                lines.append(f"thf(p{i}_d,axiom,![X:$i]: (p{i} @ d @ X)).")
+                lines.append(f"thf(p{i}_chain,axiom,![X:$i,Y:$i]: ((p{i} @ X @ Y) => (p{i} @ (f @ X) @ Y))).")
+                lines.append(f"thf(q{i}_step,axiom,![X:$i,Y:$i,Z:$i,U:$i,V:$i,W:$i]: "
+                             f"(((q{i} @ X @ Y @ Z) & (p{i} @ (f @ X) @ U) & (p{i} @ (f @ Y) @ V) & "
+                             f"(p{i} @ (f @ Z) @ W)) => (q{i + 1} @ U @ V @ W))).")
+            lines.append("thf(goal,conjecture,?[X:$i,Y:$i,Z:$i]: (q4 @ X @ Y @ Z)).")
+            return "\n".join(lines) + "\n"
+        for skip, proved in [(None, True), ((3, "c"), False)]:
+            with self.subTest(skip=skip):
+                (self.root / "horn.p").write_text(problem(skip))
+                result = self.run_z3("-tptp", "-T:2", "horn.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_existential_witness_instances(self):
         declarations = ("thf(g_type,type,g:$i>$i>$i).\nthf(z_type,type,z:$i).\nthf(h_type,type,h:($i>$i)>$i).\n"
                         "thf(cst_type,type,cst:($i>$i)>$o).\n"
