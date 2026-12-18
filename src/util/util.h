@@ -87,8 +87,8 @@ static_assert(sizeof(int64_t) == 8, "64 bits");
 // any fall-through warnings.
 #define Z3_unreachable_case() UNREACHABLE(); Z3_fallthrough
 
-static inline bool is_power_of_two(unsigned v) { return std::has_single_bit(v); }
-static inline bool is_power_of_two(uint64_t v) { return std::has_single_bit(v); }
+static inline bool is_power_of_two(unsigned v) { return v && !(v & (v - 1)); }
+static inline bool is_power_of_two(uint64_t v) { return v && !(v & (v - 1)); }
 
 /**
    \brief Return the next power of two that is greater than or equal to v.
