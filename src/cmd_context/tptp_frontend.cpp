@@ -5715,14 +5715,85 @@ public:
 //   applied to a bound set K S, e.g. as the index of a union;
 // - the pair w = lambda f. f u1 .. un, with fresh variables us bound by the
 //   instance, for binders P : (A1 -> .. -> An -> B) -> B observed only through
-//   closed functions such as the projections lambda x y. x and lambda x y. y.
+//   closed functions such as the projections lambda x y. x and lambda x y. y;
+// - the lifted term w = lambda x. t[x] for binders F : A -> B applied in
+//   p(.. u .. F u ..) when an asserted fact forall x. p(.. x .. t[x] ..)
+//   supplies a value for F at every point.
 struct tptp_projection_cfg : public default_rewriter_cfg {
     static constexpr unsigned max_instances = 8;
     ast_manager& m;
     array_util a;
     unsigned m_count = 0;
+    // Bodies of asserted facts forall x. p(..) with a single bound variable.
+    expr_ref_vector m_facts;
 
-    tptp_projection_cfg(ast_manager& m) : m(m), a(m) {}
+    tptp_projection_cfg(ast_manager& m) : m(m), a(m), m_facts(m) {}
+
+    // Collects unit facts forall x. [not] p(..), also inside conjunctions.
+    void add_fact(expr* f) {
+        expr* e = nullptr;
+        if (m.is_and(f)) {
+            for (expr* arg : *to_app(f))
+                add_fact(arg);
+            return;
+        }
+        if (!is_forall(f) || to_quantifier(f)->get_num_decls() != 1)
+            return;
+        e = to_quantifier(f)->get_expr();
+        m.is_not(e, e);
+        if (is_app(e) && m.is_bool(e) && !m.is_eq(e) && to_app(e)->get_family_id() != m.get_basic_family_id())
+            m_facts.push_back(e);
+    }
+
+    // Splits an application into its head (the declaration of a first-order
+    // application, or the head term of a curried one) and arguments.
+    ast* flatten(expr* t, ptr_vector<expr>& args) {
+        args.reset();
+        while (a.is_select(t) && to_app(t)->get_num_args() == 2) {
+            args.push_back(to_app(t)->get_arg(1));
+            t = to_app(t)->get_arg(0);
+        }
+        args.reverse();
+        if (!args.empty())
+            return has_free_vars(t) ? nullptr : t;
+        if (is_app(t) && to_app(t)->get_family_id() == null_family_id && to_app(t)->get_num_args() > 0) {
+            args.append(to_app(t)->get_num_args(), to_app(t)->get_args());
+            return to_app(t)->get_decl();
+        }
+        return nullptr;
+    }
+
+    // Matches p(.. u .. F u ..) in the body of a binder F : A -> B against a
+    // fact forall x. p(.. x .. t[x] ..) and returns lambda x. t[x].
+    expr_ref mk_fact_witness(expr* body, sort* s, sort* dom) {
+        sort* rng = get_array_range(s);
+        ptr_vector<expr> uargs, vargs;
+        for (expr* t : subterms::all(expr_ref(body, m))) {
+            if (!m.is_bool(t) || !is_app(t))
+                continue;
+            ast* head = flatten(t, uargs);
+            if (!head)
+                continue;
+            for (expr* fact : m_facts) {
+                ast* fhead = flatten(fact, vargs);
+                if (fhead != head || vargs.size() != uargs.size())
+                    continue;
+                for (unsigned i = 0; i < uargs.size(); ++i) {
+                    expr* u = uargs[i];
+                    if (!a.is_select(u) || to_app(u)->get_num_args() != 2 || !is_var(to_app(u)->get_arg(0)) ||
+                        to_app(u)->get_arg(0)->get_sort() != s || vargs[i]->get_sort() != rng)
+                        continue;
+                    for (unsigned j = 0; j < uargs.size(); ++j) {
+                        if (uargs[j] != to_app(u)->get_arg(1) || !is_var(vargs[j]) || vargs[j]->get_sort() != dom)
+                            continue;
+                        symbol x("x");
+                        return expr_ref(m.mk_lambda(1, &dom, &x, vargs[i]), m);
+                    }
+                }
+            }
+        }
+        return expr_ref(m);
+    }
 
     bool reaches_variable(expr* body, sort* s, sort* dom) {
         expr *l, *r;
@@ -5801,6 +5872,8 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
             symbol S("S");
             return expr_ref(m.mk_lambda(1, &dom, &S, m.mk_false()), m);
         }
+        if (expr_ref w = mk_fact_witness(body, s, dom))
+            return w;
         return mk_pair_witness(body, s, dom, fresh);
     }
 
@@ -5875,6 +5948,9 @@ public:
             size += get_num_exprs(m_fmls[i].fml());
         if (size > max_problem_size)
             return;
+        for (unsigned i = qhead(); i < qtail(); ++i)
+            if (!m_fmls[i].dep() && !has_free_vars(m_fmls[i].fml()))
+                cfg.add_fact(m_fmls[i].fml());
         for (unsigned i = qhead(); i < qtail(); ++i) {
             expr* f = m_fmls[i].fml();
             if (m_fmls[i].dep() || !has_quantifiers(f) || has_free_vars(f))

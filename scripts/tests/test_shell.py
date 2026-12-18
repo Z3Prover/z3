@@ -559,6 +559,21 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_fact_witness_instance(self):
+        # The fact gives F := lambda x. e (p x) with p x (F x) everywhere,
+        # which refutes the universal hypothesis at c := e (..). A fact about
+        # another predicate q supplies no such F.
+        for fact, proved in [("p", True), ("q", False)]:
+            with self.subTest(fact=fact):
+                (self.root / "lift.p").write_text(
+                    "thf(p_type,type,p:$i>$i>$o).\nthf(q_type,type,q:$i>$i>$o).\nthf(e_type,type,e:($i>$o)>$i).\n"
+                    f"thf(goal,conjecture,~ ((![X:$i]: ({fact} @ X @ (e @ (^[Y:$i]: (p @ X @ Y))))) & "
+                    "(![F:$i>$i]: ~ (p @ (e @ (^[X:$i]: ~ (p @ X @ (F @ X)))) @ "
+                    "(F @ (e @ (^[X:$i]: ~ (p @ X @ (F @ X))))))))).\n")
+                result = self.run_z3("-tptp", "-T:2", "lift.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_existential_witness_instances(self):
         declarations = ("thf(g_type,type,g:$i>$i>$i).\nthf(z_type,type,z:$i).\nthf(h_type,type,h:($i>$i)>$i).\n"
                         "thf(cst_type,type,cst:($i>$i)>$o).\n"
