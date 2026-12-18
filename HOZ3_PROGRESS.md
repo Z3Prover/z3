@@ -76,6 +76,7 @@
 | Lifted fact witnesses | 2286 | 2390 | 278 | 4495 |
 | Chain rule triggers | 2292 | 2390 | 272 | 4495 |
 | Horn saturation | 2295 | 2390 | 269 | 4495 |
+| Lambda argument soundness | 2291 | 2390 | 270 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -146,6 +147,7 @@
 | SYO262^5 function witness lifted from a fact | 0 | 1 | 1 |
 | SYO383^5, SYO385^5, ITP060^1 forward triggers for chain rules | 0 | 3 | 3 |
 | SYO386/387/388/391^5 bounded Horn saturation | 0 | 4 | 4 |
+| SEU927^5 (unsound before), SYO328^5 lambda-argument models | 1 | 0 | 2 |
 
 ## Reproduce the comparison
 
@@ -3013,6 +3015,69 @@ confirmed **four gains and no losses**:
 The other seven are 2.3–3.1 s GRA, ITP, NUM and SEU boundary problems
 solved by both binaries on recheck. There were no contradictory verdicts
 or new `BUG` results; Vampire measurements were reused.
+
+### SEU927^5: do not trust models of lambdas passed as arguments
+
+This cycle fixes the open soundness issue noted for `SEU927^5`, which Z3
+reported as `CounterSatisfiable` though it is a Theorem (Vampire,
+0.016 s). The conjecture says that a predicate on functions that holds
+for the identity and is closed under `j ↦ f ∘ j` holds for `f ∘ f`:
+`P (λu. u) ∧ (∀j. P j → P (λx. f (j x))) → P (λx. f (f x))`.
+Informally, `j := λu. u` gives `P (λx. f x)`, and `j := λx. f x` then
+gives `P (λx. f (f x))`.
+
+A four-line SMT-LIB reproducer, with `¬P f` as the goal, is also
+reported `sat`, even with E-matching only. The model is wrong on the
+ground facts:
+- It interprets `λu. u` as the constant array `const a!val!1`.
+- It evaluates `P (λu. u)` to false.
+
+Root cause: an array model fixes a λ-term only at the points where it is
+selected, plus a default. That is enough for β-redexes `(λx. t) s`, but
+not when the λ is itself an argument: a `select` index, as in `P (λu. u)`,
+or the argument of an uninterpreted function. The SMT context had a guard
+for this (`context::has_lambda()`). It has been vacuous since λ-terms
+became native enodes, because nothing registers them in
+`context::m_lambdas` anymore. MBQI then accepted models whose λ-values
+contradict their definitions. The array theory's own check
+(`has_non_beta_as_array`) exempts every `select` parent, including the
+index position.
+
+**Change** (`smt_context.cpp`, `smt_internalizer.cpp`). A new
+`context::has_lambda_argument()` detects relevant λ-enodes whose class is
+used as a `select` index or as a non-β argument of a non-array, non-basic
+function.
+- When MBQI reports `SAT`, or the problem is quantifier-free, and such a
+  λ exists, the sat claim is replaced by `unknown` (reason
+  `incomplete lambdas`).
+- Final checks still complete, so MBQI keeps producing instances from the
+  approximate model. When MBQI returns `RESTART`, the search continues as
+  before.
+- MBQI's auxiliary context (fake array support) is exempt, since its
+  candidate models are checked by the main context.
+
+A first version also gave up after `RESTART` rounds. It lost 25 fast
+theorems, such as `SYO530^1` and `SEU701^2`, whose proofs need a second
+MBQI round. It was fixed before publication.
+
+The regression test checks the SMT-LIB reproducer and the TPTP form of
+`SEU927^5`. Neither may be reported `sat` or `CounterSatisfiable`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved
+**2,291 of 4,495** problems versus **2,295** at baseline: four raw gains
+and eight raw losses. Paired rechecks of all twelve changed verdicts
+found one real change:
+- `SYO328^5`, which is genuinely `CounterSatisfiable`, now gives up
+  (0.03 s `CounterSatisfiable` → `GaveUp`).
+- Its only countermodel interprets λ-terms passed to `cP_0`, so it is the
+  same unverified kind of model that made `SEU927^5` unsound. This loss is
+  the price of soundness.
+
+The other eleven are 2.1–3.1 s GRA, ITP, NUM and SEU boundary problems
+solved by both binaries on recheck. `SEU927^5` changed from `BUG` to
+`GaveUp`, and `HOZ3.md` now has **no `BUG` rows**. Proving `SEU927^5`
+needs higher-order matching of `P (λx. f (j x))` against `P (λu. u)`. It
+remains a candidate for a later cycle.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
