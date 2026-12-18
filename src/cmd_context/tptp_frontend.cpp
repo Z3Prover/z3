@@ -6001,11 +6001,60 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         if (find_equation(body, 0, idx, s, w, budget))
             return w;
         if (m.is_bool(get_array_range(s))) {
+            if (!a.is_array(dom) && applied_only_to_variables(body, idx))
+                if (expr* c = find_constant(body, dom)) {
+                    symbol z("z");
+                    expr_ref w(m.mk_lambda(1, &dom, &z, m.mk_eq(m.mk_var(0, dom), c)), m);
+                    IF_VERBOSE(3, verbose_stream() << "(tptp.singleton-witness " << mk_pp(w, m) << ")\n");
+                    return w;
+                }
             budget = 4000;
             if (expr_ref g = mk_guard_witness(body, 0, idx, s, budget))
                 return g;
         }
         return expr_ref(m);
+    }
+
+    // The first uninterpreted constant of sort s in e. Superposition provers
+    // reach the singleton {c} by Leibniz equality elimination, which turns a
+    // set variable S into (= X) and imitation then picks X := c.
+    expr* find_constant(expr* e, sort* s) {
+        for (expr* t : subterms::all(expr_ref(e, m)))
+            if (is_app(t) && to_app(t)->get_num_args() == 0 && to_app(t)->get_family_id() == null_family_id &&
+                t->get_sort() == s)
+                return t;
+        return nullptr;
+    }
+
+    // Whether the binder var(idx) is applied in e only to variables, i.e.
+    // observed only through universal membership guards. Induction
+    // predicates, applied to terms such as P 0 or P (s x), are excluded:
+    // a singleton instance of an induction axiom only adds noise.
+    bool applied_only_to_variables(expr* e, unsigned idx) {
+        bool applied = false;
+        unsigned budget = 4000;
+        return only_variable_arguments(e, idx, applied, budget) && applied;
+    }
+
+    bool only_variable_arguments(expr* e, unsigned idx, bool& applied, unsigned& budget) {
+        if (budget == 0)
+            return false;
+        --budget;
+        if (is_quantifier(e))
+            return only_variable_arguments(to_quantifier(e)->get_expr(), idx + to_quantifier(e)->get_num_decls(), applied, budget);
+        if (!is_app(e))
+            return true;
+        if (a.is_select(e) && to_app(e)->get_num_args() == 2 && is_var(to_app(e)->get_arg(0)) &&
+            to_var(to_app(e)->get_arg(0))->get_idx() == idx) {
+            if (!is_var(to_app(e)->get_arg(1)))
+                return false;
+            applied = true;
+            return true;
+        }
+        for (expr* arg : *to_app(e))
+            if (!only_variable_arguments(arg, idx, applied, budget))
+                return false;
+        return true;
     }
 
     // For a set binder M guarding a universal forall gs. M g1 & .. => C, the

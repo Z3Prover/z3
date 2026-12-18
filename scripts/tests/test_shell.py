@@ -787,6 +787,26 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, closure)
 
+    def test_tptp_singleton_witness(self):
+        # The finite set Xe := {t} is built from the empty set by adding t,
+        # lies inside Xx since Xx t, and forces t into every superset. Without
+        # Xx t no finite subset of Xx need contain t.
+        def problem(has_t):
+            member = " & (Xx @ t)" if has_t else ""
+            return (
+                "thf(a_type,type,a:$tType).\nthf(t_type,type,t:a).\nthf(ca_type,type,cA:(a>$o)>$o).\n"
+                f"thf(goal,conjecture,![Xx:a>$o]: (((cA @ Xx){member}) => ?[Xe:a>$o]: ("
+                "(![X:(a>$o)>$o]: (((X @ ^[Y:a]: $false) & ![X0:a>$o]: ((X @ X0) => ![T0:a]: "
+                "((Xe @ T0) => (X @ ^[Z:a]: ((X0 @ Z) | (T0 = Z)))))) => (X @ Xe))) & "
+                "(![X0:a]: ((Xe @ X0) => (Xx @ X0))) & "
+                "(![Xy:a>$o]: (((cA @ Xy) & ![X0:a]: ((Xe @ X0) => (Xy @ X0))) => (Xy @ t)))))).\n")
+        for has_t in (True, False):
+            with self.subTest(has_t=has_t):
+                (self.root / "singleton.p").write_text(problem(has_t))
+                result = self.run_z3("-tptp", "-T:2", "singleton.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, has_t)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
