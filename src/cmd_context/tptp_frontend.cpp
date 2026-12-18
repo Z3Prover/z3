@@ -9106,17 +9106,55 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
         return s;
     }
 
+    // Does e contain forall y. exists xs. y = t, or forall x y. s = s' => x = y?
+    // A check without allocation: Skolemizing a copy perturbs AST ids.
+    void find_surjection_and_injection(expr* e, bool& surj, bool& inj) {
+        for (expr* t : subterms::all(expr_ref(e, m))) {
+            if (!is_forall(t))
+                continue;
+            quantifier* q = to_quantifier(t);
+            expr* body = q->get_expr();
+            expr *l, *r, *x, *y;
+            if (q->get_num_decls() == 1 && is_exists(body)) {
+                quantifier* ex = to_quantifier(body);
+                unsigned k = ex->get_num_decls();
+                if (m.is_eq(ex->get_expr(), l, r) && is_var(l) && to_var(l)->get_idx() == k)
+                    std::swap(l, r);
+                if (m.is_eq(ex->get_expr()) && is_app(l) && is_var(r) && to_var(r)->get_idx() == k)
+                    surj = true;
+            }
+            if (q->get_num_decls() == 2) {
+                expr *p = nullptr, *c = nullptr;
+                if (!m.is_implies(body, p, c) && m.is_or(body) && to_app(body)->get_num_args() == 2 &&
+                    m.is_not(to_app(body)->get_arg(0), p))
+                    c = to_app(body)->get_arg(1);
+                if (p && c && m.is_eq(p, l, r) && m.is_eq(c, x, y) && is_var(x) && is_var(y) && x != y && !m.is_bool(l))
+                    inj = true;
+            }
+        }
+    }
+
     // A surjection forall y. exists xs. y = h(u[xs]), once Skolemized, is
     // triggered only by its Skolem function: no ground term ever matches it,
     // while superposition rewrites any term y with it. It is instantiated
     // with the constants c of the conjecture and with h(c), whose instance
     // gives h(c) a preimage that injectivity of a composite through h can
     // cancel. Outer existentials, including the negated conjecture's, are
-    // Skolemized and conjunctions split to expose these constants.
+    // Skolemized and conjunctions split to expose these constants. This is
+    // only done when an injectivity property is present.
     void add_surjection_instances(unsigned& count) {
-        expr_ref_vector fmls(m);
+        bool surj = false, inj = false;
         for (unsigned i : indices())
+            find_surjection_and_injection(m_fmls[i].fml(), surj, inj);
+        if (!surj || !inj)
+            return;
+        expr_ref_vector fmls(m);
+        unsigned_vector start;
+        for (unsigned i : indices()) {
+            start.push_back(fmls.size());
             split(skolemize(m_fmls[i].fml(), true), fmls);
+        }
+        start.push_back(fmls.size());
         ptr_vector<app> heads;
         ptr_vector<expr> surjs;
         obj_hashtable<sort> demand;
@@ -9160,10 +9198,16 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
         }
         if (instances.empty())
             return;
-        for (unsigned i : indices())
-            m_fmls.update(i, dependent_expr(m, m.mk_true(), nullptr, nullptr));
-        for (expr* f : fmls)
-            m_fmls.add(dependent_expr(m, f, nullptr, nullptr));
+        // Replace only the formulas that were Skolemized or split.
+        unsigned head = qhead(), tail = qtail();
+        for (unsigned i = head, j = 0; i < tail; ++i, ++j) {
+            unsigned b = start[j], e = start[j + 1];
+            if (e == b + 1 && fmls.get(b) == m_fmls[i].fml())
+                continue;
+            m_fmls.update(i, dependent_expr(m, e > b ? fmls.get(b) : m.mk_true(), nullptr, nullptr));
+            for (unsigned k = b + 1; k < e; ++k)
+                m_fmls.add(dependent_expr(m, fmls.get(k), nullptr, nullptr));
+        }
         for (expr* f : instances)
             m_fmls.add(dependent_expr(m, f, nullptr, nullptr));
     }
