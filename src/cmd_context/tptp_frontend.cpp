@@ -7010,6 +7010,222 @@ private:
     };
 };
 
+// Uninterpreted constants of function sort A1 -> .. -> An -> B that occur
+// only as heads of full applications c a1 .. an are first-order symbols in
+// curried array clothing. Replacing each full application by f_c(a1, .., an)
+// for a fresh function f_c is an equisatisfiable renaming: a model of the
+// result gives c := lambda xs. f_c(xs). E-matching and MBQI work on
+// uninterpreted functions directly instead of nested array selects, which
+// matters for first-order problems stated in THF, such as Schubert's
+// steamroller. The pass applies only when the whole problem is first-order
+// in this sense.
+class tptp_uncurry_simplifier : public dependent_expr_simplifier {
+    array_util a;
+    obj_map<func_decl, func_decl*> m_fo;
+    func_decl_ref_vector m_pinned;
+
+    // The number of select layers of s and its flattened domain.
+    static bool layers(array_util& a, sort* s, ptr_vector<sort>& doms, unsigned& depth, sort*& range) {
+        depth = 0;
+        while (a.is_array(s)) {
+            for (unsigned j = 0; j < get_array_arity(s); ++j)
+                doms.push_back(get_array_domain(s, j));
+            s = get_array_range(s);
+            ++depth;
+        }
+        range = s;
+        return depth > 0;
+    }
+
+    static bool is_candidate(array_util& a, expr* e) {
+        return is_app(e) && to_app(e)->get_num_args() == 0 && to_app(e)->get_family_id() == null_family_id &&
+            a.is_array(e->get_sort());
+    }
+
+    // The head of a chain of selects, its arguments in application order and
+    // the number of layers.
+    static expr* peel(array_util& a, expr* e, ptr_vector<expr>& args, unsigned& depth) {
+        ptr_vector<app> chain;
+        depth = 0;
+        while (a.is_select(e)) {
+            chain.push_back(to_app(e));
+            e = to_app(e)->get_arg(0);
+            ++depth;
+        }
+        args.reset();
+        for (unsigned i = chain.size(); i-- > 0;)
+            for (unsigned j = 1; j < chain[i]->get_num_args(); ++j)
+                args.push_back(chain[i]->get_arg(j));
+        return e;
+    }
+
+    unsigned full_depth(func_decl* c) {
+        ptr_vector<sort> doms;
+        unsigned depth;
+        sort* range;
+        layers(a, c->get_range(), doms, depth, range);
+        return depth;
+    }
+
+    // Marks constants that occur other than as heads of full applications and
+    // collects the sorts of bound variables.
+    void collect(expr* root, obj_hashtable<func_decl>& seen, obj_hashtable<func_decl>& bad, obj_hashtable<sort>& var_sorts) {
+        expr_mark visited;
+        ptr_vector<expr> todo, args;
+        todo.push_back(root);
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            todo.pop_back();
+            if (visited.is_marked(e))
+                continue;
+            visited.mark(e, true);
+            if (is_quantifier(e)) {
+                quantifier* q = to_quantifier(e);
+                for (unsigned i = 0; i < q->get_num_decls(); ++i)
+                    var_sorts.insert(q->get_decl_sort(i));
+                todo.push_back(q->get_expr());
+                for (unsigned i = 0; i < q->get_num_patterns(); ++i)
+                    todo.push_back(q->get_pattern(i));
+                for (unsigned i = 0; i < q->get_num_no_patterns(); ++i)
+                    todo.push_back(q->get_no_pattern(i));
+                continue;
+            }
+            if (!is_app(e))
+                continue;
+            if (a.is_select(e)) {
+                unsigned depth;
+                expr* head = peel(a, e, args, depth);
+                if (is_candidate(a, head) && depth == full_depth(to_app(head)->get_decl())) {
+                    seen.insert(to_app(head)->get_decl());
+                    todo.append(args);
+                    continue;
+                }
+            }
+            if (is_candidate(a, e))
+                bad.insert(to_app(e)->get_decl());
+            for (expr* arg : *to_app(e))
+                todo.push_back(arg);
+        }
+    }
+
+    struct cfg : public default_rewriter_cfg {
+        tptp_uncurry_simplifier& s;
+        cfg(tptp_uncurry_simplifier& s) : s(s) {}
+        br_status reduce_app(func_decl* f, unsigned n, expr* const* args, expr_ref& result, proof_ref&) {
+            if (!s.a.is_select(f))
+                return BR_FAILED;
+            expr_ref sel(s.m.mk_app(f, n, args), s.m);
+            ptr_vector<expr> flat;
+            unsigned depth;
+            expr* head = peel(s.a, sel, flat, depth);
+            func_decl* g = nullptr;
+            if (!is_candidate(s.a, head) || !s.m_fo.find(to_app(head)->get_decl(), g) ||
+                depth != s.full_depth(to_app(head)->get_decl()))
+                return BR_FAILED;
+            result = s.m.mk_app(g, flat.size(), flat.data());
+            return BR_DONE;
+        }
+    };
+
+public:
+    tptp_uncurry_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), a(m), m_pinned(m) {}
+
+    char const* name() const override { return "tptp-uncurry"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled() || qhead() != 0)
+            return;
+        obj_hashtable<func_decl> seen, bad;
+        obj_hashtable<sort> var_sorts;
+        for (unsigned i : indices()) {
+            if (m_fmls[i].dep())
+                return;
+            collect(m_fmls[i].fml(), seen, bad, var_sorts);
+        }
+        // Only first-order problems in curried clothing are uncurried. Bound
+        // variables of function sort, such as P in ?[P:i>i>o]: .. P .., take
+        // constants and their partial applications as instances, and mixing
+        // uninterpreted functions with them or with curried constants
+        // hampers the array-based instantiation, trigger selection and model
+        // construction.
+        if (!bad.empty())
+            return;
+        for (sort* v : var_sorts)
+            if (a.is_array(v) || m.has_type_var(v))
+                return;
+        // Instances of polymorphic constants stay curried since axioms
+        // instantiated later in the core refer to them. Constants with
+        // higher-order arguments, as in eps @ (^[X]: ..), stay within reach of
+        // the array-based instantiation.
+        auto keep_curried = [&](func_decl* c) {
+            if (c->is_polymorphic())
+                return true;
+            ptr_vector<sort> doms;
+            unsigned depth;
+            sort* range;
+            layers(a, c->get_range(), doms, depth, range);
+            for (sort* d : doms)
+                if (a.is_array(d))
+                    return true;
+            return false;
+        };
+        m_fo.reset();
+        for (func_decl* c : seen)
+            if (keep_curried(c))
+                return;
+        for (func_decl* c : seen) {
+            ptr_vector<sort> doms;
+            unsigned depth;
+            sort* range;
+            layers(a, c->get_range(), doms, depth, range);
+            func_decl* g = m.mk_fresh_func_decl(c->get_name(), symbol::null, doms.size(), doms.data(), range, false);
+            m_pinned.push_back(c);
+            m_pinned.push_back(g);
+            m_fo.insert(c, g);
+        }
+        if (m_fo.empty())
+            return;
+        IF_VERBOSE(3, verbose_stream() << "(tptp.uncurry " << m_fo.size() << ")\n");
+        cfg c(*this);
+        rewriter_tpl<cfg> rw(m, false, c);
+        expr_ref r(m);
+        for (unsigned i : indices()) {
+            rw(m_fmls[i].fml(), r);
+            if (r != m_fmls[i].fml())
+                m_fmls.update(i, dependent_expr(m, r, nullptr, nullptr));
+        }
+        for (auto const& kv : m_fo) {
+            func_decl* c = kv.m_key;
+            func_decl* g = kv.m_value;
+            ptr_vector<sort> doms;
+            unsigned depth;
+            sort* range;
+            layers(a, c->get_range(), doms, depth, range);
+            unsigned n = doms.size();
+            expr_ref_vector vars(m);
+            for (unsigned i = 0; i < n; ++i)
+                vars.push_back(m.mk_var(n - 1 - i, doms[i]));
+            expr_ref fo(m.mk_app(g, vars.size(), vars.data()), m);
+            // c := lambda xs. f_c(xs), with one lambda per select layer.
+            expr_ref def(fo);
+            ptr_vector<sort> levels;
+            for (sort* l = c->get_range(); a.is_array(l); l = get_array_range(l))
+                levels.push_back(l);
+            for (unsigned j = levels.size(); j-- > 0;) {
+                sort* l = levels[j];
+                unsigned k = get_array_arity(l);
+                svector<symbol> names(k, symbol("x"));
+                ptr_vector<sort> ds;
+                for (unsigned i = 0; i < k; ++i)
+                    ds.push_back(get_array_domain(l, i));
+                def = m.mk_lambda(k, ds.data(), names.data(), def);
+            }
+            m_fmls.model_trail().push(c, def, nullptr, {});
+        }
+    }
+};
+
 // Bounded hyperresolution over the ground Horn fragment. Rules are clauses
 // forall xs. not h1 or .. or not hk [or c] and ground literals; hypotheses are
 // matched against derived ground atoms, and instantiated conclusions are
@@ -8094,7 +8310,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool do_leibniz_variables = tptp().leibniz_variables();
             bool choice = tptp().choice();
             bool bounded_overlaps = tptp().bounded_overlaps();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_uncurry = tptp().uncurry();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
@@ -8120,6 +8337,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 t->add_simplifier(alloc(tptp_polarity_equivalence_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_chain_trigger_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_horn_saturation_simplifier, m, st));
+                if (do_uncurry)
+                    t->add_simplifier(alloc(tptp_uncurry_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_untriggered_instance_simplifier, m, st));
                 return t.detach();
             };

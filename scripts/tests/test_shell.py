@@ -807,6 +807,71 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, has_t)
 
+    def test_tptp_uncurry_first_order_constants(self):
+        # Pelletier's steamroller with curried predicates: some animal eats an
+        # animal that eats grain. All predicates are only fully applied, so
+        # they become first-order symbols. Without the rule on what animals
+        # eat, nothing needs to eat grain.
+        def problem(full):
+            preds = ["animal", "wolf", "fox", "bird", "caterpillar", "snail", "grain", "plant"]
+            lines = [f"thf({p}_type,type,{p}:$i>$o)." for p in preds]
+            lines += ["thf(eats_type,type,eats:$i>$i>$o).", "thf(smaller_type,type,smaller:$i>$i>$o).",
+                      "thf(cf_type,type,cf:$i>$i).", "thf(sf_type,type,sf:$i>$i)."]
+            for p in ["wolf", "fox", "bird", "caterpillar", "snail"]:
+                lines.append(f"thf(a_{p}_type,type,a_{p}:$i).")
+                lines.append(f"thf(a_{p},axiom,{p} @ a_{p}).")
+                lines.append(f"thf({p}_animal,axiom,![X:$i]: (({p} @ X) => (animal @ X))).")
+            lines += [
+                "thf(a_grain_type,type,a_grain:$i).", "thf(a_grain,axiom,grain @ a_grain).",
+                "thf(grain_plant,axiom,![X:$i]: ((grain @ X) => (plant @ X))).",
+                "thf(cb,axiom,![C:$i,B:$i]: (((caterpillar @ C) & (bird @ B)) => (smaller @ C @ B))).",
+                "thf(sb,axiom,![S:$i,B:$i]: (((snail @ S) & (bird @ B)) => (smaller @ S @ B))).",
+                "thf(bf,axiom,![B:$i,F:$i]: (((bird @ B) & (fox @ F)) => (smaller @ B @ F))).",
+                "thf(fw,axiom,![F:$i,W:$i]: (((fox @ F) & (wolf @ W)) => (smaller @ F @ W))).",
+                "thf(wg,axiom,![W:$i,G:$i]: (((wolf @ W) & (grain @ G)) => ~(eats @ W @ G))).",
+                "thf(bc,axiom,![B:$i,C:$i]: (((bird @ B) & (caterpillar @ C)) => (eats @ B @ C))).",
+                "thf(bs,axiom,![B:$i,S:$i]: (((bird @ B) & (snail @ S)) => ~(eats @ B @ S))).",
+                "thf(cp,axiom,![C:$i]: ((caterpillar @ C) => ((plant @ (cf @ C)) & (eats @ C @ (cf @ C))))).",
+                "thf(sp,axiom,![S:$i]: ((snail @ S) => ((plant @ (sf @ S)) & (eats @ S @ (sf @ S))))).",
+                "thf(goal,conjecture,?[X:$i,Y:$i]: ((animal @ X) & (animal @ Y) & (eats @ X @ Y) & "
+                "![Z:$i]: ((grain @ Z) => (eats @ Y @ Z)))).",
+                "thf(wf,axiom,![W:$i,F:$i]: (((wolf @ W) & (fox @ F)) => ~(eats @ W @ F))).",
+            ]
+            if full:
+                lines.append("thf(eats_rule,axiom,![A:$i,P:$i,S:$i,O:$i]: (((animal @ A) & (plant @ P) & "
+                             "(animal @ S) & (plant @ O) & (smaller @ S @ A) & (eats @ S @ O)) => "
+                             "((eats @ A @ P) | (eats @ A @ S)))).")
+            return "\n".join(lines) + "\n"
+        for full in (True, False):
+            with self.subTest(full=full):
+                (self.root / "steamroller.p").write_text(problem(full))
+                result = self.run_z3("-tptp", "-T:3", "steamroller.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, full)
+        # The constant likes is the witness for P and must stay a term.
+        (self.root / "witness.p").write_text(
+            "thf(likes_type,type,likes:$i>$i>$o).\nthf(a_type,type,a:$i).\nthf(b_type,type,b:$i).\n"
+            "thf(ax,axiom,likes @ a @ b).\n"
+            "thf(goal,conjecture,?[P:$i>$i>$o]: ((P @ a @ b) & ~(P @ b @ b) & ~(P @ a @ a))).\n"
+            "thf(ax2,axiom,~(likes @ b @ b) & ~(likes @ a @ a)).\n")
+        result = self.run_z3("-tptp", "-T:3", "witness.p")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("% SZS status Theorem\n", result.stdout)
+        # d is partially applied, so the problem is not first-order and the
+        # sum s stays curried; triggers on s alone would miss the instance.
+        (self.root / "mixed.p").write_text(
+            "thf(n_type,type,n:$tType).\n"
+            + "".join(f"thf({c}_type,type,{c}:n).\n" for c in "abcd")
+            + "thf(ex_type,type,ex:(n>$o)>$o).\nthf(r_type,type,r:n>n>n>$o).\nthf(s_type,type,s:n>n>n).\n"
+            "thf(h1,axiom,ex @ (r @ a @ b)).\nthf(h2,axiom,ex @ (r @ c @ d)).\n"
+            "thf(trans,axiom,![X:n,Y:n,Z:n]: ((ex @ (r @ Y @ X)) => ((ex @ (r @ Z @ Y)) => (ex @ (r @ Z @ X))))).\n"
+            "thf(mono,axiom,![X:n,Y:n,Z:n]: ((ex @ (r @ X @ Y)) => (ex @ (r @ (s @ X @ Z) @ (s @ Y @ Z))))).\n"
+            "thf(comm,axiom,![X:n,Y:n]: ((s @ X @ Y) = (s @ Y @ X))).\n"
+            "thf(goal,conjecture,ex @ (r @ (s @ a @ c) @ (s @ b @ d))).\n")
+        result = self.run_z3("-tptp", "-T:3", "mixed.p")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
@@ -1214,7 +1279,7 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         result = self.run_z3("-tptp", "-T:5", "bounded_overlaps.p")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("% SZS status Theorem\n", result.stdout)
-        result = self.run_z3("-tptp", "-T:2", "tptp.bounded_overlaps=false", "bounded_overlaps.p")
+        result = self.run_z3("-tptp", "-T:2", "tptp.bounded_overlaps=false", "tptp.uncurry=false", "bounded_overlaps.p")
         self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
     def test_tptp_leibniz_variable_instance(self):
@@ -1309,7 +1374,7 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("% SZS status Theorem\n", result.stdout)
         # Multi-patterns of partial applications in[X] and pow[A] loop.
-        result = self.run_z3("-tptp", "-T:2", "tptp.curried_patterns=false", "curried.p")
+        result = self.run_z3("-tptp", "-T:2", "tptp.curried_patterns=false", "tptp.uncurry=false", "curried.p")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("% SZS status Theorem\n", result.stdout)
 

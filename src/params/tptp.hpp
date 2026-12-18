@@ -26,7 +26,8 @@ Abstract:
   BOOL_  (choice,                  "choice",                 true,   "assume the axiom of choice, as TPTP's primary THF status does; enables rewrites that reverse Skolemization of function variables") \
   BOOL_  (function_witnesses,      "function_witnesses",     true,   "instantiate top-level universals over function sorts with Skolem function witnesses of top-level existentials of the same sort") \
   BOOL_  (leibniz_variables,       "leibniz_variables",      true,   "instantiate a universal predicate variable P applied to a universally bound variable with the Leibniz witnesses (fun z => z != w) or (fun z => z = w) for a fresh universal w") \
-  BOOL_  (curried_patterns,        "curried_patterns",       true,   "do not decompose curried applications into looping multi-patterns of partial applications (sets pi.curried_patterns)")
+  BOOL_  (curried_patterns,        "curried_patterns",       true,   "do not decompose curried applications into looping multi-patterns of partial applications (sets pi.curried_patterns)") \
+  BOOL_  (uncurry,                 "uncurry",                true,   "replace uninterpreted constants of function sort that occur only fully applied by first-order function symbols")
 
 Z3_DEFINE_MODULE_PARAMS(tptp, "tptp", TPTP_LIST, "TPTP frontend parameters");
 
