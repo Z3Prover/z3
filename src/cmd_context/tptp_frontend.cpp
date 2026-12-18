@@ -9208,8 +9208,11 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
     static constexpr unsigned max_decls = 4;
     static constexpr unsigned max_instances = 16;
     static constexpr unsigned max_constants = 8;
+    static constexpr unsigned max_fact_size = 64;
     array_util a;
     std::shared_ptr<tptp_goal_info> m_info;
+    bool m_extremal;
+    bool m_point_induction;
 
     // Number of quantifiers, other than lambdas, under a lambda in e.
     unsigned num_quantifiers_in_lambdas(expr* e) {
@@ -9550,9 +9553,129 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
             m_fmls.add(dependent_expr(m, f, nullptr, nullptr));
     }
 
+    // The conclusion V[t] of a rule forall V. not premises or V[t] over a
+    // predicate V, given as the disjunct, or nullptr. The premises must
+    // quantify over V, as the step case of an induction does, and t must not
+    // contain V.
+    expr* point_conclusion(quantifier* q) {
+        if (!is_forall(q) || q->get_num_decls() != 1)
+            return nullptr;
+        sort* s = q->get_decl_sort(0);
+        if (!a.is_array(s) || get_array_arity(s) != 1 || !m.is_bool(get_array_range(s)))
+            return nullptr;
+        expr* body = q->get_expr();
+        expr *x, *y;
+        ptr_vector<expr> disjuncts;
+        if (m.is_implies(body, x, y)) {
+            disjuncts.push_back(x);
+            disjuncts.push_back(y);
+        }
+        else if (m.is_or(body))
+            disjuncts.append(to_app(body)->get_num_args(), to_app(body)->get_args());
+        else
+            return nullptr;
+        expr* conclusion = nullptr;
+        bool quantified_premise = false;
+        for (expr* d : disjuncts) {
+            if (a.is_select(d) && to_app(d)->get_num_args() == 2 && is_var(to_app(d)->get_arg(0)) &&
+                to_var(to_app(d)->get_arg(0))->get_idx() == 0) {
+                expr_free_vars fv(to_app(d)->get_arg(1));
+                if (!fv.contains(0))
+                    conclusion = d;
+            }
+            else if (has_quantifiers(d))
+                quantified_premise = true;
+        }
+        return quantified_premise ? conclusion : nullptr;
+    }
+
+    bool has_point_rule(expr* e) {
+        for (expr* t : subterms::all(expr_ref(e, m)))
+            if (is_forall(t) && point_conclusion(to_quantifier(t)))
+                return true;
+        return false;
+    }
+
+    // An induction rule forall V. not base or not step or V[t] proves a goal
+    // F(t) about a closed term t only for V := lambda y. not F[t := y], as in
+    // goal induction. Superposition finds this instance by unifying V[t]
+    // with the goal literal. After Skolemizing outer existentials, including
+    // those of the negated conjecture, and splitting conjunctions, the small
+    // closed facts F about the rule's conclusion term t, which must mention a
+    // constant of the goal, are abstracted.
+    void add_point_induction_instances(unsigned& count) {
+        bool found = false;
+        for (unsigned i : indices())
+            if (has_point_rule(m_fmls[i].fml())) {
+                found = true;
+                break;
+            }
+        if (!found)
+            return;
+        expr_ref_vector fmls(m);
+        unsigned_vector start;
+        for (unsigned i : indices()) {
+            start.push_back(fmls.size());
+            split(skolemize(m_fmls[i].fml(), true), fmls);
+        }
+        start.push_back(fmls.size());
+        var_subst subst(m);
+        th_rewriter rewrite(m);
+        expr_ref_vector instances(m);
+        for (expr* r : fmls) {
+            if (!is_forall(r))
+                continue;
+            quantifier* q = to_quantifier(r);
+            expr* conclusion = point_conclusion(q);
+            if (!conclusion)
+                continue;
+            expr* t = to_app(conclusion)->get_arg(1);
+            if (has_free_vars(t))
+                continue;
+            bool about = false;
+            for (expr* s : subterms::all(expr_ref(t, m)))
+                about |= is_uninterp_const(s) && m_info->about_goal(to_app(s)->get_decl());
+            if (!about)
+                continue;
+            ptr_vector<expr> facts;
+            for (expr* f : fmls) {
+                if (f == r || has_free_vars(f) || get_num_exprs(f) > max_fact_size || !occurs(t, f) ||
+                    (is_forall(f) && point_conclusion(to_quantifier(f))))
+                    continue;
+                facts.push_back(f);
+            }
+            if (facts.empty() || count >= max_instances)
+                continue;
+            expr_ref F(::mk_and(m, facts.size(), facts.data()), m);
+            expr_ref body = expr_abstract(m, 0, 1, &t, F);
+            sort* T = t->get_sort();
+            symbol name("y");
+            expr_ref p(m.mk_lambda(1, &T, &name, m.mk_not(body)), m);
+            expr_ref instance = subst(q->get_expr(), p);
+            rewrite(instance);
+            IF_VERBOSE(3, verbose_stream() << "(tptp.point-induction " << mk_pp(t, m) << " " << mk_pp(F, m) << ")\n");
+            instances.push_back(instance);
+            ++count;
+        }
+        if (instances.empty())
+            return;
+        unsigned head = qhead(), tail = qtail();
+        for (unsigned i = head, j = 0; i < tail; ++i, ++j) {
+            unsigned b = start[j], e = start[j + 1];
+            if (e == b + 1 && fmls.get(b) == m_fmls[i].fml())
+                continue;
+            m_fmls.update(i, dependent_expr(m, e > b ? fmls.get(b) : m.mk_true(), nullptr, nullptr));
+            for (unsigned k = b + 1; k < e; ++k)
+                m_fmls.add(dependent_expr(m, fmls.get(k), nullptr, nullptr));
+        }
+        for (expr* f : instances)
+            m_fmls.add(dependent_expr(m, f, nullptr, nullptr));
+    }
+
 public:
-    tptp_extremal_instance_simplifier(ast_manager& m, dependent_expr_state& s, std::shared_ptr<tptp_goal_info> info) :
-        dependent_expr_simplifier(m, s), a(m), m_info(std::move(info)) {}
+    tptp_extremal_instance_simplifier(ast_manager& m, dependent_expr_state& s, std::shared_ptr<tptp_goal_info> info,
+                                      bool extremal, bool point_induction) :
+        dependent_expr_simplifier(m, s), a(m), m_info(std::move(info)), m_extremal(extremal), m_point_induction(point_induction) {}
 
     char const* name() const override { return "tptp-extremal-instance"; }
 
@@ -9564,13 +9687,17 @@ public:
                 return;
         unsigned count = 0;
         unsigned head = qhead(), tail = qtail();
-        for (unsigned i = head; i < tail; ++i) {
-            expr* f = m_fmls[i].fml();
-            if (is_forall(f) && has_quantifiers(to_quantifier(f)->get_expr()))
-                add_set_instances(to_quantifier(f), count);
+        if (m_extremal) {
+            for (unsigned i = head; i < tail; ++i) {
+                expr* f = m_fmls[i].fml();
+                if (is_forall(f) && has_quantifiers(to_quantifier(f)->get_expr()))
+                    add_set_instances(to_quantifier(f), count);
+            }
+            add_retraction_instances(count);
+            add_surjection_instances(count);
         }
-        add_retraction_instances(count);
-        add_surjection_instances(count);
+        if (m_point_induction)
+            add_point_induction_instances(count);
     }
 };
 
@@ -10343,8 +10470,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 t->add_simplifier(alloc(tptp_untriggered_instance_simplifier, m, st));
                 if (do_diagonal)
                     t->add_simplifier(alloc(tptp_diagonal_simplifier, m, st));
-                if (do_extremal)
-                    t->add_simplifier(alloc(tptp_extremal_instance_simplifier, m, st, goal_info));
+                if (do_extremal || do_goal_induction)
+                    t->add_simplifier(alloc(tptp_extremal_instance_simplifier, m, st, goal_info, do_extremal, do_goal_induction));
                 if (do_goal_induction)
                     t->add_simplifier(alloc(tptp_goal_induction_simplifier, m, st, goal_info));
                 if (do_lift)

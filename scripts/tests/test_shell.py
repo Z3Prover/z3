@@ -1053,6 +1053,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 else:
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_point_induction(self):
+        # PUZ108^5: y is reachable from x in an even number of s-steps when
+        # every set containing x and closed under s o s contains y. Shifting
+        # x and y by s needs the hypothesis at V := lambda z. P (s z), where P
+        # is the Skolem set of the goal. Shifting only y is not valid.
+        def problem(shift_x):
+            x = "(s @ Xx)" if shift_x else "Xx"
+            return ("thf(s_type,type,s:$i>$i).\nthf(e2_type,type,e2:$i>$i>$o).\n"
+                    "thf(e2_def,definition,e2 = (^[Xx:$i,Xy:$i]: ![Xp:$i>$o]: "
+                    "(((Xp @ Xx) & ![Xu:$i]: ((Xp @ Xu) => (Xp @ (s @ (s @ Xu))))) => (Xp @ Xy)))).\n"
+                    f"thf(goal,conjecture,![Xx:$i,Xy:$i]: ((e2 @ Xx @ Xy) => (e2 @ {x} @ (s @ Xy)))).\n")
+        for shift_x, options, proved in ((True, [], True), (False, [], False),
+                                         (True, ["tptp.goal_induction=false"], False)):
+            with self.subTest(shift_x=shift_x, options=options):
+                (self.root / "even.p").write_text(problem(shift_x))
+                result = self.run_z3("-tptp", "-T:3", *options, "even.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_diagonal_witnesses(self):
         # Cantor: no G maps $i onto $i > $o (diagonal lambda x. ~ G x x), and
         # none maps onto $i > $i when s has no fixed point (lambda x. s (G x x)).
