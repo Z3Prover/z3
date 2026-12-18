@@ -98,6 +98,7 @@
 | Extremal instances | 2412 | 2390 | 211 | 4495 |
 | Surjection instances | 2416 | 2390 | 209 | 4495 |
 | Partial pointwise functions | 2411 | 2390 | 210 | 4495 |
+| Skolemized function variables | 2441 | 2390 | 205 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -190,6 +191,7 @@
 | QUA005^1, QUA006^1 and 1 more: extremal set and retraction instances | 0 | 3 | 3 |
 | SET741^4: surjection instances at goal constants | 0 | 1 | 1 |
 | SYO244^5 and 4 more: un-Skolemizing partially applied function variables | 0 | 5 | 5 |
+| SEV019^5 and 18 more: Skolemizing function variables into first-order functions | 0 | 19 | 19 |
 
 ## Reproduce the comparison
 
@@ -5006,6 +5008,122 @@ table and graphic show the measured **2,411**.
 `iff` or `ite` that Z3 Skolemizes after case splitting is still
 rewritten. A cost-based choice between Skolemizing and using choice
 would generalize this.
+
+## Cycle: Skolemizing function variables into first-order functions (SEV019^5)
+
+**Problem.** `SEV019^5` (Vampire 0.088 s) assumes that every `x` lies in
+a nonempty set `P` that is a `Q`-class of each of its members:
+`∀x ∃P. (∃z. P z) ∧ (∀x0. P x0 → ∀y. P y ↔ Q x0 y) ∧ P x`. It concludes
+that `Q` is reflexive, symmetric and transitive. Z3 timed out.
+
+**Informal proof.** Let `P_x` be the set for `x`. Since `x ∈ P_x`, the
+class condition at `x0 := x` gives `P_x = Q x`.
+- Reflexivity: `x ∈ P_x = Q x`.
+- Symmetry: if `Q x y`, then `y ∈ P_x`, so `P_x = Q y`, and `x ∈ P_x`
+  gives `Q y x`.
+- Transitivity: if `Q x y` and `Q y z`, then `y ∈ P_x`, so `Q y = P_x`.
+  Hence `z ∈ P_x = Q x`.
+
+**Vampire's key inference.** Vampire Skolemizes `P` as a binary symbol
+`sK6(x, y)` and clausifies the class condition into first-order clauses
+`¬sK6(x, x0) ∨ (Q x0 y ⇔ sK6(x, y))`. AVATAR splits the three goals, and
+each closes by a few resolution steps with `sK6(x, x)`. After
+Skolemization the problem is purely first-order.
+
+**Why Z3 failed.** `tptp_uncurry_simplifier` turns problems that are
+first-order in curried clothing into uninterpreted functions, for
+example `Q x y` instead of `select(select(Q, x), y)`. It refused this
+problem because it has a bound variable of function sort, `∃P`. Z3's own
+Skolemization then made `P` an array-valued function `sk(x)`, and
+E-matching over `select(sk(x), y)` and `select(select(Q, x0), y)` cycled
+through about 27k conflicts without the right instances. Disabling
+E-matching (pure MBQI) proves it. A hand-written first-order version is
+unsat in 0.35 s.
+
+**Change.** The uncurry pass now Skolemizes function variables itself:
+- **Select.** A quantifier is selected when it is effectively
+  existential (`∃` at positive or `∀` at negative polarity), is
+  reachable from the root through `not`, `and`, `or`, `implies` and
+  quantifiers only, and is never reached in a position of the other
+  polarity. Its function variables must occur only fully applied and
+  have first-order flattened sorts. This check does not allocate.
+- **Skolemize.** Each variable becomes a fresh first-order function of
+  the enclosing binders and its own arguments, so `P @ y` becomes
+  `sk_P(x, y)`. The binder is removed and the remaining de Bruijn
+  indices are renumbered.
+- **Uncurry.** The usual uncurrying then applies, because no bound
+  variable of function sort remains.
+
+Skolemization preserves satisfiability, so the change is sound.
+
+**Refinement.** The first sweep (commit `90d8a54ac`) had 18 paired gains (all but `GRA113^1`)
+and 5 paired losses: `ALG277^5`, `ALG279^5`, `SEV000^5`, `SEV001^5`
+(Theorem → Timeout) and `SYN995^1` (CounterSatisfiable → GaveUp).
+- In all 5, Skolemization fired but no curried constant was uncurried.
+  The pass only renamed function variables that Z3 Skolemizes anyway,
+  and this lost the array form that other parts of the solver use, such
+  as the Leibniz handling in `SYN995^1`.
+- All gains also uncurry constants: `cQ` in `SEV019^5`, and the colour
+  relations `r` and `b` in the GRA problems, whose infinity axiom
+  `∃F. inj F ∧ ¬surj F` binds a function variable.
+- The final version (commit `d403fe8d4`) Skolemizes only when curried
+  constants are uncurried too. All 5 losses are solved again.
+
+**Tests.**
+- `test_tptp_uncurry_skolemized_function_variables` checks three cases:
+  - the SEV019 problem is `Theorem`;
+  - without the conjunct `P @ X`, it is not proved, since `Q` need not
+    be reflexive;
+  - with `tptp.uncurry=false`, it is not proved.
+
+  The previous binary fails the first case.
+- `test_tptp_pointwise_predicate_elimination` now also accepts a kept
+  `P` that is Skolemized into a first-order `P!n`.
+
+**Sweep.** Commit `d403fe8d4` solved 2,441 problems, against 2,411 for
+the previous binary. All 30 changed verdicts were rechecked with both
+binaries at the same 5-second limit; 19 are paired gains:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEV019^5` | Timeout | Theorem 0.056 s | Theorem 0.088 s |
+| `GRA086^1` | Timeout | Unsatisfiable 0.170 s | Timeout |
+| `GRA089^1` | Timeout | Unsatisfiable 1.008 s | Timeout |
+| `GRA090^1` | Timeout | Unsatisfiable 0.317 s | Timeout |
+| `GRA091^1` | Timeout | Unsatisfiable 0.672 s | Timeout |
+| `GRA092^1` | Timeout | Unsatisfiable 0.927 s | Timeout |
+| `GRA096^1` | Timeout | Unsatisfiable 0.156 s | Timeout |
+| `GRA097^1` | Timeout | Unsatisfiable 1.614 s | Timeout |
+| `GRA098^1` | Timeout | Unsatisfiable 1.313 s | Timeout |
+| `GRA099^1` | Timeout | Unsatisfiable 1.104 s | Timeout |
+| `GRA100^1` | Timeout | Unsatisfiable 1.140 s | Timeout |
+| `GRA105^1` | Timeout | Unsatisfiable 0.647 s | Timeout |
+| `GRA106^1` | Timeout | Unsatisfiable 1.501 s | Timeout |
+| `GRA107^1` | Timeout | Unsatisfiable 0.501 s | Timeout |
+| `GRA108^1` | Timeout | Unsatisfiable 1.781 s | Timeout |
+| `GRA109^1` | Timeout | Unsatisfiable 0.541 s | Timeout |
+| `GRA112^1` | Timeout | Unsatisfiable 0.426 s | Timeout |
+| `GRA113^1` | Timeout | Unsatisfiable 0.688 s | Timeout |
+| `GRA114^1` | Timeout | Unsatisfiable 1.059 s | Timeout |
+
+The GRA problems are Ramsey-style colouring problems. Vampire times out
+on all of them within 5 s.
+
+The other 11 measured gains are solved by both binaries on recheck:
+- `GRA102^1` and `GRA111^1` were already solved, in 3.5 s and 4.9 s;
+  they now take 0.8 s.
+- `ITP040^2`, `ITP140^2`, `ITP141^2`, `ITP171^2`, `ITP173^2`,
+  `ITP193^2`, `NUM654^4`, `NUM656^4` and `NUM658^4` take 2.6–3.7 s with
+  both binaries; their measured changes are load noise.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,423**, 19 above the previous adjusted total; the
+table and graphic show the measured **2,441**.
+
+**Open.** Problems with function variables but no curried constants
+keep the array form. Other passes that work on the array form, such as
+the Leibniz and witness passes, should be taught to use first-order
+Skolem functions before Skolemization is applied more widely.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
