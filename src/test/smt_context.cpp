@@ -626,6 +626,29 @@ static void check_sat_core_recfun_user_pop() {
     }
 }
 
+// The default core (theory_recfun) asserts the clauses that tie the case predicate of an enabled
+// guard to its conditions when a round of iterative deepening starts. A guard enabled in a check
+// inside a user scope stayed enabled after the pop, but its clauses were popped: the case predicate
+// was then free, and the next check could pick the body of a case whose conditions do not hold.
+// f(0) = 2, f(1) = 1, f(2) = 1, f(3) = 0, f(4) = 0, f(5) = -1, f(6) = -1.
+static void check_smt_recfun_user_pop_enabled_guards() {
+    char const* def =
+        "(declare-const x Int)\n"
+        "(declare-const y Int)\n"
+        "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 2 (ite (= (mod n 2) 0) (f (- n 1)) (- (f (- n 2)) 1))))\n"
+        "(assert (and (<= 0 x) (<= x 6)))\n"
+        "(assert (= (f x) y))\n";
+    check_recfun_output((std::string(def) +
+        "(push)\n(assert (= (f 5) y))\n(check-sat)\n(pop)\n(assert (= y 7))\n(check-sat)\n").c_str(),
+        "sat\nunsat\n");
+    check_recfun_output((std::string(def) +
+        "(push)\n(assert (<= y (f y)))\n(check-sat)\n(pop)\n(assert (= y 7))\n(check-sat)\n").c_str(),
+        "sat\nunsat\n");
+    check_recfun_output((std::string(def) +
+        "(push)\n(check-sat)\n(pop)\n(push)\n(assert (= y 7))\n(check-sat)\n(pop)\n(assert (= y (- 1)))\n(check-sat)\n").c_str(),
+        "sat\nunsat\nsat\n");
+}
+
 static void check_euf_completion_canonical() {
     for (char const* term : {"(cos 0.0)", "(^ 2.0 0.0)"}) {
         for (char const* prefix : {
@@ -4063,6 +4086,7 @@ void tst_smt_context()
     }
 
     check_sat_core_recfun_user_pop();
+    check_smt_recfun_user_pop_enabled_guards();
 
     check_sat_smt_model(
         "(declare-sort H 0)\n"
