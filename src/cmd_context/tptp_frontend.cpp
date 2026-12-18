@@ -5912,7 +5912,117 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         expr_ref w(m);
         if (find_equation(body, 0, idx, s, w, budget))
             return w;
+        if (m.is_bool(get_array_range(s))) {
+            budget = 4000;
+            if (expr_ref g = mk_guard_witness(body, 0, idx, s, budget))
+                return g;
+        }
         return expr_ref(m);
+    }
+
+    // For a set binder M guarding a universal forall gs. M g1 & .. => C, the
+    // conjuncts psi(g) of C that mention a single guarded variable g, neither
+    // M nor other variables bound below M, give M := lambda x. psi(x): the
+    // members of M are required to satisfy psi. E.g. the closure condition
+    // forall G H. M G & M H => M (G o H) & (forall y. P y => P (G y)) gives
+    // M := lambda G. forall y. P y => P (G y), the P-preserving functions.
+    expr_ref mk_guard_witness(expr* e, unsigned d, unsigned idx, sort* s, unsigned& budget) {
+        if (budget == 0 || !m.is_bool(e))
+            return expr_ref(m);
+        --budget;
+        if (is_quantifier(e)) {
+            if (is_lambda(e))
+                return expr_ref(m);
+            quantifier* q = to_quantifier(e);
+            unsigned k = q->get_num_decls();
+            if (expr_ref w = guard_comprehension(q->get_expr(), d + k, k, idx, s))
+                return w;
+            return mk_guard_witness(q->get_expr(), d + k, idx, s, budget);
+        }
+        if (m.is_not(e) || m.is_and(e) || m.is_or(e) || m.is_implies(e))
+            for (expr* arg : *to_app(e))
+                if (expr_ref w = mk_guard_witness(arg, d, idx, s, budget))
+                    return w;
+        return expr_ref(m);
+    }
+
+    void flatten_clause(expr* e, bool neg, ptr_vector<expr>& guards, ptr_vector<expr>& concls) {
+        expr *a1, *a2;
+        if (m.is_not(e, a1))
+            flatten_clause(a1, !neg, guards, concls);
+        else if (!neg && m.is_or(e))
+            for (expr* arg : *to_app(e))
+                flatten_clause(arg, false, guards, concls);
+        else if (neg && m.is_and(e))
+            for (expr* arg : *to_app(e))
+                flatten_clause(arg, true, guards, concls);
+        else if (!neg && m.is_implies(e, a1, a2)) {
+            flatten_clause(a1, true, guards, concls);
+            flatten_clause(a2, false, guards, concls);
+        }
+        else if (neg)
+            guards.push_back(e);
+        else
+            concls.push_back(e);
+    }
+
+    // body is the body of a quantifier with k decls, at depth d below M's body.
+    expr_ref guard_comprehension(expr* body, unsigned d, unsigned k, unsigned idx, sort* s) {
+        ptr_vector<expr> guards, concls;
+        flatten_clause(body, false, guards, concls);
+        unsigned mvar = idx + d;
+        sort* dom = get_array_domain(s, 0);
+        uint_set guarded;
+        for (expr* g : guards)
+            if (a.is_select(g) && to_app(g)->get_num_args() == 2 && is_var(to_app(g)->get_arg(0)) &&
+                to_var(to_app(g)->get_arg(0))->get_idx() == mvar && is_var(to_app(g)->get_arg(1)) &&
+                to_var(to_app(g)->get_arg(1))->get_idx() < k)
+                guarded.insert(to_var(to_app(g)->get_arg(1))->get_idx());
+        if (guarded.empty())
+            return expr_ref(m);
+        expr_ref_vector parts(m);
+        ptr_vector<expr> conjuncts;
+        for (expr* c : concls) {
+            conjuncts.reset();
+            conjuncts.push_back(c);
+            for (unsigned i = 0; i < conjuncts.size(); ++i) {
+                expr* psi = conjuncts[i];
+                if (m.is_and(psi)) {
+                    for (expr* arg : *to_app(psi))
+                        conjuncts.push_back(arg);
+                    continue;
+                }
+                used_vars uv;
+                uv.process(psi);
+                unsigned g = UINT_MAX;
+                bool ok = true;
+                for (unsigned j = 0; ok && j < uv.get_max_found_var_idx_plus_1(); ++j) {
+                    if (!uv.get(j))
+                        continue;
+                    if (j == mvar || (j < d && !guarded.contains(j)) || (j < d && g != UINT_MAX && g != j))
+                        ok = false;
+                    else if (j < d)
+                        g = j;
+                }
+                if (!ok || g == UINT_MAX)
+                    continue;
+                // The guarded variable becomes the lambda binder; variables
+                // bound above the quantifier move to depth 0 below M.
+                expr_ref_vector subst(m);
+                for (unsigned j = 0; j < uv.get_max_found_var_idx_plus_1(); ++j) {
+                    sort* srt = uv.get(j) ? uv.get(j) : m.mk_bool_sort();
+                    subst.push_back(j == g ? m.mk_var(0, dom) : j >= d ? m.mk_var(j - d + 1, srt) : m.mk_var(0, srt));
+                }
+                var_subst vs(m, false);
+                parts.push_back(vs(psi, subst.size(), subst.data()));
+            }
+        }
+        if (parts.empty())
+            return expr_ref(m);
+        symbol x("x");
+        expr_ref w(m.mk_lambda(1, &dom, &x, mk_and(parts)), m);
+        IF_VERBOSE(3, verbose_stream() << "(tptp.guard-witness " << mk_pp(w, m) << ")\n");
+        return w;
     }
 
     // Collects the argument sorts of all (curried) levels of s and its final range.

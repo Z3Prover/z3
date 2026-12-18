@@ -748,6 +748,23 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, with_k, result.stdout)
 
+    def test_tptp_guard_comprehension_witness(self):
+        # The closure condition forall G H. M G & M H => .. & (P-preservation
+        # of G) suggests M := the P-preserving functions, which contain the
+        # identity and are closed under composition. A constant function
+        # need not preserve P, so the second goal does not follow.
+        closure = ("![G:$i>$i,H:$i>$i]: (((M @ G) & (M @ H)) => ((M @ ^[X:$i]: (G @ (H @ X))) & "
+                   "![Y:$i]: ((P @ Y) => (P @ (G @ Y)))))")
+        cases = [(f"![P:$i>$o]: ?[M:($i>$i)>$o]: ((M @ ^[X:$i]: X) & {closure})", True),
+                 (f"![P:$i>$o]: ?[M:($i>$i)>$o]: ((M @ ^[X:$i]: c) & {closure})", False)]
+        for goal, proved in cases:
+            with self.subTest(goal=goal):
+                (self.root / "guard.p").write_text(
+                    f"thf(c_type,type,c:$i).\nthf(goal,conjecture,{goal}).\n")
+                result = self.run_z3("-tptp", "-T:2", "guard.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
