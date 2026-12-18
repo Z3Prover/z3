@@ -851,6 +851,8 @@ bool pattern_inference_cfg::reduce_quantifier(
             // variables are costly, and applications of an outer predicate
             // variable to a pulled variable match every application.
             unsigned num_inner = q2->get_num_decls() - q->get_num_decls();
+            app_ref_buffer all_skolem_free(m);
+            all_skolem_free.append(skolem_free.size(), skolem_free.data());
             unsigned j = 0;
             for (unsigned i = 0; i < skolem_free.size(); ++i)
                 if (skolem_free[i]->get_num_args() == 1 && !selects_on_outer_var(skolem_free[i], num_inner))
@@ -866,6 +868,22 @@ bool pattern_inference_cfg::reduce_quantifier(
                     for (app* p : skolem_free)
                         verbose_stream() << "  " << mk_ismt2_pp(p, m, 2) << "\n";
                     verbose_stream() << ")\n"; );
+                return true;
+            }
+            // A Skolem set witness of a nested existential, such as p!0(x)
+            // for forall x. exists p : A -> Bool. ..., typically occurs
+            // only in instances of q itself, so the pattern starves when no
+            // single Skolem-free term covers x. Fall back to the patterns that
+            // avoid_skolems would give the pulled quantifier: Skolem-free
+            // multi-patterns, or none, which leaves it to model-based
+            // instantiation.
+            array_util au(m);
+            if (any_of(new_patterns, [&](app* p) { return au.is_array(p->get_arg(0)) && m.is_bool(get_array_range(p->get_arg(0)->get_sort())); })) {
+                quantifier_ref pulled_q(m.update_quantifier(q2, all_skolem_free.size(), (expr**) all_skolem_free.data(), q2->get_expr()), m);
+                if (weight != pulled_q->get_weight())
+                    pulled_q = m.update_quantifier_weight(pulled_q, weight);
+                result = pulled_q;
+                IF_VERBOSE(10, verbose_stream() << "(smt.inferred-patterns :qid " << q->get_qid() << " :dead-skolem-witness)\n");
                 return true;
             }
         }

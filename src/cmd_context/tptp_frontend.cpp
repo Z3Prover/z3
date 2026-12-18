@@ -6376,7 +6376,8 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
                     return false;
             return match(qp->get_expr(), qt->get_expr(), depth + qp->get_num_decls(), fidx, s, w, budget);
         }
-        if (!is_app(p) || !is_app(t) || to_app(p)->get_decl() != to_app(t)->get_decl())
+        if (!is_app(p) || !is_app(t) || to_app(p)->get_decl() != to_app(t)->get_decl() ||
+            to_app(p)->get_num_args() != to_app(t)->get_num_args())
             return false;
         app* ap = to_app(p);
         app* at = to_app(t);
@@ -8483,7 +8484,8 @@ class tptp_equational_simplifier : public dependent_expr_simplifier {
             b[idx] = t;
             return true;
         }
-        if (!is_app(p) || !is_app(t) || to_app(p)->get_decl() != to_app(t)->get_decl())
+        if (!is_app(p) || !is_app(t) || to_app(p)->get_decl() != to_app(t)->get_decl() ||
+            to_app(p)->get_num_args() != to_app(t)->get_num_args())
             return false;
         for (unsigned i = 0; i < to_app(p)->get_num_args(); ++i)
             if (!match(to_app(p)->get_arg(i), to_app(t)->get_arg(i), b))

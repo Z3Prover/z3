@@ -892,6 +892,31 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, inverse)
 
+    def test_tptp_skolem_witness_patterns(self):
+        # If every x lies in a unique Q-class P, then Q is an equivalence.
+        # The Skolem class p!0(x) is no usable trigger for forall x, and
+        # projection matching must cope with conjunctions of different
+        # arities. Without P x, the empty class makes Q arbitrary.
+        def problem(member):
+            cls = "(![U:a]: ((P @ U) => ![V:a]: ((P @ V) <=> (q @ U @ V))))"
+            ocls = cls.replace("P @", "R @")
+            exists = "?[Z:a]: (P @ Z)"
+            lines = ["thf(a_type,type,a:$tType).", "thf(q_type,type,q:a>a>$o).",
+                     "thf(goal,conjecture,"
+                     f"((![P:a>$o]: (({exists} & {cls}) => {exists})"
+                     f" & ![X:a]: ?[P:a>$o]: ({exists} & {cls}"
+                     + (" & (P @ X)" if member else "") +
+                     f" & ![R:a>$o]: ((?[Z:a]: (R @ Z) & {ocls} & (R @ X)) => (R = P))))"
+                     " => (![X:a]: (q @ X @ X) & ![X:a,Y:a]: ((q @ X @ Y) => (q @ Y @ X))"
+                     " & ![X:a,Y:a,Z:a]: (((q @ X @ Y) & (q @ Y @ Z)) => (q @ X @ Z)))))."]
+            return "\n".join(lines) + "\n"
+        for member in (True, False):
+            with self.subTest(member=member):
+                (self.root / "classes.p").write_text(problem(member))
+                result = self.run_z3("-tptp", "-T:3", "classes.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, member)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
