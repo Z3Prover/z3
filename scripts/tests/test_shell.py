@@ -964,6 +964,34 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 else:
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_lift_quantified_lambdas(self):
+        # Nested choice: eps picks X with exists Y. R X Y, then epsii picks Y.
+        # The set lambda X. exists Y. R X Y must be lifted to a function of R
+        # so that its quantifier is Skolemized during preprocessing. Without
+        # the premise exists X Y. R X Y, the goal does not follow.
+        decls = ["thf(eps_type,type,eps:($i>$o)>$i).",
+                 "thf(epsii_type,type,epsii:(($i>$i)>$o)>$i>$i).",
+                 "thf(c1,axiom,![P:$i>$o]: ((?[X:$i]: (P @ X)) => (P @ (eps @ P)))).",
+                 "thf(c2,axiom,![P:($i>$i)>$o]: ((?[X:$i>$i]: (P @ X)) => (P @ (epsii @ P))))."]
+        a = "(eps @ ^[X:$i]: ?[Y:$i>$i]: (R @ X @ Y))"
+        concl = f"(R @ {a} @ (epsii @ (R @ {a})))"
+        premise = "(?[X:$i,Y:$i>$i]: (R @ X @ Y))"
+        def goal(prem):
+            body = f"({prem} => {concl})" if prem else concl
+            return f"thf(goal,conjecture,![R:$i>($i>$i)>$o]: {body})."
+        cases = [("lifted", goal(premise), [], "Theorem"),
+                 ("no-premise", goal(None), [], None),
+                 ("ablation", goal(premise), ["tptp.lift_lambdas=false"], None)]
+        for name, conjecture, params, status in cases:
+            with self.subTest(case=name):
+                (self.root / "lift.p").write_text("\n".join(decls + [conjecture]) + "\n")
+                result = self.run_z3("-tptp", "-T:3", *params, "lift.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if status:
+                    self.assertIn(f"% SZS status {status}\n", result.stdout)
+                else:
+                    self.assertNotIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels

@@ -3,10 +3,13 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -8683,6 +8686,293 @@ public:
     }
 };
 
+// A predicate lambda whose body is quantified, such as the set
+// lambda x. exists y. R x y passed to a choice operator in eps (lambda x. ..),
+// is only beta-reduced when E-matching instantiates an axiom over it. The
+// reduct is then a quantified atom created during search, which the SMT
+// core neither Skolemizes nor instantiates. Lambda lifting replaces each
+// such lambda by f(ys), for a fresh f over its free variables ys, and adds
+// the definition of f as the two implications
+//   forall ys xs. f(ys)[xs] => body   and   forall ys xs. body => f(ys)[xs]
+// which preprocessing Skolemizes and puts in NNF like any other axiom.
+// Arrays are extensional, so f(ys) = lambda xs. body follows and the
+// replacement preserves equivalence. Lambdas are lifted only when their body
+// has an outer existential (in effect) that uses the lambda's variables:
+// universal bodies are handled by the SMT core when assigned true.
+class tptp_lambda_lifting_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_lifts = 16;
+    static constexpr unsigned max_depth = 512;
+    array_util a;
+    expr_ref_vector m_defs;
+    expr_ref_vector m_pinned;
+    expr_ref_vector m_visited;
+    func_decl_ref_vector m_lifted;
+    obj_map<quantifier, expr*> m_lifts;
+    obj_hashtable<func_decl> m_defined;
+    // For each enclosing binder, innermost last: whether its variable may be
+    // a parameter of a lifted function. Existential variables become Skolem
+    // terms and lambda variables are parameters of an enclosing definition.
+    // Universal variables are allowed only at first-order sorts: an instance
+    // with a set, such as the empty set, simplifies a lambda but not f(ys).
+    bool_vector m_parameter;
+    std::map<std::tuple<expr*, unsigned, unsigned>, expr*> m_cache;
+    unsigned m_scope = 0, m_num_scopes = 0, m_depth = 0;
+
+    // Some quantifier in the body of a lambda with n variables uses one of
+    // them. Otherwise the quantified subformulas are fixed truth values
+    // that the SMT core handles as ordinary atoms.
+    bool uses_lambda_variable(expr* body, unsigned n) {
+        std::set<std::pair<expr*, unsigned>> seen;
+        svector<std::pair<expr*, unsigned>> todo;
+        todo.push_back({ body, 0 });
+        while (!todo.empty()) {
+            auto [e, d] = todo.back();
+            todo.pop_back();
+            if (!has_quantifiers(e) || !seen.insert({ e, d }).second)
+                continue;
+            if (is_quantifier(e)) {
+                if (!is_lambda(e)) {
+                    expr_free_vars fv(e);
+                    for (unsigned i = d; i < d + n && i < fv.size(); ++i)
+                        if (fv[i])
+                            return true;
+                }
+                todo.push_back({ to_quantifier(e)->get_expr(), d + to_quantifier(e)->get_num_decls() });
+            }
+            else if (is_app(e))
+                for (expr* arg : *to_app(e))
+                    todo.push_back({ arg, d });
+        }
+        return false;
+    }
+
+    // A quantifier of e that is not nested in another quantifier is
+    // existential in effect, so asserting e true needs a Skolem witness.
+    bool has_outer_existential(expr* e, int pol) {
+        if (is_quantifier(e))
+            return !is_lambda(e) && (pol == 0 || (is_exists(e) ? pol > 0 : pol < 0));
+        if (!is_app(e) || !has_quantifiers(e))
+            return false;
+        app* t = to_app(e);
+        for (unsigned i = 0; i < t->get_num_args(); ++i) {
+            int p;
+            if (m.is_not(t))
+                p = -pol;
+            else if (m.is_and(t) || m.is_or(t))
+                p = pol;
+            else if (m.is_implies(t))
+                p = i == 0 ? -pol : pol;
+            else if ((m.is_eq(t) && m.is_bool(t->get_arg(0))) || (m.is_ite(t) && i == 0))
+                p = 0;
+            else if (m.is_ite(t))
+                p = pol;
+            else
+                continue;
+            if (has_outer_existential(t->get_arg(i), p))
+                return true;
+        }
+        return false;
+    }
+
+    bool binds_array(expr* e) {
+        if (!is_lambda(e))
+            return false;
+        quantifier* q = to_quantifier(e);
+        for (unsigned j = 0; j < q->get_num_decls(); ++j)
+            if (a.is_array(q->get_decl_sort(j)))
+                return true;
+        return false;
+    }
+
+    bool can_lift(quantifier* lam) {
+        if (!m.is_bool(lam->get_expr()) || !has_outer_existential(lam->get_expr(), 1) ||
+            !uses_lambda_variable(lam->get_expr(), lam->get_num_decls()))
+            return false;
+        expr_free_vars fv(lam);
+        for (unsigned i = 0; i < fv.size(); ++i)
+            if (fv[i] && a.is_array(fv[i]) && (i >= m_parameter.size() || !m_parameter[m_parameter.size() - 1 - i]))
+                return false;
+        return true;
+    }
+
+    expr* lift(quantifier* lam) {
+        expr* cached = nullptr;
+        if (m_lifts.find(lam, cached))
+            return cached;
+        if (m_lifts.size() >= max_lifts)
+            return lam;
+        unsigned n = lam->get_num_decls();
+        expr* body = lam->get_expr();
+        expr_free_vars fv(lam);
+        // Free variables i_1 < .. < i_k of the lambda in its context.
+        unsigned_vector idx;
+        ptr_vector<sort> dom;
+        for (unsigned i = 0; i < fv.size(); ++i)
+            if (fv[i]) {
+                idx.push_back(i);
+                dom.push_back(fv[i]);
+            }
+        unsigned k = idx.size();
+        func_decl* f = m.mk_fresh_func_decl("lift", k, dom.data(), lam->get_sort(), false);
+        m_lifted.push_back(f);
+        ptr_buffer<expr> args;
+        for (unsigned i : idx)
+            args.push_back(m.mk_var(i, fv[i]));
+        expr_ref result(m.mk_app(f, args.size(), args.data()), m);
+        // In the definition, the lambda's variables keep indices 0..n-1
+        // and its free variable i_j becomes n + j - 1.
+        expr_ref_vector subst(m);
+        unsigned size = fv.size() + n;
+        for (unsigned j = 0; j < size; ++j)
+            subst.push_back(nullptr);
+        for (unsigned j = 0; j < n; ++j)
+            subst[j] = m.mk_var(j, lam->get_decl_sort(n - 1 - j));
+        for (unsigned j = 0; j < k; ++j)
+            subst[n + idx[j]] = m.mk_var(n + j, dom[j]);
+        for (unsigned j = 0; j < size; ++j)
+            if (!subst.get(j))
+                subst[j] = m.mk_var(j, m.mk_bool_sort());
+        var_subst vs(m, false);
+        expr_ref def_body = vs(body, subst);
+        ptr_buffer<expr> fargs;
+        for (unsigned j = 0; j < k; ++j)
+            fargs.push_back(m.mk_var(n + j, dom[j]));
+        expr_ref fy(m.mk_app(f, fargs.size(), fargs.data()), m);
+        ptr_buffer<expr> sel_args;
+        sel_args.push_back(fy);
+        for (unsigned j = 0; j < n; ++j)
+            sel_args.push_back(m.mk_var(n - 1 - j, lam->get_decl_sort(j)));
+        expr_ref app(a.mk_select(sel_args.size(), sel_args.data()), m);
+        ptr_buffer<sort> sorts;
+        buffer<symbol> names;
+        for (unsigned j = k; j-- > 0; ) {
+            sorts.push_back(dom[j]);
+            names.push_back(symbol(j));
+        }
+        for (unsigned j = 0; j < n; ++j) {
+            sorts.push_back(lam->get_decl_sort(j));
+            names.push_back(lam->get_decl_name(j));
+        }
+        expr* pat = m.mk_pattern(to_app(app));
+        m_defs.push_back(m.mk_forall(sorts.size(), sorts.data(), names.data(), m.mk_implies(app, def_body),
+                                     0, symbol::null, symbol::null, 1, &pat));
+        m_defs.push_back(m.mk_forall(sorts.size(), sorts.data(), names.data(), m.mk_implies(def_body, app)));
+        m_pinned.push_back(lam);
+        m_pinned.push_back(result);
+        m_lifts.insert(lam, result);
+        IF_VERBOSE(3, verbose_stream() << "(tptp.lambda-lift " << f->get_name() << " " << mk_pp(lam, m) << ")\n");
+        return result;
+    }
+
+    // pol is the polarity of e (1, -1, or 0 for both). A top-level definition
+    // c = lambda xs. body over sets xs is kept, and so is any lambda equated
+    // to c: lifting would hide the lambda from model construction for
+    // satisfiable problems and from extensionality between lambdas, as in
+    // c != lambda xs. body2. Their bodies are lifted.
+    expr* visit(expr* e, int pol, bool liftable) {
+        if (!has_quantifiers(e) || m_depth > max_depth)
+            return e;
+        auto key = std::make_tuple(e, (unsigned)(2 * (pol + 1) + liftable), m_scope);
+        auto it = m_cache.find(key);
+        if (it != m_cache.end())
+            return it->second;
+        flet<unsigned> _depth(m_depth, m_depth + 1);
+        expr* r = e;
+        if (is_app(e)) {
+            app* t = to_app(e);
+            ptr_buffer<expr> args;
+            bool changed = false;
+            for (unsigned i = 0; i < t->get_num_args(); ++i) {
+                int p = 0;
+                if (m.is_not(t))
+                    p = -pol;
+                else if (m.is_and(t) || m.is_or(t))
+                    p = pol;
+                else if (m.is_implies(t))
+                    p = i == 0 ? -pol : pol;
+                else if (m.is_ite(t) && m.is_bool(t))
+                    p = i == 0 ? 0 : pol;
+                bool keep = m.is_eq(t) && is_lambda(t->get_arg(i)) && is_uninterp_const(t->get_arg(1 - i)) &&
+                    m_defined.contains(to_app(t->get_arg(1 - i))->get_decl());
+                expr* r_arg = visit(t->get_arg(i), p, !keep);
+                changed |= r_arg != t->get_arg(i);
+                args.push_back(r_arg);
+            }
+            if (changed)
+                r = m.mk_app(t->get_decl(), args.size(), args.data());
+        }
+        else if (is_quantifier(e)) {
+            quantifier* q = to_quantifier(e);
+            bool ex = is_lambda(q) || (is_exists(q) && pol > 0) || (is_forall(q) && pol < 0);
+            unsigned n = q->get_num_decls();
+            expr* body;
+            {
+                flet<unsigned> _scope(m_scope, ++m_num_scopes);
+                for (unsigned j = 0; j < n; ++j)
+                    m_parameter.push_back(ex);
+                body = visit(q->get_expr(), is_lambda(q) ? 0 : pol, true);
+                m_parameter.shrink(m_parameter.size() - n);
+            }
+            if (body != q->get_expr())
+                r = m.update_quantifier(q, body);
+            if (is_lambda(q) && liftable && (m_lifts.contains(to_quantifier(r)) || can_lift(to_quantifier(r))))
+                r = lift(to_quantifier(r));
+        }
+        m_visited.push_back(r);
+        m_cache[key] = r;
+        return r;
+    }
+
+public:
+    tptp_lambda_lifting_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), a(m), m_defs(m), m_pinned(m), m_visited(m), m_lifted(m) {}
+
+    char const* name() const override { return "tptp-lambda-lifting"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        unsigned tail = qtail();
+        for (unsigned i = qhead(); i < tail; ++i) {
+            expr *f = m_fmls[i].fml(), *lhs, *rhs;
+            if (!m.is_eq(f, lhs, rhs))
+                continue;
+            if (is_lambda(lhs))
+                std::swap(lhs, rhs);
+            if (is_uninterp_const(lhs) && binds_array(rhs))
+                m_defined.insert(to_app(lhs)->get_decl());
+        }
+        // A lambda lifted in one formula is replaced in all formulas, also in
+        // earlier ones and where it is not lifted by itself, so that shared
+        // subformulas, such as a definition and the goal, stay identical.
+        for (unsigned round = 0; round < 2; ++round) {
+            unsigned num_lifts = m_lifts.size();
+            for (unsigned i = qhead(); i < tail; ++i) {
+                expr* f = m_fmls[i].fml();
+                if (m_fmls[i].dep() || has_free_vars(f) || !has_quantifiers(f))
+                    continue;
+                m_parameter.reset();
+                expr_ref r(visit(f, 1, true), m);
+                if (r != f)
+                    m_fmls.update(i, dependent_expr(m, r, nullptr, nullptr));
+            }
+            m_cache.clear();
+            m_visited.reset();
+            if (num_lifts == m_lifts.size())
+                break;
+        }
+        for (expr* d : m_defs)
+            m_fmls.add(dependent_expr(m, d, nullptr, nullptr));
+        for (func_decl* f : m_lifted)
+            m_fmls.model_trail().hide(f);
+        m_defs.reset();
+        m_lifted.reset();
+        // Keeping visited terms alive would shift AST ids, and with them the
+        // search, even when nothing is lifted.
+        m_cache.clear();
+        m_visited.reset();
+    }
+};
 // A shrinking equality can overlap an instance of another equality without
 // waiting for the common redex to appear as a ground E-matching term.
 class tptp_equational_simplifier : public dependent_expr_simplifier {
@@ -8965,7 +9255,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool do_narrowing = tptp().narrowing();
             bool do_injectivity = tptp().injectivity();
             bool do_unification = tptp().unification_witnesses();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_lift = tptp().lift_lambdas();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
@@ -9000,6 +9291,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 if (do_uncurry)
                     t->add_simplifier(alloc(tptp_uncurry_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_untriggered_instance_simplifier, m, st));
+                if (do_lift)
+                    t->add_simplifier(alloc(tptp_lambda_lifting_simplifier, m, st));
                 return t.detach();
             };
             ctx.set_simplifier_factory(factory);

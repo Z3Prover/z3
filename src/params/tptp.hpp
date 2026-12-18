@@ -30,7 +30,8 @@ Abstract:
   BOOL_  (uncurry,                 "uncurry",                true,   "replace uninterpreted constants of function sort that occur only fully applied by first-order function symbols") \
   BOOL_  (narrowing,               "narrowing",              true,   "find witnesses of existential equational goals by bounded narrowing with the universal equations") \
   BOOL_  (injectivity,             "injectivity",            true,   "add a fresh left inverse for each closed function asserted to be injective, as in Vampire's injectivity rule") \
-  BOOL_  (unification_witnesses,   "unification_witnesses",  true,   "instantiate a function variable F in exists F. F ss = t goals (or forall F. F ss != t axioms) with closed arguments by higher-order unification with projection and imitation")
+  BOOL_  (unification_witnesses,   "unification_witnesses",  true,   "instantiate a function variable F in exists F. F ss = t goals (or forall F. F ss != t axioms) with closed arguments by higher-order unification with projection and imitation") \
+  BOOL_  (lift_lambdas,            "lift_lambdas",           true,   "replace predicate lambdas whose bodies need Skolem witnesses by fresh functions of their free variables, defined by two implications, so the quantifiers are Skolemized and instantiated during preprocessing")
 
 Z3_DEFINE_MODULE_PARAMS(tptp, "tptp", TPTP_LIST, "TPTP frontend parameters");
 
