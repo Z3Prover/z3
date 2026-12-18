@@ -6297,6 +6297,172 @@ public:
     }
 };
 
+// A top-level universal whose variables occur only as arguments of built-in
+// operators such as equality, e.g. the case split
+// forall x. x = 1 or exists w. x = 1 + w, has no trigger: E-matching never
+// instantiates it, while superposition provers use it by unifying x with any
+// term. Top-level witnesses of equations, such as exists u. y = x + u, are
+// Skolemized to fresh constants, which preserves satisfiability, and the
+// universal is instantiated with these witnesses: they are known only
+// through their equation, so the case split is what relates them to other
+// terms.
+class tptp_untriggered_instance_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_formulas = 32;
+    static constexpr unsigned max_constants = 16;
+    static constexpr unsigned max_instances = 32;
+
+    // Does var(idx), at binder depth d, occur as an argument of an
+    // uninterpreted function or array select in e?
+    bool occurs_in_app(expr* e, unsigned idx, unsigned d, bool& occurs) {
+        if (is_var(e)) {
+            occurs |= to_var(e)->get_idx() == idx + d;
+            return false;
+        }
+        if (is_quantifier(e)) {
+            quantifier* q = to_quantifier(e);
+            return occurs_in_app(q->get_expr(), idx, d + q->get_num_decls(), occurs);
+        }
+        app* a = to_app(e);
+        bool basic = a->get_family_id() == m.get_basic_family_id();
+        for (expr* arg : *a) {
+            if (!basic && is_var(arg) && to_var(arg)->get_idx() == idx + d)
+                return true;
+            if (occurs_in_app(arg, idx, d, occurs))
+                return true;
+        }
+        return false;
+    }
+
+    bool is_uninterpreted_sort(sort* s) const { return m.is_uninterp(s); }
+
+    // f is universal over the decls of the result: forall q, or not (exists q).
+    quantifier* as_universal(expr* f, bool& negated) {
+        expr* g;
+        negated = m.is_not(f, g);
+        if (negated && is_exists(g))
+            return to_quantifier(g);
+        if (!negated && is_forall(f))
+            return to_quantifier(f);
+        return nullptr;
+    }
+
+    bool has_lambda(expr* e) {
+        for (expr* t : subterms::all(expr_ref(e, m)))
+            if (is_lambda(t))
+                return true;
+        return false;
+    }
+
+    bool is_untriggered(quantifier* q) {
+        unsigned n = q->get_num_decls();
+        if (n > 2 || get_num_exprs(q) > 512 || has_lambda(q->get_expr()))
+            return false;
+        for (unsigned k = 0; k < n; ++k) {
+            bool occurs = false;
+            if (!is_uninterpreted_sort(q->get_decl_sort(k)) || occurs_in_app(q->get_expr(), n - 1 - k, 0, occurs) || !occurs)
+                return false;
+        }
+        return true;
+    }
+
+public:
+    tptp_untriggered_instance_simplifier(ast_manager& m, dependent_expr_state& s) : dependent_expr_simplifier(m, s) {}
+
+    char const* name() const override { return "tptp-untriggered-instance"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled() || qtail() - qhead() > max_formulas)
+            return;
+        obj_hashtable<sort> demand;
+        unsigned_vector candidates;
+        for (unsigned i : indices()) {
+            if (m_fmls[i].dep())
+                return;
+            bool negated;
+            quantifier* q = as_universal(m_fmls[i].fml(), negated);
+            if (!q || !is_untriggered(q))
+                continue;
+            candidates.push_back(i);
+            for (unsigned k = 0; k < q->get_num_decls(); ++k)
+                demand.insert(q->get_decl_sort(k));
+        }
+        if (candidates.empty())
+            return;
+        // Skolemize top-level existentials over the demanded sorts; their
+        // witnesses are the instantiation terms.
+        var_subst subst(m);
+        expr_ref_vector pinned(m);
+        obj_map<sort, ptr_vector<expr>> constants;
+        for (unsigned i : indices()) {
+            expr* f = m_fmls[i].fml();
+            expr* g;
+            bool negated = m.is_not(f, g);
+            quantifier* ex = nullptr;
+            if (!negated && is_exists(f))
+                ex = to_quantifier(f);
+            else if (negated && is_forall(g))
+                ex = to_quantifier(g);
+            if (!ex || ex->get_num_decls() > 4)
+                continue;
+            // Only witnesses of equations such as exists u. y = x + u, whose
+            // constant the case split can relate to other terms.
+            expr* eq = ex->get_expr();
+            if (negated && !m.is_not(eq, eq))
+                continue;
+            if (!m.is_eq(eq) || m.is_bool(to_app(eq)->get_arg(0)))
+                continue;
+            bool demanded = true;
+            for (unsigned k = 0; k < ex->get_num_decls(); ++k)
+                demanded &= demand.contains(ex->get_decl_sort(k));
+            if (!demanded)
+                continue;
+            expr_ref_vector consts(m);
+            for (unsigned k = 0; k < ex->get_num_decls(); ++k) {
+                consts.push_back(m.mk_fresh_const(ex->get_decl_name(k).str(), ex->get_decl_sort(k)));
+                pinned.push_back(consts.back());
+                constants.insert_if_not_there(consts.back()->get_sort(), ptr_vector<expr>()).push_back(consts.back());
+            }
+            expr_ref body = subst(ex->get_expr(), consts);
+            if (negated)
+                body = m.mk_not(body);
+            m_fmls.update(i, dependent_expr(m, body, nullptr, nullptr));
+        }
+        if (constants.empty())
+            return;
+        for (unsigned i : candidates) {
+            bool negated;
+            quantifier* q = as_universal(m_fmls[i].fml(), negated);
+            unsigned n = q->get_num_decls();
+            ptr_vector<ptr_vector<expr>> domains;
+            unsigned total = 1;
+            for (unsigned k = 0; k < n; ++k) {
+                auto* entry = constants.find_core(q->get_decl_sort(k));
+                if (!entry || entry->get_data().m_value.size() > max_constants) {
+                    total = 0;
+                    break;
+                }
+                domains.push_back(&entry->get_data().m_value);
+                total *= domains.back()->size();
+            }
+            if (total == 0 || total > max_instances)
+                continue;
+            IF_VERBOSE(3, verbose_stream() << "(tptp.untriggered-instances " << total << ")\n");
+            expr_ref_vector args(m);
+            for (unsigned t = 0; t < total; ++t) {
+                args.reset();
+                for (unsigned k = 0, rest = t; k < n; ++k) {
+                    args.push_back((*domains[k])[rest % domains[k]->size()]);
+                    rest /= domains[k]->size();
+                }
+                expr_ref inst = subst(q->get_expr(), args);
+                if (negated)
+                    inst = m.mk_not(inst);
+                m_fmls.add(dependent_expr(m, inst, nullptr, nullptr));
+            }
+        }
+    }
+};
+
 // An equation between Boolean formulas whose sides agree up to pushing
 // negations inward, e.g. (not exists A. P A and Q A) = (forall A. not P A or
 // not Q A), is true; when one side agrees with the negation of the other,
@@ -7592,6 +7758,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 t->add_simplifier(alloc(tptp_polarity_equivalence_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_chain_trigger_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_horn_saturation_simplifier, m, st));
+                t->add_simplifier(alloc(tptp_untriggered_instance_simplifier, m, st));
                 return t.detach();
             };
             ctx.set_simplifier_factory(factory);

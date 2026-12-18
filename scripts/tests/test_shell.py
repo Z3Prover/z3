@@ -705,6 +705,27 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_untriggered_case_split(self):
+        # forall X. X = one | exists W. X = one + W has no trigger: X occurs
+        # only in equations. Its instance at the witness U of y = x + U
+        # splits into y = x + one and, by the shift law, y = (x + one) + W.
+        # Without commutativity y = one + x does not follow.
+        for concl, proved in [("(pl @ x @ one)", True), ("(pl @ one @ x)", False)]:
+            with self.subTest(concl=concl):
+                (self.root / "cases.p").write_text(
+                    "thf(nat_type,type,nat:$tType).\n"
+                    "thf(x_type,type,x:nat).\nthf(y_type,type,y:nat).\nthf(one_type,type,one:nat).\n"
+                    "thf(pl_type,type,pl:nat>nat>nat).\n"
+                    "thf(m,axiom,?[U:nat]: (y = (pl @ x @ U))).\n"
+                    "thf(cases,axiom,![X:nat]: ((X = one) | ?[W:nat]: (X = (pl @ one @ W)))).\n"
+                    "thf(shift,axiom,![A:nat,W:nat]: "
+                    "((pl @ A @ (pl @ one @ W)) = (pl @ (pl @ A @ one) @ W))).\n"
+                    "thf(goal,conjecture,(![W:nat]: (y != (pl @ (pl @ x @ one) @ W))) "
+                    f"=> (y = {concl})).\n")
+                result = self.run_z3("-tptp", "-T:2", "cases.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
