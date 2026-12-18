@@ -8860,6 +8860,9 @@ public:
 // with the constants of the conjecture
 // and the Skolem constants of top-level existentials over its sort, such as
 // the negated conjecture.
+// (3) A surjection forall y. exists xs. y = h(u[xs]) is instantiated with
+// the constants c of the conjecture and with h(c); see
+// add_surjection_instances.
 // Instances of universals are sound, and Skolemization preserves
 // satisfiability.
 class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
@@ -9029,6 +9032,142 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
         }
     }
 
+    // e with existentials in positive positions (universals in negative ones)
+    // that are not under another quantifier replaced by fresh constants.
+    expr_ref skolemize(expr* e, bool pos) {
+        expr *x, *y;
+        if (m.is_not(e, x))
+            return expr_ref(m.mk_not(skolemize(x, !pos)), m);
+        if (m.is_implies(e, x, y))
+            return expr_ref(m.mk_implies(skolemize(x, !pos), skolemize(y, pos)), m);
+        if (m.is_and(e) || m.is_or(e)) {
+            expr_ref_vector args(m);
+            for (expr* arg : *to_app(e))
+                args.push_back(skolemize(arg, pos));
+            return expr_ref(m.mk_app(to_app(e)->get_decl(), args.size(), args.data()), m);
+        }
+        if (is_quantifier(e) && !is_lambda(e) && is_exists(e) == pos &&
+            to_quantifier(e)->get_num_decls() <= max_decls) {
+            quantifier* q = to_quantifier(e);
+            expr_ref_vector consts(m);
+            for (unsigned k = 0; k < q->get_num_decls(); ++k)
+                consts.push_back(m.mk_fresh_const(q->get_decl_name(k).str(), q->get_decl_sort(k)));
+            var_subst subst(m);
+            return skolemize(subst(q->get_expr(), consts), pos);
+        }
+        return expr_ref(e, m);
+    }
+
+    // Conjuncts of e, through and and not or.
+    void split(expr* e, expr_ref_vector& out) {
+        expr* x;
+        if (m.is_and(e)) {
+            for (expr* arg : *to_app(e))
+                split(arg, out);
+        }
+        else if (m.is_not(e, x) && m.is_or(x)) {
+            for (expr* arg : *to_app(x))
+                split(mk_not(m, arg), out);
+        }
+        else if (m.is_not(e, x) && m.is_not(x, x))
+            split(x, out);
+        else
+            out.push_back(e);
+    }
+
+    // For forall y. exists xs. y = t[xs] with y not in t and t = h(u) for a
+    // closed unary function or array h, the sort of y and t's head.
+    sort* surjection_sort(expr* f, app*& head) {
+        if (!is_forall(f) || to_quantifier(f)->get_num_decls() != 1)
+            return nullptr;
+        expr* body = to_quantifier(f)->get_expr();
+        if (!is_exists(body))
+            return nullptr;
+        quantifier* ex = to_quantifier(body);
+        unsigned k = ex->get_num_decls();
+        expr *l, *r;
+        if (!m.is_eq(ex->get_expr(), l, r))
+            return nullptr;
+        if (is_var(l) && to_var(l)->get_idx() == k)
+            std::swap(l, r);
+        if (!is_var(r) || to_var(r)->get_idx() != k || !m.is_uninterp(r->get_sort()) || !is_app(l))
+            return nullptr;
+        expr_free_vars fv(l);
+        if (fv.contains(k))
+            return nullptr;
+        app* t = to_app(l);
+        sort* s = r->get_sort();
+        bool closed_select = a.is_select(t) && t->get_num_args() == 2 && !has_free_vars(t->get_arg(0)) &&
+            t->get_arg(1)->get_sort() == s;
+        bool unary = is_uninterp(t) && t->get_num_args() == 1 && t->get_arg(0)->get_sort() == s;
+        if (!closed_select && !unary)
+            return nullptr;
+        head = t;
+        return s;
+    }
+
+    // A surjection forall y. exists xs. y = h(u[xs]), once Skolemized, is
+    // triggered only by its Skolem function: no ground term ever matches it,
+    // while superposition rewrites any term y with it. It is instantiated
+    // with the constants c of the conjecture and with h(c), whose instance
+    // gives h(c) a preimage that injectivity of a composite through h can
+    // cancel. Outer existentials, including the negated conjecture's, are
+    // Skolemized and conjunctions split to expose these constants.
+    void add_surjection_instances(unsigned& count) {
+        expr_ref_vector fmls(m);
+        for (unsigned i : indices())
+            split(skolemize(m_fmls[i].fml(), true), fmls);
+        ptr_vector<app> heads;
+        ptr_vector<expr> surjs;
+        obj_hashtable<sort> demand;
+        for (expr* f : fmls) {
+            app* head = nullptr;
+            if (sort* s = surjection_sort(f, head)) {
+                surjs.push_back(f);
+                heads.push_back(head);
+                demand.insert(s);
+            }
+        }
+        if (surjs.empty())
+            return;
+        obj_map<sort, ptr_vector<expr>> constants;
+        expr_mark seen;
+        for (expr* f : fmls)
+            for (expr* t : subterms::all(expr_ref(f, m)))
+                if (is_uninterp_const(t) && demand.contains(t->get_sort()) && !seen.is_marked(t) &&
+                    m_info->about_goal(to_app(t)->get_decl())) {
+                    seen.mark(t, true);
+                    constants.insert_if_not_there(t->get_sort(), ptr_vector<expr>()).push_back(t);
+                }
+        var_subst subst(m);
+        expr_ref_vector instances(m);
+        for (unsigned j = 0; j < surjs.size(); ++j) {
+            quantifier* q = to_quantifier(surjs[j]);
+            auto* cs = constants.find_core(q->get_decl_sort(0));
+            if (!cs || cs->get_data().m_value.size() > max_constants)
+                continue;
+            app* h = heads[j];
+            for (expr* c : cs->get_data().m_value) {
+                expr_ref hc(a.is_select(h) ? a.mk_select(h->get_arg(0), c) : m.mk_app(h->get_decl(), c), m);
+                for (expr* y : { c, hc.get() }) {
+                    if (count >= max_instances)
+                        break;
+                    IF_VERBOSE(3, verbose_stream() << "(tptp.surjection " << mk_pp(y, m) << ")\n");
+                    instances.push_back(subst(q->get_expr(), y));
+                    ++count;
+                }
+            }
+        }
+        if (instances.empty())
+            return;
+        for (unsigned i : indices())
+            m_fmls.update(i, dependent_expr(m, m.mk_true(), nullptr, nullptr));
+        for (expr* f : fmls)
+            m_fmls.add(dependent_expr(m, f, nullptr, nullptr));
+        for (expr* f : instances)
+            m_fmls.add(dependent_expr(m, f, nullptr, nullptr));
+    }
+
 public:
     tptp_extremal_instance_simplifier(ast_manager& m, dependent_expr_state& s, std::shared_ptr<tptp_goal_info> info) :
         dependent_expr_simplifier(m, s), a(m), m_info(std::move(info)) {}
@@ -9049,6 +9188,7 @@ public:
                 add_set_instances(to_quantifier(f), count);
         }
         add_retraction_instances(count);
+        add_surjection_instances(count);
     }
 };
 

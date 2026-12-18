@@ -1065,6 +1065,36 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 else:
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_surjection_goal_instances(self):
+        # h is bijective when h g f is injective and f h g, g f h are
+        # surjective (stated through definitions, as in SET008^1.ax): the
+        # surjections are needed at the goal's constants c and at f c, g c.
+        # Without g f h surjective, h need not be injective.
+        defs = ["thf(comp_type,type,comp:($i>$i)>($i>$i)>$i>$i).",
+                "thf(inj_type,type,inj:($i>$i)>$o).",
+                "thf(surj_type,type,surj:($i>$i)>$o).",
+                "thf(comp_def,definition,comp = (^[F:$i>$i,G:$i>$i,X:$i]: (G @ (F @ X)))).",
+                "thf(inj_def,definition,inj = (^[F:$i>$i]: ![X:$i,Y:$i]: (((F @ X) = (F @ Y)) => (X = Y)))).",
+                "thf(surj_def,definition,surj = (^[F:$i>$i]: ![Y:$i]: ?[X:$i]: (Y = (F @ X))))."]
+        hyps = ["(inj @ (comp @ (comp @ F @ G) @ H))", "(surj @ (comp @ (comp @ G @ H) @ F))",
+                "(surj @ (comp @ (comp @ H @ F) @ G))"]
+
+        def problem(hyps):
+            return "\n".join(defs) + ("\nthf(goal,conjecture,![F:$i>$i,G:$i>$i,H:$i>$i]: "
+                                      f"(({' & '.join(hyps)}) => ((inj @ H) & (surj @ H)))).\n")
+        cases = [("bijective", hyps, [], "Theorem"),
+                 ("one-surjection", hyps[:2], [], None),
+                 ("ablation", hyps, ["tptp.extremal_instances=false"], None)]
+        for name, hyps, params, status in cases:
+            with self.subTest(case=name):
+                (self.root / "bij.p").write_text(problem(hyps))
+                result = self.run_z3("-tptp", "-T:3", *params, "bij.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if status:
+                    self.assertIn(f"% SZS status {status}\n", result.stdout)
+                else:
+                    self.assertNotIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
