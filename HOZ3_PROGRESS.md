@@ -84,6 +84,7 @@
 | Projection and equation witnesses | 2311 | 2390 | 257 | 4495 |
 | Untriggered case splits at equation witnesses | 2316 | 2390 | 254 | 4495 |
 | Horn facts seeded from negative goals | 2316 | 2390 | 255 | 4495 |
+| Guard comprehension witnesses | 2311 | 2390 | 254 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -162,6 +163,7 @@
 | SEV171^5, SEV005^5: Leibniz projection and equation witnesses | 0 | 2 | 2 |
 | NUM696^1: untriggered case splits at equation witnesses | 0 | 1 | 1 |
 | SYO103^5: Horn facts seeded from negative goals | 0 | 1 | 1 |
+| SEU940^5: guard comprehension witnesses | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -3743,6 +3745,76 @@ Both binaries solved the other five cases on recheck: the raw gains
 and `ITP206^3`. There were no paired losses, contradictory verdicts, or
 new errors. The adjusted total is **2,312**, one above the previous
 adjusted total; the table and graphic show the measured **2,316**.
+
+### SEU940^5: guard comprehension witnesses
+
+`SEU940^5` states that for every predicate `P` there is a set `M` of
+functions that contains the identity, is closed under composition, and
+whose members preserve `P`:
+
+```
+∀P. ∃M. M id ∧ ∀G H. M G ∧ M H → M (G ∘ H) ∧ ∀Y. P Y → P (G Y)
+```
+
+The pinned Vampire run proves it in 0.040 s; the previous Z3 binary timed
+out at 5 s.
+
+**Informal proof.** Let `M := λG. ∀Y. P Y → P (G Y)`, the set of
+`P`-preserving functions.
+1. The identity preserves `P`, so `M id`.
+2. If `G` and `H` preserve `P` and `P Y`, then `P (H Y)` and so
+   `P (G (H Y))`. Hence `G ∘ H` preserves `P`.
+3. `G` preserves `P` by assumption.
+
+**Vampire's key inference.** The refutation (saved as
+`/root/hoz3-data/SEU940-vampire.txt`) eliminates the Leibniz-style
+occurrences of the identity (`f14`, `f25`). It then applies
+*primitive instantiation* three times, substituting formula-valued
+lambdas such as `λY0. ¬X3 Y0` for the set variable (`f152`), and closes
+the cases with AVATAR splitting (`f108`, `f252`, `f384`). The witness is
+found by guessing set comprehensions that the body forces.
+
+**Why Z3 failed.** In the negated goal, `M` is a universal set variable
+that only occurs as a guard `M G` and in `M id` and `M (G ∘ H)`. None of
+the existing projection-pass witnesses (identity, empty family, pair,
+fact, match, Leibniz projection, equation) applies, and E-matching cannot
+produce a lambda.
+
+**Change.** A new witness in `tptp_projection_cfg`, tried after all
+existing ones, for binders `M : T → Bool`:
+- Search the body for a universal `∀ḡ. B` and read `B` as a clause.
+  Negative literals `M g`, with `g` among the quantifier's own variables,
+  are guards.
+- Each conjunct `ψ` of a positive literal that mentions exactly one
+  guarded `g`, does not mention `M`, and has no other variable bound
+  below `M` is a requirement on the members of `M`.
+- The witness is `M := λx. ⋀ ψ[g := x]`. Variables bound above the
+  universal, such as `P`, are shifted to the binder's scope.
+
+As with the other witnesses, the instance is conjoined with the original
+quantifier, so it is sound for any `ψ`.
+
+**Test.** `test_tptp_guard_comprehension_witness` requires `Theorem` for
+the closure goal. It also checks that a variant in which `M` must contain
+a constant function, which need not preserve `P`, is not proved. The
+positive case fails on the previous binary.
+
+**Sweep.** Commit `3474412af` solved **2,311** against 2,316. All 13
+changed verdicts were rechecked with both binaries at the same 5-second
+limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEU940^5` | Timeout | Theorem 0.026 s | Theorem 0.040 s |
+
+Both binaries solved the other 12 cases on recheck, in 1.9–3.0 s:
+- raw gains `ITP038^2`, `ITP206^1`, `ITP206^3`;
+- raw losses `GRA082^1`, `GRA111^1`, `GRA136^1`, `GRA138^1`, `GRA167^1`,
+  `GRA173^1`, `ITP146^1`, `ITP171^2`, `ITP234^3`.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,313**, one above the previous adjusted total; the
+table and graphic show the measured **2,311**.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
