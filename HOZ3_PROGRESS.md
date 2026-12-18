@@ -86,6 +86,7 @@
 | Horn facts seeded from negative goals | 2316 | 2390 | 255 | 4495 |
 | Guard comprehension witnesses | 2311 | 2390 | 254 | 4495 |
 | Joint match witnesses | 2318 | 2390 | 250 | 4495 |
+| Singleton witnesses | 2323 | 2390 | 249 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -166,6 +167,7 @@
 | SYO103^5: Horn facts seeded from negative goals | 0 | 1 | 1 |
 | SEU940^5: guard comprehension witnesses | 0 | 1 | 1 |
 | NUM824^5: joint match witnesses with rigid-head matching | 0 | 1 | 1 |
+| SEU875^5: singleton witnesses for guard-only set variables | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -3888,6 +3890,74 @@ Both binaries solved the other 10 cases on recheck, in 1.9–3.4 s:
 There were no paired losses, contradictory verdicts, or new errors. The
 adjusted total is **2,314**, one above the previous adjusted total; the
 table and graphic show the measured **2,318**.
+
+### SEU875^5: singleton witnesses
+
+`SEU875^5` is a domain lemma about finite sets. For a set `Xx` in a family
+`A` with `t ∈ Xx`, it asks for a set `Xe` such that:
+- `Xe` is finite, i.e. it lies in every family `X` that contains `∅`
+  and is closed under adding an element of `Xe`;
+- `Xe ⊆ Xx`;
+- every `Xy ∈ A` with `Xe ⊆ Xy` contains `t`.
+
+The pinned Vampire run proves it in 0.025 s; the previous Z3 binary timed
+out at 5 s.
+
+**Informal proof.** Take `Xe := {t}`.
+1. From `X ∅`, adding `t` gives `X (∅ ∪ {t}) = X {t}`.
+2. `{t} ⊆ Xx` because `t ∈ Xx`.
+3. Any superset of `{t}` contains `t`.
+
+**Vampire's key inference.** The refutation (saved as
+`/root/hoz3-data/SEU875-vampire.txt`) uses *Leibniz equality
+elimination* (`f169`). This replaces the set variable by the singleton
+`(= @ X0)`, i.e. `λz. X0 = z`. *Imitation* (`f425`) then binds `X0` to
+`t`. The witness is the singleton of a constant.
+
+**Why Z3 failed.** The projection pass gave `Xe` the guard witness
+`Xe := Xx`, read off `Xe ⊆ Xx`. Nothing shows that `Xx` is finite, so
+that instance does not help, and no other witness offered `{t}`.
+
+**Change.** A singleton witness in `tptp_projection_cfg`, tried before
+the guard witness. It applies to a set binder `S : A → Bool`, where `A`
+is not a function sort, that is applied in its body only to bound
+variables. Such a set is observed only through membership guards
+`∀x. S x → …`. The witness is `S := λz. z = c`, for the first
+uninterpreted constant `c : A` in the body.
+
+The restriction comes from the first sweep. With singletons for every set
+binder, commit `7d4812c5d` lost four problems in paired rechecks:
+`NUM817^5`, `PUZ105^5`, `QUA011^1` and `QUA012^1`. There the instance
+went to induction predicates applied to terms (`P c0`, `P (s x)`).
+A singleton instance of an induction axiom only adds noise. The first
+check was also sort-based and was blocked by `Xx t` on the other set
+binder. The final check follows the specific binder's de Bruijn index
+through nested binders.
+
+The instance is conjoined with the original quantifier, so the change is
+sound for any constant.
+
+**Test.** `test_tptp_singleton_witness` uses the problem's statement and
+requires `Theorem`. It also checks that without `Xx t`, the goal is not
+proved. The first case fails on the previous binary.
+
+**Sweep.** Commit `1807fcda6` solved **2,323** against 2,318. All 13
+changed verdicts were rechecked with both binaries at the same 5-second
+limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEU875^5` | Timeout | Theorem 0.026 s | Theorem 0.025 s |
+
+Both binaries solved the other 12 cases on recheck, in 2.0–3.5 s:
+- raw gains `GRA167^1`, `GRA173^1`, `ITP140^2`, `ITP141^2`, `ITP234^1`,
+  `ITP234^3`, `SEU735^1`, `SEU757^1`;
+- raw losses `COM205^1`, `GRA166^1`, `ITP071^2`, `NUM657^4`.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+four losses of the first sweep are solved again. The adjusted total is
+**2,315**, one above the previous adjusted total; the table and graphic
+show the measured **2,323**.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
