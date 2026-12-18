@@ -1019,6 +1019,27 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 else:
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_diagonal_witnesses(self):
+        # Cantor: no G maps $i onto $i > $o (diagonal lambda x. ~ G x x), and
+        # none maps onto $i > $i when s has no fixed point (lambda x. s (G x x)).
+        # Without that axiom, a one-element domain has such a G.
+        bool_goal = "thf(goal,conjecture,~ ?[G:$i>$i>$o]: ![F:$i>$o]: ?[X:$i]: ((G @ X) = F))."
+        fun_goal = "thf(goal,conjecture,~ ?[G:$i>$i>$i]: ![F:$i>$i]: ?[X:$i]: ((G @ X) = F))."
+        fixfree = "thf(s_type,type,s:$i>$i).\nthf(fix,axiom,![M:$i]: ((s @ M) != M))."
+        cases = [("bool", [bool_goal], [], "Theorem"),
+                 ("fixpoint-free", [fixfree, fun_goal], [], "Theorem"),
+                 ("no-fixpoint-free", [fun_goal], [], None),
+                 ("ablation", [bool_goal], ["tptp.diagonal_witnesses=false"], None)]
+        for name, lines, params, status in cases:
+            with self.subTest(case=name):
+                (self.root / "cantor.p").write_text("\n".join(lines) + "\n")
+                result = self.run_z3("-tptp", "-T:3", *params, "cantor.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if status:
+                    self.assertIn(f"% SZS status {status}\n", result.stdout)
+                else:
+                    self.assertNotIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels

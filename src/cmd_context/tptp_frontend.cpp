@@ -8712,6 +8712,138 @@ public:
     }
 };
 
+// Cantor's diagonal argument. A surjection G from A onto functions A -> B,
+// forall F. exists X. G X = F, is refuted by the diagonal
+// F := lambda x. d (G x x), where d has no fixed point: not for B = Bool,
+// or a function f with an axiom forall M. f M != M. E-matching cannot
+// synthesize the diagonal, which superposition provers reach by
+// unification and equality factoring. Each such quantifier QF. phi(F) is
+// rewritten to QF. phi(F) and phi(diag) for a universal, or
+// QF. phi(F) or phi(diag) for an existential, an equivalence in any
+// polarity.
+class tptp_diagonal_simplifier : public dependent_expr_simplifier {
+    struct diag_cfg : public default_rewriter_cfg {
+        ast_manager& m;
+        array_util a;
+        // A template f (var 0) for each sort.
+        obj_map<sort, expr*> m_fixpoint_free;
+        expr_ref_vector m_pinned;
+        diag_cfg(ast_manager& m) : m(m), a(m), m_pinned(m) {}
+
+        // f in a quantifier forall M. f M != M with closed f.
+        void add_fixpoint_free(expr* e) {
+            if (!is_forall(e) || to_quantifier(e)->get_num_decls() != 1)
+                return;
+            expr *body = to_quantifier(e)->get_expr(), *eq, *l, *r;
+            if (!m.is_not(body, eq) || !m.is_eq(eq, l, r))
+                return;
+            if (is_var(l))
+                std::swap(l, r);
+if (!is_var(r) || to_var(r)->get_idx() != 0 || !is_app(l) || to_app(l)->get_num_args() == 0)
+                return;
+            app* t = to_app(l);
+            expr* x = t->get_arg(t->get_num_args() - 1);
+            if (x != r)
+                return;
+            if ((a.is_select(t) && t->get_num_args() == 2 && !has_free_vars(t->get_arg(0))) ||
+                (is_uninterp(t) && t->get_num_args() == 1)) {
+                m_pinned.push_back(t);
+                m_fixpoint_free.insert_if_not_there(r->get_sort(), t);
+            }
+        }
+
+        // d(e) for a function d without fixed points on the sort of e.
+        expr* apply_fixpoint_free(expr* e) {
+            if (m.is_bool(e))
+                return m.mk_not(e);
+            expr* f = nullptr;
+            if (!m_fixpoint_free.find(e->get_sort(), f))
+                return nullptr;
+            var_subst subst(m, false);
+            expr_ref r = subst(f, e);
+            m_pinned.push_back(r);
+            return r;
+        }
+
+        bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*, expr_ref& result, proof_ref&) {
+            if (is_lambda(q) || q->get_num_decls() != 1)
+                return false;
+            sort* fs = q->get_decl_sort(0);
+            if (!a.is_array(fs) || get_array_arity(fs) != 1 || !is_quantifier(body) || is_lambda(body))
+                return false;
+            quantifier* inner = to_quantifier(body);
+            sort* A = get_array_domain(fs, 0);
+            if (inner->get_num_decls() != 1 || inner->get_decl_sort(0) != A)
+                return false;
+            expr *l, *r;
+            if (!m.is_eq(inner->get_expr(), l, r))
+                return false;
+            if (is_var(l))
+                std::swap(l, r);
+            // l = t(X) with X variable 0 and F variable 1, such as G X.
+            if (!is_var(r) || to_var(r)->get_idx() != 1 || l->get_sort() != fs)
+                return false;
+            expr_free_vars lv(l);
+            if (!lv.contains(0) || lv.contains(1))
+                return false;
+            // t(x) inside lambda x: X becomes x and outer variables k move to
+            // k - 1 (past F and X, under the new binder).
+            expr_ref_vector inner_sub(m);
+            for (unsigned k = 0; k < lv.size(); ++k)
+                inner_sub.push_back(k == 0 ? m.mk_var(0, A) : m.mk_var(k == 1 ? 0 : k - 1, lv[k] ? lv[k] : m.mk_bool_sort()));
+            var_subst shift(m, false);
+            expr_ref x(m.mk_var(0, A), m);
+            expr_ref txx(a.mk_select(shift(l, inner_sub), x), m);
+            th_rewriter beta(m);
+            beta(txx);
+            expr_ref dg(apply_fixpoint_free(txx), m);
+            if (!dg)
+                return false;
+            symbol name("x");
+            expr_ref diag(m.mk_lambda(1, &A, &name, dg), m);
+            if (diag->get_sort() != fs)
+                return false;
+            quantifier_ref q1(m.update_quantifier(q, body), m);
+            // F := diag, and the outer variables move down past F's binder.
+            expr_free_vars fv(body);
+            expr_ref_vector sub(m);
+            sub.push_back(diag);
+            for (unsigned i = 1; i < fv.size(); ++i)
+                sub.push_back(m.mk_var(i - 1, fv[i] ? fv[i] : m.mk_bool_sort()));
+            var_subst subst(m, false);
+            expr_ref instance = subst(body, sub);
+            result = is_forall(q) ? m.mk_and(q1, instance) : m.mk_or(q1, instance);
+            IF_VERBOSE(3, verbose_stream() << "(tptp.diagonal " << mk_pp(diag, m) << ")\n");
+            return true;
+        }
+    };
+
+public:
+    tptp_diagonal_simplifier(ast_manager& m, dependent_expr_state& s) : dependent_expr_simplifier(m, s) {}
+
+    char const* name() const override { return "tptp-diagonal"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        diag_cfg cfg(m);
+        for (unsigned i = qhead(); i < qtail(); ++i)
+            if (has_quantifiers(m_fmls[i].fml()))
+                for (expr* t : subterms::all(expr_ref(m_fmls[i].fml(), m)))
+                    cfg.add_fixpoint_free(t);
+        rewriter_tpl<diag_cfg> rw(m, false, cfg);
+        expr_ref r(m);
+        proof_ref pr(m);
+        for (unsigned i = qhead(); i < qtail(); ++i) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep() || !has_quantifiers(f) || has_free_vars(f))
+                continue;
+            rw(f, r, pr);
+            if (r != f)
+                m_fmls.update(i, dependent_expr(m, r, nullptr, nullptr));
+        }
+    }
+};
 // Induction with an abstracted goal. An induction rule
 //   forall V. not(base) or not(step) or forall x : T. Q(x, V)
 // proves the goal F(c) about a constant c only when V is instantiated with
@@ -9442,7 +9574,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool do_unification = tptp().unification_witnesses();
             bool do_lift = tptp().lift_lambdas();
             bool do_goal_induction = tptp().goal_induction();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift, do_goal_induction, goal_info = p.goal_info()](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_diagonal = tptp().diagonal_witnesses();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift, do_goal_induction, do_diagonal, goal_info = p.goal_info()](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
@@ -9477,6 +9610,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 if (do_uncurry)
                     t->add_simplifier(alloc(tptp_uncurry_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_untriggered_instance_simplifier, m, st));
+                if (do_diagonal)
+                    t->add_simplifier(alloc(tptp_diagonal_simplifier, m, st));
                 if (do_goal_induction)
                     t->add_simplifier(alloc(tptp_goal_induction_simplifier, m, st, goal_info));
                 if (do_lift)
