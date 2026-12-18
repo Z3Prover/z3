@@ -70,6 +70,7 @@
 | Primitive equality hypothesis instances | 2278 | 2390 | 284 | 4495 |
 | Extensionality equivalence instances | 2277 | 2390 | 286 | 4495 |
 | Equational induction instances | 2281 | 2390 | 282 | 4495 |
+| Identity projection instances | 2285 | 2390 | 281 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -134,6 +135,7 @@
 | SYO276^5 primitive equality hypothesis instance | 0 | 1 | 1 |
 | SEV603^1, DAT326^1 extensionality equivalence instances | 0 | 2 | 2 |
 | NUM827^5 equational induction instance | 0 | 1 | 1 |
+| SEU897^5, SEV080^5 identity projection instances | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -2658,6 +2660,60 @@ confirmed **one gain and no losses**:
 The other eleven cases are 2.2–3.2 s COM, GRA, ITP, NUM and SEU boundary
 problems solved by both binaries on recheck. Fast Vampire proofs missed
 by Z3 fell from 286 to 282 in the raw sweep. There were no contradictory
+verdicts or new `BUG` results; Vampire measurements were reused.
+
+### SEU897^5: identity projection instances of function binders
+
+The conjecture states that inclusion of predicates is preserved by images:
+`(∀x. R x → S x) ⇔ ∀F x. (∃t. R t ∧ x = F t) → ∃t. S t ∧ x = F t`.
+Informally:
+- `⇒`: if `x = F t` with `R t`, then `S t` and `x = F t`.
+- `⇐`: take `F := λy. y`. For `R x`, the premise holds with `t := x`,
+  so some `t` satisfies `S t ∧ x = t`, hence `S x`.
+
+The only creative step is choosing the identity function for `F`.
+
+Vampire proves it in under 0.2 s. Superposition between the Skolemized
+clauses `f129` and `f130` unifies the flex term `X0 t` against a bare
+variable and binds `X0 := λY0. Y0`. That gives `cS ((λY0. Y0) sK0)`
+(`f163`), which β-reduces to the denied `cS sK0`.
+
+Z3 gave up (`GaveUp`, 0.04 s). MBQI does not synthesize the identity as
+a model-refuting instance. E-matching has no ground term of type `a → a`
+to use.
+
+**Change.** A new preprocessing pass, `tptp_projection_simplifier`,
+handles a binder `F : A → A` whose body contains an equation
+`v = F t` (in either orientation) between a bound variable and an
+application of `F`. It rewrites
+`∀F. Φ` to `(∀F. Φ) ∧ Φ[F := λy. y]` and `∃F. Φ` to `(∃F. Φ) ∨ Φ[F := λy. y]`.
+- Both are equivalences, so the rewrite is sound at any polarity,
+  including under `⇔`.
+- There are at most eight instances per run.
+- The pass is skipped when the problem has more than 300 expressions.
+  The first sweep applied it everywhere and lost `SEU796^1` and
+  `SEU797^1`: identity instances of the `image1E` axiom, inside a large
+  set-theory library, perturbed search.
+
+`SEV080^5` benefits from the same rewrite. It asks for a self-map `s` of a
+set `X` that maps `X` into `X` and has a singleton preimage within `X`
+for each `y ∈ X`. The identity is the witness.
+
+The regression test proves the image statement with `x = F t`. It does
+not prove the variant `x = F (F t)`, where the identity instance does not
+apply.
+
+**Full-corpus comparison.** The gated 16-worker, 5 s sweep solved
+**2,285 of 4,495** problems versus **2,281** at baseline: six raw gains
+and two raw losses. Paired rechecks of all eight changed verdicts
+confirmed **two gains and no losses**:
+
+- `SEU897^5` went from GaveUp to **0.027 s**.
+- `SEV080^5` went from timeout to **0.041 s**.
+
+The other six are 2.1–2.9 s COM, ITP, NUM and SEU boundary problems
+solved by both binaries on recheck. `SEU796^1` (0.08 s) and `SEU797^1`
+(0.57 s) still solve with the gated pass. There were no contradictory
 verdicts or new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
