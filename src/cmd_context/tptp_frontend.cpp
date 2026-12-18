@@ -9575,7 +9575,7 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
         else
             return nullptr;
         expr* conclusion = nullptr;
-        bool quantified_premise = false;
+        bool step_premise = false;
         for (expr* d : disjuncts) {
             if (a.is_select(d) && to_app(d)->get_num_args() == 2 && is_var(to_app(d)->get_arg(0)) &&
                 to_var(to_app(d)->get_arg(0))->get_idx() == 0) {
@@ -9583,34 +9583,187 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
                 if (!fv.contains(0))
                     conclusion = d;
             }
-            else if (has_quantifiers(d))
-                quantified_premise = true;
+            else if (has_step(d))
+                step_premise = true;
         }
-        return quantified_premise ? conclusion : nullptr;
+        return step_premise ? conclusion : nullptr;
     }
 
-    bool has_point_rule(expr* e) {
-        for (expr* t : subterms::all(expr_ref(e, m)))
-            if (is_forall(t) && point_conclusion(to_quantifier(t)))
+    // Does d, under the rule's binder for V (variable 0), apply V to a term
+    // with a variable of a nested quantifier, as in forall u. V[u] => V[f(u)]?
+    bool has_step(expr* d) {
+        svector<std::pair<expr*, unsigned>> todo;
+        std::set<std::pair<unsigned, unsigned>> seen;
+        todo.push_back({d, 0});
+        while (!todo.empty()) {
+            auto [e, depth] = todo.back();
+            todo.pop_back();
+            if (!seen.insert({e->get_id(), depth}).second)
+                continue;
+            if (is_quantifier(e)) {
+                todo.push_back({to_quantifier(e)->get_expr(), depth + to_quantifier(e)->get_num_decls()});
+                continue;
+            }
+            if (!is_app(e))
+                continue;
+            if (depth > 0 && a.is_select(e) && to_app(e)->get_num_args() == 2) {
+                expr* v = to_app(e)->get_arg(0);
+                if (is_var(v) && to_var(v)->get_idx() == depth) {
+                    expr_free_vars fv(to_app(e)->get_arg(1));
+                    for (unsigned i = 0; i < depth; ++i)
+                        if (fv.contains(i))
+                            return true;
+                }
+            }
+            for (expr* arg : *to_app(e))
+                todo.push_back({arg, depth});
+        }
+        return false;
+    }
+
+    // Does Skolemizing and splitting e, as below, expose a top-level rule
+    // with a point conclusion? A check without allocation.
+    bool exposes_point_rule(expr* e, bool pos) {
+        expr* x;
+        if (m.is_not(e, x))
+            return exposes_point_rule(x, !pos);
+        if ((pos && m.is_and(e)) || (!pos && m.is_or(e))) {
+            for (expr* arg : *to_app(e))
+                if (exposes_point_rule(arg, pos))
+                    return true;
+            return false;
+        }
+        if (is_quantifier(e) && !is_lambda(e) && is_exists(e) == pos &&
+            to_quantifier(e)->get_num_decls() <= max_decls)
+            return exposes_point_rule(to_quantifier(e)->get_expr(), pos);
+        return pos && is_forall(e) && point_conclusion(to_quantifier(e));
+    }
+
+    // The formulas that Skolemizing and splitting e produces, as subterms of
+    // e with the Skolemized binders their free variables refer to (outermost
+    // first) and their polarity: a piece p with pos = false stands for not p.
+    using binder = std::pair<quantifier*, unsigned>;
+    struct piece {
+        expr* e;
+        bool pos;
+        svector<binder> ctx;
+    };
+
+    void expose(expr* e, bool pos, svector<binder>& ctx, vector<piece>& out) {
+        expr* x;
+        if (m.is_not(e, x)) {
+            expose(x, !pos, ctx, out);
+            return;
+        }
+        if ((pos && m.is_and(e)) || (!pos && m.is_or(e))) {
+            for (expr* arg : *to_app(e))
+                expose(arg, pos, ctx, out);
+            return;
+        }
+        if (is_quantifier(e) && !is_lambda(e) && is_exists(e) == pos &&
+            to_quantifier(e)->get_num_decls() <= max_decls) {
+            quantifier* q = to_quantifier(e);
+            unsigned n = q->get_num_decls();
+            for (unsigned k = 0; k < n; ++k)
+                ctx.push_back({q, k});
+            expose(q->get_expr(), pos, ctx, out);
+            ctx.shrink(ctx.size() - n);
+            return;
+        }
+        out.push_back({e, pos, ctx});
+    }
+
+    // Does the piece mention the term t of a rule, where t is a variable
+    // for the Skolemized binder b, or a closed term?
+    bool mentions(piece const& p, expr* t, binder const* b) {
+        if (!b)
+            return occurs(t, p.e);
+        svector<std::pair<expr*, unsigned>> todo;
+        std::set<std::pair<unsigned, unsigned>> seen;
+        todo.push_back({p.e, 0});
+        while (!todo.empty()) {
+            auto [e, depth] = todo.back();
+            todo.pop_back();
+            if (!seen.insert({e->get_id(), depth}).second)
+                continue;
+            if (is_var(e)) {
+                unsigned i = to_var(e)->get_idx();
+                if (i >= depth && i - depth < p.ctx.size() && p.ctx[p.ctx.size() - 1 - (i - depth)] == *b)
+                    return true;
+            }
+            else if (is_quantifier(e))
+                todo.push_back({to_quantifier(e)->get_expr(), depth + to_quantifier(e)->get_num_decls()});
+            else if (is_app(e))
+                for (expr* arg : *to_app(e))
+                    todo.push_back({arg, depth});
+        }
+        return false;
+    }
+
+    // A rule whose conclusion term t is a Skolemized variable or a closed
+    // term about the goal, with goal facts about t but no positive atom
+    // about t. This predicts, without allocation, whether
+    // add_point_induction_instances adds an instance.
+    bool has_point_instance() {
+        vector<piece> pieces;
+        svector<binder> ctx;
+        for (unsigned i : indices()) {
+            if (!exposes_point_rule(m_fmls[i].fml(), true))
+                continue;
+            for (unsigned j : indices())
+                expose(m_fmls[j].fml(), true, ctx, pieces);
+            break;
+        }
+        for (piece const& r : pieces) {
+            if (!r.pos || !is_forall(r.e))
+                continue;
+            expr* conclusion = point_conclusion(to_quantifier(r.e));
+            if (!conclusion)
+                continue;
+            expr* t = to_app(conclusion)->get_arg(1);
+            binder b;
+            binder const* pb = nullptr;
+            if (is_var(t)) {
+                unsigned i = to_var(t)->get_idx();
+                if (i == 0 || i - 1 >= r.ctx.size())
+                    continue;
+                b = r.ctx[r.ctx.size() - i];
+                pb = &b;
+            }
+            else {
+                if (has_free_vars(t))
+                    continue;
+                bool about = false;
+                for (expr* s : subterms::all(expr_ref(t, m)))
+                    about |= is_uninterp_const(s) && m_info->about_goal(to_app(s)->get_decl());
+                if (!about)
+                    continue;
+            }
+            bool fact = false, positive_atom = false;
+            for (piece const& p : pieces) {
+                if (&p == &r || get_num_exprs(p.e) + (p.pos ? 0 : 1) > max_fact_size ||
+                    (p.pos && is_forall(p.e) && point_conclusion(to_quantifier(p.e))) || !mentions(p, t, pb))
+                    continue;
+                fact = true;
+                positive_atom |= p.pos && is_app(p.e) && !m.is_not(p.e) && !m.is_and(p.e) && !m.is_or(p.e) &&
+                    !has_quantifiers(p.e);
+            }
+            if (fact && !positive_atom)
                 return true;
+        }
         return false;
     }
 
     // An induction rule forall V. not base or not step or V[t] proves a goal
-    // F(t) about a closed term t only for V := lambda y. not F[t := y], as in
+    // F(t) about a closed term t only for V := lambda y. not F[t := y], as for
     // goal induction. Superposition finds this instance by unifying V[t]
-    // with the goal literal. After Skolemizing outer existentials, including
-    // those of the negated conjecture, and splitting conjunctions, the small
-    // closed facts F about the rule's conclusion term t, which must mention a
-    // constant of the goal, are abstracted.
+    // with the goal literal. Outer existentials, including those of the
+    // negated conjecture, are Skolemized and conjunctions split to expose
+    // the rules and the small closed facts F about t, which must mention a
+    // constant of the goal. Skolemizing a copy perturbs AST ids, so it is
+    // only built when the allocation-free check predicts an instance.
     void add_point_induction_instances(unsigned& count) {
-        bool found = false;
-        for (unsigned i : indices())
-            if (has_point_rule(m_fmls[i].fml())) {
-                found = true;
-                break;
-            }
-        if (!found)
+        if (!has_point_instance())
             return;
         expr_ref_vector fmls(m);
         unsigned_vector start;
@@ -9638,13 +9791,19 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
             if (!about)
                 continue;
             ptr_vector<expr> facts;
+            bool positive_atom = false;
             for (expr* f : fmls) {
                 if (f == r || has_free_vars(f) || get_num_exprs(f) > max_fact_size || !occurs(t, f) ||
                     (is_forall(f) && point_conclusion(to_quantifier(f))))
                     continue;
                 facts.push_back(f);
+                positive_atom |= is_app(f) && !m.is_not(f) && !m.is_and(f) && !m.is_or(f) && !has_quantifiers(f);
             }
-            if (facts.empty() || count >= max_instances)
+            // A positive fact about t, such as the base case of an inductive
+            // goal, is a hypothesis rather than a goal: the abstracted property
+            // then no longer follows the goal, and the instance only burdens
+            // model construction.
+            if (facts.empty() || positive_atom || count >= max_instances)
                 continue;
             expr_ref F(::mk_and(m, facts.size(), facts.data()), m);
             expr_ref body = expr_abstract(m, 0, 1, &t, F);
