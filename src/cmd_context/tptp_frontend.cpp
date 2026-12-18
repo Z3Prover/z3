@@ -6904,6 +6904,75 @@ class tptp_horn_saturation_simplifier : public dependent_expr_simplifier {
         }
     }
 
+    void seed_instances(quantifier* q, expr_ref_vector const& terms, unsigned i) {
+        if (++m_steps > max_steps)
+            return;
+        if (i == q->get_num_decls()) {
+            var_subst sub(m);
+            expr_ref fact = sub(q->get_expr(), m_subst);
+            if (is_ground(fact)) {
+                m_max_depth = std::max(m_max_depth, arg_depth(fact));
+                add_fact(fact);
+            }
+            return;
+        }
+        for (expr* t : terms)
+            if (t->get_sort() == q->get_decl_sort(i)) {
+                m_subst.set(i, t);
+                seed_instances(q, terms, i + 1);
+            }
+    }
+
+    // With no ground facts, try instances of universal unit clauses at
+    // subterms of a negative goal. A fresh constant names the counterexample
+    // of an asserted existential; neither it nor its instances escape unless
+    // saturation proves a contradiction.
+    bool seed_from_goal(expr* goal, ptr_vector<quantifier> const& units, expr_ref& pinned) {
+        expr* atom = nullptr;
+        expr* body = nullptr;
+        quantifier* ex = nullptr;
+        if (is_exists(goal)) {
+            ex = to_quantifier(goal);
+            if (!m.is_not(ex->get_expr(), atom))
+                return false;
+        }
+        else if (m.is_not(goal, body) && is_forall(body)) {
+            ex = to_quantifier(body);
+            atom = ex->get_expr();
+        }
+        else if (!m.is_not(goal, atom))
+            return false;
+        if (!is_atom(atom) || (ex && ex->get_num_decls() > 3))
+            return false;
+        pinned = atom;
+        if (ex) {
+            expr_ref_vector args(m);
+            for (unsigned i = 0; i < ex->get_num_decls(); ++i)
+                args.push_back(m.mk_fresh_const("horn", ex->get_decl_sort(i)));
+            var_subst sub(m);
+            pinned = sub(atom, args);
+        }
+        if (!is_ground(pinned))
+            return false;
+        expr_ref_vector terms(m);
+        for (expr* t : subterms::all(pinned))
+            if (!m.is_bool(t) && !m_arrays.is_array(t->get_sort()) && !terms.contains(t)) {
+                if (terms.size() == 4)
+                    return false;
+                terms.push_back(t);
+            }
+        for (quantifier* q : units) {
+            m_subst.resize(q->get_num_decls());
+            seed_instances(q, terms, 0);
+        }
+        if (m_facts.empty())
+            return false;
+        rule r;
+        r.hyps.push_back(pinned);
+        m_rules.push_back(r);
+        return true;
+    }
+
 public:
     tptp_horn_saturation_simplifier(ast_manager& m, dependent_expr_state& s) :
         dependent_expr_simplifier(m, s), m_arrays(m), m_facts(m), m_subst(m), m_pending(m) {}
@@ -6924,13 +6993,20 @@ public:
             size += get_num_exprs(m_fmls[i].fml());
         if (size > max_problem_size)
             return;
+        ptr_vector<quantifier> units;
+        ptr_vector<expr> goals;
         for (unsigned i = qhead(); i < qtail(); ++i) {
             expr* f = m_fmls[i].fml();
             expr* a = nullptr;
             if (m_fmls[i].dep() || has_free_vars(f))
                 continue;
-            if (is_forall(f))
-                add_rule(to_quantifier(f)->get_expr(), to_quantifier(f)->get_num_decls());
+            if (is_forall(f)) {
+                quantifier* q = to_quantifier(f);
+                if (q->get_num_decls() <= 3 && is_atom(q->get_expr()) && units.size() < 8)
+                    units.push_back(q);
+                else
+                    add_rule(q->get_expr(), q->get_num_decls());
+            }
             else if (m.is_not(f, a) && is_exists(a)) {
                 expr_ref body(m.mk_not(to_quantifier(a)->get_expr()), m);
                 add_rule(body, to_quantifier(a)->get_num_decls());
@@ -6942,7 +7018,15 @@ public:
                 r.hyps.push_back(a);
                 m_rules.push_back(r);
             }
+            if (is_exists(f) || m.is_not(f))
+                goals.push_back(f);
         }
+        expr_ref pinned(m);
+        bool seeded = false;
+        if (m_facts.empty() && !units.empty() && !m_rules.empty())
+            for (expr* goal : goals)
+                if ((seeded = seed_from_goal(goal, units, pinned)))
+                    break;
         bool has_goal = any_of(m_rules, [](rule const& r) { return !r.concl; });
         if (!has_goal || m_facts.empty())
             return;
@@ -6965,6 +7049,11 @@ public:
         }
         if (!m_refuted)
             return;
+        if (seeded) {
+            IF_VERBOSE(3, verbose_stream() << "(tptp.horn-goal-seeds)\n");
+            m_fmls.add(dependent_expr(m, m.mk_false(), nullptr, nullptr));
+            return;
+        }
         IF_VERBOSE(3, verbose_stream() << "(tptp.horn-saturation :derived " << (m_facts.size() - num_input) << ")\n");
         for (unsigned i = num_input; i < m_facts.size(); ++i)
             m_fmls.add(dependent_expr(m, m_facts.get(i), nullptr, nullptr));

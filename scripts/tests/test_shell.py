@@ -726,6 +726,28 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_horn_saturation_seeds_from_goal(self):
+        declarations = (
+            "thf(imp_type,type,imp:$i>$i>$i).\n"
+            "thf(t_type,type,t:$i>$o).\n"
+        )
+        modus_ponens = "![P:$i,Q:$i]: (((t @ (imp @ P @ Q)) & (t @ P)) => (t @ Q))"
+        k = "![P:$i,Q:$i]: (t @ (imp @ P @ (imp @ Q @ P)))"
+        s = ("![P:$i,Q:$i,R:$i]: (t @ (imp @ (imp @ P @ (imp @ Q @ R))"
+             " @ (imp @ (imp @ P @ Q) @ (imp @ P @ R))))")
+        counterexample = "?[A:$i]: ~ (t @ (imp @ A @ A))"
+        for with_k in (True, False):
+            with self.subTest(with_k=with_k):
+                clauses = [modus_ponens, s, counterexample]
+                if with_k:
+                    clauses.insert(1, k)
+                (self.root / "hilbert.p").write_text(
+                    declarations + "thf(goal,conjecture,~ (" +
+                    " & ".join(f"({clause})" for clause in clauses) + ")).\n")
+                result = self.run_z3("-tptp", "-T:2", "hilbert.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, with_k, result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
