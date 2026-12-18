@@ -3423,10 +3423,14 @@ struct tptp_lambda_rewriter_cfg : public default_rewriter_cfg {
             return false;
         auto* point = to_quantifier(body);
         unsigned n = point->get_num_decls();
+        // F's first n layers take the point variables; its value may itself
+        // be a function or set, observed as a partial application.
         sort* range = q->get_decl_sort(0);
-        ptr_vector<sort> arrays;
-        if (!a.is_array(range) || !unary_array_layers(range, arrays) || arrays.size() != n)
-            return false;
+        for (unsigned i = 0; i < n; ++i) {
+            if (!a.is_array(range) || get_array_arity(range) != 1)
+                return false;
+            range = get_array_range(range);
+        }
         expr* condition = point->get_expr();
         if (get_num_exprs(condition) > max_witness_body_size)
             return false;

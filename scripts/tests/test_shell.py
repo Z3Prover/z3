@@ -406,6 +406,21 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_pointwise_set_function_choice(self):
+        # exists F. forall Xa. ... F Xa ..., with F Xa a set, is the
+        # pointwise existential forall Xa. exists Xb. ... under choice: the
+        # union-intersection distributivity of SYO244^5.
+        (self.root / "distrib.p").write_text(
+            "thf(a_type,type,a:$tType).\n"
+            "thf(goal,conjecture,![A:((a>$o)>$o)>$o]: ((^[Xx:a]: ![Xa:(a>$o)>$o]: ((A @ Xa) => "
+            "?[Xb:a>$o]: ((Xa @ Xb) & (Xb @ Xx)))) = (^[Xx:a]: ?[Xf:((a>$o)>$o)>a>$o]: "
+            "![Xa:(a>$o)>$o]: ((A @ Xa) => ((Xa @ (Xf @ Xa)) & (Xf @ Xa @ Xx)))))).\n")
+        for params, proves in [([], True), (["tptp.choice=false"], False)]:
+            with self.subTest(params=params):
+                result = self.run_z3("-tptp", "-T:3", *params, "distrib.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
+
     def test_tptp_function_witness_instance(self):
         surjective = "(?[G:a>b]: ![Y:b]: ?[X:a]: ((G @ X) = Y))"
         cases = [
