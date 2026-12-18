@@ -992,6 +992,33 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 else:
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
+    def test_tptp_goal_induction(self):
+        # Induction over a set sort with comprehension setof: s c != c needs
+        # the induction set setof (lambda y. s y != y) abstracted from the
+        # goal. Without injectivity of s the step fails and the goal does
+        # not follow.
+        decls = ["thf(set_type,type,set:$tType).", "thf(nat_type,type,nat:$tType).",
+                 "thf(z_type,type,z:nat).", "thf(c_type,type,c:nat).", "thf(s_type,type,s:nat>nat).",
+                 "thf(in_type,type,in:nat>set>$o).", "thf(setof_type,type,setof:(nat>$o)>set).",
+                 "thf(in1,axiom,![P:nat>$o,X:nat]: ((in @ X @ (setof @ P)) => (P @ X))).",
+                 "thf(in2,axiom,![P:nat>$o,X:nat]: ((P @ X) => (in @ X @ (setof @ P)))).",
+                 "thf(ind,axiom,![S:set]: ((in @ z @ S) => ((![X:nat]: ((in @ X @ S) => (in @ (s @ X) @ S))) => (![X:nat]: (in @ X @ S))))).",
+                 "thf(zero,axiom,![X:nat]: ((s @ X) != z))."]
+        inj = "thf(inj,axiom,![X:nat,Y:nat]: ((X != Y) => ((s @ X) != (s @ Y))))."
+        goal = "thf(goal,conjecture,(s @ c) != c)."
+        cases = [("induction", [inj], [], "Theorem"),
+                 ("no-injectivity", [], [], None),
+                 ("ablation", [inj], ["tptp.goal_induction=false"], None)]
+        for name, extra, params, status in cases:
+            with self.subTest(case=name):
+                (self.root / "ind.p").write_text("\n".join(decls + extra + [goal]) + "\n")
+                result = self.run_z3("-tptp", "-T:3", *params, "ind.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if status:
+                    self.assertIn(f"% SZS status {status}\n", result.stdout)
+                else:
+                    self.assertNotIn("% SZS status Theorem\n", result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
@@ -1429,7 +1456,7 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proves)
                 if proves:
                     result = self.run_z3("-tptp", "-T:2", "tptp.leibniz_variables=false",
-                                         "leibniz_variable.p")
+                                         "tptp.goal_induction=false", "leibniz_variable.p")
                     self.assertNotIn("% SZS status Theorem\n", result.stdout)
 
     def test_tptp_equality_relation_instance(self):

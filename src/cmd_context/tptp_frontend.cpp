@@ -42,6 +42,29 @@
 #include "cmd_context/tptp_frontend.h"
 #include "params/tptp.hpp"
 
+namespace {
+// Constants of the parsed input and of its conjecture, for preprocessing
+// passes that start from the goal.
+struct tptp_goal_info {
+    obj_hashtable<func_decl> m_input, m_goal;
+    func_decl_ref_vector m_pinned;
+    tptp_goal_info(ast_manager& m) : m_pinned(m) {}
+    void add(expr* f, bool goal) {
+        for (expr* t : subterms::all(expr_ref(f, m_pinned.m())))
+            if (is_uninterp_const(t)) {
+                func_decl* d = to_app(t)->get_decl();
+                m_pinned.push_back(d);
+                m_input.insert(d);
+                if (goal)
+                    m_goal.insert(d);
+            }
+    }
+    // A constant of the conjecture, or one introduced by preprocessing, such
+    // as a Skolem constant of the negated conjecture.
+    bool about_goal(func_decl* d) const { return m_goal.contains(d) || !m_input.contains(d); }
+};
+}
+
 
 
 bool g_display_statistics = false;
@@ -315,6 +338,7 @@ class tptp_parser {
     array_util m_array;
     sort* m_univ;
     bool m_has_conjecture = false;
+    std::shared_ptr<tptp_goal_info> m_goal_info = std::make_shared<tptp_goal_info>(m);
     unsigned m_dropped_formulas = 0;      // axioms/definitions skipped due to encoding errors
     bool m_has_dependent_type = false;    // a "T > $tType" (value-indexed type family) was declared
     bool m_has_type_quantifier = false;   // a value-level "![A: $tType] : ..." or "!>[A: $tType] : ..."
@@ -2504,6 +2528,7 @@ class tptp_parser {
                     f = m.mk_not(f);
                 }
                 SASSERT(is_well_sorted(m, f));
+                m_goal_info->add(f, role == "conjecture");
                 m_cmd.assert_expr(f);
             } catch (z3_exception const& ex) {
                 // Sort mismatch or other semantic error in this formula — skip it.
@@ -2866,6 +2891,7 @@ public:
     }
 
     bool has_conjecture() const { return m_has_conjecture; }
+    std::shared_ptr<tptp_goal_info> goal_info() const { return m_goal_info; }
 
     // TPTP double-quoted strings ("...") denote pairwise distinct domain elements.
     // Assert a single global distinctness constraint over all collected distinct objects
@@ -8686,6 +8712,165 @@ public:
     }
 };
 
+// Induction with an abstracted goal. An induction rule
+//   forall V. not(base) or not(step) or forall x : T. Q(x, V)
+// proves the goal F(c) about a constant c only when V is instantiated with
+// the set {y | not F(y)}. This term does not occur in the problem, and
+// E-matching cannot build it; superposition provers find it by
+// higher-order unification with the goal. For each small closed formula F
+// that mentions a constant c of sort T, a fresh predicate p is defined by
+// forall y. p[y] <=> not F[c := y]. The rule is instantiated with p, or
+// with comp(p) when V ranges over a sort with a comprehension function
+// comp from predicates on T, such as setof. Instances of universals are
+// sound, and p is defined as a fresh symbol. F is the conjunction of all
+// small facts about c, so hypotheses about c enter the property. Only
+// constants of the conjecture and Skolem constants are considered.
+class tptp_goal_induction_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_formulas = 32;
+    static constexpr unsigned max_goal_size = 64;
+    static constexpr unsigned max_instances = 6;
+    array_util a;
+    obj_map<expr, expr*> m_preds;
+    expr_ref_vector m_pinned;
+    std::shared_ptr<tptp_goal_info> m_info;
+
+    // The sort T of the conclusion forall x : T. Q(x, V) of a rule over V,
+    // where Q is an atom V[x] or mem(x, V) and other disjuncts are premises.
+    sort* element_sort(quantifier* q) {
+        if (q->get_num_decls() != 1 || !m.is_or(q->get_expr()) || to_app(q->get_expr())->get_num_args() < 2)
+            return nullptr;
+        for (expr* d : *to_app(q->get_expr())) {
+            if (!is_forall(d) || to_quantifier(d)->get_num_decls() != 1)
+                continue;
+            expr* atom = to_quantifier(d)->get_expr();
+            if (!is_app(atom) || !m.is_bool(atom) || to_app(atom)->get_num_args() != 2)
+                continue;
+            if (!a.is_select(atom) && !is_uninterp(atom))
+                continue;
+            // Both the element (variable 0) and V (variable 1) are arguments,
+            // possibly of a curried select.
+            expr* f = to_app(atom)->get_arg(0);
+            expr* x = to_app(atom)->get_arg(1);
+            bool has_v = is_var(f) && to_var(f)->get_idx() == 1;
+            if (!has_v && a.is_select(atom) && a.is_select(f) && to_app(f)->get_num_args() == 2) {
+                expr* y = to_app(f)->get_arg(1);
+                has_v = is_var(x) && to_var(x)->get_idx() == 1 && is_var(y) && to_var(y)->get_idx() == 0;
+                if (has_v)
+                    return to_quantifier(d)->get_decl_sort(0);
+            }
+            if (has_v && is_var(x) && to_var(x)->get_idx() == 0)
+                return to_quantifier(d)->get_decl_sort(0);
+            if (is_uninterp(atom) && is_var(f) && to_var(f)->get_idx() == 0 && is_var(x) && to_var(x)->get_idx() == 1)
+                return to_quantifier(d)->get_decl_sort(0);
+        }
+        return nullptr;
+    }
+
+    // A term of sort s built from the predicate p of sort T -> Bool.
+    expr* witness(sort* s, expr* p) {
+        if (p->get_sort() == s)
+            return p;
+        sort* dom = p->get_sort();
+        for (unsigned i = qhead(); i < qtail(); ++i)
+            for (expr* t : subterms::all(expr_ref(m_fmls[i].fml(), m))) {
+                if (!is_app(t) || !is_uninterp(t))
+                    continue;
+                func_decl* f = to_app(t)->get_decl();
+                if (f->get_arity() == 0 && a.is_array(t) && get_array_arity(t->get_sort()) == 1 &&
+                    get_array_domain(t->get_sort(), 0) == dom && get_array_range(t->get_sort()) == s)
+                    return a.mk_select(t, p);
+                if (f->get_arity() == 1 && f->get_domain(0) == dom && f->get_range() == s)
+                    return m.mk_app(f, p);
+            }
+        return nullptr;
+    }
+
+    expr* predicate(sort* T, expr* body) {
+        expr* p = nullptr;
+        if (m_preds.find(body, p))
+            return p;
+        sort* s = a.mk_array_sort(T, m.mk_bool_sort());
+        func_decl* f = m.mk_fresh_func_decl("ind", 0, nullptr, s, false);
+        m_fmls.model_trail().hide(f);
+        p = m.mk_const(f);
+        expr_ref neg(m.mk_not(body), m);
+        expr_ref sel(a.mk_select(p, m.mk_var(0, T)), m);
+        symbol name("y");
+        expr* pat = m.mk_pattern(to_app(sel));
+        m_fmls.add(dependent_expr(m, m.mk_forall(1, &T, &name, m.mk_implies(sel, neg), 0, symbol::null, symbol::null, 1, &pat), nullptr, nullptr));
+        m_fmls.add(dependent_expr(m, m.mk_forall(1, &T, &name, m.mk_implies(neg, sel)), nullptr, nullptr));
+        m_pinned.push_back(body);
+        m_pinned.push_back(p);
+        m_preds.insert(body, p);
+        return p;
+    }
+
+public:
+    tptp_goal_induction_simplifier(ast_manager& m, dependent_expr_state& s, std::shared_ptr<tptp_goal_info> info) :
+        dependent_expr_simplifier(m, s), a(m), m_pinned(m), m_info(std::move(info)) {}
+
+    char const* name() const override { return "tptp-goal-induction"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled() || qtail() - qhead() > max_formulas)
+            return;
+        unsigned head = qhead(), tail = qtail();
+        ptr_vector<quantifier> rules;
+        for (unsigned i = head; i < tail; ++i)
+            if (!m_fmls[i].dep() && is_forall(m_fmls[i].fml()) && element_sort(to_quantifier(m_fmls[i].fml())))
+                rules.push_back(to_quantifier(m_fmls[i].fml()));
+        unsigned count = 0;
+        var_subst subst(m);
+        th_rewriter rewrite(m);
+        for (quantifier* q : rules) {
+            sort* T = element_sort(q);
+            sort* ps = a.mk_array_sort(T, m.mk_bool_sort());
+            expr_ref shape(witness(q->get_decl_sort(0), m.mk_var(0, ps)), m);
+            if (!shape)
+                continue;
+            // Constants of sort T and the small closed formulas about each,
+            // latest first: the goal is usually asserted last.
+            // Constants of the rule, such as its base element, are not goals.
+            expr_mark in_rule;
+            for (expr* t : subterms::all(expr_ref(q, m)))
+                in_rule.mark(t, true);
+            ptr_vector<expr> consts;
+            obj_map<expr, ptr_vector<expr>> about;
+            for (unsigned i = tail; i-- > head; ) {
+                expr* f = m_fmls[i].fml();
+                if (m_fmls[i].dep() || f == q || has_free_vars(f) || get_num_exprs(f) > max_goal_size ||
+                    (is_forall(f) && element_sort(to_quantifier(f))))
+                    continue;
+                expr_mark seen;
+                for (expr* t : subterms::all(expr_ref(f, m)))
+                    if (is_uninterp_const(t) && t->get_sort() == T && !seen.is_marked(t) && !in_rule.is_marked(t) &&
+                        m_info->about_goal(to_app(t)->get_decl())) {
+                        seen.mark(t, true);
+                        if (!about.contains(t)) {
+                            consts.push_back(t);
+                            about.insert(t, ptr_vector<expr>());
+                        }
+                        about.find(t).push_back(f);
+                    }
+            }
+            for (expr* c : consts) {
+                if (count >= max_instances)
+                    return;
+                // The conjunction of all facts about c: the goal together with
+                // its hypotheses.
+                ptr_vector<expr> const& fs = about.find(c);
+                expr_ref f(::mk_and(m, fs.size(), fs.data()), m);
+                expr_ref body = expr_abstract(m, 0, 1, &c, f);
+                expr_ref w = subst(shape, predicate(T, body));
+                expr_ref instance = subst(q->get_expr(), w);
+                rewrite(instance);
+                IF_VERBOSE(3, verbose_stream() << "(tptp.goal-induction " << mk_pp(c, m) << " " << mk_pp(f, m) << ")\n");
+                m_fmls.add(dependent_expr(m, instance, nullptr, nullptr));
+                ++count;
+            }
+        }
+    }
+};
 // A predicate lambda whose body is quantified, such as the set
 // lambda x. exists y. R x y passed to a choice operator in eps (lambda x. ..),
 // is only beta-reduced when E-matching instantiates an axiom over it. The
@@ -9256,7 +9441,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool do_injectivity = tptp().injectivity();
             bool do_unification = tptp().unification_witnesses();
             bool do_lift = tptp().lift_lambdas();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_goal_induction = tptp().goal_induction();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift, do_goal_induction, goal_info = p.goal_info()](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
@@ -9291,6 +9477,8 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 if (do_uncurry)
                     t->add_simplifier(alloc(tptp_uncurry_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_untriggered_instance_simplifier, m, st));
+                if (do_goal_induction)
+                    t->add_simplifier(alloc(tptp_goal_induction_simplifier, m, st, goal_info));
                 if (do_lift)
                     t->add_simplifier(alloc(tptp_lambda_lifting_simplifier, m, st));
                 return t.detach();
