@@ -7623,7 +7623,9 @@ public:
         for (func_decl* c : seen)
             if (keep_curried(c))
                 return;
-        if (!m_skolemized.empty()) {
+        // Skolemizing alone only renames what the core Skolemizes anyway; it
+        // pays off when the curried constants also become first-order.
+        if (!m_skolemized.empty() && !seen.empty()) {
             expr_ref_vector skolemized(m);
             for (unsigned i : indices()) {
                 m_ctx.reset();
