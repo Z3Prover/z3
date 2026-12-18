@@ -87,6 +87,7 @@
 | Guard comprehension witnesses | 2311 | 2390 | 254 | 4495 |
 | Joint match witnesses | 2318 | 2390 | 250 | 4495 |
 | Singleton witnesses | 2323 | 2390 | 249 | 4495 |
+| First-order uncurrying | 2355 | 2390 | 244 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -168,6 +169,7 @@
 | SEU940^5: guard comprehension witnesses | 0 | 1 | 1 |
 | NUM824^5: joint match witnesses with rigid-head matching | 0 | 1 | 1 |
 | SEU875^5: singleton witnesses for guard-only set variables | 0 | 1 | 1 |
+| PUZ094^5 and 28 more: uncurrying first-order problems | 0 | 29 | 29 |
 
 ## Reproduce the comparison
 
@@ -3958,6 +3960,130 @@ There were no paired losses, contradictory verdicts, or new errors. The
 four losses of the first sweep are solved again. The adjusted total is
 **2,315**, one above the previous adjusted total; the table and graphic
 show the measured **2,323**.
+
+### PUZ094^5: uncurrying first-order problems
+
+`PUZ094^5` (and its twin `PUZ031^5`) is Schubert's steamroller in THF.
+- Wolves, foxes, birds, caterpillars and snails are animals, and there
+  are some of each. Grain exists and is a plant.
+- Every animal either eats all plants, or eats every smaller animal that
+  eats some plant.
+- Caterpillars and snails are smaller than birds, birds are smaller than
+  foxes, and foxes are smaller than wolves.
+- Wolves eat neither foxes nor grain. Birds eat caterpillars but not
+  snails. Caterpillars and snails eat some plant.
+
+The conjecture is that some animal eats an animal that eats grain.
+
+The pinned Vampire run proves it in 0.021 s; the previous Z3 binary timed
+out at 5 s. Everything in the problem is first-order: every predicate and
+function symbol is a constant of function sort that only occurs fully
+applied, and no variable ranges over functions.
+
+**Informal proof.**
+1. A snail `s` eats some plant and is smaller than a bird `b`, and `b`
+   does not eat snails. So `b` eats all plants, in particular grain.
+2. `b` is smaller than a fox `f` and eats a plant. So `f` eats all plants,
+   or eats `b`.
+3. If `f` eats `b`, then fox `f` eats bird `b`, which eats grain: done.
+4. Otherwise `f` eats all plants, including grain. `f` is smaller than a
+   wolf `w` and eats a plant, and wolves do not eat foxes. So `w` eats all
+   plants, including grain. That contradicts the fact that wolves do not
+   eat grain.
+
+**Vampire's key inference.** The refutation (saved as
+`/root/hoz3-data/PUZ094-vampire.txt`) treats the problem as first-order
+clauses. It uses 27 constrained superposition steps, 4 AVATAR splits
+(the case split of steps 3–4) and SAT conversion of the component
+clauses, all in 0.034 s.
+
+**Why Z3 failed.** The frontend encodes `eats : $i > $i > $o` as a
+constant of sort `(Array $i (Array $i Bool))`, and `eats @ A @ P` as
+`(select (select eats A) P)`. E-matching then works on nested array
+selects:
+- inferred patterns are partial applications such as `(select eats A)`
+  combined into multi-patterns;
+- every `select` term enters the array theory.
+
+The search times out under every option tried. A hand-uncurried dump,
+with `eats` as a binary uninterpreted function, is `unsat` in 0.05 s.
+
+**Change.** A new pass, `tptp_uncurry_simplifier`, runs after Horn
+saturation. Each uninterpreted constant `c : A1 → … → An → B` that occurs
+only as the head of full curried applications is replaced by a fresh
+first-order function `f_c(a1, …, an)`. The model trail maps `c` back to
+`λx1 … λxn. f_c(x1, …, xn)`. This renaming is equisatisfiable, so both
+`Theorem` and `CounterSatisfiable` answers stay sound. A test checks a
+`CounterSatisfiable` answer with the model conversion.
+
+The first full sweep applied the pass to every such constant. It
+gained 348 problems and lost 180, and the losses showed where the array
+encoding matters:
+
+| Case | Example | Reason | Guard |
+| --- | --- | --- | --- |
+| Function-sort variable | `CSR123^1`: `?[P:i>i>o]` | `P := likes` needs `likes` as a term | no bound variable of function sort |
+| Polymorphic instance | `ANA068^1`: `FINITE<real>` | axioms instantiated later in the core refer to the curried instance | skip polymorphic instances |
+| Higher-order argument | `SYO531^1`: `eps @ (^[X]: …)` | array-based instantiation of the choice operator | first-order arguments only |
+| Mixed with curried constants | `NUM686^1`: `pl` with partially applied `diffprop` | triggers move to the uninterpreted `pl` and miss the instance | all constants qualify, or none |
+
+The final pass applies only when the whole problem is first-order in this
+sense, which removes all paired losses. A bridge axiom
+`∀xs. c xs = f_c(xs)` for polymorphic instances did not recover their
+gains. `tptp.uncurry=false` disables the pass.
+
+**Tests.** `test_tptp_uncurry_first_order_constants` checks four things:
+- a steamroller encoding (Pelletier 47) must be `Theorem`; it times out
+  on the previous binary;
+- without the eating rule, the steamroller is not proved and gives
+  `CounterSatisfiable`;
+- a goal `?[P:i>i>o]` with witness `likes` must be `Theorem`; this fails
+  on the first, unguarded build `d0adf5cc5`;
+- a `NUM686`-like problem that mixes a first-order sum with a partially
+  applied relation must be `Theorem`; this fails on the second build
+  `48952aa81`.
+
+`test_tptp_curried_patterns` and `test_tptp_bounded_equational_overlaps`
+check that disabling their features loses the goal. Uncurrying now proves
+those goals anyway, so their ablation runs also pass `tptp.uncurry=false`.
+
+**Sweep.** Commit `ffd6513f2` solved **2,355** against 2,323. All 38
+changed verdicts were rechecked with both binaries at the same 5-second
+limit. The 29 confirmed gains:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `PUZ031^5` | Timeout | Theorem 0.036 s | Theorem 0.023 s |
+| `PUZ094^5` | Timeout | Theorem 0.036 s | Theorem 0.021 s |
+| `SEU805^2` | Timeout | Theorem 0.13 s | Theorem 0.021 s |
+| `SEU807^2` | Timeout | Theorem 0.09 s | Theorem 0.759 s |
+| `GEG002^1` | Timeout | Theorem 1.0 s | Theorem 2.908 s |
+| 24 GRA problems | Timeout | Unsatisfiable 0.2–2.8 s | Timeout |
+
+The 24 GRA problems are graph-theory problems that Vampire does not
+solve within 5 s: `GRA127`–`GRA135^1`, `GRA137^1`, `GRA139`–`GRA142^1`,
+`GRA144^1`, `GRA145^1`, `GRA149^1`, `GRA150^1`, `GRA153`–`GRA156^1`,
+`GRA168^1` and `GRA174^1`.
+
+Both binaries solved the other nine changed problems on recheck:
+- raw gains `GRA146^1`, `GRA166^1`, `GRA170^1`, `GRA171^1` (now under
+  1.1 s instead of 3.3–4.7 s), `NUM657^4` and `SYO038^1.003.003`
+  (0.045 s instead of 3.7 s);
+- raw losses `ITP141^2`, `ITP234^1` and `NUM658^4`, all at 2.3–3.2 s.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,344**, 29 above the previous adjusted total; the
+table and graphic show the measured **2,355**.
+
+**Further gains.** The first sweep shows more potential:
+- 43 gains in problems with function-sort variables, against 8 losses;
+- 266 gains in TH1 problems (`GEO`, `RAL`, `LIN`, `NUN`, `ANA`, …).
+  Renaming polymorphic instances cuts them off from the polymorphic
+  axioms. That works as a sound but incomplete relevance filter: a
+  refutation of the weakened problem refutes the original.
+
+Both need a selection criterion (or a portfolio slice) that keeps the
+complete encoding where it is needed.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
