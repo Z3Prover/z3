@@ -5704,6 +5704,93 @@ public:
     }
 };
 
+// forall F. Phi is equivalent to (forall F. Phi) and Phi[F := lambda y. y], and
+// exists F. Phi to (exists F. Phi) or Phi[F := lambda y. y], at any polarity.
+// The identity is the projection instance HO provers try first; it is added
+// for binders F : A -> A whose body equates a variable with an application
+// F t, where the identity makes the image of F reach every element.
+struct tptp_projection_cfg : public default_rewriter_cfg {
+    static constexpr unsigned max_instances = 8;
+    ast_manager& m;
+    array_util a;
+    unsigned m_count = 0;
+
+    tptp_projection_cfg(ast_manager& m) : m(m), a(m) {}
+
+    bool reaches_variable(expr* body, sort* s, sort* dom) {
+        expr *l, *r;
+        for (expr* t : subterms::all(expr_ref(body, m))) {
+            if (!m.is_eq(t, l, r))
+                continue;
+            for (unsigned i = 0; i < 2; ++i, std::swap(l, r))
+                if (is_var(l) && l->get_sort() == dom && a.is_select(r) && to_app(r)->get_num_args() == 2 &&
+                    is_var(to_app(r)->get_arg(0)) && to_app(r)->get_arg(0)->get_sort() == s)
+                    return true;
+        }
+        return false;
+    }
+
+    bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*, expr_ref& result, proof_ref&) {
+        if (is_lambda(q) || m_count >= max_instances || get_num_exprs(body) > 512)
+            return false;
+        unsigned n = q->get_num_decls();
+        for (unsigned k = 0; k < n; ++k) {
+            sort* s = q->get_decl_sort(k);
+            if (!a.is_array(s) || get_array_arity(s) != 1 || get_array_domain(s, 0) != get_array_range(s))
+                continue;
+            sort* dom = get_array_domain(s, 0);
+            if (!reaches_variable(body, s, dom))
+                continue;
+            symbol y("y");
+            expr_ref id(m.mk_lambda(1, &dom, &y, m.mk_var(0, dom)), m);
+            expr_safe_replace rep(m);
+            rep.insert(m.mk_var(n - 1 - k, s), id);
+            expr_ref projected(m);
+            rep(body, projected);
+            expr_ref original(m.update_quantifier(q, body), m);
+            expr_ref instance(m.update_quantifier(q, 0, nullptr, 0, nullptr, projected), m);
+            result = is_forall(q) ? m.mk_and(original, instance) : m.mk_or(original, instance);
+            IF_VERBOSE(3, verbose_stream() << "(tptp.projection-instance " << q->get_decl_name(k) << ")\n");
+            ++m_count;
+            return true;
+        }
+        return false;
+    }
+};
+
+class tptp_projection_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_problem_size = 300;
+public:
+    tptp_projection_simplifier(ast_manager& m, dependent_expr_state& s) : dependent_expr_simplifier(m, s) {}
+    char const* name() const override { return "tptp-projection"; }
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled())
+            return;
+        tptp_projection_cfg cfg(m);
+        rewriter_tpl<tptp_projection_cfg> rw(m, false, cfg);
+        th_rewriter rewrite(m);
+        expr_ref r(m);
+        proof_ref pr(m);
+        // Projection instances help small puzzles; in large axiom libraries
+        // (e.g. image definitions in set theory) they only perturb search.
+        unsigned size = 0;
+        for (unsigned i = qhead(); i < qtail(); ++i)
+            size += get_num_exprs(m_fmls[i].fml());
+        if (size > max_problem_size)
+            return;
+        for (unsigned i = qhead(); i < qtail(); ++i) {
+            expr* f = m_fmls[i].fml();
+            if (m_fmls[i].dep() || !has_quantifiers(f) || has_free_vars(f))
+                continue;
+            rw(f, r, pr);
+            if (r == f)
+                continue;
+            rewrite(r);
+            m_fmls.update(i, dependent_expr(m, r, nullptr, m_fmls[i].dep()));
+        }
+    }
+};
+
 // forall xs. C or (forall ys. P and forall zs. Q) is equivalent to the clauses
 // forall xs ys. C or P and forall xs zs. C or Q. Triggers of the outer
 // quantifier cannot use terms under the nested universals, so the split is
@@ -6471,6 +6558,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_definition_witness_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_primitive_witness_simplifier, m, st));
+                t->add_simplifier(alloc(tptp_projection_simplifier, m, st));
                 if (do_lambda) {
                     t->add_simplifier(alloc(lambda_simplifier, m, p, st));
                     t->add_simplifier(alloc(rewriter_simplifier, m, p, st));

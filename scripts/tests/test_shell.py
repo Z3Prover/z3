@@ -515,6 +515,21 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_projection_instance(self):
+        declarations = ("thf(a_type,type,a:$tType).\nthf(s_type,type,s:a>$o).\nthf(r_type,type,r:a>$o).\n")
+        # The right-to-left direction needs F := identity; the instance is
+        # added inside the equivalence. With F (F t) the equivalence fails.
+        for image, proved in [("(F @ T)", True), ("(F @ (F @ T))", False)]:
+            with self.subTest(image=image):
+                (self.root / "projection.p").write_text(
+                    declarations
+                    + "thf(goal,conjecture,(![X:a]: ((r @ X) => (s @ X))) <=> "
+                      "(![F:a>a,X:a]: ((?[T:a]: ((r @ T) & (X = (F @ T)))) => "
+                      f"(?[T:a]: ((s @ T) & (X = {image})))))).\n")
+                result = self.run_z3("-tptp", "-T:2", "projection.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_existential_witness_instances(self):
         declarations = ("thf(g_type,type,g:$i>$i>$i).\nthf(z_type,type,z:$i).\nthf(h_type,type,h:($i>$i)>$i).\n"
                         "thf(cst_type,type,cst:($i>$i)>$o).\n"
