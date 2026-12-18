@@ -8849,7 +8849,8 @@ public:
 // (1) A universal over a set variable Y : T -> Bool, such as
 //   forall X Y. sup X * sup Y = sup (lambda z. exists x y. X x and Y y and z = x * y),
 // is instantiated with the empty and the full set when rewriting the instance
-// removes a quantifier: the set-builder lambda then becomes a constant set.
+// removes a quantifier under a lambda: the set-builder lambda then becomes a
+// constant set.
 // In the axiom itself, preprocessing names the quantified lambda body, so an
 // E-matching instance with Y = {} only equals sup {} after an extensionality
 // step that the SMT core does not take.
@@ -8869,11 +8870,29 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
     array_util a;
     std::shared_ptr<tptp_goal_info> m_info;
 
-    unsigned num_quantifiers(expr* e) {
+    // Number of quantifiers, other than lambdas, under a lambda in e.
+    unsigned num_quantifiers_in_lambdas(expr* e) {
         unsigned n = 0;
+        ptr_vector<expr> todo;
+        expr_mark visited;
         for (expr* t : subterms::all(expr_ref(e, m)))
-            if (is_quantifier(t))
-                ++n;
+            if (is_lambda(t))
+                todo.push_back(to_quantifier(t)->get_expr());
+        while (!todo.empty()) {
+            expr* t = todo.back();
+            todo.pop_back();
+            if (visited.is_marked(t))
+                continue;
+            visited.mark(t, true);
+            if (is_quantifier(t)) {
+                if (!is_lambda(t))
+                    ++n;
+                todo.push_back(to_quantifier(t)->get_expr());
+            }
+            else if (is_app(t))
+                for (expr* arg : *to_app(t))
+                    todo.push_back(arg);
+        }
         return n;
     }
 
@@ -8907,7 +8926,9 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
         unsigned n = q->get_num_decls();
         if (n > max_decls)
             return;
-        unsigned before = num_quantifiers(q);
+        unsigned before = num_quantifiers_in_lambdas(q);
+        if (before == 0)
+            return;
         th_rewriter rewrite(m);
         for (unsigned k = 0; k < n && count < max_instances; ++k) {
             sort* s = q->get_decl_sort(k);
@@ -8919,7 +8940,7 @@ class tptp_extremal_instance_simplifier : public dependent_expr_simplifier {
                 expr_ref v(a.mk_const_array(s, full ? m.mk_true() : m.mk_false()), m);
                 expr_ref inst = instantiate(q, k, v);
                 rewrite(inst);
-                if (m.is_true(inst) || num_quantifiers(inst) + (n == 1 ? 1 : 0) >= before)
+                if (m.is_true(inst) || num_quantifiers_in_lambdas(inst) >= before)
                     continue;
                 IF_VERBOSE(3, verbose_stream() << "(tptp.extremal-set " << q->get_decl_name(k) << " " << (full ? "full" : "empty") << ")\n");
                 m_fmls.add(dependent_expr(m, inst, nullptr, nullptr));
