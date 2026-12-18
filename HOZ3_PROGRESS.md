@@ -90,6 +90,7 @@
 | First-order uncurrying | 2355 | 2390 | 244 | 4495 |
 | Narrowing witnesses | 2350 | 2390 | 246 | 4495 |
 | Skolem set-witness trigger fallback | 2356 | 2390 | 244 | 4495 |
+| Injective inverses | 2355 | 2390 | 241 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -174,6 +175,7 @@
 | PUZ094^5 and 28 more: uncurrying first-order problems | 0 | 29 | 29 |
 | ALG282^5 and 2 more: narrowing witnesses with demodulated overlaps | 0 | 3 | 3 |
 | SEV028^5, SEV010^5, SEV032^5: triggers for Skolem set witnesses | 0 | 3 | 3 |
+| SEV429^1 and 3 more: left inverses of injective functions | 0 | 4 | 4 |
 
 ## Reproduce the comparison
 
@@ -4267,6 +4269,80 @@ Both binaries solved the other 13 changed problems on recheck:
 There were no paired losses, contradictory verdicts, or new errors. The
 adjusted total is **2,350**, 3 above the previous adjusted total; the
 table and graphic show the measured **2,356**.
+
+### SEV429^1: left inverses of injective functions
+
+**Problem.** If `f : $i → $i` is injective, it has a left inverse: some
+`G` with `G (f x) = x` for all `x`. Vampire proves it in 0.17 s; Z3
+timed out. `SEV431^1` is the same statement with two types, and
+`SEU953^5` states it with lambdas inside the conjecture.
+
+**Informal proof.** Define `G y` as the `x` with `f x = y` when there is
+one, and anything otherwise. Injectivity makes `x` unique, so
+`G (f x) = x`.
+
+**Vampire's key inference.** The refutation (saved as
+`/root/hoz3-data/SEV429-vampire.txt`) applies Vampire's `injectivity`
+rule. The clause `f x ≠ f y ∨ x = y` yields a fresh function `inv_f`
+with `inv_f (f x) = x`. One superposition into the negated goal
+`G (f (sK0 G)) ≠ sK0 G` with `G := inv_f` gives `sK0 inv_f ≠ sK0 inv_f`,
+which closes the proof.
+
+**Why Z3 failed.** Z3 had no symbol to use for `G`. Even with the inverse
+given as an axiom `g (f x) = x`, it timed out. The projection pass has a
+witness verified against hypotheses, and it would find `G := g`. However,
+`mk_witness` returns only its first candidate, and because `G` has equal
+domain and range, the identity guess `λy. y` came first.
+
+**Change.**
+1. A new pass, `tptp_injectivity_simplifier`, runs before the projection
+   pass (`tptp.injectivity=false` disables it). For a top-level axiom or
+   hypothesis `∀x y. ¬(f x = f y) ∨ x = y` it adds a fresh, hidden array
+   constant `inv` with `∀x. inv (f x) = x`. Here `f` is a closed array or
+   a unary uninterpreted function. Sorts are nonempty, so the extension
+   is conservative.
+2. `mk_witness` tries the hypothesis-verified match witness before the
+   identity and the other guesses.
+
+**Tests.** `test_tptp_injective_inverse` checks four cases:
+- with the injectivity axiom the goal is `Theorem`;
+- without it, the goal is not proved;
+- with `tptp.injectivity=false` it is not proved;
+- with an explicit inverse axiom and `tptp.injectivity=false` it is
+  `Theorem`, which checks the witness order.
+
+The previous binary fails the first and fourth cases (and does not know
+the new parameter).
+
+**Sweep.** Commit `cbd534832` solved **2,355** against 2,356 for the
+previous binary. All 21 changed verdicts were rechecked with both
+binaries at the same 5-second limit. The four confirmed gains:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEV429^1` | Timeout | Theorem 0.021 s | Theorem 0.169 s |
+| `SEV431^1` | Timeout | Theorem 0.025 s | Theorem 0.138 s |
+| `SEU953^5` | Timeout | Theorem 0.021 s | Theorem 0.131 s |
+| `GRA148^1` | Timeout | Unsatisfiable 1.5 s | Timeout |
+
+Both binaries solved the other 17 changed problems on recheck, at
+1.0–4.9 s. There were no paired losses, contradictory verdicts, or new
+errors. The adjusted total is **2,354**, 4 above the previous adjusted
+total; the table and graphic show the measured **2,355**.
+
+**Slowdowns.** The pass also fires on graph problems with an injective
+successor `s`: the predecessor axiom `inv (s x) = x` adds E-matching
+work. Repeated runs show this is deterministic:
+- `GRA148^1` speeds up from 5.1 s to 1.06 s;
+- `GRA155^1` slows from 0.97 s to 3.95 s;
+- `GRA146^1` slows from 0.87 s to 2.2 s.
+
+`GRA155^1` and `GRA146^1` still solve within the limit, but `GRA155^1` is
+now close to it, so it may show up as noise in later sweeps.
+
+**Open.** `SEU950^5` and `SEU951^5` ask for a surjection
+`∃G. ∀Y. ∃X. G X = Y` from an injective `h`. They need `G := inv_h`
+together with `X := h Y`, which the projection pass does not combine yet.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
