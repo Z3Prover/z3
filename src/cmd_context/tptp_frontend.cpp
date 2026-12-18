@@ -5736,6 +5736,10 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
     // Quantifiers that received an instance.
     expr_ref_vector m_instantiated;
 
+    // Variable indices (relative to the current match root) of binders that
+    // are matched jointly and skipped as wildcards; empty outside joint matches.
+    unsigned m_wild_lo = 0, m_wild_hi = 0;
+
     tptp_projection_cfg(ast_manager& m) : m(m), a(m), m_facts(m), m_hyps(m), m_instantiated(m) {}
 
     void add_hypothesis(expr* f) {
@@ -5828,6 +5832,73 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         return false;
     }
 
+    // Matches a quantified subformula e of the body, at depth d below it,
+    // against a hypothesis with all n binders of the quantifier as pattern
+    // variables at once. E.g. the induction premise forall u. P u => Q (S u)
+    // matches forall n. N n => N (S n) with P := N and Q := N; matching one
+    // binder at a time fails because the other stays free. Succeeds when at
+    // least two binders get witnesses and the simultaneous instance of e,
+    // beta-reduced, is the hypothesis.
+    bool find_joint_match(expr* e, unsigned d, quantifier* q, expr_ref_vector& ws, unsigned& budget) {
+        if (budget == 0 || !m.is_bool(e) || !has_free_vars(e))
+            return false;
+        unsigned n = q->get_num_decls();
+        if (is_quantifier(e) && !is_lambda(e)) {
+            used_vars uv;
+            uv.process(e);
+            bool closed_over_binders = true;
+            for (unsigned i = 0; i < uv.get_max_found_var_idx_plus_1(); ++i)
+                if (uv.get(i) && (i < d || i >= d + n))
+                    closed_over_binders = false;
+            for (expr* h : m_hyps) {
+                if (!closed_over_binders || budget == 0)
+                    break;
+                ws.reset();
+                ws.resize(n);
+                unsigned found = 0;
+                m_wild_lo = d;
+                m_wild_hi = d + n;
+                for (unsigned k = 0; k < n; ++k) {
+                    sort* s = q->get_decl_sort(k);
+                    if (!a.is_array(s))
+                        continue;
+                    expr_ref w(m);
+                    if (match(e, h, 0, n - 1 - k + d, s, w, budget) && w) {
+                        ws[k] = w;
+                        ++found;
+                    }
+                }
+                m_wild_lo = m_wild_hi = 0;
+                if (found < 2)
+                    continue;
+                expr_ref_vector subst(m);
+                for (unsigned i = 0; i < d + n; ++i) {
+                    unsigned k = n - 1 - (i - d);
+                    subst.push_back(i >= d && ws.get(k) ? ws.get(k) : m.mk_var(i, i >= d ? q->get_decl_sort(k) : m.mk_bool_sort()));
+                }
+                var_subst vs(m, false);
+                expr_ref inst = vs(e, subst.size(), subst.data());
+                if (has_free_vars(inst))
+                    continue;
+                expr_ref hyp(h, m);
+                th_rewriter rw(m);
+                rw(inst);
+                rw(hyp);
+                expr_ref none(m.mk_true(), m);
+                if (match(inst, hyp, 0, UINT_MAX / 2, m.mk_bool_sort(), none, budget))
+                    return true;
+            }
+            quantifier* qe = to_quantifier(e);
+            return find_joint_match(qe->get_expr(), d + qe->get_num_decls(), q, ws, budget);
+        }
+        if (m.is_not(e) || m.is_and(e) || m.is_or(e) || m.is_implies(e) || m.is_iff(e) || m.is_ite(e) ||
+            (m.is_eq(e) && m.is_bool(to_app(e)->get_arg(0))))
+            for (expr* arg : *to_app(e))
+                if (find_joint_match(arg, d, q, ws, budget))
+                    return true;
+        return false;
+    }
+
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*, expr_ref& result, proof_ref&) {
         if (is_lambda(q) || m_count >= max_instances || get_num_exprs(body) > 512)
             return false;
@@ -5836,6 +5907,23 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         if (m_instantiated.contains(rebuilt))
             return false;
         unsigned n = q->get_num_decls();
+        expr_ref_vector ws(m);
+        unsigned budget = 4000;
+        if (n >= 2 && !m_hyps.empty() && find_joint_match(body, 0, q, ws, budget)) {
+            expr_safe_replace rep(m);
+            for (unsigned k = 0; k < n; ++k)
+                if (ws.get(k)) {
+                    rep.insert(m.mk_var(n - 1 - k, q->get_decl_sort(k)), ws.get(k));
+                    IF_VERBOSE(3, verbose_stream() << "(tptp.joint-match-witness " << q->get_decl_name(k) << " " << mk_pp(ws.get(k), m) << ")\n");
+                }
+            expr_ref projected(m);
+            rep(body, projected);
+            expr_ref instance(m.update_quantifier(q, 0, nullptr, 0, nullptr, projected), m);
+            result = is_forall(q) ? m.mk_and(rebuilt, instance) : m.mk_or(rebuilt, instance);
+            ++m_count;
+            m_instantiated.push_back(rebuilt);
+            return true;
+        }
         for (unsigned k = 0; k < n; ++k) {
             sort* s = q->get_decl_sort(k);
             ptr_vector<sort> fresh;
@@ -6197,10 +6285,36 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
             args.reverse();
             // Occurrences that are not patterns, such as F (s x), are
             // skipped; a later pattern occurrence F x determines F.
-            if (!abstract(args, t, depth, s, w))
+            if (!abstract(args, t, depth, s, w)) {
+                // F ss against c ts with a closed head c of the same sort and
+                // matching arguments, e.g. Q (S u) against N (S n), gives F := c.
+                ptr_vector<expr> targs;
+                expr* th = t;
+                while (a.is_select(th) && to_app(th)->get_num_args() == 2) {
+                    targs.push_back(to_app(th)->get_arg(1));
+                    th = to_app(th)->get_arg(0);
+                }
+                targs.reverse();
+                if (th->get_sort() == s && targs.size() == args.size() && !has_free_vars(th)) {
+                    expr_ref none(m.mk_true(), m);
+                    bool ok = true;
+                    for (unsigned j = 0; ok && j < args.size(); ++j)
+                        ok = match(args[j], targs[j], depth, fidx, s, none, budget);
+                    if (ok) {
+                        w = th;
+                        IF_VERBOSE(3, verbose_stream() << "(tptp.head-match-witness " << mk_pp(th, m) << ")\n");
+                        return true;
+                    }
+                }
                 return !is_pattern(args, depth);
+            }
             return true;
         }
+        // In a joint match, applications of the other binders are matched
+        // separately and checked by the joint verification.
+        if (is_var(h) && !args.empty() && to_var(h)->get_idx() >= depth + m_wild_lo &&
+            to_var(h)->get_idx() < depth + m_wild_hi)
+            return true;
         if (is_var(p) || is_var(t))
             return false;
         if (is_quantifier(p) && is_quantifier(t)) {

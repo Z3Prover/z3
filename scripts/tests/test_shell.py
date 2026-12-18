@@ -765,6 +765,28 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_joint_match_witness(self):
+        # Mutual induction over even and odd numbers: instantiating both
+        # predicate variables with N at once matches the closure axiom of N.
+        # Without that axiom, the goal does not follow.
+        def problem(closure):
+            lines = ["thf(n_type,type,n:$i>$o).", "thf(e_type,type,e:$i>$o).",
+                     "thf(o_type,type,o:$i>$o).", "thf(s_type,type,s:$i>$i).", "thf(z_type,type,z:$i).",
+                     "thf(ind,axiom,![P:$i>$o,Q:$i>$o]: (((P @ z) & (![U:$i]: ((P @ U) => (Q @ (s @ U)))) & "
+                     "(![V:$i]: ((Q @ V) => (P @ (s @ V))))) => ((![X:$i]: ((e @ X) => (P @ X))) & "
+                     "(![X:$i]: ((o @ X) => (Q @ X)))))).",
+                     "thf(nz,axiom,n @ z)."]
+            if closure:
+                lines.append("thf(ns,axiom,![X:$i]: ((n @ X) => (n @ (s @ X)))).")
+            lines.append("thf(goal,conjecture,![X:$i]: (((e @ X) | (o @ X)) => (n @ X))).")
+            return "\n".join(lines) + "\n"
+        for closure in (True, False):
+            with self.subTest(closure=closure):
+                (self.root / "joint.p").write_text(problem(closure))
+                result = self.run_z3("-tptp", "-T:2", "joint.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, closure)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
