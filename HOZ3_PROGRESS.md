@@ -96,6 +96,7 @@
 | Goal induction | 2401 | 2390 | 217 | 4495 |
 | Diagonal witnesses | 2400 | 2390 | 217 | 4495 |
 | Extremal instances | 2412 | 2390 | 211 | 4495 |
+| Surjection instances | 2416 | 2390 | 209 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -186,6 +187,7 @@
 | NUM636^1, NUM637^1: induction with the abstracted goal | 0 | 2 | 2 |
 | SET557^1, SYO219^5 and 3 more: Cantor diagonal witnesses | 0 | 5 | 5 |
 | QUA005^1, QUA006^1 and 1 more: extremal set and retraction instances | 0 | 3 | 3 |
+| SET741^4: surjection instances at goal constants | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -4834,6 +4836,93 @@ set constants, such as the singletons of goal constants, could collapse
 set-builder lambdas in the same way. A more general approach would let
 the SMT core make the extensionality case split on array arguments of
 congruent terms.
+
+## Cycle: surjection instances at goal constants (SET741^4)
+
+**Problem.** `SET741^4` (Vampire 0.020 s) states that if `h ∘ g ∘ f` is
+injective and `f ∘ h ∘ g` and `g ∘ f ∘ h` are surjective, then `h` is
+bijective. Composition, injectivity and surjectivity are definitions in
+`SET008^1.ax`. Z3 timed out.
+
+**Informal proof.** For injectivity, assume `h a = h b`. By surjectivity
+of `g ∘ f ∘ h`, `a = g(f(h a'))` and `b = g(f(h b'))` for some `a'` and
+`b'`. Then `(h ∘ g ∘ f)(h a') = h a = h b = (h ∘ g ∘ f)(h b')`, so
+`h a' = h b'` by injectivity, and therefore `a = b`. For surjectivity,
+take any `c`. By surjectivity of `f ∘ h ∘ g`, `f c = f(h(g c'))` for some
+`c'`. Applying `h ∘ g` to both sides and using injectivity of
+`h ∘ g ∘ f` gives `c = h(g c')`.
+
+**Vampire's key inference.** After Skolemizing the surjections as
+`f(h(g(r y))) = y`, Vampire superposes this unit equation into the
+injectivity clause and applies equality resolution. This gives the
+left-inverse law `h(g(r(f x))) = x`; AVATAR then splits the two goals.
+
+**Why Z3 failed.** Z3 Skolemizes each surjection as
+`∀y. y = f(h(g(r y)))`. The only trigger is the Skolem term `r y`, which
+no ground term ever matches, so E-matching never instantiates the
+axiom. MBQI does instantiate it, but with arbitrary model values. Adding
+the instances at the goal constants `a`, `b` and `c`, and at `f c`,
+makes the problem unsat at once.
+
+**Change.** `tptp_extremal_instance_simplifier` (disabled by
+`tptp.extremal_instances=false`) gains a third kind of instance.
+- **Trigger.** The formulas must contain both a surjection
+  `∀y ∃xs. y = t` and an injectivity property
+  `∀x y. s[x] = s[y] → x = y`. This check does not allocate.
+- **Expose the goal constants.** Existentials in positive positions that
+  are not under another quantifier are Skolemized, including those of
+  the negated conjecture, and conjunctions are split.
+- **Instantiate.** Each closed surjection `∀y ∃xs. y = h(u)`, where `h`
+  is a unary function or a closed array, is instantiated at every goal
+  constant `c` and at `h(c)`.
+- **Replace.** Only the formulas that the Skolemization or splitting
+  changed are replaced.
+
+Instances are sound, and Skolemization preserves satisfiability.
+
+**Refinement.** The first sweep (commit `c65aecc6d`) ran the
+Skolemization on a copy of every problem and replaced all formulas.
+- It had 3 paired gains (`SET741^4`, `SEU496^1`, `GRA083^1`) and 15
+  paired losses.
+- Many losses went from about 0.03 s to a timeout, including
+  `SEV054^5`, `SEU579^2` and `ANA113^1`. They lost even though no
+  surjection instance was added: building the Skolemized copy shifted
+  AST ids and fresh-name counters, which changed the search.
+- The final version (commit `9f64bf545`) checks for the surjection and
+  injectivity shapes without allocating first, and replaces only the
+  changed formulas. All 15 losses are solved again, and `SEU496^1` is no
+  longer gained.
+
+**Tests.** `test_tptp_surjection_goal_instances` states the problem with
+SET008-style definitions and checks three cases:
+- with all three hypotheses, the goal is `Theorem`;
+- with only one surjection, it is not proved;
+- with `tptp.extremal_instances=false`, it is not proved.
+
+The previous binary times out on the first case. A first version of the
+test reused the name of an existing test and was silently overridden;
+the new name avoids that.
+
+**Sweep.** Commit `9f64bf545` solved 2,416 problems, against 2,412 for
+the previous binary. All 4 changed verdicts were rechecked with both
+binaries at the same 5-second limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SET741^4` | Timeout | Theorem 0.026 s | Theorem 0.020 s |
+
+The other 3 changed verdicts were solved by both binaries on recheck:
+`GRA083^1` (4.95 s → 1.94 s), `GRA088^1` (4.02 s → 1.46 s) and
+`SEU735^1` (2.7 s both).
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,399**, 1 above the previous adjusted total; the
+table and graphic show the measured **2,416**.
+
+**Open.** The instances need the surjection's head to be a unary
+function or a closed array. A general approach would derive Vampire's
+left-inverse lemma directly: an injective composite through `f`, plus a
+right inverse of `f`, makes that right inverse two-sided.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
