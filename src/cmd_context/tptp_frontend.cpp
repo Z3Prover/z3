@@ -20,6 +20,7 @@
 #include "ast/decl_collector.h"
 #include "ast/expr_abstract.h"
 #include "ast/for_each_expr.h"
+#include "ast/used_vars.h"
 #include "ast/has_free_vars.h"
 #include "ast/occurs.h"
 #include "ast/ast_util.h"
@@ -5964,6 +5965,95 @@ public:
     }
 };
 
+// A chain rule forall xs. not p(ts) or p(ss), whose hypothesis and
+// conclusion each cover xs, gets only the backward trigger p(ss) from pattern
+// inference when p(ts) matches its own conclusion, e.g. p(x, y) and
+// p(f(x), y). It then never derives p(f(a), a) from a fact p(a, a). When
+// another rule consumes p in one of several hypotheses, the chain's
+// conclusions are demanded, and the rule is given both triggers so that it
+// also chains forward. The chain grows by one term per instance, bounded by
+// instance generations. Without a consumer, as in saturating
+// counter-satisfiable problems, the rule is left alone.
+class tptp_chain_trigger_simplifier : public dependent_expr_simplifier {
+    array_util m_arrays;
+
+    func_decl* head(expr* e) {
+        while (m_arrays.is_select(e))
+            e = to_app(e)->get_arg(0);
+        if (!is_app(e) || to_app(e)->get_family_id() != null_family_id || to_app(e)->get_decl()->is_skolem())
+            return nullptr;
+        return to_app(e)->get_decl();
+    }
+
+    void literals(expr* body, ptr_vector<expr>& hyps, ptr_vector<expr>& concls) {
+        expr* a;
+        if (m.is_or(body)) {
+            for (expr* arg : *to_app(body))
+                literals(arg, hyps, concls);
+        }
+        else if (m.is_not(body, a))
+            hyps.push_back(a);
+        else
+            concls.push_back(body);
+    }
+
+    bool covers(expr* e, unsigned n) {
+        used_vars uv;
+        uv(e);
+        for (unsigned i = 0; i < n; ++i)
+            if (!uv.contains(i))
+                return false;
+        return true;
+    }
+
+public:
+    tptp_chain_trigger_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), m_arrays(m) {}
+    char const* name() const override { return "tptp-chain-trigger"; }
+    void reduce() override {
+        obj_hashtable<func_decl> consumed;
+        ptr_vector<expr> hyps, concls;
+        for (unsigned i = qhead(); i < qtail(); ++i) {
+            expr* f = m_fmls[i].fml();
+            if (!is_forall(f))
+                continue;
+            hyps.reset();
+            concls.reset();
+            literals(to_quantifier(f)->get_expr(), hyps, concls);
+            if (hyps.size() < 2)
+                continue;
+            for (expr* h : hyps)
+                if (func_decl* d = head(h))
+                    consumed.insert(d);
+        }
+        if (consumed.empty())
+            return;
+        for (unsigned i = qhead(); i < qtail(); ++i) {
+            expr* f = m_fmls[i].fml();
+            if (!is_forall(f) || to_quantifier(f)->get_num_patterns() > 0)
+                continue;
+            quantifier* q = to_quantifier(f);
+            hyps.reset();
+            concls.reset();
+            literals(q->get_expr(), hyps, concls);
+            if (hyps.size() != 1 || concls.size() != 1 || hyps[0] == concls[0] || !is_app(hyps[0]) || !is_app(concls[0]))
+                continue;
+            func_decl* d = head(hyps[0]);
+            if (!d || d != head(concls[0]) || !consumed.contains(d))
+                continue;
+            unsigned n = q->get_num_decls();
+            if (!covers(hyps[0], n) || !covers(concls[0], n))
+                continue;
+            app* forward = to_app(hyps[0]);
+            app* backward = to_app(concls[0]);
+            expr* pats[2] = { m.mk_pattern(1, &forward), m.mk_pattern(1, &backward) };
+            expr_ref r(m.update_quantifier(q, 2, pats, 0, nullptr, q->get_expr()), m);
+            IF_VERBOSE(3, verbose_stream() << "(tptp.chain-trigger " << d->get_name() << ")\n");
+            m_fmls.update(i, dependent_expr(m, r, nullptr, m_fmls[i].dep()));
+        }
+    }
+};
+
 // forall xs. C or (forall ys. P and forall zs. Q) is equivalent to the clauses
 // forall xs ys. C or P and forall xs zs. C or Q. Triggers of the outer
 // quantifier cannot use terms under the nested universals, so the split is
@@ -6748,6 +6838,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                     t->add_simplifier(alloc(tptp_leibniz_variable_simplifier, m, st));
                 if (do_equational)
                     t->add_simplifier(alloc(tptp_equational_simplifier, m, st, bounded_overlaps));
+                t->add_simplifier(alloc(tptp_chain_trigger_simplifier, m, st));
                 return t.detach();
             };
             ctx.set_simplifier_factory(factory);

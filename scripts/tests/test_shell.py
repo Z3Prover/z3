@@ -574,6 +574,23 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_forward_chaining_trigger(self):
+        # not p(x, y) or p(f(x), y) must chain forward from the facts p(a, a)
+        # although p(x, y) matches its own conclusion. Without p(c, c) there
+        # is no p(f(c), _) and the goal is not a theorem.
+        for facts, proved in [("(p @ a @ a) & (p @ c @ c)", True), ("(p @ a @ a)", False)]:
+            with self.subTest(facts=facts):
+                (self.root / "chain.p").write_text(
+                    "thf(p_type,type,p:$i>$i>$o).\nthf(q_type,type,q:$i>$i>$o).\nthf(r_type,type,r:$i>$i>$o).\n"
+                    "thf(f_type,type,f:$i>$i).\nthf(a_type,type,a:$i).\nthf(c_type,type,c:$i).\n"
+                    f"thf(goal,conjecture,~ ((q @ a @ c) & {facts} & "
+                    "(![X:$i,Y:$i]: (~ (p @ X @ Y) | (p @ (f @ X) @ Y))) & "
+                    "(![X:$i,Y:$i,U:$i,V:$i]: (~ (q @ X @ Y) | ~ (p @ (f @ X) @ U) | ~ (p @ (f @ Y) @ V) | (r @ U @ V))) & "
+                    "(![X:$i,Y:$i]: ~ (r @ X @ Y)))).\n")
+                result = self.run_z3("-tptp", "-T:2", "chain.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_existential_witness_instances(self):
         declarations = ("thf(g_type,type,g:$i>$i>$i).\nthf(z_type,type,z:$i).\nthf(h_type,type,h:($i>$i)>$i).\n"
                         "thf(cst_type,type,cst:($i>$i)>$o).\n"
