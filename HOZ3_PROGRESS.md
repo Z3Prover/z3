@@ -82,6 +82,7 @@
 | Pulled Skolem witness patterns | 2306 | 2390 | 260 | 4495 |
 | Polarity equivalence of Boolean equations | 2312 | 2390 | 258 | 4495 |
 | Projection and equation witnesses | 2311 | 2390 | 257 | 4495 |
+| Untriggered case splits at equation witnesses | 2316 | 2390 | 254 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -158,6 +159,7 @@
 | SEV009^5 and 4 more: pulled Skolem witness patterns | 0 | 5 | 5 |
 | SEU477^1, SEV272^5: polarity equivalence of Boolean equations | 0 | 2 | 2 |
 | SEV171^5, SEV005^5: Leibniz projection and equation witnesses | 0 | 2 | 2 |
+| NUM696^1: untriggered case splits at equation witnesses | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -3585,6 +3587,104 @@ Soundness checks:
 - Negating the right-hand side of the `⟺` gives the correct
   `CounterSatisfiable` (the one-element lattice).
 - Z3 does not prove the variant without the absorption laws.
+
+### NUM696^1: trigger-less case splits at equation witnesses
+
+`NUM696^1` is Landau's Satz 25 on the naturals: if `y > x` but not
+`y > x + 1`, then `y = x + 1`. Here `a > b` means `∃u. a = b + u`. The
+axioms are:
+- `m`: `y > x`;
+- satz24: every `X` is `1` or `1 + w`;
+- satz19a: `>` is compatible with `+`;
+- satz6: commutativity of `+`.
+
+Vampire proves it in 0.019 s. Z3 timed out.
+
+**Informal proof.**
+1. By `m`, `y = x + u` for some `u`.
+2. By satz24, `u = 1` or `u = 1 + w`.
+3. If `u = 1`, then `y = x + 1`.
+4. Otherwise satz19a gives `u + x > (1 + x)`, i.e.
+   `u + x = (1 + x) + w'` for some `w'`.
+5. Commutativity turns this into `y = (x + 1) + w'`, so `y > x + 1`. This
+   contradicts the hypothesis.
+
+**Vampire's derivation.** Skolemization gives `y = x + sK2` for `m`, and
+the satz24 clause has a variable `X` that is compared only by equations.
+Vampire then needs about ten constrained-superposition and demodulation
+steps. Superposition unifies such a variable with any term, including the
+witness `sK2`; E-matching cannot.
+
+**Why Z3 failed.** In satz24 the variable `X` occurs only as an argument
+of equations. No term contains it, so pattern inference finds no trigger
+and E-matching never instantiates the axiom. The witness `u` is only
+created when Z3 Skolemizes `m`. MBQI could find the instance `X := u`, but
+it is starved by a matching loop in satz19a, whose pattern `pl ?y ?w`
+matches every `+` term (40k instances in 3 s).
+
+Adding the single instance `u = 1 ∨ u = 1 + w` by hand lets plain Z3 refute
+the dump immediately.
+
+**Change.** A new TPTP pass, `tptp_untriggered_instance_simplifier`, runs
+after all other TPTP passes so that they still see the original formulas.
+It applies to problems with at most 32 formulas.
+- **Candidates:** top-level universals with at most two variables, all of
+  uninterpreted sorts. Each variable must occur only as an argument of
+  built-in operators such as equality, and the body must contain no lambda.
+- **Witnesses:** top-level existentials whose body is a single positive
+  equation, such as `∃u. y = x + u`, over the candidates' sorts. These are
+  Skolemized to fresh constants, which preserves satisfiability.
+- **Instances:** each candidate is instantiated at those witnesses, with at
+  most 32 instances.
+
+**First sweep.** The first version instantiated at every constant of the
+sort and Skolemized every top-level existential. It gained `NUM696^1` but
+had four paired losses:
+- `QUA011^1` and `QUA012^1`: the variable occurred only inside a lambda
+  argument of `sup`;
+- `DAT312^1`: the negated conjecture was Skolemized and case-split on lists;
+- `SEV210^5`: five case splits at plain constants made the search depend on
+  the random seed.
+
+Excluding lambda bodies, Skolemizing only equational witnesses, and
+instantiating only at those witnesses removed all four losses. `NUM696^1`
+now needs one instance.
+
+**Test.** `test_tptp_untriggered_case_split` in `scripts/tests/test_shell.py`
+uses a reduction with:
+- the witness axiom `∃U. y = x + U`;
+- the case split;
+- the shift law `A + (1 + W) = (A + 1) + W`.
+
+The goal `y = x + 1` must be a Theorem. The goal `y = 1 + x`, which does not
+follow without commutativity, must not be. The positive case fails on the
+previous binary.
+
+**Sweep.** Commit `ce0ca4561` solved **2,316** against 2,311. Paired
+rechecks of all 9 changed verdicts:
+
+| Problem | Before | After | Vampire |
+| --- | --- | --- | --- |
+| `NUM696^1` | Timeout | Theorem 0.022 s | 0.019 s |
+
+The other eight changes are 2.1–3.2 s GRA and ITP problems that both
+binaries solve on recheck:
+- raw gains `ITP140^2`, `ITP180^2`, `ITP206^3`, `ITP214^2`, `ITP234^1`,
+  `ITP234^3`;
+- raw losses `GRA167^1`, `ITP206^1`.
+
+There were no paired losses, no contradictory verdicts and no `BUG` rows.
+Adding the confirmed gain to the previous paired-adjusted total gives
+**2,311**. The table and graphic keep the measured **2,316**.
+
+**Not addressed.**
+- `SYN386^5` (first-order) needs instances under Skolem functions that
+  never occur as ground terms. Z3 times out even on its plain SMT-LIB dump,
+  with or without MBQI.
+- `ALG283^5` (right division in a group from left axioms) was only
+  inspected; it looks like the same kind of problem.
+
+Both fit the AVATAR roadmap below.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
