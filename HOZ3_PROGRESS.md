@@ -100,6 +100,7 @@
 | Partial pointwise functions | 2411 | 2390 | 210 | 4495 |
 | Skolemized function variables | 2441 | 2390 | 205 | 4495 |
 | Point induction | 2454 | 2390 | 202 | 4495 |
+| Singleton sorts | 2453 | 2390 | 203 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -194,6 +195,7 @@
 | SYO244^5 and 4 more: un-Skolemizing partially applied function variables | 0 | 5 | 5 |
 | SEV019^5 and 18 more: Skolemizing function variables into first-order functions | 0 | 19 | 19 |
 | PUZ108^5 and 9 more: point induction with goal-abstracted predicates | 0 | 10 | 10 |
+| SEU961^5: collapsing singleton sorts and function sorts into them | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -5225,6 +5227,77 @@ variables or closed terms, not compound terms over Skolem variables
 such as `V(s y)`. Rules hidden under `iff`, or reached only after
 unfolding a definition during search, are not exposed. Vampire's
 unifier is more general: it can also project onto arguments.
+
+## Cycle: singleton sorts (SEU961^5)
+
+**Problem.** `SEU961^5` (Vampire 0.119 s) assumes that `$i` has a single
+element (`∀a b. a = b`) and function extensionality. For functions `j`
+and `k` on `$i`, it shows that `k` lies in every set of functions that
+contains `j` and is closed under composition with `j`. The second
+hypothesis, about `k ∘ j`, is irrelevant. Z3 timed out.
+
+**Informal proof.** Any two functions `$i → $i` agree at the only
+element, so by extensionality all such functions are equal. Hence
+`k = j`, and every set containing `j` contains `k`.
+
+**Vampire's key inference.** Vampire resolves the extensionality clause
+`f = g ∨ f(sK4(f, g)) ≠ g(sK4(f, g))` with `∀a b. a = b`, which gives
+`∀f g. f = g`. Superposing this into `P(j)` and `¬P(k)` gives
+`∀f. P(f)` and `∀f. ¬P(f)`, a contradiction.
+
+**Why Z3 failed.** E-matching has no trigger for `∀a b. a = b`. Deriving
+`j = k` needs the extensionality hypothesis instantiated at `j` and `k`,
+whose premise is itself a universal. MBQI's models keep `j` and `k`
+distinct as arrays over the one-element sort, so the needed instance is
+never found.
+
+**Change.** A new pass, `tptp_singleton_sort_simplifier` (parameter
+`tptp.singleton_sorts`, on by default), runs right after the first
+rewriting step.
+- **Detect.** A walk that does not allocate looks for axioms
+  `∀x y:S. x = y` or `∀x:S. x = t`, with `t` closed. They must sit at
+  conjunctive positions: through `and`, `not`, negated `or` and negated
+  `implies`, and across quantifiers. Such an axiom makes the
+  uninterpreted sort `S` a singleton. By extensionality, every function
+  sort `A1 → … → S` is then a singleton too.
+- **Collapse.** Every term of a singleton sort, including bound
+  variables and lambdas, is replaced by one fresh constant of that sort.
+  Every model of the input interprets all these terms as the same
+  element, so a refutation of the result refutes the input.
+- **Keep the axiom.** A copy of each axiom is added, so that models of
+  the result also have singleton sorts. "Not a theorem" answers
+  therefore stay sound.
+
+For `SEU961^5` the goal becomes `P(one) ∧ ¬P(one)`.
+
+**Tests.** `test_tptp_singleton_sorts` states the `SEU961^5` conjecture
+and checks four cases:
+- as stated, it is a `Theorem`;
+- without the singleton axiom, it is not proved;
+- with `tptp.singleton_sorts=false`, it is not proved;
+- with a single element, the conjecture `∃P. P c ∧ ¬P d` is not proved.
+
+The previous binary fails the first case.
+
+**Sweep.** Commit `e3880a6cc` measured 2,453 against 2,454 for the
+previous binary. All 5 changed verdicts were rechecked with both
+binaries at the same 5-second limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEU961^5` | Timeout | Theorem 0.023 s | Theorem 0.119 s |
+
+The other 4 changed verdicts (`ITP047^2`, `ITP173^2`, `ITP174^2` and
+`NUM417^1`) take 2.3–3.0 s with both binaries; they are load noise.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,434**, 1 above the previous adjusted total; the
+table and graphic show the measured **2,453**.
+
+**Open.** Only explicit cardinality-one axioms are detected. Bounds such
+as `∀x y z. x = y ∨ y = z ∨ x = z`, and singletons that are implied
+rather than stated, are not used. Finite-domain reasoning in general
+would cover them.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
