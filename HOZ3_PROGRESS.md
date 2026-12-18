@@ -73,6 +73,7 @@
 | Identity projection instances | 2285 | 2390 | 281 | 4495 |
 | Empty family instances | 2286 | 2390 | 280 | 4495 |
 | Pair instances | 2283 | 2390 | 280 | 4495 |
+| Lifted fact witnesses | 2286 | 2390 | 278 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -140,6 +141,7 @@
 | SEU897^5, SEV080^5 identity projection instances | 0 | 2 | 2 |
 | SEV256^5, SEV257^5 empty family instances | 0 | 2 | 2 |
 | SEV162^5, SEV164^5, SYO300^5 pair instances | 0 | 3 | 3 |
+| SYO262^5 function witness lifted from a fact | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -2819,6 +2821,57 @@ The other eight are 2.2–3.2 s GRA, ITP, NUM and SEU boundary problems
 solved by both binaries on recheck. The lower raw count is sweep noise at
 the 5 s boundary. There were no contradictory verdicts or new `BUG`
 results; Vampire measurements were reused.
+
+### SYO262^5: lift function witnesses from universal facts
+
+The conjecture denies the conjunction of
+- `∀x. P x (E (λy. P x y))`, and
+- `∀f. ¬P c_f (f c_f)` with `c_f = E (λx. ¬P x (f x))`.
+
+`E` is an unconstrained choice-like operator. Informally:
+- The first conjunct says `f := λx. E (λy. P x y)` satisfies
+  `P x (f x)` for every `x`.
+- The second conjunct, at this `f`, denies `P c_f (f c_f)`.
+- This is a contradiction, whatever `c_f` is.
+
+Vampire proves it in 0.06 s.
+1. Constrained superposition (`f13`) of the hypothesis `f7` into the
+   η-reduced fact `f11` (`∀x. P x (E (P x))`) imitates `E` under
+   `X2`.
+2. Equality factoring and β-normalization (`f98`–`f279`) instantiate the
+   remaining flexible variables with projections, so that
+   `X2 = λx. E (P x)`.
+3. Forward demodulation (`f315`) closes the proof.
+
+Z3 timed out at 5 s. E-matching never builds the λ-term
+`λx. E (λy. P x y)`, and MBQI does not propose it.
+
+**Change.** The polarity-independent instance pass
+(`tptp_projection_cfg`) gets a fourth witness, lifted from unit facts.
+- The pass collects asserted facts `∀x. [¬] p(… x … t[x] …)` with one
+  bound variable, including those inside conjunctions.
+- It matches applications `p(… u … F u …)` with the same head (a
+  declaration or a curried constant) in the body of a binder
+  `F : A → B`.
+- When the fact has the bound `x` at `u`'s position and `t[x]` at the
+  position of `F u`, it adds the instance `F := λx. t[x]`.
+- As before, `∀F. Φ` becomes `(∀F. Φ) ∧ Φ[w]` and `∃F. Φ` becomes
+  `(∃F. Φ) ∨ Φ[w]`, which is sound for any closed `w`. The match only
+  selects which `w` to try.
+
+The regression test proves the `SYO262^5` pattern. It does not prove
+the variant whose fact is about another predicate `q`.
+
+**Full-corpus comparison.** The 16-worker, 5 s sweep solved **2,286 of
+4,495** problems versus **2,283** at baseline: six raw gains and three
+raw losses. Paired rechecks of all nine changed verdicts confirmed
+**one gain and no losses**:
+
+- `SYO262^5` went from timeout to **0.028 s**.
+
+The other eight are 2.0–3.1 s GRA, ITP, NUM and SEU boundary problems
+solved by both binaries on recheck. There were no contradictory verdicts
+or new `BUG` results; Vampire measurements were reused.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
