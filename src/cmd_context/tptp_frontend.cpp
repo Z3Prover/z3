@@ -5719,7 +5719,9 @@ public:
 //   closed functions such as the projections lambda x y. x and lambda x y. y;
 // - the lifted term w = lambda x. t[x] for binders F : A -> B applied in
 //   p(.. u .. F u ..) when an asserted fact forall x. p(.. x .. t[x] ..)
-//   supplies a value for F at every point.
+//   supplies a value for F at every point;
+// - the matched term w = lambda ys. t for binders F whose quantified
+//   subformula matches an asserted hypothesis, with F ys against t.
 struct tptp_projection_cfg : public default_rewriter_cfg {
     static constexpr unsigned max_instances = 8;
     ast_manager& m;
@@ -5728,7 +5730,21 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
     // Bodies of asserted facts forall x. p(..) with a single bound variable.
     expr_ref_vector m_facts;
 
-    tptp_projection_cfg(ast_manager& m) : m(m), a(m), m_facts(m) {}
+    // Closed quantified hypotheses, for matching witnesses.
+    expr_ref_vector m_hyps;
+
+    tptp_projection_cfg(ast_manager& m) : m(m), a(m), m_facts(m), m_hyps(m) {}
+
+    void add_hypothesis(expr* f) {
+        if (m.is_and(f)) {
+            for (expr* arg : *to_app(f))
+                add_hypothesis(arg);
+            return;
+        }
+        m.is_not(f, f);
+        if (is_quantifier(f) && !is_lambda(f) && m_hyps.size() < 64)
+            m_hyps.push_back(f);
+    }
 
     // Collects unit facts forall x. [not] p(..), also inside conjunctions.
     void add_fact(expr* f) {
@@ -5816,7 +5832,7 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         for (unsigned k = 0; k < n; ++k) {
             sort* s = q->get_decl_sort(k);
             ptr_vector<sort> fresh;
-            expr_ref witness = mk_witness(body, s, fresh);
+            expr_ref witness = mk_witness(body, n - 1 - k, s, fresh);
             if (!witness)
                 continue;
             // The witness may mention fresh variables bound after the
@@ -5860,7 +5876,7 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
     // family K : (A -> Bool) -> Bool used as a guard K S of a bound set S, or
     // the pair lambda f. f u1 .. un with fresh us for P : (A1 -> .. -> An -> B)
     // -> B observed through closed functions (e.g. P (lambda x y. x)).
-    expr_ref mk_witness(expr* body, sort* s, ptr_vector<sort>& fresh) {
+    expr_ref mk_witness(expr* body, unsigned idx, sort* s, ptr_vector<sort>& fresh) {
         if (!a.is_array(s) || get_array_arity(s) != 1)
             return expr_ref(m);
         sort* dom = get_array_domain(s, 0);
@@ -5875,7 +5891,174 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         }
         if (expr_ref w = mk_fact_witness(body, s, dom))
             return w;
-        return mk_pair_witness(body, s, dom, fresh);
+        if (expr_ref w = mk_pair_witness(body, s, dom, fresh))
+            return w;
+        return mk_match_witness(body, idx, s);
+    }
+
+    // Matches a quantified subformula of the body against an asserted
+    // hypothesis, treating F as a higher-order pattern variable: the first
+    // occurrence F y1 .. yn, with distinct variables ys bound inside the
+    // subformula, against a term t yields F := lambda ys. t. Other
+    // occurrences, including non-patterns such as F (s x), are skipped while
+    // matching; the beta-reduced instance must then equal the hypothesis.
+    // E.g. the goal exists A. forall x. A x <=> not A (s x) matches the
+    // hypothesis forall x. q x <=> not q (s x) for a formula q, giving
+    // A := lambda x. q x.
+    expr_ref mk_match_witness(expr* body, unsigned idx, sort* s) {
+        if (m_hyps.empty())
+            return expr_ref(m);
+        unsigned budget = 4000;
+        expr_ref w(m);
+        if (find_match(body, 0, idx, s, w, budget))
+            return w;
+        return expr_ref(m);
+    }
+
+    // Searches the subformulas of e, at binder depth d below the body.
+    bool find_match(expr* e, unsigned d, unsigned idx, sort* s, expr_ref& w, unsigned& budget) {
+        if (budget == 0 || !m.is_bool(e) || !has_free_vars(e))
+            return false;
+        if (is_quantifier(e) && !is_lambda(e)) {
+            for (expr* h : m_hyps) {
+                w = nullptr;
+                if (match(e, h, 0, idx + d, s, w, budget) && w && verify(e, h, idx + d, w, budget))
+                    return true;
+                if (budget == 0)
+                    return false;
+            }
+            quantifier* q = to_quantifier(e);
+            return find_match(q->get_expr(), d + q->get_num_decls(), idx, s, w, budget);
+        }
+        if (m.is_not(e) || m.is_and(e) || m.is_or(e) || m.is_implies(e) || m.is_iff(e) || m.is_ite(e) ||
+            (m.is_eq(e) && m.is_bool(to_app(e)->get_arg(0))))
+            for (expr* arg : *to_app(e))
+                if (find_match(arg, d, idx, s, w, budget))
+                    return true;
+        return false;
+    }
+
+    // Structural matching of p (where F is var(fidx + local depth)) against
+    // a subterm t of a closed hypothesis, both at local binder depth depth.
+    bool match(expr* p, expr* t, unsigned depth, unsigned fidx, sort* s, expr_ref& w, unsigned& budget) {
+        if (budget == 0)
+            return false;
+        --budget;
+        if (p == t)
+            return true;
+        if (p->get_sort() != t->get_sort())
+            return false;
+        ptr_vector<expr> args;
+        expr* h = p;
+        while (a.is_select(h) && to_app(h)->get_num_args() == 2) {
+            args.push_back(to_app(h)->get_arg(1));
+            h = to_app(h)->get_arg(0);
+        }
+        if (is_var(h) && to_var(h)->get_idx() == fidx + depth && h->get_sort() == s && !args.empty()) {
+            if (w)
+                return true;
+            args.reverse();
+            // Occurrences that are not patterns, such as F (s x), are
+            // skipped; a later pattern occurrence F x determines F.
+            if (!abstract(args, t, depth, s, w))
+                return !is_pattern(args, depth);
+            return true;
+        }
+        if (is_var(p) || is_var(t))
+            return false;
+        if (is_quantifier(p) && is_quantifier(t)) {
+            quantifier* qp = to_quantifier(p);
+            quantifier* qt = to_quantifier(t);
+            if (qp->get_kind() != qt->get_kind() || qp->get_num_decls() != qt->get_num_decls())
+                return false;
+            for (unsigned i = 0; i < qp->get_num_decls(); ++i)
+                if (qp->get_decl_sort(i) != qt->get_decl_sort(i))
+                    return false;
+            return match(qp->get_expr(), qt->get_expr(), depth + qp->get_num_decls(), fidx, s, w, budget);
+        }
+        if (!is_app(p) || !is_app(t) || to_app(p)->get_decl() != to_app(t)->get_decl())
+            return false;
+        app* ap = to_app(p);
+        app* at = to_app(t);
+        expr_ref saved(w, m);
+        bool ok = true;
+        for (unsigned i = 0; ok && i < ap->get_num_args(); ++i)
+            ok = match(ap->get_arg(i), at->get_arg(i), depth, fidx, s, w, budget);
+        if (ok)
+            return true;
+        if (ap->get_num_args() != 2 || !(m.is_eq(ap) || m.is_iff(ap) || m.is_and(ap) || m.is_or(ap)))
+            return false;
+        w = saved;
+        if (match(ap->get_arg(0), at->get_arg(1), depth, fidx, s, w, budget) &&
+            match(ap->get_arg(1), at->get_arg(0), depth, fidx, s, w, budget))
+            return true;
+        w = saved;
+        return false;
+    }
+
+    // Checks that p[F := w], beta-reduced, is the hypothesis h, so that
+    // skipped occurrences of F agree with the witness.
+    bool verify(expr* p, expr* h, unsigned fidx, expr* w, unsigned& budget) {
+        used_vars uv;
+        uv.process(p);
+        for (unsigned i = 0; i < uv.get_max_found_var_idx_plus_1(); ++i)
+            if (uv.get(i) && i != fidx)
+                return false;
+        expr_ref_vector subst(m);
+        for (unsigned i = 0; i <= fidx; ++i)
+            subst.push_back(i == fidx ? w : m.mk_var(i, m.mk_bool_sort()));
+        var_subst vs(m, false);
+        expr_ref inst = vs(p, subst.size(), subst.data());
+        expr_ref hyp(h, m);
+        th_rewriter rw(m);
+        rw(inst);
+        rw(hyp);
+        expr_ref none(m.mk_true(), m);
+        return match(inst, hyp, 0, UINT_MAX / 2, w->get_sort(), none, budget);
+    }
+
+    bool is_pattern(ptr_vector<expr> const& args, unsigned depth) {
+        for (unsigned j = 0; j < args.size(); ++j) {
+            if (!is_var(args[j]) || to_var(args[j])->get_idx() >= depth)
+                return false;
+            for (unsigned i = 0; i < j; ++i)
+                if (args[i] == args[j])
+                    return false;
+        }
+        return true;
+    }
+
+    // Builds lambda ys. t for distinct local variables ys covering the free
+    // variables of t, provided the lambda has sort s.
+    bool abstract(ptr_vector<expr> const& args, expr* t, unsigned depth, sort* s, expr_ref& w) {
+        unsigned n = args.size();
+        expr_ref_vector subst(m);
+        subst.resize(depth);
+        for (unsigned j = 0; j < n; ++j) {
+            if (!is_var(args[j]) || to_var(args[j])->get_idx() >= depth || subst.get(to_var(args[j])->get_idx()))
+                return false;
+            subst[to_var(args[j])->get_idx()] = m.mk_var(n - 1 - j, args[j]->get_sort());
+        }
+        used_vars uv;
+        uv.process(t);
+        for (unsigned i = 0; i < uv.get_max_found_var_idx_plus_1(); ++i)
+            if (uv.get(i) && (i >= depth || !subst.get(i)))
+                return false;
+        for (unsigned i = 0; i < depth; ++i)
+            if (!subst.get(i))
+                subst[i] = m.mk_var(i, m.mk_bool_sort());
+        var_subst vs(m, false);
+        expr_ref r = vs(t, subst.size(), subst.data());
+        for (unsigned j = n; j-- > 0;) {
+            sort* srt = args[j]->get_sort();
+            symbol x("x");
+            r = m.mk_lambda(1, &srt, &x, r);
+        }
+        if (r->get_sort() != s)
+            return false;
+        w = r;
+        IF_VERBOSE(3, verbose_stream() << "(tptp.match-witness " << mk_pp(w, m) << ")\n");
+        return true;
     }
 
     expr_ref mk_pair_witness(expr* body, sort* s, sort* dom, ptr_vector<sort>& fresh) {
@@ -5950,8 +6133,10 @@ public:
         if (size > max_problem_size)
             return;
         for (unsigned i = qhead(); i < qtail(); ++i)
-            if (!m_fmls[i].dep() && !has_free_vars(m_fmls[i].fml()))
+            if (!m_fmls[i].dep() && !has_free_vars(m_fmls[i].fml())) {
                 cfg.add_fact(m_fmls[i].fml());
+                cfg.add_hypothesis(m_fmls[i].fml());
+            }
         for (unsigned i = qhead(); i < qtail(); ++i) {
             expr* f = m_fmls[i].fml();
             if (m_fmls[i].dep() || !has_quantifiers(f) || has_free_vars(f))

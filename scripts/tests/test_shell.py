@@ -629,6 +629,21 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
                 self.assertNotIn("CounterSatisfiable", result.stdout)
 
+    def test_tptp_match_witness(self):
+        # The goal body forall x. A x <=> ~ A (s x) matches the hypothesis
+        # with A := lambda x. ? u. r x (q u). With a hypothesis about s x
+        # only on one side, no witness exists and the goal is not proved.
+        for hyp, proved in [("(? [U:$i]: (r @ (s @ X) @ (q @ U)))", True), ("(r @ X @ X)", False)]:
+            with self.subTest(hyp=hyp):
+                (self.root / "match_witness.p").write_text(
+                    "thf(s,type,s:$i>$i).\nthf(q,type,q:$i>$i).\nthf(r,type,r:$i>$i>$o).\n"
+                    "thf(goal,conjecture,("
+                    f"(![X:$i]: ((? [U:$i]: (r @ X @ (q @ U))) <=> ~ {hyp})) => "
+                    "(? [A:$i>$o]: ![X:$i]: ((A @ X) <=> ~ (A @ (s @ X)))))).\n")
+                result = self.run_z3("-tptp", "-T:2", "match_witness.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
