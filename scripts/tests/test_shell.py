@@ -591,6 +591,28 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_lambda_argument_model_not_trusted(self):
+        # P (lambda u. u) with the step P j => P (lambda x. f (j x)) entails
+        # P f via j := identity. Array models fix a lambda only at selected
+        # points, so a model in which P is false on f must not be reported.
+        (self.root / "lambda_arg.smt2").write_text(
+            "(declare-sort a 0)\n(declare-const f (Array a a))\n"
+            "(declare-const P (Array (Array a a) Bool))\n"
+            "(assert (select P (lambda ((u a)) u)))\n"
+            "(assert (forall ((j (Array a a))) (or (not (select P j)) "
+            "(select P (lambda ((x a)) (select f (select j x)))))))\n"
+            "(assert (not (select P f)))\n(check-sat)\n")
+        result = self.run_z3("-T:5", "lambda_arg.smt2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("sat\n", result.stdout.replace("unsat\n", ""))
+        (self.root / "lambda_arg.p").write_text(
+            "thf(a_type,type,a:$tType).\n"
+            "thf(goal,conjecture,![F:a>a,P:(a>a)>$o]: (((P @ (^[U:a]: U)) & "
+            "(![J:a>a]: ((P @ J) => (P @ (^[X:a]: (F @ (J @ X))))))) => (P @ (^[X:a]: (F @ (F @ X)))))).\n")
+        result = self.run_z3("-tptp", "-T:5", "lambda_arg.p")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("CounterSatisfiable", result.stdout)
+
     def test_tptp_horn_saturation(self):
         # q_{i+1}(u, v, w) follows from q_i(x, y, z) and p_i(f x, u), .., and
         # p_i(f x, x) follows from p_i(x, x) by the chain rule; four levels
