@@ -93,6 +93,7 @@
 | Injective inverses | 2355 | 2390 | 241 | 4495 |
 | Unification witnesses | 2372 | 2390 | 233 | 4495 |
 | Lambda lifting | 2398 | 2390 | 220 | 4495 |
+| Goal induction | 2401 | 2390 | 217 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -180,6 +181,7 @@
 | SEV429^1 and 3 more: left inverses of injective functions | 0 | 4 | 4 |
 | SYO883^1 and 5 more: unification witnesses by projection and imitation | 0 | 6 | 6 |
 | SYO535^1 and 27 more: lifting lambdas with existential bodies | 0 | 28 | 28 |
+| NUM636^1, NUM637^1: induction with the abstracted goal | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -4551,6 +4553,99 @@ higher-order universals. That is the same shape as the losses above. A
 criterion that separates the two (for example, lift a universal body
 only when its lambda is an argument of an uninterpreted symbol in the
 goal) is the next step.
+
+### NUM636^1: induction with the abstracted goal
+
+**Problem.** `NUM636^1` (Landau's `satz2`) proves `suc x ≠ x` for a
+constant `x : nat` from Peano-style axioms. Sets are a separate sort `set`
+with membership `esti`, and comprehension `setof : (nat>$o)>set` is
+characterized by `esti y (setof P) ⇔ P y`. Induction is stated over sets:
+`∀S. esti n_1 S ⇒ (∀y. esti y S ⇒ esti (suc y) S) ⇒ ∀y. esti y S`. The
+other axioms are `suc y ≠ n_1` and injectivity of `suc`. Vampire proves
+it in 0.168 s; Z3 timed out. `NUM637^1` (`satz3`) proves
+`x ≠ n_1 ⇒ ∃u. x = suc u` from the same axioms.
+
+**Informal proof.** Take `S := setof (λy. suc y ≠ y)`.
+1. Base: `suc n_1 ≠ n_1` is an axiom.
+2. Step: if `suc y ≠ y`, then injectivity gives `suc (suc y) ≠ suc y`.
+3. So every `y` is in `S`, in particular `x`, which contradicts the
+   negated goal `suc x = x`.
+
+For `satz3`, the set must also include the hypothesis about `x`:
+`S := setof (λy. ¬(y ≠ n_1 ∧ ∀u. y ≠ suc u))`.
+
+**Vampire's key inference.** The refutation (saved as
+`/root/hoz3-data/NUM636-vampire.txt`) clausifies the induction axiom with
+a Skolem function `sK0(S)` for the step witness. It then resolves the
+conclusion `esti X S` against the comprehension clause, unifying `S` with
+`setof P` and `P x` with the negated goal. Higher-order unification thus
+produces `P := λy. suc y ≠ y`.
+
+**Why Z3 failed.** The induction set `setof (λy. suc y ≠ y)` does not
+occur anywhere, so E-matching cannot instantiate `S`. The existing
+induction pass only handles a predicate variable and a universally
+quantified goal; here the variable ranges over a separate sort and the
+goal is ground. Instantiating the axiom by hand with the raw lambda still
+timed out, whereas a defined constant `P0` with
+`∀y. P0[y] ⇔ suc y ≠ y` made the problem unsat at once.
+
+**Change.** A new pass, `tptp_goal_induction_simplifier`
+(`tptp.goal_induction=false` disables it), recognizes induction rules
+`∀V. ¬base ∨ ¬step ∨ ∀x:T. Q(x, V)`, where `Q` is an atom `V[x]` or
+`mem(x, V)`. `V` must range over `T → o`, or over a sort `S` with a
+comprehension function `(T → o) → S` that occurs in the problem.
+
+For each constant `c : T`, the pass then:
+- takes `F`, the conjunction of all small closed facts about `c`, so that
+  hypotheses about `c` enter the property;
+- defines a fresh predicate `p` by `∀y. p[y] ⇔ ¬F[c := y]` (two
+  implications);
+- adds the rule instance `V := p` or `V := comp(p)`.
+
+Instances of universals are sound, and `p` is a fresh, defined symbol.
+Three restrictions came from testing:
+- Only constants of the conjecture, or fresh Skolem constants, are
+  considered. Abstracting the empty-set axiom in `SYO879^1` added noise
+  and lost the problem.
+- Constants of the rule itself, such as its base element `n_1`, are
+  skipped.
+- Facts that are themselves rules are excluded.
+
+Using a single conjunction per constant, instead of also each fact
+alone, avoided a timeout on the Leibniz induction test.
+
+**Tests.**
+- `test_tptp_goal_induction` checks three cases:
+  - `s c ≠ c` with set induction and comprehension is `Theorem`;
+  - without injectivity of `s` it is not proved;
+  - with `tptp.goal_induction=false` it is not proved.
+
+  The previous binary times out on the first case.
+- `test_tptp_leibniz_variable_instance` now also disables
+  `tptp.goal_induction` in its ablation, since the new pass proves that
+  goal independently.
+
+**Sweep.** A first version without the conjecture-constant restriction
+gained `NUM636^1` and `NUM637^1` but lost `SYO879^1` on paired recheck,
+so it was not published. Commit `80dcf2ee1` solved **2,401** against
+2,398 for the previous binary. All 7 changed verdicts were rechecked with
+both binaries at the same 5-second limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `NUM636^1` | Timeout | Theorem 0.026 s | Theorem 0.168 s |
+| `NUM637^1` | Timeout | Theorem 0.027 s | Theorem 0.160 s |
+
+Both binaries solved the other 5 changed problems (`ITP146^1`,
+`ITP193^2`, `ITP234^1`, `NUM656^4`, `SEU735^1`) on recheck, at
+2.2–3.1 s. There were no paired losses, contradictory verdicts, or new
+errors. The adjusted total is **2,390**, 2 above the previous adjusted
+total; the table and graphic show the measured **2,401**.
+
+**Open.** Facts are recognized syntactically as small closed formulas
+that mention `c`. Goals that need a generalization, such as strengthening
+`c + 0 = c` to `∀z. c + z = z + c`, are out of reach. So are induction
+rules stated as Boolean definitions (`c_nat = λn. ∀P. …`).
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
