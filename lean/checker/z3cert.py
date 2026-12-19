@@ -49,6 +49,7 @@ the node `div A K`: the checker reads the remainder as A - K * D after checking 
 node, and as a term it knows nothing about otherwise.)
 """
 import argparse
+import heapq
 import math
 import sys
 import time
@@ -1106,6 +1107,19 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
     variables = sorted({abs(l) for c in clauses.values() for l in c} | {abs(l) for l in target})
     value, level, reason, trail, lims = {}, {}, {}, [], []
     activity, bump = dict.fromkeys(variables, 0.0), [1.0]
+    # The next decision is the unassigned variable of the largest activity, the smaller one on a
+    # tie. `heap` holds an entry (-activity, variable) for every unassigned variable, and `queued`
+    # the activity of a variable's newest entry while that entry is in the heap; any other entry
+    # is stale. An activity changes only while its variable is assigned, so the entries are kept
+    # up to date where a variable is unassigned, and a decision costs the entries it pops, not a
+    # pass over the variables. A stale entry stays in the heap until it is popped, and a bumped
+    # variable leaves one at its next unassignment, so their number grows with the conflicts:
+    # past `heap_limit` entries a backjump rebuilds the heap from the current ones (at most one
+    # per variable), which keeps it within a multiple of the variables at a constant cost per
+    # entry pushed.
+    heap = [(0.0, v) for v in variables]
+    queued = dict.fromkeys(variables, 0.0)
+    heap_limit = 4 * len(variables) + 64
     qhead = [0]
 
     def val(l):
@@ -1115,6 +1129,29 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
     def assign(l, r):
         value[abs(l)], level[abs(l)], reason[abs(l)] = l > 0, len(lims), r
         trail.append(l)
+
+    def backjump(to):
+        """Unassign the levels above `to`; each variable unassigned has a current heap entry."""
+        while trail and level[abs(trail[-1])] > to:
+            v = abs(trail.pop())
+            del value[v], level[v], reason[v]
+            if queued.get(v) != activity[v]:
+                queued[v] = activity[v]
+                heapq.heappush(heap, (-activity[v], v))
+        if len(heap) > heap_limit:
+            heap[:] = [entry for entry in heap if queued.get(entry[1]) == -entry[0]]
+            heapq.heapify(heap)
+        del lims[to:]
+        qhead[0] = len(trail)
+
+    def decision():
+        """The unassigned variable of the largest activity (there is one), off the heap."""
+        while True:
+            a, v = heapq.heappop(heap)
+            if queued.get(v) == -a:
+                del queued[v]
+                if v not in value:
+                    return v
 
     def propagate_local():
         while qhead[0] < len(trail):
@@ -1213,11 +1250,7 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             # the lemma's literals may all be below the current level: backjump to the highest
             top = max(level[abs(x)] for x in clauses[confl])
             if top < len(lims):
-                while trail and level[abs(trail[-1])] > top:
-                    v = abs(trail.pop())
-                    del value[v], level[v], reason[v]
-                del lims[top:]
-                qhead[0] = len(trail)
+                backjump(top)
         if confl is not None:
             if not lims:
                 return emit(target, [confl])
@@ -1251,16 +1284,10 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             learnt = [-p] + learnt
             chain.reverse()
             cid = emit(learnt + target, chain)
-            back = max((level[abs(x)] for x in learnt[1:]), default=0)
-            while trail and level[abs(trail[-1])] > back:
-                v = abs(trail.pop())
-                del value[v], level[v], reason[v]
-            del lims[back:]
-            qhead[0] = len(trail)
+            backjump(max((level[abs(x)] for x in learnt[1:]), default=0))
             assign(-p, cid)
             continue
-        free = [v for v in variables if v not in value]
-        v = max(free, key=lambda x: activity[x])
+        v = decision()
         lims.append(len(trail))
         assign(-v, None)
 

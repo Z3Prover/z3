@@ -126,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-19 09:55 UTC on revision `4b28c5b6b` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-19 13:23 UTC on revision `689233cc7` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -720,5 +720,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 172 | 2026-12-19 | `f2208b03b` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | verified route: z3cert.py writes each LP of a Farkas query once as SMT-LIB text from the nonzero coefficients (scale: QF_LRA mode_cntrl normalizer 61.0 -> 1.2 s); no checker change, no outcome changed |
 | 173 | 2026-12-19 | `2de011ea2` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | the verified checker has a congruence step (c): log euf cc with applications checks on the verified route; the normalizer case search no longer ends in an exception |
 | 174 | 2026-12-19 | `4b28c5b6b` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | verified checker: integer div and mod by a numeral (graph nodes idiv and imod valued by Euclidean division; the quotient defined by its two bounds, the remainder a linear form) |
+| 175 | 2026-12-19 | `689233cc7` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | verified route: the normalizer's case search takes its decision from a heap of the unassigned variables instead of a pass over all of them (same decisions and certificates; scale) |
 
 <!-- lean-rules:end -->
