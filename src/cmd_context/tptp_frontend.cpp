@@ -7363,12 +7363,16 @@ public:
 // instantiated with the complements lambda y. ~ Q y of the predicates Q of
 // its sort bound around it that become Skolem constants, as in
 // well-founded induction, where the minimal element of the complement of
-// the goal predicate refutes the goal. The match is checked
-// without allocation; the rewrite is an equivalence.
+// the goal predicate refutes the goal. Sites, including those that bind
+// several variables, are finally instantiated with the witness sets
+// lambda x. B of closed formulas exists x. B that become Skolem constants,
+// such as lambda x. s x & ~ P x for a negated goal forall x. s x => P x.
+// The match is checked without allocation; the rewrite is an equivalence.
 class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
     static constexpr unsigned max_steps = 100000;
     static constexpr unsigned max_lambda_size = 32;
     static constexpr unsigned max_instances = 8;
+    static constexpr unsigned max_witnesses = 4;
     using binder = std::pair<quantifier*, unsigned>;
     struct lam {
         quantifier* e;
@@ -7379,19 +7383,37 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
         unsigned visits = 0;
         bool universal = false;
     };
+    // A closed formula exists x. B, or forall x. B at a negative position,
+    // with B small and quantifier-free: its witness set lambda x. B, or
+    // lambda x. ~ B, such as the counterexamples of a goal.
+    struct witness {
+        quantifier* q;
+        bool neg;
+    };
     array_util a;
     vector<lam> m_lambdas;
     obj_map<quantifier, unsigned> m_site_index;
     vector<site> m_sites;
     unsigned m_steps = 0;
-    obj_map<quantifier, ptr_vector<expr>> m_instances;
+    // Per quantifier: (index of the instantiated decl, instance).
+    obj_map<quantifier, svector<std::pair<unsigned, expr*>>> m_instances;
     // Quantifiers that are effectively existential, whose variables become
     // Skolem constants.
     obj_hashtable<quantifier> m_skolem;
+    bool m_collect = false;
+    vector<witness> m_witnesses;
+    expr_ref_vector m_witness_lambdas;
     expr_ref_vector m_pinned;
 
     static bool is_predicate(array_util& a, ast_manager& m, sort* s) {
         return a.is_array(s) && get_array_arity(s) == 1 && m.is_bool(get_array_range(s));
+    }
+
+    bool has_predicate_decl(quantifier* q) {
+        for (unsigned k = 0; k < q->get_num_decls(); ++k)
+            if (is_predicate(a, m, q->get_decl_sort(k)))
+                return true;
+        return false;
     }
 
     // mask: 1 for positive, 2 for negative occurrences.
@@ -7405,7 +7427,7 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
                     m_lambdas.push_back({q, ctx});
                 mask = 3;
             }
-            else if (q->get_num_decls() == 1 && is_predicate(a, m, q->get_decl_sort(0))) {
+            else if (has_predicate_decl(q)) {
                 unsigned idx;
                 if (!m_site_index.find(q, idx)) {
                     idx = m_sites.size();
@@ -7417,8 +7439,21 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
                 ++s.visits;
                 s.universal |= (is_forall(q) && (mask & 1)) || (is_exists(q) && (mask & 2));
             }
-            if ((is_exists(q) && mask == 1) || (is_forall(q) && mask == 2))
+            bool skolem = (is_exists(q) && mask == 1) || (is_forall(q) && mask == 2);
+            if (skolem)
                 m_skolem.insert(q);
+            if (m_collect && skolem && ctx.empty() && q->get_num_decls() == 1 &&
+                !m.is_bool(q->get_decl_sort(0)) && !a.is_array(q->get_decl_sort(0)) &&
+                m_witnesses.size() < max_witnesses && !has_quantifiers(q->get_expr()) &&
+                get_num_exprs(q->get_expr()) <= max_lambda_size) {
+                bool dup = false;
+                for (auto const& w : m_witnesses)
+                    dup |= w.q == q;
+                if (!dup) {
+                    m_witnesses.push_back({q, is_forall(q)});
+                    m_pinned.push_back(q);
+                }
+            }
             for (unsigned k = 0; k < q->get_num_decls(); ++k)
                 ctx.push_back({q, k});
             walk(q->get_expr(), mask, ctx);
@@ -7515,16 +7550,38 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
             parts.push_back(q2);
             var_subst subst(m, false);
             th_rewriter rw(m);
-            // var 0 is V; the variables bound around the quantifier move down
-            // by one, which var_subst does only for bound variables.
+            // Decl k (var n-1-k) becomes L, which is closed unless n = 1. The
+            // other decls stay bound by a quantifier over n-1 decls, and the
+            // variables bound around the quantifier move down by one, which
+            // var_subst does only for bound variables.
+            unsigned n = old_q->get_num_decls();
             expr_free_vars fv;
             fv(new_body);
-            for (expr* L : lams->get_data().m_value) {
+            for (auto [k, L] : lams->get_data().m_value) {
                 expr_ref_vector args(m);
-                args.push_back(L);
-                for (unsigned i = 1; i < fv.size(); ++i)
-                    args.push_back(fv.contains(i) ? (expr*)m.mk_var(i - 1, fv[i]) : (expr*)m.mk_true());
+                for (unsigned j = 0; j < std::max(n, fv.size()); ++j) {
+                    if (j < n) {
+                        unsigned d = n - 1 - j;
+                        if (d == k)
+                            args.push_back(L);
+                        else
+                            args.push_back(m.mk_var(n - 2 - (d < k ? d : d - 1), old_q->get_decl_sort(d)));
+                    }
+                    else
+                        args.push_back(fv.contains(j) ? (expr*)m.mk_var(j - 1, fv[j]) : (expr*)m.mk_true());
+                }
                 expr_ref inst = subst(new_body, args.size(), args.data());
+                if (n > 1) {
+                    ptr_buffer<sort> sorts;
+                    buffer<symbol> names;
+                    for (unsigned d = 0; d < n; ++d) {
+                        if (d == k)
+                            continue;
+                        sorts.push_back(old_q->get_decl_sort(d));
+                        names.push_back(old_q->get_decl_name(d));
+                    }
+                    inst = m.mk_quantifier(old_q->get_kind(), sorts.size(), sorts.data(), names.data(), inst);
+                }
                 rw(inst);
                 parts.push_back(inst);
             }
@@ -7536,13 +7593,57 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
 
 public:
     tptp_lambda_instance_simplifier(ast_manager& m, dependent_expr_state& s) :
-        dependent_expr_simplifier(m, s), a(m), m_pinned(m) {}
+        dependent_expr_simplifier(m, s), a(m), m_witness_lambdas(m), m_pinned(m) {}
+
+    void add_instance(quantifier* q, unsigned d, expr* L) {
+        auto& v = m_instances.insert_if_not_there(q, svector<std::pair<unsigned, expr*>>());
+        for (auto const& [d2, L2] : v)
+            if (d2 == d && L2 == L)
+                return;
+        v.push_back({d, L});
+    }
+
+    expr* witness_lambda(unsigned w) {
+        while (m_witness_lambdas.size() <= w)
+            m_witness_lambdas.push_back(nullptr);
+        if (!m_witness_lambdas.get(w)) {
+            quantifier* q = m_witnesses[w].q;
+            sort* s = q->get_decl_sort(0);
+            symbol n = q->get_decl_name(0);
+            expr_ref body(q->get_expr(), m);
+            if (m_witnesses[w].neg)
+                body = m.mk_not(body);
+            expr_ref L(m.mk_lambda(1, &s, &n, body), m);
+            m_witness_lambdas.set(w, L);
+            m_pinned.push_back(L);
+        }
+        return m_witness_lambdas.get(w);
+    }
 
     char const* name() const override { return "tptp-lambda-instance"; }
 
     void reduce() override {
         if (proofs_enabled() || m.proofs_enabled() || qhead() != 0)
             return;
+        // Witness sets are closed, so they are collected from all formulas.
+        m_witnesses.reset();
+        m_witness_lambdas.reset();
+        m_collect = true;
+        for (unsigned i : indices()) {
+            if (m_fmls[i].dep())
+                return;
+            expr* f = m_fmls[i].fml();
+            if (!has_quantifiers(f))
+                continue;
+            m_lambdas.reset();
+            m_sites.reset();
+            m_site_index.reset();
+            m_skolem.reset();
+            m_steps = 0;
+            svector<binder> ctx;
+            walk(f, 1, ctx);
+        }
+        m_collect = false;
         for (unsigned i : indices()) {
             if (m_fmls[i].dep())
                 return;
@@ -7576,7 +7677,7 @@ public:
                 for (auto const& kv : m_site_index)
                     if (kv.m_value == k)
                         q = kv.m_key;
-                if (!q)
+                if (!q || q->get_num_decls() != 1)
                     continue;
                 unsigned budget = 10000;
                 bool applied = false;
@@ -7604,14 +7705,47 @@ public:
                     for (auto const& kv : m_site_index)
                         if (kv.m_value == k)
                             q = kv.m_key;
-                    if (!q || q->get_decl_sort(0) != l.e->get_sort())
+                    if (!q || q->get_num_decls() != 1 || q->get_decl_sort(0) != l.e->get_sort())
                         continue;
                     if (!remap(l, s, idx, max_free))
                         continue;
                     matches.push_back({j, k});
                 }
             }
-            if (matches.empty() && complements.empty())
+            // Witness sets of the sites' predicate sorts, for each decl that
+            // is only applied.
+            svector<std::tuple<unsigned, unsigned, unsigned>> witness_matches;
+            for (unsigned k = 0; k < m_sites.size() && !m_witnesses.empty(); ++k) {
+                site const& s = m_sites[k];
+                if (!s.universal || s.visits != 1)
+                    continue;
+                quantifier* q = nullptr;
+                for (auto const& kv : m_site_index)
+                    if (kv.m_value == k)
+                        q = kv.m_key;
+                if (!q)
+                    continue;
+                unsigned n = q->get_num_decls();
+                for (unsigned d = 0; d < n; ++d) {
+                    sort* ps = q->get_decl_sort(d);
+                    if (!is_predicate(a, m, ps))
+                        continue;
+                    unsigned budget = 10000;
+                    bool applied = false, tested = false;
+                    for (unsigned w = 0; w < m_witnesses.size() && witness_matches.size() < max_instances; ++w) {
+                        if (get_array_domain(ps, 0) != m_witnesses[w].q->get_decl_sort(0))
+                            continue;
+                        if (!tested) {
+                            tested = true;
+                            applied = only_applied(q->get_expr(), n - 1 - d, budget);
+                        }
+                        if (!applied)
+                            break;
+                        witness_matches.push_back({k, d, w});
+                    }
+                }
+            }
+            if (matches.empty() && complements.empty() && witness_matches.empty())
                 continue;
             var_subst vs(m, false);
             unsigned num_inst = 0;
@@ -7630,7 +7764,7 @@ public:
                 expr_ref body(m.mk_not(app), m);
                 expr_ref L(m.mk_lambda(1, &dom, &y, body), m);
                 m_pinned.push_back(L);
-                m_instances.insert_if_not_there(q, ptr_vector<expr>()).push_back(L);
+                add_instance(q, 0, L);
                 ++num_inst;
                 IF_VERBOSE(3, verbose_stream() << "(tptp.lambda-instance " << q->get_decl_name(0) << " " << mk_pp(L, m) << ")\n");
             }
@@ -7653,9 +7787,19 @@ public:
                 if (max_free > 0)
                     L = vs(l.e, sub.size(), sub.data());
                 m_pinned.push_back(L);
-                m_instances.insert_if_not_there(q, ptr_vector<expr>()).push_back(L);
+                add_instance(q, 0, L);
                 ++num_inst;
                 IF_VERBOSE(3, verbose_stream() << "(tptp.lambda-instance " << q->get_decl_name(0) << " " << mk_pp(L, m) << ")\n");
+            }
+            for (auto [k, d, w] : witness_matches) {
+                quantifier* q = nullptr;
+                for (auto const& kv : m_site_index)
+                    if (kv.m_value == k)
+                        q = kv.m_key;
+                expr* L = witness_lambda(w);
+                add_instance(q, d, L);
+                ++num_inst;
+                IF_VERBOSE(3, verbose_stream() << "(tptp.lambda-instance " << q->get_decl_name(d) << " " << mk_pp(L, m) << ")\n");
             }
             cfg c(*this);
             rewriter_tpl<cfg> rw(m, false, c);
@@ -7665,6 +7809,8 @@ public:
                 m_fmls.update(i, dependent_expr(m, r, nullptr, nullptr));
         }
         m_instances.reset();
+        m_witnesses.reset();
+        m_witness_lambdas.reset();
     }
 };
 

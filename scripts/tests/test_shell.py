@@ -1135,6 +1135,29 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_witness_set_instances(self):
+        # SEV384^5: well-founded induction relativized to s. The negated
+        # goal has a counterexample x with s x & ~ P x, so the set
+        # lambda x. s x & ~ P x of counterexamples instantiates the
+        # minimality hypothesis, which binds Xx together with Xz. Without
+        # the step, P need not hold.
+        step = ("thf(h2,axiom,![Xx1:$i]: ((![Xy1:$i]: (((s @ Xy1) & (cR @ Xx1 @ Xy1)) => (cP @ Xy1))) "
+                "=> (cP @ Xx1))).\n")
+        def problem(with_step):
+            return ("thf(cP_type,type,cP:$i>$o).\nthf(s_type,type,s:$i>$o).\n"
+                    "thf(cR_type,type,cR:$i>$i>$o).\n"
+                    "thf(h1,axiom,![Xx:$i>$o,Xz:$i]: ((Xx @ Xz) => ?[Xy:$i]: ((Xx @ Xy) & "
+                    "![Xw:$i]: ((cR @ Xy @ Xw) => ~ (Xx @ Xw))))).\n"
+                    + (step if with_step else "") +
+                    "thf(c,conjecture,![Xx2:$i]: ((s @ Xx2) => (cP @ Xx2))).\n")
+        for with_step, options, proved in ((True, [], True), (False, [], False),
+                                           (True, ["tptp.lambda_instances=false"], False)):
+            with self.subTest(with_step=with_step, options=options):
+                (self.root / "rwf.p").write_text(problem(with_step))
+                result = self.run_z3("-tptp", "-T:3", *options, "rwf.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_diagonal_witnesses(self):
         # Cantor: no G maps $i onto $i > $o (diagonal lambda x. ~ G x x), and
         # none maps onto $i > $i when s has no fixed point (lambda x. s (G x x)).
