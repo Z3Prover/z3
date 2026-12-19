@@ -125,6 +125,30 @@ static void test_irrelevant_datatype_value() {
     ENSURE(md);
 }
 
+// x must get a value other than (mk 0). With smt.arith.solver=2 the model used to give x the value (mk 0):
+// the fresh value for x was built before the value 0 was known to the arithmetic value factory.
+static void test_fresh_datatype_value_old_arith(char const* field_sort, char const* value) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::string text = std::string("(declare-datatypes ((R 0)) (((mk (i ") + field_sort + ")))))\n"
+        "(declare-const x R)\n(declare-const y R)\n"
+        "(assert (not (= x (mk " + value + "))))\n(assert (not (= y x)))\n";
+    std::istringstream input(text);
+    ENSURE(parse_smt2_commands(cmd, input));
+    smt_params params;
+    params.m_arith_mode = arith_solver_id::AS_OLD_ARITH;
+    smt::context ctx(m, params);
+    for (expr* a : cmd.assertions())
+        ctx.assert_expr(a);
+    ENSURE(ctx.check() == l_true);
+    model_ref md;
+    ctx.get_model(md);
+    ENSURE(md);
+    for (expr* a : cmd.assertions())
+        ENSURE(md->is_true(a));
+}
+
 namespace {
     // Sets a global parameter for the duration of the scope and restores the previous value.
     class scoped_global_option {
@@ -348,6 +372,8 @@ void tst_model_retrieval()
     memory::initialize(0);
     test_array_datatype_model();
     test_irrelevant_datatype_value();
+    test_fresh_datatype_value_old_arith("Int", "0");
+    test_fresh_datatype_value_old_arith("Real", "0.0");
     test_array_default_in_datatype();
     smt_params params;
     params.m_model = true;
