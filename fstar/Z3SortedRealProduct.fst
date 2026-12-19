@@ -247,6 +247,8 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
     lemma_positive_product s bc model other reals facts (Some?.v (candidate s facts facts))
   else if Some? (nested_candidate s facts) then
     lemma_nonpositive_product s bc model other reals facts (Some?.v (nested_candidate s facts))
+  else if Some? (nested_positive_candidate s facts) then
+    lemma_positive_product s bc model other reals facts (Some?.v (nested_positive_candidate s facts))
   else
     let p, k, left = Some?.v (constant_product_witness s facts) in
     lemma_constant_product s bc model other reals facts p k left

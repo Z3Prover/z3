@@ -131,6 +131,18 @@ extraction, disabled checks, skipped tests, trusted rule-name shortcuts, relabel
 PARTIAL as ACCEPT, or globally increased proof budgets. Reuse semantic lemmas.
 Add focused positive and malformed/negative certificate tests for changed behavior.
 Never modify C++ solver sources, workflows, policies, or files outside fstar/.
+The unchanged integration/PR scope is narrower than the worker's artifact-export
+scope: candidate edits may touch only top-level fstar/*.fst and fstar/*.fsti files,
+fstar/tools/test_native_bridge.ml, and fstar/tools/test_native_checker.py.
+Put native repair regressions in test_native_bridge.ml, not
+test_independent_bounds.ml or another unsupported harness file. Reuse existing
+registered modules; do not edit the module manifest or OCaml runtime in a repair
+candidate. A successful worker build does not make an out-of-scope patch eligible
+for integration. Keep diagnostic-only probes and scripts under
+output_directory/diagnostics instead of changing unsupported tracked files.
+If the semantic repair needs an unsupported production-file change, report that
+specific blocker and proposed change for coordinator review; do not drop its
+regressions or claim a supported candidate.
 Do not commit, push, create PRs/issues, merge, or spawn other agents.
 The trusted integration pipeline, not the agent, combines eligible verified
 patches, verifies/tests the combined checker, and replays the same pinned inputs

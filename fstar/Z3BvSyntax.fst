@@ -37,6 +37,9 @@ let op_zero_extend : decl_kind = 119
 
 let bv_sort (width:int) : sort = SortApp (BvSymbol width) []
 
+let rec domain (width:int) (args:list expr) : Tot (list sort) (decreases args) =
+  match args with [] -> [] | _ :: rest -> bv_sort width :: domain width rest
+
 let numeral (e:expr) : option (pos & int) =
   match e with
   | App f [] ->
@@ -52,7 +55,7 @@ let operation (f:func_decl) (args:list expr) : option (pos & decl_kind) =
   match f.int_params, f.interp with
   | [width], Some op ->
     if width > 0 && width <= 4096 && f.range = bv_sort width &&
-       sorts_match args f.domain && f.domain = L.map (fun _ -> bv_sort width) args &&
+       sorts_match args f.domain && f.domain = domain width args &&
        (((op = op_not || op = op_neg) && L.length args = 1) ||
         ((op = op_and || op = op_or || op = op_xor || op = op_add ||
           op = op_mul || op = op_sub || op = op_udiv || op = op_urem ||
@@ -193,7 +196,7 @@ let nary_operation (f:func_decl) (args:list expr) : option (pos & decl_kind) =
   match f.int_params, f.interp with
   | [width], Some op ->
     if width > 0 && width <= 4096 && f.range = bv_sort width &&
-       sorts_match args f.domain && f.domain = L.map (fun _ -> bv_sort width) args &&
+       sorts_match args f.domain && f.domain = domain width args &&
        (op = op_add || op = op_mul) && L.length args >= 3
     then Some (width, op) else None
   | _, _ -> None
