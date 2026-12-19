@@ -103,6 +103,8 @@
 | Singleton sorts | 2453 | 2390 | 203 | 4495 |
 | Lambda instances | 2441 | 2390 | 205 | 4495 |
 | Complement instances | 2451 | 2390 | 202 | 4495 |
+| Witness sets (initial, regressions) | 2440 | 2390 | 205 | 4495 |
+| Witness sets (refined) | 2447 | 2390 | 203 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -200,6 +202,7 @@
 | SEU961^5: collapsing singleton sorts and function sorts into them | 0 | 1 | 1 |
 | SET598^5 and 1 more: in-place lambda instances of predicate quantifiers | 0 | 2 | 2 |
 | SEV382^5: complement instances of Skolem predicates (well-founded induction) | 0 | 1 | 1 |
+| SEV384^5: goal-related witness-set instances | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -5467,6 +5470,58 @@ table and graphic show the measured **2,451**.
   `λy. X y ∨ Y y` and `λy. y = X`.
 - Complements of predicates that are universally bound, rather than
   Skolem constants, are not tried.
+
+## Cycle: witness sets for relativized induction (SEV384^5)
+
+**Problem.** `SEV384^5` assumes every nonempty set has an `R`-minimal
+element and, for every `x`, that `P x` follows when every `R`-successor
+of `x` in `s` satisfies `P`. It concludes `∀x. s x → P x`. Vampire
+proved it in 0.649 s; the previous Z3 binary timed out.
+
+**Informal proof.** If the conclusion fails, the set
+`S = {x | s x ∧ ¬P x}` is nonempty. Let `y` be its `R`-minimal
+element. Every `R`-successor of `y` that is in `s` lies outside `S`,
+and therefore satisfies `P`. The induction assumption gives `P y`,
+contradicting `y ∈ S`.
+
+**Vampire's inference.** Its derivation uses primitive instantiation
+with `λy. ¬X y`, then unifies `X` with `P`. Superposition combines
+minimality with the induction step and derives `∀x. P x`, contradicting
+the negated goal. Z3 instead uses the more specific counterexample set
+`λy. s y ∧ ¬P y`.
+
+**Change.** The lambda-instance simplifier collects small, closed,
+quantifier-free witness sets from effectively existential formulas and
+instantiates predicate variables with matching domain sorts, including
+variables in multi-declaration quantifiers. It keeps the original
+quantifier and conjoins a universal instance or disjoins an existential
+instance, preserving equivalence. Witness-set instances are restricted
+to strictly universal sites whose predicate is only applied, and witness
+bodies must mention only conjecture constants or symbols introduced by
+preprocessing. These are heuristic restrictions, not proof conditions.
+The existing `tptp.lambda_instances` option controls the pass.
+
+**Tests.** `test_tptp_witness_set_instances` exercises the benchmark
+pattern, a missing-induction-step counterexample and option ablation;
+the previous binary fails the positive case. The refined build passes
+153 native tests and the shell suite except for the pre-existing
+`test_log_extension_diagnostic` failure. Basic solving, Python bindings
+and CLI help also work.
+
+**Sweep.** The initial commit `2af78a0ed` had four paired losses
+(`ITP028^1`, `ITP157^1`, `PUZ105^5`, `PUZ115^5`), so it was refined
+in `da86de2fc`. The final sweep measured 2,447 solves versus 2,451 in
+the previous sweep. All six changed verdicts were rechecked with both
+binaries at the same five-second timeout:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEV384^5` | Timeout | Theorem 0.022 s | Theorem 0.649 s |
+
+The other five (`ITP040^2`, `ITP180^2`, `ITP193^2`, `ITP234^3`,
+`NUM658^4`) were solved by both binaries on recheck. There were no
+paired losses, contradictory verdicts, or new errors. The adjusted
+total is **2,438**; the table and graphic show the measured 2,447.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
