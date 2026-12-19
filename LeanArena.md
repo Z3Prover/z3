@@ -126,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-19 02:54 UTC on revision `f2208b03b` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-19 06:58 UTC on revision `2de011ea2` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -135,8 +135,8 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 | Status | Scripts | Verified checker |
 |---|---:|---:|
 | ACCEPT | 31 | 10 |
-| PARTIAL | 8 | 3 |
-| FAIL | 1 | 3 |
+| PARTIAL | 8 | 4 |
+| FAIL | 1 | 2 |
 | UNSUPPORTED | 17 | 8 |
 | NO CASE | 21 | 10 |
 | UNSOUND | 0 | 0 |
@@ -144,7 +144,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or integer division in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (161 tests: 125 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 10 of the 34 clause-log rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (163 tests: 127 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 10 of the 34 clause-log rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -403,7 +403,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log nla` | a nonlinear arithmetic lemma | 0/1 | FAIL | FAIL | 0/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | prime-product |
 | `log arith` | an arithmetic lemma without a named hint | 1/1 | ACCEPT | UNSUPPORTED | 2/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | mod-above-divisor |
 | `log euf` | an equality lemma by transitivity, without congruence | 1/1 | ACCEPT | PARTIAL | 5/5 (mutants rejected 4/4) | 3/5 (mutants rejected 4/4) | division-equality, equality-without-integer-root, int-transitive-chain |
-| `log euf cc` | an equality lemma that uses congruence (cc) | 2/2 | ACCEPT | FAIL | 2/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | binary-congruence, select-index |
+| `log euf cc` | an equality lemma that uses congruence (cc) | 2/2 | ACCEPT | PARTIAL | 4/4 (mutants rejected 4/4) | 3/4 (mutants rejected 4/4) | argument-chain, binary-congruence, nested-congruence, select-index |
 | `log euf comm` | an equality lemma that uses congruence up to commutativity (comm) | 2/2 | ACCEPT | FAIL | 3/3 (mutants rejected 3/3) | 0/3 (mutants rejected 3/3) | equality-argument, swapped-equalities |
 | `log alldiff` | a lemma of distinct: two of its arguments are equal | - | NO CASE | NO CASE | - | - | - |
 | `log array` | an array axiom: read over write, extensionality | 1/1 | ACCEPT | UNSUPPORTED | 1/1 (mutants rejected 1/1) | 0/1 (mutants rejected 1/1) | select-of-stored-array |
@@ -471,7 +471,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log arith` | Int, unit | ACCEPT | UNSUPPORTED | 2 | mod-above-divisor |
 | `log euf` | equalities | ACCEPT | PARTIAL | 5 | division-equality, equality-without-integer-root, int-transitive-chain |
 | `log euf cc` | equalities | ACCEPT | UNSUPPORTED | 1 | select-index |
-| `log euf cc` | with applications | ACCEPT | FAIL | 1 | binary-congruence |
+| `log euf cc` | with applications | ACCEPT | ACCEPT | 3 | argument-chain, binary-congruence, nested-congruence |
 | `log euf comm` | equalities | ACCEPT | UNSUPPORTED | 2 | swapped-equalities |
 | `log euf comm` | with applications | ACCEPT | FAIL | 1 | equality-argument |
 | `log array` | Int, unit | ACCEPT | UNSUPPORTED | 1 | select-of-stored-array |
@@ -486,7 +486,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>161 unit tests</summary>
+<summary>163 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -641,7 +641,9 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-euf/division-equality` | `log euf` | an equality lemma by transitivity through an integer division term | aimed | 1/1 | 0/1 | 1 classes, meets |
 | `log-euf/equality-without-integer-root` | `log euf` | 3y = 12x and 3 = 3y give 3 = 12x, an equality no integer satisfies: the lemma concludes an atom the verified checker reads as false | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf/int-transitive-chain` | `log euf` | x = y and y = z contradict x != z over Int | aimed | 1/1 | 1/1 | 2 classes, meets |
-| `log-euf-cc/binary-congruence` | `log euf cc` | x = y gives g(x, z) = g(y, z) | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-euf-cc/argument-chain` | `log euf cc` | x = y and y = z give f(x) = f(z): the arguments are equal by transitivity, through no literal of the lemma | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-euf-cc/binary-congruence` | `log euf cc` | x = y gives g(x, z) = g(y, z) | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-euf-cc/nested-congruence` | `log euf cc` | x = y gives f(f(x)) = f(f(y)): two congruences in one lemma, the second through the first | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-cc/select-index` | `log euf cc` | i = j gives (select A i) = (select A j) by congruence | aimed | 1/1 | 0/1 | 1 classes, meets |
 | `log-euf-comm/equality-argument` | `log euf comm` | (= x y) and (= y x) are congruent only up to commutativity | aimed | 1/1 | 0/1 | 1 classes, meets |
 | `log-euf-comm/swapped-equalities` | `log euf comm` | equalities over an uninterpreted sort with swapped sides | aimed | 1/1 | 0/1 | 1 classes, meets |
@@ -686,7 +688,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log nla` | verified | rejected (prime-product): nonlinear product |
 | `log arith` | verified | unsupported (mod-above-divisor): unsupported operator: % |
 | `log euf` | verified | unsupported (division-equality): unsupported operator: % |
-| `log euf cc` | verified | rejected (binary-congruence): the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}}) |
+| `log euf cc` | verified | unsupported (select-index): unsupported sort: Array(Int, Int) |
 | `log euf comm` | verified | rejected (equality-argument): the normalizer could not justify every step ({'a': 1, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}}) |
 | `log array` | verified | unsupported (select-of-stored-array): unsupported sort: Array(Int, Int) |
 | `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
@@ -718,5 +720,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 170 | 2026-12-17 | `d3931a009` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | z3check divides an integer atom by the gcd of its coefficients: log cut lemmas that round each premise, and the atoms Z3 divides; a new log euf test shows what the keys lose, a lemma that concludes an equality without an integer root |
 | 171 | 2026-12-18 | `024fe3de6` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | verified route: z3cert.py refutes a lemma that rounds a sum of its premises by splitting on atoms the input does not have (integer elimination over the equalities, a bound rounded through them, then branch and bound); no checker change |
 | 172 | 2026-12-19 | `f2208b03b` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | verified route: z3cert.py writes each LP of a Farkas query once as SMT-LIB text from the nonzero coefficients (scale: QF_LRA mode_cntrl normalizer 61.0 -> 1.2 s); no checker change, no outcome changed |
+| 173 | 2026-12-19 | `2de011ea2` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | the verified checker has a congruence step (c): log euf cc with applications checks on the verified route; the normalizer case search no longer ends in an exception |
 
 <!-- lean-rules:end -->

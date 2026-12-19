@@ -218,5 +218,27 @@
    "UNSOUND": 0
   },
   "note": "verified route: z3cert.py writes each LP of a Farkas query once as SMT-LIB text from the nonzero coefficients (scale: QF_LRA mode_cntrl normalizer 61.0 -> 1.2 s); no checker change, no outcome changed"
+ },
+ {
+  "round": "173",
+  "timestamp": "2026-12-19T06:58:35.947899+00:00",
+  "revision": "2de011ea28ffb2824b3bd8dd1d6d43f770f70e2f",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 10,
+   "PARTIAL": 4,
+   "FAIL": 2,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "the verified checker has a congruence step (c): log euf cc with applications checks on the verified route; the normalizer case search no longer ends in an exception"
  }
 ]

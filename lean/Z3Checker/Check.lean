@@ -16,17 +16,18 @@ inductive Step where
   | farkas (id : Nat) (lits : Array Int) (coeffs : Array Int)
   | split (id : Nat) (lits : Array Int) (below above : Array Int)
   | rup (id : Nat) (lits : Array Int) (hints : Array Nat)
+  | congr (id : Nat) (lits : Array Int)
   | obligation (id : Nat) (lits : Array Int)
   | unjustified (id : Nat) (lits : Array Int)
   deriving Repr, Inhabited
 
 def Step.lits : Step → Array Int
-  | .assume _ _ l | .defn _ _ l | .taut _ l | .farkas _ l _ | .split _ l _ _ | .rup _ l _ | .obligation _ l
-  | .unjustified _ l => l
+  | .assume _ _ l | .defn _ _ l | .taut _ l | .farkas _ l _ | .split _ l _ _ | .rup _ l _ | .congr _ l
+  | .obligation _ l | .unjustified _ l => l
 
 def Step.id : Step → Nat
-  | .assume i _ _ | .defn i _ _ | .taut i _ | .farkas i _ _ | .split i _ _ _ | .rup i _ _ | .obligation i _
-  | .unjustified i _ => i
+  | .assume i _ _ | .defn i _ _ | .taut i _ | .farkas i _ _ | .split i _ _ _ | .rup i _ _ | .congr i _
+  | .obligation i _ | .unjustified i _ => i
 
 structure Cert where
   nodes : Array Node
@@ -74,6 +75,45 @@ def splitOk (premises : List KNode) (below above : Array Int) : Bool :=
         farkasOk (premises.set i (normLt t)) below &&
         farkasOk (premises.set i (normLt t.neg)) above
       | _ => false
+
+/-! ## Congruence
+
+An application is valued by its function symbol at the values of its arguments (`value`), so two
+applications of one symbol to equal arguments are equal. The linear forms do not know it: an
+application is a variable of its own there. The step below is the one place that relates an
+application to its arguments. -/
+
+/-- Whether the arguments `xs` of the application at node `na` and `ys` of the one at node `nb`
+are equal pairwise when the premises `ps` hold: a pair is one node twice, or two terms with
+linear forms that are equal as they stand or by a premise (the key of their equality is `true`
+or one of `ps`). An argument has to be below its application, as `value` reads it. -/
+def argsEq (inf : Array Info) (ps : List KNode) (na nb : Nat) : List Nat → List Nat → Bool
+  | [], [] => true
+  | x :: xs, y :: ys =>
+    x < na && y < nb &&
+    (x == y ||
+      match inf[x]?.bind (·.lin), inf[y]?.bind (·.lin) with
+      | some lx, some ly =>
+        let k := normEq (lx.diff ly) true
+        k == .const true || ps.contains k
+      | _, _ => false) &&
+    argsEq inf ps na nb xs ys
+  | _, _ => false
+
+/-- Whether `l` is the conclusion of a congruence from the premises `ps`: the positive literal of
+an equality node over two applications of one function symbol, both Int-valued or both not,
+whose arguments are equal pairwise under `ps`. -/
+def congrLit (g : Array Node) (inf : Array Info) (ps : List KNode) (l : Int) : Bool :=
+  let e := l.natAbs - 1
+  decide (l > 0) &&
+    match g[e]? with
+    | some (.eq a b) =>
+      a < e && b < e &&
+        match g[a]?, g[b]? with
+        | some (.app f i xs), some (.app f' i' ys) =>
+          f == f' && i == i' && argsEq inf ps a b xs.toList ys.toList
+        | _, _ => false
+    | _ => false
 
 /-- A clause under a partial assignment of nodes. -/
 inductive Status where
@@ -246,6 +286,9 @@ def stepOk (idx : Conjuncts) (c : Cert) (inf : Array Info) (tab : Tab) (db : Arr
     | some ps => splitOk ps b a
     | none => false
   | .rup _ lits hints => rupOk db lits hints
+  | .congr _ lits => match premisesOf inf tab lits with
+    | some ps => lits.toList.any (congrLit c.nodes inf ps)
+    | none => false
   | .obligation _ _ => true
   | .unjustified _ _ => false
 

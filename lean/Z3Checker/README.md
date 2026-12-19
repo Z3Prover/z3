@@ -13,7 +13,7 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 |---|---|
 | `Basic.lean` | linear forms (`Lin.tighten`, `Lin.noIntRoot`: an integer-valued form divided by the gcd of its coefficients), key nodes, the graph and its semantics (`value`, `holds`) |
 | `Keys.lean` | the normal forms of comparisons (`normLe`, `normLt`, `normEq`), the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
-| `Check.lean` | steps, Farkas and split lemmas, reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
+| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
 | `Parse.lean` | the `z3cert 1` text format |
 | `Main.lean` | the `z3check` executable |
 | `Proof/*.lean` | the soundness proof |
@@ -39,9 +39,19 @@ linear real arithmetic (QF_LRA), for example the `boolean_*.smt2` and `lra_*.smt
 z3test `regressions/proofs/lean`. Applications of uninterpreted functions with Int, Real and
 Bool arguments and an Int or Real value may occur in the terms: an application is a node of the
 graph, valued by an interpretation of its function symbol at the values of its arguments
-(`Funs` in `Basic.lean`), and a term of its own in the linear forms. There is no congruence rule
-yet, so a refutation that needs `x = y → f x = f y` (a `euf` lemma in the log) is not justified
-and the certificate is rejected. Linear integer arithmetic (QF_LIA) is checked as far as Farkas
+(`Funs` in `Basic.lean`), and a term of its own in the linear forms. Congruence is a step of
+its own (`c`, `congrLit` in `Check.lean`): a clause with the positive literal of an equality of
+two applications of one function symbol, both Int-valued or both Real-valued, whose arguments
+are equal pairwise: one node twice, or two terms with linear forms whose equality has the key
+`true` or the key of a premise (the complement of another literal of the clause), so `x = y`,
+`y = x` and `x + 1 = y + 1` all serve for the arguments `x` and `y`. Nothing else relates an
+application to its arguments. Z3 logs a congruence lemma with the hint `euf` and one `cc` term
+per congruence; `z3cert.py` (`Normalizer.congruence`) writes a `c` step for each `cc` over an
+uninterpreted function, with the argument equalities that no premise states derived by linear
+steps (transitivity is a Farkas sum) over equality nodes it adds to the graph. Not covered:
+Bool arguments that are equal without being one node (`f (x = y)` against `f (y = x)`, the
+log's `comm` terms), and Bool-valued functions and uninterpreted sorts, which `z3cert.py`
+refuses. Linear integer arithmetic (QF_LIA) is checked as far as Farkas
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
 its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`
 is false), which covers the atoms Z3 divides before it logs them and the `cut` lemmas that
@@ -118,6 +128,13 @@ applications, the equalities and disequalities between arguments among them, and
 solution of all of them gives the functions consistent rational values on the finitely many
 arguments that occur. (This argument is not formalized.)
 
-An application's function is a number in the certificate; the name after ` ; ` on its node line
-is for the reader and is not parsed. That one number stands for one function of the input is,
-like the rest of the graph, the normalizer's work.
+An application's function is a number in the certificate, and the congruence step identifies
+applications by it; the name after ` ; ` on its node line is for the reader. `z3check` refuses
+(a parse error) a certificate in which one number has two names, so that two applications the
+reader sees under different names are never one function to the checker. The name is all the
+text after the first ` ; ` of the line. Two numbers may share a name (overloads). The check is
+on names only: the graph has no sorts, so one number applied to an Int variable here and to a
+Real variable there, which a reader may take for two overloads of one name, is one function to
+the checker. `z3cert.py` gives each name and signature its own number. That a number stands
+for the function of the input its name says is, like the rest of the graph, the normalizer's
+work.

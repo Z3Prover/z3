@@ -173,6 +173,19 @@ theorem value_app {g : Array Node} {n f : Nat} {isInt : Bool} {xs : Array Nat}
       (if isInt then (v.floor : Rat) else v, false) := by
   rw [value]; simp only [h]
 
+/-- A node whose value is a number whatever is below it: every kind of term but `ite`, whose
+value is that of a branch. -/
+def Node.isTerm : Node → Bool
+  | .iv | .rv | .app .. | .num _ | .add _ | .sub _ | .neg _ | .mul _ _ => true
+  | _ => false
+
+/-- The truth-value part of the value of such a node is `false`. -/
+theorem isTerm_snd {g : Array Node} {n : Nat} {node : Node} (h : g[n]? = some node)
+    (ht : node.isTerm = true) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
+    (value g ρ σ β φ n).2 = false := by
+  cases node <;> simp [Node.isTerm] at ht <;> rw [value] <;> simp only [h]
+  split <;> rfl
+
 /-- The variable of a term node denotes the node's value (an integer when `isInt`). -/
 theorem rep_termVar (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n : Nat)
     (isInt : Bool) (h : isInt = true → ∃ z : Int, (value g ρ σ β φ n).1 = z) :
@@ -190,13 +203,15 @@ theorem rep_termVar (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β :
 
 /-- The infos of the nodes so far are right in table `tab`: keys evaluate to the nodes' truth
 values (atoms read the nodes' own values), linear forms to their numeric values, definitions
-to true. -/
+to true; a node with a linear form is a term, whose value has no truth-value part. -/
 structure InfoOk (g : Array Node) (tab : Tab) (infos : Array Info) : Prop where
   key_lt : ∀ a (h : a < infos.size), infos[a].key < tab.nodes.size
   key_eval : ∀ a (h : a < infos.size) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
     keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) infos[a].key = holds g ρ σ β φ a
   lin_eval : ∀ a (h : a < infos.size) l, infos[a].lin = some l →
     ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs), l.Rep (av g ρ σ β φ) (value g ρ σ β φ a).1
+  lin_snd : ∀ a (h : a < infos.size) l, infos[a].lin = some l →
+    ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs), (value g ρ σ β φ a).2 = false
   defn_lt : ∀ a (h : a < infos.size), infos[a].defn < tab.nodes.size
   defn_eval : ∀ a (h : a < infos.size) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
     keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) infos[a].defn = true
@@ -222,6 +237,7 @@ theorem InfoOk.mono {g : Array Node} {t t' : Tab} {infos : Array Info} (h : Info
   key_lt a ha := Nat.lt_of_lt_of_le (h.key_lt a ha) le.size
   key_eval a ha ρ σ β φ := by rw [le.keyEval _ β _ (h.key_lt a ha)]; exact h.key_eval a ha ρ σ β φ
   lin_eval := h.lin_eval
+  lin_snd := h.lin_snd
   defn_lt a ha := Nat.lt_of_lt_of_le (h.defn_lt a ha) le.size
   defn_eval a ha ρ σ β φ := by rw [le.keyEval _ β _ (h.defn_lt a ha)]; exact h.defn_eval a ha ρ σ β φ
 
@@ -231,6 +247,8 @@ theorem InfoOk.push {g : Array Node} {t : Tab} {infos : Array Info} (h : InfoOk 
       keyEval t.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) i.key = holds g ρ σ β φ infos.size)
     (hlin : ∀ l, i.lin = some l → ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
       l.Rep (av g ρ σ β φ) (value g ρ σ β φ infos.size).1)
+    (hsnd : ∀ l, i.lin = some l → ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+      (value g ρ σ β φ infos.size).2 = false)
     (hdlt : i.defn < t.nodes.size)
     (hdev : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
       keyEval t.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) i.defn = true) :
@@ -253,6 +271,12 @@ theorem InfoOk.push {g : Array Node} {t : Tab} {infos : Array Info} (h : InfoOk 
     · rw [Array.getElem_push_lt hlt'] at hl; exact h.lin_eval a hlt' l hl ρ σ β φ
     · have : a = infos.size := by omega
       subst this; rw [Array.getElem_push_eq] at hl; exact hlin l hl ρ σ β φ
+  lin_snd a ha l hl ρ σ β φ := by
+    simp only [Array.size_push] at ha
+    by_cases hlt' : a < infos.size
+    · rw [Array.getElem_push_lt hlt'] at hl; exact h.lin_snd a hlt' l hl ρ σ β φ
+    · have : a = infos.size := by omega
+      subst this; rw [Array.getElem_push_eq] at hl; exact hsnd l hl ρ σ β φ
   defn_lt a ha := by
     simp only [Array.size_push] at ha
     by_cases hlt' : a < infos.size
@@ -274,12 +298,14 @@ theorem finish_formula {g : Array Node} {tab : Tab} {infos : Array Info} {r : Na
     r.2.Good ∧ tab.Le r.2 ∧ InfoOk g r.2 (infos.push { lin := none, key := r.1 }) :=
   have hc' := hc.mono hb.2.1
   ⟨hb.1, hb.2.1, (hi.mono hb.2.1).push _ hb.2.2.1
-    (fun ρ σ β φ => (hb.2.2.2 _ β _).trans (hf ρ σ β φ)) (fun _ h => by simp at h)
+    (fun ρ σ β φ => (hb.2.2.2 _ β _).trans (hf ρ σ β φ)) (fun _ h => by simp at h) (fun _ h => by simp at h)
     hc'.one_lt (fun _ _ β _ => hc'.eval_one _ β _)⟩
 
 /-- A term node: its key is the atom of the node. -/
 theorem finish_arith {g : Array Node} {tab : Tab} {infos : Array Info} (hg : tab.Good)
-    (hc : HasConsts tab) (hi : InfoOk g tab infos) (lin : Option Frac)
+    (hc : HasConsts tab) (hi : InfoOk g tab infos)
+    (hsnd : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs), (value g ρ σ β φ infos.size).2 = false)
+    (lin : Option Frac)
     (hlin : ∀ l, lin = some l → ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
       l.Rep (av g ρ σ β φ) (value g ρ σ β φ infos.size).1) :
     let r := tab.intern (.atom infos.size true)
@@ -287,7 +313,7 @@ theorem finish_arith {g : Array Node} {tab : Tab} {infos : Array Info} (hg : tab
   obtain ⟨g', le, lt, ev⟩ := intern_spec hg (.atom infos.size true) (by simp [KNode.members])
   have hc' := hc.mono le
   exact ⟨g', le, (hi.mono le).push _ lt (fun ρ σ β φ => by rw [ev]; simp [KNode.evalWith]) hlin
-    hc'.one_lt (fun _ _ β _ => hc'.eval_one _ β _)⟩
+    (fun _ _ => hsnd) hc'.one_lt (fun _ _ β _ => hc'.eval_one _ β _)⟩
 
 theorem builds_same {tab : Tab} (hg : tab.Good) {i : Nat} (hi : i < tab.nodes.size) :
     Builds tab (i, tab) (fun ρ β nv => keyEval tab.nodes ρ β nv i) :=
@@ -364,32 +390,38 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
     intro a l h ρ σ β φ; split at h
     · rename_i ha; simp [Array.getElem?_eq_getElem ha] at h; simp [ha]; exact hi.lin_eval a ha l h ρ σ β φ
     · rename_i ha; simp at h; subst h; simp [ha]; exact (Frac.rep_num _ 0).congr (by simp)
+  have hsnd : ∀ a l, (if a < infos.size then (infos[a]?.bind (·.lin)) else some (Frac.num 0)) = some l →
+      ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
+        (if a < infos.size then value g ρ σ β φ a else (0, false)).2 = false := by
+    intro a l h ρ σ β φ; split at h
+    · rename_i ha; simp [Array.getElem?_eq_getElem ha] at h; simp [ha]; exact hi.lin_snd a ha l h ρ σ β φ
+    · rename_i ha; simp [ha]
   have hholds : ∀ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs),
       holds g ρ σ β φ infos.size = (value g ρ σ β φ infos.size).2 := fun _ _ _ _ => rfl
   have h1 : 1 < tab.nodes.size := hc.one_lt
   cases node with
   | iv =>
-    apply finish_arith hg hc hi
+    apply finish_arith hg hc hi (isTerm_snd hgn rfl)
     intro l hl ρ σ β φ; simp at hl; subst hl
     apply rep_termVar
     intro _; refine ⟨ρ infos.size, ?_⟩; rw [value]; simp [hgn]
   | rv =>
-    apply finish_arith hg hc hi
+    apply finish_arith hg hc hi (isTerm_snd hgn rfl)
     intro l hl ρ σ β φ; simp at hl; subst hl
     exact rep_termVar _ _ _ _ _ _ _ (by simp)
   | app f isInt xs =>
-    apply finish_arith hg hc hi
+    apply finish_arith hg hc hi (isTerm_snd hgn rfl)
     intro l hl ρ σ β φ; simp at hl; subst hl
     apply rep_termVar
     intro hint; subst hint
     rw [value_app hgn]
     exact ⟨_, rfl⟩
   | num k =>
-    apply finish_arith hg hc hi
+    apply finish_arith hg hc hi (isTerm_snd hgn rfl)
     intro l hl ρ σ β φ; simp at hl; subst hl
     exact (Frac.rep_num _ k).congr (by rw [value]; simp [hgn])
   | add xs =>
-    apply finish_arith hg hc hi
+    apply finish_arith hg hc hi (isTerm_snd hgn rfl)
     intro l hl ρ σ β φ
     simp only [Option.map_eq_some_iff] at hl
     obtain ⟨ls, hls, rfl⟩ := hl
@@ -397,7 +429,7 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
     refine (rep_foldl_add _ ls _ 0 ((Frac.rep_num _ 0).congr (by simp)) hp).congr ?_
     rw [hm, value]; simp only [hgn]; exact Rat.zero_add _
   | sub xs =>
-    apply finish_arith hg hc hi
+    apply finish_arith hg hc hi (isTerm_snd hgn rfl)
     intro l hl ρ σ β φ
     simp only [Option.bind_eq_some_iff] at hl
     obtain ⟨ls, hls, hl⟩ := hl
@@ -413,7 +445,7 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
       rw [← hm]
       simp
   | neg a =>
-    apply finish_arith hg hc hi
+    apply finish_arith hg hc hi (isTerm_snd hgn rfl)
     intro l hl ρ σ β φ
     simp only [Option.map_eq_some_iff] at hl
     obtain ⟨l', hl', rfl⟩ := hl
@@ -421,7 +453,7 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
     conv => rhs; rw [value]
     simp [hgn]
   | mul k a =>
-    apply finish_arith hg hc hi
+    apply finish_arith hg hc hi (isTerm_snd hgn rfl)
     intro l hl ρ σ β φ
     simp only [Option.map_eq_some_iff] at hl
     obtain ⟨l', hl', rfl⟩ := hl
@@ -483,12 +515,17 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
         cases (if c < infos.size then value g ρ σ β φ c else (0, false)).2
         · exact ⟨zb, hzb⟩
         · exact ⟨za, hza⟩
-      refine ⟨g', le, (hi.mono le).push _ klt ?_ ?_ dlt ?_⟩
+      refine ⟨g', le, (hi.mono le).push _ klt ?_ ?_ ?_ dlt ?_⟩
       · intro ρ σ β φ
         rw [kev]; dsimp only
         rw [hneg_ev, hkey_ev, hkey_ev, hkey_ev, hholds, hval]
         cases (if c < infos.size then value g ρ σ β φ c else (0, false)).2 <;> simp
       · intro l hl' ρ σ β φ; rw [hl] at hl'; cases hl'; exact hrep ρ σ β φ
+      · intro l _ ρ σ β φ
+        rw [hval]
+        cases (if c < infos.size then value g ρ σ β φ c else (0, false)).2
+        · exact hsnd b lb hlb ρ σ β φ
+        · exact hsnd a la hla ρ σ β φ
       · intro ρ σ β φ
         rw [dev]; dsimp only
         rw [hneg_ev, hkey_ev, normEq_eval, normEq_eval]

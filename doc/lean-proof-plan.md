@@ -7048,6 +7048,38 @@ go from UNSUPPORTED to ACCEPT. Tests:
 and certificates, the theorem's statement and axioms), four classes in
 `test_proof_to_lean_arena.py`.
 
+(2026-12-18) The checker has that rule now: the step `congr` (certificate
+line `c ID LIT...`). `congrLit` in `Check.lean` accepts a clause with the
+positive literal of an equality of two applications of one function number,
+both Int-valued or both Real-valued, whose arguments are equal pairwise:
+one node twice, or two terms with linear forms whose equality has the key
+`true` or the key of a premise (the complement of another literal of the
+clause). It is proved from `value_app` in `Proof/Congr.lean`; an
+interpretation takes its arguments as pairs (number, truth value), so
+`InfoOk` now also says that a node with a linear form has the truth-value
+part `false` (`lin_snd`; an arithmetic `ite` has it from its branches).
+`check_sound` and `check_unsat` keep their three axioms. `z3cert.py`
+(`Normalizer.congruence`) writes a `c` step for each `cc` term of an `euf`
+hint over an uninterpreted function; an argument equality that no premise
+and no earlier `cc` states gets an equality node of its own, derived by a
+linear step (transitivity is a Farkas sum). That step is asked of the
+premises linked to the pair through shared variables, and its clause keeps
+the ones the Farkas sums use; asked of every premise of the lemma, a
+function of 400 arguments, each pair equal through a third term, took 17 s
+and 3.1 MB of certificate (now 0.5 s, 86 kB). Since a step now identifies
+applications by their function number, `Parse.lean` refuses a certificate
+that shows two names for one number. Arena round 173: `log euf cc` on the
+verified route FAIL -> PARTIAL, its class `with applications` ACCEPT (3
+tests; the class `equalities` is select over arrays, an unsupported sort).
+SMT-LIB sample: QF_UFLIA EufLaArithmetic medium12 (169 `euf` lemmas, 1,500
+`cc` terms) certifies, 1,331 `c` steps, normalizer 1.4 s, certificate
+167 kB, z3check 0.02 s;
+hard5, hard16 and hard17 have no unjustified step left and keep one
+obligation each (an input clause Z3 simplified). Not covered: Bool
+arguments equal up to commutativity (`comm` terms, `log euf comm`). Tests:
+`test_proof_to_lean_checker_congruence.py`, three arena inputs under
+`data/arena/rules/log-euf-cc`.
+
 ### A clause cut out of a leaf or under units is tied and proved directly (2026-12-11)
 
 Scale, not breadth. Z3 simplifies a disjunction under the unit conjuncts that
