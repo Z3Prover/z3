@@ -1,0 +1,9 @@
+{
+ "rule": "trans*",
+ "description": "A chain of two Int equalities contradicting a disequality.",
+ "expect": {
+  "scripts": {
+   "equality over Int": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "proof-bind",
+ "description": "A universal predicate contradicted by one ground instance.",
+ "expect": {}
+}

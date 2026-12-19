@@ -1,0 +1,5 @@
+{
+ "rule": "log datatype",
+ "description": "a cons is not nil",
+ "expect": {}
+}

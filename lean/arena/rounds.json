@@ -1,0 +1,200 @@
+[
+ {
+  "round": "1",
+  "timestamp": "2026-12-14T21:28:46.424089+00:00",
+  "revision": "7d78063608293da95e9229be5f32539a3016e192",
+  "counts": {
+   "ACCEPT": 28,
+   "PARTIAL": 1,
+   "FAIL": 0,
+   "UNSUPPORTED": 10,
+   "NO FIXTURE": 14,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 4,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 2,
+   "NO FIXTURE": 2,
+   "UNSOUND": 0
+  },
+  "note": "first measurement: 53 rules on two routes, 29 fixtures"
+ },
+ {
+  "round": "2",
+  "timestamp": "2026-12-14T22:04:08.854573+00:00",
+  "revision": "5654d12e046e072d2a4dc4fd05f43c7709018364",
+  "counts": {
+   "ACCEPT": 24,
+   "PARTIAL": 7,
+   "FAIL": 0,
+   "UNSUPPORTED": 11,
+   "NO FIXTURE": 13,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 2,
+   "PARTIAL": 5,
+   "FAIL": 0,
+   "UNSUPPORTED": 2,
+   "NO FIXTURE": 2,
+   "UNSOUND": 0
+  },
+  "note": "rules split into classes of steps; 44 fixtures; array rows"
+ },
+ {
+  "round": "168",
+  "timestamp": "2026-12-15T01:37:07.835995+00:00",
+  "revision": "6acb9c759055bd2e732f21c40d23bd624326f9b7",
+  "counts": {
+   "ACCEPT": 24,
+   "PARTIAL": 7,
+   "FAIL": 0,
+   "UNSUPPORTED": 11,
+   "NO FIXTURE": 13,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 4,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 2,
+   "NO FIXTURE": 2,
+   "UNSOUND": 0
+  },
+  "note": "verified checker: applications of uninterpreted functions are terms of the graph (five more classes check)"
+ },
+ {
+  "round": "rule catalog",
+  "timestamp": "2026-12-17T02:18:50.742114+00:00",
+  "revision": "ac231ab3bf3efd110af896c1106f09bd3789a5a5",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 9,
+   "PARTIAL": 3,
+   "FAIL": 4,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "one case directory per inference rule; clause-log rules split to sub-rules (Tseitin gates, euf cc/comm, cut, nla, datatype, inst, bv, fpa)"
+ },
+ {
+  "round": "unit test directories",
+  "timestamp": "2026-12-17T02:39:52.192008+00:00",
+  "revision": "2d3be71c2e1b2c108e6a0a6b9e69f017fe0840ea",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 9,
+   "PARTIAL": 3,
+   "FAIL": 4,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "one directory per unit test (input.smt2, test.json); catalog in data/arena/catalog.json; steps chosen per test"
+ },
+ {
+  "round": "targeted unit tests",
+  "timestamp": "2026-12-17T03:26:59.296272+00:00",
+  "revision": "8604daaaa10988bffa6c6a11159844bdf4b71d7d",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 9,
+   "PARTIAL": 3,
+   "FAIL": 4,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "every test's input is written for its rule; the 203 copies of 41 shared fixtures removed once targeted tests held their coverage and failure reasons"
+ },
+ {
+  "round": "169",
+  "timestamp": "2026-12-17T18:41:48.016104+00:00",
+  "revision": "259f4460b7e7a105ab18a114b807110c2c6285c5",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 9,
+   "PARTIAL": 3,
+   "FAIL": 4,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3check finds the conjunct of an input clause in an index of the conjuncts of its assertion, each answer checked, a key entered once per assertion and the index bounded by the key table; no certificate and no outcome changed"
+ },
+ {
+  "round": "170",
+  "timestamp": "2026-12-17T21:52:17.193981+00:00",
+  "revision": "d3931a009664f27fec12f3de2fbef1a46425dfec",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 9,
+   "PARTIAL": 4,
+   "FAIL": 3,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3check divides an integer atom by the gcd of its coefficients: log cut lemmas that round each premise, and the atoms Z3 divides; a new log euf test shows what the keys lose, a lemma that concludes an equality without an integer root"
+ },
+ {
+  "round": "171",
+  "timestamp": "2026-12-18T01:19:44.945424+00:00",
+  "revision": "024fe3de6bef9794054c65d9eb3374dd60e0e63d",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 10,
+   "PARTIAL": 3,
+   "FAIL": 3,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: z3cert.py refutes a lemma that rounds a sum of its premises by splitting on atoms the input does not have (integer elimination over the equalities, a bound rounded through them, then branch and bound); no checker change"
+ }
+]

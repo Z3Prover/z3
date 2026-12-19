@@ -39,6 +39,10 @@ private def node (kind : String) (args : List String) : Except String Node := do
       | _, _ => throw "*: scale and node"
     | _ => throw "*: two arguments"
   let xs ← nats args
+  if kind == "fi" || kind == "fr" then
+    match xs.toList with
+    | f :: ys => return .app f (kind == "fi") ys.toArray
+    | [] => throw s!"{kind}: a function symbol"
   let one : Except String Nat := match xs.toList with | [a] => pure a | _ => throw s!"{kind}: one argument"
   let two : Except String (Nat × Nat) := match xs.toList with | [a, b] => pure (a, b) | _ => throw s!"{kind}: two arguments"
   match kind with

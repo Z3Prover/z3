@@ -1,0 +1,5 @@
+(declare-const x Int)
+(declare-const y Int)
+(declare-const z Int)
+(assert (= (+ (* 2 x) (* 2 y)) (+ (* 2 z) 1)))
+(check-sat)

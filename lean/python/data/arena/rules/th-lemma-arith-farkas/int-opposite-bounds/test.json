@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith farkas",
+ "description": "Two contradictory strict bounds on one Int constant.",
+ "expect": {
+  "scripts": {
+   "Int, binary": "ACCEPT"
+  }
+ }
+}

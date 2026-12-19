@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "An upper bound on a Real sum contradicts lower bounds on its summands.",
+ "expect": {
+  "scripts": {
+   "Real, unit": "ACCEPT"
+  }
+ }
+}

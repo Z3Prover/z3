@@ -1,0 +1,12 @@
+{
+ "rule": "log euf",
+ "description": "3y = 12x and 3 = 3y give 3 = 12x, an equality no integer satisfies: the lemma concludes an atom the verified checker reads as false",
+ "expect": {
+  "scripts": {
+   "equalities": "ACCEPT"
+  },
+  "verified": {
+   "equalities": "ACCEPT"
+  }
+ }
+}

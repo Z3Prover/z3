@@ -1,0 +1,9 @@
+{
+ "rule": "rewrite",
+ "description": "an implication between Boolean atoms is rewritten to a disjunction",
+ "expect": {
+  "scripts": {
+   "=>": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "mp~",
+ "description": "A universal predicate contradicted by one ground instance.",
+ "expect": {}
+}

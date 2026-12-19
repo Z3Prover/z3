@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin iff",
+ "description": "an equivalence of two arithmetic atoms under a disjunction",
+ "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

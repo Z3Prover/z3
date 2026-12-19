@@ -1,0 +1,9 @@
+{
+ "rule": "def-axiom",
+ "description": "a Boolean ite asserted with both branches false",
+ "expect": {
+  "scripts": {
+   "ite gate, negative": "ACCEPT"
+  }
+ }
+}

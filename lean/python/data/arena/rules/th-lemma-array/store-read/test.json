@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "Reading a stored index of an array equal to the store gives another value.",
+ "expect": {}
+}

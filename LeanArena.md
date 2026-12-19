@@ -1,0 +1,721 @@
+# Lean Arena: Z3 inference rules checked one step at a time
+
+This report tracks which inference rules of Z3's proofs can be checked in Lean,
+one proof step at a time, each rule with unit tests of its own. It complements
+[`ArenaCertified.md`](https://github.com/Z3Prover/z3/blob/arena/ArenaCertified.md)
+on the `arena` branch, which has one row per rewrite of Z3's rewriter (the
+`rewrite` rule below, in detail). Three checkers appear in that report:
+
+- **F\*** (Pulse): the checker of the arena work, written and proved in F\*.
+- **Carcara**: an independent proof checker for the Alethe proof format, the
+  format of the SMT solvers cvc5 and veriT; it is written in Rust at the
+  Federal University of Minas Gerais (UFMG), <https://github.com/ufmg-smite/carcara>.
+  The arena adapter translates Z3's rewrite proofs into Alethe and lets Carcara
+  check them.
+- **sea-arena-lean**: a Lean checker for arena proofs from the SeaHorn project,
+  <https://github.com/seahorn/sea-arena-lean>.
+
+The `ArenaCertified.md` column "Z3 Lean" is the Lean checker of this
+repository. This report has one row per proof rule and checks it on two routes:
+
+- **Scripts**: `lean/python/proof_to_lean.py` turns a certificate into a Lean
+  proof with tactics, and Lean's kernel checks it. It reads both of Z3's proof
+  formats: the legacy proof object of the smt core and the `sat.smt` clause log.
+- **Verified checker**: `z3check` (`lean/Z3Checker`) is a checker proved sound
+  in Lean and compiled; `lean/checker/z3cert.py` (not trusted) turns a clause
+  log into its certificate. It reads clause logs only, over Booleans, integer
+  difference logic, and linear real arithmetic, so it does not apply to the
+  rules of the legacy proof object.
+
+## How a rule is tested
+
+The report is organized by inference rule, not by benchmark: a benchmark
+certifies only the rules its proof happens to use, so counting benchmarks hides
+the rules no benchmark reaches. The rows are a catalog of Z3's inference rules
+(`lean/python/data/arena/catalog.json`): every rule kind of the legacy proof
+object, a `th-lemma` per theory and hint, and every justification of the
+`sat.smt` clause log that Z3's own proof checker knows (`src/sat/smt/*checker*`),
+down to its sub-rule: a Tseitin clause per gate, an equality lemma by whether it
+uses congruence (`cc`) or congruence up to commutativity (`comm`), an arithmetic
+lemma per hint (`farkas`, `bound`, `implied-eq`, `cut`, `nla`), a bit-vector
+lemma per hint, and so on.
+
+The tests are data, kept apart from the code that runs them
+(`lean/python/lean_arena.py`, `lean/python/test_proof_to_lean_arena.py`). Each
+rule has its own unit tests, as each row of `ArenaCertified.md` has its own
+rewrite fixture, and each unit test is a directory of its own,
+`lean/python/data/arena/rules/SLUG/TEST/`, where `SLUG` is the rule's directory
+(for example `log-tseitin-and` or `trans-star`):
+
+- `input.smt2`: a standalone SMT-LIB script, declarations, assertions and
+  `(check-sat)`, written for the rule: Z3 answers unsat with a small proof that
+  uses it (`python3 lean_arena.py probe input.smt2` lists the rules and
+  classes an input makes Z3 use); `z3 input.smt2` runs it;
+- `test.json`: the rule, what the input exercises, and what the test expects,
+  `"expect": {route: {class: status}}`: the status each class of the rule's
+  steps in this input must reach at least on the route `scripts` or
+  `verified`, `ACCEPT` or `PARTIAL`.
+
+An input is aimed at one rule; the report counts as shared a test whose input
+another rule's test also uses (a few rules always come together, such as
+`hypothesis` and `lemma`, or the steps of one quantifier instantiation). A
+test fails when its input does not make Z3 use its rule, when a mutant is
+accepted, or when a class it expects is missing or below its status. A gap is
+pinned by data alone: a new test directory, or a class added with `ACCEPT` to a
+`test.json`. A rule without a test is **NO CASE**: a gap of the catalog, listed
+below, to be closed by adding a test. Some rules may have no test because Z3's
+rewriter removes what would trigger them (an implication or an exclusive or
+is rewritten before the search, so its Tseitin gate does not appear).
+
+A Z3 proof is a graph of steps, and every step is an instance of one rule. A
+unit test takes the steps of its rule out of its input's proof, each on its own:
+
+- the conclusions of its premises become the assertions of a new SMT input;
+- the input also asserts the negation of the step's conclusion;
+- the certificate is the step followed by one unit resolution with that
+  negation, so Lean checks this step only, not the steps that derived its
+  premises.
+
+A `lemma` keeps its whole subproof, because its hypotheses only have a meaning
+inside it; the `hypothesis` row is checked through those subproofs. Each unit
+test also has a mutant: the same step claiming the negation of its conclusion
+(or, for a step that concludes false, missing its last premise), kept only when
+Z3 confirms that the mutated claim does not follow. The checker must reject
+every mutant.
+
+A step of the clause log is cut out the same way, as a small clause log: the
+input asserts the complements of the step's literals, the log assumes them,
+keeps the step with its own justification, and ends with the empty clause. A
+theory lemma also assumes the literals of its hint that the log leaves out of
+the clause (they are true before the search starts); a `rup` step assumes the
+fewest earlier clauses from which it still follows by unit propagation; an
+input clause (`assume`) keeps the one assertion that implies it. Both routes
+read the same small input and clause log.
+
+Within a rule, steps are split into classes by their shape. Each test checks
+up to two steps per class of its own input, so that it stands alone. The steps
+are real output of Z3, not hand-written proofs. A rule is only as well tested
+as its tests: one ACCEPT does not mean that every instance of the rule checks.
+
+## Reproduce
+
+From `lean/python`, with the Python bindings of a Z3 build on `PYTHONPATH`, the
+z3 executable on `PATH` or in `Z3_EXE`, and `z3check` built (`lake build
+z3check` in `lean/`):
+
+```text
+python3 lean_arena.py run --round "<name>" --note "<what changed>"
+python3 lean_arena.py record            # raise test.json expectations to what the run reached
+python3 lean_arena.py probe FILE.smt2   # the rules and classes an input makes Z3 use (no Lean)
+python3 -m unittest test_proof_to_lean_arena
+python3 -m unittest test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__unary_congruence
+```
+
+`run` checks every test, writes `lean/arena/results.json` (generated: the
+report's data), appends the round to
+`lean/arena/rounds.json`, and regenerates the part of this file between the
+`lean-rules` markers, `doc/lean-arena/progress.svg`, and
+`doc/lean-arena/progress.html`. `python3 lean_arena.py
+report` regenerates them from the checked-in results. `record` writes the
+ACCEPT and PARTIAL statuses of the last run into the tests' `test.json`, only
+raising them unless `--lower` is given. The test module has one test per test
+directory, `test_SLUG__TEST`; run as a module it checks every test in one
+parallel campaign, run by id it checks only that test's input.
+
+## Rules
+
+<!-- lean-rules:start -->
+
+Measured 2026-12-18 01:19 UTC on revision `024fe3de6` with Z3 5.5.0 and Lean 4.34.0.
+
+[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
+
+Each rule's unit tests are directories of their own, `lean/python/data/arena/rules/SLUG/TEST/` (an input, `input.smt2`, and what the test expects, `test.json`); within a rule, steps are split into classes by their shape: a rewrite by operator and theory, a theory lemma by arithmetic and size, a congruence by function, and so on. One core per class, clustered by group. The left half of a core is the scripts route, the right half the verified checker (dark gray where it does not apply); the small satellites on each side are the class's unit tests on that route; a dashed circle is a rule no test exercises yet. [`doc/lean-arena/progress.html`](doc/lean-arena/progress.html) is the same figure with hover details: a class's unit tests, their inputs and outcomes on both routes, and the reason a step does not check. GitHub shows HTML files as source and SVG files as plain images, so download the HTML file and open it in a browser. It is self-contained and makes no network requests.
+
+| Status | Scripts | Verified checker |
+|---|---:|---:|
+| ACCEPT | 31 | 10 |
+| PARTIAL | 8 | 3 |
+| FAIL | 1 | 3 |
+| UNSUPPORTED | 17 | 8 |
+| NO CASE | 21 | 10 |
+| UNSOUND | 0 | 0 |
+| not applicable | 0 | 44 |
+
+Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or integer division in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
+
+Coverage of the catalog: 57 of 78 inference rules have a unit test (161 tests: 125 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 10 of the 34 clause-log rules.
+
+Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
+
+Unit tests that do not meet their `test.json`: none.
+
+### Assertions and lemmas
+
+| Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
+|---|---|---:|---|---|---|---|---|
+| `asserted` | an assertion of the input | 10/12 | PARTIAL | N/A | 24/26 (mutants rejected 24/24) | - | bool-iff, bool-ite, bool-or, bool-xor, distinct-pair, exists-forall, implication, int-equality, negated-and, real-equality |
+| `hypothesis` | a local hypothesis; checked inside the subproofs of the lemma row | 3/3 | ACCEPT | N/A | 4/4 (mutants rejected 4/4) | - | binary-clauses, ternary-clauses |
+| `lemma` | discharges the hypotheses of a refutation; the unit test keeps its subproof | 3/3 | ACCEPT | N/A | 4/4 (mutants rejected 4/4) | - | binary-clauses, ternary-clauses |
+| `true-axiom` | proves true | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | div-pinned |
+| `goal` | a goal of a tactic | - | NO CASE | N/A | - | - | - |
+
+<details>
+<summary>19 classes of steps in Assertions and lemmas</summary>
+
+| Rule | Class | Scripts | Verified checker | Steps | Tests |
+|---|---|---|---|---:|---|
+| `asserted` | => | ACCEPT | N/A | 1 | implication |
+| `asserted` | and | ACCEPT | N/A | 1 | negated-and |
+| `asserted` | atom over Bool | ACCEPT | N/A | 12 | bool-iff, bool-ite, bool-or, bool-xor, implication, negated-and |
+| `asserted` | atom over Int | ACCEPT | N/A | 3 | distinct-pair, int-equality |
+| `asserted` | atom over Real | ACCEPT | N/A | 2 | real-equality |
+| `asserted` | distinct | ACCEPT | N/A | 1 | distinct-pair |
+| `asserted` | exists | UNSUPPORTED | N/A | 1 | exists-forall |
+| `asserted` | forall | UNSUPPORTED | N/A | 1 | exists-forall |
+| `asserted` | iff | ACCEPT | N/A | 1 | bool-iff |
+| `asserted` | ite | ACCEPT | N/A | 1 | bool-ite |
+| `asserted` | or | ACCEPT | N/A | 1 | bool-or |
+| `asserted` | xor | ACCEPT | N/A | 1 | bool-xor |
+| `hypothesis` | 1 hypothesis | ACCEPT | N/A | 1 | binary-clauses |
+| `hypothesis` | 2 hypotheses | ACCEPT | N/A | 2 | ternary-clauses |
+| `hypothesis` | 3+ hypotheses | ACCEPT | N/A | 1 | ternary-clauses |
+| `lemma` | 1 hypothesis | ACCEPT | N/A | 1 | binary-clauses |
+| `lemma` | 2 hypotheses | ACCEPT | N/A | 2 | ternary-clauses |
+| `lemma` | 3+ hypotheses | ACCEPT | N/A | 1 | ternary-clauses |
+| `true-axiom` | all | ACCEPT | N/A | 1 | div-pinned |
+
+</details>
+
+### Propositional reasoning
+
+| Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
+|---|---|---:|---|---|---|---|---|
+| `mp` | from p and p = q (or p => q), q | 4/6 | PARTIAL | N/A | 5/8 (mutants rejected 5/5) | - | bool-implication, elim-unused-forall, predicate-product, quantified-conjunction, scaled-equality, shifted-equality |
+| `unit-resolution` | resolves a clause with unit literals | 4/5 | PARTIAL | N/A | 6/7 (mutants rejected 6/6) | - | bool-iff, clause-chain, int-equality, quantified-instances, ternary-clause |
+| `and-elim` | a conjunct of a proved conjunction | 0/2 | PARTIAL | N/A | 2/4 (mutants rejected 0/0) | - | forall-conjunct, int-conjunct |
+| `not-or-elim` | a negated disjunct of a denied disjunction | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | bool-disjunct |
+| `def-axiom` | a Tseitin clause of a Boolean connective | 7/7 | ACCEPT | N/A | 8/8 (mutants rejected 8/8) | - | bool-iff, bool-ite, bool-xor, distinct-triple, ite-term-argument, or-of-and |
+| `iff-true` | from p, p = true | - | NO CASE | N/A | - | - | - |
+| `iff-false` | from not p, p = false | - | NO CASE | N/A | - | - | - |
+| `commutativity` | swaps the arguments of a commutative operator | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | swapped-equality |
+| `distributivity` | distributes one operator over another | - | NO CASE | N/A | - | - | - |
+| `intro-def` | introduces a name for a term | - | NO CASE | N/A | - | - | - |
+| `apply-def` | replaces a term by its introduced name | - | NO CASE | N/A | - | - | - |
+| `hyper-res` | hyper-resolution (Horn clause solving) | - | NO CASE | N/A | - | - | - |
+
+<details>
+<summary>22 classes of steps in Propositional reasoning</summary>
+
+| Rule | Class | Scripts | Verified checker | Steps | Tests |
+|---|---|---|---|---:|---|
+| `mp` | via elim-unused | UNSUPPORTED | N/A | 1 | elim-unused-forall |
+| `mp` | via monotonicity | ACCEPT | N/A | 1 | predicate-product |
+| `mp` | via quant-intro | UNSUPPORTED | N/A | 2 | quantified-conjunction |
+| `mp` | via rewrite | ACCEPT | N/A | 2 | bool-implication, scaled-equality |
+| `mp` | via symm | ACCEPT | N/A | 1 | scaled-equality |
+| `mp` | via trans | ACCEPT | N/A | 1 | shifted-equality |
+| `unit-resolution` | 1 unit, to a clause | ACCEPT | N/A | 1 | bool-iff |
+| `unit-resolution` | 1 unit, to false | ACCEPT | N/A | 1 | int-equality |
+| `unit-resolution` | 2 units, to a clause | ACCEPT | N/A | 1 | clause-chain |
+| `unit-resolution` | 2 units, to false | ACCEPT | N/A | 2 | bool-iff, clause-chain |
+| `unit-resolution` | 3 units, to false | PARTIAL | N/A | 2 | quantified-instances, ternary-clause |
+| `and-elim` | atom over Int | PARTIAL | N/A | 3 | forall-conjunct, int-conjunct |
+| `and-elim` | forall | UNSUPPORTED | N/A | 1 | forall-conjunct |
+| `not-or-elim` | atom over Bool | ACCEPT | N/A | 1 | bool-disjunct |
+| `def-axiom` | and gate, negative | ACCEPT | N/A | 1 | distinct-triple |
+| `def-axiom` | distinct gate, negative | ACCEPT | N/A | 1 | distinct-triple |
+| `def-axiom` | iff gate, negative | ACCEPT | N/A | 1 | bool-iff |
+| `def-axiom` | iff gate, positive | ACCEPT | N/A | 1 | bool-xor |
+| `def-axiom` | ite gate, negative | ACCEPT | N/A | 2 | bool-ite |
+| `def-axiom` | or gate, positive | ACCEPT | N/A | 1 | or-of-and |
+| `def-axiom` | other | ACCEPT | N/A | 1 | ite-term-argument |
+| `commutativity` | = over Int | ACCEPT | N/A | 1 | swapped-equality |
+
+</details>
+
+### Equality
+
+| Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
+|---|---|---:|---|---|---|---|---|
+| `refl` | t = t | 0/1 | UNSUPPORTED | N/A | 0/1 (mutants rejected 0/0) | - | or-exists |
+| `symm` | from s = t, t = s | 2/2 | ACCEPT | N/A | 2/2 (mutants rejected 2/2) | - | int-function-congruence, predicate-congruence |
+| `trans` | from s = t and t = u, s = u | 1/2 | PARTIAL | N/A | 3/4 (mutants rejected 4/4) | - | iff-double-negation, nested-plus-zero, unit-times-sum |
+| `trans*` | transitivity along a chain of equalities | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | int-chain |
+| `monotonicity` | congruence: equal arguments give equal applications | 10/14 | PARTIAL | N/A | 26/33 (mutants rejected 30/30) | - | eq-plus-zero, ge-plus-zero, iff-double-negation, implies-double-negation, int-function-congruence, ite-branch, le-plus-one, nested-plus-zero, nested-quantifiers, or-double-negation, predicate-and, quantified-disjunct, real-function-congruence, select-congruence, sum-unit-product |
+
+<details>
+<summary>20 classes of steps in Equality</summary>
+
+| Rule | Class | Scripts | Verified checker | Steps | Tests |
+|---|---|---|---|---:|---|
+| `refl` | equivalence | UNSUPPORTED | N/A | 1 | or-exists |
+| `symm` | equality over Int | ACCEPT | N/A | 1 | int-function-congruence |
+| `symm` | equivalence | ACCEPT | N/A | 1 | predicate-congruence |
+| `trans` | equality over Int | PARTIAL | N/A | 2 | nested-plus-zero, unit-times-sum |
+| `trans` | equivalence | ACCEPT | N/A | 2 | iff-double-negation |
+| `trans*` | equality over Int | ACCEPT | N/A | 1 | int-chain |
+| `monotonicity` | + over Int | PARTIAL | N/A | 4 | nested-plus-zero, nested-quantifiers, sum-unit-product |
+| `monotonicity` | <= over Int | ACCEPT | N/A | 2 | le-plus-one, nested-quantifiers |
+| `monotonicity` | = over Int | ACCEPT | N/A | 1 | eq-plus-zero |
+| `monotonicity` | => | ACCEPT | N/A | 1 | implies-double-negation |
+| `monotonicity` | >= over Int | ACCEPT | N/A | 2 | ge-plus-zero, nested-quantifiers |
+| `monotonicity` | and | ACCEPT | N/A | 1 | predicate-and |
+| `monotonicity` | function over Bool | ACCEPT | N/A | 5 | ite-branch, nested-plus-zero, predicate-and, sum-unit-product |
+| `monotonicity` | function over Int | ACCEPT | N/A | 2 | int-function-congruence, nested-quantifiers |
+| `monotonicity` | function over Real | ACCEPT | N/A | 1 | real-function-congruence |
+| `monotonicity` | iff | ACCEPT | N/A | 1 | iff-double-negation |
+| `monotonicity` | ite over Int | ACCEPT | N/A | 1 | ite-branch |
+| `monotonicity` | not | PARTIAL | N/A | 6 | ge-plus-zero, iff-double-negation, le-plus-one, nested-quantifiers, predicate-and |
+| `monotonicity` | or | PARTIAL | N/A | 5 | nested-quantifiers, or-double-negation, quantified-disjunct |
+| `monotonicity` | select | UNSUPPORTED | N/A | 1 | select-congruence |
+
+</details>
+
+### Rewriting
+
+| Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
+|---|---|---:|---|---|---|---|---|
+| `rewrite` | one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows) | 18/19 | PARTIAL | N/A | 25/26 (mutants rejected 25/25) | - | bool-implication, double-negation, iff-true, int-equation, int-negation, int-product, int-reversed-ge, int-reversed-le, int-strict-bounds, int-sum, nested-and, or-false, quantified-or, real-reversed-ge, real-reversed-le, real-strict-bounds, select-store, xor-self |
+| `rewrite*` | several rewriter steps at once | - | NO CASE | N/A | - | - | - |
+
+<details>
+<summary>19 classes of steps in Rewriting</summary>
+
+| Rule | Class | Scripts | Verified checker | Steps | Tests |
+|---|---|---|---|---:|---|
+| `rewrite` | * over Int | ACCEPT | N/A | 1 | int-product |
+| `rewrite` | + over Int | ACCEPT | N/A | 2 | int-equation, int-sum |
+| `rewrite` | - over Int | ACCEPT | N/A | 2 | int-negation |
+| `rewrite` | < over Int | ACCEPT | N/A | 1 | int-strict-bounds |
+| `rewrite` | < over Real | ACCEPT | N/A | 1 | real-strict-bounds |
+| `rewrite` | <= over Int | ACCEPT | N/A | 2 | int-reversed-le, int-strict-bounds |
+| `rewrite` | <= over Real | ACCEPT | N/A | 2 | real-reversed-le, real-strict-bounds |
+| `rewrite` | = over Int | ACCEPT | N/A | 2 | int-equation, select-store |
+| `rewrite` | => | ACCEPT | N/A | 1 | bool-implication |
+| `rewrite` | > over Int | ACCEPT | N/A | 1 | int-strict-bounds |
+| `rewrite` | > over Real | ACCEPT | N/A | 1 | real-strict-bounds |
+| `rewrite` | >= over Int | ACCEPT | N/A | 1 | int-reversed-ge |
+| `rewrite` | >= over Real | ACCEPT | N/A | 1 | real-reversed-ge |
+| `rewrite` | and | ACCEPT | N/A | 1 | nested-and |
+| `rewrite` | iff | ACCEPT | N/A | 1 | iff-true |
+| `rewrite` | not | ACCEPT | N/A | 2 | double-negation, select-store |
+| `rewrite` | or | PARTIAL | N/A | 2 | or-false, quantified-or |
+| `rewrite` | select | ACCEPT | N/A | 1 | select-store |
+| `rewrite` | xor | ACCEPT | N/A | 1 | xor-self |
+
+</details>
+
+### Theory lemmas
+
+| Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
+|---|---|---:|---|---|---|---|---|
+| `th-lemma arith farkas` | linear arithmetic conflict with Farkas coefficients | 4/4 | ACCEPT | N/A | 5/5 (mutants rejected 5/5) | - | int-opposite-bounds, int-sum-bounds, real-strict-cycle, real-sum-bounds |
+| `th-lemma arith bound` | a bound implied by other bounds | 1/1 | ACCEPT | N/A | 2/2 (mutants rejected 2/2) | - | int-fixed-distinct |
+| `th-lemma arith triangle-eq` | x = y from x <= y and x >= y | 3/3 | ACCEPT | N/A | 3/3 (mutants rejected 3/3) | - | int-bounds-disequal, int-uf-equal, real-uf-equal |
+| `th-lemma arith implied-eq` | an equality implied by arithmetic, for congruence | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | int-bounds-congruence |
+| `th-lemma arith` | an arithmetic lemma without a hint | 1/1 | ACCEPT | N/A | 2/2 (mutants rejected 2/2) | - | int-div-bound |
+| `th-lemma arith lp-input` | an input bound of the LP solver's explanation | 2/2 | ACCEPT | N/A | 4/4 (mutants rejected 4/4) | - | int-sum-bounds, real-sum-bounds |
+| `th-lemma arith lp-linear` | a linear combination of the LP solver's explanation | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | int-sum-bounds |
+| `th-lemma array` | an array axiom: read over write, extensionality | 0/1 | UNSUPPORTED | N/A | 0/1 (mutants rejected 1/1) | - | store-read |
+
+<details>
+<summary>14 classes of steps in Theory lemmas</summary>
+
+| Rule | Class | Scripts | Verified checker | Steps | Tests |
+|---|---|---|---|---:|---|
+| `th-lemma arith farkas` | Bool, empty | ACCEPT | N/A | 1 | real-sum-bounds |
+| `th-lemma arith farkas` | Int, binary | ACCEPT | N/A | 1 | int-opposite-bounds |
+| `th-lemma arith farkas` | Int, unit | ACCEPT | N/A | 2 | int-sum-bounds |
+| `th-lemma arith farkas` | Real, binary | ACCEPT | N/A | 1 | real-strict-cycle |
+| `th-lemma arith bound` | Int, unit | ACCEPT | N/A | 2 | int-fixed-distinct |
+| `th-lemma arith triangle-eq` | Int, binary | ACCEPT | N/A | 1 | int-uf-equal |
+| `th-lemma arith triangle-eq` | Int, ternary | ACCEPT | N/A | 1 | int-bounds-disequal |
+| `th-lemma arith triangle-eq` | Real, binary | ACCEPT | N/A | 1 | real-uf-equal |
+| `th-lemma arith implied-eq` | Int, unit | ACCEPT | N/A | 1 | int-bounds-congruence |
+| `th-lemma arith` | Int, binary | ACCEPT | N/A | 2 | int-div-bound |
+| `th-lemma arith lp-input` | Int, unit | ACCEPT | N/A | 2 | int-sum-bounds |
+| `th-lemma arith lp-input` | Real, unit | ACCEPT | N/A | 2 | real-sum-bounds |
+| `th-lemma arith lp-linear` | Bool, empty | ACCEPT | N/A | 1 | int-sum-bounds |
+| `th-lemma array` | Int, unit | UNSUPPORTED | N/A | 1 | store-read |
+
+</details>
+
+### Quantifiers
+
+| Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
+|---|---|---:|---|---|---|---|---|
+| `nnf-pos` | negation normal form of a formula | 0/1 | UNSUPPORTED | N/A | 0/1 (mutants rejected 0/0) | - | forall-instance |
+| `nnf-neg` | negation normal form of a negated formula | 0/1 | UNSUPPORTED | N/A | 0/1 (mutants rejected 0/0) | - | negated-exists |
+| `sk` | Skolemization: an existential becomes a fresh function | 0/2 | UNSUPPORTED | N/A | 0/2 (mutants rejected 0/0) | - | exists-conjunct, negated-forall |
+| `mp~` | modus ponens over equisatisfiability (~) | 0/4 | UNSUPPORTED | N/A | 0/4 (mutants rejected 0/0) | - | exists-conjunct, exists-nested-forall, forall-instance, quantified-disjunct |
+| `iff~` | an equivalence is an equisatisfiability | - | NO CASE | N/A | - | - | - |
+| `quant-intro` | rewrites under a binder | 0/2 | UNSUPPORTED | N/A | 0/3 (mutants rejected 0/0) | - | exists-double-negation, forall-instance |
+| `proof-bind` | a proof abstracted over bound variables | 0/1 | UNSUPPORTED | N/A | 0/2 (mutants rejected 0/0) | - | forall-instance |
+| `quant-inst` | instantiates a universal formula | 0/2 | UNSUPPORTED | N/A | 0/2 (mutants rejected 0/0) | - | forall-instance, forall-two-variables |
+| `pull-quant` | pulls a quantifier out of a connective | - | NO CASE | N/A | - | - | - |
+| `push-quant` | pushes a quantifier into a conjunction | - | NO CASE | N/A | - | - | - |
+| `elim-unused` | drops unused bound variables | 0/2 | UNSUPPORTED | N/A | 0/2 (mutants rejected 0/0) | - | bool-body, bool-body-two-variables |
+| `der` | destructive equality resolution | 0/1 | UNSUPPORTED | N/A | 0/1 (mutants rejected 0/0) | - | equality-guard |
+
+<details>
+<summary>16 classes of steps in Quantifiers</summary>
+
+| Rule | Class | Scripts | Verified checker | Steps | Tests |
+|---|---|---|---|---:|---|
+| `nnf-pos` | forall | UNSUPPORTED | N/A | 1 | forall-instance |
+| `nnf-neg` | exists | UNSUPPORTED | N/A | 1 | negated-exists |
+| `sk` | exists, 1 variable | UNSUPPORTED | N/A | 1 | exists-conjunct |
+| `sk` | forall, 1 variable | UNSUPPORTED | N/A | 1 | negated-forall |
+| `mp~` | via monotonicity | UNSUPPORTED | N/A | 1 | quantified-disjunct |
+| `mp~` | via nnf-pos | UNSUPPORTED | N/A | 1 | forall-instance |
+| `mp~` | via sk | UNSUPPORTED | N/A | 1 | exists-conjunct |
+| `mp~` | via trans | UNSUPPORTED | N/A | 1 | exists-nested-forall |
+| `quant-intro` | exists | UNSUPPORTED | N/A | 1 | exists-double-negation |
+| `quant-intro` | forall | UNSUPPORTED | N/A | 2 | exists-double-negation, forall-instance |
+| `proof-bind` | all | UNSUPPORTED | N/A | 2 | forall-instance |
+| `quant-inst` | forall, 1 variable | UNSUPPORTED | N/A | 1 | forall-instance |
+| `quant-inst` | forall, 2 variables | UNSUPPORTED | N/A | 1 | forall-two-variables |
+| `elim-unused` | forall, 1 variable | UNSUPPORTED | N/A | 1 | bool-body |
+| `elim-unused` | forall, 2 variables | UNSUPPORTED | N/A | 1 | bool-body-two-variables |
+| `der` | forall, 1 variable | UNSUPPORTED | N/A | 1 | equality-guard |
+
+</details>
+
+### Clause log (sat.smt)
+
+| Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
+|---|---|---:|---|---|---|---|---|
+| `log assume` | an input clause, implied by an assertion | 7/8 | PARTIAL | PARTIAL | 14/15 (mutants rejected 14/14) | 14/15 (mutants rejected 14/14) | bool-or, int-application, int-or, or-of-and, real-application, real-or |
+| `log rup` | a clause that follows by unit propagation from earlier clauses | 5/5 | ACCEPT | ACCEPT | 12/12 (mutants rejected 12/12) | 12/12 (mutants rejected 12/12) | application-cases, bool-cases, int-cases, int-cube, real-cases |
+| `log tseitin and` | a Tseitin clause of a conjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
+| `log tseitin or` | a Tseitin clause of a disjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
+| `log tseitin not` | a Tseitin clause of a negation used as a term | 2/2 | ACCEPT | ACCEPT | 2/2 (mutants rejected 2/2) | 2/2 (mutants rejected 2/2) | under-predicate |
+| `log tseitin =>` | a Tseitin clause of an implication | - | NO CASE | NO CASE | - | - | - |
+| `log tseitin xor` | a Tseitin clause of an exclusive or | - | NO CASE | NO CASE | - | - | - |
+| `log tseitin iff` | a Tseitin clause of an equivalence (= over Bool) | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 0/0) | 4/4 (mutants rejected 0/0) | under-disjunction |
+| `log tseitin ite` | a Tseitin clause of a Boolean if-then-else | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 0/0) | 4/4 (mutants rejected 0/0) | under-predicate |
+| `log tseitin ite-term` | a Tseitin clause of a term if-then-else: (= (ite c a b) t) | 1/1 | ACCEPT | ACCEPT | 2/2 (mutants rejected 0/0) | 2/2 (mutants rejected 0/0) | ite-equals-constant |
+| `log farkas` | a linear arithmetic lemma with Farkas coefficients | 9/9 | ACCEPT | PARTIAL | 16/16 (mutants rejected 16/16) | 15/16 (mutants rejected 16/16) | int-bound-split, int-division, int-equal-opposite-bounds, int-excluded-bound, int-pairwise-sum, int-uf-bound-split, real-bound-split, real-equal-opposite-bounds, real-excluded-bound, real-uf-bound-split |
+| `log bound` | a bound implied by other bounds | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | sum-with-disjunctive-bounds |
+| `log implied-eq` | an equality implied by arithmetic | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | antisymmetric-bounds, uf-antisymmetric-bounds |
+| `log cut` | an integer cut | 4/4 | ACCEPT | ACCEPT | 8/8 (mutants rejected 5/5) | 8/8 (mutants rejected 5/5) | doubled-difference-cycle, equality-and-loose-bounds, even-term-equals-odd-application, multiple-of-three, odd-equals-even, odd-even-sum, sum-of-equalities, sum-of-strict-bounds |
+| `log nla` | a nonlinear arithmetic lemma | 0/1 | FAIL | FAIL | 0/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | prime-product |
+| `log arith` | an arithmetic lemma without a named hint | 1/1 | ACCEPT | UNSUPPORTED | 2/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | mod-above-divisor |
+| `log euf` | an equality lemma by transitivity, without congruence | 1/1 | ACCEPT | PARTIAL | 5/5 (mutants rejected 4/4) | 3/5 (mutants rejected 4/4) | division-equality, equality-without-integer-root, int-transitive-chain |
+| `log euf cc` | an equality lemma that uses congruence (cc) | 2/2 | ACCEPT | FAIL | 2/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | binary-congruence, select-index |
+| `log euf comm` | an equality lemma that uses congruence up to commutativity (comm) | 2/2 | ACCEPT | FAIL | 3/3 (mutants rejected 3/3) | 0/3 (mutants rejected 3/3) | equality-argument, swapped-equalities |
+| `log alldiff` | a lemma of distinct: two of its arguments are equal | - | NO CASE | NO CASE | - | - | - |
+| `log array` | an array axiom: read over write, extensionality | 1/1 | ACCEPT | UNSUPPORTED | 1/1 (mutants rejected 1/1) | 0/1 (mutants rejected 1/1) | select-of-stored-array |
+| `log datatype` | a datatype axiom: constructors, accessors, acyclicity | 0/2 | UNSUPPORTED | UNSUPPORTED | 0/5 (mutants rejected 0/0) | 0/5 (mutants rejected 0/0) | cyclic-list, tester-and-constructor |
+| `log inst` | an instance of a universal formula | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/1 (mutants rejected 0/0) | 0/1 (mutants rejected 0/0) | one-instance |
+| `log bv` | a bit-vector lemma without a named hint | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | one-bit-slices |
+| `log bit2eq` | equal bits give equal bit-vectors | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 0/0) | 0/2 (mutants rejected 0/0) | bitwise-equal-pair |
+| `log bit2ne` | a differing bit gives different bit-vectors | - | NO CASE | NO CASE | - | - | - |
+| `log eq2bit` | equal bit-vectors have equal bits | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 0/0) | 0/2 (mutants rejected 0/0) | overlapping-slices |
+| `log ne2bit` | different bit-vectors differ in a bit | - | NO CASE | NO CASE | - | - | - |
+| `log bv2int` | the integer value of a bit-vector | - | NO CASE | NO CASE | - | - | - |
+| `log fpa` | a floating-point lemma | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 0/0) | 0/2 (mutants rejected 0/0) | symmetric-eq |
+| `log ff-pac` | a finite-field lemma | - | NO CASE | NO CASE | - | - | - |
+| `log smt` | a lemma justified by Z3's smt core | - | NO CASE | NO CASE | - | - | - |
+| `log res` | a resolution step | - | NO CASE | NO CASE | - | - | - |
+| `log cnf` | a clause of the input's CNF conversion | - | NO CASE | NO CASE | - | - | - |
+
+<details>
+<summary>56 classes of steps in Clause log (sat.smt)</summary>
+
+| Rule | Class | Scripts | Verified checker | Steps | Tests |
+|---|---|---|---|---:|---|
+| `log assume` | Bool, binary | ACCEPT | ACCEPT | 1 | bool-or |
+| `log assume` | Bool, unit | PARTIAL | PARTIAL | 4 | bool-or, or-of-and |
+| `log assume` | Int, binary | ACCEPT | ACCEPT | 1 | int-or |
+| `log assume` | Int, unit | ACCEPT | ACCEPT | 2 | int-or |
+| `log assume` | Int, unit, with applications | ACCEPT | ACCEPT | 2 | int-application |
+| `log assume` | Real, binary | ACCEPT | ACCEPT | 1 | real-or |
+| `log assume` | Real, unit | ACCEPT | ACCEPT | 2 | real-or |
+| `log assume` | Real, unit, with applications | ACCEPT | ACCEPT | 2 | real-application |
+| `log rup` | Bool, unit | ACCEPT | ACCEPT | 2 | bool-cases |
+| `log rup` | Int, binary | ACCEPT | ACCEPT | 2 | int-cube |
+| `log rup` | Int, unit | ACCEPT | ACCEPT | 4 | int-cases, int-cube |
+| `log rup` | Int, unit, with applications | ACCEPT | ACCEPT | 2 | application-cases |
+| `log rup` | Real, unit | ACCEPT | ACCEPT | 2 | real-cases |
+| `log tseitin and` | negative, binary | ACCEPT | ACCEPT | 2 | under-predicate |
+| `log tseitin and` | positive, ternary | ACCEPT | ACCEPT | 1 | under-predicate |
+| `log tseitin or` | negative, ternary | ACCEPT | ACCEPT | 1 | under-predicate |
+| `log tseitin or` | positive, binary | ACCEPT | ACCEPT | 2 | under-predicate |
+| `log tseitin not` | negative, binary | ACCEPT | ACCEPT | 1 | under-predicate |
+| `log tseitin not` | positive, binary | ACCEPT | ACCEPT | 1 | under-predicate |
+| `log tseitin iff` | negative, ternary | ACCEPT | ACCEPT | 2 | under-disjunction |
+| `log tseitin iff` | positive, ternary | ACCEPT | ACCEPT | 2 | under-disjunction |
+| `log tseitin ite` | negative, ternary | ACCEPT | ACCEPT | 2 | under-predicate |
+| `log tseitin ite` | positive, ternary | ACCEPT | ACCEPT | 2 | under-predicate |
+| `log tseitin ite-term` | positive, binary | ACCEPT | ACCEPT | 2 | ite-equals-constant |
+| `log farkas` | Int, binary | ACCEPT | ACCEPT | 2 | int-bound-split |
+| `log farkas` | Int, binary, with applications | ACCEPT | ACCEPT | 2 | int-uf-bound-split |
+| `log farkas` | Int, ternary | ACCEPT | ACCEPT | 1 | int-equal-opposite-bounds |
+| `log farkas` | Int, unit | ACCEPT | ACCEPT | 3 | int-bound-split, int-excluded-bound, int-uf-bound-split |
+| `log farkas` | Int, wide | ACCEPT | PARTIAL | 2 | int-division, int-pairwise-sum |
+| `log farkas` | Real, binary | ACCEPT | ACCEPT | 1 | real-bound-split |
+| `log farkas` | Real, binary, with applications | ACCEPT | ACCEPT | 1 | real-uf-bound-split |
+| `log farkas` | Real, ternary | ACCEPT | ACCEPT | 1 | real-equal-opposite-bounds |
+| `log farkas` | Real, unit | ACCEPT | ACCEPT | 3 | real-bound-split, real-excluded-bound, real-uf-bound-split |
+| `log bound` | Int, binary | ACCEPT | ACCEPT | 2 | sum-with-disjunctive-bounds |
+| `log bound` | Int, unit | ACCEPT | ACCEPT | 2 | sum-with-disjunctive-bounds |
+| `log implied-eq` | Int, binary | ACCEPT | ACCEPT | 2 | antisymmetric-bounds |
+| `log implied-eq` | Int, binary, with applications | ACCEPT | ACCEPT | 2 | uf-antisymmetric-bounds |
+| `log cut` | Int, binary | ACCEPT | ACCEPT | 3 | multiple-of-three, odd-equals-even, odd-even-sum |
+| `log cut` | Int, ternary | ACCEPT | ACCEPT | 1 | doubled-difference-cycle |
+| `log cut` | Int, wide | ACCEPT | ACCEPT | 3 | equality-and-loose-bounds, sum-of-equalities, sum-of-strict-bounds |
+| `log cut` | Int, wide, with applications | ACCEPT | ACCEPT | 1 | even-term-equals-odd-application |
+| `log nla` | Int, binary | FAIL | FAIL | 2 | prime-product |
+| `log arith` | Int, unit | ACCEPT | UNSUPPORTED | 2 | mod-above-divisor |
+| `log euf` | equalities | ACCEPT | PARTIAL | 5 | division-equality, equality-without-integer-root, int-transitive-chain |
+| `log euf cc` | equalities | ACCEPT | UNSUPPORTED | 1 | select-index |
+| `log euf cc` | with applications | ACCEPT | FAIL | 1 | binary-congruence |
+| `log euf comm` | equalities | ACCEPT | UNSUPPORTED | 2 | swapped-equalities |
+| `log euf comm` | with applications | ACCEPT | FAIL | 1 | equality-argument |
+| `log array` | Int, unit | ACCEPT | UNSUPPORTED | 1 | select-of-stored-array |
+| `log datatype` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 1 | tester-and-constructor |
+| `log datatype` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 4 | cyclic-list, tester-and-constructor |
+| `log inst` | Bool, wide | UNSUPPORTED | UNSUPPORTED | 1 | one-instance |
+| `log bv` | Bool, ternary | UNSUPPORTED | UNSUPPORTED | 2 | one-bit-slices |
+| `log bit2eq` | Bool, wide | UNSUPPORTED | UNSUPPORTED | 2 | bitwise-equal-pair |
+| `log eq2bit` | Bool, ternary | UNSUPPORTED | UNSUPPORTED | 2 | overlapping-slices |
+| `log fpa` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 2 | symmetric-eq |
+
+</details>
+
+<details>
+<summary>161 unit tests</summary>
+
+One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
+
+| Test | Rule | What it exercises | Input | Scripts | Verified checker | `test.json` |
+|---|---|---|---|---|---|---|
+| `asserted/bool-iff` | `asserted` | a Boolean equivalence asserted with one side true and the other false | shared with 2 | 2/2 | - | 2 classes, meets |
+| `asserted/bool-ite` | `asserted` | a Boolean ite asserted with both branches false | shared with 1 | 2/2 | - | 2 classes, meets |
+| `asserted/bool-or` | `asserted` | a binary disjunction asserted with both disjuncts false | shared with 1 | 2/2 | - | 2 classes, meets |
+| `asserted/bool-xor` | `asserted` | an exclusive or asserted with both sides true | shared with 1 | 2/2 | - | 2 classes, meets |
+| `asserted/distinct-pair` | `asserted` | a distinct of two Int constants asserted with their equality | aimed | 2/2 | - | 2 classes, meets |
+| `asserted/exists-forall` | `asserted` | an existential witness contradicting a universal negation | aimed | 0/2 | - | meets |
+| `asserted/implication` | `asserted` | an implication asserted with its premise and the negated conclusion | shared with 2 | 2/2 | - | 2 classes, meets |
+| `asserted/int-equality` | `asserted` | an equality and its negation over Int | shared with 1 | 1/1 | - | 1 classes, meets |
+| `asserted/negated-and` | `asserted` | an assertion of the input | aimed | 2/2 | - | 2 classes, meets |
+| `asserted/real-equality` | `asserted` | an equality and its negation over Real | aimed | 1/1 | - | 1 classes, meets |
+| `hypothesis/binary-clauses` | `hypothesis` | all four binary clauses over two atoms | shared with 1 | 1/1 | - | 1 classes, meets |
+| `hypothesis/ternary-clauses` | `hypothesis` | all eight ternary clauses over three atoms | shared with 1 | 2/2 | - | 2 classes, meets |
+| `lemma/binary-clauses` | `lemma` | all four binary clauses over two atoms | shared with 1 | 1/1 | - | 1 classes, meets |
+| `lemma/ternary-clauses` | `lemma` | all eight ternary clauses over three atoms | shared with 1 | 2/2 | - | 2 classes, meets |
+| `true-axiom/div-pinned` | `true-axiom` | an integer division pinned to 1 with a zero dividend | aimed | 1/1 | - | 1 classes, meets |
+| `mp/bool-implication` | `mp` | an asserted implication is rewritten to a disjunction | shared with 2 | 1/1 | - | 1 classes, meets |
+| `mp/elim-unused-forall` | `mp` | a universal whose bound variable is unused is replaced by its body | shared with 1 | 0/1 | - | meets |
+| `mp/predicate-product` | `mp` | a predicate argument (* 2 3 x) is simplified by congruence | shared with 1 | 1/1 | - | 1 classes, meets |
+| `mp/quantified-conjunction` | `mp` | a quantified body (and (f x) true) is simplified under the binder | aimed | 0/1 | - | meets |
+| `mp/scaled-equality` | `mp` | the equality (= (* 2 x) (* 2 y)) is oriented by symmetry before use | aimed | 2/2 | - | 2 classes, meets |
+| `mp/shifted-equality` | `mp` | the equation (= (+ x 1) 2) is simplified through a transitivity chain | shared with 1 | 1/1 | - | 1 classes, meets |
+| `unit-resolution/bool-iff` | `unit-resolution` | a Boolean equivalence asserted with one side true and the other false | shared with 2 | 2/2 | - | 2 classes, meets |
+| `unit-resolution/clause-chain` | `unit-resolution` | a ternary clause and a binary clause resolved with unit literals | aimed | 2/2 | - | 2 classes, meets |
+| `unit-resolution/int-equality` | `unit-resolution` | an equality and its negation over Int | shared with 1 | 1/1 | - | 1 classes, meets |
+| `unit-resolution/quantified-instances` | `unit-resolution` | unit resolution over instances of a two-variable universal formula | aimed | 0/1 | - | meets |
+| `unit-resolution/ternary-clause` | `unit-resolution` | a ternary clause with all three literals false | aimed | 1/1 | - | 1 classes, meets |
+| `and-elim/forall-conjunct` | `and-elim` | a conjunction of a universal and a negated instance of it | aimed | 0/2 | - | meets |
+| `and-elim/int-conjunct` | `and-elim` | a conjunction of two contradictory Int equalities | aimed | 1/1 | - | 1 classes, meets |
+| `not-or-elim/bool-disjunct` | `not-or-elim` | a negated disjunction asserted with one disjunct true | aimed | 1/1 | - | 1 classes, meets |
+| `def-axiom/bool-iff` | `def-axiom` | a Boolean equivalence asserted with one side true and the other false | shared with 2 | 1/1 | - | 1 classes, meets |
+| `def-axiom/bool-ite` | `def-axiom` | a Boolean ite asserted with both branches false | shared with 1 | 1/1 | - | 1 classes, meets |
+| `def-axiom/bool-xor` | `def-axiom` | an exclusive or asserted with both sides true | shared with 1 | 1/1 | - | 1 classes, meets |
+| `def-axiom/distinct-triple` | `def-axiom` | a distinct of three Int constants asserted with two of them equal | aimed | 2/2 | - | 2 classes, meets |
+| `def-axiom/ite-term-argument` | `def-axiom` | an Int ite term under an uninterpreted function with its condition true | aimed | 1/1 | - | 1 classes, meets |
+| `def-axiom/or-of-and` | `def-axiom` | a disjunction with a conjunct falsified and the other disjunct false | aimed | 1/1 | - | 1 classes, meets |
+| `commutativity/swapped-equality` | `commutativity` | an uninterpreted predicate applied to an Int equality and to its swap | aimed | 1/1 | - | 1 classes, meets |
+| `refl/or-exists` | `refl` | A disjunction with an existential whose untouched disjunct is kept by refl during NNF. | aimed | 0/1 | - | meets |
+| `symm/int-function-congruence` | `symm` | Congruence of a unary Int function with the equality used in reverse. | aimed | 1/1 | - | 1 classes, meets |
+| `symm/predicate-congruence` | `symm` | Congruence of a unary predicate, flipping the resulting equivalence. | aimed | 1/1 | - | 1 classes, meets |
+| `trans/iff-double-negation` | `trans` | Simplification of a negated equivalence with a double negation, chaining rewrites. | shared with 1 | 1/1 | - | 1 classes, meets |
+| `trans/nested-plus-zero` | `trans` | Two rewrite steps of a nested Int sum chained under a predicate. | aimed | 0/1 | - | meets |
+| `trans/unit-times-sum` | `trans` | Rewriting a product of one and a sum under a predicate in two chained steps. | aimed | 1/1 | - | 1 classes, meets |
+| `trans-star/int-chain` | `trans*` | A chain of two Int equalities contradicting a disequality. | aimed | 1/1 | - | 1 classes, meets |
+| `monotonicity/eq-plus-zero` | `monotonicity` | Rewriting the left side of an Int equality. | aimed | 1/1 | - | 1 classes, meets |
+| `monotonicity/ge-plus-zero` | `monotonicity` | Rewriting the left side of an Int >=. | aimed | 2/2 | - | 2 classes, meets |
+| `monotonicity/iff-double-negation` | `monotonicity` | Rewriting a double negation inside a negated equivalence. | shared with 1 | 2/2 | - | 2 classes, meets |
+| `monotonicity/implies-double-negation` | `monotonicity` | Rewriting a double negation in the consequent of an implication. | aimed | 1/1 | - | 1 classes, meets |
+| `monotonicity/int-function-congruence` | `monotonicity` | Congruence of a unary Int function. | aimed | 1/1 | - | 1 classes, meets |
+| `monotonicity/ite-branch` | `monotonicity` | Rewriting a branch of an Int ite under a predicate. | aimed | 2/2 | - | 2 classes, meets |
+| `monotonicity/le-plus-one` | `monotonicity` | Rewriting both sides of an Int <= with offsets. | aimed | 2/2 | - | 2 classes, meets |
+| `monotonicity/nested-plus-zero` | `monotonicity` | Rewriting the inner sum of an Int sum under a predicate. | aimed | 1/2 | - | 1 classes, meets |
+| `monotonicity/nested-quantifiers` | `monotonicity` | congruence steps of the Skolemization of a negated forall-exists with uninterpreted functions | aimed | 3/6 | - | 6 classes, meets |
+| `monotonicity/or-double-negation` | `monotonicity` | Rewriting a double negation in a disjunct. | aimed | 1/1 | - | 1 classes, meets |
+| `monotonicity/predicate-and` | `monotonicity` | Rewriting a conjunction with a double negation under a Bool-argument predicate. | aimed | 3/3 | - | 3 classes, meets |
+| `monotonicity/quantified-disjunct` | `monotonicity` | congruence over a disjunction with a universally quantified disjunct | aimed | 0/1 | - | meets |
+| `monotonicity/real-function-congruence` | `monotonicity` | Congruence of a unary Real function. | aimed | 1/1 | - | 1 classes, meets |
+| `monotonicity/select-congruence` | `monotonicity` | Congruence of select on equal indices. | aimed | 0/1 | - | meets |
+| `monotonicity/sum-unit-product` | `monotonicity` | Rewriting a unit product inside an Int sum under a predicate. | aimed | 2/2 | - | 2 classes, meets |
+| `rewrite/bool-implication` | `rewrite` | an implication between Boolean atoms is rewritten to a disjunction | shared with 2 | 1/1 | - | 1 classes, meets |
+| `rewrite/double-negation` | `rewrite` | a double negation (not (not p)) is rewritten to p | aimed | 1/1 | - | 1 classes, meets |
+| `rewrite/iff-true` | `rewrite` | the equivalence (= p true) is rewritten to p | aimed | 1/1 | - | 1 classes, meets |
+| `rewrite/int-equation` | `rewrite` | the integer equation (= (+ x 1) 2) is solved to (= x 1) | shared with 1 | 2/2 | - | 2 classes, meets |
+| `rewrite/int-negation` | `rewrite` | integer negation (- x) is rewritten to (* (- 1) x) | aimed | 1/1 | - | 1 classes, meets |
+| `rewrite/int-product` | `rewrite` | a product of integer constants and a variable is normalized | shared with 1 | 1/1 | - | 1 classes, meets |
+| `rewrite/int-reversed-ge` | `rewrite` | the integer bound (>= 0 x) is rewritten with the variable on the left | aimed | 1/1 | - | 1 classes, meets |
+| `rewrite/int-reversed-le` | `rewrite` | the integer bound (<= 1 x) is rewritten with the variable on the left | aimed | 1/1 | - | 1 classes, meets |
+| `rewrite/int-strict-bounds` | `rewrite` | strict integer bounds (< x 0) and (> x 0) are rewritten to non-strict ones | aimed | 3/3 | - | 3 classes, meets |
+| `rewrite/int-sum` | `rewrite` | a sum of integer constants and a variable is normalized | aimed | 1/1 | - | 1 classes, meets |
+| `rewrite/nested-and` | `rewrite` | a nested conjunction with a true conjunct is flattened | aimed | 1/1 | - | 1 classes, meets |
+| `rewrite/or-false` | `rewrite` | a disjunction with a false disjunct is simplified | aimed | 1/1 | - | 1 classes, meets |
+| `rewrite/quantified-or` | `rewrite` | rewriting a disjunction with a universally quantified disjunct | aimed | 0/1 | - | meets |
+| `rewrite/real-reversed-ge` | `rewrite` | the real bound (>= 0.0 x) is rewritten with the variable on the left | aimed | 1/1 | - | 1 classes, meets |
+| `rewrite/real-reversed-le` | `rewrite` | the real bound (<= 1.0 x) is rewritten with the variable on the left | aimed | 1/1 | - | 1 classes, meets |
+| `rewrite/real-strict-bounds` | `rewrite` | strict real bounds (< x 0.0) and (> x 0.0) are rewritten to non-strict ones | aimed | 3/3 | - | 3 classes, meets |
+| `rewrite/select-store` | `rewrite` | a select over a store at the same index is rewritten to the stored value | aimed | 3/3 | - | 3 classes, meets |
+| `rewrite/xor-self` | `rewrite` | the exclusive or (xor p p) is rewritten to false | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-farkas/int-opposite-bounds` | `th-lemma arith farkas` | Two contradictory strict bounds on one Int constant. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-farkas/int-sum-bounds` | `th-lemma arith farkas` | A lower bound on an Int sum contradicts upper bounds on its summands. | shared with 2 | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-farkas/real-strict-cycle` | `th-lemma arith farkas` | Two Real constants each strictly less than the other. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-farkas/real-sum-bounds` | `th-lemma arith farkas` | A lower bound on a Real sum contradicts upper bounds on its summands. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-bound/int-fixed-distinct` | `th-lemma arith bound` | Two Int constants pinned to 1 by bounds are asserted different. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-triangle-eq/int-bounds-disequal` | `th-lemma arith triangle-eq` | Two Int constants bounded both ways by each other are asserted different. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-triangle-eq/int-uf-equal` | `th-lemma arith triangle-eq` | Equal Int arguments give an uninterpreted function ordered results. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-triangle-eq/real-uf-equal` | `th-lemma arith triangle-eq` | Equal Real arguments give an uninterpreted function ordered results. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-implied-eq/int-bounds-congruence` | `th-lemma arith implied-eq` | Opposite Int bounds imply an equality that congruence needs. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith/int-div-bound` | `th-lemma arith` | An Int division by 2 is at least 1 while its dividend is at most 1. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-input/int-sum-bounds` | `th-lemma arith lp-input` | A lower bound on an Int sum contradicts upper bounds on its summands. | shared with 2 | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-input/real-sum-bounds` | `th-lemma arith lp-input` | An upper bound on a Real sum contradicts lower bounds on its summands. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-linear/int-sum-bounds` | `th-lemma arith lp-linear` | A lower bound on an Int sum contradicts upper bounds on its summands. | shared with 2 | 1/1 | - | 1 classes, meets |
+| `th-lemma-array/store-read` | `th-lemma array` | Reading a stored index of an array equal to the store gives another value. | aimed | 0/1 | - | meets |
+| `nnf-pos/forall-instance` | `nnf-pos` | A universal predicate contradicted by one ground instance. | shared with 4 | 0/1 | - | meets |
+| `nnf-neg/negated-exists` | `nnf-neg` | A negated existential contradicted by one ground instance. | aimed | 0/1 | - | meets |
+| `sk/exists-conjunct` | `sk` | An existential whose conjunction contains a refuted ground conjunct. | shared with 1 | 0/1 | - | meets |
+| `sk/negated-forall` | `sk` | A negated universal asserted together with the universal itself. | aimed | 0/1 | - | meets |
+| `mp-oeq/exists-conjunct` | `mp~` | An existential whose conjunction contains a refuted ground conjunct. | shared with 1 | 0/1 | - | meets |
+| `mp-oeq/exists-nested-forall` | `mp~` | An existential conjunction with a nested universal refuted by a ground instance. | aimed | 0/1 | - | meets |
+| `mp-oeq/forall-instance` | `mp~` | A universal predicate contradicted by one ground instance. | shared with 4 | 0/1 | - | meets |
+| `mp-oeq/quantified-disjunct` | `mp~` | A universal under a disjunction is used after the other disjunct is refuted. | aimed | 0/1 | - | meets |
+| `quant-intro/exists-double-negation` | `quant-intro` | An existential with a doubly negated body contradicted by a universal. | aimed | 0/2 | - | meets |
+| `quant-intro/forall-instance` | `quant-intro` | A universal predicate contradicted by one ground instance. | shared with 4 | 0/1 | - | meets |
+| `proof-bind/forall-instance` | `proof-bind` | A universal predicate contradicted by one ground instance. | shared with 4 | 0/1 | - | meets |
+| `quant-inst/forall-instance` | `quant-inst` | A universal predicate contradicted by one ground instance. | shared with 4 | 0/1 | - | meets |
+| `quant-inst/forall-two-variables` | `quant-inst` | A binary universal predicate contradicted by one ground instance. | aimed | 0/1 | - | meets |
+| `elim-unused/bool-body` | `elim-unused` | A universal over one variable with a body not mentioning it. | shared with 1 | 0/1 | - | meets |
+| `elim-unused/bool-body-two-variables` | `elim-unused` | A universal over two variables with a body mentioning neither. | aimed | 0/1 | - | meets |
+| `der/equality-guard` | `der` | A universal guarded by an equality with a constant is refuted at that constant. | aimed | 0/1 | - | meets |
+| `log-assume/bool-or` | `log assume` | a Boolean disjunction refuted by the negations of its disjuncts | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
+| `log-assume/int-application` | `log assume` | contradictory Int bounds on an application f(x) | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-assume/int-or` | `log assume` | a disjunction of Int bounds refuted by opposite Int bounds | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-assume/or-of-and` | `log assume` | an input clause of (or p (and q r)) that no single assertion implies after CNF | aimed | 0/1 | 0/1 | 2 classes, meets |
+| `log-assume/real-application` | `log assume` | contradictory Real bounds on an application f(x) | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-assume/real-or` | `log assume` | a disjunction of Real bounds refuted by opposite Real bounds | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-rup/application-cases` | `log rup` | all four sign combinations of two equalities on applications of f are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-rup/bool-cases` | `log rup` | all four sign combinations of two Boolean atoms are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-rup/int-cases` | `log rup` | all four sign combinations of two Int equalities are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-rup/int-cube` | `log rup` | all eight sign combinations of three Int equalities are excluded, so binary clauses are learned | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-rup/real-cases` | `log rup` | all four sign combinations of two Real equalities are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-tseitin-and/under-predicate` | `log tseitin and` | the conjunction is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-or/under-predicate` | `log tseitin or` | the disjunction is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-not/under-predicate` | `log tseitin not` | the negation is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/under-disjunction` | `log tseitin iff` | an equivalence of two arithmetic atoms under a disjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite/under-predicate` | `log tseitin ite` | the Boolean if-then-else is an argument of P | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-ite-term/ite-equals-constant` | `log tseitin ite-term` | an Int if-then-else equals 5 while neither branch does | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-farkas/int-bound-split` | `log farkas` | a case split on opposite Int bounds of x | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-farkas/int-division` | `log farkas` | a Farkas lemma over integer division (div/mod terms) | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-farkas/int-equal-opposite-bounds` | `log farkas` | equal Int variables with contradictory bounds | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-farkas/int-excluded-bound` | `log farkas` | an Int lower bound excludes the disjunct x <= 1 | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-farkas/int-pairwise-sum` | `log farkas` | two of three nonnegative Ints are at least 1 but their sum is at most 1 | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-farkas/int-uf-bound-split` | `log farkas` | a case split on opposite Int bounds of an uninterpreted term f(x) | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-farkas/real-bound-split` | `log farkas` | a case split on opposite Real bounds of x | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-farkas/real-equal-opposite-bounds` | `log farkas` | equal Real variables with contradictory bounds | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-farkas/real-excluded-bound` | `log farkas` | a Real lower bound excludes the disjunct x <= 1 | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-farkas/real-uf-bound-split` | `log farkas` | a case split on opposite Real bounds of an uninterpreted term f(x) | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-bound/sum-with-disjunctive-bounds` | `log bound` | a lower bound on x + y rules out disjunctive upper bounds on x and y | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-implied-eq/antisymmetric-bounds` | `log implied-eq` | x <= y and y <= x imply x = y | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-implied-eq/uf-antisymmetric-bounds` | `log implied-eq` | f(x) <= x and x <= f(x) imply f(x) = x | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-cut/doubled-difference-cycle` | `log cut` | a cycle of three doubled differences: each is at least 1 once divided by 2, and they sum to 0 | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-cut/equality-and-loose-bounds` | `log cut` | x = 4y and 1 <= x + 4z <= 3 leave 1 <= 4(y + z) <= 3: the cut rounds bounds that are not tight, through an equality with integer roots | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-cut/even-term-equals-odd-application` | `log cut` | 2x = f(y) and f(y) = 3 sum to 2x = 3: the cut rounds a sum of two equalities over an application | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-cut/multiple-of-three` | `log cut` | 3x - 3y lies strictly between two multiples of 3 | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-cut/odd-equals-even` | `log cut` | one equality atom as both premises of the cut: 2x + 2y = 2z + 1 has no integer solution | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-cut/odd-even-sum` | `log cut` | 2x + 4y is even, so it is not 3 | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-cut/sum-of-equalities` | `log cut` | x + y = 3 and x - y = 2 sum to 2x = 5: the cut rounds a sum of premises, not one premise | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-cut/sum-of-strict-bounds` | `log cut` | 2 < x + y < 4 and 1 < x - y < 3 leave 2x = 5: the cut rounds a sum of bounds, and each bound alone has integer points | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-nla/prime-product` | `log nla` | 7 is not a product of two integers between 1 and 7 | aimed | 0/1 | 0/1 | meets |
+| `log-arith/mod-above-divisor` | `log arith` | the remainder of x modulo 2 is asserted to exceed 1 | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-euf/division-equality` | `log euf` | an equality lemma by transitivity through an integer division term | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-euf/equality-without-integer-root` | `log euf` | 3y = 12x and 3 = 3y give 3 = 12x, an equality no integer satisfies: the lemma concludes an atom the verified checker reads as false | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-euf/int-transitive-chain` | `log euf` | x = y and y = z contradict x != z over Int | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-euf-cc/binary-congruence` | `log euf cc` | x = y gives g(x, z) = g(y, z) | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-euf-cc/select-index` | `log euf cc` | i = j gives (select A i) = (select A j) by congruence | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-euf-comm/equality-argument` | `log euf comm` | (= x y) and (= y x) are congruent only up to commutativity | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-euf-comm/swapped-equalities` | `log euf comm` | equalities over an uninterpreted sort with swapped sides | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-array/select-of-stored-array` | `log array` | reading back the index just written by a store gives another value | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-datatype/cyclic-list` | `log datatype` | a list is not its own tail (acyclicity) | aimed | 0/1 | 0/1 | meets |
+| `log-datatype/tester-and-constructor` | `log datatype` | a cons is not nil | aimed | 0/2 | 0/2 | meets |
+| `log-inst/one-instance` | `log inst` | the instance P(3) of a universal formula | aimed | 0/1 | 0/1 | meets |
+| `log-bv/one-bit-slices` | `log bv` | equal 1-bit slices of two 1-bit vectors that an uninterpreted function separates | aimed | 0/1 | 0/1 | meets |
+| `log-bit2eq/bitwise-equal-pair` | `log bit2eq` | two 2-bit vectors agree bit by bit but an uninterpreted function separates them | aimed | 0/1 | 0/1 | meets |
+| `log-eq2bit/overlapping-slices` | `log eq2bit` | an equality of 2-bit slices contradicts a disequality of one of their bits | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/symmetric-eq` | `log fpa` | fp.eq is symmetric on non-NaN values | aimed | 0/1 | 0/1 | meets |
+
+</details>
+
+<details>
+<summary>First reason per rule and route that does not check</summary>
+
+| Rule | Route | Reason |
+|---|---|---|
+| `asserted` | scripts | unsupported (exists-forall): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `mp` | scripts | unsupported (elim-unused-forall): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `unit-resolution` | scripts | unsupported (quantified-instances): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `and-elim` | scripts | unsupported (forall-conjunct): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `refl` | scripts | unsupported (or-exists): equisatisfiability (~): the Lean checker states equivalences only |
+| `trans` | scripts | rejected (nested-plus-zero): incorrect trans premises or conclusion at node 11 |
+| `monotonicity` | scripts | rejected (nested-plus-zero): monotonicity requires matching heads and arities at node 10 |
+| `rewrite` | scripts | unsupported (quantified-or): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `th-lemma array` | scripts | unsupported (store-read): th-lemma without a replayable theory hint: array |
+| `nnf-pos` | scripts | unsupported (forall-instance): equisatisfiability (~): the Lean checker states equivalences only |
+| `nnf-neg` | scripts | unsupported (negated-exists): equisatisfiability (~): the Lean checker states equivalences only |
+| `sk` | scripts | unsupported (exists-conjunct): equisatisfiability (~): the Lean checker states equivalences only |
+| `mp~` | scripts | unsupported (exists-conjunct): equisatisfiability (~): the Lean checker states equivalences only |
+| `quant-intro` | scripts | unsupported (exists-double-negation): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `proof-bind` | scripts | unsupported (forall-instance): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `quant-inst` | scripts | unsupported (forall-instance): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `elim-unused` | scripts | unsupported (bool-body): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `der` | scripts | unsupported (equality-guard): quantified formulas: the Lean checker states quantifier-free formulas only |
+| `log assume` | scripts | unsupported (or-of-and): no single assertion implies the input clause |
+| `log assume` | verified | unsupported (or-of-and): no single assertion implies the input clause |
+| `log farkas` | verified | unsupported (int-division): unsupported operator: % |
+| `log nla` | scripts | rejected (prime-product): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
+| `log nla` | verified | rejected (prime-product): nonlinear product |
+| `log arith` | verified | unsupported (mod-above-divisor): unsupported operator: % |
+| `log euf` | verified | unsupported (division-equality): unsupported operator: % |
+| `log euf cc` | verified | rejected (binary-congruence): the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}}) |
+| `log euf comm` | verified | rejected (equality-argument): the normalizer could not justify every step ({'a': 1, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}}) |
+| `log array` | verified | unsupported (select-of-stored-array): unsupported sort: Array(Int, Int) |
+| `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
+| `log datatype` | verified | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
+| `log inst` | scripts | unsupported (one-instance): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
+| `log inst` | verified | unsupported (one-instance): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
+| `log bv` | scripts | unsupported (one-bit-slices): unsupported sort: BitVec(1) |
+| `log bv` | verified | unsupported (one-bit-slices): unsupported sort: BitVec(1) |
+| `log bit2eq` | scripts | unsupported (bitwise-equal-pair): unsupported sort: BitVec(2) |
+| `log bit2eq` | verified | unsupported (bitwise-equal-pair): unsupported sort: BitVec(2) |
+| `log eq2bit` | scripts | unsupported (overlapping-slices): unsupported sort: BitVec(2) |
+| `log eq2bit` | verified | unsupported (overlapping-slices): unsupported sort: BitVec(3) |
+| `log fpa` | scripts | unsupported (symmetric-eq): the cut-out step is not valid SMT-LIB: b'(error "line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) ")\n' |
+| `log fpa` | verified | unsupported (symmetric-eq): the cut-out step is not valid SMT-LIB: b'(error "line 2 column 47: unknown constant bv_wrap ((_ FloatingPoint 3 3)) ")\n' |
+
+</details>
+
+### Rounds
+
+| Round | Date | Revision | Scripts: ACCEPT | PARTIAL | FAIL | UNSUPPORTED | NO CASE | Verified: ACCEPT | UNSOUND | Note |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 2026-12-14 | `7d7806360` | 28 | 1 | 0 | 10 | 14 | 4 | 0 | first measurement: 53 rules on two routes, 29 fixtures |
+| 2 | 2026-12-14 | `5654d12e0` | 24 | 7 | 0 | 11 | 13 | 2 | 0 | rules split into classes of steps; 44 fixtures; array rows |
+| 168 | 2026-12-15 | `6acb9c759` | 24 | 7 | 0 | 11 | 13 | 4 | 0 | verified checker: applications of uninterpreted functions are terms of the graph (five more classes check) |
+| rule catalog | 2026-12-17 | `ac231ab3b` | 32 | 7 | 1 | 17 | 21 | 9 | 0 | one case directory per inference rule; clause-log rules split to sub-rules (Tseitin gates, euf cc/comm, cut, nla, datatype, inst, bv, fpa) |
+| unit test directories | 2026-12-17 | `2d3be71c2` | 32 | 7 | 1 | 17 | 21 | 9 | 0 | one directory per unit test (input.smt2, test.json); catalog in data/arena/catalog.json; steps chosen per test |
+| targeted unit tests | 2026-12-17 | `8604daaaa` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | every test's input is written for its rule; the 203 copies of 41 shared fixtures removed once targeted tests held their coverage and failure reasons |
+| 169 | 2026-12-17 | `259f4460b` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | z3check finds the conjunct of an input clause in an index of the conjuncts of its assertion, each answer checked, a key entered once per assertion and the index bounded by the key table; no certificate and no outcome changed |
+| 170 | 2026-12-17 | `d3931a009` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | z3check divides an integer atom by the gcd of its coefficients: log cut lemmas that round each premise, and the atoms Z3 divides; a new log euf test shows what the keys lose, a lemma that concludes an equality without an integer root |
+| 171 | 2026-12-18 | `024fe3de6` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | verified route: z3cert.py refutes a lemma that rounds a sum of its premises by splitting on atoms the input does not have (integer elimination over the equalities, a bound rounded through them, then branch and bound); no checker change |
+
+<!-- lean-rules:end -->

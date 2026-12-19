@@ -1,0 +1,10 @@
+{
+ "rule": "asserted",
+ "description": "a Boolean equivalence asserted with one side true and the other false",
+ "expect": {
+  "scripts": {
+   "atom over Bool": "ACCEPT",
+   "iff": "ACCEPT"
+  }
+ }
+}

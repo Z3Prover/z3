@@ -1,0 +1,10 @@
+{
+ "rule": "monotonicity",
+ "description": "Rewriting a branch of an Int ite under a predicate.",
+ "expect": {
+  "scripts": {
+   "function over Bool": "ACCEPT",
+   "ite over Int": "ACCEPT"
+  }
+ }
+}

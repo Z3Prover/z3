@@ -1,0 +1,5 @@
+(declare-fun P (Int) Bool)
+(declare-const a Int)
+(assert (forall ((x Int)) (or (not (= x a)) (P x))))
+(assert (not (P a)))
+(check-sat)

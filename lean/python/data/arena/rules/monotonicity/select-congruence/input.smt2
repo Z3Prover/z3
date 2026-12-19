@@ -1,0 +1,6 @@
+(declare-const a (Array Int Int))
+(declare-const i Int)
+(declare-const j Int)
+(assert (= i j))
+(assert (not (= (select a i) (select a j))))
+(check-sat)

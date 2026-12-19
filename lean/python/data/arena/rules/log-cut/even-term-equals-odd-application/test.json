@@ -1,0 +1,12 @@
+{
+ "rule": "log cut",
+ "description": "2x = f(y) and f(y) = 3 sum to 2x = 3: the cut rounds a sum of two equalities over an application",
+ "expect": {
+  "scripts": {
+   "Int, wide, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Int, wide, with applications": "ACCEPT"
+  }
+ }
+}

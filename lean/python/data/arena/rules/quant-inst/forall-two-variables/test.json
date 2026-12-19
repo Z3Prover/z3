@@ -1,0 +1,5 @@
+{
+ "rule": "quant-inst",
+ "description": "A binary universal predicate contradicted by one ground instance.",
+ "expect": {}
+}

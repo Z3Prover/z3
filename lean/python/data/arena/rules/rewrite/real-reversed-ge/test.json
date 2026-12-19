@@ -1,0 +1,9 @@
+{
+ "rule": "rewrite",
+ "description": "the real bound (>= 0.0 x) is rewritten with the variable on the left",
+ "expect": {
+  "scripts": {
+   ">= over Real": "ACCEPT"
+  }
+ }
+}

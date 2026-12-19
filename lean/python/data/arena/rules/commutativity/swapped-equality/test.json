@@ -1,0 +1,9 @@
+{
+ "rule": "commutativity",
+ "description": "an uninterpreted predicate applied to an Int equality and to its swap",
+ "expect": {
+  "scripts": {
+   "= over Int": "ACCEPT"
+  }
+ }
+}

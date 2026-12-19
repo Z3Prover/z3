@@ -9,7 +9,8 @@ It is the specification the Lean code follows step for step, and the oracle its 
 against; it is not part of the trusted base. usage: refcheck.py CERTIFICATE
 
 Literal keys. Every literal (a node and a polarity) has a canonical key with the same truth
-value under every assignment of the Int, Real and Bool variables:
+value under every assignment of the Int, Real and Bool variables and every interpretation of
+the uninterpreted functions:
     ("le", LIN)        LIN <= 0, LIN = (((var, coef), ...), const) with integer coefficients
     ("lt", LIN)        LIN < 0, only for a LIN that is not integer-valued
     ("eq", LIN, POS)   LIN = 0 (POS) or LIN != 0, first coefficient positive
@@ -17,9 +18,12 @@ value under every assignment of the Int, Real and Bool variables:
     ("const", VALUE)   a literal without variables
     ("and", KEYS) / ("or", KEYS)   flattened, no constants among KEYS, at least two KEYS
 The variable of integer node n is 2n, of real node n 2n + 1, so a LIN whose variables are all
-even is integer-valued; its strict inequalities are tightened (t < 0 is t + 1 <= 0). A term's
+even is integer-valued; its strict inequalities are tightened (t < 0 is t + 1 <= 0), and it is
+divided by the gcd of its coefficients, the constant rounded up (3x - 3y - 2 <= 0 is
+x - y <= 0; 2x + 6y - 5 = 0 is the constant false). A term's
 linear form is a pair (LIN, DEN): the value LIN / DEN, with DEN a positive integer; comparisons
-clear the denominators.
+clear the denominators. An application of an uninterpreted function (node kinds fi, fr) is a
+variable too, of its own node: nothing here relates it to its arguments.
 """
 import math
 import sys
@@ -80,11 +84,29 @@ def lin_reduce(t):
     return tuple((v, c // g) for v, c in t[0]), t[1] // g
 
 
+def lin_int_content(t):
+    """The gcd of the coefficients of an integer-valued form when it is at least 2, else None
+    (Lean: Lin.intContent)."""
+    g = 0
+    for _, c in t[0]:
+        g = math.gcd(g, c)
+    return g if g > 1 and lin_is_int(t) else None
+
+
+def lin_tighten(t):
+    """An integer-valued g * s + c as s + ceil(c / g): over the integers the two are <= 0
+    together (3x - 3y - 2 <= 0 is x - y <= 0). Any other form is kept (Lean: Lin.tighten)."""
+    g = lin_int_content(t)
+    if g is None:
+        return t
+    return tuple((v, c // g) for v, c in t[0]), -((-t[1]) // g)
+
+
 def norm_le(t):
-    """Key tuple of t <= 0."""
+    """Key tuple of t <= 0; an integer-valued t divided by the gcd of its coefficients."""
     if not t[0]:
         return ("const", t[1] <= 0)
-    return ("le", lin_reduce(t))
+    return ("le", lin_reduce(lin_tighten(t)))
 
 
 def norm_lt(t):
@@ -92,21 +114,40 @@ def norm_lt(t):
     if not t[0]:
         return ("const", t[1] < 0)
     if lin_is_int(t):
-        return ("le", lin_reduce(lin_add_const(t, 1)))
+        return ("le", lin_reduce(lin_tighten(lin_add_const(t, 1))))
     return ("lt", lin_reduce(t))
 
 
 def norm_eq(t, positive):
+    """Key tuple of t = 0 (t != 0): false (true) when t is integer-valued and the gcd of its
+    coefficients does not divide its constant (Lean: Lin.noIntRoot)."""
     if not t[0]:
         return ("const", (t[1] == 0) == positive)
+    g = lin_int_content(t)
+    if g is not None and t[1] % g != 0:
+        return ("const", not positive)
     if t[0][0][1] < 0:
         t = lin_neg(t)
     return ("eq", lin_reduce(t), positive)
 
 
+# Applications of uninterpreted functions, Int- and Real-valued: a function number, then nodes.
+APPLICATIONS = ("fi", "fr")
+
+
+def children(kind, args):
+    """The child nodes among a node's arguments: not a name, a numeral or a function number."""
+    if kind in ("iv", "rv", "bv", "k"):
+        return ()
+    return args[1:] if kind == "*" or kind in APPLICATIONS else args
+
+
 # Nested and/or keys with at most this many members are spliced into their parent (Lean:
 # Z3Checker.spliceMax).
 SPLICE_MAX = 256
+# Conjunctions are entered in the index of conjuncts while it holds at most this many times the
+# size of the key table (Lean: Z3Checker.indexFactor).
+INDEX_FACTOR = 4
 
 
 class Keys:
@@ -117,6 +158,9 @@ class Keys:
         self.nodes = nodes
         self.kn, self.kidx, self.kneg = [], {}, []
         self.lins, self.pos, self.defs = [], [], []
+        self.conjunct_index = {}  # per conjunction key; a key never changes once interned
+        self.conjunct_entries = 0  # the entries of all of them
+        self.size = 0              # the keys and the members of and/or keys (Lean: Tab.size)
         self.extend()
 
     def intern(self, t):
@@ -127,9 +171,12 @@ class Keys:
         self.kn.append(t); self.kidx[t] = i; self.kneg.append(None)
         nt = self.neg_tuple(t)
         j = self.kidx.get(nt)
+        members = 1 + len(t[1]) if t[0] in ("and", "or") else 1
+        self.size += members
         if j is None:
             j = len(self.kn)
             self.kn.append(nt); self.kidx[nt] = j; self.kneg.append(i)
+            self.size += members
         elif self.kneg[j] is None:
             self.kneg[j] = i
         self.kneg[i] = j
@@ -176,8 +223,8 @@ class Keys:
             key = lambda a: self.pos[a] if a < n else I(("const", False))
             neg = lambda a: self.kneg[key(a)]
             L, K, D = None, None, None
-            if kind in ("iv", "rv"):
-                L, K = ((((2 * n + (kind == "rv"), 1),), 0), 1), I(("atom", n, True))
+            if kind in ("iv", "rv", "fi", "fr"):
+                L, K = ((((2 * n + (kind in ("rv", "fr")), 1),), 0), 1), I(("atom", n, True))
             elif kind == "k":
                 q = Fraction(args[0])
                 L, K = (((), q.numerator), q.denominator), I(("atom", n, True))
@@ -279,7 +326,9 @@ class Keys:
         return out
 
     def implies(self, k, target):
-        """Whether key k implies the disjunction of the key ids in target (a set)."""
+        """Whether key k implies the disjunction of the key ids in target (a set). A conjunction
+        is first looked up in the index of its conjuncts (Lean: Z3Checker.viaConjunct), then
+        walked: the walk costs the position of the conjunct that implies the target."""
         memo = {}
         def go(x):
             r = memo.get(x)
@@ -296,7 +345,46 @@ class Keys:
                 r = x in target
             memo[x] = r
             return r
+        if self.kn[k][0] == "and":
+            # the conjuncts that are a target key or a disjunction with one, fewest first
+            index = self.conjuncts(k) or {}
+            for members in sorted((index[t] for t in target if t in index), key=len):
+                for m in members:
+                    if m in target or go(m):
+                        return True
         return go(k)
+
+    def conjuncts(self, k):
+        """The conjuncts of conjunction k, through nested conjunctions, by key id: a conjunct is
+        entered under its own id and, a disjunction, under each of its members (Lean:
+        Z3Checker.indexConjuncts; there the index is a hint, and every conjunct it gives is
+        checked to be one by the way that leads from it up to k). Keys share members: a key is
+        entered once, however many ways lead to it through nested conjunctions, so one index
+        has at most `size` entries and one. None, and `implies` walks, once the indexes together
+        hold more than INDEX_FACTOR times `size` entries (Lean: Z3Checker.conjunctIndex):
+        conjunctions over one shared conjunction would each enter it again."""
+        index = self.conjunct_index.get(k)
+        if index is None:
+            if self.conjunct_entries > INDEX_FACTOR * self.size:
+                return None
+            index, stack, seen, entries = {k: [k]}, [k], set(), 1
+            while stack:
+                for m in self.kn[stack.pop()][1]:
+                    if m in seen:
+                        continue
+                    seen.add(m)
+                    index.setdefault(m, []).append(m)
+                    entries += 1
+                    t = self.kn[m]
+                    if t[0] == "or":
+                        for d in t[1]:
+                            index.setdefault(d, []).append(m)
+                        entries += len(t[1])
+                    elif t[0] == "and":
+                        stack.append(m)
+            self.conjunct_index[k] = index
+            self.conjunct_entries += entries
+        return index
 
     def complemented(self, k, flat):
         n = self.kneg[k]
@@ -332,7 +420,7 @@ class Keys:
         return all(self.valid([m] + rest, fuel - 1) for m in self.kn[best][1])
 
     def leaves(self, n):
-        """The variable nodes under node n (for indexing assertions)."""
+        """The variable and application nodes under node n (for indexing assertions)."""
         out, stack, seen = set(), [n], set()
         while stack:
             m = stack.pop()
@@ -340,10 +428,9 @@ class Keys:
                 continue
             seen.add(m)
             kind, args = self.nodes[m]
-            if kind in ("iv", "rv", "bv"):
+            if kind in ("iv", "rv", "bv") or kind in APPLICATIONS:
                 out.add(m)
-            elif kind not in ("k",):
-                stack.extend(args[1:] if kind == "*" else args)
+            stack.extend(children(kind, args))
         return out
 
 
@@ -384,6 +471,8 @@ def check(text):
         if head == "n":
             parts = rest.split()
             i, kind = int(parts[0]), parts[1]
+            if kind in APPLICATIONS:  # the function's name follows ` ; `; a variable's name is free text
+                parts = rest.split(" ; ")[0].split()
             if i != len(nodes):
                 raise ValueError("nodes out of order")
             if kind in ("iv", "rv", "bv"):

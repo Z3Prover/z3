@@ -1,0 +1,12 @@
+{
+ "rule": "log assume",
+ "description": "contradictory Real bounds on an application f(x)",
+ "expect": {
+  "scripts": {
+   "Real, unit, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Real, unit, with applications": "ACCEPT"
+  }
+ }
+}

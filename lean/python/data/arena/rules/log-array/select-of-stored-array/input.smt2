@@ -1,0 +1,6 @@
+(declare-const x Int)
+(declare-const A (Array Int Int))
+(declare-const B (Array Int Int))
+(assert (= B (store A x 1)))
+(assert (not (= (select B x) 1)))
+(check-sat)

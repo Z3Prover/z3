@@ -1,0 +1,5 @@
+{
+ "rule": "log bit2eq",
+ "description": "two 2-bit vectors agree bit by bit but an uninterpreted function separates them",
+ "expect": {}
+}

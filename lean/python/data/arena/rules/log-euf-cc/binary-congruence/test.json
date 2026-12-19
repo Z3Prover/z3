@@ -1,0 +1,9 @@
+{
+ "rule": "log euf cc",
+ "description": "x = y gives g(x, z) = g(y, z)",
+ "expect": {
+  "scripts": {
+   "with applications": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,12 @@
+{
+ "rule": "log rup",
+ "description": "all four sign combinations of two equalities on applications of f are excluded",
+ "expect": {
+  "scripts": {
+   "Int, unit, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit, with applications": "ACCEPT"
+  }
+ }
+}

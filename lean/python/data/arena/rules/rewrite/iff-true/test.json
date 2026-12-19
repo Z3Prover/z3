@@ -1,0 +1,9 @@
+{
+ "rule": "rewrite",
+ "description": "the equivalence (= p true) is rewritten to p",
+ "expect": {
+  "scripts": {
+   "iff": "ACCEPT"
+  }
+ }
+}

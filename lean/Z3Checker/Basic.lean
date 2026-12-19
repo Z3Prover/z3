@@ -4,7 +4,9 @@ Copyright (c) 2026 Microsoft Corporation. All rights reserved.
 The data of the Z3 proof checker and its meaning: linear forms, literal keys (a canonical form
 of literals over linear atoms and Boolean variables), and the shared term and formula graph of
 a certificate. Variables are graph nodes: an integer variable is valued by `ρ : Nat → Int`, a
-real one by `σ : Nat → Rat`, a Boolean one by `β : Nat → Bool`, all indexed by node id.
+real one by `σ : Nat → Rat`, a Boolean one by `β : Nat → Bool`, all indexed by node id. An
+application of an uninterpreted function is valued by `φ : Funs`, from the function symbol and
+the values of the arguments.
 -/
 
 namespace Z3Checker
@@ -62,6 +64,32 @@ def reduce (l : Lin) : Lin :=
   if g ≤ 1 then l else
     let r : Lin := ⟨l.coefs.map (fun p => (p.1, p.2 / (g : Int))), l.const / (g : Int)⟩
     if r.smul g == l then r else l
+
+/-- For an integer-valued form whose coefficients have a common divisor: their gcd `g ≥ 2` and
+the coefficients divided by it. The quotient is checked (multiplied back), so that nothing has
+to be proved about the gcd. -/
+def intContent (l : Lin) : Option (Int × List (Nat × Int)) :=
+  let g : Int := (l.coefs.foldl (fun g p => Nat.gcd g p.2.natAbs) 0 : Nat)
+  if g ≤ 1 || !l.isInt then none else
+    let q := l.coefs.map (fun p => (p.1, p.2 / g))
+    if scaleC g q == l.coefs then some (g, q) else none
+
+/-- An integer-valued form `g * s + c` as `s + ⌈c / g⌉`: over the integers the two are `≤ 0`
+together (`3x - 3y - 2 ≤ 0` is `x - y ≤ 0`). Any other form is kept. The rounded constant is
+checked against `c`, so that nothing has to be proved about the division. -/
+def tighten (l : Lin) : Lin :=
+  match l.intContent with
+  | none => l
+  | some (g, q) =>
+    let c := -(-l.const / g)
+    if g * (c - 1) < l.const && l.const ≤ g * c then ⟨q, c⟩ else l
+
+/-- An integer-valued form that is zero at no integer point: the gcd of its coefficients does
+not divide its constant (`2x + 6y - 5`). -/
+def noIntRoot (l : Lin) : Bool :=
+  match l.intContent with
+  | none => false
+  | some (g, _) => l.const % g != 0
 
 end Lin
 
@@ -135,9 +163,16 @@ def keyEval (ks : Array KNode) (ν : Nat → Rat) (β : Nat → Bool) (nodeVal :
 
 /-! ## The graph -/
 
-/-- A node of the certificate's graph. Children are node ids smaller than the node's own. -/
+/-- An interpretation of the uninterpreted function symbols: the value of symbol `f` at the
+values of its arguments (a number and a truth value each, as `value` gives them). -/
+abbrev Funs := Nat → List (Rat × Bool) → Rat
+
+/-- A node of the certificate's graph. Children are node ids smaller than the node's own.
+`app f isInt xs` is the application of function symbol `f` to the nodes `xs`, integer-valued
+when `isInt`. -/
 inductive Node where
   | iv | rv | bv
+  | app (f : Nat) (isInt : Bool) (xs : Array Nat)
   | num (k : Rat)
   | add (xs : Array Nat) | sub (xs : Array Nat) | neg (a : Nat) | mul (k : Rat) (a : Nat)
   | tt | ff
@@ -149,9 +184,12 @@ inductive Node where
 
 /-- The value of a node: a number and a truth value (the one of its sort is meaningful).
 A child that is not below its parent reads as `(0, false)`, so ill-formed graphs still have
-a value. -/
-def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (n : Nat) : Rat × Bool :=
-  let child := fun (a : Nat) => if a < n then value g ρ σ β a else (0, false)
+a value. An application takes its value from `φ` at its function symbol and the values of its
+arguments, and from nothing else, so two applications of one symbol to equal arguments are
+equal; an integer-valued one is rounded down, so that every `φ` gives it an integer (as `ρ`
+does for a variable), and every integer-valued function is some `φ`. -/
+def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n : Nat) : Rat × Bool :=
+  let child := fun (a : Nat) => if a < n then value g ρ σ β φ a else (0, false)
   let nums := fun (xs : Array Nat) => xs.toList.map (fun a => (child a).1)
   let bools := fun (xs : Array Nat) => xs.toList.map (fun a => (child a).2)
   match g[n]? with
@@ -159,6 +197,9 @@ def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → B
   | some .iv => ((ρ n : Rat), false)
   | some .rv => (σ n, false)
   | some .bv => (0, β n)
+  | some (.app f isInt xs) =>
+    let v := φ f (xs.toList.map child)
+    (if isInt then (v.floor : Rat) else v, false)
   | some (.num k) => (k, false)
   | some (.add xs) => ((nums xs).foldr (· + ·) 0, false)
   | some (.sub xs) => match nums xs with
@@ -187,22 +228,22 @@ def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → B
   decreasing_by all_goals assumption
 
 /-- The truth value of a formula node. -/
-def holds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (n : Nat) : Bool :=
-  (value g ρ σ β n).2
+def holds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n : Nat) : Bool :=
+  (value g ρ σ β φ n).2
 
 /-- The values of the variables of linear forms: variable `v` is term node `v / 2`, its value
 rounded down when `v` is even (so even variables are integers; for an integer-valued term the
 rounding changes nothing). -/
-def arith (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (v : Nat) : Rat :=
-  let x := (value g ρ σ β (v / 2)).1
+def arith (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (v : Nat) : Rat :=
+  let x := (value g ρ σ β φ (v / 2)).1
   if v % 2 = 0 then (x.floor : Rat) else x
 
 /-- A literal: a nonzero integer, node `|l| - 1`, positive or negative. -/
-def litHolds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (l : Int) : Bool :=
-  holds g ρ σ β (l.natAbs - 1) == decide (l > 0)
+def litHolds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (l : Int) : Bool :=
+  holds g ρ σ β φ (l.natAbs - 1) == decide (l > 0)
 
-def clauseHolds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (c : Array Int) :
+def clauseHolds (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (c : Array Int) :
     Bool :=
-  c.any (litHolds g ρ σ β)
+  c.any (litHolds g ρ σ β φ)
 
 end Z3Checker

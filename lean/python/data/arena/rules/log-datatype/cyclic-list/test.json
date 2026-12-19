@@ -1,0 +1,5 @@
+{
+ "rule": "log datatype",
+ "description": "a list is not its own tail (acyclicity)",
+ "expect": {}
+}

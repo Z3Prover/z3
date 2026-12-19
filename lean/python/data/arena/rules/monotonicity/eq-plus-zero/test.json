@@ -1,0 +1,9 @@
+{
+ "rule": "monotonicity",
+ "description": "Rewriting the left side of an Int equality.",
+ "expect": {
+  "scripts": {
+   "= over Int": "ACCEPT"
+  }
+ }
+}
