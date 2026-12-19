@@ -4,6 +4,9 @@
  "expect": {
   "scripts": {
    "with applications": "ACCEPT"
+  },
+  "verified": {
+   "with applications": "ACCEPT"
   }
  }
 }

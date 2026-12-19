@@ -284,5 +284,27 @@
    "UNSOUND": 0
   },
   "note": "verified route: the normalizer's case search takes its decision from a heap of the unassigned variables instead of a pass over all of them (same decisions and certificates; scale)"
+ },
+ {
+  "round": "176",
+  "timestamp": "2026-12-19T16:35:37.101326+00:00",
+  "revision": "13e339870918084bc922765723f4bb78cc150139",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 13,
+   "PARTIAL": 3,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3check: the congruence step reads Bool arguments (one key, or both true or both false under the premises)"
  }
 ]

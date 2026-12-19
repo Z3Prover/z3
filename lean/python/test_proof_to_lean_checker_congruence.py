@@ -31,9 +31,9 @@ What the tests assert, on whole inputs:
   they are here for the step the fix adds.
 
 The inputs are over Int and Real arguments and values. Out of this module's reach, and not
-asserted: Bool arguments up to commutativity (`comm` terms), arguments that Z3 rewrites
-((+ y 1) of the input is (+ 1 y) in the log), Bool-valued functions and uninterpreted sorts,
-which z3cert.py refuses.
+asserted: arguments that Z3 rewrites ((+ y 1) of the input is (+ 1 y) in the log), Bool-valued
+functions and uninterpreted sorts, which z3cert.py refuses. Bool arguments that are two nodes
+(`comm` terms, arguments with one truth value) are in test_proof_to_lean_checker_bool_arguments.
 """
 
 import re

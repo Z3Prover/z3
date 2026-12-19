@@ -9,12 +9,60 @@ import Z3Checker.Proof.Node
 
 namespace Z3Checker
 
+/-- The number part of the value of a formula node that is not an `ite` is 0. -/
+theorem isProp_fst {g : Array Node} {n : Nat} {node : Node} (h : g[n]? = some node)
+    (hp : node.isProp = true) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
+    (value g ρ σ β φ n).1 = 0 := by
+  cases node <;> simp [Node.isProp] at hp <;> rw [value] <;> simp only [h]
+
+/-- A key that `keyTrue` accepts is true where the keys `ts` are. -/
+theorem keyTrue_sound {tab : Tab} {ts : List Nat} (ν : IVal) (β nv : Nat → Bool)
+    (hts : ∀ k ∈ ts, keyEval tab.nodes ν β nv k = true) {k : Nat} (h : keyTrue tab ts k = true) :
+    keyEval tab.nodes ν β nv k = true := by
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  · rw [keyEval_unfold, beq_iff_eq.mp h]; rfl
+  · exact hts k (List.contains_iff_mem.mp h)
+
+/-- Formula nodes that `propsEq` accepts have one value where the keys `ts` are true. -/
+theorem propsEq_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.Good)
+    (hi : InfoOk g tab inf) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) {ts : List Nat}
+    (hts : ∀ k ∈ ts, keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) k = true) {x y : Nat}
+    (h : propsEq g inf tab ts x y = true) : value g ρ σ β φ x = value g ρ σ β φ y := by
+  unfold propsEq at h
+  split at h
+  · rename_i nx ny ix iy hnx hny hix hiy
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at h
+    obtain ⟨⟨hpx, hpy⟩, hk⟩ := h
+    have hxs : x < inf.size := (Array.getElem?_eq_some_iff.mp hix).1
+    have hys : y < inf.size := (Array.getElem?_eq_some_iff.mp hiy).1
+    have kx := hi.key_eval x hxs ρ σ β φ
+    have ky := hi.key_eval y hys ρ σ β φ
+    have lx := hi.key_lt x hxs
+    have ly := hi.key_lt y hys
+    rw [(Array.getElem?_eq_some_iff.mp hix).2] at kx lx
+    rw [(Array.getElem?_eq_some_iff.mp hiy).2] at ky ly
+    have hh : holds g ρ σ β φ x = holds g ρ σ β φ y := by
+      rw [← kx, ← ky]
+      rcases hk with (hk | hk) | hk
+      · rw [hk]
+      · rw [keyTrue_sound _ β _ hts hk.1, keyTrue_sound _ β _ hts hk.2]
+      · have ex := hg.neg_eval (av g ρ σ β φ) β (holds g ρ σ β φ) ix.key lx
+        have ey := hg.neg_eval (av g ρ σ β φ) β (holds g ρ σ β φ) iy.key ly
+        rw [keyTrue_sound _ β _ hts hk.1] at ex
+        rw [keyTrue_sound _ β _ hts hk.2] at ey
+        rw [show keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) ix.key = false by simpa using ex.symm,
+          show keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) iy.key = false by simpa using ey.symm]
+    exact Prod.ext ((isProp_fst hnx hpx ρ σ β φ).trans (isProp_fst hny hpy ρ σ β φ).symm) hh
+  · simp at h
+
 /-- Arguments that `argsEq` accepts have equal values, as the two applications read them, in
 every model of the premises. -/
-theorem argsEq_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hi : InfoOk g tab inf)
-    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) {ps : List KNode}
-    (hps : ∀ p ∈ ps, p.holds (av g ρ σ β φ) β (holds g ρ σ β φ)) (na nb : Nat) :
-    ∀ (xs ys : List Nat), argsEq inf ps na nb xs ys = true →
+theorem argsEq_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.Good)
+    (hi : InfoOk g tab inf)
+    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) {ps : List KNode} {ts : List Nat}
+    (hps : ∀ p ∈ ps, p.holds (av g ρ σ β φ) β (holds g ρ σ β φ))
+    (hts : ∀ k ∈ ts, keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) k = true) (na nb : Nat) :
+    ∀ (xs ys : List Nat), argsEq g inf tab ps ts na nb xs ys = true →
       xs.map (fun a => if a < na then value g ρ σ β φ a else (0, false)) =
         ys.map (fun a => if a < nb then value g ρ σ β φ a else (0, false)) := by
   intro xs
@@ -52,13 +100,15 @@ theorem argsEq_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hi : InfoO
             (Frac.cmp_signs rx ry).2.2.1.mp (by simpa using hev)
           exact Prod.ext h1 ((hi.lin_snd x hxs lx (by rw [(Array.getElem?_eq_some_iff.mp hix).2]; exact hlx) ρ σ β φ).trans
             (hi.lin_snd y hys ly (by rw [(Array.getElem?_eq_some_iff.mp hiy).2]; exact hly) ρ σ β φ).symm)
-        · simp at hm
+        · exact propsEq_sound hg hi ρ σ β φ hts hm
 
 /-- A conclusion that `congrLit` accepts holds in every model of the premises. -/
-theorem congrLit_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hi : InfoOk g tab inf)
-    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) {ps : List KNode}
-    (hps : ∀ p ∈ ps, p.holds (av g ρ σ β φ) β (holds g ρ σ β φ)) {l : Int}
-    (h : congrLit g inf ps l = true) : litTrue (holds g ρ σ β φ) l = true := by
+theorem congrLit_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hg : tab.Good)
+    (hi : InfoOk g tab inf)
+    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) {ps : List KNode} {ts : List Nat}
+    (hps : ∀ p ∈ ps, p.holds (av g ρ σ β φ) β (holds g ρ σ β φ))
+    (hts : ∀ k ∈ ts, keyEval tab.nodes (av g ρ σ β φ) β (holds g ρ σ β φ) k = true) {l : Int}
+    (h : congrLit g inf tab ps ts l = true) : litTrue (holds g ρ σ β φ) l = true := by
   simp only [congrLit, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨hl, h⟩ := h
   split at h
@@ -70,7 +120,7 @@ theorem congrLit_sound {g : Array Node} {inf : Array Info} {tab : Tab} (hi : Inf
       simp only [Bool.and_eq_true, beq_iff_eq] at h
       obtain ⟨⟨rfl, rfl⟩, hargs⟩ := h
       have hval : value g ρ σ β φ a = value g ρ σ β φ b := by
-        rw [value_app hga, value_app hgb, argsEq_sound hi ρ σ β φ hps a b _ _ hargs]
+        rw [value_app hga, value_app hgb, argsEq_sound hg hi ρ σ β φ hps hts a b _ _ hargs]
       simp only [litTrue, hl, decide_true, beq_true, holds]
       rw [value]
       simp only [he, ha, hb, ↓reduceIte, hval, decide_true]

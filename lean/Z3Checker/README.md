@@ -13,7 +13,7 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 |---|---|
 | `Basic.lean` | linear forms (`Lin.tighten`, `Lin.noIntRoot`: an integer-valued form divided by the gcd of its coefficients), key nodes, the graph and its semantics (`value`, `holds`) |
 | `Keys.lean` | the normal forms of comparisons (`normLe`, `normLt`, `normEq`), the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
-| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
+| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
 | `Parse.lean` | the `z3cert 1` text format |
 | `Main.lean` | the `z3check` executable |
 | `Proof/*.lean` | the soundness proof |
@@ -44,13 +44,22 @@ its own (`c`, `congrLit` in `Check.lean`): a clause with the positive literal of
 two applications of one function symbol, both Int-valued or both Real-valued, whose arguments
 are equal pairwise: one node twice, or two terms with linear forms whose equality has the key
 `true` or the key of a premise (the complement of another literal of the clause), so `x = y`,
-`y = x` and `x + 1 = y + 1` all serve for the arguments `x` and `y`. Nothing else relates an
+`y = x` and `x + 1 = y + 1` all serve for the arguments `x` and `y`; or two formulas with one
+truth value (`propsEq`): they have one key (`x = y` and `y = x`, `x <= y` and `y >= x`), or
+both keys are true under the premises (the key of a premise, or the constant `true`), or the
+complements of both are. A formula here is a node of any formula kind but `ite`
+(`Node.isProp`): its value is 0 with its truth value, so one truth value is one value, while
+an `ite` has the value of a branch, and the graph does not say that a branch is a formula.
+Nothing else relates an
 application to its arguments. Z3 logs a congruence lemma with the hint `euf` and one `cc` term
 per congruence; `z3cert.py` (`Normalizer.congruence`) writes a `c` step for each `cc` over an
 uninterpreted function, with the argument equalities that no premise states derived by linear
-steps (transitivity is a Farkas sum) over equality nodes it adds to the graph. Not covered:
-Bool arguments that are equal without being one node (`f (x = y)` against `f (y = x)`, the
-log's `comm` terms), and Bool-valued functions and uninterpreted sorts, which `z3cert.py`
+steps (transitivity is a Farkas sum) over equality nodes it adds to the graph, and with the
+literals of the lemma that make two Bool arguments both true or both false (Z3's congruence
+closure merges an assigned Bool term with `true` or `false`). Not covered:
+Bool arguments that are an `ite` (`f (ite r p q)`), Bool arguments that are equal by a
+congruence of their own while neither truth value is known (`f (= x 12)` against `f (= z 12)`
+under `x = z`), and Bool-valued functions and uninterpreted sorts, which `z3cert.py`
 refuses. Linear integer arithmetic (QF_LIA) is checked as far as Farkas
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
 its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`

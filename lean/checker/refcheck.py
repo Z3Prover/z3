@@ -151,12 +151,32 @@ NATURAL = re.compile(r"[0-9]+(_[0-9]+)*")
 INTEGER = re.compile(r"-?[0-9]+(_[0-9]+)*")
 
 
-def congruence_ok(nodes, keys, premises, lit):
-    """Whether the literal is the conclusion of a congruence from the premises (key tuples): the
-    positive literal of a node (= A B), A and B applications of one function number, both fi or
-    both fr, with as many arguments; each pair of arguments is one node twice, or two terms with
-    linear forms that are equal as they stand or by a premise: the key of their equality is
-    true or one of the premises (Lean: Z3Checker.congrLit, argsEq)."""
+# The formula nodes whose value is (0, truth value) whatever is below them: every formula kind
+# but ite, which has the value of a branch, and nothing says that a branch is a formula
+# (Lean: Z3Checker.Node.isProp).
+PROPOSITIONS = ("bv", "T", "F", "!", "&", "|", "=>", "<=>", "xor", "<=", "<", ">=", ">", "=", "distinct")
+
+
+def propositions_equal(nodes, keys, truths, x, y):
+    """Whether the nodes x and y are formulas with one truth value when the keys with the ids
+    `truths` are true: they have one key, or both keys are true (the constant, or one of
+    `truths`), or the complements of both are (Lean: Z3Checker.propsEq, keyTrue)."""
+    if nodes[x][0] not in PROPOSITIONS or nodes[y][0] not in PROPOSITIONS:
+        return False
+    kx, ky = keys.pos[x], keys.pos[y]
+
+    def true(k):
+        return keys.kn[k] == ("const", True) or k in truths
+    return kx == ky or (true(kx) and true(ky)) or (true(keys.kneg[kx]) and true(keys.kneg[ky]))
+
+
+def congruence_ok(nodes, keys, premises, lit, truths=()):
+    """Whether the literal is the conclusion of a congruence from the premises (key tuples, with
+    the key ids `truths`): the positive literal of a node (= A B), A and B applications of one
+    function number, both fi or both fr, with as many arguments; each pair of arguments is one
+    node twice, or two terms with linear forms that are equal as they stand or by a premise (the
+    key of their equality is true or one of the premises), or two formulas with one truth value
+    (propositions_equal) (Lean: Z3Checker.congrLit, argsEq)."""
     e = lit - 1
     if lit <= 0 or e >= len(nodes) or nodes[e][0] != "=" or len(nodes[e][1]) != 2:
         return False
@@ -172,6 +192,8 @@ def congruence_ok(nodes, keys, premises, lit):
         if x == y:
             continue
         if keys.lins[x] is None or keys.lins[y] is None:
+            if propositions_equal(nodes, keys, truths, x, y):
+                continue
             return False
         key = norm_eq(frac_diff(keys.lins[x], keys.lins[y]), True)
         if key != ("const", True) and key not in premises:
@@ -603,8 +625,8 @@ def check(text):
                 above = list(premises); above[i] = norm_lt(lin_neg(t))   # t > 0
                 ok = farkas_ok(below, [int(c) for c in sections[1]]) and farkas_ok(above, [int(c) for c in sections[2]])
         elif head == "c":
-            premises = [keys.kn[keys.neg(keys.lit_key(l))] for l in lits]
-            ok = any(congruence_ok(nodes, keys, premises, l) for l in lits)
+            truths = [keys.neg(keys.lit_key(l)) for l in lits]
+            ok = any(congruence_ok(nodes, keys, [keys.kn[k] for k in truths], l, truths) for l in lits)
         elif head == "r":
             value = {}
             for l in lits:

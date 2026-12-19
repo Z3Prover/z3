@@ -28,7 +28,10 @@ and writes one line-based text certificate:
                               B applications of one function number F, both fi or both fr, to as
                               many arguments; each pair of arguments is one node twice, or two
                               linear terms whose equality is a premise (the complement of
-                              another LIT) up to the key: (= x y), (= y x), (= (+ x 1) (+ y 1))
+                              another LIT) up to the key: (= x y), (= y x), (= (+ x 1) (+ y 1)),
+                              or two formulas other than ite with one truth value: one key
+                              ((= x y) and (= y x)), or both true by the premises (each a
+                              premise or the constant), or both false
     o ID LIT... ; REASON      an obligation: the checker takes the clause as a hypothesis, and the
                               final theorem assumes that the assertions imply it
     x ID LIT... ; REASON      a step the normalizer could not justify (the checker rejects it)
@@ -988,6 +991,12 @@ class Normalizer:
         cc equalities by a linear step and unit propagation. A cc over an interpreted head (`=`
         on Bool terms, `+`) needs no step: equal terms have equal keys or linear forms.
 
+        A pair of Bool arguments (two formula nodes, no linear forms) needs nothing when the two
+        have one key ((= x y) and (= y x), which Z3 justifies with a `comm` term). Otherwise Z3's
+        congruence closure has merged both with true or both with false, by literals of the
+        lemma: those go into the congruence step's clause, where the checker finds the keys of
+        both arguments, or of both complements, among the premises.
+
         The linear step for x = y is asked of the equalities linked to x - y only (those that
         share a variable with it, directly or through one another), and its clause keeps the
         ones the Farkas sums use, so that a lemma with n such pairs costs n small linear
@@ -1026,23 +1035,46 @@ class Normalizer:
                 mentions.setdefault(v, []).append(len(premises))
             premises.append(literal)
 
+        truths = {}  # a key the lemma's complement makes true -> the literal of the lemma saying so
+        deciding = set()  # the literals that give the Bool arguments of a congruence step one value
         for l in lits:
             key = self.k.neg(self.k.lit_key(l))
+            truths.setdefault(key, l)
             if kn[key][0] == "eq" and kn[key][2] and key not in given:
                 given[key] = -l
                 premise(key, -l)
+
+        def one_truth_value(x, y):
+            """The literals of the lemma that give the formula nodes x and y one truth value
+            (none when they have one key), or None: not two formulas, or the lemma's complement
+            does not make both true or both false (Lean: Z3Checker.propsEq)."""
+            if g.nodes[x][0] not in refcheck.PROPOSITIONS or g.nodes[y][0] not in refcheck.PROPOSITIONS:
+                return None
+            kx, ky = self.k.key(x, True), self.k.key(y, True)
+            if kx == ky:
+                return []
+            for pair in ((kx, ky), (self.k.neg(kx), self.k.neg(ky))):
+                if all(kn[k] == ("const", True) or k in truths for k in pair):
+                    return [truths[k] for k in pair if kn[k] != ("const", True)]
+            return None
+
         for linked in (True, False):  # False: once more with every premise, for what is left
             progress = True
             while pending and progress:
                 progress = False
                 for item in list(pending):
                     node, pairs = item
-                    mark, guard, steps, derived = len(self.out), [], [], {}
+                    mark, guard, steps, derived, bools = len(self.out), [], [], {}, []
                     for x, y in pairs:
                         lx, ly = self.k.lin(x), self.k.lin(y)
                         if lx is None or ly is None:
-                            guard = None
-                            break
+                            decided = one_truth_value(x, y)
+                            if decided is None:
+                                guard = None
+                                break
+                            guard.extend(decided)
+                            bools.extend(decided)
+                            continue
                         equal = refcheck.norm_eq(refcheck.frac_diff(lx, ly), True)
                         if equal == ("const", True):
                             continue
@@ -1063,6 +1095,7 @@ class Normalizer:
                         self.retract(mark, indexed)  # a later round has more cc equalities
                         continue
                     helpers.extend(steps)
+                    deciding.update(bools)
                     helpers.append(self.emit("c", list(dict.fromkeys(guard)) + [node + 1]))
                     given.update(derived)
                     key = self.k.lit_key(node + 1)
@@ -1077,7 +1110,25 @@ class Normalizer:
             indexed.add(cid)
         h = propagate(self.clauses, lits, helpers, self.occurrences)
         if h is None:
-            final = self.theory(list(dict.fromkeys(lits + [-p for p in premises])))
+            # A literal that decides a Bool argument has no part in the linear step unless it is
+            # linear itself. One that is a false equality (the atom (= y 1) for the argument
+            # (= y 1) against false) is a disequality premise, and a linear step takes one: the
+            # step is tried without those, then with each (the lemma may refute that atom). Last
+            # the whole clause, when it is none of these: it may be a tautology by its keys over
+            # a literal that is not linear (not (r <=> A = B) or r, with the cc equality A = B).
+            whole = list(dict.fromkeys(lits + [-p for p in premises]))
+            clause = [l for l in whole if kn[self.k.lit_key(l)][0] in ("le", "lt", "eq", "const")]
+            apart = [l for l in clause if l in deciding
+                     and kn[self.k.lit_key(l)][0] == "eq" and kn[self.k.lit_key(l)][2]]
+            rest = [l for l in clause if l not in apart]
+            final, tried = None, set()
+            for attempt in [rest] + [rest + [l] for l in apart] + [whole]:
+                if frozenset(attempt) in tried:
+                    continue
+                tried.add(frozenset(attempt))
+                final = self.theory(attempt)
+                if final is not None:
+                    break
             if final is not None:
                 self.index(final)
                 indexed.add(final)

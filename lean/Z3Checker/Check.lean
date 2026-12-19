@@ -83,11 +83,38 @@ applications of one symbol to equal arguments are equal. The linear forms do not
 application is a variable of its own there. The step below is the one place that relates an
 application to its arguments. -/
 
+/-- A formula node whose value is `(0, b)`, `b` its truth value, whatever is below it: every
+kind of formula but `ite`. An `ite` has the value of a branch, and nothing says that a branch is
+a formula: `ite p x q` with a term `x` has the key of a formula and, where `p` holds, the value
+of `x`. -/
+def Node.isProp : Node → Bool
+  | .bv | .tt | .ff | .not _ | .and _ | .or _ | .imp _ _ | .iff _ _ | .xor _ _
+  | .le _ _ | .lt _ _ | .ge _ _ | .gt _ _ | .eq _ _ | .distinct _ => true
+  | _ => false
+
+/-- Whether key `k` is true when the keys `ts` are: the constant `true`, or one of them. -/
+def keyTrue (tab : Tab) (ts : List Nat) (k : Nat) : Bool :=
+  tab.nodes[k]? == some (.const true) || ts.contains k
+
+/-- Whether the nodes `x` and `y` are formulas with one truth value when the keys `ts` are true:
+they have one key (`x = y` and `y = x`), or both keys are true (one of `ts`, or the constant),
+or the complements of both are. Then they have one value, as an application reads its
+arguments: the number part of both is 0 (`Node.isProp`). -/
+def propsEq (g : Array Node) (inf : Array Info) (tab : Tab) (ts : List Nat) (x y : Nat) : Bool :=
+  match g[x]?, g[y]?, inf[x]?, inf[y]? with
+  | some nx, some ny, some ix, some iy =>
+    nx.isProp && ny.isProp &&
+      (ix.key == iy.key || (keyTrue tab ts ix.key && keyTrue tab ts iy.key) ||
+        (keyTrue tab ts (tab.negOf ix.key) && keyTrue tab ts (tab.negOf iy.key)))
+  | _, _, _, _ => false
+
 /-- Whether the arguments `xs` of the application at node `na` and `ys` of the one at node `nb`
-are equal pairwise when the premises `ps` hold: a pair is one node twice, or two terms with
-linear forms that are equal as they stand or by a premise (the key of their equality is `true`
-or one of `ps`). An argument has to be below its application, as `value` reads it. -/
-def argsEq (inf : Array Info) (ps : List KNode) (na nb : Nat) : List Nat → List Nat → Bool
+are equal pairwise when the premises `ps` hold, whose key ids are `ts`: a pair is one node
+twice, or two terms with linear forms that are equal as they stand or by a premise (the key of
+their equality is `true` or one of `ps`), or two formulas with one truth value (`propsEq`). An
+argument has to be below its application, as `value` reads it. -/
+def argsEq (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
+    (na nb : Nat) : List Nat → List Nat → Bool
   | [], [] => true
   | x :: xs, y :: ys =>
     x < na && y < nb &&
@@ -96,14 +123,15 @@ def argsEq (inf : Array Info) (ps : List KNode) (na nb : Nat) : List Nat → Lis
       | some lx, some ly =>
         let k := normEq (lx.diff ly) true
         k == .const true || ps.contains k
-      | _, _ => false) &&
-    argsEq inf ps na nb xs ys
+      | _, _ => propsEq g inf tab ts x y) &&
+    argsEq g inf tab ps ts na nb xs ys
   | _, _ => false
 
-/-- Whether `l` is the conclusion of a congruence from the premises `ps`: the positive literal of
-an equality node over two applications of one function symbol, both Int-valued or both not,
-whose arguments are equal pairwise under `ps`. -/
-def congrLit (g : Array Node) (inf : Array Info) (ps : List KNode) (l : Int) : Bool :=
+/-- Whether `l` is the conclusion of a congruence from the premises `ps`, whose key ids are
+`ts`: the positive literal of an equality node over two applications of one function symbol,
+both Int-valued or both not, whose arguments are equal pairwise under the premises. -/
+def congrLit (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
+    (l : Int) : Bool :=
   let e := l.natAbs - 1
   decide (l > 0) &&
     match g[e]? with
@@ -111,7 +139,7 @@ def congrLit (g : Array Node) (inf : Array Info) (ps : List KNode) (l : Int) : B
       a < e && b < e &&
         match g[a]?, g[b]? with
         | some (.app f i xs), some (.app f' i' ys) =>
-          f == f' && i == i' && argsEq inf ps a b xs.toList ys.toList
+          f == f' && i == i' && argsEq g inf tab ps ts a b xs.toList ys.toList
         | _, _ => false
     | _ => false
 
@@ -286,9 +314,9 @@ def stepOk (idx : Conjuncts) (c : Cert) (inf : Array Info) (tab : Tab) (db : Arr
     | some ps => splitOk ps b a
     | none => false
   | .rup _ lits hints => rupOk db lits hints
-  | .congr _ lits => match premisesOf inf tab lits with
-    | some ps => lits.toList.any (congrLit c.nodes inf ps)
-    | none => false
+  | .congr _ lits => match premisesOf inf tab lits, clauseKeys inf tab lits with
+    | some ps, some ks => lits.toList.any (congrLit c.nodes inf tab ps (ks.map tab.negOf))
+    | _, _ => false
   | .obligation _ _ => true
   | .unjustified _ _ => false
 
