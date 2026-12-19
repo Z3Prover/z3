@@ -1097,6 +1097,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_lambda_instances(self):
+        # SET598^5: X is the intersection of Y and Z iff it is the largest
+        # common subset. The backward direction needs the comprehension
+        # instance V := lambda x. Y x & Z x of the goal's lambda, inside the
+        # iff. Without X <= Z, X may be larger than the intersection.
+        def problem(sub_z):
+            sub = "(![Xx:a]: ((X @ Xx) => (Y @ Xx)))" + (" & (![Xx:a]: ((X @ Xx) => (Z @ Xx)))" if sub_z else "")
+            return ("thf(a_type,type,a:$tType).\n"
+                    "thf(c,conjecture,![X:a>$o,Y:a>$o,Z:a>$o]: ((X = (^[Xx:a]: ((Y @ Xx) & (Z @ Xx)))) <=> "
+                    f"({sub} & ![V:a>$o]: ((![Xx:a]: ((V @ Xx) => (Y @ Xx)) & ![Xx:a]: ((V @ Xx) => (Z @ Xx))) => "
+                    "![Xx:a]: ((V @ Xx) => (X @ Xx)))))).\n")
+        for sub_z, options, proved in ((True, [], True), (False, [], False),
+                                       (True, ["tptp.lambda_instances=false"], False)):
+            with self.subTest(sub_z=sub_z, options=options):
+                (self.root / "meet.p").write_text(problem(sub_z))
+                result = self.run_z3("-tptp", "-T:3", *options, "meet.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_diagonal_witnesses(self):
         # Cantor: no G maps $i onto $i > $o (diagonal lambda x. ~ G x x), and
         # none maps onto $i > $i when s has no fixed point (lambda x. s (G x x)).

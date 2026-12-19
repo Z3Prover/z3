@@ -35,7 +35,8 @@ Abstract:
   BOOL_  (goal_induction,          "goal_induction",         true,   "instantiate induction rules over sets or predicates with the property {y | not F[c := y]} abstracted from a small closed formula F about a constant c, and rules forall V. not premises or V[t] concluding at a closed goal term t with {y | not F[t := y]}") \
   BOOL_  (diagonal_witnesses,      "diagonal_witnesses",     true,   "instantiate F in forall F. exists X. G X = F (a surjection onto functions) with Cantor's diagonal lambda x. d (G x x) for d = not or a function without fixed points") \
   BOOL_  (extremal_instances,      "extremal_instances",     true,   "instantiate set variables of axioms with the empty and full set when this removes a quantifier under a lambda, and retraction axioms forall x. s[x] = x whose left side has a lambda over x with goal constants, and surjections forall y. exists x. y = h(t) with goal constants c and h(c)") \
-  BOOL_  (singleton_sorts,         "singleton_sorts",        true,   "when an axiom forall x y : S. x = y or forall x : S. x = t holds, replace every term of sort S, or of a function sort into S, by one constant")
+  BOOL_  (singleton_sorts,         "singleton_sorts",        true,   "when an axiom forall x y : S. x = y or forall x : S. x = t holds, replace every term of sort S, or of a function sort into S, by one constant") \
+  BOOL_  (lambda_instances,        "lambda_instances",       true,   "instantiate predicate quantifiers at effectively universal positions in place with small lambdas of the same formula whose free variables are bound around them")
 
 Z3_DEFINE_MODULE_PARAMS(tptp, "tptp", TPTP_LIST, "TPTP frontend parameters");
 

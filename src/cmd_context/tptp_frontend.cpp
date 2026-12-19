@@ -7350,6 +7350,246 @@ public:
     }
 };
 
+// A quantifier forall V. phi over a predicate V equals
+// (forall V. phi) and phi[V := L] for any term L whose free variables are
+// bound outside of it, and exists V. phi equals (exists V. phi) or
+// phi[V := L]. Comprehension instances, such as V := lambda x. Y x & Z x for
+// the intersection in a goal X = (lambda x. Y x & Z x), are what
+// superposition provers find by unification with the lambda; E-matching on
+// V's applications does not build them. Each predicate quantifier at an
+// effectively universal position, including either side of an iff, is
+// instantiated in place with the small quantifier-free lambdas of its sort in
+// the same formula whose free variables are bound around it. The match is checked
+// without allocation; the rewrite is an equivalence.
+class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
+    static constexpr unsigned max_steps = 100000;
+    static constexpr unsigned max_lambda_size = 32;
+    static constexpr unsigned max_instances = 8;
+    using binder = std::pair<quantifier*, unsigned>;
+    struct lam {
+        quantifier* e;
+        svector<binder> ctx;
+    };
+    struct site {
+        svector<binder> ctx;
+        unsigned visits = 0;
+        bool universal = false;
+    };
+    array_util a;
+    vector<lam> m_lambdas;
+    obj_map<quantifier, unsigned> m_site_index;
+    vector<site> m_sites;
+    unsigned m_steps = 0;
+    obj_map<quantifier, ptr_vector<expr>> m_instances;
+    expr_ref_vector m_pinned;
+
+    static bool is_predicate(array_util& a, ast_manager& m, sort* s) {
+        return a.is_array(s) && get_array_arity(s) == 1 && m.is_bool(get_array_range(s));
+    }
+
+    // mask: 1 for positive, 2 for negative occurrences.
+    void walk(expr* e, unsigned mask, svector<binder>& ctx) {
+        if (++m_steps > max_steps || is_var(e))
+            return;
+        if (is_quantifier(e)) {
+            quantifier* q = to_quantifier(e);
+            if (is_lambda(q)) {
+                if (is_predicate(a, m, q->get_sort()) && m_lambdas.size() < 64)
+                    m_lambdas.push_back({q, ctx});
+                mask = 3;
+            }
+            else if (q->get_num_decls() == 1 && is_predicate(a, m, q->get_decl_sort(0))) {
+                unsigned idx;
+                if (!m_site_index.find(q, idx)) {
+                    idx = m_sites.size();
+                    m_sites.push_back(site());
+                    m_site_index.insert(q, idx);
+                }
+                site& s = m_sites[idx];
+                s.ctx = ctx;
+                ++s.visits;
+                s.universal |= (is_forall(q) && (mask & 1)) || (is_exists(q) && (mask & 2));
+            }
+            for (unsigned k = 0; k < q->get_num_decls(); ++k)
+                ctx.push_back({q, k});
+            walk(q->get_expr(), mask, ctx);
+            ctx.shrink(ctx.size() - q->get_num_decls());
+            return;
+        }
+        app* t = to_app(e);
+        unsigned flip = ((mask & 1) << 1) | ((mask & 2) >> 1);
+        if (m.is_not(t))
+            walk(t->get_arg(0), flip, ctx);
+        else if (m.is_and(t) || m.is_or(t)) {
+            for (expr* arg : *t)
+                walk(arg, mask, ctx);
+        }
+        else if (m.is_implies(t)) {
+            walk(t->get_arg(0), flip, ctx);
+            walk(t->get_arg(1), mask, ctx);
+        }
+        else {
+            for (expr* arg : *t)
+                walk(arg, 3, ctx);
+        }
+    }
+
+    // A lambda body that only applies a term to the bound variable is an
+    // eta-expansion, which E-matching and the projection witnesses cover.
+    static bool is_eta(array_util& a, quantifier* l) {
+        expr* b = l->get_expr();
+        return a.is_select(b) && to_app(b)->get_num_args() == 2 && is_var(to_app(b)->get_arg(1)) &&
+            to_var(to_app(b)->get_arg(1))->get_idx() == 0;
+    }
+
+    // The new index, at the site, of each free variable of l, or false.
+    bool remap(lam const& l, site const& s, unsigned_vector& idx, unsigned& max_free) {
+        expr_free_vars fv;
+        fv(l.e);
+        max_free = 0;
+        idx.reset();
+        for (unsigned i = 0; i < fv.size(); ++i) {
+            idx.push_back(UINT_MAX);
+            if (!fv.contains(i))
+                continue;
+            if (i >= l.ctx.size())
+                return false;
+            binder b = l.ctx[l.ctx.size() - 1 - i];
+            unsigned p = s.ctx.size();
+            for (unsigned k = 0; k < s.ctx.size(); ++k)
+                if (s.ctx[k] == b)
+                    p = k;
+            if (p == s.ctx.size())
+                return false;
+            idx[i] = s.ctx.size() - 1 - p;
+            max_free = i + 1;
+        }
+        return true;
+    }
+
+    struct cfg : public default_rewriter_cfg {
+        tptp_lambda_instance_simplifier& s;
+        cfg(tptp_lambda_instance_simplifier& s) : s(s) {}
+        bool reduce_quantifier(quantifier* old_q, expr* new_body, expr* const* new_patterns,
+                               expr* const* new_no_patterns, expr_ref& result, proof_ref& result_pr) {
+            auto* lams = s.m_instances.find_core(old_q);
+            if (!lams)
+                return false;
+            ast_manager& m = s.m;
+            expr_ref q2(m.update_quantifier(old_q, old_q->get_num_patterns(), new_patterns,
+                                            old_q->get_num_no_patterns(), new_no_patterns, new_body), m);
+            expr_ref_vector parts(m);
+            parts.push_back(q2);
+            var_subst subst(m, false);
+            th_rewriter rw(m);
+            // var 0 is V; the variables bound around the quantifier move down
+            // by one, which var_subst does only for bound variables.
+            expr_free_vars fv;
+            fv(new_body);
+            for (expr* L : lams->get_data().m_value) {
+                expr_ref_vector args(m);
+                args.push_back(L);
+                for (unsigned i = 1; i < fv.size(); ++i)
+                    args.push_back(fv.contains(i) ? (expr*)m.mk_var(i - 1, fv[i]) : (expr*)m.mk_true());
+                expr_ref inst = subst(new_body, args.size(), args.data());
+                rw(inst);
+                parts.push_back(inst);
+            }
+            result = is_forall(old_q) ? mk_and(parts) : mk_or(parts);
+            result_pr = nullptr;
+            return true;
+        }
+    };
+
+public:
+    tptp_lambda_instance_simplifier(ast_manager& m, dependent_expr_state& s) :
+        dependent_expr_simplifier(m, s), a(m), m_pinned(m) {}
+
+    char const* name() const override { return "tptp-lambda-instance"; }
+
+    void reduce() override {
+        if (proofs_enabled() || m.proofs_enabled() || qhead() != 0)
+            return;
+        for (unsigned i : indices()) {
+            if (m_fmls[i].dep())
+                return;
+            expr* f = m_fmls[i].fml();
+            if (!has_quantifiers(f))
+                continue;
+            m_lambdas.reset();
+            m_sites.reset();
+            m_site_index.reset();
+            m_instances.reset();
+            m_steps = 0;
+            svector<binder> ctx;
+            walk(f, 1, ctx);
+            if (m_steps > max_steps || m_lambdas.empty() || m_sites.empty())
+                continue;
+            // Which lambdas instantiate which sites, without allocation.
+            vector<std::pair<unsigned, unsigned>> matches;
+            unsigned_vector idx;
+            unsigned max_free;
+            obj_hashtable<quantifier> seen;
+            for (unsigned j = 0; j < m_lambdas.size(); ++j) {
+                lam const& l = m_lambdas[j];
+                // Impredicative lambdas, whose bodies quantify, as partial
+                // applications of definitions do, unfold the quantifier again.
+                if (is_eta(a, l.e) || get_num_exprs(l.e) > max_lambda_size ||
+                    has_quantifiers(l.e->get_expr()))
+                    continue;
+                for (unsigned k = 0; k < m_sites.size() && matches.size() < max_instances; ++k) {
+                    site const& s = m_sites[k];
+                    if (!s.universal || s.visits != 1)
+                        continue;
+                    quantifier* q = nullptr;
+                    for (auto const& kv : m_site_index)
+                        if (kv.m_value == k)
+                            q = kv.m_key;
+                    if (!q || q->get_decl_sort(0) != l.e->get_sort())
+                        continue;
+                    if (!remap(l, s, idx, max_free))
+                        continue;
+                    matches.push_back({j, k});
+                }
+            }
+            if (matches.empty())
+                continue;
+            var_subst vs(m, false);
+            unsigned num_inst = 0;
+            for (auto [j, k] : matches) {
+                lam const& l = m_lambdas[j];
+                site const& s = m_sites[k];
+                quantifier* q = nullptr;
+                for (auto const& kv : m_site_index)
+                    if (kv.m_value == k)
+                        q = kv.m_key;
+                remap(l, s, idx, max_free);
+                expr_ref_vector sub(m);
+                for (unsigned i = 0; i < max_free; ++i) {
+                    if (idx[i] == UINT_MAX)
+                        sub.push_back(m.mk_true());
+                    else
+                        sub.push_back(m.mk_var(idx[i], l.ctx[l.ctx.size() - 1 - i].first->get_decl_sort(l.ctx[l.ctx.size() - 1 - i].second)));
+                }
+                expr_ref L(l.e, m);
+                if (max_free > 0)
+                    L = vs(l.e, sub.size(), sub.data());
+                m_pinned.push_back(L);
+                m_instances.insert_if_not_there(q, ptr_vector<expr>()).push_back(L);
+                ++num_inst;
+                IF_VERBOSE(3, verbose_stream() << "(tptp.lambda-instance " << q->get_decl_name(0) << " " << mk_pp(L, m) << ")\n");
+            }
+            cfg c(*this);
+            rewriter_tpl<cfg> rw(m, false, c);
+            expr_ref r(m);
+            rw(f, r);
+            if (r != f)
+                m_fmls.update(i, dependent_expr(m, r, nullptr, nullptr));
+        }
+        m_instances.reset();
+    }
+};
+
 // Uninterpreted constants of function sort A1 -> .. -> An -> B that occur
 // only as heads of full applications c a1 .. an are first-order symbols in
 // curried array clothing. Replacing each full application by f_c(a1, .., an)
@@ -10742,11 +10982,14 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
             bool do_diagonal = tptp().diagonal_witnesses();
             bool do_extremal = tptp().extremal_instances();
             bool do_singleton = tptp().singleton_sorts();
-            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift, do_goal_induction, do_diagonal, do_extremal, do_singleton, goal_info = p.goal_info()](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
+            bool do_lambda_instances = tptp().lambda_instances();
+            simplifier_factory factory = [do_lambda, do_leibniz, do_equational, do_witness, do_function_witness, do_leibniz_variables, choice, bounded_overlaps, do_uncurry, do_narrowing, do_injectivity, do_unification, do_lift, do_goal_induction, do_diagonal, do_extremal, do_singleton, do_lambda_instances, goal_info = p.goal_info()](ast_manager& m, params_ref const& p, dependent_expr_state& st) {
                 scoped_ptr<then_simplifier> t = alloc(then_simplifier, m, p, st);
                 t->add_simplifier(alloc(rewriter_simplifier, m, p, st));
                 if (do_singleton)
                     t->add_simplifier(alloc(tptp_singleton_sort_simplifier, m, st));
+                if (do_lambda_instances)
+                    t->add_simplifier(alloc(tptp_lambda_instance_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_definition_witness_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_primitive_witness_simplifier, m, st));
