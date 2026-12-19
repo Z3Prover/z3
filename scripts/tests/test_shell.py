@@ -1097,6 +1097,27 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_surjective_endofunction_singletons(self):
+        declarations = ("thf(tm_type,type,tm:$i>$i>$i).\n"
+                        "thf(th_type,type,th:($i>$i)>$i).\n"
+                        "thf(a_type,type,a:$i).\nthf(b_type,type,b:$i).\n")
+        onto = "![G:$i>$i]: ((tm @ (th @ G)) = G)"
+        fixed = "![F:$i>$i]: ?[N:$i]: ((tm @ (F @ N)) = (tm @ N))"
+        cases = [
+            (f"({onto}) => ({fixed})", [], True),
+            (fixed, [], False),
+            (f"({onto}) => ({fixed})", ["tptp.singleton_sorts=false"], False),
+            (f"(({onto}) | (a != b)) => (a = b)", [], False),
+            (f"~ ({onto})", [], False),
+        ]
+        for formula, options, proved in cases:
+            with self.subTest(formula=formula, options=options):
+                (self.root / "surjective.p").write_text(
+                    declarations + f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:3", *options, "surjective.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_lambda_instances(self):
         # SET598^5: X is the intersection of Y and Z iff it is the largest
         # common subset. The backward direction needs the comprehension

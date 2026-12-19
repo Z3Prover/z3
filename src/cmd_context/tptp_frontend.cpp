@@ -7326,11 +7326,42 @@ class tptp_singleton_sort_simplifier : public dependent_expr_simplifier {
         return m_base.contains(s);
     }
 
+    // A surjection S -> (S -> S) forces S to be a singleton by
+    // diagonalization with two distinct values.
+    sort* surjective_endofunctions(quantifier* q) {
+        if (q->get_num_decls() != 1)
+            return nullptr;
+        sort* fun = q->get_decl_sort(0);
+        if (!a.is_array(fun) || get_array_arity(fun) != 1)
+            return nullptr;
+        sort* s = get_array_domain(fun, 0);
+        if (!m.is_uninterp(s) || get_array_range(fun) != s)
+            return nullptr;
+        expr *l, *r;
+        if (!m.is_eq(q->get_expr(), l, r))
+            return nullptr;
+        if (is_var(r) && !is_var(l))
+            std::swap(l, r);
+        if (!is_var(l) || to_var(l)->get_idx() != 0 || !a.is_select(r))
+            return nullptr;
+        app* encoded = to_app(r);
+        if (encoded->get_num_args() != 2 || has_free_vars(encoded->get_arg(0)) ||
+            !a.is_select(encoded->get_arg(1)))
+            return nullptr;
+        app* index = to_app(encoded->get_arg(1));
+        if (index->get_num_args() != 2 || has_free_vars(index->get_arg(0)) ||
+            index->get_arg(1) != l)
+            return nullptr;
+        return s;
+    }
+
     // The sort S of forall x y : S. x = y or forall x : S. x = t.
     sort* singleton_axiom(expr* e) {
         if (!is_forall(e))
             return nullptr;
         quantifier* q = to_quantifier(e);
+        if (sort* s = surjective_endofunctions(q))
+            return s;
         unsigned n = q->get_num_decls();
         expr *l, *r;
         if (!m.is_eq(q->get_expr(), l, r))
