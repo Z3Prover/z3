@@ -7359,7 +7359,11 @@ public:
 // V's applications does not build them. Each predicate quantifier at an
 // effectively universal position, including either side of an iff, is
 // instantiated in place with the small quantifier-free lambdas of its sort in
-// the same formula whose free variables are bound around it. The match is checked
+// the same formula whose free variables are bound around it. It is also
+// instantiated with the complements lambda y. ~ Q y of the predicates Q of
+// its sort bound around it that become Skolem constants, as in
+// well-founded induction, where the minimal element of the complement of
+// the goal predicate refutes the goal. The match is checked
 // without allocation; the rewrite is an equivalence.
 class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
     static constexpr unsigned max_steps = 100000;
@@ -7381,6 +7385,9 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
     vector<site> m_sites;
     unsigned m_steps = 0;
     obj_map<quantifier, ptr_vector<expr>> m_instances;
+    // Quantifiers that are effectively existential, whose variables become
+    // Skolem constants.
+    obj_hashtable<quantifier> m_skolem;
     expr_ref_vector m_pinned;
 
     static bool is_predicate(array_util& a, ast_manager& m, sort* s) {
@@ -7410,6 +7417,8 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
                 ++s.visits;
                 s.universal |= (is_forall(q) && (mask & 1)) || (is_exists(q) && (mask & 2));
             }
+            if ((is_exists(q) && mask == 1) || (is_forall(q) && mask == 2))
+                m_skolem.insert(q);
             for (unsigned k = 0; k < q->get_num_decls(); ++k)
                 ctx.push_back({q, k});
             walk(q->get_expr(), mask, ctx);
@@ -7432,6 +7441,30 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
             for (expr* arg : *t)
                 walk(arg, 3, ctx);
         }
+    }
+
+    // Whether var idx occurs in e only as the head of applications, as
+    // predicates used as sets do. Variables in equations such as
+    // P = lambda x. t get their instances from the equation. Conservative
+    // when the budget runs out.
+    bool only_applied(expr* e, unsigned idx, unsigned& budget) {
+        if (budget == 0)
+            return false;
+        --budget;
+        if (is_var(e))
+            return to_var(e)->get_idx() != idx;
+        if (is_quantifier(e)) {
+            quantifier* q = to_quantifier(e);
+            return only_applied(q->get_expr(), idx + q->get_num_decls(), budget);
+        }
+        app* t = to_app(e);
+        unsigned i = 0;
+        if (a.is_select(t) && is_var(t->get_arg(0)))
+            i = 1;
+        for (; i < t->get_num_args(); ++i)
+            if (!only_applied(t->get_arg(i), idx, budget))
+                return false;
+        return true;
     }
 
     // A lambda body that only applies a term to the bound variable is an
@@ -7521,15 +7554,41 @@ public:
             m_site_index.reset();
             m_instances.reset();
             m_steps = 0;
+            m_skolem.reset();
             svector<binder> ctx;
             walk(f, 1, ctx);
-            if (m_steps > max_steps || m_lambdas.empty() || m_sites.empty())
+            if (m_steps > max_steps || m_sites.empty())
                 continue;
             // Which lambdas instantiate which sites, without allocation.
             vector<std::pair<unsigned, unsigned>> matches;
+            // Complement instances V := lambda y. ~ Q y, Vampire's primitive
+            // instantiation with negation, for each predicate Q of the
+            // site's sort bound around it that becomes a Skolem constant:
+            // (site, position of Q's binder in the site's context).
+            vector<std::pair<unsigned, unsigned>> complements;
             unsigned_vector idx;
             unsigned max_free;
-            obj_hashtable<quantifier> seen;
+            for (unsigned k = 0; k < m_sites.size(); ++k) {
+                site const& s = m_sites[k];
+                if (!s.universal || s.visits != 1)
+                    continue;
+                quantifier* q = nullptr;
+                for (auto const& kv : m_site_index)
+                    if (kv.m_value == k)
+                        q = kv.m_key;
+                if (!q)
+                    continue;
+                unsigned budget = 10000;
+                bool applied = false;
+                for (unsigned p = 0; p < s.ctx.size() && complements.size() < max_instances; ++p) {
+                    binder b = s.ctx[p];
+                    if (!m_skolem.contains(b.first) || b.first->get_decl_sort(b.second) != q->get_decl_sort(0))
+                        continue;
+                    if (!applied && !(applied = only_applied(q->get_expr(), 0, budget)))
+                        break;
+                    complements.push_back({k, p});
+                }
+            }
             for (unsigned j = 0; j < m_lambdas.size(); ++j) {
                 lam const& l = m_lambdas[j];
                 // Impredicative lambdas, whose bodies quantify, as partial
@@ -7552,10 +7611,29 @@ public:
                     matches.push_back({j, k});
                 }
             }
-            if (matches.empty())
+            if (matches.empty() && complements.empty())
                 continue;
             var_subst vs(m, false);
             unsigned num_inst = 0;
+            for (auto [k, p] : complements) {
+                site const& s = m_sites[k];
+                quantifier* q = nullptr;
+                for (auto const& kv : m_site_index)
+                    if (kv.m_value == k)
+                        q = kv.m_key;
+                sort* ps = q->get_decl_sort(0);
+                sort* dom = get_array_domain(ps, 0);
+                symbol y("y");
+                expr_ref Q(m.mk_var(s.ctx.size() - p, ps), m);
+                expr_ref y0(m.mk_var(0, dom), m);
+                expr_ref app(a.mk_select(Q, y0), m);
+                expr_ref body(m.mk_not(app), m);
+                expr_ref L(m.mk_lambda(1, &dom, &y, body), m);
+                m_pinned.push_back(L);
+                m_instances.insert_if_not_there(q, ptr_vector<expr>()).push_back(L);
+                ++num_inst;
+                IF_VERBOSE(3, verbose_stream() << "(tptp.lambda-instance " << q->get_decl_name(0) << " " << mk_pp(L, m) << ")\n");
+            }
             for (auto [j, k] : matches) {
                 lam const& l = m_lambdas[j];
                 site const& s = m_sites[k];

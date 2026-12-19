@@ -1116,6 +1116,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_complement_instances(self):
+        # SEV382^5: well-founded induction. Every nonempty set has an
+        # R-minimal element, so the complement lambda y. ~ P y of the goal
+        # predicate, if nonempty, has a minimal element at which the
+        # induction step fails. Without the step, P need not hold.
+        def problem(step):
+            ind = (" & ![Xx:a]: ((![Xy:a]: ((Xr @ Xy @ Xx) => (P @ Xy))) => (P @ Xx))" if step else "")
+            return ("thf(a_type,type,a:$tType).\n"
+                    "thf(c,conjecture,![Xr:a>a>$o,P:a>$o]: (((![Xs:a>$o]: ((?[Xz:a]: (Xs @ Xz)) => "
+                    "?[Xy:a]: ((Xs @ Xy) & ![Xw:a]: ((Xr @ Xw @ Xy) => ~ (Xs @ Xw)))))"
+                    f"{ind}) => ![Xx:a]: (P @ Xx))).\n")
+        for step, options, proved in ((True, [], True), (False, [], False),
+                                      (True, ["tptp.lambda_instances=false"], False)):
+            with self.subTest(step=step, options=options):
+                (self.root / "wf.p").write_text(problem(step))
+                result = self.run_z3("-tptp", "-T:3", *options, "wf.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_diagonal_witnesses(self):
         # Cantor: no G maps $i onto $i > $o (diagonal lambda x. ~ G x x), and
         # none maps onto $i > $i when s has no fixed point (lambda x. s (G x x)).
