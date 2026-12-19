@@ -105,6 +105,7 @@
 | Complement instances | 2451 | 2390 | 202 | 4495 |
 | Witness sets (initial, regressions) | 2440 | 2390 | 205 | 4495 |
 | Witness sets (refined) | 2447 | 2390 | 203 | 4495 |
+| Projection congruence | 2447 | 2390 | 203 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -203,6 +204,7 @@
 | SET598^5 and 1 more: in-place lambda instances of predicate quantifiers | 0 | 2 | 2 |
 | SEV382^5: complement instances of Skolem predicates (well-founded induction) | 0 | 1 | 1 |
 | SEV384^5: goal-related witness-set instances | 0 | 1 | 1 |
+| SEV166^5: universal function congruence by projections | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -5522,6 +5524,51 @@ The other five (`ITP040^2`, `ITP180^2`, `ITP193^2`, `ITP234^3`,
 `NUM658^4`) were solved by both binaries on recheck. There were no
 paired losses, contradictory verdicts, or new errors. The adjusted
 total is **2,438**; the table and graphic show the measured 2,447.
+
+## Cycle: Church-pair congruence (SEV166^5)
+
+**Problem.** `SEV166^5` asks whether the Church-encoded pairs
+`λg. g x y` and `λg. g u v` are equal exactly when `x = u` and `y = v`.
+The pinned Vampire run took 0.420 s; the previous Z3 binary gave up or
+timed out.
+
+**Informal proof.** If the encoded pairs are equal, apply both to
+`λa b. a` to obtain `x = u`, and to `λa b. b` to obtain `y = v`.
+Conversely, substituting equal components gives equal encoded pairs.
+
+**Vampire's inference.** Its derivation applies argument congruence to
+the lambda equality, beta-reduces, and uses equality factoring with
+the two projections to derive the component equalities.
+
+**Change.** The TPTP projection simplifier replaces
+`∀F. F s₁ … sₙ = F t₁ … tₙ` by the conjunction of component equalities
+when the argument sorts all equal the final result sort, so each
+projection exists. The arguments must not depend on `F`; outer
+variables are shifted when its binder is removed. Congruence proves
+the reverse implication, making the replacement an equivalence even
+under negation. Existential quantifiers and incompatible sorts are
+not rewritten.
+
+**Tests.** `test_tptp_projection_congruence` covers the Church-pair
+equivalence, an existential constant-function counterexample, and a
+singleton result sort. The previous binary fails the positive case.
+The refined solver passes all 153 native tests and the shell suite
+except the pre-existing `test_log_extension_diagnostic` failure.
+Basic solving, Python bindings and CLI help also work.
+
+**Sweep.** Commit `c417251ee` measured 2,447 solves, the same as the
+previous sweep. All ten changed verdicts were rechecked with both
+binaries at the five-second timeout:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEV166^5` | Timeout | Theorem 0.017 s | Theorem 0.420 s |
+
+The other nine (`GRA155^1`, `ITP140^2`, `ITP173^2`, `ITP193^2`,
+`ITP214^2`, `ITP234^1`, `ITP234^3`, `SEU734^1`, `SEU735^1`) were
+solved by both binaries on recheck. There were no paired losses,
+contradictory verdicts, or new errors. The adjusted total is **2,439**;
+the table and graphic show the measured 2,447.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
