@@ -25,8 +25,16 @@ linear form is a pair (LIN, DEN): the value LIN / DEN, with DEN a positive integ
 clear the denominators. An application of an uninterpreted function (node kinds fi, fr) is a
 variable too, of its own node: the keys do not relate it to its arguments. The congruence step
 (`c`, congruence_ok) does.
+
+Integer division by a numeral K that is not 0 (node kinds `div A K` and `mod A K D`: SMT-LIB's
+Euclidean div and mod, Lean's `/` and `%` on Int), of a term A with an integer-valued linear
+form. The quotient is a variable of its own node n, with the definition K * n <= A and
+A <= K * n + |K| - 1 (the key defs[n], which a `d` step checks a clause against). The remainder
+is the linear form A - K * D when D is the node `div A K`; it needs no definition, its bounds
+are the quotient's. Any other div or mod node is an integer variable without a definition.
 """
 import math
+import re
 import sys
 from fractions import Fraction
 
@@ -134,6 +142,13 @@ def norm_eq(t, positive):
 
 # Applications of uninterpreted functions, Int- and Real-valued: a function number, then nodes.
 APPLICATIONS = ("fi", "fr")
+# The integer quotient and remainder of a node by an integer numeral: `div A K`, and `mod A K D`
+# with D the node `div A K`.
+DIVISIONS = ("div", "mod")
+# A node id and a divisor as Z3Checker.parse reads them (Lean's String.toNat?, String.toInt?):
+# digits, `_` between digits, `-` before an integer; no `+`.
+NATURAL = re.compile(r"[0-9]+(_[0-9]+)*")
+INTEGER = re.compile(r"-?[0-9]+(_[0-9]+)*")
 
 
 def congruence_ok(nodes, keys, premises, lit):
@@ -168,6 +183,8 @@ def children(kind, args):
     """The child nodes among a node's arguments: not a name, a numeral or a function number."""
     if kind in ("iv", "rv", "bv", "k"):
         return ()
+    if kind in DIVISIONS:
+        return (args[0],) + tuple(args[2:])
     return args[1:] if kind == "*" or kind in APPLICATIONS else args
 
 
@@ -274,6 +291,20 @@ class Keys:
                     else:
                         q = Fraction(args[0])
                         L = (lin_scale(subs[0][0], q.numerator), subs[0][1] * q.denominator)
+            elif kind in DIVISIONS:
+                # an integer variable of its own (Lean: Z3Checker.divInfo, modLin)
+                a, k = args[0], args[1]
+                L, K = ((((2 * n, 1),), 0), 1), I(("atom", n, True))
+                la = lin(a)
+                if k != 0 and la is not None and frac_is_int(la):
+                    if kind == "div":
+                        # the quotient q of a by k: k * q <= a and a <= k * q + |k| - 1
+                        scaled = (lin_scale(L[0], k), 1)
+                        above = (lin_add_const(scaled[0], abs(k) - 1), 1)
+                        D = F(True, [I(norm_le(frac_diff(scaled, la))), I(norm_le(frac_diff(la, above)))])
+                    elif a < args[2] < n and self.nodes[args[2]] == ("div", (a, k)):
+                        # the remainder of a by k is a - k * q, q the quotient node
+                        L = frac_add(la, (lin_scale((((2 * args[2], 1),), 0), k), 1), -1)
             elif kind == "bv":
                 K = I(("b", n, True))
             elif kind == "T":
@@ -521,6 +552,15 @@ def check(text):
                 raise ValueError("nodes out of order")
             if kind in ("iv", "rv", "bv"):
                 args = (parts[2],)
+            elif kind in DIVISIONS:
+                # As Z3Checker.parse reads the line: the words before ` ; `, node ids without a sign
+                # and an integer divisor without `+`. A divisor 0 is not a node: SMT-LIB leaves
+                # (div x 0) open.
+                words = rest.split(" ; ")[0].split()[2:]
+                if len(words) != (2 if kind == "div" else 3) or not INTEGER.fullmatch(words[1]) \
+                        or int(words[1]) == 0 or not all(NATURAL.fullmatch(w) for w in words[:1] + words[2:]):
+                    raise ValueError("%s: a node, a divisor that is not 0%s" % (kind, ", a node" * (kind == "mod")))
+                args = tuple(int(w) for w in words)
             elif kind in ("k",):
                 args = (Fraction(parts[2]),)
             elif kind == "*":

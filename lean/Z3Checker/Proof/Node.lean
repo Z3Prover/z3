@@ -173,10 +173,33 @@ theorem value_app {g : Array Node} {n f : Nat} {isInt : Bool} {xs : Array Nat}
       (if isInt then (v.floor : Rat) else v, false) := by
   rw [value]; simp only [h]
 
+/-- A quotient is valued by Euclidean division of the value of its argument, rounded down. -/
+theorem value_idiv {g : Array Node} {n a : Nat} {k : Int} (h : g[n]? = some (.idiv a k))
+    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
+    (value g ρ σ β φ n).1 = (((if a < n then value g ρ σ β φ a else (0, false)).1.floor / k : Int) : Rat) := by
+  rw [value]; simp only [h]; rfl
+
+/-- A remainder is valued by Euclidean division of the value of its argument, rounded down. -/
+theorem value_imod {g : Array Node} {n a d : Nat} {k : Int} (h : g[n]? = some (.imod a k d))
+    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
+    (value g ρ σ β φ n).1 = (((if a < n then value g ρ σ β φ a else (0, false)).1.floor % k : Int) : Rat) := by
+  rw [value]; simp only [h]; rfl
+
+/-- Euclidean division by `k ≠ 0`, in the rationals: `k * (z / k) ≤ z ≤ k * (z / k) + (|k| - 1)`. -/
+theorem ediv_bounds (z : Int) {k : Int} (hk : k ≠ 0) :
+    (k : Rat) * ((z / k : Int) : Rat) ≤ (z : Rat) ∧
+      (z : Rat) ≤ (k : Rat) * ((z / k : Int) : Rat) + ((((k.natAbs : Int) - 1 : Int)) : Rat) := by
+  have h1 := Int.emod_nonneg z hk
+  have h2 := Int.emod_lt z hk
+  have h3 := Int.emod_def z k
+  have lo : k * (z / k) ≤ z := by omega
+  have hi : z ≤ k * (z / k) + ((k.natAbs : Int) - 1) := by omega
+  exact ⟨by exact_mod_cast lo, by exact_mod_cast hi⟩
+
 /-- A node whose value is a number whatever is below it: every kind of term but `ite`, whose
 value is that of a branch. -/
 def Node.isTerm : Node → Bool
-  | .iv | .rv | .app .. | .num _ | .add _ | .sub _ | .neg _ | .mul _ _ => true
+  | .iv | .rv | .app .. | .idiv .. | .imod .. | .num _ | .add _ | .sub _ | .neg _ | .mul _ _ => true
   | _ => false
 
 /-- The truth-value part of the value of such a node is `false`. -/
@@ -364,9 +387,48 @@ theorem iteInfo_spec {tab : Tab} (hg : tab.Good) (n : Nat) (la lb : Frac) {nc kc
       KNode.evalWith_congr ν β nv (normEq (v.diff lb) true)
       (keyEval A.2.nodes ν β nv) (fun _ => false) (by simp)]
 
+theorem divInfo_spec {tab : Tab} (hg : tab.Good) (n : Nat) (k : Int) (la : Frac) :
+    let r := divInfo tab n k la
+    let kq := (termVar n true).smul k
+    r.2.Good ∧ tab.Le r.2 ∧ r.1.key < r.2.nodes.size ∧ r.1.defn < r.2.nodes.size ∧
+      r.1.lin = some (termVar n true) ∧
+      (∀ (ν : IVal) (β nv : Nat → Bool), keyEval r.2.nodes ν β nv r.1.key = nv n) ∧
+      (∀ (ν : IVal) (β nv : Nat → Bool), keyEval r.2.nodes ν β nv r.1.defn =
+        ((normLe (kq.diff la)).evalWith ν β nv (fun _ => false) &&
+          (normLe (la.diff (kq.add (Frac.num (((k.natAbs : Int) - 1 : Int) : Rat))))).evalWith ν β nv
+            (fun _ => false))) := by
+  unfold divInfo
+  dsimp only
+  generalize ((termVar n true).smul k).diff la = t1
+  generalize la.diff (((termVar n true).smul k).add (Frac.num (((k.natAbs : Int) - 1 : Int) : Rat))) = t2
+  have br := intern_builds hg (.atom n true) (by simp [KNode.members])
+  generalize tab.intern (.atom n true) = r at br ⊢
+  have bl := intern_builds br.1 (normLe t1) (by simp)
+  generalize r.2.intern (normLe t1) = lo at bl ⊢
+  have bh := intern_builds bl.1 (normLe t2) (by simp)
+  generalize lo.2.intern (normLe t2) = hi at bh ⊢
+  have bd := flatten_builds bh.1 true [lo.1, hi.1] (by
+    intro x hx; simp at hx
+    rcases hx with rfl | rfl
+    · exact Nat.lt_of_lt_of_le bl.2.2.1 bh.2.1.size
+    · exact bh.2.2.1)
+  generalize flatten hi.2 true [lo.1, hi.1] = d at bd ⊢
+  have l234 := bl.2.1.trans (bh.2.1.trans bd.2.1)
+  refine ⟨bd.1, br.2.1.trans l234, Nat.lt_of_lt_of_le br.2.2.1 l234.size, bd.2.2.1, rfl, ?_, ?_⟩
+  · intro ν β nv
+    rw [l234.keyEval ν β nv br.2.2.1, br.2.2.2]
+    simp [KNode.evalWith]
+  · intro ν β nv
+    rw [bd.2.2.2]
+    simp only [comb, List.all_cons, List.all_nil, Bool.and_true, ↓reduceIte]
+    rw [bh.2.1.keyEval ν β nv bl.2.2.1, bl.2.2.2, bh.2.2.2]
+    dsimp only
+    rw [KNode.evalWith_congr ν β nv (normLe t1) (keyEval r.2.nodes ν β nv) (fun _ => false) (by simp),
+      KNode.evalWith_congr ν β nv (normLe t2) (keyEval lo.2.nodes ν β nv) (fun _ => false) (by simp)]
+
 theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : Node}
     (hg : tab.Good) (hc : HasConsts tab) (hi : InfoOk g tab infos) (hgn : g[infos.size]? = some node) :
-    let r := nodeInfo infos infos.size node tab
+    let r := nodeInfo g infos infos.size node tab
     r.2.Good ∧ tab.Le r.2 ∧ InfoOk g r.2 (infos.push r.1) := by
   -- the children, as `value` reads them
   have h0 : 0 < tab.nodes.size := (Array.getElem?_eq_some_iff.mp hc.1).1
@@ -416,6 +478,67 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
     intro hint; subst hint
     rw [value_app hgn]
     exact ⟨_, rfl⟩
+  | idiv a k =>
+    have hval := value_idiv hgn
+    -- a variable of its own, whatever the divisor and the argument are
+    have hown : ∀ l, some (termVar infos.size true) = some l → ∀ (ρ : Nat → Int) (σ : Nat → Rat)
+        (β : Nat → Bool) (φ : Funs), l.Rep (av g ρ σ β φ) (value g ρ σ β φ infos.size).1 := by
+      intro l hl ρ σ β φ; cases hl
+      exact rep_termVar _ _ _ _ _ _ _ (fun _ => ⟨_, hval ρ σ β φ⟩)
+    simp only [nodeInfo]
+    split
+    · rename_i la hla
+      split
+      · -- a divisor that is not 0 and an integer-valued argument: the definition holds
+        rename_i hk
+        simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hk
+        obtain ⟨g', le, klt, dlt, hl, kev, dev⟩ := divInfo_spec hg infos.size k la
+        refine ⟨g', le, (hi.mono le).push _ klt ?_ ?_ ?_ dlt ?_⟩
+        · intro ρ σ β φ; rw [kev]
+        · intro l hl' ρ σ β φ; rw [hl] at hl'; exact hown l hl' ρ σ β φ
+        · intro l _ ρ σ β φ; exact isTerm_snd hgn rfl ρ σ β φ
+        · intro ρ σ β φ
+          have ha := hlin a la hla ρ σ β φ
+          obtain ⟨z, hz⟩ := Frac.rep_int ha hk.2
+          have hq := hown _ rfl ρ σ β φ
+          rw [hval, hz, Rat.floor_intCast] at hq
+          rw [hz] at ha
+          have hkq := Frac.rep_smul (k : Rat) hq
+          have hb := ediv_bounds z hk.1
+          rw [dev, normLe_eval, normLe_eval, decide_eq_true ((Frac.cmp_signs hkq ha).1.mpr hb.1),
+            decide_eq_true ((Frac.cmp_signs ha (Frac.rep_add hkq (Frac.rep_num _ _))).1.mpr hb.2)]
+          rfl
+      · exact finish_arith hg hc hi (isTerm_snd hgn rfl) _ hown
+    · exact finish_arith hg hc hi (isTerm_snd hgn rfl) _ hown
+  | imod a k d =>
+    have hval := value_imod hgn
+    apply finish_arith hg hc hi (isTerm_snd hgn rfl)
+    intro l hl ρ σ β φ; cases hl
+    have hown : (termVar infos.size true).Rep (av g ρ σ β φ) (value g ρ σ β φ infos.size).1 :=
+      rep_termVar _ _ _ _ _ _ _ (fun _ => ⟨_, hval ρ σ β φ⟩)
+    unfold modLin
+    split
+    · rename_i la a' k' hla hgd
+      split
+      · -- `d` is the quotient of the same argument by the same divisor: `a % k = a - k * (a / k)`
+        rename_i hk
+        simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq, decide_eq_true_eq] at hk
+        obtain ⟨⟨⟨⟨⟨hk0, hint⟩, rfl⟩, rfl⟩, had⟩, hdn⟩ := hk
+        have han : a' < infos.size := Nat.lt_trans had hdn
+        have ha := hlin a' la hla ρ σ β φ
+        obtain ⟨z, hz⟩ := Frac.rep_int ha hint
+        have hvd := value_idiv hgd ρ σ β φ
+        have hvn := hval ρ σ β φ
+        simp only [han, had, ↓reduceIte] at ha hz hvd hvn
+        rw [hz] at ha
+        rw [hz, Rat.floor_intCast] at hvd hvn
+        have hd := rep_termVar g ρ σ β φ d true (fun _ => ⟨_, hvd⟩)
+        rw [hvd] at hd
+        refine (Frac.rep_sub ha (Frac.rep_smul (k' : Rat) hd)).congr ?_
+        rw [hvn, Int.emod_def]
+        push_cast; rfl
+      · exact hown
+    · exact hown
   | num k =>
     apply finish_arith hg hc hi (isTerm_snd hgn rfl)
     intro l hl ρ σ β φ; simp at hl; subst hl

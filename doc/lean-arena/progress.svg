@@ -4,9 +4,9 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 173: 78 inference rules, 57 with a unit test; 163 unit tests, 127 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 174: 78 inference rules, 57 with a unit test; 164 unit tests, 128 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 31 accept, 8 partial, 1 fail, 17 unsupported, 21 no case.</text>
-<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 10 accept, 4 partial, 2 fail, 8 unsupported, 10 no case.</text>
+<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 13 accept, 2 partial, 2 fail, 7 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
 Group: 
 Scripts: ACCEPT; verified checker: PARTIAL
@@ -1570,7 +1570,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll(x, Or(Not(x == a), P(x)))) == (ForAll(x, P(a))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="974.5" cy="726.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="726.0" r="1.9" fill="#c084fc"/></g>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 57 tests (56 aimed); accept: scripts 16, verified 10/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 58 tests (57 aimed); accept: scripts 16, verified 13/34</text>
 <g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: PARTIAL; verified checker: PARTIAL
@@ -2008,20 +2008,20 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(p), If(p, x, y) == x): accepted, mutant skipped</title><circle cx="837.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="837.5" cy="858.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log farkas"><title>log farkas: a linear arithmetic lemma with Farkas coefficients
 Group: Clause log (sat.smt)
-Scripts: ACCEPT; verified checker: PARTIAL
+Scripts: ACCEPT; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
   Int, binary: ACCEPT / ACCEPT, 2
   Int, binary, with applications: ACCEPT / ACCEPT, 2
   Int, ternary: ACCEPT / ACCEPT, 1
   Int, unit: ACCEPT / ACCEPT, 3
-  Int, wide: ACCEPT / PARTIAL, 2
+  Int, wide: ACCEPT / ACCEPT, 2
   Real, binary: ACCEPT / ACCEPT, 1
   Real, binary, with applications: ACCEPT / ACCEPT, 1
   Real, ternary: ACCEPT / ACCEPT, 1
   Real, unit: ACCEPT / ACCEPT, 3
 Unit tests (scripts / verified):
   log-farkas/int-bound-split: ACCEPT / ACCEPT
-  log-farkas/int-division: ACCEPT / UNSUPPORTED
+  log-farkas/int-division: ACCEPT / ACCEPT
   log-farkas/int-equal-opposite-bounds: ACCEPT / ACCEPT
   log-farkas/int-excluded-bound: ACCEPT / ACCEPT
   log-farkas/int-pairwise-sum: ACCEPT / ACCEPT
@@ -2032,7 +2032,7 @@ Unit tests (scripts / verified):
   log-farkas/real-uf-bound-split: ACCEPT / ACCEPT</title>
 <rect x="864.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/>
 <path d="M906.0 847.0a11 11 0 0 0 0 22 Z" fill="#34d399"/>
-<path d="M906.0 847.0a11 11 0 0 1 0 22 Z" fill="#fb923c"/>
+<path d="M906.0 847.0a11 11 0 0 1 0 22 Z" fill="#34d399"/>
 <circle cx="906.0" cy="858.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/>
 <line x1="906.0" y1="847.0" x2="906.0" y2="869.0" stroke="#111827" stroke-width="0.8"/>
 <text x="906.0" y="883.0" font-size="10" text-anchor="middle" fill="#e5e7eb">farkas</text>
@@ -2119,10 +2119,9 @@ Route: verified checker (z3check): ACCEPT
 <g data-rule="log-farkas/int-division verified"><title>Unit test log-farkas/int-division (rule log farkas)
 Input: lean/python/data/arena/rules/log-farkas/int-division/input.smt2
 Exercises: a Farkas lemma over integer division (div/mod terms)
-Route: verified checker (z3check): UNSUPPORTED
-  Int, wide: UNSUPPORTED
-    step Or(5 &lt;= x, Not(x%2 &gt;= 0), Not(x == 2*(x/2) + x%2), Not(x/2 == 3)): unsupported, mutant rejected
-      unsupported operator: %</title><circle cx="913.0" cy="844.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="913.0" cy="844.2" r="1.9" fill="#c084fc"/></g>
+Route: verified checker (z3check): ACCEPT
+  Int, wide: ACCEPT (expects ACCEPT)
+    step Or(5 &lt;= x, Not(x%2 &gt;= 0), Not(x == 2*(x/2) + x%2), Not(x/2 == 3)): accepted, mutant rejected</title><circle cx="913.0" cy="844.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="913.0" cy="844.2" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-farkas/int-equal-opposite-bounds verified"><title>Unit test log-farkas/int-equal-opposite-bounds (rule log farkas)
 Input: lean/python/data/arena/rules/log-farkas/int-equal-opposite-bounds/input.smt2
 Exercises: equal Int variables with contradictory bounds
@@ -2411,14 +2410,15 @@ Route: verified checker (z3check): FAIL
       nonlinear product</title><circle cx="1257.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1257.5" cy="858.0" r="1.9" fill="#f87171"/></g>
 <g data-rule="log arith"><title>log arith: an arithmetic lemma without a named hint
 Group: Clause log (sat.smt)
-Scripts: ACCEPT; verified checker: UNSUPPORTED
+Scripts: ACCEPT; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
-  Int, unit: ACCEPT / UNSUPPORTED, 2
+  Int, unit: ACCEPT / ACCEPT, 4
 Unit tests (scripts / verified):
-  log-arith/mod-above-divisor: ACCEPT / UNSUPPORTED</title>
+  log-arith/mod-above-divisor: ACCEPT / ACCEPT
+  log-arith/negative-divisor: ACCEPT / ACCEPT</title>
 <rect x="1284.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/>
 <path d="M1326.0 847.0a11 11 0 0 0 0 22 Z" fill="#34d399"/>
-<path d="M1326.0 847.0a11 11 0 0 1 0 22 Z" fill="#c084fc"/>
+<path d="M1326.0 847.0a11 11 0 0 1 0 22 Z" fill="#34d399"/>
 <circle cx="1326.0" cy="858.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/>
 <line x1="1326.0" y1="847.0" x2="1326.0" y2="869.0" stroke="#111827" stroke-width="0.8"/>
 <text x="1326.0" y="883.0" font-size="10" text-anchor="middle" fill="#e5e7eb">arith</text>
@@ -2429,28 +2429,40 @@ Exercises: the remainder of x modulo 2 is asserted to exceed 1
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
     step 2*(x/2) + x%2 == x: accepted, mutant rejected
-    step x%2 &gt;= 0: accepted, mutant rejected</title><circle cx="1310.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1310.5" cy="858.0" r="1.9" fill="#34d399"/></g>
+    step x%2 &gt;= 0: accepted, mutant rejected</title><circle cx="1315.0" cy="847.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1315.0" cy="847.0" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-arith/negative-divisor scripts"><title>Unit test log-arith/negative-divisor (rule log arith)
+Input: lean/python/data/arena/rules/log-arith/negative-divisor/input.smt2
+Exercises: the quotient by -3 times -3 is asserted to exceed x: the defining lemmas of div and mod by a negative numeral
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step -3*(x/-3) + x%-3 == x: accepted, mutant rejected
+    step x%-3 &gt;= 0: accepted, mutant rejected</title><circle cx="1315.0" cy="869.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1315.0" cy="869.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-arith/mod-above-divisor verified"><title>Unit test log-arith/mod-above-divisor (rule log arith)
 Input: lean/python/data/arena/rules/log-arith/mod-above-divisor/input.smt2
 Exercises: the remainder of x modulo 2 is asserted to exceed 1
-Route: verified checker (z3check): UNSUPPORTED
-  Int, unit: UNSUPPORTED
-    step 2*(x/2) + x%2 == x: unsupported, mutant rejected
-      unsupported operator: %
-    step x%2 &gt;= 0: unsupported, mutant rejected
-      unsupported operator: %</title><circle cx="1341.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1341.5" cy="858.0" r="1.9" fill="#c084fc"/></g>
+Route: verified checker (z3check): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step 2*(x/2) + x%2 == x: accepted, mutant rejected
+    step x%2 &gt;= 0: accepted, mutant rejected</title><circle cx="1337.0" cy="847.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1337.0" cy="847.0" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-arith/negative-divisor verified"><title>Unit test log-arith/negative-divisor (rule log arith)
+Input: lean/python/data/arena/rules/log-arith/negative-divisor/input.smt2
+Exercises: the quotient by -3 times -3 is asserted to exceed x: the defining lemmas of div and mod by a negative numeral
+Route: verified checker (z3check): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step -3*(x/-3) + x%-3 == x: accepted, mutant rejected
+    step x%-3 &gt;= 0: accepted, mutant rejected</title><circle cx="1337.0" cy="869.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1337.0" cy="869.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log euf"><title>log euf: an equality lemma by transitivity, without congruence
 Group: Clause log (sat.smt)
-Scripts: ACCEPT; verified checker: PARTIAL
+Scripts: ACCEPT; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
-  equalities: ACCEPT / PARTIAL, 5
+  equalities: ACCEPT / ACCEPT, 5
 Unit tests (scripts / verified):
-  log-euf/division-equality: ACCEPT / UNSUPPORTED
+  log-euf/division-equality: ACCEPT / ACCEPT
   log-euf/equality-without-integer-root: ACCEPT / ACCEPT
   log-euf/int-transitive-chain: ACCEPT / ACCEPT</title>
 <rect x="1368.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/>
 <path d="M1410.0 847.0a11 11 0 0 0 0 22 Z" fill="#34d399"/>
-<path d="M1410.0 847.0a11 11 0 0 1 0 22 Z" fill="#fb923c"/>
+<path d="M1410.0 847.0a11 11 0 0 1 0 22 Z" fill="#34d399"/>
 <circle cx="1410.0" cy="858.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/>
 <line x1="1410.0" y1="847.0" x2="1410.0" y2="869.0" stroke="#111827" stroke-width="0.8"/>
 <text x="1410.0" y="883.0" font-size="10" text-anchor="middle" fill="#e5e7eb">euf</text>
@@ -2478,12 +2490,10 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
 <g data-rule="log-euf/division-equality verified"><title>Unit test log-euf/division-equality (rule log euf)
 Input: lean/python/data/arena/rules/log-euf/division-equality/input.smt2
 Exercises: an equality lemma by transitivity through an integer division term
-Route: verified checker (z3check): UNSUPPORTED
-  equalities: UNSUPPORTED
-    step Or(Not(2*(x/2) + x%2 == x), x == 2*(x/2) + x%2): unsupported, mutant skipped
-      unsupported operator: %
-    step Or(Not(y == x/2), Not(y == 3), x/2 == 3): unsupported, mutant rejected
-      unsupported operator: /</title><circle cx="1417.8" cy="844.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1417.8" cy="844.6" r="1.9" fill="#c084fc"/></g>
+Route: verified checker (z3check): ACCEPT
+  equalities: ACCEPT (expects ACCEPT)
+    step Or(Not(2*(x/2) + x%2 == x), x == 2*(x/2) + x%2): accepted, mutant skipped
+    step Or(Not(y == x/2), Not(y == 3), x/2 == 3): accepted, mutant rejected</title><circle cx="1417.8" cy="844.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1417.8" cy="844.6" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf/equality-without-integer-root verified"><title>Unit test log-euf/equality-without-integer-root (rule log euf)
 Input: lean/python/data/arena/rules/log-euf/equality-without-integer-root/input.smt2
 Exercises: 3y = 12x and 3 = 3y give 3 = 12x, an equality no integer satisfies: the lemma concludes an atom the verified checker reads as false

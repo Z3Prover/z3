@@ -7080,6 +7080,48 @@ arguments equal up to commutativity (`comm` terms, `log euf comm`). Tests:
 `test_proof_to_lean_checker_congruence.py`, three arena inputs under
 `data/arena/rules/log-euf-cc`.
 
+### The verified checker reads integer div and mod by a numeral (2026-12-18)
+
+Breadth of the verified route. Its graph had no node for an integer
+quotient or remainder, and `z3cert.py` stopped at the first one
+("unsupported operator: /" for `div`, "%" for `mod`). `Node.idiv a k` and
+`Node.imod a k d` are now the quotient and the remainder of node `a` by the
+integer `k`, valued in `value` by `Int.ediv` and `Int.emod` of the value of
+`a` rounded down: Euclidean division, which is SMT-LIB's `div` and `mod`
+for `k ≠ 0`. In the forward pass (`nodeInfo`, which now takes the graph) a
+quotient of a term with an integer-valued linear form is an integer
+variable `q` of its own with the definition `k * q ≤ a ∧ a ≤ k * q + (|k| -
+1)` in `Info.defn` (`divInfo`), and the existing `d` step checks a clause
+against it; no step kind was added. A remainder is the linear form `a - k *
+q` (`modLin`), `q` the variable of the quotient node `d` that its node line
+names, when `g[d]` is `idiv a k` with `a < d < n`; otherwise it is a
+variable nothing is known about. So the remainder has no definition: the
+identity `a = k * q + r` is true by its key, and `0 ≤ r ≤ |k| - 1` are the
+two conjuncts of the quotient's definition. The proof is two cases of
+`nodeInfo_spec` (`ediv_bounds`, `divInfo_spec`; `Int.emod_def`,
+`Int.emod_nonneg`, `Int.emod_lt`); `InfoOk` is unchanged, and `check_sound`
+and `check_unsat` keep their three axioms. For `k = 0` SMT-LIB leaves the
+two open and Lean has `x / 0 = 0`: the forward pass derives nothing about
+such a node, `Parse.lean` refuses it, and `z3cert.py` refuses a divisor that
+is 0 or not a numeral ("unsupported divisor of div", so the arena reads it
+as UNSUPPORTED). `z3cert.py` (`division_node`,
+`Normalizer.quotient_definition`): the three lemmas Z3 logs per term with
+the hint `arith` become a tautology step and two `d` steps; a bound Z3
+derives from them (`(mod y 10) >= 0` implies `(div (mod y 10) 3) >= 0`) is
+a linear lemma with the two bounds, unit clauses by `d` steps emitted when
+the first such lemma asks for them, as further premises; and a quotient in
+the log that is not a node of the input is read as the input's quotient by
+the same divisor whose argument has the same linear form, then as one by
+another divisor (Z3 writes `(mod (+ x 1) 2)` as `(mod (+ 1 x) 2)`). Arena
+round 174: on the verified route `log arith` UNSUPPORTED -> ACCEPT, `log
+euf` and `log farkas` PARTIAL -> ACCEPT. Not covered: `rem`, `abs`, inputs
+Z3 decides before it logs anything (one obligation), two quotients in the
+input by one divisor whose arguments are equal without being one node.
+Tests: `test_proof_to_lean_checker_divmod.py` (37 whole
+inputs, forged logs, changed and hand-written certificates), four arena
+inputs (`log-arith/mod-above-divisor`, `log-arith/negative-divisor`,
+`log-euf/division-equality`, `log-farkas/int-division`).
+
 ### A clause cut out of a leaf or under units is tied and proved directly (2026-12-11)
 
 Scale, not breadth. Z3 simplifies a disjunction under the unit conjuncts that

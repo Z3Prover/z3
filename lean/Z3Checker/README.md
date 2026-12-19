@@ -68,7 +68,27 @@ has no integer root (integer elimination), or a bound that the equalities round 
 fractional value in a rational solution, and then each side may need atoms of its own (branch
 and bound, at most 256 atoms for a lemma and 32 on a branch). A lemma the search does not
 refute is an unjustified step and the certificate is rejected; that is the case of a lemma
-that rounds a sum of several bounds, none of them tight, over unbounded variables. Other
+that rounds a sum of several bounds, none of them tight, over unbounded variables.
+Integer `div` and `mod` by a numeral that is not 0 are nodes of the graph, `div A K` and
+`mod A K D`, valued by Euclidean division (`value` in `Basic.lean`: Lean's `/` and `%` on
+`Int`, which is what SMT-LIB defines: `x = k * (div x k) + (mod x k)` and
+`0 <= (mod x k) < |k|`). For an argument with an integer-valued linear form, the quotient is
+an integer term `q` of its own with the definition `k * q <= a` and `a <= k * q + |k| - 1`
+(`divInfo` in `Keys.lean`), and a `d` step checks a clause against it, as for an arithmetic
+`ite`. The remainder is the linear form `a - k * q`, where `q` is the quotient node `D` its
+node line names; the checker looks `D` up (`modLin`: the node `div A K`, below the remainder
+and above `A`), and a remainder that names anything else is a term nothing is known about. So
+the lemmas Z3 logs for a quotient or a remainder with the hint `arith` are a tautology (the
+identity) and two `d` steps (the bounds of the remainder), and the bounds Z3 derives from them
+are linear lemmas over the quotient's two bounds as unit clauses (`d` steps;
+`Normalizer.quotient_definition`). Z3 reorders sums, so `z3cert.py` reads a quotient of the
+log that is not a node of the input as the input's quotient by the same divisor whose
+argument has the same linear form, and failing that as one by another divisor
+(`Normalizer.quotient_argument`). A divisor that is 0 or not a numeral is refused by
+`z3cert.py` (`unsupported divisor`), and a node with the
+divisor 0 by the parser: SMT-LIB leaves `(div x 0)` open, and Lean's `x / 0` is 0. Not
+covered: `rem`, `abs`, and inputs that Z3 decides before it logs anything (`(> (mod x 3) 2)`:
+the log is `(assume false)`, an obligation). Other
 theories are not supported yet: `z3cert.py` stops with `unsupported operator` or
 `unsupported sort`.
 Each run writes `ex.*` into `D`, overwriting the

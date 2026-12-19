@@ -38,6 +38,13 @@ private def node (kind : String) (args : List String) : Except String Node := do
       | some k, some a => return .mul k a
       | _, _ => throw "*: scale and node"
     | _ => throw "*: two arguments"
+  if kind == "div" || kind == "mod" then
+    -- a divisor 0 is not a node: SMT-LIB leaves `(div x 0)` open, and Lean's `x / 0` is 0
+    match args.head?.bind (·.toNat?), args[1]?.bind (·.toInt?), (args.drop 2).map (·.toNat?) with
+    | some a, some k, [] => if kind == "div" && k != 0 then return .idiv a k
+    | some a, some k, [some d] => if kind == "mod" && k != 0 then return .imod a k d
+    | _, _, _ => pure ()
+    throw s!"{kind}: a node, a divisor that is not 0{if kind == "mod" then ", the node of the quotient" else ""}"
   let xs ← nats args
   if kind == "fi" || kind == "fr" then
     match xs.toList with

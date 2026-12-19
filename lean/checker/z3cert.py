@@ -14,7 +14,9 @@ and writes one line-based text certificate:
     A NODE                    an input assertion, in order
     a ID ASSERTION LIT...     an input clause: the assertion implies the clause
     d ID NODE LIT...          a definitional clause of the arithmetic ite NODE (c ? a : b): its
-                              definition (c -> ite = a) and (not c -> ite = b) implies the clause
+                              definition (c -> ite = a) and (not c -> ite = b) implies the clause;
+                              or of the quotient NODE (div A K): its definition K * NODE <= A and
+                              A <= K * NODE + |K| - 1 implies the clause
     t ID LIT...               a tautology (Tseitin gate clauses, small Boolean lemmas)
     f ID LIT... ; C...        a linear-arithmetic lemma: the premises (the complements of the
                               literals) times the coefficients C sum to a contradiction
@@ -34,13 +36,17 @@ and writes one line-based text certificate:
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
 NODE KINDS: iv NAME, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q, + A.., - A.., ~ A,
-* Q A, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B, ite C A B, <= A B, < A B, >= A B, > A B,
-= A B, distinct A..
+* Q A, div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B, ite C A B, <= A B,
+< A B, >= A B, > A B, = A B, distinct A..
 (iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
 application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
 the function's name after ` ; ` for the reader. The checker gives an application a value that
 depends on F and on the values of A.. only; one number F is one name and signature, and the
-checker refuses a certificate that gives one number two names.)
+checker refuses a certificate that gives one number two names. div, mod: the integer quotient
+and remainder of the node A by the integer K, which is not 0: SMT-LIB's div and mod by a
+numeral, Euclidean division, so A = K * (div A K) + (mod A K) and 0 <= (mod A K) < |K|. D is
+the node `div A K`: the checker reads the remainder as A - K * D after checking that D is that
+node, and as a term it knows nothing about otherwise.)
 """
 import argparse
 import math
@@ -59,6 +65,7 @@ class Graph:
     def __init__(self):
         self.nodes, self.index, self.sorts = [], {}, []
         self.functions, self.function_index = [], {}
+        self.quotients = False  # whether there is a div node
 
     def node(self, kind, args, sort):
         key = (kind, tuple(args))
@@ -128,6 +135,9 @@ def from_z3(graph, expr, memo):
         elif e.decl().kind() == z3.Z3_OP_DIV:
             args = [memo[c.get_id()] for c in children]
             memo[key] = div_node(graph, args)
+        elif e.decl().kind() in _Z3_DIVISIONS:
+            args = [memo[c.get_id()] for c in children]
+            memo[key] = division_node(graph, _Z3_DIVISIONS[e.decl().kind()], args)
         elif e.decl().kind() in _Z3_KINDS:
             kind = _Z3_KINDS[e.decl().kind()]
             args = [memo[c.get_id()] for c in children]
@@ -180,6 +190,25 @@ def div_node(graph, args):
     return mul_node(graph, [args[0], graph.node("k", [1 / d], "Real")], "Real")
 
 
+_Z3_DIVISIONS = {z3.Z3_OP_IDIV: "div", z3.Z3_OP_MOD: "mod"}
+
+
+def division_node(graph, kind, args):
+    """Integer div or mod by an integer numeral that is not 0: the node `div A K`, or `mod A K D`
+    with D the node `div A K`. The checker gives the two the values of Euclidean division, so
+    nothing else is a node: SMT-LIB leaves a division by 0 open. The refusals say `unsupported`,
+    as those of an operator or a sort do: the Lean Arena tells by that word an input outside the
+    fragment from one the route fails on."""
+    if len(args) != 2:
+        raise ValueError("unsupported %s of %d arguments" % (kind, len(args)))
+    k = numeral_of(graph, args[1])
+    if k is None or k == 0 or k.denominator != 1:
+        raise ValueError("unsupported divisor of %s: not a nonzero integer numeral" % kind)
+    quotient = graph.node("div", [args[0], int(k)], "Int")
+    graph.quotients = True
+    return quotient if kind == "div" else graph.node("mod", [args[0], int(k), quotient], "Int")
+
+
 # --- the clause log ---------------------------------------------------------------------------
 
 def sexpressions(text):
@@ -214,6 +243,8 @@ _LOG_KINDS = {"not": "!", "and": "&", "or": "|", "=>": "=>", "xor": "xor", "ite"
 class Log:
     def __init__(self, graph, text):
         self.graph, self.names, self.sorts, self.proofs, self.functions = graph, {}, {}, {}, {}
+        # the node to take for the argument of a quotient by the node `divisor`
+        self.argument = lambda node, divisor: node
         self.commands = sexpressions(text)
 
     def term(self, s, declared=None):
@@ -244,6 +275,10 @@ class Log:
             return mul_node(g, args, sort)
         if head == "/":
             return div_node(g, args)
+        if head in refcheck.DIVISIONS:
+            if len(args) == 2:
+                args = [self.argument(args[0], args[1]), args[1]]
+            return division_node(g, head, args)
         if head == "=":
             if len(args) != 2:
                 raise ValueError("n-ary equality in the log")
@@ -342,6 +377,9 @@ class Normalizer:
         self.by_dep = {}
         self.stats = {}
         self.unrefuted = 0  # atoms of `rounded` spent on lemmas it did not refute
+        self._arguments, self._scanned = {}, 0  # quotient_argument
+        self._quotient_bounds = {}
+        log.argument = self.quotient_argument
 
     def graph_view(self):
         return self.g.nodes
@@ -803,6 +841,10 @@ class Normalizer:
             got = self.congruence(lits, hint)
             if got is not None:
                 return got
+        if name == "arith":
+            got = self.quotient_definition(lits)
+            if got is not None:
+                return got
         premises = [p for p in hint_literals(self.log, hint)]
         lemma = list(dict.fromkeys([-self.lit(p) for p in premises]))
         got = self.theory(lits)  # the logged clause itself, when it is the whole lemma
@@ -831,6 +873,89 @@ class Normalizer:
         h = self.rup_hint(lits, [got] + preferred)
         return self.fail(lits, "clause does not follow from its %s lemma" % name) if h is None else \
             self.emit("r", lits, " ; " + " ".join(map(str, h)))
+
+    def quotient_definition(self, lits):
+        """A lemma with the hint `arith` over quotients, from their definitions; its id, or None
+        with nothing emitted. Z3 logs what defines (div x k) and (mod x k) as lemmas without
+        premises: x = k * (div x k) + (mod x k), true by the remainder's linear form (a tautology
+        step), and the bounds 0 <= (mod x k) <= |k| - 1, which are the two conjuncts of the
+        quotient's definition: a `d` step of the quotient node. It logs consequences of the two
+        bounds the same way (x <= 2 implies (div x 3) <= 0): those are linear lemmas with the
+        bounds, unit clauses by `d` steps, as further premises. A lemma that is valid by its keys
+        is a tautology step whatever it mentions: no definition is asked for it."""
+        if not self.g.quotients:
+            return None
+        keys = [self.k.lit_key(l) for l in lits]
+        if self.k.valid(keys):
+            return self.emit("t", lits)
+        target = self.k.target(keys)
+        quotients, stack, seen = [], [abs(l) - 1 for l in lits], set()
+        while stack:
+            n = stack.pop()
+            if n in seen:
+                continue
+            seen.add(n)
+            kind, args = self.g.nodes[n]
+            if kind == "div":
+                if self.k.implies(self.k.defs[n], target):
+                    return self.emit("d", lits, prefix="%d " % n)
+                quotients.append(n)
+            stack.extend(refcheck.children(kind, args))
+        bounds = [bound for n in sorted(quotients) for bound in self.quotient_bounds(n)]
+        if not bounds:
+            return None
+        start = len(self.out)
+        lemma = lits + [-b for b, _ in bounds if b not in lits and -b not in lits]
+        got = self.theory(lemma)
+        if got is None:
+            got = self.rounded(lemma)
+        if got is None:
+            return None
+        self.index(got)
+        hint = self.rup_hint(lits, [got] + [cid for _, cid in bounds])
+        if hint is None:
+            self.retract(start, {got})
+            return None
+        return self.emit("r", lits, " ; " + " ".join(map(str, hint)))
+
+    def quotient_argument(self, a, divisor):
+        """The node to take for the argument `a` of a quotient by the node `divisor` in the log.
+        Z3 rewrites arguments ((mod (+ x 1) 2) of the input is (mod (+ 1 x) 2) in the log), and
+        the quotients of two nodes are two variables for the checker, whatever the nodes' forms.
+        So, in this order: `a` itself when the graph has its quotient by that divisor (the log's
+        term is the input's, or one read before); the argument of the first quotient by that divisor whose argument
+        has the linear form of `a`; the argument of the first quotient by any divisor with that
+        form; `a`. The certificate's assertions are not touched: the log's clauses are read over
+        the input's quotients."""
+        k = numeral_of(self.g, divisor)
+        if k is None or k.denominator != 1 or ("div", (a, int(k))) in self.g.index:
+            return a
+        form = self.k.lin(a)
+        if form is None:
+            return a
+        while self._scanned < len(self.g.nodes):
+            kind, args = self.g.nodes[self._scanned]
+            self._scanned += 1
+            if kind == "div" and self.k.lin(args[0]) is not None:
+                self._arguments.setdefault((self.k.lin(args[0]), args[1]), args[0])
+                self._arguments.setdefault((self.k.lin(args[0]), None), args[0])
+        return self._arguments.get((form, int(k)), self._arguments.get((form, None), a))
+
+    def quotient_bounds(self, n):
+        """The two bounds that define the quotient n of a by k, k * n <= a and a <= k * n + |k| - 1,
+        as unit clauses (`d` steps, emitted once): [(literal, clause id)]. Empty for a quotient
+        without a definition (an argument that is not an integer-valued linear term)."""
+        if n not in self._quotient_bounds:
+            a, k = self.g.nodes[n][1]
+            scaled = self.g.node("*", [Fraction(k), n], "Int")
+            above = self.g.node("+", [scaled, self.g.node("k", [Fraction(abs(k) - 1)], "Int")], "Int")
+            found = []
+            for atom in (self.g.node("<=", [scaled, a], "Bool"), self.g.node("<=", [a, above], "Bool")):
+                if self.k.implies(self.k.defs[n], self.k.target([self.k.lit_key(atom + 1)])):
+                    found.append((atom + 1, self.emit("d", [atom + 1], prefix="%d " % n)))
+                    self.index(found[-1][1])
+            self._quotient_bounds[n] = found
+        return self._quotient_bounds[n]
 
     # congruence lemmas
     def retract(self, start, indexed):

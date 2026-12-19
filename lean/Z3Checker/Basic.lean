@@ -169,10 +169,13 @@ abbrev Funs := Nat → List (Rat × Bool) → Rat
 
 /-- A node of the certificate's graph. Children are node ids smaller than the node's own.
 `app f isInt xs` is the application of function symbol `f` to the nodes `xs`, integer-valued
-when `isInt`. -/
+when `isInt`. `idiv a k` and `imod a k d` are the integer quotient and remainder of node `a` by
+the integer `k` (SMT-LIB's `div` and `mod` by a numeral); `d` is a hint for the checker, the
+node of the quotient, and has no part in the value. -/
 inductive Node where
   | iv | rv | bv
   | app (f : Nat) (isInt : Bool) (xs : Array Nat)
+  | idiv (a : Nat) (k : Int) | imod (a : Nat) (k : Int) (d : Nat)
   | num (k : Rat)
   | add (xs : Array Nat) | sub (xs : Array Nat) | neg (a : Nat) | mul (k : Rat) (a : Nat)
   | tt | ff
@@ -187,7 +190,11 @@ A child that is not below its parent reads as `(0, false)`, so ill-formed graphs
 a value. An application takes its value from `φ` at its function symbol and the values of its
 arguments, and from nothing else, so two applications of one symbol to equal arguments are
 equal; an integer-valued one is rounded down, so that every `φ` gives it an integer (as `ρ`
-does for a variable), and every integer-valued function is some `φ`. -/
+does for a variable), and every integer-valued function is some `φ`. A quotient and a remainder
+are those of Euclidean division (`Int.ediv`, `Int.emod`: `x = k * (x / k) + x % k` and
+`0 ≤ x % k < |k|` for `k ≠ 0`, as SMT-LIB defines `div` and `mod`), of the argument's value
+rounded down. For `k = 0` SMT-LIB leaves them open and Lean has `x / 0 = 0`: the checker uses
+nothing about such a node (`nodeInfo`), and the parser refuses it. -/
 def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n : Nat) : Rat × Bool :=
   let child := fun (a : Nat) => if a < n then value g ρ σ β φ a else (0, false)
   let nums := fun (xs : Array Nat) => xs.toList.map (fun a => (child a).1)
@@ -200,6 +207,8 @@ def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → B
   | some (.app f isInt xs) =>
     let v := φ f (xs.toList.map child)
     (if isInt then (v.floor : Rat) else v, false)
+  | some (.idiv a k) => ((Int.ediv (child a).1.floor k : Rat), false)
+  | some (.imod a k _) => ((Int.emod (child a).1.floor k : Rat), false)
   | some (.num k) => (k, false)
   | some (.add xs) => ((nums xs).foldr (· + ·) 0, false)
   | some (.sub xs) => match nums xs with

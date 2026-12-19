@@ -47,7 +47,7 @@ theorem infos_spec (g : Array Node) :
     acc.1.size = i ∧ acc.2.Good ∧ HasConsts acc.2 ∧ InfoOk g acc.2 acc.1
   have h := Array.foldl_induction (as := g) motive (init := ((#[] : Array Info), Tab.init))
     (f := fun (acc : Array Info × Tab) node =>
-      let r := nodeInfo acc.1 acc.1.size node acc.2
+      let r := nodeInfo g acc.1 acc.1.size node acc.2
       (acc.1.push r.1, r.2))
     ⟨rfl, init_good, init_consts,
       ⟨fun a h => absurd h (by simp), fun a h => absurd h (by simp), fun a h => absurd h (by simp),

@@ -126,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-19 06:58 UTC on revision `2de011ea2` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-19 09:55 UTC on revision `4b28c5b6b` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -134,17 +134,17 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 31 | 10 |
-| PARTIAL | 8 | 4 |
+| ACCEPT | 31 | 13 |
+| PARTIAL | 8 | 2 |
 | FAIL | 1 | 2 |
-| UNSUPPORTED | 17 | 8 |
+| UNSUPPORTED | 17 | 7 |
 | NO CASE | 21 | 10 |
 | UNSOUND | 0 | 0 |
 | not applicable | 0 | 44 |
 
-Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or integer division in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
+Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (163 tests: 127 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 10 of the 34 clause-log rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (164 tests: 128 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 13 of the 34 clause-log rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -396,13 +396,13 @@ Unit tests that do not meet their `test.json`: none.
 | `log tseitin iff` | a Tseitin clause of an equivalence (= over Bool) | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 0/0) | 4/4 (mutants rejected 0/0) | under-disjunction |
 | `log tseitin ite` | a Tseitin clause of a Boolean if-then-else | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 0/0) | 4/4 (mutants rejected 0/0) | under-predicate |
 | `log tseitin ite-term` | a Tseitin clause of a term if-then-else: (= (ite c a b) t) | 1/1 | ACCEPT | ACCEPT | 2/2 (mutants rejected 0/0) | 2/2 (mutants rejected 0/0) | ite-equals-constant |
-| `log farkas` | a linear arithmetic lemma with Farkas coefficients | 9/9 | ACCEPT | PARTIAL | 16/16 (mutants rejected 16/16) | 15/16 (mutants rejected 16/16) | int-bound-split, int-division, int-equal-opposite-bounds, int-excluded-bound, int-pairwise-sum, int-uf-bound-split, real-bound-split, real-equal-opposite-bounds, real-excluded-bound, real-uf-bound-split |
+| `log farkas` | a linear arithmetic lemma with Farkas coefficients | 9/9 | ACCEPT | ACCEPT | 16/16 (mutants rejected 16/16) | 16/16 (mutants rejected 16/16) | int-bound-split, int-division, int-equal-opposite-bounds, int-excluded-bound, int-pairwise-sum, int-uf-bound-split, real-bound-split, real-equal-opposite-bounds, real-excluded-bound, real-uf-bound-split |
 | `log bound` | a bound implied by other bounds | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | sum-with-disjunctive-bounds |
 | `log implied-eq` | an equality implied by arithmetic | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | antisymmetric-bounds, uf-antisymmetric-bounds |
 | `log cut` | an integer cut | 4/4 | ACCEPT | ACCEPT | 8/8 (mutants rejected 5/5) | 8/8 (mutants rejected 5/5) | doubled-difference-cycle, equality-and-loose-bounds, even-term-equals-odd-application, multiple-of-three, odd-equals-even, odd-even-sum, sum-of-equalities, sum-of-strict-bounds |
 | `log nla` | a nonlinear arithmetic lemma | 0/1 | FAIL | FAIL | 0/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | prime-product |
-| `log arith` | an arithmetic lemma without a named hint | 1/1 | ACCEPT | UNSUPPORTED | 2/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | mod-above-divisor |
-| `log euf` | an equality lemma by transitivity, without congruence | 1/1 | ACCEPT | PARTIAL | 5/5 (mutants rejected 4/4) | 3/5 (mutants rejected 4/4) | division-equality, equality-without-integer-root, int-transitive-chain |
+| `log arith` | an arithmetic lemma without a named hint | 1/1 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | mod-above-divisor, negative-divisor |
+| `log euf` | an equality lemma by transitivity, without congruence | 1/1 | ACCEPT | ACCEPT | 5/5 (mutants rejected 4/4) | 5/5 (mutants rejected 4/4) | division-equality, equality-without-integer-root, int-transitive-chain |
 | `log euf cc` | an equality lemma that uses congruence (cc) | 2/2 | ACCEPT | PARTIAL | 4/4 (mutants rejected 4/4) | 3/4 (mutants rejected 4/4) | argument-chain, binary-congruence, nested-congruence, select-index |
 | `log euf comm` | an equality lemma that uses congruence up to commutativity (comm) | 2/2 | ACCEPT | FAIL | 3/3 (mutants rejected 3/3) | 0/3 (mutants rejected 3/3) | equality-argument, swapped-equalities |
 | `log alldiff` | a lemma of distinct: two of its arguments are equal | - | NO CASE | NO CASE | - | - | - |
@@ -454,7 +454,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log farkas` | Int, binary, with applications | ACCEPT | ACCEPT | 2 | int-uf-bound-split |
 | `log farkas` | Int, ternary | ACCEPT | ACCEPT | 1 | int-equal-opposite-bounds |
 | `log farkas` | Int, unit | ACCEPT | ACCEPT | 3 | int-bound-split, int-excluded-bound, int-uf-bound-split |
-| `log farkas` | Int, wide | ACCEPT | PARTIAL | 2 | int-division, int-pairwise-sum |
+| `log farkas` | Int, wide | ACCEPT | ACCEPT | 2 | int-division, int-pairwise-sum |
 | `log farkas` | Real, binary | ACCEPT | ACCEPT | 1 | real-bound-split |
 | `log farkas` | Real, binary, with applications | ACCEPT | ACCEPT | 1 | real-uf-bound-split |
 | `log farkas` | Real, ternary | ACCEPT | ACCEPT | 1 | real-equal-opposite-bounds |
@@ -468,8 +468,8 @@ Unit tests that do not meet their `test.json`: none.
 | `log cut` | Int, wide | ACCEPT | ACCEPT | 3 | equality-and-loose-bounds, sum-of-equalities, sum-of-strict-bounds |
 | `log cut` | Int, wide, with applications | ACCEPT | ACCEPT | 1 | even-term-equals-odd-application |
 | `log nla` | Int, binary | FAIL | FAIL | 2 | prime-product |
-| `log arith` | Int, unit | ACCEPT | UNSUPPORTED | 2 | mod-above-divisor |
-| `log euf` | equalities | ACCEPT | PARTIAL | 5 | division-equality, equality-without-integer-root, int-transitive-chain |
+| `log arith` | Int, unit | ACCEPT | ACCEPT | 4 | mod-above-divisor, negative-divisor |
+| `log euf` | equalities | ACCEPT | ACCEPT | 5 | division-equality, equality-without-integer-root, int-transitive-chain |
 | `log euf cc` | equalities | ACCEPT | UNSUPPORTED | 1 | select-index |
 | `log euf cc` | with applications | ACCEPT | ACCEPT | 3 | argument-chain, binary-congruence, nested-congruence |
 | `log euf comm` | equalities | ACCEPT | UNSUPPORTED | 2 | swapped-equalities |
@@ -486,7 +486,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>163 unit tests</summary>
+<summary>164 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -616,7 +616,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-tseitin-ite/under-predicate` | `log tseitin ite` | the Boolean if-then-else is an argument of P | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-ite-term/ite-equals-constant` | `log tseitin ite-term` | an Int if-then-else equals 5 while neither branch does | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-farkas/int-bound-split` | `log farkas` | a case split on opposite Int bounds of x | aimed | 2/2 | 2/2 | 4 classes, meets |
-| `log-farkas/int-division` | `log farkas` | a Farkas lemma over integer division (div/mod terms) | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-farkas/int-division` | `log farkas` | a Farkas lemma over integer division (div/mod terms) | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-farkas/int-equal-opposite-bounds` | `log farkas` | equal Int variables with contradictory bounds | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-farkas/int-excluded-bound` | `log farkas` | an Int lower bound excludes the disjunct x <= 1 | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-farkas/int-pairwise-sum` | `log farkas` | two of three nonnegative Ints are at least 1 but their sum is at most 1 | aimed | 1/1 | 1/1 | 2 classes, meets |
@@ -637,8 +637,9 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-cut/sum-of-equalities` | `log cut` | x + y = 3 and x - y = 2 sum to 2x = 5: the cut rounds a sum of premises, not one premise | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-cut/sum-of-strict-bounds` | `log cut` | 2 < x + y < 4 and 1 < x - y < 3 leave 2x = 5: the cut rounds a sum of bounds, and each bound alone has integer points | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-nla/prime-product` | `log nla` | 7 is not a product of two integers between 1 and 7 | aimed | 0/1 | 0/1 | meets |
-| `log-arith/mod-above-divisor` | `log arith` | the remainder of x modulo 2 is asserted to exceed 1 | aimed | 1/1 | 0/1 | 1 classes, meets |
-| `log-euf/division-equality` | `log euf` | an equality lemma by transitivity through an integer division term | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-arith/mod-above-divisor` | `log arith` | the remainder of x modulo 2 is asserted to exceed 1 | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-arith/negative-divisor` | `log arith` | the quotient by -3 times -3 is asserted to exceed x: the defining lemmas of div and mod by a negative numeral | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-euf/division-equality` | `log euf` | an equality lemma by transitivity through an integer division term | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf/equality-without-integer-root` | `log euf` | 3y = 12x and 3 = 3y give 3 = 12x, an equality no integer satisfies: the lemma concludes an atom the verified checker reads as false | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf/int-transitive-chain` | `log euf` | x = y and y = z contradict x != z over Int | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-cc/argument-chain` | `log euf cc` | x = y and y = z give f(x) = f(z): the arguments are equal by transitivity, through no literal of the lemma | aimed | 1/1 | 1/1 | 2 classes, meets |
@@ -683,11 +684,8 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `der` | scripts | unsupported (equality-guard): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `log assume` | scripts | unsupported (or-of-and): no single assertion implies the input clause |
 | `log assume` | verified | unsupported (or-of-and): no single assertion implies the input clause |
-| `log farkas` | verified | unsupported (int-division): unsupported operator: % |
 | `log nla` | scripts | rejected (prime-product): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
 | `log nla` | verified | rejected (prime-product): nonlinear product |
-| `log arith` | verified | unsupported (mod-above-divisor): unsupported operator: % |
-| `log euf` | verified | unsupported (division-equality): unsupported operator: % |
 | `log euf cc` | verified | unsupported (select-index): unsupported sort: Array(Int, Int) |
 | `log euf comm` | verified | rejected (equality-argument): the normalizer could not justify every step ({'a': 1, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}}) |
 | `log array` | verified | unsupported (select-of-stored-array): unsupported sort: Array(Int, Int) |
@@ -721,5 +719,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 171 | 2026-12-18 | `024fe3de6` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | verified route: z3cert.py refutes a lemma that rounds a sum of its premises by splitting on atoms the input does not have (integer elimination over the equalities, a bound rounded through them, then branch and bound); no checker change |
 | 172 | 2026-12-19 | `f2208b03b` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | verified route: z3cert.py writes each LP of a Farkas query once as SMT-LIB text from the nonzero coefficients (scale: QF_LRA mode_cntrl normalizer 61.0 -> 1.2 s); no checker change, no outcome changed |
 | 173 | 2026-12-19 | `2de011ea2` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | the verified checker has a congruence step (c): log euf cc with applications checks on the verified route; the normalizer case search no longer ends in an exception |
+| 174 | 2026-12-19 | `4b28c5b6b` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | verified checker: integer div and mod by a numeral (graph nodes idiv and imod valued by Euclidean division; the quotient defined by its two bounds, the remainder a linear form) |
 
 <!-- lean-rules:end -->
