@@ -32,7 +32,7 @@ example end to end, with the Python reference checker and with the compiled Lean
 
 The [Lean proofs workflow](../.github/workflows/lean-proofs.yml) runs the
 Lean Arena in shard 1. Its cases and rule catalog live in
-`Z3Prover/bench:test_inputs/lean-arena`, separate from `lean/python/lean_arena.py`
+[`lean/python/data/arena/`](python/data/arena), separate from `lean/python/lean_arena.py`
 and `lean/python/lean_arena_tests.py`. Each case isolates steps of its target
 rule. Missing target steps, accepted mutants, and regressions against
 `test.json` fail the run. The summary shows every catalog rule, including
@@ -45,11 +45,8 @@ legend and the results table. The page links back to the run that measured
 the results and keeps the previous report if a nightly run produces no Arena
 data. Manual runs do not publish to the site.
 
-Bench is private. The workflow uses the `Z3_CI_APP_CLIENT_ID` and
-`Z3_CI_APP_PRIVATE_KEY` of the Z3 CI GitHub App to read only that repository,
-and checks out only the Arena directory. `bench_ref` selects its ref for
-an on-demand run. From the Z3 repository root, with Bench checked out next
-to Z3 and a Release build in `build/`, run the Arena alone with:
+From the Z3 repository root, with a Release build in `build/`, run the Arena
+alone with:
 
 ```sh
 PYTHONPATH=build/python Z3_EXE="$PWD/build/z3" \

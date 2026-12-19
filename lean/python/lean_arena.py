@@ -1,8 +1,7 @@
 """Lean Arena: Z3's inference rules, each targeted by its own unit tests and checked in Lean.
 
 Data and execution are separate. The data is under DATA_DIR: the directory Z3_LEAN_ARENA_DIR names
-if it is set; else data/arena/ next to this file, where a checkout has it; else
-test_inputs/lean-arena/ of a Z3Prover/bench checkout next to the Z3 checkout. It holds:
+if it is set; else data/arena/ next to this file. It holds:
 
     catalog.json                  the inference rules of Z3's two proof formats, by group
     rules/SLUG/TEST/input.smt2    a unit test's input: a standalone, unsatisfiable SMT-LIB script
@@ -90,13 +89,10 @@ TIMEOUT = 120          # seconds for one Lean check
 
 def _data_dir():
     """The directory of the catalog and the unit tests: Z3_LEAN_ARENA_DIR if set; else data/arena/
-    next to this file, if it holds a catalog; else a Z3Prover/bench checkout next to Z3's."""
+    next to this file."""
     if os.environ.get("Z3_LEAN_ARENA_DIR"):
         return Path(os.environ["Z3_LEAN_ARENA_DIR"])
-    local = Path(__file__).resolve().parent / "data" / "arena"
-    if (local / "catalog.json").is_file():
-        return local
-    return ROOT.parent / "bench" / "test_inputs" / "lean-arena"
+    return Path(__file__).resolve().parent / "data" / "arena"
 
 
 DATA_DIR = _data_dir()
