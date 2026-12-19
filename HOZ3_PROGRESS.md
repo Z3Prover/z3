@@ -109,6 +109,8 @@
 | Commutativity (initial, regression) | 2451 | 2390 | 202 | 4495 |
 | Commutativity (refined) | 2451 | 2390 | 202 | 4495 |
 | Endofunction commutativity | 2450 | 2390 | 198 | 4495 |
+| Surjective singleton (initial, regression) | 2452 | 2390 | 200 | 4495 |
+| Surjective singleton (refined) | 2453 | 2390 | 200 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -210,6 +212,7 @@
 | SEV166^5: universal function congruence by projections | 0 | 1 | 1 |
 | SEU995^5: projection witnesses for noncommutativity | 0 | 1 | 1 |
 | SEU918^5: commuting endofunctions and singleton domains | 0 | 1 | 1 |
+| COM024^5: singleton sorts from surjective endofunction encodings | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -5669,6 +5672,62 @@ The other 14 (`ITP141^2`, `ITP146^1`, `ITP180^2`, `ITP193^2`,
 solved by both binaries on recheck. There were no paired losses,
 contradictory verdicts, or new errors. The adjusted total is **2,441**;
 the table and graphic show the measured 2,450.
+
+## Cycle: surjective endofunction encodings (COM024^5)
+
+**Problem.** `COM024^5` assumes an evaluator `E : U → (U → U)` and
+encoder `T : (U → U) → U` satisfying `E(T(g)) = g` for every
+endofunction `g`. It asks for every `F : U → U` to have an `n` with
+`E(F(n)) = E(n)`. Vampire's pinned time is 0.311 s; the previous Z3
+binary timed out.
+
+**Informal proof.** Define `D(x) = T(E(F(E(x)(x))))`, `d = T(D)`, and
+`n = E(d)(d)`. Since `E(d) = D`, we have
+`n = D(d) = T(E(F(n)))`; the encoder axiom then gives
+`E(n) = E(F(n))`.
+
+**Vampire's inference.** Its derivation uses argument congruence on the
+encoder axiom. From the negated conclusion it derives that the
+counterexample function has no fixed point, then uses constrained
+superposition and equality resolution with the surjectivity axiom to
+derive a contradiction.
+
+**Change.** The singleton-sort pass recognizes closed, conjunctively
+asserted right-inverse axioms `∀g. E(T(g)) = g` for endofunctions on
+an uninterpreted sort `U`. Such an axiom forces `U` to be a singleton:
+if `a ≠ b`, let `h(x)` be `b` when `E(x)(x) = a`, and `a` otherwise.
+For `d = T(h)`, `E(d)(d) = h(d)` is impossible. The existing pass
+then collapses terms of the singleton sort and retains the original
+axiom. The new detection is limited to problems of at most 300
+expression nodes to avoid perturbing large libraries.
+
+**Tests.** `test_tptp_surjective_endofunction_singletons` checks the
+target, missing and disabled assumptions, a non-conjunctive occurrence,
+and a singleton counterexample to the negated axiom. The old binary
+fails the positive case. The final build passes 153 native tests and
+the shell suite except the pre-existing `test_log_extension_diagnostic`
+failure; basic solving, Python bindings and CLI help also work.
+
+**Sweep.** The initial commit `1d0bfb672` gained `COM024^5` but lost
+`ITP137^1` in paired rechecks. Commit `7126036c6` adds the size gate;
+`ITP137^1` again proves in 0.15 s. The initial sweep also gained
+`SCT170^3`; the restricted binary timed out on a subsequent isolated
+run, so it is not counted as a final gain.
+
+The refined sweep measured 2,453 solves versus 2,450 in the previous
+sweep. All 13 changed verdicts were rechecked with both binaries at
+the five-second timeout:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `COM024^5` | Timeout | Theorem 0.022 s | Theorem 0.311 s |
+
+The other 12 (`GRA153^1`, `ITP040^2`, `ITP140^2`, `ITP141^2`,
+`ITP146^1`, `ITP180^2`, `ITP214^2`, `ITP234^1`, `ITP234^3`,
+`ITP239^1`, `NUM655^4`, `NUM657^4`) were solved by both binaries on
+recheck. There were no paired losses, contradictory verdicts, or new
+errors. The adjusted total is **2,442**; the table and graphic show
+the measured 2,453.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
