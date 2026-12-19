@@ -15,17 +15,17 @@ Tactic Documentation:
 
 ### Short Description
 
-Reduce bit-vector expressions into bit-vectors of size 1 (notes: only equality, extract and concat are supported).
+Reduce bit-vector expressions into bit-vectors of size 1.
 
 ### Long Description
 
 Rewriter for "blasting" bit-vectors of size n into bit-vectors of size 1.
-This rewriter only supports concat and extract operators.
+Equality, ite, concat, extract and bvxor are decomposed bit by bit.
+Other bit-vector terms, including bound variables, are kept and split
+into 1-bit extracts. The default QF_BV strategy applies this tactic only
+to goals accepted by the is-qfbv-eq probe.
 This transformation is useful for handling benchmarks that contain
 many BV equalities. 
-
-_Remark_: other operators can be mapped into concat/extract by using
-the simplifiers.
 
 ### Example
 
@@ -56,6 +56,6 @@ inline tactic * mk_bv1_blaster_tactic(ast_manager & m, params_ref const & p = pa
 }
 
 probe * mk_is_qfbv_eq_probe();
-Z3_ADD_TACTIC(bv1_blast, "bv1-blast", "reduce bit-vector expressions into bit-vectors of size 1 (notes: only equality, extract and concat are supported).", mk_bv1_blaster_tactic(m, p));
+Z3_ADD_TACTIC(bv1_blast, "bv1-blast", "reduce bit-vector expressions into bit-vectors of size 1.", mk_bv1_blaster_tactic(m, p));
 Z3_ADD_PROBE(is_qfbv_eq, "is-qfbv-eq", "true if the goal is in a fragment of QF_BV which uses only =, extract, concat.", mk_is_qfbv_eq_probe());
 

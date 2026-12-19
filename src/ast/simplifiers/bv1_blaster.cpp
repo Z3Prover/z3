@@ -8,7 +8,9 @@ Module Name:
 Abstract:
 
     Simplifier for "blasting" bit-vectors of size n into bit-vectors of size 1.
-    This simplifier only supports concat and extract operators.
+    Equality, ite, concat, extract and bvxor are decomposed bit by bit.
+    Other bit-vector terms, including bound variables, are kept and split
+    into 1-bit extracts.
     This transformation is useful for handling benchmarks that contain
     many BV equalities.
 
@@ -57,6 +59,14 @@ void bv1_blaster_simplifier::rw_cfg::get_bits(expr* arg, bit_buffer& bits) {
         bits.push_back(arg);
 }
 
+void bv1_blaster_simplifier::rw_cfg::mk_bits(bit_buffer const& bits, expr_ref& result) {
+    SASSERT(!bits.empty());
+    if (bits.size() == 1)
+        result = bits[0];
+    else
+        result = butil().mk_concat(bits.size(), bits.data());
+}
+
 void bv1_blaster_simplifier::rw_cfg::mk_const(func_decl* f, expr_ref& result) {
     SASSERT(f->get_family_id() == null_family_id);
     SASSERT(f->get_arity() == 0);
@@ -83,6 +93,7 @@ void bv1_blaster_simplifier::rw_cfg::mk_const(func_decl* f, expr_ref& result) {
     m_saved.push_back(r);
     m_saved.push_back(f);
     m_const2bits.insert(f, r);
+    m_keys.push_back(f);
     result = r;
 }
 
@@ -126,7 +137,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_ite(expr* c, expr* t, expr* e, expr_
     unsigned num = t_bits.size();
     for (unsigned i = 0; i < num; ++i)
         new_ites.push_back(t_bits[i] == e_bits[i] ? t_bits[i] : m().mk_ite(c, t_bits[i], e_bits[i]));
-    result = butil().mk_concat(new_ites.size(), new_ites.data());
+    mk_bits(new_ites, result);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_num(func_decl* f, expr_ref& result) {
@@ -145,7 +156,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_num(func_decl* f, expr_ref& result) 
         v = div(v, two);
     }
     std::reverse(bits.begin(), bits.end());
-    result = butil().mk_concat(bits.size(), bits.data());
+    mk_bits(bits, result);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_extract(func_decl* f, expr* arg, expr_ref& result) {
@@ -160,7 +171,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_extract(func_decl* f, expr* arg, exp
     bit_buffer bits;
     for (unsigned i = start; i <= end; ++i)
         bits.push_back(arg_bits[i]);
-    result = butil().mk_concat(bits.size(), bits.empty() ? nullptr : bits.data());
+    mk_bits(bits, result);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_concat(unsigned num, expr* const* args, expr_ref& result) {
@@ -172,7 +183,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_concat(unsigned num, expr* const* ar
         get_bits(arg, arg_bits);
         bits.append(arg_bits.size(), arg_bits.data());
     }
-    result = butil().mk_concat(bits.size(), bits.empty() ? nullptr : bits.data());
+    mk_bits(bits, result);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_bin_xor(expr* arg1, expr* arg2, expr_ref& result) {
@@ -185,7 +196,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_bin_xor(expr* arg1, expr* arg2, expr
     unsigned num = bits1.size();
     for (unsigned i = 0; i < num; ++i)
         new_bits.push_back(m().mk_ite(m().mk_eq(bits1[i], bits2[i]), m_bit0, m_bit1));
-    result = butil().mk_concat(new_bits.size(), new_bits.data());
+    mk_bits(new_bits, result);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_xor(unsigned num_args, expr* const* args, expr_ref& result) {
@@ -197,6 +208,14 @@ void bv1_blaster_simplifier::rw_cfg::reduce_xor(unsigned num_args, expr* const* 
     reduce_bin_xor(args[0], args[1], result);
     for (unsigned i = 2; i < num_args; ++i)
         reduce_bin_xor(result, args[i], result);
+}
+
+bool bv1_blaster_simplifier::rw_cfg::reduce_var(var* v, expr_ref& result, proof_ref& result_pr) {
+    if (!butil().is_bv(v) || butil().get_bv_size(v) == 1)
+        return false;
+    blast_bv_term(v, result);
+    result_pr = m().mk_rewrite(v, result);
+    return true;
 }
 
 br_status bv1_blaster_simplifier::rw_cfg::reduce_app(func_decl* f, unsigned num, expr* const* args,
@@ -241,7 +260,9 @@ br_status bv1_blaster_simplifier::rw_cfg::reduce_app(func_decl* f, unsigned num,
             reduce_xor(num, args, result);
             return BR_DONE;
         default:
-            return BR_FAILED;
+            // other bit-vector operators are not blasted;
+            // bit-vector valued terms are split into extracts below.
+            break;
         }
     }
 
@@ -258,9 +279,32 @@ void bv1_blaster_simplifier::collect_param_descrs(param_descrs& r) {
     insert_max_steps(r);
 }
 
+void bv1_blaster_simplifier::rw_cfg::push() {
+    m_keys_lim.push_back(m_keys.size());
+    m_newbits_lim.push_back(m_newbits.size());
+    m_saved_lim.push_back(m_saved.size());
+}
+
+void bv1_blaster_simplifier::rw_cfg::pop(unsigned n) {
+    if (n == 0)
+        return;
+    SASSERT(n <= m_keys_lim.size());
+    unsigned lvl = m_keys_lim.size() - n;
+    unsigned lim = m_keys_lim[lvl];
+    for (unsigned i = lim; i < m_keys.size(); ++i)
+        m_const2bits.remove(m_keys[i]);
+    m_keys.shrink(lim);
+    m_newbits.shrink(m_newbits_lim[lvl]);
+    m_saved.shrink(m_saved_lim[lvl]);
+    m_keys_lim.shrink(lvl);
+    m_newbits_lim.shrink(lvl);
+    m_saved_lim.shrink(lvl);
+}
+
 void bv1_blaster_simplifier::reduce() {
     auto& cfg = m_rw.cfg();
     unsigned prev_bits = cfg.m_newbits.size();
+    unsigned prev_keys = cfg.m_keys.size();
 
     expr_ref   new_curr(m);
     proof_ref  new_pr(m);
@@ -272,24 +316,30 @@ void bv1_blaster_simplifier::reduce() {
             m_fmls.update(idx, dependent_expr(m, new_curr, mp(d.pr(), new_pr), d.dep()));
     }
 
-    if (prev_bits == cfg.m_newbits.size())
-        return;
-
     // Hide newly introduced bit variables in the model
     for (unsigned i = prev_bits; i < cfg.m_newbits.size(); ++i)
         m_fmls.model_trail().hide(cfg.m_newbits[i]);
 
     // Push definitions for constants whose bits were just introduced
-    obj_hashtable<func_decl> new_bit_set;
-    for (unsigned i = prev_bits; i < cfg.m_newbits.size(); ++i)
-        new_bit_set.insert(cfg.m_newbits[i]);
-
-    for (auto const& [f, v] : cfg.m_const2bits) {
-        SASSERT(cfg.butil().is_concat(v));
-        func_decl* first = to_app(to_app(v)->get_arg(0))->get_decl();
-        if (new_bit_set.contains(first))
-            m_fmls.model_trail().push(f, v, nullptr, {});
+    for (unsigned i = prev_keys; i < cfg.m_keys.size(); ++i) {
+        func_decl* f = cfg.m_keys[i];
+        m_fmls.model_trail().push(f, cfg.m_const2bits[f], nullptr, {});
     }
+}
+
+// The bit vectors introduced for constants, and the rewriter cache that
+// refers to them, are scoped together with the model trail entries that
+// define the constants. A constant blasted inside a scope gets fresh bits
+// and a fresh definition when it is used again after pop.
+void bv1_blaster_simplifier::push() {
+    m_rw.cfg().push();
+    dependent_expr_simplifier::push();
+}
+
+void bv1_blaster_simplifier::pop(unsigned n) {
+    dependent_expr_simplifier::pop(n);
+    m_rw.reset();
+    m_rw.cfg().pop(n);
 }
 
 void bv1_blaster_simplifier::translate(dependent_expr_simplifier const& src, ast_translation& tr) {
@@ -301,6 +351,7 @@ void bv1_blaster_simplifier::translate(dependent_expr_simplifier const& src, ast
         func_decl* new_f = tr(f);
         expr* new_bits = tr(bits);
         dst_cfg.m_const2bits.insert(new_f, new_bits);
+        dst_cfg.m_keys.push_back(new_f);
         dst_cfg.m_saved.push_back(new_f);
         dst_cfg.m_saved.push_back(new_bits);
     }
