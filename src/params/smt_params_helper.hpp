@@ -182,6 +182,7 @@ Abstract:
   UINT_  (arith_branch_cut_ratio,                  "arith.branch_cut_ratio",                  2,                        "branch/cut ratio for linear integer arithmetic") \
   BOOL_  (arith_int_eq_branch,                     "arith.int_eq_branch",                     false,                    "branching using derived integer equations") \
   BOOL_  (arith_ignore_int,                        "arith.ignore_int",                        false,                    "treat integer variables as real") \
+  BOOL_  (arith_eager_underspecified,             "arith.eager_underspecified",              false,                    "mark underspecified division, mod and rem definitions relevant when created") \
   BOOL_  (arith_dump_lemmas,                       "arith.dump_lemmas",                       false,                    "dump arithmetic theory lemmas to files") \
   BOOL_  (arith_dump_bound_lemmas,                 "arith.dump_bound_lemmas",                 false,                    "dump linear solver bounds to files in smt2 format") \
   BOOL_  (arith_greatest_error_pivot,              "arith.greatest_error_pivot",              false,                    "Pivoting strategy") \

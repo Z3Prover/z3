@@ -334,7 +334,10 @@ class theory_lra::imp {
         }
         if (e) {
             literal lit = th.mk_eq(e, n, false);
-            ctx().add_relevancy_dependency(n, ctx().bool_var2expr(lit.var()));
+            if (params().m_arith_eager_underspecified)
+                ctx().mark_as_relevant(lit);
+            else
+                ctx().add_relevancy_dependency(n, ctx().bool_var2expr(lit.var()));
             if (proofs_enabled())
                 ctx().mk_th_axiom(get_id(), lit);
             else
