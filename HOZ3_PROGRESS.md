@@ -102,6 +102,7 @@
 | Point induction | 2454 | 2390 | 202 | 4495 |
 | Singleton sorts | 2453 | 2390 | 203 | 4495 |
 | Lambda instances | 2441 | 2390 | 205 | 4495 |
+| Complement instances | 2451 | 2390 | 202 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -198,6 +199,7 @@
 | PUZ108^5 and 9 more: point induction with goal-abstracted predicates | 0 | 10 | 10 |
 | SEU961^5: collapsing singleton sorts and function sorts into them | 0 | 1 | 1 |
 | SET598^5 and 1 more: in-place lambda instances of predicate quantifiers | 0 | 2 | 2 |
+| SEV382^5: complement instances of Skolem predicates (well-founded induction) | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -5390,6 +5392,81 @@ table and graphic show the measured **2,441**.
   the constant sets `λx. ⊤` and `λx. ⊥`, would cover goals that never
   mention the needed set.
 - Instances are not shared across formulas.
+
+## Cycle: complement instances for well-founded induction (SEV382^5)
+
+**Problem.** `SEV382^5` (Vampire 0.193 s) derives induction from
+well-foundedness. Assume that every nonempty set `S` has an `R`-minimal
+element, that is, some `y ∈ S` with no `w ∈ S` where `R w y`. Assume also
+the induction step: `P x` holds whenever `P y` holds for all
+`R`-predecessors `y` of `x`. Then `P` holds everywhere. Z3 timed out.
+
+**Informal proof.** Suppose `P x₀` fails. Then the complement
+`S := {y | ¬P y}` is nonempty, so it has an `R`-minimal element `y`. Every
+`R`-predecessor `w` of `y` lies outside `S`, so `P w` holds. By the
+induction step `P y` holds, which contradicts `y ∈ S`.
+
+**Vampire's key inference.** Vampire's proof has 31 steps. The decisive
+step is a *primitive instantiation* of the clause for the set variable
+`Xs` with `λy. ¬X y`, where `X` is a fresh variable. Resolution then
+unifies `X` with the Skolem predicate `sK1` (the goal's `P`). The rest is
+first-order reasoning about the minimal element `sK2(λy. ¬sK1 y)`.
+
+**Why Z3 failed.** The needed set `λy. ¬P y` does not occur in the
+problem, so neither E-matching nor the lambda instances of the previous
+cycle could supply it. MBQI cannot construct it from models.
+
+**Change.** `tptp_lambda_instance_simplifier` (parameter
+`tptp.lambda_instances`) also instantiates predicate quantifiers with
+**complements**.
+- **Candidates.** For a site `∀V. φ` at an effectively universal
+  position, take every predicate `Q` of `V`'s sort bound around the site
+  by an effectively existential quantifier. These are exactly the
+  predicates that become Skolem constants, such as the goal's `P`.
+- **Instance.** `V := λy. ¬Q y` is added in place, with the equivalences
+  of the previous cycle, so the rewrite stays sound anywhere.
+- **Gate.** `V` must occur only as the head of applications. Variables
+  that occur in equations, such as `P = λx. t` or `R = P`, get their
+  instances from the equation. Without this gate, the first validation
+  run lost `test_tptp_defined_lambda_witnesses` and
+  `test_tptp_skolem_witness_patterns`.
+- **No allocation before matching.** The candidate check reads only binder
+  sorts, the walk's polarities, and the site body.
+
+For `SEV382^5`, the hypothesis `∀Xs` gets the instance `Xs := λy. ¬P y`.
+
+**Tests.** `test_tptp_complement_instances` states the `SEV382^5`
+conjecture and checks three cases:
+- as stated, it is a `Theorem`;
+- without the induction step, it is not proved;
+- with `tptp.lambda_instances=false`, it is not proved.
+
+The previous binary fails the first case.
+
+**Sweep.** Commit `f691f882d` measured 2,451 against 2,441 for the
+previous binary. All 12 changed verdicts were rechecked with both
+binaries at the same 5-second limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEV382^5` | Timeout | Theorem 0.026 s | Theorem 0.193 s |
+
+The other 11 changed verdicts take 2.0–3.0 s with both binaries; they are
+load noise. They include the only apparent loss, `NUM656^4`:
+- `GRA155^1`;
+- `ITP146^1`, `ITP171^2`, `ITP180^2`, `ITP214^4`, `ITP234^3`;
+- `NUM654^4`, `NUM655^4`, `NUM656^4`, `NUM657^4`, `NUM658^4`.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,437**, 1 above the previous adjusted total; the
+table and graphic show the measured **2,451**.
+
+**Open.**
+- Only complements are generated. Vampire also tries other primitive
+  instantiations with fresh variables: `λy. ⊤`, `λy. ⊥`, `λy. X y ∧ Y y`,
+  `λy. X y ∨ Y y` and `λy. y = X`.
+- Complements of predicates that are universally bound, rather than
+  Skolem constants, are not tried.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
