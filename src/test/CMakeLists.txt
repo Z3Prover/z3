@@ -156,6 +156,7 @@ add_executable(test-z3
   regex_range_collapse.cpp
   sat_local_search.cpp
   sat_config.cpp
+  sat_euf_recfun_assumptions.cpp
   sat_lookahead.cpp
   sat_stale_lowest.cpp
   sat_allocator.cpp

@@ -1876,8 +1876,15 @@ namespace sat {
     }
 
     lbool solver::search() {
-        if (!m_ext || !m_ext->tracking_assumptions())
-            return basic_search();
+        if (!m_ext || !m_ext->tracking_assumptions()) {
+            lbool r = basic_search();
+            // The extension can start tracking assumptions during the search: the recfun solver is
+            // created when the first recursive function is internalized, and its round limit is
+            // assumed from the next time the assumptions are re-initialized. A conflict with such
+            // an assumption is not a conflict of the caller: it starts the next round below.
+            if (r != l_false || !m_ext || !m_ext->tracking_assumptions() || !m_ext->should_research(m_core))
+                return r;
+        }
         while (true) {
             // Private theory phases must preserve the caller's assumptions.
             pop(scope_lvl());

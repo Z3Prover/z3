@@ -158,6 +158,7 @@
     X(smt_context_pop) \
     X(sat_config) \
     X(sat_unsat_core) \
+    X(sat_euf_recfun_assumptions) \
     X(sat_stale_lowest) \
     X(sat_allocator) \
     X(sat_smt_proof_reinit) \
