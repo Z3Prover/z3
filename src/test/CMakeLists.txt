@@ -94,6 +94,7 @@ add_executable(test-z3
   list.cpp
   main.cpp
   macro_decl_parameter.cpp
+  nseq_model_lengths.cpp
   map.cpp
   matcher.cpp
   memory.cpp
