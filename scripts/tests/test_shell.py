@@ -1135,6 +1135,23 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_commutativity_projection(self):
+        declarations = "thf(c_type,type,c:$i).\nthf(d_type,type,d:$i).\n"
+        operation = "($i>$i)>($i>$i)>$i>$i"
+        commutes = "![F:$i>$i,H:$i>$i]: ((G @ F @ H) = (G @ H @ F))"
+        cases = [
+            (f"(c != d) => ?[G:{operation}]: ~ ({commutes})", True),
+            (f"?[G:{operation}]: ~ ({commutes})", False),
+            (f"![G:{operation}]: ~ ({commutes})", False),
+        ]
+        for formula, proved in cases:
+            with self.subTest(formula=formula):
+                (self.root / "noncomm.p").write_text(
+                    declarations + f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:3", "noncomm.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_projection_congruence(self):
         declarations = ("thf(a_type,type,a:$tType).\n"
                         "thf(c_type,type,c:a).\nthf(d_type,type,d:a).\n"

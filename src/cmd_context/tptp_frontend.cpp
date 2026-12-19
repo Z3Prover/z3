@@ -6119,6 +6119,8 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
             return w;
         if (expr_ref w = mk_pair_witness(body, s, dom, fresh))
             return w;
+        if (expr_ref w = mk_commutativity_projection(body, idx, s))
+            return w;
         unsigned pos = 0;
         if (find_leibniz(body, idx, s, pos))
             return mk_projection(s, pos);
@@ -6139,6 +6141,28 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
                 return g;
         }
         return expr_ref(m);
+    }
+
+    // A projection refutes commutativity when two distinct arguments exist.
+    expr_ref mk_commutativity_projection(expr* body, unsigned idx, sort* s) {
+        sort* first = get_array_domain(s, 0);
+        sort* tail = get_array_range(s);
+        if (!a.is_array(tail) || get_array_arity(tail) != 1 ||
+            get_array_domain(tail, 0) != first || get_array_range(tail) != first)
+            return expr_ref(m);
+        unsigned budget = 4000;
+        auto visit = [&](expr* l, expr* r, unsigned d) {
+            ptr_vector<expr> ls, rs;
+            return var_app_args(l, idx + d, s, ls) && var_app_args(r, idx + d, s, rs) &&
+                ls.size() == 2 && rs.size() == 2 && ls[0] == rs[1] && ls[1] == rs[0] &&
+                ls[0] != ls[1] && is_var(ls[0]) && is_var(ls[1]) &&
+                to_var(ls[0])->get_idx() < d && to_var(ls[1])->get_idx() < d;
+        };
+        if (!find_in_formula(body, 0, budget, visit))
+            return expr_ref(m);
+        symbol name("x");
+        expr_ref inner(m.mk_lambda(1, &first, &name, m.mk_var(1, first)), m);
+        return expr_ref(m.mk_lambda(1, &first, &name, inner), m);
     }
 
     // The first uninterpreted constant of sort s in e. Superposition provers
