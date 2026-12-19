@@ -76,6 +76,10 @@ namespace smt {
     bool theory_special_relations::relation::new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2) {
         ensure_var(v1);
         ensure_var(v2);
+        // equal elements are in the same component of a piecewise linear order.
+        // final_check_plo orders the arguments of negative atoms within a component.
+        if (m_property == sr_plo)
+            m_uf.merge(v1, v2);
         return m_graph.add_non_strict_edge(v1, v2, ls) && m_graph.add_non_strict_edge(v2, v1, ls);
     }
 
