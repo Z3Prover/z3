@@ -328,5 +328,14 @@ public:
         return s;
     }
 
+    /**
+       \brief Return true if the index domain of the array sort s is small: it is finite and
+       has less than 2^14 index tuples. Then num_indices is the number of index tuples.
+
+       A chain of stores can overwrite every index of a small domain. The solver propagates
+       the default value of an array through stores only when the domain is not small.
+    */
+    static bool has_small_domain(sort* s, unsigned& num_indices);
+
 };
 
