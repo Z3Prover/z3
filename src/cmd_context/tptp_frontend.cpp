@@ -6147,7 +6147,7 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
     expr_ref mk_commutativity_projection(expr* body, unsigned idx, sort* s) {
         sort* first = get_array_domain(s, 0);
         sort* tail = get_array_range(s);
-        if (!a.is_array(tail) || get_array_arity(tail) != 1 ||
+        if (!a.is_array(first) || !a.is_array(tail) || get_array_arity(tail) != 1 ||
             get_array_domain(tail, 0) != first || get_array_range(tail) != first)
             return expr_ref(m);
         unsigned budget = 4000;
