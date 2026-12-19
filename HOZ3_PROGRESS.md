@@ -101,6 +101,7 @@
 | Skolemized function variables | 2441 | 2390 | 205 | 4495 |
 | Point induction | 2454 | 2390 | 202 | 4495 |
 | Singleton sorts | 2453 | 2390 | 203 | 4495 |
+| Lambda instances | 2441 | 2390 | 205 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -196,6 +197,7 @@
 | SEV019^5 and 18 more: Skolemizing function variables into first-order functions | 0 | 19 | 19 |
 | PUZ108^5 and 9 more: point induction with goal-abstracted predicates | 0 | 10 | 10 |
 | SEU961^5: collapsing singleton sorts and function sorts into them | 0 | 1 | 1 |
+| SET598^5 and 1 more: in-place lambda instances of predicate quantifiers | 0 | 2 | 2 |
 
 ## Reproduce the comparison
 
@@ -5298,6 +5300,96 @@ table and graphic show the measured **2,453**.
 as `∀x y z. x = y ∨ y = z ∨ x = z`, and singletons that are implied
 rather than stated, are not used. Finite-domain reasoning in general
 would cover them.
+
+## Cycle: lambda instances of predicate quantifiers (SET598^5)
+
+**Problem.** `SET598^5` (Vampire 0.398 s) states that `X` is the
+intersection of `Y` and `Z` exactly when it is their largest common
+subset:
+`X = (λx. Y x ∧ Z x) ⇔ (X ⊆ Y ∧ X ⊆ Z ∧ ∀V. (V ⊆ Y ∧ V ⊆ Z) → V ⊆ X)`.
+Z3 gave up with "incomplete (theory array)".
+
+**Informal proof.**
+- (⇒) If `X = Y ∩ Z`, then `X ⊆ Y` and `X ⊆ Z`. Any `V` inside both `Y`
+  and `Z` is inside their intersection.
+- (⇐) Take `V := Y ∩ Z`. It is a common subset, so `Y ∩ Z ⊆ X`.
+  Conversely, `X ⊆ Y` and `X ⊆ Z` give `X ⊆ Y ∩ Z`. By extensionality,
+  `X = Y ∩ Z`.
+
+**Vampire's key inference.** Vampire splits the iff with AVATAR. For the
+backward direction, it instantiates `V` with the singleton set `(= x)`, a
+primitive instantiation with equality, rather than with the
+intersection. For each `x ∈ Y ∩ Z`, the set `{x}` is a common subset, so
+`x ∈ X`. The extensionality goal `X sK11 ≠ (Y ∩ Z) sK11` then closes
+pointwise.
+
+**Why Z3 failed.** The needed instance of `∀V` sits inside the iff, so
+the quantifier is not a top-level clause. E-matching has no ground term
+of sort `a → $o` to offer except `X`, `Y` and `Z`, and none of them works.
+MBQI over the array theory gives up.
+
+**Change.** A new pass, `tptp_lambda_instance_simplifier` (parameter
+`tptp.lambda_instances`, on by default), runs after the singleton-sort
+pass.
+- **Equivalences.** `∀V. φ ≡ (∀V. φ) ∧ φ[V := L]` and
+  `∃V. φ ≡ (∃V. φ) ∨ φ[V := L]` hold for any term `L`, so the rewrite
+  stays sound inside an iff.
+- **Sites.** Unary predicate quantifiers that occur once, at an
+  effectively universal position (`∀` positive or `∃` negative).
+  Positions under an iff count as both polarities.
+- **Instances.** Lambdas of the same sort from the same formula, whose
+  free variables are bound around the site, with at most 32 nodes and a
+  quantifier-free body, and that are not eta-expansions. Free variables
+  are remapped to the site's binders. At most 8 instances are made per
+  formula.
+- **No allocation before matching.** The walk and the matching check do
+  not allocate, so formulas without a match stay untouched.
+
+The first validation run lost `test_tptp_point_induction`. There, the
+partial application `λy. ∀P. …` of a definition was used as an instance.
+Its body quantifies over predicates again, which perturbs the
+point-induction pass. Lambdas whose bodies contain quantifiers are now
+skipped.
+
+For `SET598^5`, `V := λx. Y x ∧ Z x` is added beside the quantifier on the
+right of the iff.
+
+**Tests.** `test_tptp_lambda_instances` states `SET598^5` and checks
+three cases:
+- as stated, it is a `Theorem`;
+- without `X ⊆ Z`, it is not proved;
+- with `tptp.lambda_instances=false`, it is not proved.
+
+The previous binary fails the first case.
+
+**Sweep.** Commit `dfb6fb2f8` measured 2,441 against 2,453 for the
+previous binary. All 18 changed verdicts were rechecked with both
+binaries at the same 5-second limit:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SET598^5` | GaveUp | Theorem 0.022 s | Theorem 0.398 s |
+| `SET597^5` | Timeout | Theorem 0.033 s | Theorem 1.573 s |
+
+`SET597^5` is the dual statement for union, with instance
+`V := λz. Y z ∨ Z z`. The other 16 changed verdicts take 2.0–3.4 s with
+both binaries; they are load noise:
+- `GRA155^1`;
+- `ITP047^2`, `ITP071^2`, `ITP141^2`, `ITP146^1`, `ITP171^2`,
+  `ITP180^2`, `ITP214^4`, `ITP234^1`, `ITP234^3`;
+- `NUM417^1`, `NUM654^4`, `NUM655^4`, `NUM657^4`, `NUM658^4`,
+  `NUM659^4`.
+
+There were no paired losses, contradictory verdicts, or new errors. The
+adjusted total is **2,436**, 2 above the previous adjusted total; the
+table and graphic show the measured **2,441**.
+
+**Open.**
+- Only lambdas that occur in the formula are used. Vampire's
+  primitive instantiations, such as singletons `(= x)`, complements, and
+  the constant sets `λx. ⊤` and `λx. ⊥`, would cover goals that never
+  mention the needed set.
+- Instances are not shared across formulas.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
