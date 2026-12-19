@@ -106,6 +106,8 @@
 | Witness sets (initial, regressions) | 2440 | 2390 | 205 | 4495 |
 | Witness sets (refined) | 2447 | 2390 | 203 | 4495 |
 | Projection congruence | 2447 | 2390 | 203 | 4495 |
+| Commutativity (initial, regression) | 2451 | 2390 | 202 | 4495 |
+| Commutativity (refined) | 2451 | 2390 | 202 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -205,6 +207,7 @@
 | SEV382^5: complement instances of Skolem predicates (well-founded induction) | 0 | 1 | 1 |
 | SEV384^5: goal-related witness-set instances | 0 | 1 | 1 |
 | SEV166^5: universal function congruence by projections | 0 | 1 | 1 |
+| SEU995^5: projection witnesses for noncommutativity | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -5569,6 +5572,55 @@ The other nine (`GRA155^1`, `ITP140^2`, `ITP173^2`, `ITP193^2`,
 solved by both binaries on recheck. There were no paired losses,
 contradictory verdicts, or new errors. The adjusted total is **2,439**;
 the table and graphic show the measured 2,447.
+
+## Cycle: noncommutative operations on functions (SEU995^5)
+
+**Problem.** `SEU995^5` says that if `u ≠ v`, there is a
+noncommutative binary operation on functions `U → U`. Vampire's pinned
+time is 0.218 s; the previous Z3 binary gave up.
+
+**Informal proof.** Let `f = λx. u`, `g = λx. v`, and let
+`G = λf g. f`. Since `u ≠ v`, the functions `f` and `g` differ.
+Thus `G f g = f ≠ g = G g f`.
+
+**Vampire's inference.** Its derivation applies argument congruence to
+the negated commutativity conjecture and uses constrained superposition,
+equality resolution and beta-eta normalization to refute `u ≠ v`.
+The projection witness above gives Z3 a direct route to the same result.
+
+**Change.** The TPTP projection pass detects a commutativity equation
+`G x y = G y x` over two distinct variables bound inside the formula,
+and tries `G := λx y. x`. It retains the original quantifier, adding
+the instance as a conjunct for a universal or a disjunct for an
+existential, so the transformation is an equivalence. The witness is
+restricted to operations whose arguments and result are the same
+function sort.
+
+**Tests.** `test_tptp_commutativity_projection` checks the target,
+an unrestricted one-element-domain counterexample and the existence
+of commutative operations. The old binary fails the positive case.
+The final build passes 153 native tests and the shell suite except the
+pre-existing `test_log_extension_diagnostic` failure; basic solving,
+Python bindings and CLI help also work.
+
+**Sweep.** The initial commit `84d4a524e` gained `SEU995^5` but lost
+`NUN046^1` in paired rechecks because it instantiated a first-order
+monoid axiom. Commit `057af86ae` restricts the witness to higher-order
+domains; `NUN046^1` again proves in 0.02 s.
+
+The refined sweep measured 2,451 solves versus 2,447 in the previous
+sweep. All ten changed verdicts were rechecked with both binaries at
+the five-second timeout:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEU995^5` | GaveUp 0.475 s | Theorem 0.023 s | Theorem 0.218 s |
+
+The other nine (`GRA155^1`, `ITP040^2`, `ITP140^2`, `ITP173^2`,
+`ITP193^2`, `ITP214^2`, `NUM417^1`, `NUM658^4`, `SEU734^1`) were
+solved by both binaries on recheck. There were no paired losses,
+contradictory verdicts, or new errors. The adjusted total is **2,440**;
+the table and graphic show the measured 2,451.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
