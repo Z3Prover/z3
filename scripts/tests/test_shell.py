@@ -1135,6 +1135,26 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_projection_congruence(self):
+        declarations = ("thf(a_type,type,a:$tType).\n"
+                        "thf(c_type,type,c:a).\nthf(d_type,type,d:a).\n"
+                        "thf(b_type,type,b:$tType).\n")
+        cases = [
+            ("![X:a,Y:a,U:a,V:a]: "
+             "(((^[G:a>a>a]: (G @ X @ Y)) = (^[G:a>a>a]: (G @ U @ V))) "
+             "<=> ((X = U) & (Y = V)))", True),
+            ("(c != d) => ~ (?[F:a>a]: ((F @ c) = (F @ d)))", False),
+            ("((c != d) & ![Y:b,Z:b]: (Y = Z)) => "
+             "~ (![F:a>b]: ((F @ c) = (F @ d)))", False),
+        ]
+        for formula, proved in cases:
+            with self.subTest(formula=formula):
+                (self.root / "projection.p").write_text(
+                    declarations + f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:3", "projection.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_witness_set_instances(self):
         # SEV384^5: well-founded induction relativized to s. The negated
         # goal has a counterexample x with s x & ~ P x, so the set

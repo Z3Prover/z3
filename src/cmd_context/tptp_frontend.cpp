@@ -5986,9 +5986,47 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         return false;
     }
 
+    // Every argument is recoverable by a projection of the function.
+    bool eliminate_congruence(quantifier* q, expr* body, expr_ref& result) {
+        if (!is_forall(q) || q->get_num_decls() != 1)
+            return false;
+        expr *l, *r;
+        if (!m.is_eq(body, l, r))
+            return false;
+        sort* s = q->get_decl_sort(0);
+        ptr_vector<sort> doms;
+        sort* range = flat_domains(s, doms);
+        ptr_vector<expr> ls, rs;
+        if (doms.empty() || doms.size() > 8 ||
+            !var_app_args(l, 0, s, ls) || !var_app_args(r, 0, s, rs) ||
+            ls.size() != doms.size() || rs.size() != doms.size())
+            return false;
+        for (unsigned i = 0; i < doms.size(); ++i) {
+            expr_free_vars lf, rf;
+            lf(ls[i]);
+            rf(rs[i]);
+            if (doms[i] != range || lf.contains(0) || rf.contains(0))
+                return false;
+        }
+        expr_ref_vector eqs(m);
+        for (unsigned i = 0; i < doms.size(); ++i)
+            eqs.push_back(m.mk_eq(ls[i], rs[i]));
+        expr_ref conjunction(mk_and(eqs), m);
+        expr_free_vars fv;
+        fv(conjunction);
+        expr_ref_vector args(m);
+        for (unsigned i = 0; i < fv.size(); ++i)
+            args.push_back(i > 0 && fv.contains(i) ? (expr*)m.mk_var(i - 1, fv[i]) : (expr*)m.mk_true());
+        var_subst subst(m, false);
+        result = subst(conjunction, args.size(), args.data());
+        return true;
+    }
+
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*, expr_ref& result, proof_ref&) {
         if (is_lambda(q) || m_count >= max_instances || get_num_exprs(body) > 512)
             return false;
+        if (eliminate_congruence(q, body, result))
+            return true;
         // A second rewriting round sees quantifiers that already have an instance.
         expr_ref rebuilt(m.update_quantifier(q, body), m);
         if (m_instantiated.contains(rebuilt))
