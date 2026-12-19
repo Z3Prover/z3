@@ -7315,6 +7315,7 @@ private:
 // otherwise.
 class tptp_singleton_sort_simplifier : public dependent_expr_simplifier {
     array_util a;
+    bool m_allow_surjective = false;
     obj_hashtable<sort> m_base;
     obj_map<sort, expr*> m_rep;
     expr_ref_vector m_pinned;
@@ -7360,8 +7361,9 @@ class tptp_singleton_sort_simplifier : public dependent_expr_simplifier {
         if (!is_forall(e))
             return nullptr;
         quantifier* q = to_quantifier(e);
-        if (sort* s = surjective_endofunctions(q))
-            return s;
+        if (m_allow_surjective)
+            if (sort* s = surjective_endofunctions(q))
+                return s;
         unsigned n = q->get_num_decls();
         expr *l, *r;
         if (!m.is_eq(q->get_expr(), l, r))
@@ -7456,9 +7458,13 @@ public:
     void reduce() override {
         if (proofs_enabled() || m.proofs_enabled() || qhead() != 0 || !m_base.empty())
             return;
-        for (unsigned i : indices())
+        unsigned size = 0;
+        for (unsigned i : indices()) {
             if (m_fmls[i].dep())
                 return;
+            size += get_num_exprs(m_fmls[i].fml());
+        }
+        m_allow_surjective = size <= 300;
         find_axioms();
         if (m_base.empty())
             return;
