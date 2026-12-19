@@ -7382,6 +7382,8 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
         svector<binder> ctx;
         unsigned visits = 0;
         bool universal = false;
+        // Only at universal positions, not under an iff, equation or lambda.
+        bool strict = true;
     };
     // A closed formula exists x. B, or forall x. B at a negative position,
     // with B small and quantifier-free: its witness set lambda x. B, or
@@ -7401,6 +7403,7 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
     // Skolem constants.
     obj_hashtable<quantifier> m_skolem;
     bool m_collect = false;
+    std::shared_ptr<tptp_goal_info> m_info;
     vector<witness> m_witnesses;
     expr_ref_vector m_witness_lambdas;
     expr_ref_vector m_pinned;
@@ -7414,6 +7417,34 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
             if (is_predicate(a, m, q->get_decl_sort(k)))
                 return true;
         return false;
+    }
+
+    // Whether e mentions constants, all of the conjecture or introduced by
+    // preprocessing, so that a witness set of e is about the goal rather
+    // than about the axioms.
+    bool about_goal(expr* e) {
+        if (!m_info)
+            return false;
+        unsigned found = 0;
+        ptr_buffer<expr> todo;
+        ptr_addr_hashtable<expr> seen;
+        todo.push_back(e);
+        while (!todo.empty()) {
+            expr* t = todo.back();
+            todo.pop_back();
+            if (seen.contains(t))
+                continue;
+            seen.insert(t);
+            if (is_uninterp_const(t)) {
+                if (!m_info->about_goal(to_app(t)->get_decl()))
+                    return false;
+                ++found;
+            }
+            else if (is_app(t))
+                for (expr* arg : *to_app(t))
+                    todo.push_back(arg);
+        }
+        return found > 0;
     }
 
     // mask: 1 for positive, 2 for negative occurrences.
@@ -7438,6 +7469,7 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
                 s.ctx = ctx;
                 ++s.visits;
                 s.universal |= (is_forall(q) && (mask & 1)) || (is_exists(q) && (mask & 2));
+                s.strict &= (is_forall(q) && mask == 1) || (is_exists(q) && mask == 2);
             }
             bool skolem = (is_exists(q) && mask == 1) || (is_forall(q) && mask == 2);
             if (skolem)
@@ -7445,7 +7477,7 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
             if (m_collect && skolem && ctx.empty() && q->get_num_decls() == 1 &&
                 !m.is_bool(q->get_decl_sort(0)) && !a.is_array(q->get_decl_sort(0)) &&
                 m_witnesses.size() < max_witnesses && !has_quantifiers(q->get_expr()) &&
-                get_num_exprs(q->get_expr()) <= max_lambda_size) {
+                get_num_exprs(q->get_expr()) <= max_lambda_size && about_goal(q->get_expr())) {
                 bool dup = false;
                 for (auto const& w : m_witnesses)
                     dup |= w.q == q;
@@ -7592,8 +7624,8 @@ class tptp_lambda_instance_simplifier : public dependent_expr_simplifier {
     };
 
 public:
-    tptp_lambda_instance_simplifier(ast_manager& m, dependent_expr_state& s) :
-        dependent_expr_simplifier(m, s), a(m), m_witness_lambdas(m), m_pinned(m) {}
+    tptp_lambda_instance_simplifier(ast_manager& m, dependent_expr_state& s, std::shared_ptr<tptp_goal_info> info) :
+        dependent_expr_simplifier(m, s), a(m), m_info(std::move(info)), m_witness_lambdas(m), m_pinned(m) {}
 
     void add_instance(quantifier* q, unsigned d, expr* L) {
         auto& v = m_instances.insert_if_not_there(q, svector<std::pair<unsigned, expr*>>());
@@ -7717,7 +7749,7 @@ public:
             svector<std::tuple<unsigned, unsigned, unsigned>> witness_matches;
             for (unsigned k = 0; k < m_sites.size() && !m_witnesses.empty(); ++k) {
                 site const& s = m_sites[k];
-                if (!s.universal || s.visits != 1)
+                if (!s.universal || !s.strict || s.visits != 1)
                     continue;
                 quantifier* q = nullptr;
                 for (auto const& kv : m_site_index)
@@ -11213,7 +11245,7 @@ static unsigned read_tptp_stream(std::istream& in, char const* current_file) {
                 if (do_singleton)
                     t->add_simplifier(alloc(tptp_singleton_sort_simplifier, m, st));
                 if (do_lambda_instances)
-                    t->add_simplifier(alloc(tptp_lambda_instance_simplifier, m, st));
+                    t->add_simplifier(alloc(tptp_lambda_instance_simplifier, m, st, goal_info));
                 t->add_simplifier(alloc(tptp_nested_universal_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_definition_witness_simplifier, m, st));
                 t->add_simplifier(alloc(tptp_primitive_witness_simplifier, m, st));
