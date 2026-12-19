@@ -108,6 +108,7 @@
 | Projection congruence | 2447 | 2390 | 203 | 4495 |
 | Commutativity (initial, regression) | 2451 | 2390 | 202 | 4495 |
 | Commutativity (refined) | 2451 | 2390 | 202 | 4495 |
+| Endofunction commutativity | 2450 | 2390 | 198 | 4495 |
 
 | Focused suite | Baseline Z3 | Patched Z3 | Suite size |
 | --- | ---: | ---: | ---: |
@@ -208,6 +209,7 @@
 | SEV384^5: goal-related witness-set instances | 0 | 1 | 1 |
 | SEV166^5: universal function congruence by projections | 0 | 1 | 1 |
 | SEU995^5: projection witnesses for noncommutativity | 0 | 1 | 1 |
+| SEU918^5: commuting endofunctions and singleton domains | 0 | 1 | 1 |
 
 ## Reproduce the comparison
 
@@ -5621,6 +5623,52 @@ The other nine (`GRA155^1`, `ITP040^2`, `ITP140^2`, `ITP173^2`,
 solved by both binaries on recheck. There were no paired losses,
 contradictory verdicts, or new errors. The adjusted total is **2,440**;
 the table and graphic show the measured 2,451.
+
+## Cycle: commuting endofunctions (SEU918^5)
+
+**Problem.** `SEU918^5` states that if `a ≠ b`, there are two
+endofunctions whose compositions do not commute. Vampire's pinned
+time is 0.842 s; the previous Z3 binary gave up.
+
+**Informal proof.** Choose `f = λx. a` and `g = λx. b`.
+For every `x`, `f (g x) = a` and `g (f x) = b`, so the
+compositions differ. Conversely, on a singleton domain all
+endofunctions commute.
+
+**Vampire's inference.** Its derivation applies argument congruence
+and beta-eta normalization to obtain pointwise commutativity, then
+uses constrained superposition with the disequality `a ≠ b` and
+constant-function terms. Flex-flex simplification closes the proof.
+
+**Change.** The TPTP projection pass recognizes the universal formula
+`∀f g x. f (g x) = g (f x)` for endofunctions and replaces it by
+`∀u v. u = v`. This is an equivalence: applying the original formula
+to constant functions proves the latter, and on a singleton the
+original is true. The match requires exactly three distinct bound
+variables, identical endofunction sorts and the same point `x`.
+Existential quantifiers and other shapes are not replaced.
+
+**Tests.** `test_tptp_endofunction_commutativity` checks the target,
+the singleton-domain counterexample and existentially chosen commuting
+functions. The previous binary fails the positive case. The new build
+passes 153 native tests and the shell suite except the pre-existing
+`test_log_extension_diagnostic` failure; basic solving, Python bindings
+and CLI help also work.
+
+**Sweep.** Commit `92be8aed6` measured 2,450 solves versus 2,451 in
+the previous sweep. All 15 changed verdicts were rechecked with both
+binaries at the five-second timeout:
+
+| Problem | Before | After | Vampire (pinned) |
+| --- | --- | --- | --- |
+| `SEU918^5` | GaveUp 0.399 s | Theorem 0.024 s | Theorem 0.842 s |
+
+The other 14 (`ITP141^2`, `ITP146^1`, `ITP180^2`, `ITP193^2`,
+`ITP214^2`, `ITP234^1`, `ITP234^3`, `ITP239^1`, `NUM417^1`,
+`NUM655^4`, `NUM656^4`, `NUM657^4`, `NUM658^4`, `SEU735^1`) were
+solved by both binaries on recheck. There were no paired losses,
+contradictory verdicts, or new errors. The adjusted total is **2,441**;
+the table and graphic show the measured 2,450.
 
 ## Roadmap: AVATAR-style superposition inside the SMT core
 
