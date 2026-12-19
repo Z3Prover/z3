@@ -196,5 +196,27 @@
    "UNSOUND": 0
   },
   "note": "verified route: z3cert.py refutes a lemma that rounds a sum of its premises by splitting on atoms the input does not have (integer elimination over the equalities, a bound rounded through them, then branch and bound); no checker change"
+ },
+ {
+  "round": "172",
+  "timestamp": "2026-12-19T02:54:27.642417+00:00",
+  "revision": "f2208b03b208d3d50965b43fef69ba75527d05fc",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 10,
+   "PARTIAL": 3,
+   "FAIL": 3,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: z3cert.py writes each LP of a Farkas query once as SMT-LIB text from the nonzero coefficients (scale: QF_LRA mode_cntrl normalizer 61.0 -> 1.2 s); no checker change, no outcome changed"
  }
 ]

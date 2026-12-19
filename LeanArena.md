@@ -126,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-18 01:19 UTC on revision `024fe3de6` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-19 02:54 UTC on revision `f2208b03b` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -717,5 +717,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 169 | 2026-12-17 | `259f4460b` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | z3check finds the conjunct of an input clause in an index of the conjuncts of its assertion, each answer checked, a key entered once per assertion and the index bounded by the key table; no certificate and no outcome changed |
 | 170 | 2026-12-17 | `d3931a009` | 31 | 8 | 1 | 17 | 21 | 9 | 0 | z3check divides an integer atom by the gcd of its coefficients: log cut lemmas that round each premise, and the atoms Z3 divides; a new log euf test shows what the keys lose, a lemma that concludes an equality without an integer root |
 | 171 | 2026-12-18 | `024fe3de6` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | verified route: z3cert.py refutes a lemma that rounds a sum of its premises by splitting on atoms the input does not have (integer elimination over the equalities, a bound rounded through them, then branch and bound); no checker change |
+| 172 | 2026-12-19 | `f2208b03b` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | verified route: z3cert.py writes each LP of a Farkas query once as SMT-LIB text from the nonzero coefficients (scale: QF_LRA mode_cntrl normalizer 61.0 -> 1.2 s); no checker change, no outcome changed |
 
 <!-- lean-rules:end -->

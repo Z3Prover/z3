@@ -6932,6 +6932,48 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The normalizer hands an LP to Z3 as one text (2026-12-18)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format. The normalizer finds the multipliers of a linear
+arithmetic lemma by an exact LP that Z3 solves, one unknown per premise and
+one equation per variable (`farkas`). It built every equation over every
+premise through the Python API, a term `y_i * 0` included, and a term built
+that way costs some hundreds of Python-level calls: a query over p premises
+and v variables cost p * v terms whatever the number of coefficients, and
+Z3's own `check` was a small part of the time (0.9 of 60.8 s on the
+benchmark below). The queries are wide where an
+input clause that Z3 simplified with arithmetic is searched by case
+analysis (`by_cases(..., theory=50)`): each theory conflict is a query over
+every arithmetic literal of the assignment, and two more per disequality.
+Now the LP is written once per query as SMT-LIB text, each equation from
+the premises that mention its variable (`lp_columns`, `lp_sum`), and goes
+to Z3 in one call (`lp_solver`, `Solver.from_string`); only the model of a
+feasible LP is read through the API (`lp_values`). `implicit_equalities`,
+the LP of the rounding search of 2026-12-17, is written the same way. The
+LPs are the same, so the answers are the same up to which solution Z3
+returns, and with it which lemmas a case search learns; z3check checks
+every multiplier as before. Normalizer before -> after on the same trimmed
+logs (2026-12-18; the outcome of z3check and the obligations are unchanged
+on each): QF_LRA spider_benchmarks mode_cntrl.base 61.0 -> 1.2 s
+(984,022,195 -> 4,612,303 Python-level calls), current_frame.base 209.3 ->
+6.6 s, tta_startup simple_startup_11nodes 133.4 -> 8.7 s and
+simple_startup_15nodes 285.3 -> 34.2 s, clocksynchro_9clocks
+main_invar.induct 30.6 -> 4.7 s, 2017-Heizmann copyInit 47.8 -> 12.7 s;
+uart-18, over 1,200 s before, takes 159.7 s and is still rejected (10
+tseitin steps it cannot justify). Tests:
+`test_proof_to_lean_checker_farkas_cost.py` counts the normalizer's
+Python-level calls, a number that does not depend on the machine: at most
+20 times the calls for 8 times the bounds of a negative cycle (8.0 now, 58
+before) and for 8 times the bounds of `implicit_equalities` (7.9, 59.6), at
+most 32 times for 16 times the atoms a case search assigns (12.1, about
+100), under 250 million on mode_cntrl with no more obligations; and
+`farkas` against Z3 on 300 random systems with strict bounds, constants and
+coefficients of 20 digits. A number goes into the text exactly
+(`lp_number`): the checker's linear forms have integer coefficients, and
+one that is not an integer is written as a quotient, not rounded (review).
+
 ### The verified checker finds an input clause's conjunct by its key (2026-12-17)
 
 Scale of the verified route (`lean/Z3Checker`, `z3check`). An input-clause

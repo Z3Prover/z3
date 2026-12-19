@@ -1073,34 +1073,78 @@ def propagate(clauses, lits, pool, occurrences, values=None):
     return [cid for cid in order if cid in needed] + [conflict]
 
 
+def lp_columns(premises):
+    """The coefficients of the premises (key tuples) by variable, for an LP over one unknown per
+    premise: variable -> [(position, coefficient)], and the [(position, constant)] of the
+    premises with a constant. Zeros and constant premises are left out, so that an LP is
+    written in the size of the premises, not in their number times the number of variables."""
+    columns, constants = {}, []
+    for i, p in enumerate(premises):
+        if p[0] == "const":
+            continue
+        for v, c in p[1][0]:
+            if c:
+                columns.setdefault(v, []).append((i, c))
+        if p[1][1]:
+            constants.append((i, p[1][1]))
+    return columns, constants
+
+
+def lp_number(c):
+    """SMT-LIB text of a rational number, exact: an integer (every coefficient of refcheck's
+    linear forms is one) or anything else Fraction takes, never rounded."""
+    if type(c) is not int:
+        c = Fraction(c)
+        if c.denominator != 1:
+            return "(/ %s %d.0)" % (lp_number(c.numerator), c.denominator)
+        c = c.numerator
+    return "%d.0" % c if c >= 0 else "(- %d.0)" % -c
+
+
+def lp_sum(terms):
+    """SMT-LIB text of the sum of c * y_i over the (i, c) of `terms`, c a rational number."""
+    parts = ["(* %s y%d)" % (lp_number(c), i) for i, c in terms]
+    return "(+ %s)" % " ".join(parts) if len(parts) > 1 else parts[0] if parts else "0.0"
+
+
+def lp_solver(count, constraints):
+    """A z3 solver with the constraints (SMT-LIB texts) asserted over the real unknowns y0 ..
+    y<count - 1>. The LP goes to z3 as one text: a term built through the Python API costs
+    hundreds of Python-level calls, which was all the time of a query."""
+    s = z3.Solver()
+    s.from_string("".join(["(declare-const y%d Real)\n" % i for i in range(count)]
+                          + ["(assert %s)\n" % c for c in constraints]))
+    return s
+
+
+def lp_values(model, positions):
+    """The values of the unknowns y_i, i in `positions`, in a model of `lp_solver`: Fractions."""
+    return [Fraction(str(model.eval(z3.Real("y%d" % i), model_completion=True).as_fraction())) for i in positions]
+
+
 def farkas(premises):
     """Nonnegative integer multipliers (any sign on equalities) that sum the premises t_i <= 0,
     t_i < 0 and t_i = 0 to a contradiction (no variable left, and a positive constant, or zero with
-    a strict premise used), or None. Exact rational LP through z3."""
-    variables = sorted({v for p in premises if p[0] != "const" for v, _ in p[1][0]})
+    a strict premise used), or None. Exact rational LP through z3, one equation per variable
+    over the premises that mention it."""
     for i, p in enumerate(premises):  # a false constant premise alone suffices
         if p[0] == "const" and not p[1]:
             return [1 if j == i else 0 for j in range(len(premises))]
+    columns, constants = lp_columns(premises)
     strict = [i for i, p in enumerate(premises) if p[0] == "lt"]
+    rows = ["(>= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
+    rows += ["(= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] == "const"]
+    rows += ["(= %s 0.0)" % lp_sum(columns[v]) for v in sorted(columns)]
+    const = lp_sum(constants)
     for use_strict in ([False, True] if strict else [False]):
-        s = z3.Solver()
-        ys = [z3.Real("y%d" % i) for i in range(len(premises))]
-        for y, p in zip(ys, premises):
-            if p[0] in ("le", "lt"):
-                s.add(y >= 0)
-            elif p[0] == "const":
-                s.add(y == 0)
-        for v in variables:
-            s.add(z3.Sum([y * dict(p[1][0]).get(v, 0) for y, p in zip(ys, premises) if p[0] != "const"] or [z3.RealVal(0)]) == 0)
-        const = z3.Sum([y * p[1][1] for y, p in zip(ys, premises) if p[0] != "const"] or [z3.RealVal(0)])
         if use_strict:
-            s.add(const >= 0, z3.Sum([ys[i] for i in strict]) >= 1)
+            goal = ["(>= %s 0.0)" % const, "(>= %s 1.0)" % lp_sum([(i, 1) for i in strict])]
         else:
-            s.add(const >= 1)
+            goal = ["(>= %s 1.0)" % const]
+        s = lp_solver(len(premises), rows + goal)
         if s.check() != z3.sat:
             continue
-        m = s.model()
-        values = [Fraction(str(m.eval(y, model_completion=True).as_fraction())) for y in ys]
+        values = lp_values(s.model(), range(len(premises)))
         scale = 1
         for v in values:
             scale = scale * v.denominator // math.gcd(scale, v.denominator)
@@ -1189,20 +1233,16 @@ def implicit_equalities(premises):
     combination of the premises that is identically zero (3 - x - y <= 0 and x + y - 3 <= 0).
     One LP per round, and every round finds a premise more."""
     bounds = [i for i, p in enumerate(premises) if p[0] == "le"]
-    variables = sorted({v for p in premises for v, _ in p[1][0]})
+    columns, constants = lp_columns(premises)
+    rows = ["(>= y%d 0.0)" % i for i in bounds]
+    rows += ["(= %s 0.0)" % lp_sum(columns[v]) for v in sorted(columns)]
+    rows.append("(= %s 0.0)" % lp_sum(constants))
     found = set()
     while len(found) < len(bounds):
-        s = z3.Solver()
-        ys = [z3.Real("y%d" % i) for i in range(len(premises))]
-        s.add([ys[i] >= 0 for i in bounds])
-        for v in variables:
-            s.add(z3.Sum([y * dict(p[1][0]).get(v, 0) for y, p in zip(ys, premises)]) == 0)
-        s.add(z3.Sum([y * p[1][1] for y, p in zip(ys, premises)]) == 0)
-        s.add(z3.Sum([ys[i] for i in bounds if i not in found]) >= 1)
+        s = lp_solver(len(premises), rows + ["(>= %s 1.0)" % lp_sum([(i, 1) for i in bounds if i not in found])])
         if s.check() != z3.sat:
             break
-        m = s.model()
-        found.update(i for i in bounds if z3.is_true(m.eval(ys[i] > 0, model_completion=True)))
+        found.update(i for i, y in zip(bounds, lp_values(s.model(), bounds)) if y > 0)
     return found
 
 
