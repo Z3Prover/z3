@@ -1135,6 +1135,25 @@ thf(left_projection,axiom,![X:$i,Y:$i]: (mul @ X @ Y) = X).
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
 
+    def test_tptp_endofunction_commutativity(self):
+        declarations = "thf(a_type,type,a:$i).\nthf(b_type,type,b:$i).\n"
+        commute = ("![F:$i>$i,G:$i>$i,X:$i]: "
+                   "((F @ (G @ X)) = (G @ (F @ X)))")
+        exists_commuting = ("?[F:$i>$i,G:$i>$i]: ![X:$i]: "
+                           "((F @ (G @ X)) = (G @ (F @ X)))")
+        cases = [
+            (f"(a != b) => ~ ({commute})", True),
+            (f"~ ({commute})", False),
+            (f"(a != b) => ~ ({exists_commuting})", False),
+        ]
+        for formula, proved in cases:
+            with self.subTest(formula=formula):
+                (self.root / "endofunctions.p").write_text(
+                    declarations + f"thf(goal,conjecture,({formula})).\n")
+                result = self.run_z3("-tptp", "-T:3", "endofunctions.p")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual("% SZS status Theorem\n" in result.stdout, proved)
+
     def test_tptp_commutativity_projection(self):
         declarations = "thf(c_type,type,c:$i).\nthf(d_type,type,d:$i).\n"
         operation = "($i>$i)>($i>$i)>$i>$i"

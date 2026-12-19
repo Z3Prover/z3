@@ -5986,6 +5986,44 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
         return false;
     }
 
+    // All endofunctions commute exactly when their domain is a singleton.
+    bool eliminate_endofunction_commutativity(quantifier* q, expr* body, expr_ref& result) {
+        if (!is_forall(q) || q->get_num_decls() != 3)
+            return false;
+        expr *l, *r;
+        if (!m.is_eq(body, l, r) || !a.is_select(l) || !a.is_select(r))
+            return false;
+        app* fl = to_app(l);
+        app* gr = to_app(r);
+        if (fl->get_num_args() != 2 || gr->get_num_args() != 2 ||
+            !is_var(fl->get_arg(0)) || !is_var(gr->get_arg(0)) ||
+            !a.is_select(fl->get_arg(1)) || !a.is_select(gr->get_arg(1)))
+            return false;
+        app* gl = to_app(fl->get_arg(1));
+        app* fr = to_app(gr->get_arg(1));
+        if (gl->get_num_args() != 2 || fr->get_num_args() != 2 ||
+            fl->get_arg(0) != fr->get_arg(0) || gr->get_arg(0) != gl->get_arg(0) ||
+            gl->get_arg(1) != fr->get_arg(1) || !is_var(gl->get_arg(1)))
+            return false;
+        unsigned f = to_var(fl->get_arg(0))->get_idx();
+        unsigned g = to_var(gr->get_arg(0))->get_idx();
+        unsigned x = to_var(gl->get_arg(1))->get_idx();
+        if (f >= 3 || g >= 3 || x >= 3 || f == g || f == x || g == x)
+            return false;
+        sort* fs = fl->get_arg(0)->get_sort();
+        sort* domain = gl->get_arg(1)->get_sort();
+        if (gr->get_arg(0)->get_sort() != fs || !a.is_array(fs) ||
+            get_array_arity(fs) != 1 || get_array_domain(fs, 0) != domain ||
+            get_array_range(fs) != domain)
+            return false;
+        sort* sorts[] = { domain, domain };
+        symbol names[] = { symbol("x"), symbol("y") };
+        expr_ref x0(m.mk_var(0, domain), m), y1(m.mk_var(1, domain), m);
+        expr_ref eq(m.mk_eq(x0, y1), m);
+        result = m.mk_forall(2, sorts, names, eq);
+        return true;
+    }
+
     // Every argument is recoverable by a projection of the function.
     bool eliminate_congruence(quantifier* q, expr* body, expr_ref& result) {
         if (!is_forall(q) || q->get_num_decls() != 1)
@@ -6025,7 +6063,8 @@ struct tptp_projection_cfg : public default_rewriter_cfg {
     bool reduce_quantifier(quantifier* q, expr* body, expr* const*, expr* const*, expr_ref& result, proof_ref&) {
         if (is_lambda(q) || m_count >= max_instances || get_num_exprs(body) > 512)
             return false;
-        if (eliminate_congruence(q, body, result))
+        if (eliminate_endofunction_commutativity(q, body, result) ||
+            eliminate_congruence(q, body, result))
             return true;
         // A second rewriting round sees quantifiers that already have an instance.
         expr_ref rebuilt(m.update_quantifier(q, body), m);
