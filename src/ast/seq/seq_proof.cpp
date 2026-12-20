@@ -36,8 +36,10 @@ namespace seq {
         m_stack.clear();
         m_proof = nullptr;
         m_fact = nullptr;
+        m_fact_stale = false;
         m_root_state = nullptr;
         m_context.reset();
+        m_context_set.reset();
         m_pending.reset();
         m_inputs.reset();
         m_dm.end_rule();
@@ -218,19 +220,30 @@ namespace seq {
         return expr_ref(mk_and(facts), m);
     }
 
-    void proof_tracker::append_context(expr_ref_vector const& src, expr_ref_vector& dst) {
-        for (expr* fact : src)
-            if (!dst.contains(fact))
-                dst.push_back(fact);
+    void proof_tracker::add_context(expr* fact, frame& f) {
+        if (f.m_context_set.contains(fact))
+            return;
+        f.m_context_set.insert(fact);
+        f.m_context.push_back(fact);
+        f.m_hypotheses.push_back(m.mk_hypothesis(fact));
+        SASSERT(f.m_context_set.size() == f.m_context.size());
+        SASSERT(f.m_hypotheses.size() == f.m_context.size());
     }
 
-    expr_ref proof_tracker::conditional_state(expr* state, expr_ref_vector const& context) {
+    expr_ref proof_tracker::conditional_state(expr* state, expr_ref_vector const& context) const {
         if (context.empty())
             return expr_ref(state, m);
         expr_ref_vector facts(context);
         if (!facts.contains(state))
             facts.push_back(state);
         return expr_ref(mk_and(facts), m);
+    }
+
+    void proof_tracker::refresh_fact() const {
+        if (!m_fact_stale)
+            return;
+        m_fact_stale = false;
+        m_fact = conditional_state(m_root_state, m_context);
     }
 
     void proof_tracker::collect_context(eq_tree::node const& n, frame& f) {
@@ -256,9 +269,16 @@ namespace seq {
                 }
             }
         }
-        append_context(inputs, f.m_context);
-        append_context(inputs, m_context);
-        m_fact = conditional_state(m_root_state, m_context);
+        for (expr* fact : inputs) {
+            add_context(fact, f);
+            if (!m_context_set.contains(fact)) {
+                m_context_set.insert(fact);
+                m_context.push_back(fact);
+            }
+        }
+        SASSERT(m_context_set.size() == m_context.size());
+        // get_fact() rebuilds the fact when it is read.
+        m_fact_stale = true;
     }
 
     void proof_tracker::begin(eq_tree::node const& n, char const* rule) {
@@ -281,8 +301,7 @@ namespace seq {
         collect_context(n, f);
         proof_ref_vector sources(m);
         collect_proofs(n, sources);
-        for (expr* fact : f.m_context)
-            sources.push_back(m.mk_hypothesis(fact));
+        sources.append(f.m_hypotheses);
         m_dm.begin_rule(symbol(rule ? rule : "seq-step"), branch, sources);
     }
 
@@ -331,7 +350,7 @@ namespace seq {
         expr_ref falsity(m.mk_false(), m);
         // A frame carries its own and all refuted children's external
         // premises outward. Branch-local facet states never enter this set.
-        expr_ref initial = root ? expr_ref(m_fact) : conditional_state(f->m_initial, f->m_context);
+        expr_ref initial = root ? expr_ref(get_fact(), m) : conditional_state(f->m_initial, f->m_context);
         expr_ref conditional(m.mk_implies(initial, falsity), m);
         proof_ref closure(u.mk_proof(symbol(root ? "seq-search" : "seq-split"),
                                      f->m_premises, conditional), m);
@@ -342,8 +361,10 @@ namespace seq {
             premises.push_back(closure);
             symbol rule = f->m_incoming == symbol::null ? symbol("seq-branch") : f->m_incoming;
             proof_ref branch(u.mk_proof(rule, premises, conditional), m);
-            m_stack.back()->m_premises.push_back(branch);
-            append_context(f->m_context, m_stack.back()->m_context);
+            frame& parent = *m_stack.back();
+            parent.m_premises.push_back(branch);
+            for (expr* fact : f->m_context)
+                add_context(fact, parent);
         }
     }
 

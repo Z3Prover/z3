@@ -22,6 +22,7 @@ Abstract:
 #pragma once
 
 #include "ast/seq/seq_eq_facet.h"
+#include "util/obj_hashtable.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -35,12 +36,16 @@ namespace seq {
         struct frame {
             expr_ref m_initial;
             proof_ref_vector m_premises;
+            // External premises in first-seen order, and a hypothesis for
+            // each. m_context_set holds the same facts.
             expr_ref_vector m_context;
+            obj_hashtable<expr> m_context_set;
+            proof_ref_vector m_hypotheses;
             symbol m_incoming;
             bool m_complete = true;
 
             frame(ast_manager& m, expr* state, char const* rule) :
-                m_initial(state, m), m_premises(m), m_context(m),
+                m_initial(state, m), m_premises(m), m_context(m), m_hypotheses(m),
                 m_incoming(rule ? symbol(rule) : symbol::null) {}
         };
 
@@ -48,18 +53,24 @@ namespace seq {
         seq_util u;
         proof_manager& m_dm;
         proof_ref m_proof;
-        expr_ref m_fact;
+        // Built from m_root_state and m_context when read; see get_fact().
+        mutable expr_ref m_fact;
+        mutable bool m_fact_stale = false;
         expr_ref m_root_state;
         std::function<void(expr_ref_vector&)> m_context_facts;
+        // External premises of the whole search; m_context_set holds the
+        // same facts.
         expr_ref_vector m_context;
+        obj_hashtable<expr> m_context_set;
         std::vector<std::unique_ptr<frame>> m_stack;
         proof_ref_vector m_pending;
         proof_ref_vector m_inputs;
 
         expr_ref snapshot(eq_tree::node const& n);
-        expr_ref conditional_state(expr* state, expr_ref_vector const& context);
+        expr_ref conditional_state(expr* state, expr_ref_vector const& context) const;
+        void refresh_fact() const;
         void collect_context(eq_tree::node const& n, frame& f);
-        static void append_context(expr_ref_vector const& src, expr_ref_vector& dst);
+        void add_context(expr* fact, frame& f);
         void collect_proofs(eq_tree::node const& n, proof_ref_vector& proofs);
         void append_facts(stx::facet_i const& f, expr_ref_vector& facts);
         void append_equality(expr_ref_vector const& lhs, expr_ref_vector const& rhs,
@@ -100,7 +111,7 @@ namespace seq {
         // concludes get_fact() => false. No proof is published for sat,
         // unknown, or depth cutoff; their captured facts last until reset().
         proof* get_proof() const { return m_proof.get(); }
-        expr* get_fact() const { return m_fact.get(); }
+        expr* get_fact() const { refresh_fact(); return m_fact.get(); }
         void append_input_proofs(proof_ref_vector& proofs) const;
     };
 

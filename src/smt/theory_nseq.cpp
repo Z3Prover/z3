@@ -167,24 +167,17 @@ namespace smt {
         m_proof_context(m),
         m_root(m_tree.mk_root()),
         m_solver(m, m_autil, m_tree.dep_mgr()),
-        m_model_pin(m)
+        m_model_pin(m),
+        m_assumption_facts(m)
     {
         m_ambient = alloc(seq::theory_nseq_ambient_context, *this);
         m_tree.set_ambient_context(m_ambient.get());
         if (m.proofs_enabled()) {
             m_tree.set_proof_tracker(&m_proofs);
             m_proofs.set_context_facts([this](expr_ref_vector& facts) {
+                SASSERT(m_assumption_facts.size() == m_assumptions.size());
                 facts.append(m_proof_context);
-                for (auto const& a : m_assumptions) {
-                    if (a.lit != null_literal) {
-                        expr_ref atom(this->ctx.bool_var2expr(a.lit.var()), m);
-                        facts.push_back(a.lit.sign() ? m.mk_not(atom) : atom.get());
-                    }
-                    else {
-                        expr_ref eq(m.mk_eq(a.n1->get_expr(), a.n2->get_expr()), m);
-                        facts.push_back(a.is_diseq ? m.mk_not(eq) : eq.get());
-                    }
-                }
+                facts.append(m_assumption_facts);
             });
         }
 
@@ -935,7 +928,20 @@ namespace smt {
         unsigned j = m_assumptions.size();
         m_assumptions.push_back(a);
         ctx.push_trail(push_back_vector(m_assumptions));
+        if (m.proofs_enabled()) {
+            m_assumption_facts.push_back(assumption_fact(a));
+            ctx.push_trail(push_back_vector(m_assumption_facts));
+        }
         return 2 * j + 1;
+    }
+
+    expr_ref theory_nseq::assumption_fact(assumption const& a) {
+        if (a.lit != null_literal) {
+            expr* atom = ctx.bool_var2expr(a.lit.var());
+            return expr_ref(a.lit.sign() ? m.mk_not(atom) : atom, m);
+        }
+        expr_ref eq(m.mk_eq(a.n1->get_expr(), a.n2->get_expr()), m);
+        return a.is_diseq ? expr_ref(m.mk_not(eq), m) : eq;
     }
 
     // Sequence-theory atoms are handled by their dedicated facets, not by

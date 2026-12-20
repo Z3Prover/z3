@@ -130,6 +130,9 @@ namespace smt {
         // them. Facet state and m_assumptions are trailed with the shared
         // SMT trail stack.
         vector<assumption> m_assumptions;
+        // With proofs, the fact of each assumption, as the proof context
+        // states it; trailed with m_assumptions.
+        expr_ref_vector m_assumption_facts;
 
         // Assumptions required by the current SAT snapshot but not yet
         // assigned true in the ambient context.
@@ -182,6 +185,7 @@ namespace smt {
         // helpers
         void report_conflict(seq::eq_tree::dep_tracker dep, proof* pr = nullptr);
         unsigned mk_dep(assumption const& a);
+        expr_ref assumption_fact(assumption const& a);
         void pin(expr* e) { m_pin.push_back(e); ctx.push_trail(push_back_vector(m_pin)); }
         void enqueue_axiom(expr* e);
         void dequeue_axiom(expr* e);

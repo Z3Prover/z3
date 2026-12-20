@@ -14,18 +14,29 @@ Abstract:
 
 #include "ast/seq_decl_plugin.h"
 #include "util/dependency.h"
+#include "util/obj_hashtable.h"
 #include <initializer_list>
 
 namespace seq {
 
     class proof_manager : public scoped_dependency_manager<unsigned> {
         ast_manager* m = nullptr;
+        // Sources of the active rule in first-seen order, without
+        // repetitions. m_source_set holds the same proofs.
         scoped_ptr<proof_ref_vector> m_sources;
+        obj_hashtable<proof> m_source_set;
         scoped_ptr<proof_ref_vector> m_generated;
         bool m_active = false;
         bool m_branch = false;
         proof* m_substitution = nullptr;
         symbol m_rule;
+
+        void add_source(proof* pr) {
+            if (pr && !m_source_set.contains(pr)) {
+                m_source_set.insert(pr);
+                m_sources->push_back(pr);
+            }
+        }
 
     public:
         void set_manager(ast_manager& manager) {
@@ -43,13 +54,16 @@ namespace seq {
             m_active = true;
             m_branch = branch;
             m_sources->reset();
-            m_sources->append(sources);
+            m_source_set.reset();
+            for (proof* pr : sources)
+                add_source(pr);
             m_generated->reset();
         }
         void end_rule() {
             m_active = m_branch = false;
             m_substitution = nullptr;
             if (m_sources) m_sources->reset();
+            m_source_set.reset();
             if (m_generated) m_generated->reset();
         }
         proof_ref_vector const& generated() const { SASSERT(m_generated); return *m_generated; }
@@ -57,8 +71,8 @@ namespace seq {
         void set_substitution_proof(proof* pr) { m_substitution = pr; }
         proof*& substitution_proof_ref() { return m_substitution; }
         void add_premise(proof* pr) {
-            if (m_active && pr && !m_sources->contains(pr))
-                m_sources->push_back(pr);
+            if (m_active)
+                add_source(pr);
         }
 
         proof* mk_proof(symbol const& rule, expr* fact, std::initializer_list<proof*> parents = {}) {
@@ -72,8 +86,17 @@ namespace seq {
             if (!m_active && premises.empty())
                 return m->mk_hypothesis(fact);
             if (m_active) {
+                SASSERT(m_source_set.size() == m_sources->size());
+                // The sources are distinct, so only a parent can repeat one.
+                unsigned num_parents = premises.size();
+                auto is_parent = [&](proof* p) {
+                    for (unsigned i = 0; i < num_parents; ++i)
+                        if (premises.get(i) == p)
+                            return true;
+                    return false;
+                };
                 for (proof* p : *m_sources)
-                    if (!premises.contains(p)) premises.push_back(p);
+                    if (!is_parent(p)) premises.push_back(p);
                 // A split chooses local facts; their hypotheses are discharged
                 // by its named branch closure, not treated as consequences.
                 if (m_branch && parents.size() == 0) {
