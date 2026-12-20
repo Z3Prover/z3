@@ -704,8 +704,14 @@ void parikh::membership_constraints(expr* str, expr* re, expr_ref_vector& out) {
 expr_ref parikh::mk_count_var(expr_ref_vector& out, expr* str_key, expr* root_re, unsigned& idx) {
     // Deterministic Skolem term keyed on the membership + a per-encoding DFS
     // index: re-encoding the same membership reuses the same counters.
+    // The role of an index depends on the structure of root_re, not on its
+    // language. The id of root_re keeps the counters of distinct terms apart
+    // when a solver equates the terms (A* = (AA)* | A(AA)*), as congruence
+    // would otherwise identify counters with different roles. root_re stays
+    // an argument so the id cannot be reused while the counter is alive.
+    auto id_ref = num(root_re->get_id());
     auto idx_ref = num(idx++);
-    expr_ref c = mk_sk("seq.rc", { str_key, root_re, idx_ref.get() }, m_autil.mk_int());
+    expr_ref c = mk_sk("seq.rc", { str_key, root_re, id_ref.get(), idx_ref.get() }, m_autil.mk_int());
     out.push_back(m_autil.mk_ge(c, num(0)));
     return c;
 }

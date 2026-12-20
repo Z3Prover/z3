@@ -1,0 +1,12 @@
+{
+ "rule": "log cut",
+ "description": "2 < x + y < 4 and 1 < x - y < 3 leave 2x = 5: the cut rounds a sum of bounds, and each bound alone has integer points",
+ "expect": {
+  "scripts": {
+   "Int, wide": "ACCEPT"
+  },
+  "verified": {
+   "Int, wide": "ACCEPT"
+  }
+ }
+}

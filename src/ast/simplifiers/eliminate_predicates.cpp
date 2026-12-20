@@ -609,8 +609,11 @@ void eliminate_predicates::try_find_macro(clause& cl) {
 void eliminate_predicates::find_definitions() {
     for (auto* p : m_predicates)
         try_resolve_definition(p);
-    for (auto* cl : m_clauses)
-        try_find_macro(*cl);
+    // A conditioned macro appends a clause to m_clauses, so the loop is by index.
+    // It does not visit the appended clauses: they do not keep the bound variables
+    // of the clause they come from, and reduce_definitions discards them.
+    for (unsigned i = 0, n = m_clauses.size(); i < n; ++i)
+        try_find_macro(*m_clauses[i]);
 }
 
 void eliminate_predicates::rewrite(expr_ref& t) {
@@ -740,9 +743,16 @@ void eliminate_predicates::update_model(func_decl* p) {
         def = mk_and(fmls);
     }
 
+    // def is one interpretation of p that satisfies the clauses of p, it is not equivalent to them.
+    // The model trail asserts the clauses again for a later formula that uses p.
+    for (bool sign : { false, true })
+        for (auto* cl : m_use_list.get(p, sign))
+            if (cl->m_alive)
+                deleted.push_back(dependent_expr(m, cl->m_fml, nullptr, cl->m_dep));
+
     rewrite(def);
     TRACE(elim_predicates, tout << "insert " << p->get_name() << " " << def << "\n");
-    m_fmls.model_trail().push(p, def, dep, deleted);
+    m_fmls.model_trail().push_interpretation(p, def, dep, deleted);
 }
 
 /**

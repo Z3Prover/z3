@@ -672,6 +672,7 @@ namespace smt {
 
             m_model_finder->set_context(m_context);
             m_model_checker->set_qm(qm);
+            m_model_finder->set_model_checker(m_model_checker.get());
 
             if (m_fparams->m_ho_matching) {
                 m_ho_matcher = alloc(euf::ho_matcher, m, m_context->get_trail_stack());

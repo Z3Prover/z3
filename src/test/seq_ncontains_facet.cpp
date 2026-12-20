@@ -8,7 +8,8 @@ Module Name:
 Abstract:
 
     Unit test for `seq::ncontains_facet` / `seq::ncontains_propagation` /
-    `seq::ncontains_split` (ast/seq/seq_ncontains_facet.h): the
+    `seq::ncontains_split` / `seq::ncontains_equal_split`
+    (ast/seq/seq_ncontains_facet.h): the
     negative str.contains facet, combined with `eq_facet`/`solver_facet`.
 
 Author:
@@ -101,6 +102,31 @@ namespace {
             tree.add_split_plugin(alloc(seq::word_eq_split, m, u));
             tree.add_split_plugin(alloc(seq::ncontains_split, m, u));
             tree.set_max_search_depth(12);
+        }
+    };
+
+    // The fixture with the completion step that compares the lengths of a
+    // retained obligation (issue #12040), and with the disequation plugins
+    // that its equal case needs. `guards` are the terms that the step
+    // takes for guards of a reduction.
+    struct equal_fixture : fixture {
+        obj_hashtable<expr>         guards;
+        seq::ncontains_equal_split* equal;
+
+        equal_fixture() {
+            tree.add_propagation_plugin(alloc(seq::deq_propagation, m, u));
+            tree.add_split_plugin(alloc(seq::deq_split, m, u));
+            equal = alloc(seq::ncontains_equal_split, m, u, [this](expr* e) { return guards.contains(e); });
+            tree.add_completion_plugin(equal);
+        }
+
+        // The obligation that negates the term `origin`.
+        void add(expr* haystack, expr* needle, expr* origin) {
+            expr_ref_vector hs(m), ns(m);
+            u.str.get_concat_units(haystack, hs);
+            u.str.get_concat_units(needle, ns);
+            root->facet_as<seq::ncontains_facet>(nc_id).add_ncontains(hs, ns, nullptr, nullptr,
+                                                                       symbol("seq-ncontains-add"), origin);
         }
     };
 
@@ -323,6 +349,175 @@ namespace {
         ENSURE(fx.tree.solve() == stx::search_result::unsat);
         fx.trail.pop_scope(1);
         ENSURE(!nf.is_satisfied() && af.assumptions().empty());
+    }
+
+    // Issue #12040: the completion step compares the two lengths of a
+    // retained obligation. Equally long words must differ, a shorter
+    // haystack discharges the obligation, and a longer haystack keeps it.
+    static void tst_ncontains_equal_length_cases() {
+        equal_fixture fx;
+        expr_ref h(fx.m.mk_fresh_const("h", fx.s), fx.m);
+        expr_ref needle(fx.m.mk_fresh_const("needle", fx.s), fx.m);
+        expr_ref origin(fx.u.str.mk_contains(h, needle), fx.m);
+        auto& nf = fx.root->facet_as<seq::ncontains_facet>(fx.nc_id);
+        auto& af = fx.root->facet_as<seq::assumption_facet>(fx.assumption_id);
+        auto& ef = fx.root->facet_as<seq::eq_facet>(fx.eq_id);
+        auto& df = fx.root->facet_as<seq::deq_facet>(fx.deq_id);
+        fx.add(h, needle, origin);
+        seq::eq_tree::edge edge;
+        bool more = false, committed = false;
+        expr_ref a(fx.u.str.mk_string("a"), fx.m);
+        expr_ref b(fx.u.str.mk_string("b"), fx.m);
+        // A regression must fail, not hang.
+        scoped_rlimit limit(fx.m.limit(), 10000000);
+
+        // The step declines while it is off, and if the obligation guards
+        // a case of a reduction.
+        fx.equal->set_enabled(false);
+        ENSURE(!fx.equal->split(*fx.root, 0, edge, more, committed) && !more && !committed);
+        fx.equal->set_enabled(true);
+        fx.guards.insert(origin);
+        ENSURE(!fx.equal->split(*fx.root, 0, edge, more, committed) && !more && !committed);
+        fx.guards.remove(origin);
+        ENSURE(af.assumptions().empty() && fx.equal->num_splits() == 0);
+
+        // Equally long words: the obligation becomes a disequation. The
+        // two bounds are assumptions of their own.
+        fx.trail.push_scope();
+        auto it = fx.equal->split(*fx.root, 0, edge, more, committed);
+        ENSURE(it && more && committed && edge.is_progress());
+        ENSURE(nf.is_satisfied() && !df.is_satisfied() && ef.is_satisfied() && af.assumptions().size() == 2);
+        fx.trail.push_scope();
+        ef.add_equation(h, a);
+        ef.add_equation(needle, a);
+        ENSURE(fx.tree.solve() == stx::search_result::unsat);
+        fx.trail.pop_scope(1);
+        ef.add_equation(h, a);
+        ef.add_equation(needle, b);
+        ENSURE(fx.tree.solve() == stx::search_result::sat);
+        fx.trail.pop_scope(1);
+        ENSURE(!nf.is_satisfied() && df.is_satisfied() && ef.is_satisfied() && af.assumptions().empty());
+
+        // A shorter haystack discharges the obligation.
+        fx.trail.push_scope();
+        ENSURE(it->next(edge) && edge.is_progress());
+        ENSURE(nf.is_satisfied() && df.is_satisfied() && af.assumptions().size() == 1);
+        fx.trail.pop_scope(1);
+
+        // A longer haystack keeps the obligation, adds no variables, and
+        // leaves the step nothing to offer.
+        fx.trail.push_scope();
+        ENSURE(it->next(edge) && edge.is_progress());
+        ENSURE(!nf.is_satisfied() && df.is_satisfied() && ef.is_satisfied());
+        ENSURE(nf.ncontains().size() == 1 && af.assumptions().size() == 1);
+        ENSURE(!fx.equal->split(*fx.root, 0, edge, more, committed) && !more && !committed);
+        fx.trail.pop_scope(1);
+
+        // The three cases are exhaustive.
+        fx.trail.push_scope();
+        ENSURE(!it->next(edge));
+        fx.trail.pop_scope(1);
+        ENSURE(!nf.is_satisfied() && df.is_satisfied() && af.assumptions().empty());
+        ENSURE(fx.equal->num_splits() == 1);
+    }
+
+    // Issue #12040 (#1953): two words that do not contain each other, for
+    // example two different words of one length. A node with an obligation
+    // that guards a case of a reduction is left to the search as it is.
+    static void tst_ncontains_mutual() {
+        for (unsigned num_guards : { 0u, 1u, 2u }) {
+            equal_fixture fx;
+            expr_ref x(fx.m.mk_fresh_const("x", fx.s), fx.m);
+            expr_ref y(fx.m.mk_fresh_const("y", fx.s), fx.m);
+            expr_ref xy(fx.u.str.mk_contains(x, y), fx.m);
+            expr_ref yx(fx.u.str.mk_contains(y, x), fx.m);
+            auto& nf = fx.root->facet_as<seq::ncontains_facet>(fx.nc_id);
+            auto& ef = fx.root->facet_as<seq::eq_facet>(fx.eq_id);
+            fx.add(x, y, xy);
+            // An obligation without an origin is not a guard.
+            if (num_guards == 0)
+                nf.add_ncontains(y, x);
+            else
+                fx.add(y, x, yx);
+            if (num_guards >= 1)
+                fx.guards.insert(yx);
+            if (num_guards == 2)
+                fx.guards.insert(xy);
+            // A regression must fail, not hang.
+            scoped_rlimit limit(fx.m.limit(), 10000000);
+            auto result = fx.tree.solve();
+            ENSURE(num_guards == 0 ? result == stx::search_result::sat : result != stx::search_result::unsat);
+            ENSURE((num_guards == 0) == (fx.equal->num_splits() > 0));
+            expr_ref a(fx.u.str.mk_string("a"), fx.m);
+            expr_ref ab(fx.u.str.mk_string("ab"), fx.m);
+            expr_ref ba(fx.u.str.mk_string("ba"), fx.m);
+            struct { expr* x; expr* y; stx::search_result expected; } cases[] = {
+                { ab, ba, stx::search_result::sat },
+                { ab, ab, stx::search_result::unsat },
+                { ab, a, stx::search_result::unsat },
+                { a, ba, stx::search_result::unsat },
+            };
+            for (auto const& c : cases) {
+                fx.trail.push_scope();
+                ef.add_equation(x, c.x);
+                ef.add_equation(y, c.y);
+                ENSURE(fx.tree.solve() == c.expected);
+                fx.trail.pop_scope(1);
+            }
+        }
+    }
+
+    // Issue #12040: an obligation whose haystack is forced to be longer
+    // stays in every case, so the step does not enumerate the cases of the
+    // other obligations of the node.
+    static void tst_ncontains_equal_declines_longer_haystack() {
+        equal_fixture fx;
+        expr_ref x(fx.m.mk_fresh_const("x", fx.s), fx.m);
+        expr_ref y(fx.m.mk_fresh_const("y", fx.s), fx.m);
+        expr_ref v(fx.m.mk_fresh_const("v", fx.s), fx.m);
+        expr_ref w(fx.m.mk_fresh_const("w", fx.s), fx.m);
+        auto& nf = fx.root->facet_as<seq::ncontains_facet>(fx.nc_id);
+        auto& sf = fx.root->facet_as<seq::solver_facet>(fx.arith_id);
+        nf.add_ncontains(x, y);
+        seq::eq_tree::edge edge;
+        bool more = false, committed = false;
+        // A regression must fail, not hang.
+        scoped_rlimit limit(fx.m.limit(), 10000000);
+        fx.trail.push_scope();
+        ENSURE(fx.equal->split(*fx.root, 0, edge, more, committed));
+        fx.trail.pop_scope(1);
+        nf.add_ncontains(v, w);
+        sf.add_constraint(fx.a.mk_gt(fx.u.str.mk_length(v), fx.u.str.mk_length(w)));
+        ENSURE(!fx.equal->split(*fx.root, 0, edge, more, committed) && !more && !committed);
+        ENSURE(fx.equal->num_splits() == 1);
+        ENSURE(fx.tree.solve() != stx::search_result::unsat);
+        ENSURE(fx.equal->num_splits() == 1);
+    }
+
+    // Issue #12040: the propagation replaces not contains("a" ++ x, "b" ++ y)
+    // by not contains(x, "b" ++ y). The replacement is a guard of a
+    // reduction if the obligation it replaces is one.
+    static void tst_ncontains_equal_guard_of_tail() {
+        for (bool guard : { false, true }) {
+            equal_fixture fx;
+            expr_ref x(fx.m.mk_fresh_const("x", fx.s), fx.m);
+            expr_ref y(fx.m.mk_fresh_const("y", fx.s), fx.m);
+            expr_ref haystack(fx.u.str.mk_concat(fx.u.str.mk_string("a"), x), fx.m);
+            expr_ref needle(fx.u.str.mk_concat(fx.u.str.mk_string("b"), y), fx.m);
+            expr_ref origin(fx.u.str.mk_contains(haystack, needle), fx.m);
+            auto& sf = fx.root->facet_as<seq::solver_facet>(fx.arith_id);
+            fx.add(haystack, needle, origin);
+            // x is as long as "b" ++ y: only the equal case is left.
+            sf.add_constraint(fx.m.mk_eq(fx.u.str.mk_length(x),
+                                         fx.a.mk_add(fx.u.str.mk_length(y), fx.a.mk_int(1))));
+            if (guard)
+                fx.guards.insert(origin);
+            // A regression must fail, not hang.
+            scoped_rlimit limit(fx.m.limit(), 10000000);
+            auto result = fx.tree.solve();
+            ENSURE(guard ? result != stx::search_result::unsat : result == stx::search_result::sat);
+            ENSURE(guard == (fx.equal->num_splits() == 0));
+        }
     }
 
     // `len(h) < len(n)` is asserted directly: `not contains("a","ab")`
@@ -622,6 +817,10 @@ void tst_seq_ncontains_facet() {
     tst_ncontains_occurrences_inside_symbolic_tokens();
     tst_ncontains_symbolic_length_split();
     tst_ncontains_length_split_backtracking();
+    tst_ncontains_equal_length_cases();
+    tst_ncontains_mutual();
+    tst_ncontains_equal_declines_longer_haystack();
+    tst_ncontains_equal_guard_of_tail();
     tst_ncontains_symbolic_unit_clauses();
     tst_ncontains_symbolic_unit_false_clause();
     tst_ncontains_large_symbolic_units_deferred();

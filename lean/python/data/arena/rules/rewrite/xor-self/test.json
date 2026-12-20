@@ -1,0 +1,9 @@
+{
+ "rule": "rewrite",
+ "description": "the exclusive or (xor p p) is rewritten to false",
+ "expect": {
+  "scripts": {
+   "xor": "ACCEPT"
+  }
+ }
+}

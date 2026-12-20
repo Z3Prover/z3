@@ -88,6 +88,10 @@ namespace q {
                 break;
             }
         }
+        // No universal quantifier is asserted: nothing is left to instantiate.
+        // The solver stays after the scope of its last quantifier is popped.
+        if (m_universal.empty())
+            return sat::check_result::CR_DONE;
         return sat::check_result::CR_GIVEUP;
     }
 

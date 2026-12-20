@@ -1,0 +1,9 @@
+{
+ "rule": "monotonicity",
+ "description": "Congruence of a unary Real function.",
+ "expect": {
+  "scripts": {
+   "function over Real": "ACCEPT"
+  }
+ }
+}

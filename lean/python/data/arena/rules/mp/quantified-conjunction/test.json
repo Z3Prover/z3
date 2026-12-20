@@ -1,0 +1,5 @@
+{
+ "rule": "mp",
+ "description": "a quantified body (and (f x) true) is simplified under the binder",
+ "expect": {}
+}

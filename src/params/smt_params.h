@@ -267,7 +267,7 @@ struct smt_params : public preprocessor_params,
 
     void display(std::ostream & out) const;
 
-    void validate_string_solver(symbol const& s) const;
+    static void validate_string_solver(symbol const& s);
 
     void setup_QF_UF();
 

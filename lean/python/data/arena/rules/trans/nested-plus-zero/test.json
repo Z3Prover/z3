@@ -1,0 +1,5 @@
+{
+ "rule": "trans",
+ "description": "Two rewrite steps of a nested Int sum chained under a predicate.",
+ "expect": {}
+}

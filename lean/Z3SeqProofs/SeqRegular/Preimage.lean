@@ -3,7 +3,7 @@ import Z3SeqProofs.Reverse
 import Z3SeqProofs.StrFuns
 
 /-
-`preimage` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines 920–1045)
+`regular_compiler::preimage` (`src/ast/simplifiers/seq_regular_simplifier.cpp`)
 rewrites a membership `t(s) ∈ r`, for a term `t(s)` over a string `s`, to a
 membership `s ∈ r'`. `PreTerm` lists the terms it handles, `PreTerm.eval`
 gives their values by the SMT-LIB functions of `StrFuns.lean`, and
@@ -12,39 +12,40 @@ gives their values by the SMT-LIB functions of `StrFuns.lean`, and
 
 The cases, with numerals `k` and `n`, a letter `c` and a literal word `u`:
 
-* `str.at s k` (lines 935–939): `preCharAt_correct`.
-* `str.at s (str.len s - 1)` (lines 940–946): `preLastChar_correct`.
-* The four cuts of `s` around its first `c` (`Cut`, lines 953–984):
+* `str.at s k`: `preCharAt_correct`.
+* `str.at s (str.len s - 1)`: `preLastChar_correct`.
+* The four cuts of `s` around its first `c` (`Cut`, `regular_compiler::cut`):
   `preCut_correct`.
-* `str.substr s 0 (str.len s - k)` (lines 985–994): `preDropLast_correct`.
-* `str.substr s k (str.len s - k)` (lines 995–1010): `preDropFirst_correct`.
-* `str.substr s k n` (lines 1011–1024): `preExtract_correct`.
-* `u ++ s` (lines 1029–1034): `s ∈ u⁻¹r`, `preimage_prepend` in `Reverse.lean`.
-* `s ++ u` (lines 1035–1042): `s ∈ rev(rev(u)⁻¹ rev(r))`, `preimage_append`
-  in `Reverse.lean`.
+* `str.substr s 0 (str.len s - k)`: `preDropLast_correct`.
+* `str.substr s k (str.len s - k)`: `preDropFirst_correct`.
+* `str.substr s k n`: `preExtract_correct`.
+* `u ++ s`: `s ∈ u⁻¹r`, `preimage_prepend` in `Reverse.lean`.
+* `s ++ u`: `s ∈ rev(rev(u)⁻¹ rev(r))`, `preimage_append` in `Reverse.lean`.
 
 What the model leaves out:
 
-* The C++ recognizes the terms with `affine` (lines 162–188), which reads an
-  integer term as a linear form: numerals, `+`, `-` and products with a
+* The C++ recognizes the terms with `regular_compiler::affine`, which reads
+  an integer term as a linear form: numerals, `+`, `-` and products with a
   numeral are taken literally, and every other term is an atom. A recognized
-  offset or length therefore has the value the theorem gives it. `first_cut`
-  (lines 236–262) recognizes the cuts this way, from `str.indexof s "c" 0`.
-  Line 1002 rewrites `str.len s` with `th_rewriter`, which keeps its value.
-* The C++ takes only `k, n ≤ 64`, and `length` (lines 726–738) gives up past
-  a budget. These limits only make the rewrite fail; the theorems hold for
-  every `k` and `n`.
-* `nullable` (lines 720–725) asks `seq_rewriter::is_nullable` and gives up
+  offset or length therefore has the value the theorem gives it.
+  `regular_compiler::first_cut` recognizes the cuts this way, from
+  `str.indexof s "c" 0`. To recognize `str.substr s k (str.len s - k)`,
+  `preimage` also rewrites `str.len s` with `th_rewriter`, which keeps its
+  value.
+* The C++ takes only `k, n ≤ 64`, and `regular_compiler::length` gives up
+  past a budget. These limits only make the rewrite fail; the theorems hold
+  for every `k` and `n`.
+* `regular_compiler::nullable` asks `seq_rewriter::is_nullable` and gives up
   unless the answer is `true` or `false`. The model uses `null`
   (`null_correct`), and `Derivative.lean` gives `ZRE.nullable`
   (`ZRE.nullable_iff`) for the regexes of `ZRE`.
-* `derivative` (lines 786–791) folds `derivative_char` (lines 739–785) over the
-  word, where the model folds the `derivative` of `Derivatives.lean`.
+* `regular_compiler::derivative` folds `regular_compiler::derivative_char`
+  over the word, where the model folds the `derivative` of `Derivatives.lean`.
   `foldl_derivative_correct` lifts any correct one-letter derivative to words,
   so a model of `derivative_char` can take its place. `Derivative.lean` gives
   one on `ZRE` (`ZRE.dchar_correct`), and proves the cases `u ++ s` and
   `s ++ u` with it (`prePrepend_correct` and `preAppend_correct`).
-* `str.replace s "n" "m"` (lines 925–931) goes through `replace_preimage`,
+* `str.replace s "n" "m"` goes through `regular_compiler::replace_preimage`,
   which `Replace.lean` models (`replacePre_correct`).
 
 `lit(c)` is the class `.pred (cls c)` of the single letter `c`, and
@@ -93,7 +94,7 @@ variable {α σ : Type} [EBA α σ]
 
 /-! ## `str.at` -/
 
-/-- `preimage` of `str.at s k` (lines 935–939):
+/-- `regular_compiler::preimage` of `str.at s k`:
 `Σᵏ·(r ∩ Σ)·Σ* ∪ (ν(r) ? Σ^{0..k} : ∅)`. -/
 def preCharAt (r : RE α) (k : Nat) : RE α :=
   .union (cat3 (lenBounded k k) (.inter r allChar) RE.fullSeq)
@@ -121,7 +122,7 @@ theorem preCharAt_correct (r : RE α) (k : Nat) (s : List σ) :
     · intro h
       exact Or.inr ⟨h, by omega, by omega⟩
 
-/-- `preimage` of `str.at s (str.len s - 1)` (lines 940–946):
+/-- `regular_compiler::preimage` of `str.at s (str.len s - 1)`:
 `Σ*·(r ∩ Σ) ∪ (ν(r) ? ε : ∅)`. -/
 def preLastChar (r : RE α) : RE α :=
   .union (.concat RE.fullSeq (.inter r allChar)) (if null r then .eps else .bot)
@@ -148,9 +149,9 @@ theorem preLastChar_correct (r : RE α) (s : List σ) :
 
 /-! ## Cuts around the first occurrence of a letter -/
 
-/-- `preimage` of a cut (lines 953–984), where `q` is the class `{c}`. The
-left operand of the union matches the words with a `c`, the right one the
-words without. -/
+/-- `preimage` of a cut (the `first_cut` case of `regular_compiler::preimage`),
+where `q` is the class `{c}`. The left operand of the union matches the words
+with a `c`, the right one the words without. -/
 def preCut (r : RE α) (q : α) : Cut → RE α
   | .prefixExcluding =>
     .union (cat3 (.inter r (avoid q)) (.pred q) RE.fullSeq) (if null r then avoid q else .bot)
@@ -332,7 +333,7 @@ theorem preCut_correct [DecidableEq σ] {q : α} {c : σ}
 
 /-! ## `str.substr` at numeral offsets -/
 
-/-- `preimage` of `str.substr s 0 (str.len s - k)` (lines 985–994):
+/-- `regular_compiler::preimage` of `str.substr s 0 (str.len s - k)`:
 `r·Σᵏ ∪ (ν(r) ∧ k ≠ 0 ? Σ^{0..k-1} : ∅)`. -/
 def preDropLast (r : RE α) (k : Nat) : RE α :=
   .union (.concat r (lenBounded k k))
@@ -357,7 +358,7 @@ theorem preDropLast_correct (r : RE α) (k : Nat) (s : List σ) :
     · intro h
       exact Or.inr ⟨⟨h, by omega⟩, by omega, by omega⟩
 
-/-- `preimage` of `str.substr s k (str.len s - k)` (lines 995–1010):
+/-- `regular_compiler::preimage` of `str.substr s k (str.len s - k)`:
 `Σᵏ·r ∪ (ν(r) ∧ k ≠ 0 ? Σ^{0..k-1} : ∅)`. -/
 def preDropFirst (r : RE α) (k : Nat) : RE α :=
   .union (.concat (lenBounded k k) r)
@@ -383,8 +384,9 @@ theorem preDropFirst_correct (r : RE α) (k : Nat) (s : List σ) :
     · intro h
       exact Or.inr ⟨⟨h, by omega⟩, by omega, by omega⟩
 
-/-- The prefix language of lines 1015–1018, `r ∩ Σ^{0..n-1} ∪ (r ∩ Σⁿ)·Σ*`:
-the words whose first `n` letters form a word of `r`. -/
+/-- The prefix language `prefix` of the case `str.substr s k n` of
+`regular_compiler::preimage`, `r ∩ Σ^{0..n-1} ∪ (r ∩ Σⁿ)·Σ*`: the words whose
+first `n` letters form a word of `r`. -/
 def firstN (r : RE α) (n : Nat) : RE α :=
   .union (.inter r (lenBounded 0 (n - 1))) (.concat (.inter r (lenBounded n n)) RE.fullSeq)
 
@@ -403,7 +405,7 @@ theorem L_firstN (r : RE α) (n : Nat) (t : List σ) : L (firstN r n) t ↔ L r 
       rw [L_lenBounded, List.length_take]
       omega
 
-/-- `preimage` of `str.substr s k n` (lines 1011–1024): `ν(r) ? Σ* : ∅` when
+/-- `regular_compiler::preimage` of `str.substr s k n`: `ν(r) ? Σ* : ∅` when
 `n = 0`, and otherwise `Σᵏ·P ∪ (ν(P) ∧ k ≠ 0 ? Σ^{0..k-1} : ∅)` with
 `P = firstN r n`. -/
 def preExtract (r : RE α) (k n : Nat) : RE α :=

@@ -1,0 +1,9 @@
+{
+ "rule": "log euf comm",
+ "description": "equalities over an uninterpreted sort with swapped sides",
+ "expect": {
+  "scripts": {
+   "equalities": "ACCEPT"
+  }
+ }
+}

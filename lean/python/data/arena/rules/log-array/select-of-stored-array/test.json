@@ -1,0 +1,9 @@
+{
+ "rule": "log array",
+ "description": "reading back the index just written by a store gives another value",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

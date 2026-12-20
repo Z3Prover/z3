@@ -1,0 +1,12 @@
+{
+ "rule": "log assume",
+ "description": "an input clause of (or p (and q r)) that no single assertion implies after CNF",
+ "expect": {
+  "scripts": {
+   "Bool, unit": "PARTIAL"
+  },
+  "verified": {
+   "Bool, unit": "PARTIAL"
+  }
+ }
+}

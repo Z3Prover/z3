@@ -1,0 +1,12 @@
+{
+ "rule": "log rup",
+ "description": "all four sign combinations of two Real equalities are excluded",
+ "expect": {
+  "scripts": {
+   "Real, unit": "ACCEPT"
+  },
+  "verified": {
+   "Real, unit": "ACCEPT"
+  }
+ }
+}

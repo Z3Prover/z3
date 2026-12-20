@@ -34,6 +34,7 @@ Tests:
 #include "ast/array_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/ast_pp.h"
+#include "ast/for_each_expr.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/seq_rewriter.h"
 #include "ast/rewriter/th_rewriter.h"
@@ -812,6 +813,68 @@ static void tst_negated_complement_membership() {
     }
 }
 
+// Issue #12040: memberships in regexes that are not ground are decomposed
+// into word constraints where the regex has a word at hand.
+static void tst_non_ground_membership() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    th_rewriter rw(m);
+    sort* string_sort = su.str.mk_string_sort();
+    app_ref a(m.mk_const("a", string_sort), m);
+    app_ref b(m.mk_const("b", string_sort), m);
+    expr_ref to_a(su.re.mk_to_re(a), m);
+    expr_ref to_b(su.re.mk_to_re(b), m);
+    expr_ref to_z(su.re.mk_to_re(su.str.mk_string("z")), m);
+    expr_ref star_z(su.re.mk_star(to_z), m);
+    auto has_membership = [&](expr* e) {
+        for (expr* t : subterms::all(expr_ref(e, m)))
+            if (su.str.is_in_re(t))
+                return true;
+        return false;
+    };
+    auto has_conjunct = [&](expr* e, expr* conjunct) {
+        if (!m.is_and(e))
+            return false;
+        for (expr* arg : *to_app(e))
+            if (arg == conjunct)
+                return true;
+        return false;
+    };
+    auto rewrite = [&](expr* regex) {
+        expr_ref result(su.re.mk_in_re(a, regex), m);
+        // A rewriting loop exhausts the limit and throws.
+        scoped_rlimit limit(m.limit(), 100000);
+        rw(result);
+        return result;
+    };
+    // Words under Boolean operators turn into equations.
+    expr_ref result = rewrite(su.re.mk_union(to_z, to_b));
+    ENSURE(m.is_or(result) && !has_membership(result));
+    result = rewrite(su.re.mk_inter(star_z, su.re.mk_complement(to_b)));
+    ENSURE(m.is_and(result) && has_membership(result));
+    result = rewrite(su.re.mk_complement(to_b));
+    ENSURE(!has_membership(result));
+    // A word at either end of a concatenation is a prefix or a suffix.
+    result = rewrite(su.re.mk_concat(to_b, star_z));
+    expr_ref prefix(su.str.mk_prefix(b, a), m);
+    ENSURE(has_conjunct(result, prefix) && has_membership(result));
+    result = rewrite(su.re.mk_concat(star_z, to_b));
+    expr_ref suffix(su.str.mk_suffix(b, a), m);
+    ENSURE(has_conjunct(result, suffix) && has_membership(result));
+    // No word is at hand: the membership is kept, and conjunctions of
+    // memberships of the same sequence are still merged into one.
+    expr_ref b_not_a(su.re.mk_inter(to_b, su.re.mk_complement(to_a)), m);
+    expr_ref a_not_b(su.re.mk_inter(su.re.mk_complement(to_b), to_a), m);
+    expr_ref opaque(su.re.mk_concat(b_not_a, a_not_b), m);
+    result = rewrite(opaque);
+    ENSURE(su.str.is_in_re(result));
+    result = rewrite(su.re.mk_inter(star_z, su.re.mk_complement(opaque)));
+    ENSURE(su.str.is_in_re(result));
+    result = rewrite(su.re.mk_star(to_b));
+    ENSURE(su.str.is_in_re(result));
+}
+
 static void tst_replace_contains() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -1166,6 +1229,7 @@ void tst_seq_rewriter() {
     tst_positive_closure_repetition();
     tst_epsilon_intersection();
     tst_negated_complement_membership();
+    tst_non_ground_membership();
     tst_seq_replace_prefix_suffix();
     tst_seq_index_empty_pattern();
     tst_seq_last_index();

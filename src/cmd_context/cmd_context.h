@@ -425,7 +425,8 @@ public:
     void set_produce_unsat_cores(bool flag);
     void set_produce_proofs(bool flag);
     void set_produce_unsat_assumptions(bool flag) { m_produce_unsat_assumptions = flag; }
-    void set_allow_duplicate_declarations() { m_allow_duplicate_declarations = true; }
+    void set_allow_duplicate_declarations(bool flag = true) { m_allow_duplicate_declarations = flag; }
+    bool allow_duplicate_declarations() const { return m_allow_duplicate_declarations; }
     bool produce_assignments() const { return m_produce_assignments; }
     bool produce_unsat_assumptions() const { return m_produce_unsat_assumptions; }
     void set_produce_assignments(bool flag) { m_produce_assignments = flag; }

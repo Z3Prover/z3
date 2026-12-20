@@ -1,0 +1,5 @@
+(declare-const a (_ BitVec 3))
+(declare-const b (_ BitVec 3))
+(assert (= ((_ extract 2 1) a) ((_ extract 2 1) b)))
+(assert (not (= ((_ extract 1 1) a) ((_ extract 1 1) b))))
+(check-sat)

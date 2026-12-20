@@ -228,7 +228,9 @@ lbool tactic2solver::check_sat_core2(unsigned num_assumptions, expr * const * as
     m_tactic->cleanup();
     m_tactic->set_logic(m_logic);
     m_tactic->updt_params(get_params()); // parameters are allowed to overwrite logic.
-    goal_ref g = alloc(goal, m, m_produce_proofs, m_produce_models, m_produce_unsat_cores);
+    // Assumptions, including named assertions, need dependencies for this check.
+    bool produce_unsat_cores = m_produce_unsat_cores || num_assumptions > 0;
+    goal_ref g = alloc(goal, m, m_produce_proofs, m_produce_models, produce_unsat_cores);
 
     for (expr* e : m_assertions) {
         g->assert_expr(e);
@@ -289,7 +291,7 @@ lbool tactic2solver::check_sat_core2(unsigned num_assumptions, expr * const * as
     m_result->add_statistics(stats);
     m_result->m_model = md;
     m_result->m_proof = pr;
-    if (m_produce_unsat_cores) {
+    if (produce_unsat_cores) {
         ptr_vector<expr> core_elems;
         m.linearize(core, core_elems);
         m_result->m_core.append(core_elems.size(), core_elems.data());

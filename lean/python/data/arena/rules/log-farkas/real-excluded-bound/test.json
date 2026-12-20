@@ -1,0 +1,12 @@
+{
+ "rule": "log farkas",
+ "description": "a Real lower bound excludes the disjunct x <= 1",
+ "expect": {
+  "scripts": {
+   "Real, unit": "ACCEPT"
+  },
+  "verified": {
+   "Real, unit": "ACCEPT"
+  }
+ }
+}

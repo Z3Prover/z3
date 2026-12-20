@@ -712,16 +712,25 @@ class TestWidePropositionalLegacyCore(_WideLeanIntegration):
             ("unit-resolution", [0, 5, 6], "false"),
             ("lemma", [7], "(not p)"),
             ("unit-resolution", [8, 2], "false")])
+        # Since iter-160 an outlined text binds it once inside the block of
+        # the lemma step's premise instead, where the hypothesis is bound
+        # (_absorbed_steps), and the and-elims name it ("absorbed"); the
+        # outlined lemma is the case of a step no single derivation holds,
+        # taken here with no step absorbed.
         cases += [("\\(_step_\\d+ _hyp\\d+\\)", outlined) + shared for outlined in (False, True)]
+        cases.append(("_step_\\d+", "absorbed") + shared)
         for premise, outlined, source, steps in cases:
+            candidates = (proof_to_lean._derivation_candidates if outlined == "absorbed"
+                          else lambda *arguments: ({}, {}))
             with self.subTest(premise=premise, outlined=outlined), \
                     patch.object(proof_to_lean, "_OUTLINE_PROOF_STEPS",
-                                 0 if outlined else proof_to_lean._OUTLINE_PROOF_STEPS):
+                                 0 if outlined else proof_to_lean._OUTLINE_PROOF_STEPS), \
+                    patch.object(proof_to_lean, "_derivation_candidates", candidates):
                 text, _ = lean_test_support.check(self, source, make_certificate(source, steps))
                 self.assertNotIn("_tail_", text)
-                self.assertEqual("private structure Inputs" in text, outlined)
+                self.assertEqual("private structure Inputs" in text, bool(outlined))
                 imports = re.findall(r"\n  let _step_\d+ := proof_step_\d+ _inputs\n", text)
-                self.assertEqual(len(imports), int(outlined))
+                self.assertEqual(len(imports), int(outlined is True))
                 self.assertRegex(text, r"\n    \(formula_\d+_t%d _atoms %s\)%s\.1\n" % (
                     (WIDTH - 2) // stride, premise, r"\.2" * ((WIDTH - 2) % stride)))
 

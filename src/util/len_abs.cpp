@@ -104,19 +104,22 @@ uint64_t len_abs::residues_mod(unsigned q) const {
 unsigned len_abs::gcd() const {
     if (is_empty())
         return 0;
-    unsigned g = 0;
+    uint64_t g = 0;
     // Scanning two full periods past the minimum suffices to expose the gcd of the set.
-    unsigned span = (m_period > (UINT_MAX - m_lo) / 2) ? UINT_MAX : m_lo + 2 * m_period;
-    unsigned hi = std::min(m_hi, span);
-    for (unsigned n = m_lo; n <= hi; ++n) {
+    // The window is computed in 64 bits: when m_hi is unbounded, m_lo + 2 * m_period may
+    // exceed UINT_MAX, and an unsigned counter running up to UINT_MAX would wrap around.
+    uint64_t span = static_cast<uint64_t>(m_lo) + 2 * static_cast<uint64_t>(m_period);
+    uint64_t hi = m_hi == UINT_MAX ? span : std::min<uint64_t>(m_hi, span);
+    for (uint64_t n = m_lo; n <= hi; ++n) {
         if (m_residues & (1ull << (n % m_period)))
             g = std::gcd(g, n);
         if (g == 1)
             return 1;
     }
     if (m_hi == UINT_MAX)
-        g = std::gcd(g, m_period);
-    return g;
+        g = std::gcd(g, static_cast<uint64_t>(m_period));
+    // g fits: it divides m_period when m_hi is unbounded, and is at most m_hi otherwise.
+    return static_cast<unsigned>(g);
 }
 
 len_abs len_abs::concat(len_abs const& other) const {

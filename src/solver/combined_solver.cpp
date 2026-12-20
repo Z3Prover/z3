@@ -142,9 +142,10 @@ public:
     void move_to_front(expr* e) override { m_solver1->move_to_front(e); m_solver2->move_to_front(e); }
 
     void updt_params(params_ref const & p) override {
+        // solver 2 validates the parameters: update it first, nothing is updated if it rejects them.
+        m_solver2->updt_params(p);
         solver::updt_params(p);
         m_solver1->updt_params(p);
-        m_solver2->updt_params(p);
         updt_local_params(p);
     }
 
@@ -176,7 +177,14 @@ public:
     void push() override {
         switch_inc_mode();
         m_solver1->push();
-        m_solver2->push();        
+        try {
+            m_solver2->push();
+        }
+        catch (...) {
+            // keep the scopes of the two solvers aligned.
+            m_solver1->pop(1);
+            throw;
+        }
         TRACE(pop, tout << "push\n";);
     }
     

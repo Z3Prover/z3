@@ -1,0 +1,123 @@
+# Z3Checker: a verified, compiled checker for Z3 refutations
+
+`Z3Checker.check : Cert → Result` checks a certificate of unsatisfiability, and
+`Z3Checker.check_sound` (in `Proof/Sound.lean`) proves it sound: if `check c` derives the
+empty clause, no assignment of integers, rationals (for Real variables) and truth values, and
+no interpretation of the uninterpreted function symbols,
+satisfies the certificate's assertions together with the obligations it reports. `check_unsat` states the case without
+obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
+
+## Pieces
+
+| File | What it holds |
+|---|---|
+| `Basic.lean` | linear forms (`Lin.tighten`, `Lin.noIntRoot`: an integer-valued form divided by the gcd of its coefficients), key nodes, the graph and its semantics (`value`, `holds`) |
+| `Keys.lean` | the normal forms of comparisons (`normLe`, `normLt`, `normEq`), the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
+| `Check.lean` | steps, Farkas and split lemmas, reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
+| `Parse.lean` | the `z3cert 1` text format |
+| `Main.lean` | the `z3check` executable |
+| `Proof/*.lean` | the soundness proof |
+
+The certificate format is described at the top of `lean/checker/z3cert.py`, the untrusted
+normalizer that writes it from an SMT-LIB input and a Z3 `sat.smt` clause log.
+`lean/checker/refcheck.py` is a Python reference checker with the same semantics, for
+differential testing.
+
+## Use
+
+Run from the top of the z3 tree, with z3 built in `build/` and the Lean side built once:
+
+```sh
+(cd lean && lake build z3check Z3Checker Z3Checker.Proof)   # executable, precompiled libraries, proof
+export PYTHONPATH=$PWD/lean/python:$PWD/build/python
+P=PATH/TO/z3test/regressions/smtlib-sample/QF_IDL/non-incremental/QF_IDL/Averest/binary_search/BinarySearch_safe_bgmc002.smt2
+D=lean/checker/demo
+```
+
+`P` can be any unsatisfiable problem over Booleans, integer difference logic (QF_IDL) or
+linear real arithmetic (QF_LRA), for example the `boolean_*.smt2` and `lra_*.smt2` files in
+z3test `regressions/proofs/lean`. Applications of uninterpreted functions with Int, Real and
+Bool arguments and an Int or Real value may occur in the terms: an application is a node of the
+graph, valued by an interpretation of its function symbol at the values of its arguments
+(`Funs` in `Basic.lean`), and a term of its own in the linear forms. There is no congruence rule
+yet, so a refutation that needs `x = y → f x = f y` (a `euf` lemma in the log) is not justified
+and the certificate is rejected. Linear integer arithmetic (QF_LIA) is checked as far as Farkas
+sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
+its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`
+is false), which covers the atoms Z3 divides before it logs them and the `cut` lemmas that
+round each premise by itself. A lemma that holds only after a sum of several premises is
+rounded (a `cut` over `x + y = 3`, `x - y = 2`, whose sum is `2x = 5`; an `euf` or `implied-eq`
+lemma that concludes an equality without an integer root, `3y = 12x` and `3 = 3y` give
+`3 = 12x`; a Gomory cut) has no key that carries the sum. The checker has no rule for it and
+needs none: `z3cert.py` (`Normalizer.rounded`) adds an atom `d.x <= k` to the graph, a node no
+assertion mentions, and writes the lemma as two Farkas steps, one over the lemma and the atom
+and one over the lemma and its complement, and a unit propagation; the rounding is in the key
+of the atom's complement, `d.x >= k + 1`. The atom is a sum of the premises' equalities that
+has no integer root (integer elimination), or a bound that the equalities round (`x = 4y` and
+`1 <= x + 4z <= 3` give `y + z <= 0`), or else a bound `x <= k` of a variable with a
+fractional value in a rational solution, and then each side may need atoms of its own (branch
+and bound, at most 256 atoms for a lemma and 32 on a branch). A lemma the search does not
+refute is an unjustified step and the certificate is rejected; that is the case of a lemma
+that rounds a sum of several bounds, none of them tight, over unbounded variables. Other
+theories are not supported yet: `z3cert.py` stops with `unsupported operator` or
+`unsupported sort`.
+Each run writes `ex.*` into `D`, overwriting the
+previous one.
+
+Make the certificate (Python, untrusted; both checks below read it):
+
+```sh
+python3 lean/checker/z3log.py build/z3 $P $D/ex                # Z3 clause log -> ex.log, ex.trim.log
+python3 lean/checker/z3cert.py $P $D/ex.trim.log $D/ex.cert     # normalize -> ex.cert
+```
+
+Check it with the Python reference checker:
+
+```sh
+python3 lean/checker/refcheck.py $D/ex.cert
+# checked in 0.0s: empty clause derived; steps {('a', True): 3, ('r', True): 16, ('t', True): 1529}
+```
+
+Check it with the compiled Lean checker, the executable `z3check`:
+
+```sh
+lean/.lake/build/bin/z3check $D/ex.cert
+# empty clause derived; steps checked 1548, failed 0, obligations 0
+```
+
+Or obtain a theorem inside Lean, without trusting the executable. `checker/demo/RouteB.lean`
+proves, by `native_decide` and `check_unsat`, that the assertions in `ex.cert` (next to it) are
+unsatisfiable:
+
+```sh
+cd lean; L=.lake/build/lib/lean; X=$([ "$(uname)" = Darwin ] && echo dylib || echo so)
+lake env lean $(for m in Basic Keys Check Parse; do echo --load-dynlib=$L/z3__proofs_Z3Checker_$m.$X; done) checker/demo/RouteB.lean
+# 'unsat' depends on axioms: [propext, Classical.choice, Quot.sound, accepted._native.native_decide.ax_1_1]
+```
+
+This adds the `native_decide` axiom (the Lean compiler is trusted). `Z3Checker` is built with
+`precompileModules`, and the `--load-dynlib` flags make `native_decide` run the checker as
+native code (shared libraries: `.dylib` on macOS, `.so` on Linux); a module built by `lake`
+that imports `Z3Checker` loads them itself. Without them
+Lean interprets the checker, about 40 times slower (PO4-10-PO4: 168 s instead of 4.7 s). Kernel
+`decide` does not work: the checker uses primitives the kernel does not reduce (string
+operations, hashing).
+
+## What the theorem does not cover
+
+The assertions are the certificate's graph. That this graph is the SMT-LIB input is not
+proved: the normalizer builds it from Z3's parse of the input.
+
+Real variables and Real-valued functions range over the rationals. For linear arithmetic
+this loses nothing: a set of linear constraints with rational coefficients that has a real
+solution has a rational one, so the assertions are unsatisfiable over the reals as well. With
+functions the same holds: keep from a real model the truth values of the Boolean terms and the
+values of the Int-sorted terms (applications included), and which Real-sorted terms are equal.
+What remains are linear constraints with rational coefficients on the Real-sorted variables and
+applications, the equalities and disequalities between arguments among them, and a rational
+solution of all of them gives the functions consistent rational values on the finitely many
+arguments that occur. (This argument is not formalized.)
+
+An application's function is a number in the certificate; the name after ` ; ` on its node line
+is for the reader and is not parsed. That one number stands for one function of the input is,
+like the rest of the graph, the normalizer's work.

@@ -50,7 +50,8 @@ namespace smt {
         m_context(c),
         m_manager(c.get_manager()),
         m_params(params),
-        m_already_configured(false) {
+        m_already_configured(false),
+        m_setup_failed(false) {
     }
 
     void setup::operator()(config_mode cm) {
@@ -62,17 +63,42 @@ namespace smt {
         //    m_params.m_model_compact = false;
         // }
         TRACE(setup, tout << "configuring logical context, logic: " << m_logic << " " << cm << "\n";);
-        
-        m_already_configured = true;
-        
-        switch (cm) {
-        case CFG_BASIC: setup_unknown(); break;
-        case CFG_LOGIC: setup_default(); break;
-        case CFG_AUTO:  setup_auto_config(); break;
-        }
-        setup_card();
-        setup_sls();
 
+        if (m_setup_failed)
+            throw default_exception("the logical context cannot be configured because an earlier configuration failed, use a new solver");
+
+        // reject invalid parameters before theories are registered.
+        validate_params();
+
+        // a failed setup restores the parameters and leaves the context unconfigured.
+        smt_params saved_params(m_params);
+        unsigned num_theories = m_context.theories().size();
+        m_already_configured = true;
+
+        try {
+            switch (cm) {
+            case CFG_BASIC: setup_unknown(); break;
+            case CFG_LOGIC: setup_default(); break;
+            case CFG_AUTO:  setup_auto_config(); break;
+            }
+            setup_card();
+            setup_sls();
+        }
+        catch (...) {
+            m_already_configured = false;
+            m_params = saved_params;
+            // Theories cannot be unregistered. A context that registered some of them is not
+            // configured again: a later setup would keep them, with the parameters of this one.
+            if (m_context.theories().size() != num_theories)
+                m_setup_failed = true;
+            throw;
+        }
+    }
+
+    void setup::validate_params() const {
+        m_params.validate_string_solver(m_params.m_string_solver);
+        if (m_params.m_array_mode == AR_MODEL_BASED)
+            throw default_exception("The model-based array theory solver is deprecated");
     }
 
     void setup::setup_ff() {
@@ -580,18 +606,12 @@ namespace smt {
             // Sequence axioms can introduce arithmetic and bit-vector terms.
             setup_unknown();
         }
-        else if (m_params.m_string_solver == "char") {
-            setup_QF_BV();
-            setup_char();
-        }
         else if (m_params.m_string_solver == "empty") {
             setup_seq_empty();
         }
-        else if (m_params.m_string_solver == "none") {
-            // don't register any solver.
-        }
         else {
-            throw default_exception("invalid parameter for smt.string_solver, valid options are 'seq', 'nseq', 'auto'");
+            // don't register any solver.
+            SASSERT(m_params.m_string_solver == "none");
         }
         // m_params.m_phase_selection = PS_ALWAYS_TRUE;
     }
@@ -735,8 +755,8 @@ namespace smt {
             m_context.register_plugin(alloc(smt::theory_array, m_context));
             break;
         case AR_MODEL_BASED:
-             throw default_exception("The model-based array theory solver is deprecated");
-            break;
+            // rejected by validate_params before any theory is registered
+            throw default_exception("The model-based array theory solver is deprecated");
         case AR_FULL:
             m_context.register_plugin(alloc(smt::theory_array_full, m_context));
             break;
@@ -767,11 +787,9 @@ namespace smt {
         else if (m_params.m_string_solver == "empty") {
             setup_seq_empty();
         }
-        else if (m_params.m_string_solver == "none") {
-            // don't register any solver.
-        }
         else {
-            throw default_exception("invalid parameter for smt.string_solver, valid options are 'seq', 'nseq', 'auto'");
+            // don't register any solver.
+            SASSERT(m_params.m_string_solver == "none");
         }
     }
 

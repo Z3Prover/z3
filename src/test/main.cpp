@@ -85,6 +85,7 @@
     X(qfbv_default_params) \
     X(bv_canonical_sums) \
     X(tactic_scope) \
+    X(tactic_cleanup) \
     X(timeout) \
     X(proof_checker) \
     X(proof_replay) \
@@ -139,6 +140,7 @@
     X(api_bug) \
     X(api_special_relations) \
     X(special_relations_sat_euf) \
+    X(macro_decl_parameter) \
     X(arith_rewriter) \
     X(range_predicate) \
     X(regex_range_collapse) \
@@ -153,9 +155,12 @@
     X(seq_profile_abs) \
     X(check_assumptions) \
     X(smt_context) \
+    X(smt_context_pop) \
     X(sat_config) \
     X(sat_unsat_core) \
     X(sat_stale_lowest) \
+    X(sat_allocator) \
+    X(sat_smt_proof_reinit) \
     X(theory_dl) \
     X(model_retrieval) \
     X(model_based_opt) \
@@ -168,6 +173,7 @@
     X(ff_solver) \
     X(ff_euf) \
     X(ff_native_proof) \
+    X(ff_unsat_cores) \
     X(finite_field) \
     X(flatten_clauses) \
     X(polynomial) \
@@ -197,6 +203,8 @@
 #define FOR_EACH_EXTRA_TEST(X, X_ARGV) \
     X(seq_parikh_long) \
     X(seq_eq_approx_long) \
+    X(seq_eq_facet_long) \
+    X(smt_context_long) \
     X(opt_pareto_long) \
     X(total_order_long) \
     X(rational_perf) \

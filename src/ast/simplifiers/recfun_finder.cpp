@@ -144,8 +144,11 @@ void recfun_finder::add_alias(func_decl* src, func_decl* dst) {
 
 func_decl_replace recfun_finder::mk_replace() const {
     func_decl_replace r(m);
+    // A frozen function with an alias is referenced through a parameter of a declaration, as f in (_ as-array f):
+    // the model trail has asserted its definition by the alias again, the function stays.
     for (auto const& a : m_aliases)
-        r.insert(a.m_src, a.m_dst);
+        if (!m_fmls.frozen(a.m_src))
+            r.insert(a.m_src, a.m_dst);
     return r;
 }
 
@@ -194,6 +197,10 @@ void recfun_finder::find_recfuns_core() {
     vector<candidate> cands;
     obj_map<func_decl, unsigned> f2c;
     obj_hashtable<func_decl> ambiguous;
+
+    // A function that the formulas refer to through a parameter of a declaration, as f in (_ as-array f),
+    // is frozen: the reference is not replaced by the alias, the function keeps its definition.
+    m_fmls.freeze_suffix();
 
     for (unsigned i : indices()) {
         expr* fml = m_fmls[i].fml();
@@ -497,8 +504,9 @@ void recfun_finder::find_recfuns_core() {
         func_decl* f1 = pd.get_def()->get_decl();
         unsigned nargs = f->get_arity();
         expr_ref_vector args(m);
+        // in a definition of the model trail the variable with index k is the argument k of f
         for (unsigned k = 0; k < nargs; ++k)
-            args.push_back(m.mk_var(nargs - 1 - k, f->get_domain(k)));
+            args.push_back(m.mk_var(k, f->get_domain(k)));
         expr_ref rhs(m.mk_app(f1, args.size(), args.data()), m);
         model_defs.push_back(std::make_tuple(func_decl_ref(f, m), rhs, c.dep));
         m_fmls.model_trail().hide(f1);

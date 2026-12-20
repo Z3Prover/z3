@@ -369,7 +369,65 @@ void test_binary_concat_printing() {
 
 
 
+void test_duplicate_declaration_option() {
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx, nullptr);
+    auto eval = [ctx](char const* input, Z3_error_code expected) {
+        std::string result = Z3_eval_smtlib2_string(ctx, input);
+        ENSURE(Z3_get_error_code(ctx) == expected);
+        return result;
+    };
+
+    ENSURE(eval("(get-option :allow-duplicate-declarations)", Z3_OK) == "false\n");
+    ENSURE(eval("(declare-const x Int)", Z3_OK).empty());
+    ENSURE(eval("(declare-const x Int)", Z3_PARSER_ERROR).find("already declared") != std::string::npos);
+
+    ENSURE(eval("(set-option :allow-duplicate-declarations true)"
+                "(get-option :allow-duplicate-declarations)", Z3_OK) == "true\n");
+    ENSURE(eval("(declare-const x Int)"
+                "(declare-fun f (Int) Int)(declare-fun f (Int) Int)"
+                "(assert (= x 3))(check-sat)", Z3_OK) == "sat\n");
+    ENSURE(eval("(push)(declare-const y Int)(declare-const y Int)"
+                "(pop)(declare-const y Int)", Z3_OK).empty());
+    ENSURE(eval("(declare-const z UndefinedSort)", Z3_PARSER_ERROR)
+               .find("unknown sort") != std::string::npos);
+    ENSURE(eval("(declare-sort S 0)", Z3_OK).empty());
+    ENSURE(eval("(declare-sort S 0)", Z3_PARSER_ERROR)
+               .find("sort already declared/defined") != std::string::npos);
+
+    ENSURE(eval("(set-option :allow-duplicate-declarations 1)", Z3_PARSER_ERROR)
+               .find("option value") != std::string::npos);
+    ENSURE(eval("(set-option :allow-duplicate-declarations \"true\")", Z3_PARSER_ERROR)
+               .find("option value") != std::string::npos);
+    ENSURE(eval("(get-option :allow-duplicate-declarations)", Z3_OK) == "true\n");
+    ENSURE(eval("(set-option :allow-duplicate-declarations false)"
+                "(get-option :allow-duplicate-declarations)", Z3_OK) == "false\n");
+    ENSURE(eval("(declare-const x Int)", Z3_PARSER_ERROR).find("already declared") != std::string::npos);
+    Z3_del_context(ctx);
+
+    ctx = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx, nullptr);
+    Z3_ast_vector assertions = Z3_parse_smtlib2_string(ctx,
+        "(set-option :allow-duplicate-declarations true)"
+        "(declare-const x Int)(declare-const x Int)(assert (= x 1))",
+        0, nullptr, nullptr, 0, nullptr, nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(Z3_ast_vector_size(ctx, assertions) == 1);
+    Z3_parser_context parser = Z3_mk_parser_context(ctx);
+    Z3_parser_context_inc_ref(ctx, parser);
+    Z3_parser_context_from_string(ctx, parser,
+        "(set-option :allow-duplicate-declarations true)(declare-const y Int)");
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    assertions = Z3_parser_context_from_string(ctx, parser,
+        "(declare-const y Int)(assert (= y 1))");
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(Z3_ast_vector_size(ctx, assertions) == 1);
+    Z3_parser_context_dec_ref(ctx, parser);
+    Z3_del_context(ctx);
+}
+
 void tst_smt2print_parse() {
+    test_duplicate_declaration_option();
     test_binary_concat_printing();
 
     // test basic datatypes  

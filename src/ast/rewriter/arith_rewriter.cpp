@@ -1895,19 +1895,14 @@ br_status arith_rewriter::mk_ashr_core(unsigned sz, expr* arg1, expr* arg2, expr
     }
     if (is_num_x && is_num_y) {
         bool signx = x >= N/2;
-        rational d = div(x, rational::power_of_two(y.get_unsigned()));
-        SASSERT(y >= 0);
-        if (signx) {
-            if (y >= sz)
-                result = m_util.mk_int(N-1);
-            else
-                result = m_util.mk_int(d);
+        if (y >= sz) {
+            result = m_util.mk_int(signx ? N - 1 : rational(0));
         }
         else {
-            if (y >= sz) 
-                result = m_util.mk_int(0);
-            else 
-                result = m_util.mk_int(mod(d - rational::power_of_two(sz - y.get_unsigned()), N));
+            rational d = div(x, rational::power_of_two(y.get_unsigned()));
+            if (signx)
+                d = mod(d - rational::power_of_two(sz - y.get_unsigned()), N);
+            result = m_util.mk_int(d);
         }
         return BR_DONE;
     }

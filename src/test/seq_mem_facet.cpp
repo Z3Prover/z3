@@ -635,6 +635,38 @@ namespace {
         ENSURE(value == b);
     }
 
+    // Removing a membership leaves its view in vw(), so a core may rest on
+    // a membership the node no longer stores. The node is then marked
+    // uncacheable, and if the removal happened in an ancestor, the
+    // conflict also counts as a hidden entailment.
+    static void tst_stale_view_conflict() {
+        fixture f;
+        expr_ref x(f.m.mk_fresh_const("x", f.u.str.mk_string_sort()), f.m);
+        expr_ref a(f.u.str.mk_string("a"), f.m), b(f.u.str.mk_string("b"), f.m);
+        expr_ref re_a(f.u.re.mk_to_re(a), f.m), re_b(f.u.re.mk_to_re(b), f.m);
+        auto& mf = f.root->facet_as<seq::mem_facet>(f.mem_id);
+        auto& dm = f.tree.dep_mgr();
+        mf.add(seq::str_mem(f.m, x, seq::view::membership(re_a, f.m), dm.mk_leaf(1)));
+        f.trail.push_scope();
+        mf.add(seq::str_mem(f.m, x, seq::view::membership(re_b, f.m), dm.mk_leaf(2)));
+        ENSURE(mf.vw().check() == l_false);
+        mf.account_stale_views(*f.root);
+        ENSURE(!f.root->is_uncacheable() && mf.num_hidden_entailments() == 0);
+        mf.remove(0);
+        ENSURE(mf.vw().check() == l_false);
+        mf.account_stale_views(*f.root);
+        ENSURE(f.root->is_uncacheable() && mf.num_hidden_entailments() == 0);
+        f.trail.push_scope();
+        f.root->clear_status();
+        ENSURE(mf.vw().check() == l_false);
+        mf.account_stale_views(*f.root);
+        ENSURE(f.root->is_uncacheable() && mf.num_hidden_entailments() == 1);
+        f.trail.pop_scope(2);
+        f.root->clear_status();
+        ENSURE(mf.memberships().size() == 1 && mf.memberships()[0].active());
+        ENSURE(mf.vw().size() == 1);
+    }
+
     static void tst_two_var_monadic_sat() {
         fixture f;
         sort* s = f.u.str.mk_string_sort();
@@ -1665,6 +1697,55 @@ namespace {
         ENSURE(!sf.has_conflict());
     }
 
+    // theory_nseq copies assigned regex equalities into the arithmetic
+    // backend, where they merge the regex terms by congruence. Counters of
+    // two equated terms must stay apart: A* and (AA)* | A(AA)* denote the
+    // same language, but their encodings use the first counter for a star
+    // and for a union branch. Both memberships hold for x = AAAA.
+    static void tst_regex_length_equated_keys() {
+        for (bool symbolic : {true, false}) {
+            fixture f;
+            expr_ref x(f.m.mk_fresh_const("x", f.u.str.mk_string_sort()), f.m);
+            expr_ref letter(f.m), pair(f.m);
+            if (symbolic) {
+                // Bisimulation leaves equalities of symbolic regexes undecided.
+                expr_ref c(f.m.mk_fresh_const("c", f.u.str.mk_string_sort()), f.m);
+                letter = f.u.re.mk_range(c, c);
+                pair = f.u.re.mk_concat(letter, letter);
+            }
+            else {
+                expr_ref a(f.u.str.mk_string("a"), f.m);
+                expr_ref aa(f.u.str.mk_string("aa"), f.m);
+                letter = f.u.re.mk_to_re(a);
+                pair = f.u.re.mk_to_re(aa);
+            }
+            expr_ref pairs(f.u.re.mk_star(pair), f.m);
+            expr_ref odd(f.u.re.mk_concat(letter, pairs), f.m);
+            expr_ref r1(f.u.re.mk_star(letter), f.m);
+            expr_ref r2(f.u.re.mk_union(pairs, odd), f.m);
+            auto& dm = f.tree.dep_mgr();
+            auto& mf = f.root->facet_as<seq::mem_facet>(f.mem_id);
+            auto& sf = f.root->facet_as<seq::solver_facet>(f.arith_id);
+            mf.add(seq::str_mem(f.m, x, seq::view::membership(r1, f.m), dm.mk_leaf(1)));
+            mf.add(seq::str_mem(f.m, x, seq::view::membership(r2, f.m), dm.mk_leaf(2)));
+            expr_ref length(f.u.str.mk_length(x), f.m);
+            expr_ref four(f.a.mk_int(4), f.m);
+            sf.add_constraint(f.m.mk_eq(length, four), dm.mk_leaf(3));
+            if (symbolic)
+                sf.add_constraint(f.m.mk_eq(r1, r2), dm.mk_leaf(4));
+            else {
+                // The backend decides r1 = r2 for ground terms, so equate them
+                // through an uninterpreted regex.
+                expr_ref re(f.m.mk_fresh_const("R", r1->get_sort()), f.m);
+                sf.add_constraint(f.m.mk_eq(re, r1), dm.mk_leaf(4));
+                sf.add_constraint(f.m.mk_eq(re, r2), dm.mk_leaf(5));
+            }
+            seq::mem_propagation propagation(f.m, f.u, f.rw);
+            ENSURE(propagation.propagate(*f.root) != stx::simplify_result::conflict);
+            ENSURE(!sf.has_conflict());
+        }
+    }
+
     // power_peel_mem should first try the `n = 0` branch, then peel one
     // copy for the `n >= 1` branch. This test drives the split iterator
     // directly to inspect both rewrites.
@@ -1786,6 +1867,7 @@ void tst_seq_mem_facet() {
     tst_dead_unsat();
     tst_single_var_sat();
     tst_clone_active_memberships();
+    tst_stale_view_conflict();
     tst_two_var_monadic_sat();
     tst_mem_split_budget_per_branch();
     tst_symbolic_unit_reach(false);
@@ -1827,6 +1909,7 @@ void tst_seq_mem_facet() {
     tst_regex_length_large_loop();
     tst_regex_length_extended();
     tst_regex_length_equivalent_keys();
+    tst_regex_length_equated_keys();
     tst_power_peel_mem_split();
     std::cout << "seq_mem_facet: all tests passed\n";
 }

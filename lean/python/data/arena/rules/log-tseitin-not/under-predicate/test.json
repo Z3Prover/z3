@@ -1,0 +1,14 @@
+{
+ "rule": "log tseitin not",
+ "description": "the negation is an argument of P, so it is a term with its own Tseitin clauses",
+ "expect": {
+  "scripts": {
+   "negative, binary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  },
+  "verified": {
+   "negative, binary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

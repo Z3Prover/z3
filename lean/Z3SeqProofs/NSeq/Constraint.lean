@@ -6,20 +6,21 @@ import Z3SeqProofs.NSeq.Word
 
 A search node of the nseq solver holds atomic facts in its facets: word
 equations and disequations (`seq_eq_facet.h`), memberships of a token list
-in a view (`str_mem`, `seq_mem_facet.h:65-96`), and arithmetic and
-character facts in the solver facet. Each fact carries a dependency
+in a view (`str_mem`, `seq_mem_facet.h`), and arithmetic and character
+facts in the solver facet. Each fact carries a dependency
 (`eq_tree::dep_tracker`): the input literals it was derived from.
 
 This module fixes the semantics that the rule lemmas build on.
 
-* `View α m` is a view in mode `m` (`seq_view.h:10-31`). A membership view
-  `memb q` holds of a value `u` iff `u ∈ L(q)`, in either mode
-  (`View.holds_memb`). A reach view `reach q t` holds iff `u` drives `q` to
-  `t`: along the first-match run (`ReachB`) in Brzozowski mode, along some
-  run (`ReachA`) in light-Antimirov mode. The mem facet steps its views in
-  Brzozowski mode (its `view_witness` is built with `brzozowski_tm`,
-  `seq_mem_facet.h:105,124`), so `Cstr.mem` takes a `View α .brz`. The
-  convention of `seq_view.h:21-30` is a typing invariant.
+* `View α m` is a view in mode `m` (the abstract of `seq_view.h`). A
+  membership view `memb q` holds of a value `u` iff `u ∈ L(q)`, in either
+  mode (`View.holds_memb`). A reach view `reach q t` holds iff `u` drives
+  `q` to `t`: along the first-match run (`ReachB`) in Brzozowski mode,
+  along some run (`ReachA`) in light-Antimirov mode. The mem facet steps
+  its views in Brzozowski mode (its `view_witness`, `mem_facet::m_vw`, is
+  built with `transition_mode::brzozowski_tm`), so `Cstr.mem` takes a
+  `View α .brz`. The convention of `seq_view.h` for reach views is a
+  typing invariant.
 * `Transitions` holds the cofactor functions of both modes. They are
   cached per regex and fixed for a solve. `z3Transitions` is the
   solver's choice, and it meets `Transitions.Contract`.
@@ -33,19 +34,22 @@ This module fixes the semantics that the rule lemmas build on.
   `WalkInv.split`) and substitution (`walkInv_substFacts`) keep it, so a
   conflict (O3) on facts with dependencies in `D` is impossible
   (`WalkInv.conflict`).
-* Substitution is `broadcast_subst` (`seq_eq_facet.cpp:386-413`). Every
-  sink facet (`seq_eq_facet.h:69-75`) rewrites the facts in which the token
-  occurs (`seq_eq_facet.h:113-123`) and joins the substitution's dependency
-  into theirs (`seq_eq_facet.cpp:48-68, 968-986`,
-  `seq_mem_facet.cpp:342-364`); then a length equation is added. A branch
-  of `word_eq_split` substitutes and adds a guard, both under the branch's
-  dependency (`seq_eq_facet.cpp:415-426`).
+* Substitution is `broadcast_subst` (`seq_eq_facet.cpp`). Every sink facet
+  (`subst_sink_i`) rewrites the facts in which the token occurs
+  (`subst_in_trailed`) and joins the substitution's dependency into theirs
+  (`eq_facet::apply_subst`, `deq_facet::apply_subst`,
+  `mem_facet::apply_subst`); then a length equation is added. A branch of
+  `word_eq_split` substitutes and adds a guard, both under the branch's
+  dependency (`word_eq_split::iterator::next`).
 * `SatDeps` and `unsat_of_core` treat dependencies as finite literal sets.
 * `Skolem` is a fresh symbol. Fresh symbols are memoized per (caller,
-  arguments) for the whole solve (`seq_ambient_context.h:152-164`). Each
+  arguments) for the whole solve (`ambient_context_i::mk_fresh_var`). Each
   gets a definitional value, and any valuation extends to one that meets
   every definition without changing the base variables (`exists_skExt`,
-  `satDeps_skExt`).
+  `satDeps_skExt`). `Skolem.ofStr`, `Skolem.ofCh` and `Skolem.ofInt` build
+  string, character and integer skolems from a definitional value. A table
+  with distinct symbols that no definition reads is well-ordered
+  (`skWellOrdered_of_nodup`).
 
 Modelling choices:
 
@@ -72,9 +76,9 @@ inductive Mode where
   | lant
   deriving DecidableEq, Repr
 
-/-- A view `View(q, t)` in mode `m` (`seq_view.h:10-31`): `memb q` is a
-membership view (no target), `reach q t` a reach view. The mode is a phantom
-index: a reach view is read with the transitions of its own mode. -/
+/-- A view `View(q, t)` in mode `m` (the abstract of `seq_view.h`): `memb q`
+is a membership view (no target), `reach q t` a reach view. The mode is a
+phantom index: a reach view is read with the transitions of its own mode. -/
 inductive View (α : Type) (m : Mode) where
   | memb (q : RE α)
   | reach (q t : RE α)
@@ -139,7 +143,7 @@ structure DFact (α σ S C I Λ : Type) where
 
 /-- A branch of a split: an optional substitution `x := r`, broadcast to
 every facet, and facts to add. All of them carry the branch's dependency
-(`word_eq_split::iterator::next`, `seq_eq_facet.cpp:415-426`). -/
+(`word_eq_split::iterator::next`). -/
 structure Branch (α σ S C I : Type) where
   subst : Option (Tok σ S C × Word σ S C)
   adds : List (Cstr α σ S C I)
@@ -542,6 +546,24 @@ theorem satDeps_skExt {ks : List (Skolem σ S C I)} (hw : SkWellOrdered ks)
   ⟨Skolem.extend ks V, Skolem.extend_sat ks hw V,
     fun ℓ hℓ => hlit ℓ hℓ V _ (fun v hv => (Skolem.extend_agree ks V v hv).symm) (hD ℓ hℓ)⟩
 
+theorem SkSat.mono {ks ks' : List (Skolem σ S C I)} {V : Asg σ S C I} (h : SkSat ks V)
+    (hsub : ks' ⊆ ks) : SkSat ks' V :=
+  fun k hk => h k (hsub hk)
+
+/-- A table with distinct symbols, none of which a definition reads, is
+well-ordered in any order. -/
+theorem skWellOrdered_of_nodup {ks : List (Skolem σ S C I)} (hnd : (ks.map Skolem.var).Nodup)
+    (hreads : ∀ k ∈ ks, ∀ k' ∈ ks, k'.var ∉ k.reads) : SkWellOrdered ks :=
+  (List.pairwise_map.mp hnd).imp_of_mem fun hk hk' hne => ⟨Ne.symm hne, hreads _ hk _ hk'⟩
+
+/-- Younger skolems can join a well-ordered table if their symbols are
+fresh: no older skolem has or reads one of them. -/
+theorem SkWellOrdered.append {ks ks' : List (Skolem σ S C I)} (h : SkWellOrdered ks)
+    (h' : SkWellOrdered ks')
+    (hfresh : ∀ k ∈ ks, ∀ k' ∈ ks', k'.var ≠ k.var ∧ k'.var ∉ k.reads) :
+    SkWellOrdered (ks ++ ks') :=
+  List.pairwise_append.mpr ⟨h, h', hfresh⟩
+
 section SkolemStr
 variable [DecidableEq S]
 
@@ -581,6 +603,89 @@ def Skolem.ofStr (x : S) (reads : List (Var S C I)) (f : Asg σ S C I → List �
     exact hf V V' hr
 
 end SkolemStr
+
+section SkolemInt
+variable [DecidableEq I]
+
+def Asg.setInt (V : Asg σ S C I) (x : I) (n : Int) : Asg σ S C I :=
+  { V with int := fun y => if y = x then n else V.int y }
+
+theorem Asg.setInt_self (V : Asg σ S C I) (x : I) (n : Int) : (V.setInt x n).int x = n := by
+  show (if x = x then n else V.int x) = n
+  exact ite_eq_left rfl
+
+theorem Asg.setInt_agree (V : Asg σ S C I) (x : I) (n : Int) {v : Var S C I}
+    (h : v ≠ .int x) : (V.setInt x n).AgreeOn V v := by
+  cases v with
+  | str y => exact rfl
+  | ch y => exact rfl
+  | int y =>
+    show (if y = x then n else V.int y) = V.int y
+    exact ite_eq_right fun hy => h (congrArg Var.int hy)
+
+/-- An integer skolem `x` whose definitional value `f` reads only `reads`,
+which do not include `x`. -/
+def Skolem.ofInt (x : I) (reads : List (Var S C I)) (f : Asg σ S C I → Int)
+    (hx : Var.int x ∉ reads) (hf : ∀ V V', (∀ v ∈ reads, V.AgreeOn V' v) → f V = f V') :
+    Skolem σ S C I where
+  var := .int x
+  reads := reads
+  Def V := V.int x = f V
+  set V := V.setInt x (f V)
+  def_set V := by
+    show (V.setInt x (f V)).int x = f (V.setInt x (f V))
+    rw [Asg.setInt_self]
+    exact (hf (V.setInt x (f V)) V fun v hv =>
+      Asg.setInt_agree V x (f V) fun he => hx (he ▸ hv)).symm
+  set_agree V _ h := Asg.setInt_agree V x (f V) h
+  def_local V V' hxa hr hd := by
+    have hd' : V.int x = f V := hd
+    have hxa' : V.int x = V'.int x := hxa
+    show V'.int x = f V'
+    rw [← hxa', hd']
+    exact hf V V' hr
+
+end SkolemInt
+
+section SkolemCh
+variable [DecidableEq C]
+
+theorem Asg.setCh_self (V : Asg σ S C I) (x : C) (c : σ) : (V.setCh x c).ch x = c := by
+  show (if x = x then c else V.ch x) = c
+  exact ite_eq_left rfl
+
+theorem Asg.setCh_agree (V : Asg σ S C I) (x : C) (c : σ) {v : Var S C I}
+    (h : v ≠ .ch x) : (V.setCh x c).AgreeOn V v := by
+  cases v with
+  | str y => exact rfl
+  | ch y =>
+    show (if y = x then c else V.ch y) = V.ch y
+    exact ite_eq_right fun hy => h (congrArg Var.ch hy)
+  | int y => exact rfl
+
+/-- A character skolem `x` whose definitional value `f` reads only `reads`,
+which do not include `x`. -/
+def Skolem.ofCh (x : C) (reads : List (Var S C I)) (f : Asg σ S C I → σ)
+    (hx : Var.ch x ∉ reads) (hf : ∀ V V', (∀ v ∈ reads, V.AgreeOn V' v) → f V = f V') :
+    Skolem σ S C I where
+  var := .ch x
+  reads := reads
+  Def V := V.ch x = f V
+  set V := V.setCh x (f V)
+  def_set V := by
+    show (V.setCh x (f V)).ch x = f (V.setCh x (f V))
+    rw [Asg.setCh_self]
+    exact (hf (V.setCh x (f V)) V fun v hv =>
+      Asg.setCh_agree V x (f V) fun he => hx (he ▸ hv)).symm
+  set_agree V _ h := Asg.setCh_agree V x (f V) h
+  def_local V V' hxa hr hd := by
+    have hd' : V.ch x = f V := hd
+    have hxa' : V.ch x = V'.ch x := hxa
+    show V'.ch x = f V'
+    rw [← hxa', hd']
+    exact hf V V' hr
+
+end SkolemCh
 
 /-! ## Examples -/
 

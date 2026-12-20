@@ -19,7 +19,6 @@ Notes:
 #include "tactic/tactical.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/ast_util.h"
-#include "ast/array_decl_plugin.h"
 #include "ast/has_free_vars.h"
 #include "util/map.h"
 #include "ast/rewriter/rewriter_def.h"
@@ -68,7 +67,6 @@ class reduce_args_tactic : public tactic {
     expr_ref_vector          m_vars;
     ast_manager &            m;
     bv_util                  m_bv;
-    array_util               m_ar;
 
     static bool is_var_plus_offset(ast_manager& m, bv_util& bv, expr* e, expr*& base) {
         expr *lhs, *rhs;
@@ -97,13 +95,11 @@ class reduce_args_tactic : public tactic {
     struct find_non_candidates_proc {
         ast_manager &              m;
         bv_util &                  m_bv;
-        array_util &               m_ar;
         obj_hashtable<func_decl> & m_non_candidates;
         
-        find_non_candidates_proc(ast_manager & m, bv_util & bv, array_util& ar, obj_hashtable<func_decl> & non_candidates):
+        find_non_candidates_proc(ast_manager & m, bv_util & bv, obj_hashtable<func_decl> & non_candidates):
             m(m),
             m_bv(bv),
-            m_ar(ar),
             m_non_candidates(non_candidates) {
         }
         
@@ -112,14 +108,12 @@ class reduce_args_tactic : public tactic {
         void operator()(quantifier *n) {}
         
         void operator()(app * n) {
-            func_decl * d;
-            if (m_ar.is_as_array(n, d)) {
-                m_non_candidates.insert(d);
-                return;
-            }
+            func_decl * d = n->get_decl();
+            // A function that is referenced through a parameter of a declaration, as f in (_ as-array f),
+            // (_ map f) and (_ transitive-closure f), keeps its arguments: the reference is not an application.
+            for_each_parameter_decl(d, [&](func_decl *, func_decl * f) { m_non_candidates.insert(f); });
             if (n->get_num_args() == 0)
                 return; // ignore constants
-            d = n->get_decl();
             if (d->get_family_id() != null_family_id)
                 return; // ignore interpreted symbols
             if (m_non_candidates.contains(d))
@@ -136,14 +130,15 @@ class reduce_args_tactic : public tactic {
 
     /**
        \brief Populate the table non_candidates with function declarations \c f
-       such that there is a function application (f t1 ... tn) where t1 ... tn are not values.
+       such that there is a function application (f t1 ... tn) where t1 ... tn are not values,
+       or \c f is referenced through a parameter of a declaration.
     */
     void find_non_candidates(goal const & g, obj_hashtable<func_decl> & non_candidates) {
         non_candidates.reset();
         for (expr* v : m_vars)
             if (is_app(v))
                 non_candidates.insert(to_app(v)->get_decl());
-        find_non_candidates_proc proc(m, m_bv, m_ar, non_candidates);
+        find_non_candidates_proc proc(m, m_bv, non_candidates);
         expr_fast_mark1 visited;
         unsigned sz = g.size();
         for (unsigned i = 0; i < sz; ++i) {
@@ -446,8 +441,7 @@ public:
     reduce_args_tactic(ast_manager & m) :
         m_vars(m),
         m(m),
-        m_bv(m),
-        m_ar(m) {
+        m_bv(m) {
     }
 
     tactic * translate(ast_manager & m) override {

@@ -88,6 +88,13 @@ namespace smt {
         seq::skolem         m_sk; // recognizes internal equality atoms
         expr_ref_vector     m_axioms;      // queue of terms awaiting axiomatization
         obj_hashtable<expr> m_axiom_set;   // dedup guard for m_axioms enqueues
+        // The reduction guards (see is_reduction_guard) among the terms that
+        // the negative containments at the root negate. Filled by
+        // search_equal_lengths for the time of its search.
+        obj_hashtable<expr> m_reduction_guards;
+        // Search nodes that search_equal_lengths has used so far. The node
+        // budgets of the search before it do not count them.
+        unsigned            m_num_equal_search_nodes = 0;
         unsigned            m_axioms_head = 0; // index of first axiom still to add
         bool                m_word_dirty = false;
         expr_ref_vector     m_ubv_strings;     // relevant ubv2s terms
@@ -107,6 +114,8 @@ namespace smt {
         scoped_ptr<seq::theory_nseq_ambient_context> m_ambient;
         // Non-owning handle used to reset per-solve mem_leaf state.
         seq::mem_leaf_split*             m_mem_leaf = nullptr;
+        // Non-owning; null until a search needs it (see search_equal_lengths).
+        seq::ncontains_equal_split*      m_ncontains_equal = nullptr;
         seq_factory*                     m_factory = nullptr; // owned by the model's plugin_manager once registered
         obj_map<expr, expr*>             m_model_subst;
         // Keeps witness terms referenced by m_model_subst alive.
@@ -134,6 +143,7 @@ namespace smt {
         unsigned m_num_fixed_length_axioms = 0;
         unsigned m_num_stoi_digit_axioms = 0;
         unsigned m_num_stoi_digit_guesses = 0;
+        unsigned m_num_equal_searches = 0;
         unsigned m_stoi_sat_head_start = 0;
 
         // required virtual methods
@@ -175,6 +185,12 @@ namespace smt {
         void pin(expr* e) { m_pin.push_back(e); ctx.push_trail(push_back_vector(m_pin)); }
         void enqueue_axiom(expr* e);
         void dequeue_axiom(expr* e);
+        // True if the str.contains term `atom` states the case "the pattern
+        // does not occur" of a str.replace, str.indexof or seq.last_indexof
+        // term that the context has now. The answer depends on the terms
+        // and equalities of the context, not on the order in which it got
+        // them.
+        bool is_reduction_guard(expr* atom);
         void mark_word_dirty();
 
         // Forward relevant assigned literals into solver_facet's backend,
@@ -182,6 +198,13 @@ namespace smt {
         // The cursor is trailed so backtracking replays literals in sync
         // with solver_facet's backend scopes.
         void flush_assigned_literals();
+        // Give one assigned literal to solver_facet's backend at the root.
+        // True if the backend got a new constraint.
+        bool add_root_literal(literal lit);
+        // `lit` is an assumption of a leaf that the context has assigned
+        // false. Give its negation to the root if it is a single literal
+        // for the backend.
+        void add_rejected_assumption(literal lit);
         bool assume_shared_equalities();
         expr_ref_vector tokenize(seq::eq_tree::dep_tracker& dep, expr* e);
         proof_ref mk_facet_proof(expr* input, expr* fact, char const* rule);
@@ -199,6 +222,19 @@ namespace smt {
         bool branch_stoi_digit(bool stalled = false);
         bool check_fixed_length(expr* e, bool instantiate);
         bool check_fixed_lengths(bool instantiate = true);
+
+        // After a search of `first_search_nodes` nodes that answered
+        // unknown: search again with the completion step that compares the
+        // lengths in retained negative containments, and put the result in
+        // `res`. False, without a search, if no retained containment
+        // qualifies for that step.
+        bool search_equal_lengths(stx::search_result& res, unsigned first_search_nodes);
+        // The context decides a bound of a term against a numeral with the
+        // phase that a leaf requests. It decides a comparison of two terms,
+        // and the negation of a bound, through such a bound, which has the
+        // phase of the arithmetic model. Returns the bound for an integer
+        // comparison `e`, and `e` otherwise.
+        expr_ref mk_decidable_bound(expr* e);
         bool add_index_suffix_axiom(expr* e);
         void add_ubv_string(expr* e);
         bool check_ubv_strings();

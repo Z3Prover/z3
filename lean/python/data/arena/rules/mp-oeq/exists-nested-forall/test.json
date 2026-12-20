@@ -1,0 +1,5 @@
+{
+ "rule": "mp~",
+ "description": "An existential conjunction with a nested universal refuted by a ground instance.",
+ "expect": {}
+}

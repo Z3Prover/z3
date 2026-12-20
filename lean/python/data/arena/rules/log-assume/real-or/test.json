@@ -1,0 +1,14 @@
+{
+ "rule": "log assume",
+ "description": "a disjunction of Real bounds refuted by opposite Real bounds",
+ "expect": {
+  "scripts": {
+   "Real, binary": "ACCEPT",
+   "Real, unit": "ACCEPT"
+  },
+  "verified": {
+   "Real, binary": "ACCEPT",
+   "Real, unit": "ACCEPT"
+  }
+ }
+}

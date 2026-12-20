@@ -228,6 +228,11 @@ class seq_rewriter {
     bool lift_str_from_to_re_ite(expr * r, expr_ref & result);
     /* same as lift_to_re_from_ite and also: r = to_re(u) ==> returns true, result = u */
     bool lift_str_from_to_re(expr * r, expr_ref & result);
+    /* a in b, for a regex b that is not ground: decompose the Boolean structure of b
+       and its concatenations with a word at either end. */
+    bool decompose_non_ground_in_regexp(expr* a, expr* b, expr_ref& result);
+    /* decomposing a membership in b turns part of b into a word constraint */
+    bool non_ground_regex_exposes_word(expr* b);
 
     br_status mk_bool_app_helper(bool is_and, unsigned n, expr* const* args, expr_ref& result);
     br_status mk_eq_helper(expr* a, expr* b, expr_ref& result);

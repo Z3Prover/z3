@@ -350,6 +350,12 @@ public:
     }
 
 
+    void validate_value(std::string const & mod_name, std::string const & param_name, char const * value) {
+        for (auto * r = gparams::g_validator_registrations; r; r = r->next)
+            if (mod_name == r->module_name && param_name == r->param_name)
+                r->validate(value);
+    }
+
     void set(param_descrs const & d, std::string const & _param_name, char const * value, std::string const & mod_name) {
         char const* param_name = _param_name.c_str();
         param_kind k = d.get_kind(param_name);
@@ -420,6 +426,7 @@ public:
             param_descrs * d;
             if (get_module_param_descr(m, d)) {
                 validate_type(p, value, *d);
+                validate_value(m, p, value);
                 set(*d, p, value, m);
             }
             else {
@@ -632,6 +639,12 @@ public:
 gparams::imp * gparams::g_imp = nullptr;
 gparams::module_registration * gparams::g_module_registrations = nullptr;
 gparams::global_registration * gparams::g_global_registrations = nullptr;
+gparams::validator_registration * gparams::g_validator_registrations = nullptr;
+
+gparams::validator_registration::validator_registration(char const * module_name, char const * param_name, validate_t validate):
+    module_name(module_name), param_name(param_name), validate(validate), next(g_validator_registrations) {
+    g_validator_registrations = this;
+}
 
 gparams::module_registration::module_registration(char const * module_name, lazy_descrs_t get_descrs, char const * descr):
     module_name(module_name), get_descrs(get_descrs), descr(descr), next(g_module_registrations) {

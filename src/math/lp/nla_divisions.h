@@ -38,6 +38,7 @@ namespace nla {
         void check_bounded_divisions();
         void check_mod_mult();
         void check_linear_divisibility();
+        void check_mod_negated_divisor();
         void check_mod_congruence();
     };
 }

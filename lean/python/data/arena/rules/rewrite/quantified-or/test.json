@@ -1,0 +1,5 @@
+{
+ "rule": "rewrite",
+ "description": "rewriting a disjunction with a universally quantified disjunct",
+ "expect": {}
+}

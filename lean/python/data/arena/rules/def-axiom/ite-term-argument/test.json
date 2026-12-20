@@ -1,0 +1,9 @@
+{
+ "rule": "def-axiom",
+ "description": "an Int ite term under an uninterpreted function with its condition true",
+ "expect": {
+  "scripts": {
+   "other": "ACCEPT"
+  }
+ }
+}

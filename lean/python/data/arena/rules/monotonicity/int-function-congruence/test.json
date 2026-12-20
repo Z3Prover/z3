@@ -1,0 +1,9 @@
+{
+ "rule": "monotonicity",
+ "description": "Congruence of a unary Int function.",
+ "expect": {
+  "scripts": {
+   "function over Int": "ACCEPT"
+  }
+ }
+}

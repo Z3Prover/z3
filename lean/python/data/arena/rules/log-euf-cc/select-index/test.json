@@ -1,0 +1,9 @@
+{
+ "rule": "log euf cc",
+ "description": "i = j gives (select A i) = (select A j) by congruence",
+ "expect": {
+  "scripts": {
+   "equalities": "ACCEPT"
+  }
+ }
+}

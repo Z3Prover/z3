@@ -1,0 +1,12 @@
+{
+ "rule": "log farkas",
+ "description": "equal Int variables with contradictory bounds",
+ "expect": {
+  "scripts": {
+   "Int, ternary": "ACCEPT"
+  },
+  "verified": {
+   "Int, ternary": "ACCEPT"
+  }
+ }
+}

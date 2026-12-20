@@ -1,0 +1,14 @@
+{
+ "rule": "monotonicity",
+ "description": "congruence steps of the Skolemization of a negated forall-exists with uninterpreted functions",
+ "expect": {
+  "scripts": {
+   "+ over Int": "PARTIAL",
+   "<= over Int": "ACCEPT",
+   ">= over Int": "ACCEPT",
+   "function over Int": "ACCEPT",
+   "not": "PARTIAL",
+   "or": "PARTIAL"
+  }
+ }
+}

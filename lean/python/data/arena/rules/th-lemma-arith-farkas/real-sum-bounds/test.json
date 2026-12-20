@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith farkas",
+ "description": "A lower bound on a Real sum contradicts upper bounds on its summands.",
+ "expect": {
+  "scripts": {
+   "Bool, empty": "ACCEPT"
+  }
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "rule": "th-lemma arith farkas",
+ "description": "Two Real constants each strictly less than the other.",
+ "expect": {
+  "scripts": {
+   "Real, binary": "ACCEPT"
+  }
+ }
+}

@@ -68,6 +68,9 @@ namespace seq {
         eq_tree::dep_tracker m_dep = nullptr;
         proof_ref            m_proof;
         bool                 m_active = true;
+        // Trail scope at which the membership was removed; meaningful
+        // only while it is inactive.
+        unsigned             m_removed_scope = 0;
 
         str_mem(ast_manager& m, expr* s, view const& v, eq_tree::dep_tracker dep = nullptr, proof* pr = nullptr) :
             m_str(m), m_view(v), m_dep(dep), m_proof(pr, m) {
@@ -104,6 +107,7 @@ namespace seq {
         vector<str_mem>   m_mems;
         view_witness      m_vw;
         mutable unsigned  m_vw_budget = 0;
+        unsigned          m_num_hidden_entailments = 0;  // see account_stale_views()
 
         unsigned          m_qhead = 0;
         // Incremental cursor for `mem_var_bounds_propagation`, separate
@@ -148,6 +152,14 @@ namespace seq {
         vector<str_mem> const& memberships() const { return m_mems; }
         view_witness& vw() { return m_vw; }
 
+        // Called right before reporting a conflict of vw(). Each
+        // membership's view is tagged with its index, and removal leaves
+        // the view in place, so the core may rest on a membership this
+        // node no longer stores. The node's own verdict is then not
+        // cached; if the removal happened at an outer scope, i.e. in an
+        // ancestor, the conflict also counts as a hidden entailment.
+        void account_stale_views(eq_tree::node& n);
+
         // Bounded per-letter congruence filter over active String memberships
         // and equations. Opaque tokens are shared, free residue variables.
         // A false result is inconclusive; a true result joins all row deps.
@@ -191,6 +203,7 @@ namespace seq {
         // directly, so they always participate.
         bool contributes_to_signature() const override { return true; }
         void append_constraints(vector<stx::constraint_i const*>& out) const override;
+        unsigned num_hidden_entailments() const override { return m_num_hidden_entailments; }
     };
 
     class mem_propagation : public eq_tree::propagation_plugin_i {

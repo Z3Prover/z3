@@ -51,7 +51,7 @@ namespace seq {
             expr_ref fact = substitution_fact(u, var, repl);
             substitution = m_dm.mk_proof(symbol("seq-substitute"), fact);
         }
-        m_subst.push_back(subst_entry(m, var, repl, subst_dep, substitution));
+        m_subst.push_back(subst_entry(m, var, repl, subst_dep, substitution, m_trail.get_num_scopes()));
         m_trail.push(push_back_trail<subst_entry>(m_subst));
         for (unsigned i = 0; i < m_eqs.size(); ++i) {
             if (!m_eqs[i].active())
@@ -71,6 +71,9 @@ namespace seq {
         eq_facet* f = alloc(eq_facet, trail, m, u, m_dm);
         f->m_eqs.append(m_eqs);
         f->m_subst.append(m_subst);
+        // The clone is not tied to any live scope.
+        for (auto& s : f->m_subst)
+            s.m_scope = 0;
         return f;
     }
 
@@ -116,6 +119,8 @@ namespace seq {
     bool eq_facet::get_subst(expr* var, expr_ref_vector& out, eq_tree::dep_tracker* dep) const {
         for (unsigned i = m_subst.size(); i-- > 0; ) {
             if (m_subst[i].m_var == var) {
+                if (m_subst[i].m_scope < m_trail.get_num_scopes())
+                    ++m_num_hidden_entailments;
                 out.reset();
                 out.append(m_subst[i].m_repl);
                 if (dep)
@@ -252,7 +257,11 @@ namespace seq {
             }
             if (!word_eq ||
                 (lts.size() == 1 && rts.size() == 1 && u.str.is_unit(lts.get(0), lch) && u.str.is_unit(rts.get(0), rch))) {
+                // The two exits below refute the split-off element equation,
+                // which this node does not store: the equation at `idx`
+                // already holds the remainder.
                 if (m.are_distinct(lch, rch)) {
+                    n.mark_uncacheable();
                     conflict = true;
                     conflict_dep = eq_dep;
                     return false;
@@ -260,6 +269,7 @@ namespace seq {
                 if (lch != rch) {
                     expr_ref eq_expr(m.mk_eq(lch, rch), m);
                     if (auto false_dep = ac.literal_if_false(eq_expr)) {
+                        n.mark_uncacheable();
                         conflict = true;
                         conflict_dep = m_dm.mk_join(eq_dep, false_dep);
                         return false;

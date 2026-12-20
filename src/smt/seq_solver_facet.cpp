@@ -18,6 +18,7 @@ Author:
 --*/
 #include "smt/seq_solver_facet.h"
 #include "smt/smt_solver.h"
+#include "params/smt_params.h"
 #include "solver/solver.h"
 #include "ast/ast_pp.h"
 #include "ast/for_each_expr.h"
@@ -39,6 +40,17 @@ namespace seq {
         p.set_bool("seq.regular", false);
         // Leave hard arithmetic subproblems unresolved instead of stalling the search.
         p.set_uint("max_conflicts", 100);
+        // smt.case_split is set for the outer solver. This backend is
+        // configured automatically, where a context replaces relevancy-based
+        // case splits by activity-based ones and warns about it. Select the
+        // replacement here instead of repeating the warning for a solver the
+        // user never sees.
+        smt_params fp(p);
+        if (fp.m_auto_config &&
+            (fp.m_case_split_strategy == CS_RELEVANCY ||
+             fp.m_case_split_strategy == CS_RELEVANCY_ACTIVITY ||
+             fp.m_case_split_strategy == CS_RELEVANCY_GOAL))
+            p.set_uint("case_split", CS_ACTIVITY);
         // No "fake" array support: context::is_beta_redex recognizes
         // seq.map/mapi/foldl/foldli applications structurally (see
         // smt_context.cpp), so the array theory can tell a higher-order

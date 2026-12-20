@@ -37,6 +37,7 @@ add_executable(test-z3
   qfbv_default_params.cpp
   bv_canonical_sums.cpp
   tactic_scope.cpp
+  tactic_cleanup.cpp
   cube_clause.cpp
   datalog_parser.cpp
   ddnf.cpp
@@ -92,6 +93,7 @@ add_executable(test-z3
   len_abs.cpp
   list.cpp
   main.cpp
+  macro_decl_parameter.cpp
   map.cpp
   matcher.cpp
   memory.cpp
@@ -131,6 +133,7 @@ add_executable(test-z3
   ff_solver.cpp
   ff_euf.cpp
   ff_native_proof.cpp
+  ff_unsat_cores.cpp
   finite_field.cpp
   polynomial.cpp
   polynomial_factorization.cpp
@@ -155,7 +158,9 @@ add_executable(test-z3
   sat_config.cpp
   sat_lookahead.cpp
   sat_stale_lowest.cpp
+  sat_allocator.cpp
   sat_user_scope.cpp
+  sat_smt_proof_reinit.cpp
   sat_smt_proof_scope.cpp
   sat_unsat_core.cpp
   smt_proof_checker.cpp
@@ -188,6 +193,7 @@ add_executable(test-z3
   small_object_allocator.cpp
   smt2print_parse.cpp
   smt_context.cpp
+  smt_context_pop.cpp
   solver_pool.cpp
   sorting_network.cpp
   spacer.cpp

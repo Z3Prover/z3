@@ -1750,6 +1750,32 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### The steps of one unit-propagation lemma's derivation are bound inside it (2026-12-09)
+
+Scale, not breadth: `_Replay.rup` derives a learned clause under the
+negations of its literals and discharges them by a `lemma` step, and a step
+used twice was an outlined lemma, which restated those hypotheses in its
+statement, in a `fun _hyp... =>`, and in every importer's re-application.
+Since upstream 1d1e75344 (#11737) that was 45% of QF_IDL plan-21's 86 MB
+(28% of DTP_k2_n35_c245_s9's 33.4 MB), and 82% of plan-21's outlined lemmas
+under hypotheses serve one `lemma` step's derivation alone. Such a step
+(reached by one derivation, every consumer in it: `_derivation_candidates`)
+is now bound once inside the block of the lemma step's premise, where the
+hypotheses are bound (`_absorbed_steps`, `_step_blocks`): no binders, no
+re-application. Chunking still bounds every lemma (`_outline_boundaries`
+counts such a shared step once, and a chunk end among them stays an
+outlined lemma), and the premise's block counts as one level of
+`_NESTED_STEP_DEPTH`. Every step is still a let Lean checks. plan-21:
+85,968,907 -> 49,070,895 bytes (hypothesis plumbing 38.8 -> 7.6 MB); DTP:
+33,414,610 -> 24,340,600 bytes; `disjunctive_temporal_instance(2)`:
+975,486 -> 830,647 bytes. Lean (chains of modules, one Lean at a time):
+plan-21 86 modules, 371.5 s, 3.21 GB -> 50 modules, 338.9 s, 3.21 GB
+(with its export of about 63 s, still too close to the 10-minute limit for
+a test); DTP 34 modules, 165.8 s, 1.87 GB -> 25 modules, 145.0 s, 1.89 GB.
+What remains of plan-21's growth (41.5 MB besides the hypotheses, against
+16.7 MB in iter-136's 20.4 MB text) is steps. Tests:
+`test_proof_to_lean_hypotheses.py`.
+
 ### A long unfold is written over lines of 256 names (2026-12-06)
 
 Scale, not breadth: Lean parses a line that is a list of names in time
@@ -3302,6 +3328,15 @@ of modules, one `lean` process each (`proof_to_lean.modules`,
   the output file into place; it returns the published files.
   `lean_test_support.check` checks a text the same way, so every test of a
   large certificate goes through the chain.
+- (2026-12-11) The modules of a chain are elaborated in parallel again:
+  `modules` drops `set_option Elab.async false`, which `reconstruct` sets
+  on every text above 5 MB for the memory of one process reading all of
+  it, from every module that is not itself above 5 MB. Until then every
+  chain ran on one core: QF_IDL DTP_k2_n35_c245_s9 144.6 s, plan-21
+  343.7 s; in parallel 88.3 s and 200.2 s, peaks within 15% (1.75 -> 1.89
+  GB, 2.99 -> 3.07 GB). The text `reconstruct` returns, and a single file
+  between 5 and 8 MB, keep the option. Test:
+  `test_proof_to_lean_chain_time` (slow tier).
 
 Trust boundary: every declaration is still checked by Lean's kernel under
 `--trust=0`, once, in the process of its module; a `sorry` or an error in
@@ -6777,6 +6812,334 @@ resource count; the cut's tree spends 6.5 million), and z3 over the integers
 looks for a point of the bounds first (`_integer_solution`): bounds with one
 have no tree, and on dense random bounds over twenty atoms the search spent
 48 to 70 s before giving up, where z3 finds such a point within 0.3 s.
+
+### The verified checker divides an integer atom by the gcd of its coefficients (2026-12-17)
+
+Breadth of the verified route (`lean/Z3Checker`, `z3check`): the `cut`
+lemmas of the clause log. Over the integers `3x - 3y <= 2` is `x - y <= 0`,
+`4x > 5` is `x >= 2`, and `2x + 6y = 5` is false. Z3 relies on it in two
+places: a lemma `(cut 1 (<= 1 (+ (* 3 x) (* (- 3) y))) 1 (<= (+ (* 3 x)
+(* (- 3) y)) 2))` whose premises contradict each other only after the
+rounding, and the atoms themselves, which it divides before it logs an
+input clause (`(> (* 4 x) 5)` is logged as `(not (<= x 1))`). The checker's
+keys divided a linear form by the gcd of its coefficients and its constant
+only, so the atoms of each pair were unrelated: every `log cut` unit test
+of the Lean Arena was rejected ("cut lemma not justified"), and a divided
+input clause was not implied by its assertion. Now `normLe`, and `normLt`
+on an integer-valued form, divide by the gcd `g` of the coefficients alone
+and round the constant up (`Lin.tighten`: `g * s + c <= 0` is
+`s + ceil(c / g) <= 0`), and `normEq` of an integer-valued form whose `g`
+does not divide the constant is the constant false (`Lin.noIntRoot`). A
+form with a Real variable or a Real-valued application keeps its key. The
+divided coefficients are multiplied back and the rounded constant is
+checked against the bounds `g * (q - 1) < c <= g * q`, so the proof needs
+nothing about gcd or division: `tighten_le` and `noIntRoot_ne` in
+`Proof/Lin.lean` are for a valuation whose even variables are integers
+(`IVal`), which `normLe_eval` and `normEq_eval` now take as `normLt_eval`
+did. `check_sound` and `check_unsat` keep their statements and axioms. No
+step kind was added and the normalizer does not treat `cut` specially: with
+equal keys the lemma of two complementary atoms is a tautology step, a
+wider one a Farkas step with coefficients 1. `lean/checker/refcheck.py` has
+the same keys; `z3cert.py` now writes an input clause that is true by its
+keys alone (`2x != 2y + 1`, a pair of a `distinct`) as a tautology step,
+since no assertion implies the constant true. Not reached: a cut that
+rounds a sum of several premises (`x + y = 3`, `x - y = 2` give `2x = 5`),
+which no key of the clause carries; it needs a step of its own. The same
+rounding of a sum is behind the one class of inputs the change loses: a
+lemma that concludes an equality without an integer root (`euf`,
+`implied-eq`: `3y = 12x` and `3 = 3y` give `3 = 12x`, refuted later against
+`x = 2`). Its conclusion was an ordinary atom and the lemma a split step;
+now the conclusion is the constant false and what is left, that `y = 4x`
+and `y = 1` have no integer solution, has only a rational refutation of the
+kind the checker has no step for. The route rejects such an input (it does
+not accept anything wrongly). Measured by the review on 5,800 random
+unsatisfiable inputs over these atoms: 530 certified before, 5,010 now, 3
+of the 530 lost this way; none of 30 sample files that certified before is
+lost. The arena test `log-euf/equality-without-integer-root` shows the
+class in each round (verified route: one of its two `euf` steps). Arena round
+170: `log cut` on the verified route goes from FAIL to PARTIAL (classes
+`Int, binary` and `Int, ternary` ACCEPT, 4 of 5 unit tests; `Int, wide`,
+the sum, FAIL); nothing else changes, no mutant is accepted. Of seven small
+QF_LIA files of the SMT-LIB sample, tightrhombus-283-245-1 now certifies
+(steps f 27, a 4, r 10; before 3 lemmas unjustified), five certified
+before and do now, cut_lemma_03_012 keeps 2 cuts over sums. Cost: one more
+pass over the coefficients of every atom; z3check's check on QF_IDL parity
+10.700.graph (230,000 atom keys) 335 -> 365 ms. Tests:
+`test_proof_to_lean_checker_cut.py` (whole inputs with and without a cut
+lemma, the sample file, certificates changed into certificates of
+satisfiable problems, refcheck's keys against their atoms on a box of
+points), four tests of `log-cut` in `test_proof_to_lean_arena.py`.
+
+### The normalizer splits on an atom where a lemma rounds a sum of its premises (2026-12-17)
+
+Breadth of the verified route, the follow-up of the note above, with no
+change to the checker or its proof. `x + y = 3` and `x - y = 2` have the
+rational solution x = 5/2, y = 1/2 and no integer one; each premise alone
+has integer points, so the divided keys say nothing and no Farkas sum of
+the premises is a contradiction. Z3 logs such lemmas as `cut` (its hint has
+coefficients 1 only and names no sum) and as `euf` or `implied-eq` lemmas
+that conclude an equality without an integer root; the normalizer left
+them unjustified. Now `Normalizer.rounded` (`lean/checker/z3cert.py`), tried
+after the rational attempts and not for `tseitin` hints, refutes the
+premises over the integers by a tree (`split_tree`). A node is a Farkas sum
+(an `f` step) or an atom `d.x <= k` with a subtree for the premises and the
+atom and one for the premises and its complement, joined by a unit
+propagation (an `r` step). The atom is a node of the graph that no
+assertion need mention, and the rounding happens where it is proved: the
+key of the complement is `d.x >= k + 1`. The atom is found in three ways.
+First, a sum to round: the equalities of the premises, with the bounds that
+hold with equality in every rational solution (`implicit_equalities`, one
+LP per round: `2 < x + y < 4` is `x + y = 3` after the keys' rounding), are
+reduced by integer elimination with the multipliers kept (`rounded_sum`),
+which ends in a row `g * (d.x) + c = 0` with `g` not dividing `c` exactly
+when they have no common integer root; `k` is the integer below `-c / g`
+and both subtrees are Farkas sums. The elimination is exact, so it answers
+at once on a lemma it cannot help, where the prototype's mixed integer
+query to z3 ran to its 20 s limit. Second (added after the review, which
+found the case in a sample file), a bound that those equalities round:
+`x = 4y` has integer roots and `1 <= x + 4z <= 3` is not tight, yet no
+integer root has `x + 4z = 3`. The same elimination on the equalities and
+one bound taken as an equality gives the atom, here `y + z <= 0`; the bound
+refutes one side of it by a Farkas sum, and on the other side the atom is
+the bound moved to the next integer point. Failing both, branch and bound:
+`x <= k` for the first variable with a fractional value in a rational
+solution of the premises. A Gomory cut is refuted this way. The rational
+solution is asked of a solver in a z3 context of its own, so a lemma's tree
+does not depend on what the process did with z3 before. The search stops at
+256 atoms for a lemma, 32 on a branch (rational solutions without end where
+only a sum of bounds is rounded: 0.2 s), or at a rational solution that is
+an integer one (the lemma does not hold: mutants); the lemma is then an `x`
+step as before and the route rejects the input. A run that has an `x` step
+already stops searching once 256 atoms went into lemmas it did not refute,
+so an input that stays rejected pays for a bounded number of failed
+searches. Arena round 171, verified route: `log cut` PARTIAL -> ACCEPT
+(class `Int, wide`, and the new class `Int, wide, with applications`),
+`log euf / equalities` on `equality-without-integer-root` PARTIAL ->
+ACCEPT; no other unit test changes, no mutant is accepted, and the verified
+route's time over the arena's unit steps and mutants is unchanged (1.4 s).
+QF_LIA cut_lemma_03_012 now certifies: its two Gomory cuts (26 bounds over
+15 variables each) take 3 and 45 atoms, 50 Farkas leaves together, at most
+15 atoms deep; normalizer 3.4 -> 7.7 s, certificate 120 -> 142 kB, z3check
+0.02 s. So does QF_LIA ring_2exp4_5vars_3ite_unsat (arithmetic modulo 16):
+its 16 cut lemmas, 3 bounds and 3 to 5 equalities each, round a bound
+through the equalities and take one to three atoms; normalizer 0.5 s,
+certificate 9 -> 15 kB, 121 steps. Inputs that certified before have the
+same certificates: the search runs only where an `x` step was written.
+Tests: `test_proof_to_lean_checker_rounded_sum.py` (36 whole inputs, the
+benchmark, certificates changed into certificates of satisfiable problems,
+`rounded_sum` against Z3 on 300 random systems, the limits, a rejected run
+of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
+`sum-of-strict-bounds`, `even-term-equals-odd-application`,
+`equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
+
+### The verified checker finds an input clause's conjunct by its key (2026-12-17)
+
+Scale of the verified route (`lean/Z3Checker`, `z3check`). An input-clause
+step `a ID ASSERTION LIT...` was justified by `implies` on the assertion's
+key: a walk over the members of the conjunction up to the one that implies
+the clause, with a table made for that step. The steps of one wide
+assertion cost their number times its width: 29.2 of z3check's 29.5 s on
+QF_IDL parity 10.700.graph (6,175 such steps, one `and` of 115,040
+operands). `check` now builds once an index of the conjuncts of every
+asserted conjunction, through nested conjunctions (`indexConjuncts` in
+`Check.lean`): a conjunct is entered under its own key and, a disjunction,
+under each of its members, with the way that leads from it up to the
+assertion (the conjunctions passed and the position in each). Keys are
+shared, so a key is entered once for an assertion, by the first way found
+(entered once per way, 16 levels of a conjunction that holds the one below
+twice, a 93 kB certificate, took 4.1 GB where the walk takes 7 MB), and
+assertions are entered while the index holds at most `indexFactor` (4)
+times the size of the key table: assertions that share no conjunct never
+reach that, 2,000 assertions over one conjunction of 2,000 members would
+hold it 2,000 times (974 MB; now 30 MB, the assertions past the bound are
+walked as before). `stepOk` looks the clause's keys up (`viaConjunct`),
+the key with the fewest conjuncts first, since one member may be shared by
+all of them (a guard), and falls back to the walk, so what was accepted
+still is. A disjunction is entered under its direct members only: a clause
+that its conjunct implies through a nested member (`(or g (and a b))` for
+the clause `g a`) is found under the shared `g` alone, among all its
+conjuncts, and such steps still cost the width. Nothing is
+taken on the index's word: `conjunctOf` checks a way against the key table
+(position by position: a conjunction, and its member there is the key
+before), the conjunct must be one of the clause's keys or imply them by
+the existing `implies`, and `stepOk_sound` is proved for any index
+(`conjunctOf_sound`, `viaConjunct_sound` in `Proof/Sound.lean`).
+`check_sound` and `check_unsat` keep their statements and axioms. The same
+lookup is in `Keys.implies` of `lean/checker/refcheck.py`, which the
+normalizer's `find_assertion` uses, with the same two bounds. Same
+certificates, before -> after (processor seconds of z3check, peak memory,
+one quiet back-to-back run): parity 10.700.graph 31.6 -> 0.59 s, 181 ->
+223 MB; 13.400.graph 6.8 -> 0.18 s, 66 -> 79 MB; PO4-10-PO4 (a chain of
+41,822 binary conjunctions) 3.9 -> 1.29 s, 230 -> 243 MB; the normalizer
+on PO4-10-PO4 20.4 -> 12.9 s. The index is the memory: about 360 bytes per
+conjunct of an assertion on the parity files, and at most 5 times the key
+table's size in entries over all assertions. Tests:
+`test_proof_to_lean_checker_wide_conjunction.py` (growth of z3check's
+processor time and of refcheck's calls over an implication chain asserted
+as one conjunction, in five forms; a conjunct found by one literal that
+does not imply the clause is rejected; z3check's peak memory and
+refcheck's allocations over conjunctions that share a conjunction, and
+over many assertions that hold one).
+
+### The verified checker reads applications of uninterpreted functions (2026-12-14)
+
+Breadth of the verified route (`lean/Z3Checker`, `z3check`). Its graph had
+no node for `(f x)`, and `z3cert.py` stopped at the first one with
+"unsupported operator: f", so 7 of the Lean Arena's 31 clause-log classes
+never reached the checker. `Node.app f isInt xs` is now the application of
+function symbol `f` to the nodes `xs`; `value` gives it `φ f` at the values
+of its arguments, for an interpretation `φ : Funs` that `check_sound` and
+`check_unsat` quantify over next to `ρ σ β` (an Int-valued application is
+rounded down, so every `φ` gives an integer and every integer function is
+some `φ`). In the forward pass an application is a term variable of its
+own, as an arithmetic `ite` is, so the existing steps (`a`, `r`, `f`, `s`,
+`t`) check input clauses, unit propagation and linear lemmas over
+applications; no step kind was added. Arguments may be Int, Real or Bool;
+a Bool-valued function or an uninterpreted sort is refused ("unsupported
+sort"). There is no congruence rule yet: a `euf` lemma is not justified
+and its certificate is rejected. The value depends on the symbol and the
+argument values only (`value_app`), which is what such a rule will be
+proved against. Arena round 168: the classes with applications of `log
+assume` (Int), `log rup`, `log farkas` (Int and Real) and `log implied-eq`
+go from UNSUPPORTED to ACCEPT. Tests:
+`test_proof_to_lean_checker_applications.py` (whole inputs, forged logs
+and certificates, the theorem's statement and axioms), four classes in
+`test_proof_to_lean_arena.py`.
+
+### A clause cut out of a leaf or under units is tied and proved directly (2026-12-11)
+
+Scale, not breadth. Z3 simplifies a disjunction under the unit conjuncts that
+refute some of its disjuncts before it logs it: `(and (not b) (or b L1 ...
+Ln) ...)` logs the clause `L1 ... Ln` (`wide_clause_under_a_unit(n)`). The
+replay tied it to the or and `not b` by an unsat core over every leaf
+conjunct, which its fixed rlimit cut off between 6,400 and 8,000 leaves; above
+8,192 conjuncts it then checked every conjunct alone, each check cut off too,
+and ran past its time limit (12,800 bounds: no export). The cnf lemma over
+the sources was proved by the propositional prover at about 156 characters a
+bound, over its budget near 6,400 bounds, and its unfold+grind fallback
+alone failed in Lean (8,000 bounds: 110.5 s, 7.62 GB). Now
+`_Replay._cut_disjunction` finds the or and a unit leaf negating each missing
+disjunct by literal keys (no solver), and `_cut_disjunction_proof` proves the
+lemma directly when the cut disjuncts lead the or: `Or.resolve_left` against
+each unit, and, for an or defined in chunks, one small theorem per chunk
+(`th_lemma_N_rK`) relaying the or's chunks to the clause's, which start one
+operand earlier (unifying the two chunkings at once reaches Lean's maximum
+recursion depth from about 800 disjuncts). The grind fallback stays after the
+direct proof. Anything else keeps the prover's proof.
+
+Measured 2026-12-11, one Lean at a time, as chains: 1,600 bounds 2.57 MB,
+9.4 s, 1.86 GB -> 2.38 MB, 8.2 s, 1.59 GB (the cnf lemma 259 kB -> 39 kB, its
+relay theorems 35 kB); 6,400 bounds 9.69 MB, 38.6 s, 1.50 GB (51.3 s,
+1.69 GB before); 8,000 bounds 12.14 MB, 48.2 s, 1.52 GB (failed before);
+12,800 bounds export 15.4 s, 19.48 MB, 79.2 s, 1.60 GB (no export before).
+No smtlib-sample input reaches either new path. Tests:
+`test_proof_to_lean_clause_under_a_unit.py`.
+
+(2026-12-11, later) The cut disjuncts may now be anywhere in the or: the
+lemma walks O once to the clause's tail (`Or.imp_right` past a kept
+disjunct, `Or.resolve_left` with its unit at a cut one), and each relay
+walks one chunk of O into the same chunk of the clause, which O's chunk
+leaves early (the clause runs up to c + 1 operands ahead, one less after
+each cut disjunct): the rest of O's chunk goes to the first operands of the
+clause's next chunk by `Or.elim`, the next chunk of O to all of it by the
+next relay, which takes the units of the cut disjuncts from its chunk on.
+With b at 4,000 of 8,000 bounds the lemma was the prover's grind fallback
+alone and Lean failed (146.9 s, 9.18 GB); now 12.15 MB, 12 modules, 48.6
+s, 1.53 GB (the lemma 200 kB with its fallback, 250 relays). 1,600 bounds,
+b at 800: 2.57 MB, 9.6 s, 1.86 GB -> 2.39 MB, 8.3 s, 1.60 GB. No
+smtlib-sample input reaches the direct proof. Tests:
+`TestDisjunctCutInsideTheOr`.
+
+### An euf value conflict is proved by the path between its two numerals (2026-12-12)
+
+Scale, not breadth. When the egraph merges two Int numerals of different
+values (`f x0 = 0`, `f xn = 1`, `x0 = ... = xn`), the euf lemma's clause
+is n + 2 refuted equalities and no positive one, so `_congruence_proof`
+wrote no path and the lemma was `unfold` of its statement and `grind`,
+quadratic: `value_conflict_chain_source(800)` failed after 75.9 s, grind
+out of the lemma's 1,000,000 heartbeats. Now, when no positive equality's
+sides are merged, two Int numerals (a uminus of one too) of the closure's
+universe with different values in one class are the conflict: their path
+over the same proof forest, ascribed `((v : Int) = (w : Int))`, refuted by
+`absurd ... (by decide)`; the grind fallback stays after the attempt. 800:
+2.0 s at 0.77 GB, 3,200: 8.6 s at 1.95 GB (3.17 MB). Every value conflict
+of the storecomm `_ni_` sample lemmas now has the path. Real and Boolean
+values keep grind. Tests: `test_proof_to_lean_congruence.py`
+(`test_value_conflicts_check_without_the_grind_fallback`,
+`test_a_value_conflict_of_*`).
+
+### Trimmer memory linear in a wide clause (2026-12-12)
+
+Scale, not breadth. `sat::proof_trim` reads every clause into one reused
+buffer and kept copies of it (the trail entry and the key of its clause
+map); a z3 vector copy allocates the source's capacity, so after a clause
+of n literals every later clause cost 2 n literals of accounted memory,
+and z3's `-memory` limit (8,192 MB in `trim_clause_log`) stopped the
+trimmer on wide and gates: `false_conjunction_of_true_atoms(28000)`
+needed 9.8 GB of accounting for a 1.1 GB process. The copies are now
+sized to the clause (`clause_copy`). Accounted max-memory of the trimmer:
+conjunction 4,000 / 16,000 / 28,000 atoms 235 / 2,665 / 9,807 -> 48 /
+165 / 182 MB; sokoban.3.prop1_ab_br_max 344 -> 123 MB; PO4-10-PO4 67 ->
+33 MB; trim times unchanged. The 28,000-atom conjunction now exports and
+verifies, and `true_disjunction_of_false_atoms(40000)` gets past the
+trimmer (340 MB). Tests: `test_proof_trim_memory.py`, `test-z3
+proof_replay` (`tst_trim_memory_after_a_wide_clause`).
+
+### The clause of a leaf equivalence is tied without a solver (2026-12-12)
+
+Scale, not breadth. For `(assert (= q (or a0 ... a(n-1))))` Z3 logs the
+clause `(or (not q) (or a0 ...))`, one direction of the equivalence, as
+assumed (`true_disjunction_of_false_atoms(n)`). The replay tied it by a
+bounded check of `Implies(conjunct, clause)` under the fixed `_RLIMIT`,
+whose cost grows with the width: cut off from about 18,500 atoms, then
+every leaf checked alone (cut off too) and the last resort's core cut off,
+"resource limit reached while tying an assumed clause". Now
+`_Replay._equivalence_direction` looks a two-literal clause up by its
+literal keys in an index built once over the leaf equivalences `x = y` over
+Bool (`(or (not x) y)` and `(or x (not y))`, either order), before any
+check, and makes the cnf lemma over the leaf the decided check made: the
+texts are the same, and Lean proves the lemma as before. 20,000 atoms:
+export failed after 125.5 s (the 120 s limit) -> 12.4 s, reconstruct
+4.1 s, 10.65 MB, 10 modules, 89.8 s, 3.03 GB.
+Of the 130 smtlib-sample inputs four reach the new tie (Rodin QF_AUFLIA,
+three Goel QF_UF; 4 to 134 clauses each), all with texts byte-identical
+to before. Tests: `test_proof_to_lean_wide_equivalence.py`.
+
+### A farkas lemma over a negative difference cycle is summed along it (2026-12-11)
+
+Scale, not breadth. Over QF_IDL Z3 refutes difference bounds whose weights
+sum to a negative number around a cycle by one `farkas` (or `bound`)
+th-lemma whose clause negates every bound. `unfold` of the statement and
+`first | omega | grind` cost Lean the square of the cycle or more: on
+`negative_difference_cycle_source(n)` 50,000 to 62,500 thousand heartbeats
+at 256 bounds and 250,000 to 300,000 at 512 (36.9 s, 6.01 GB for the whole
+certificate), 2,048 far past the lemma's own 1,000,000; the `unfold` alone is
+quadratic, and the Farkas combination is no cheaper. `_difference_cycle` now
+proves such a lemma without unfolding anything: the literals' refutations
+are bound by name through the clause (`_classical_chain`, or
+`_classical_pieces` above 32 literals), each bound becomes `u - v <= w` by
+one helper theorem (`dl_neg_upper`, `dl_sub_strict_lower`, `dl_cmp`, ...: a
+comparison of `a + -1 * b` or `a - b` with a numeral either way round, an
+equality `c = a - b` used in whichever direction the cycle takes, or a
+comparison of two terms) that Lean applies by unification against the folded
+`formula_N`/`term_N` definitions, and the bounds are summed along the cycle
+by `dl_trans`, the partial sums numerals Python computes and Lean evaluates
+by `rfl` (a `(by decide)` per bound is postponed to the end of the term and
+was quadratic), closing with `dl_close` on `u0 - u0 <= total < 0`. Python
+only chooses the order; Lean checks every application. A lemma with
+premises, a disequality, another linear form, bounds that are not exactly
+one cycle, or a nonnegative cycle keeps the unfolded proof. The chain is the
+lemma's only proof: an unfolded fallback after it doubled the text of the
+small lemmas (QF_IDL DTP grew 17%), and for a wide lemma it would exhaust the
+heartbeats, which `first` does not catch.
+
+Measured 2026-12-11, one Lean at a time, base and new texts: the cycle of
+512 bounds 38.5 s at 5.59 GB -> 4.6 s at 0.95 GB, 2,048 bounds 19.3 s at
+2.83 GB (its lemma 44,800 to 51,200 thousand heartbeats, about 23 a bound).
+Every farkas lemma of the QF_IDL sample texts takes it: DTP_k2_n35_c245_s9
+(5,064 lemmas) 88.5 s at 1.89 GB -> 46.7 s at 1.27 GB, plan-21 (2,639, 2 to
+29 literals) 201.0 s at 3.07 GB -> 112.5 s at 1.23 GB, their texts 0.7 and
+1.0% longer. Tests: `test_proof_to_lean_difference_cycle.py`.
 
 ### Int Farkas lemmas proved by their combination (2026-10-30)
 

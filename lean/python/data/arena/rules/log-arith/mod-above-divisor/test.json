@@ -1,0 +1,9 @@
+{
+ "rule": "log arith",
+ "description": "the remainder of x modulo 2 is asserted to exceed 1",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

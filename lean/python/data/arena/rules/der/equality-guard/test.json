@@ -1,0 +1,5 @@
+{
+ "rule": "der",
+ "description": "A universal guarded by an equality with a constant is refuted at that constant.",
+ "expect": {}
+}

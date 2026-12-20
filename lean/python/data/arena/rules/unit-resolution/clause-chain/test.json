@@ -1,0 +1,10 @@
+{
+ "rule": "unit-resolution",
+ "description": "a ternary clause and a binary clause resolved with unit literals",
+ "expect": {
+  "scripts": {
+   "2 units, to a clause": "ACCEPT",
+   "2 units, to false": "ACCEPT"
+  }
+ }
+}

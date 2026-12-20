@@ -39,9 +39,10 @@ namespace seq {
             expr_ref m_var;
             view     m_view;
             void*    m_dependency;
+            unsigned m_tag;
 
-            assertion(expr* var, view const& v, void* dependency, ast_manager& m) :
-                m_var(var, m), m_view(v), m_dependency(dependency) {}
+            assertion(expr* var, view const& v, void* dependency, unsigned tag, ast_manager& m) :
+                m_var(var, m), m_view(v), m_dependency(dependency), m_tag(tag) {}
         };
 
         struct assertion_trail : public trail {
@@ -83,6 +84,7 @@ namespace seq {
         transition_mode   m_mode;
         vector<assertion> m_assertions;
         ptr_vector<void>  m_core;
+        unsigned_vector   m_core_tags;
         obj_map<expr, expr*> m_witnesses;
         expr_ref_vector   m_pin;
         expr_ref_vector   m_witness_pin;
@@ -116,10 +118,12 @@ namespace seq {
                      transition_mode mode = transition_mode::light_antimirov_tm);
         ~view_witness();
 
-        void add(expr* x, view const& v, void* dependency);
-        void add_untrailed(expr* x, view const& v, void* dependency) {
+        // `tag` is a label chosen by the caller and reported by core_tags();
+        // UINT_MAX means none.
+        void add(expr* x, view const& v, void* dependency, unsigned tag = UINT_MAX);
+        void add_untrailed(expr* x, view const& v, void* dependency, unsigned tag = UINT_MAX) {
             reset_result();
-            m_assertions.push_back(assertion(x, v, dependency, m));
+            m_assertions.push_back(assertion(x, v, dependency, tag, m));
         }
         unsigned size() const { return m_assertions.size(); }
         // Undo add_untrailed() calls made since size() was `sz`; no add() may happen in between.
@@ -130,6 +134,8 @@ namespace seq {
         }
         lbool check();
         ptr_vector<void> core() const { return m_core; }
+        // Tags of the assertions in the last core, without duplicates.
+        unsigned_vector const& core_tags() const { return m_core_tags; }
         expr_ref materialize_witness(expr* x);
         void set_enable_witness(bool f) {
             if (f != m_enable_witness)

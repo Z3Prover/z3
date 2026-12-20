@@ -1,0 +1,12 @@
+{
+ "rule": "log farkas",
+ "description": "two of three nonnegative Ints are at least 1 but their sum is at most 1",
+ "expect": {
+  "scripts": {
+   "Int, wide": "ACCEPT"
+  },
+  "verified": {
+   "Int, wide": "ACCEPT"
+  }
+ }
+}

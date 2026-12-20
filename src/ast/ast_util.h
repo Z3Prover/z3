@@ -173,3 +173,20 @@ void flatten_or(expr* fml, expr_ref_vector& result);
 
 bool has_uninterpreted(ast_manager& m, expr* e);
 
+/**
+   \brief Apply proc(d, f) to the functions f that the declaration d refers to through its parameters,
+   as f in (_ as-array f), (_ map f) and (_ transitive-closure f). Such a reference is not an application of f:
+   a transformation that replaces the applications of f, or changes the signature of f, does not reach it.
+   A parameter can have parameters of its own, as in the closure of a closure: proc is applied to them too.
+*/
+template<typename Proc>
+void for_each_parameter_decl(func_decl * d, Proc const & proc) {
+    for (parameter const & p : d->parameters()) {
+        if (!p.is_ast() || !is_func_decl(p.get_ast()))
+            continue;
+        func_decl * f = to_func_decl(p.get_ast());
+        proc(d, f);
+        for_each_parameter_decl(f, proc);
+    }
+}
+
