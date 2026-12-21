@@ -14,7 +14,9 @@ and writes one line-based text certificate:
     A NODE                    an input assertion, in order
     a ID ASSERTION LIT...     an input clause: the assertion implies the clause
     d ID NODE LIT...          a definitional clause of the arithmetic ite NODE (c ? a : b): its
-                              definition (c -> ite = a) and (not c -> ite = b) implies the clause
+                              definition (c -> ite = a) and (not c -> ite = b) implies the clause;
+                              or of the quotient NODE (div A K): its definition K * NODE <= A and
+                              A <= K * NODE + |K| - 1 implies the clause
     t ID LIT...               a tautology (Tseitin gate clauses, small Boolean lemmas)
     f ID LIT... ; C...        a linear-arithmetic lemma: the premises (the complements of the
                               literals) times the coefficients C sum to a contradiction
@@ -22,6 +24,14 @@ and writes one line-based text certificate:
                               the first vector refutes t < 0, the second t > 0 (over the
                               integers, t <= -1 and t >= 1)
     r ID LIT... ; HINT...     reverse unit propagation, the clauses HINT in propagation order
+    c ID LIT...               congruence: one LIT is the positive literal of a node (= A B), A and
+                              B applications of one function number F, both fi or both fr, to as
+                              many arguments; each pair of arguments is one node twice, or two
+                              linear terms whose equality is a premise (the complement of
+                              another LIT) up to the key: (= x y), (= y x), (= (+ x 1) (+ y 1)),
+                              or two formulas other than ite with one truth value: one key
+                              ((= x y) and (= y x)), or both true by the premises (each a
+                              premise or the constant), or both false
     o ID LIT... ; REASON      an obligation: the checker takes the clause as a hypothesis, and the
                               final theorem assumes that the assertions imply it
     x ID LIT... ; REASON      a step the normalizer could not justify (the checker rejects it)
@@ -29,14 +39,20 @@ and writes one line-based text certificate:
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
 NODE KINDS: iv NAME, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q, + A.., - A.., ~ A,
-* Q A, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B, ite C A B, <= A B, < A B, >= A B, > A B,
-= A B, distinct A..
+* Q A, div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B, ite C A B, <= A B,
+< A B, >= A B, > A B, = A B, distinct A..
 (iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
 application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
 the function's name after ` ; ` for the reader. The checker gives an application a value that
-depends on F and on the values of A.. only; one number F is one name and signature.)
+depends on F and on the values of A.. only; one number F is one name and signature, and the
+checker refuses a certificate that gives one number two names. div, mod: the integer quotient
+and remainder of the node A by the integer K, which is not 0: SMT-LIB's div and mod by a
+numeral, Euclidean division, so A = K * (div A K) + (mod A K) and 0 <= (mod A K) < |K|. D is
+the node `div A K`: the checker reads the remainder as A - K * D after checking that D is that
+node, and as a term it knows nothing about otherwise.)
 """
 import argparse
+import heapq
 import math
 import sys
 import time
@@ -53,6 +69,7 @@ class Graph:
     def __init__(self):
         self.nodes, self.index, self.sorts = [], {}, []
         self.functions, self.function_index = [], {}
+        self.quotients = False  # whether there is a div node
 
     def node(self, kind, args, sort):
         key = (kind, tuple(args))
@@ -122,6 +139,9 @@ def from_z3(graph, expr, memo):
         elif e.decl().kind() == z3.Z3_OP_DIV:
             args = [memo[c.get_id()] for c in children]
             memo[key] = div_node(graph, args)
+        elif e.decl().kind() in _Z3_DIVISIONS:
+            args = [memo[c.get_id()] for c in children]
+            memo[key] = division_node(graph, _Z3_DIVISIONS[e.decl().kind()], args)
         elif e.decl().kind() in _Z3_KINDS:
             kind = _Z3_KINDS[e.decl().kind()]
             args = [memo[c.get_id()] for c in children]
@@ -174,6 +194,25 @@ def div_node(graph, args):
     return mul_node(graph, [args[0], graph.node("k", [1 / d], "Real")], "Real")
 
 
+_Z3_DIVISIONS = {z3.Z3_OP_IDIV: "div", z3.Z3_OP_MOD: "mod"}
+
+
+def division_node(graph, kind, args):
+    """Integer div or mod by an integer numeral that is not 0: the node `div A K`, or `mod A K D`
+    with D the node `div A K`. The checker gives the two the values of Euclidean division, so
+    nothing else is a node: SMT-LIB leaves a division by 0 open. The refusals say `unsupported`,
+    as those of an operator or a sort do: the Lean Arena tells by that word an input outside the
+    fragment from one the route fails on."""
+    if len(args) != 2:
+        raise ValueError("unsupported %s of %d arguments" % (kind, len(args)))
+    k = numeral_of(graph, args[1])
+    if k is None or k == 0 or k.denominator != 1:
+        raise ValueError("unsupported divisor of %s: not a nonzero integer numeral" % kind)
+    quotient = graph.node("div", [args[0], int(k)], "Int")
+    graph.quotients = True
+    return quotient if kind == "div" else graph.node("mod", [args[0], int(k), quotient], "Int")
+
+
 # --- the clause log ---------------------------------------------------------------------------
 
 def sexpressions(text):
@@ -208,6 +247,8 @@ _LOG_KINDS = {"not": "!", "and": "&", "or": "|", "=>": "=>", "xor": "xor", "ite"
 class Log:
     def __init__(self, graph, text):
         self.graph, self.names, self.sorts, self.proofs, self.functions = graph, {}, {}, {}, {}
+        # the node to take for the argument of a quotient by the node `divisor`
+        self.argument = lambda node, divisor: node
         self.commands = sexpressions(text)
 
     def term(self, s, declared=None):
@@ -238,6 +279,10 @@ class Log:
             return mul_node(g, args, sort)
         if head == "/":
             return div_node(g, args)
+        if head in refcheck.DIVISIONS:
+            if len(args) == 2:
+                args = [self.argument(args[0], args[1]), args[1]]
+            return division_node(g, head, args)
         if head == "=":
             if len(args) != 2:
                 raise ValueError("n-ary equality in the log")
@@ -336,6 +381,9 @@ class Normalizer:
         self.by_dep = {}
         self.stats = {}
         self.unrefuted = 0  # atoms of `rounded` spent on lemmas it did not refute
+        self._arguments, self._scanned = {}, 0  # quotient_argument
+        self._quotient_bounds = {}
+        log.argument = self.quotient_argument
 
     def graph_view(self):
         return self.g.nodes
@@ -479,8 +527,10 @@ class Normalizer:
         return None
 
     # theory lemmas
-    def theory(self, lits):
-        """Emit the lemma `lits` by Farkas (with a split) or as a tautology; return its id or None."""
+    def theory(self, lits, trim=False):
+        """Emit the lemma `lits` by Farkas (with a split) or as a tautology; return its id or None.
+        With `trim` the clause emitted has only the literals whose premises the Farkas sums use
+        (and the disequality of a split): a part of `lits`, so a stronger lemma."""
         keys = [self.k.lit_key(l) for l in lits]
         if self.k.valid(keys):
             return self.emit("t", lits)
@@ -490,7 +540,11 @@ class Normalizer:
         diseqs = [i for i, p in enumerate(premises) if p[0] == "eq" and not p[2]]
         if not diseqs:
             coeffs = farkas(premises)
-            return None if coeffs is None else self.emit("f", lits, " ; " + " ".join(map(str, coeffs)))
+            if coeffs is None:
+                return None
+            if trim:
+                lits, (coeffs,) = used_premises(lits, [coeffs])
+            return self.emit("f", lits, " ; " + " ".join(map(str, coeffs)))
         if len(diseqs) == 1:
             i = diseqs[0]
             t = premises[i][1]
@@ -499,6 +553,8 @@ class Normalizer:
             c1, c2 = farkas(below), farkas(above)
             if c1 is None or c2 is None:
                 return None
+            if trim:
+                lits, (c1, c2) = used_premises(lits, [c1, c2], i)
             return self.emit("s", lits, " ; %s ; %s" % (" ".join(map(str, c1)), " ".join(map(str, c2))))
         return None
 
@@ -785,6 +841,14 @@ class Normalizer:
             h = self.rup_hint(lits, preferred)
             return self.fail(lits, "unit propagation found no conflict") if h is None else \
                 self.emit("r", lits, " ; " + " ".join(map(str, h)))
+        if name == "euf" and isinstance(hint, list):
+            got = self.congruence(lits, hint)
+            if got is not None:
+                return got
+        if name == "arith":
+            got = self.quotient_definition(lits)
+            if got is not None:
+                return got
         premises = [p for p in hint_literals(self.log, hint)]
         lemma = list(dict.fromkeys([-self.lit(p) for p in premises]))
         got = self.theory(lits)  # the logged clause itself, when it is the whole lemma
@@ -814,6 +878,266 @@ class Normalizer:
         return self.fail(lits, "clause does not follow from its %s lemma" % name) if h is None else \
             self.emit("r", lits, " ; " + " ".join(map(str, h)))
 
+    def quotient_definition(self, lits):
+        """A lemma with the hint `arith` over quotients, from their definitions; its id, or None
+        with nothing emitted. Z3 logs what defines (div x k) and (mod x k) as lemmas without
+        premises: x = k * (div x k) + (mod x k), true by the remainder's linear form (a tautology
+        step), and the bounds 0 <= (mod x k) <= |k| - 1, which are the two conjuncts of the
+        quotient's definition: a `d` step of the quotient node. It logs consequences of the two
+        bounds the same way (x <= 2 implies (div x 3) <= 0): those are linear lemmas with the
+        bounds, unit clauses by `d` steps, as further premises. A lemma that is valid by its keys
+        is a tautology step whatever it mentions: no definition is asked for it."""
+        if not self.g.quotients:
+            return None
+        keys = [self.k.lit_key(l) for l in lits]
+        if self.k.valid(keys):
+            return self.emit("t", lits)
+        target = self.k.target(keys)
+        quotients, stack, seen = [], [abs(l) - 1 for l in lits], set()
+        while stack:
+            n = stack.pop()
+            if n in seen:
+                continue
+            seen.add(n)
+            kind, args = self.g.nodes[n]
+            if kind == "div":
+                if self.k.implies(self.k.defs[n], target):
+                    return self.emit("d", lits, prefix="%d " % n)
+                quotients.append(n)
+            stack.extend(refcheck.children(kind, args))
+        bounds = [bound for n in sorted(quotients) for bound in self.quotient_bounds(n)]
+        if not bounds:
+            return None
+        start = len(self.out)
+        lemma = lits + [-b for b, _ in bounds if b not in lits and -b not in lits]
+        got = self.theory(lemma)
+        if got is None:
+            got = self.rounded(lemma)
+        if got is None:
+            return None
+        self.index(got)
+        hint = self.rup_hint(lits, [got] + [cid for _, cid in bounds])
+        if hint is None:
+            self.retract(start, {got})
+            return None
+        return self.emit("r", lits, " ; " + " ".join(map(str, hint)))
+
+    def quotient_argument(self, a, divisor):
+        """The node to take for the argument `a` of a quotient by the node `divisor` in the log.
+        Z3 rewrites arguments ((mod (+ x 1) 2) of the input is (mod (+ 1 x) 2) in the log), and
+        the quotients of two nodes are two variables for the checker, whatever the nodes' forms.
+        So, in this order: `a` itself when the graph has its quotient by that divisor (the log's
+        term is the input's, or one read before); the argument of the first quotient by that divisor whose argument
+        has the linear form of `a`; the argument of the first quotient by any divisor with that
+        form; `a`. The certificate's assertions are not touched: the log's clauses are read over
+        the input's quotients."""
+        k = numeral_of(self.g, divisor)
+        if k is None or k.denominator != 1 or ("div", (a, int(k))) in self.g.index:
+            return a
+        form = self.k.lin(a)
+        if form is None:
+            return a
+        while self._scanned < len(self.g.nodes):
+            kind, args = self.g.nodes[self._scanned]
+            self._scanned += 1
+            if kind == "div" and self.k.lin(args[0]) is not None:
+                self._arguments.setdefault((self.k.lin(args[0]), args[1]), args[0])
+                self._arguments.setdefault((self.k.lin(args[0]), None), args[0])
+        return self._arguments.get((form, int(k)), self._arguments.get((form, None), a))
+
+    def quotient_bounds(self, n):
+        """The two bounds that define the quotient n of a by k, k * n <= a and a <= k * n + |k| - 1,
+        as unit clauses (`d` steps, emitted once): [(literal, clause id)]. Empty for a quotient
+        without a definition (an argument that is not an integer-valued linear term)."""
+        if n not in self._quotient_bounds:
+            a, k = self.g.nodes[n][1]
+            scaled = self.g.node("*", [Fraction(k), n], "Int")
+            above = self.g.node("+", [scaled, self.g.node("k", [Fraction(abs(k) - 1)], "Int")], "Int")
+            found = []
+            for atom in (self.g.node("<=", [scaled, a], "Bool"), self.g.node("<=", [a, above], "Bool")):
+                if self.k.implies(self.k.defs[n], self.k.target([self.k.lit_key(atom + 1)])):
+                    found.append((atom + 1, self.emit("d", [atom + 1], prefix="%d " % n)))
+                    self.index(found[-1][1])
+            self._quotient_bounds[n] = found
+        return self._quotient_bounds[n]
+
+    # congruence lemmas
+    def retract(self, start, indexed):
+        """Take back the steps emitted since `start` steps (those of `indexed` were indexed)."""
+        while len(self.out) > start:
+            kind = self.out.pop()[0]
+            self.next_id -= 1
+            lits = self.clauses.pop(self.next_id)
+            if self.next_id in indexed:
+                for l in lits:
+                    self.occurrences[-l].pop()
+            self.stats[kind] -= 1
+            if not self.stats[kind]:
+                del self.stats[kind]
+
+    def congruence(self, lits, hint):
+        """The steps of an euf lemma whose hint has `cc` terms over applications of uninterpreted
+        functions: for each (cc (= A B)) a congruence step, then the lemma. Returns the id of the
+        lemma's step, or None with nothing emitted.
+
+        The equalities the lemma's complement makes true are its equality premises and, once
+        derived, the cc equalities. A congruence step for (= A B) needs, for each pair of
+        arguments (x, y) that is not one node, a literal of the key of x = y that is false in its
+        clause. That is a premise or an earlier cc equality when one has the key. Otherwise it is
+        the node (= x y), added to the graph when new, with a clause that derives it from the
+        premises and the cc equalities so far by a linear step (transitivity is a Farkas sum). A
+        hint need not list its cc terms in dependency order: those whose arguments do not follow
+        yet are tried again after the others. Last, the lemma follows from the premises and the
+        cc equalities by a linear step and unit propagation. A cc over an interpreted head (`=`
+        on Bool terms, `+`) needs no step: equal terms have equal keys or linear forms.
+
+        A pair of Bool arguments (two formula nodes, no linear forms) needs nothing when the two
+        have one key ((= x y) and (= y x), which Z3 justifies with a `comm` term). Otherwise Z3's
+        congruence closure has merged both with true or both with false, by literals of the
+        lemma: those go into the congruence step's clause, where the checker finds the keys of
+        both arguments, or of both complements, among the premises.
+
+        The linear step for x = y is asked of the equalities linked to x - y only (those that
+        share a variable with it, directly or through one another), and its clause keeps the
+        ones the Farkas sums use, so that a lemma with n such pairs costs n small linear
+        programs and not n programs over all its premises (a function of 400 arguments, each
+        pair equal through a third term: 17 s and 3.1 MB of certificate before). Equalities
+        that share no variable with x - y add nothing to a derivation of it unless they
+        contradict one another; for that case the cc terms still pending when the linked
+        equalities derive no more are tried once more with all of them."""
+        g, kn = self.g, self.k.kn
+        pending = []
+        for a in hint[1:]:
+            body = self.log.proofs.get(a) if isinstance(a, str) else None
+            if not (isinstance(body, list) and body[0] == "cc"):
+                continue
+            node = self.log.term(body[1])
+            kind, args = g.nodes[node]
+            if kind != "=":
+                continue
+            (ka, xa), (kb, xb) = g.nodes[args[0]], g.nodes[args[1]]
+            if ka in refcheck.APPLICATIONS and kb == ka and xa[0] == xb[0] and len(xa) == len(xb):
+                # the lemma's own literal for this equality, when it is the same one the other
+                # way round: then the congruence step can be the lemma itself
+                for l in lits:
+                    if l > 0 and g.nodes[l - 1] == ("=", (args[1], args[0])):
+                        node, xa, xb = l - 1, xb, xa
+                pending.append((node, [(x, y) for x, y in zip(xa[1:], xb[1:]) if x != y]))
+        if not pending:
+            return None
+        start, indexed, helpers = len(self.out), set(), []
+        given, premises = {}, []  # key of an equality -> a literal stating it; the literals
+        variables, mentions = [], {}  # the variables of each premise; variable -> premises over it
+
+        def premise(key, literal):
+            variables.append([v for v, _ in kn[key][1][0]] if kn[key][0] == "eq" else [])
+            for v in variables[-1]:
+                mentions.setdefault(v, []).append(len(premises))
+            premises.append(literal)
+
+        truths = {}  # a key the lemma's complement makes true -> the literal of the lemma saying so
+        deciding = set()  # the literals that give the Bool arguments of a congruence step one value
+        for l in lits:
+            key = self.k.neg(self.k.lit_key(l))
+            truths.setdefault(key, l)
+            if kn[key][0] == "eq" and kn[key][2] and key not in given:
+                given[key] = -l
+                premise(key, -l)
+
+        def one_truth_value(x, y):
+            """The literals of the lemma that give the formula nodes x and y one truth value
+            (none when they have one key), or None: not two formulas, or the lemma's complement
+            does not make both true or both false (Lean: Z3Checker.propsEq)."""
+            if g.nodes[x][0] not in refcheck.PROPOSITIONS or g.nodes[y][0] not in refcheck.PROPOSITIONS:
+                return None
+            kx, ky = self.k.key(x, True), self.k.key(y, True)
+            if kx == ky:
+                return []
+            for pair in ((kx, ky), (self.k.neg(kx), self.k.neg(ky))):
+                if all(kn[k] == ("const", True) or k in truths for k in pair):
+                    return [truths[k] for k in pair if kn[k] != ("const", True)]
+            return None
+
+        for linked in (True, False):  # False: once more with every premise, for what is left
+            progress = True
+            while pending and progress:
+                progress = False
+                for item in list(pending):
+                    node, pairs = item
+                    mark, guard, steps, derived, bools = len(self.out), [], [], {}, []
+                    for x, y in pairs:
+                        lx, ly = self.k.lin(x), self.k.lin(y)
+                        if lx is None or ly is None:
+                            decided = one_truth_value(x, y)
+                            if decided is None:
+                                guard = None
+                                break
+                            guard.extend(decided)
+                            bools.extend(decided)
+                            continue
+                        equal = refcheck.norm_eq(refcheck.frac_diff(lx, ly), True)
+                        if equal == ("const", True):
+                            continue
+                        key = self.k.kidx.get(equal)
+                        stated = given.get(key, derived.get(key))
+                        if stated is None:
+                            over = [v for v, _ in equal[1][0]] if equal[0] == "eq" else []
+                            near = linked_premises(over, variables, mentions) if linked else range(len(premises))
+                            stated = g.node("=", [x, y], "Bool") + 1
+                            cid = self.theory([-premises[i] for i in near] + [stated], trim=True)
+                            if cid is None:
+                                guard = None
+                                break
+                            steps.append(cid)
+                            derived[self.k.lit_key(stated)] = stated
+                        guard.append(-stated)
+                    if guard is None:
+                        self.retract(mark, indexed)  # a later round has more cc equalities
+                        continue
+                    helpers.extend(steps)
+                    deciding.update(bools)
+                    helpers.append(self.emit("c", list(dict.fromkeys(guard)) + [node + 1]))
+                    given.update(derived)
+                    key = self.k.lit_key(node + 1)
+                    given.setdefault(key, node + 1)
+                    premise(key, node + 1)
+                    pending.remove(item)
+                    progress = True
+        if len(helpers) == 1 and sorted(self.clauses[helpers[0]]) == sorted(lits):
+            return helpers[0]  # one congruence from the lemma's premises: the step is the lemma
+        for cid in helpers:
+            self.index(cid)
+            indexed.add(cid)
+        h = propagate(self.clauses, lits, helpers, self.occurrences)
+        if h is None:
+            # A literal that decides a Bool argument has no part in the linear step unless it is
+            # linear itself. One that is a false equality (the atom (= y 1) for the argument
+            # (= y 1) against false) is a disequality premise, and a linear step takes one: the
+            # step is tried without those, then with each (the lemma may refute that atom). Last
+            # the whole clause, when it is none of these: it may be a tautology by its keys over
+            # a literal that is not linear (not (r <=> A = B) or r, with the cc equality A = B).
+            whole = list(dict.fromkeys(lits + [-p for p in premises]))
+            clause = [l for l in whole if kn[self.k.lit_key(l)][0] in ("le", "lt", "eq", "const")]
+            apart = [l for l in clause if l in deciding
+                     and kn[self.k.lit_key(l)][0] == "eq" and kn[self.k.lit_key(l)][2]]
+            rest = [l for l in clause if l not in apart]
+            final, tried = None, set()
+            for attempt in [rest] + [rest + [l] for l in apart] + [whole]:
+                if frozenset(attempt) in tried:
+                    continue
+                tried.add(frozenset(attempt))
+                final = self.theory(attempt)
+                if final is not None:
+                    break
+            if final is not None:
+                self.index(final)
+                indexed.add(final)
+                h = propagate(self.clauses, lits, helpers + [final], self.occurrences)
+        if h is None:
+            self.retract(start, indexed)
+            return None
+        return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+
     def fail(self, lits, reason):
         self.stats.setdefault("fail_reasons", {}).setdefault(reason, 0)
         self.stats["fail_reasons"][reason] += 1
@@ -829,9 +1153,24 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
     for cid, c in clauses.items():
         for l in c:
             occ.setdefault(l, []).append(cid)
-    variables = sorted({abs(l) for c in clauses.values() for l in c})
+    # the atoms of `target` too: one that no clause mentions is assigned all the same, and the
+    # search is over when every variable is
+    variables = sorted({abs(l) for c in clauses.values() for l in c} | {abs(l) for l in target})
     value, level, reason, trail, lims = {}, {}, {}, [], []
     activity, bump = dict.fromkeys(variables, 0.0), [1.0]
+    # The next decision is the unassigned variable of the largest activity, the smaller one on a
+    # tie. `heap` holds an entry (-activity, variable) for every unassigned variable, and `queued`
+    # the activity of a variable's newest entry while that entry is in the heap; any other entry
+    # is stale. An activity changes only while its variable is assigned, so the entries are kept
+    # up to date where a variable is unassigned, and a decision costs the entries it pops, not a
+    # pass over the variables. A stale entry stays in the heap until it is popped, and a bumped
+    # variable leaves one at its next unassignment, so their number grows with the conflicts:
+    # past `heap_limit` entries a backjump rebuilds the heap from the current ones (at most one
+    # per variable), which keeps it within a multiple of the variables at a constant cost per
+    # entry pushed.
+    heap = [(0.0, v) for v in variables]
+    queued = dict.fromkeys(variables, 0.0)
+    heap_limit = 4 * len(variables) + 64
     qhead = [0]
 
     def val(l):
@@ -841,6 +1180,29 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
     def assign(l, r):
         value[abs(l)], level[abs(l)], reason[abs(l)] = l > 0, len(lims), r
         trail.append(l)
+
+    def backjump(to):
+        """Unassign the levels above `to`; each variable unassigned has a current heap entry."""
+        while trail and level[abs(trail[-1])] > to:
+            v = abs(trail.pop())
+            del value[v], level[v], reason[v]
+            if queued.get(v) != activity[v]:
+                queued[v] = activity[v]
+                heapq.heappush(heap, (-activity[v], v))
+        if len(heap) > heap_limit:
+            heap[:] = [entry for entry in heap if queued.get(entry[1]) == -entry[0]]
+            heapq.heapify(heap)
+        del lims[to:]
+        qhead[0] = len(trail)
+
+    def decision():
+        """The unassigned variable of the largest activity (there is one), off the heap."""
+        while True:
+            a, v = heapq.heappop(heap)
+            if queued.get(v) == -a:
+                del queued[v]
+                if v not in value:
+                    return v
 
     def propagate_local():
         while qhead[0] < len(trail):
@@ -939,11 +1301,7 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             # the lemma's literals may all be below the current level: backjump to the highest
             top = max(level[abs(x)] for x in clauses[confl])
             if top < len(lims):
-                while trail and level[abs(trail[-1])] > top:
-                    v = abs(trail.pop())
-                    del value[v], level[v], reason[v]
-                del lims[top:]
-                qhead[0] = len(trail)
+                backjump(top)
         if confl is not None:
             if not lims:
                 return emit(target, [confl])
@@ -977,16 +1335,10 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             learnt = [-p] + learnt
             chain.reverse()
             cid = emit(learnt + target, chain)
-            back = max((level[abs(x)] for x in learnt[1:]), default=0)
-            while trail and level[abs(trail[-1])] > back:
-                v = abs(trail.pop())
-                del value[v], level[v], reason[v]
-            del lims[back:]
-            qhead[0] = len(trail)
+            backjump(max((level[abs(x)] for x in learnt[1:]), default=0))
             assign(-p, cid)
             continue
-        free = [v for v in variables if v not in value]
-        v = max(free, key=lambda x: activity[x])
+        v = decision()
         lims.append(len(trail))
         assign(-v, None)
 
@@ -1073,34 +1425,101 @@ def propagate(clauses, lits, pool, occurrences, values=None):
     return [cid for cid in order if cid in needed] + [conflict]
 
 
+def used_premises(lits, vectors, keep=None):
+    """The literals of a lemma whose premises have a nonzero multiplier in one of its Farkas
+    `vectors` (and the literal at position `keep`), with the vectors cut to them."""
+    positions = [i for i in range(len(lits)) if i == keep or any(v[i] for v in vectors)]
+    return [lits[i] for i in positions], [[v[i] for i in positions] for v in vectors]
+
+
+def linked_premises(over, variables, mentions):
+    """The positions, in order, of the premises linked to the variables `over`: a premise over
+    one of them, or over a variable of a linked premise. variables: the variables of each
+    premise; mentions: variable -> the positions of the premises over it."""
+    seen, found, todo = set(over), set(), list(over)
+    while todo:
+        for i in mentions.get(todo.pop(), ()):
+            if i not in found:
+                found.add(i)
+                for v in variables[i]:
+                    if v not in seen:
+                        seen.add(v)
+                        todo.append(v)
+    return sorted(found)
+
+
+def lp_columns(premises):
+    """The coefficients of the premises (key tuples) by variable, for an LP over one unknown per
+    premise: variable -> [(position, coefficient)], and the [(position, constant)] of the
+    premises with a constant. Zeros and constant premises are left out, so that an LP is
+    written in the size of the premises, not in their number times the number of variables."""
+    columns, constants = {}, []
+    for i, p in enumerate(premises):
+        if p[0] == "const":
+            continue
+        for v, c in p[1][0]:
+            if c:
+                columns.setdefault(v, []).append((i, c))
+        if p[1][1]:
+            constants.append((i, p[1][1]))
+    return columns, constants
+
+
+def lp_number(c):
+    """SMT-LIB text of a rational number, exact: an integer (every coefficient of refcheck's
+    linear forms is one) or anything else Fraction takes, never rounded."""
+    if type(c) is not int:
+        c = Fraction(c)
+        if c.denominator != 1:
+            return "(/ %s %d.0)" % (lp_number(c.numerator), c.denominator)
+        c = c.numerator
+    return "%d.0" % c if c >= 0 else "(- %d.0)" % -c
+
+
+def lp_sum(terms):
+    """SMT-LIB text of the sum of c * y_i over the (i, c) of `terms`, c a rational number."""
+    parts = ["(* %s y%d)" % (lp_number(c), i) for i, c in terms]
+    return "(+ %s)" % " ".join(parts) if len(parts) > 1 else parts[0] if parts else "0.0"
+
+
+def lp_solver(count, constraints):
+    """A z3 solver with the constraints (SMT-LIB texts) asserted over the real unknowns y0 ..
+    y<count - 1>. The LP goes to z3 as one text: a term built through the Python API costs
+    hundreds of Python-level calls, which was all the time of a query."""
+    s = z3.Solver()
+    s.from_string("".join(["(declare-const y%d Real)\n" % i for i in range(count)]
+                          + ["(assert %s)\n" % c for c in constraints]))
+    return s
+
+
+def lp_values(model, positions):
+    """The values of the unknowns y_i, i in `positions`, in a model of `lp_solver`: Fractions."""
+    return [Fraction(str(model.eval(z3.Real("y%d" % i), model_completion=True).as_fraction())) for i in positions]
+
+
 def farkas(premises):
     """Nonnegative integer multipliers (any sign on equalities) that sum the premises t_i <= 0,
     t_i < 0 and t_i = 0 to a contradiction (no variable left, and a positive constant, or zero with
-    a strict premise used), or None. Exact rational LP through z3."""
-    variables = sorted({v for p in premises if p[0] != "const" for v, _ in p[1][0]})
+    a strict premise used), or None. Exact rational LP through z3, one equation per variable
+    over the premises that mention it."""
     for i, p in enumerate(premises):  # a false constant premise alone suffices
         if p[0] == "const" and not p[1]:
             return [1 if j == i else 0 for j in range(len(premises))]
+    columns, constants = lp_columns(premises)
     strict = [i for i, p in enumerate(premises) if p[0] == "lt"]
+    rows = ["(>= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
+    rows += ["(= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] == "const"]
+    rows += ["(= %s 0.0)" % lp_sum(columns[v]) for v in sorted(columns)]
+    const = lp_sum(constants)
     for use_strict in ([False, True] if strict else [False]):
-        s = z3.Solver()
-        ys = [z3.Real("y%d" % i) for i in range(len(premises))]
-        for y, p in zip(ys, premises):
-            if p[0] in ("le", "lt"):
-                s.add(y >= 0)
-            elif p[0] == "const":
-                s.add(y == 0)
-        for v in variables:
-            s.add(z3.Sum([y * dict(p[1][0]).get(v, 0) for y, p in zip(ys, premises) if p[0] != "const"] or [z3.RealVal(0)]) == 0)
-        const = z3.Sum([y * p[1][1] for y, p in zip(ys, premises) if p[0] != "const"] or [z3.RealVal(0)])
         if use_strict:
-            s.add(const >= 0, z3.Sum([ys[i] for i in strict]) >= 1)
+            goal = ["(>= %s 0.0)" % const, "(>= %s 1.0)" % lp_sum([(i, 1) for i in strict])]
         else:
-            s.add(const >= 1)
+            goal = ["(>= %s 1.0)" % const]
+        s = lp_solver(len(premises), rows + goal)
         if s.check() != z3.sat:
             continue
-        m = s.model()
-        values = [Fraction(str(m.eval(y, model_completion=True).as_fraction())) for y in ys]
+        values = lp_values(s.model(), range(len(premises)))
         scale = 1
         for v in values:
             scale = scale * v.denominator // math.gcd(scale, v.denominator)
@@ -1189,20 +1608,16 @@ def implicit_equalities(premises):
     combination of the premises that is identically zero (3 - x - y <= 0 and x + y - 3 <= 0).
     One LP per round, and every round finds a premise more."""
     bounds = [i for i, p in enumerate(premises) if p[0] == "le"]
-    variables = sorted({v for p in premises for v, _ in p[1][0]})
+    columns, constants = lp_columns(premises)
+    rows = ["(>= y%d 0.0)" % i for i in bounds]
+    rows += ["(= %s 0.0)" % lp_sum(columns[v]) for v in sorted(columns)]
+    rows.append("(= %s 0.0)" % lp_sum(constants))
     found = set()
     while len(found) < len(bounds):
-        s = z3.Solver()
-        ys = [z3.Real("y%d" % i) for i in range(len(premises))]
-        s.add([ys[i] >= 0 for i in bounds])
-        for v in variables:
-            s.add(z3.Sum([y * dict(p[1][0]).get(v, 0) for y, p in zip(ys, premises)]) == 0)
-        s.add(z3.Sum([y * p[1][1] for y, p in zip(ys, premises)]) == 0)
-        s.add(z3.Sum([ys[i] for i in bounds if i not in found]) >= 1)
+        s = lp_solver(len(premises), rows + ["(>= %s 1.0)" % lp_sum([(i, 1) for i in bounds if i not in found])])
         if s.check() != z3.sat:
             break
-        m = s.model()
-        found.update(i for i in bounds if z3.is_true(m.eval(ys[i] > 0, model_completion=True)))
+        found.update(i for i, y in zip(bounds, lp_values(s.model(), bounds)) if y > 0)
     return found
 
 

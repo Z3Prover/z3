@@ -1,0 +1,12 @@
+{
+ "rule": "log arith",
+ "description": "the quotient by -3 times -3 is asserted to exceed x: the defining lemmas of div and mod by a negative numeral",
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit": "ACCEPT"
+  }
+ }
+}

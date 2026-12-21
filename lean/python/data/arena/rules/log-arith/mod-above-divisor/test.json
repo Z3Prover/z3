@@ -4,6 +4,9 @@
  "expect": {
   "scripts": {
    "Int, unit": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit": "ACCEPT"
   }
  }
 }

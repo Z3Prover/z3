@@ -23,9 +23,18 @@ divided by the gcd of its coefficients, the constant rounded up (3x - 3y - 2 <= 
 x - y <= 0; 2x + 6y - 5 = 0 is the constant false). A term's
 linear form is a pair (LIN, DEN): the value LIN / DEN, with DEN a positive integer; comparisons
 clear the denominators. An application of an uninterpreted function (node kinds fi, fr) is a
-variable too, of its own node: nothing here relates it to its arguments.
+variable too, of its own node: the keys do not relate it to its arguments. The congruence step
+(`c`, congruence_ok) does.
+
+Integer division by a numeral K that is not 0 (node kinds `div A K` and `mod A K D`: SMT-LIB's
+Euclidean div and mod, Lean's `/` and `%` on Int), of a term A with an integer-valued linear
+form. The quotient is a variable of its own node n, with the definition K * n <= A and
+A <= K * n + |K| - 1 (the key defs[n], which a `d` step checks a clause against). The remainder
+is the linear form A - K * D when D is the node `div A K`; it needs no definition, its bounds
+are the quotient's. Any other div or mod node is an integer variable without a definition.
 """
 import math
+import re
 import sys
 from fractions import Fraction
 
@@ -133,12 +142,71 @@ def norm_eq(t, positive):
 
 # Applications of uninterpreted functions, Int- and Real-valued: a function number, then nodes.
 APPLICATIONS = ("fi", "fr")
+# The integer quotient and remainder of a node by an integer numeral: `div A K`, and `mod A K D`
+# with D the node `div A K`.
+DIVISIONS = ("div", "mod")
+# A node id and a divisor as Z3Checker.parse reads them (Lean's String.toNat?, String.toInt?):
+# digits, `_` between digits, `-` before an integer; no `+`.
+NATURAL = re.compile(r"[0-9]+(_[0-9]+)*")
+INTEGER = re.compile(r"-?[0-9]+(_[0-9]+)*")
+
+
+# The formula nodes whose value is (0, truth value) whatever is below them: every formula kind
+# but ite, which has the value of a branch, and nothing says that a branch is a formula
+# (Lean: Z3Checker.Node.isProp).
+PROPOSITIONS = ("bv", "T", "F", "!", "&", "|", "=>", "<=>", "xor", "<=", "<", ">=", ">", "=", "distinct")
+
+
+def propositions_equal(nodes, keys, truths, x, y):
+    """Whether the nodes x and y are formulas with one truth value when the keys with the ids
+    `truths` are true: they have one key, or both keys are true (the constant, or one of
+    `truths`), or the complements of both are (Lean: Z3Checker.propsEq, keyTrue)."""
+    if nodes[x][0] not in PROPOSITIONS or nodes[y][0] not in PROPOSITIONS:
+        return False
+    kx, ky = keys.pos[x], keys.pos[y]
+
+    def true(k):
+        return keys.kn[k] == ("const", True) or k in truths
+    return kx == ky or (true(kx) and true(ky)) or (true(keys.kneg[kx]) and true(keys.kneg[ky]))
+
+
+def congruence_ok(nodes, keys, premises, lit, truths=()):
+    """Whether the literal is the conclusion of a congruence from the premises (key tuples, with
+    the key ids `truths`): the positive literal of a node (= A B), A and B applications of one
+    function number, both fi or both fr, with as many arguments; each pair of arguments is one
+    node twice, or two terms with linear forms that are equal as they stand or by a premise (the
+    key of their equality is true or one of the premises), or two formulas with one truth value
+    (propositions_equal) (Lean: Z3Checker.congrLit, argsEq)."""
+    e = lit - 1
+    if lit <= 0 or e >= len(nodes) or nodes[e][0] != "=" or len(nodes[e][1]) != 2:
+        return False
+    a, b = nodes[e][1]
+    if not (a < e and b < e):
+        return False
+    (ka, xa), (kb, xb) = nodes[a], nodes[b]
+    if ka not in APPLICATIONS or kb != ka or not xa or not xb or xa[0] != xb[0] or len(xa) != len(xb):
+        return False
+    for x, y in zip(xa[1:], xb[1:]):
+        if not (x < a and y < b):
+            return False  # an argument is below its application
+        if x == y:
+            continue
+        if keys.lins[x] is None or keys.lins[y] is None:
+            if propositions_equal(nodes, keys, truths, x, y):
+                continue
+            return False
+        key = norm_eq(frac_diff(keys.lins[x], keys.lins[y]), True)
+        if key != ("const", True) and key not in premises:
+            return False
+    return True
 
 
 def children(kind, args):
     """The child nodes among a node's arguments: not a name, a numeral or a function number."""
     if kind in ("iv", "rv", "bv", "k"):
         return ()
+    if kind in DIVISIONS:
+        return (args[0],) + tuple(args[2:])
     return args[1:] if kind == "*" or kind in APPLICATIONS else args
 
 
@@ -245,6 +313,20 @@ class Keys:
                     else:
                         q = Fraction(args[0])
                         L = (lin_scale(subs[0][0], q.numerator), subs[0][1] * q.denominator)
+            elif kind in DIVISIONS:
+                # an integer variable of its own (Lean: Z3Checker.divInfo, modLin)
+                a, k = args[0], args[1]
+                L, K = ((((2 * n, 1),), 0), 1), I(("atom", n, True))
+                la = lin(a)
+                if k != 0 and la is not None and frac_is_int(la):
+                    if kind == "div":
+                        # the quotient q of a by k: k * q <= a and a <= k * q + |k| - 1
+                        scaled = (lin_scale(L[0], k), 1)
+                        above = (lin_add_const(scaled[0], abs(k) - 1), 1)
+                        D = F(True, [I(norm_le(frac_diff(scaled, la))), I(norm_le(frac_diff(la, above)))])
+                    elif a < args[2] < n and self.nodes[args[2]] == ("div", (a, k)):
+                        # the remainder of a by k is a - k * q, q the quotient node
+                        L = frac_add(la, (lin_scale((((2 * args[2], 1),), 0), k), 1), -1)
             elif kind == "bv":
                 K = I(("b", n, True))
             elif kind == "T":
@@ -305,6 +387,11 @@ class Keys:
             self.lins.append(L)
             self.pos.append(K)
             self.defs.append(I(("const", True)) if D is None else D)
+
+    def lin(self, n):
+        """The linear form of term node n, or None."""
+        self.extend()
+        return self.lins[n]
 
     def key(self, n, positive):
         self.extend()
@@ -457,11 +544,16 @@ def farkas_ok(premises, coeffs):
     return not total[0] and (total[1] > 0 or (total[1] == 0 and strict))
 
 
+# The ` ; `-separated sections of a step line by its kind (Lean: Z3Checker.parse); `o` and `x`
+# lines end in free text.
+SECTIONS = {"a": 1, "d": 1, "t": 1, "c": 1, "f": 2, "r": 2, "s": 3}
+
+
 def check(text):
     lines = text.splitlines()
     if lines[0] != "z3cert 1":
         raise ValueError("not a z3cert 1 certificate")
-    nodes, assertions, clauses = [], [], {}
+    nodes, assertions, clauses, functions = [], [], {}, {}
     keys = Keys(nodes)
     stats, empty = {}, False
     for line in lines[1:]:
@@ -472,11 +564,25 @@ def check(text):
             parts = rest.split()
             i, kind = int(parts[0]), parts[1]
             if kind in APPLICATIONS:  # the function's name follows ` ; `; a variable's name is free text
-                parts = rest.split(" ; ")[0].split()
+                sections = rest.split(" ; ")
+                parts = sections[0].split()
+                # one function number, one name, all the text after the first ` ; ` (Lean: Z3Checker.parse)
+                name = " ; ".join(" ".join(s.split()) for s in sections[1:])
+                if len(parts) > 2 and functions.setdefault(int(parts[2]), name) != name:
+                    raise ValueError("function %s has the names %s and %s" % (parts[2], functions[int(parts[2])], name))
             if i != len(nodes):
                 raise ValueError("nodes out of order")
             if kind in ("iv", "rv", "bv"):
                 args = (parts[2],)
+            elif kind in DIVISIONS:
+                # As Z3Checker.parse reads the line: the words before ` ; `, node ids without a sign
+                # and an integer divisor without `+`. A divisor 0 is not a node: SMT-LIB leaves
+                # (div x 0) open.
+                words = rest.split(" ; ")[0].split()[2:]
+                if len(words) != (2 if kind == "div" else 3) or not INTEGER.fullmatch(words[1]) \
+                        or int(words[1]) == 0 or not all(NATURAL.fullmatch(w) for w in words[:1] + words[2:]):
+                    raise ValueError("%s: a node, a divisor that is not 0%s" % (kind, ", a node" * (kind == "mod")))
+                args = tuple(int(w) for w in words)
             elif kind in ("k",):
                 args = (Fraction(parts[2]),)
             elif kind == "*":
@@ -489,6 +595,8 @@ def check(text):
             assertions.append(int(rest))
             continue
         sections = [s.split() for s in rest.split(" ; ")]
+        if len(sections) != SECTIONS.get(head, len(sections)):
+            raise ValueError("unknown step: " + line)  # as Z3Checker.parse: `t 1 -3 ; note` is not a step
         first = [int(x) for x in sections[0]] if head != "x" else [int(x) for x in sections[0]]
         cid = first[0]
         if head in ("a", "d"):
@@ -516,6 +624,9 @@ def check(text):
                 below = list(premises); below[i] = norm_lt(t)            # t < 0
                 above = list(premises); above[i] = norm_lt(lin_neg(t))   # t > 0
                 ok = farkas_ok(below, [int(c) for c in sections[1]]) and farkas_ok(above, [int(c) for c in sections[2]])
+        elif head == "c":
+            truths = [keys.neg(keys.lit_key(l)) for l in lits]
+            ok = any(congruence_ok(nodes, keys, [keys.kn[k] for k in truths], l, truths) for l in lits)
         elif head == "r":
             value = {}
             for l in lits:

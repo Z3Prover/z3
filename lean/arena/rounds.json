@@ -196,5 +196,115 @@
    "UNSOUND": 0
   },
   "note": "verified route: z3cert.py refutes a lemma that rounds a sum of its premises by splitting on atoms the input does not have (integer elimination over the equalities, a bound rounded through them, then branch and bound); no checker change"
+ },
+ {
+  "round": "172",
+  "timestamp": "2026-12-19T02:54:27.642417+00:00",
+  "revision": "f2208b03b208d3d50965b43fef69ba75527d05fc",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 10,
+   "PARTIAL": 3,
+   "FAIL": 3,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: z3cert.py writes each LP of a Farkas query once as SMT-LIB text from the nonzero coefficients (scale: QF_LRA mode_cntrl normalizer 61.0 -> 1.2 s); no checker change, no outcome changed"
+ },
+ {
+  "round": "173",
+  "timestamp": "2026-12-19T06:58:35.947899+00:00",
+  "revision": "2de011ea28ffb2824b3bd8dd1d6d43f770f70e2f",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 10,
+   "PARTIAL": 4,
+   "FAIL": 2,
+   "UNSUPPORTED": 8,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "the verified checker has a congruence step (c): log euf cc with applications checks on the verified route; the normalizer case search no longer ends in an exception"
+ },
+ {
+  "round": "174",
+  "timestamp": "2026-12-19T09:55:27.157882+00:00",
+  "revision": "4b28c5b6bac3c5d60ad49cb3b90ff0c60c4b5403",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 13,
+   "PARTIAL": 2,
+   "FAIL": 2,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified checker: integer div and mod by a numeral (graph nodes idiv and imod valued by Euclidean division; the quotient defined by its two bounds, the remainder a linear form)"
+ },
+ {
+  "round": "175",
+  "timestamp": "2026-12-19T13:23:19.087984+00:00",
+  "revision": "689233cc7a6731ea1cd90abac3f51145b49c6dce",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 13,
+   "PARTIAL": 2,
+   "FAIL": 2,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: the normalizer's case search takes its decision from a heap of the unassigned variables instead of a pass over all of them (same decisions and certificates; scale)"
+ },
+ {
+  "round": "176",
+  "timestamp": "2026-12-19T16:35:37.101326+00:00",
+  "revision": "13e339870918084bc922765723f4bb78cc150139",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 13,
+   "PARTIAL": 3,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3check: the congruence step reads Bool arguments (one key, or both true or both false under the premises)"
  }
 ]

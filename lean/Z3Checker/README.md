@@ -13,7 +13,7 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 |---|---|
 | `Basic.lean` | linear forms (`Lin.tighten`, `Lin.noIntRoot`: an integer-valued form divided by the gcd of its coefficients), key nodes, the graph and its semantics (`value`, `holds`) |
 | `Keys.lean` | the normal forms of comparisons (`normLe`, `normLt`, `normEq`), the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
-| `Check.lean` | steps, Farkas and split lemmas, reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
+| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
 | `Parse.lean` | the `z3cert 1` text format |
 | `Main.lean` | the `z3check` executable |
 | `Proof/*.lean` | the soundness proof |
@@ -39,9 +39,28 @@ linear real arithmetic (QF_LRA), for example the `boolean_*.smt2` and `lra_*.smt
 z3test `regressions/proofs/lean`. Applications of uninterpreted functions with Int, Real and
 Bool arguments and an Int or Real value may occur in the terms: an application is a node of the
 graph, valued by an interpretation of its function symbol at the values of its arguments
-(`Funs` in `Basic.lean`), and a term of its own in the linear forms. There is no congruence rule
-yet, so a refutation that needs `x = y → f x = f y` (a `euf` lemma in the log) is not justified
-and the certificate is rejected. Linear integer arithmetic (QF_LIA) is checked as far as Farkas
+(`Funs` in `Basic.lean`), and a term of its own in the linear forms. Congruence is a step of
+its own (`c`, `congrLit` in `Check.lean`): a clause with the positive literal of an equality of
+two applications of one function symbol, both Int-valued or both Real-valued, whose arguments
+are equal pairwise: one node twice, or two terms with linear forms whose equality has the key
+`true` or the key of a premise (the complement of another literal of the clause), so `x = y`,
+`y = x` and `x + 1 = y + 1` all serve for the arguments `x` and `y`; or two formulas with one
+truth value (`propsEq`): they have one key (`x = y` and `y = x`, `x <= y` and `y >= x`), or
+both keys are true under the premises (the key of a premise, or the constant `true`), or the
+complements of both are. A formula here is a node of any formula kind but `ite`
+(`Node.isProp`): its value is 0 with its truth value, so one truth value is one value, while
+an `ite` has the value of a branch, and the graph does not say that a branch is a formula.
+Nothing else relates an
+application to its arguments. Z3 logs a congruence lemma with the hint `euf` and one `cc` term
+per congruence; `z3cert.py` (`Normalizer.congruence`) writes a `c` step for each `cc` over an
+uninterpreted function, with the argument equalities that no premise states derived by linear
+steps (transitivity is a Farkas sum) over equality nodes it adds to the graph, and with the
+literals of the lemma that make two Bool arguments both true or both false (Z3's congruence
+closure merges an assigned Bool term with `true` or `false`). Not covered:
+Bool arguments that are an `ite` (`f (ite r p q)`), Bool arguments that are equal by a
+congruence of their own while neither truth value is known (`f (= x 12)` against `f (= z 12)`
+under `x = z`), and Bool-valued functions and uninterpreted sorts, which `z3cert.py`
+refuses. Linear integer arithmetic (QF_LIA) is checked as far as Farkas
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
 its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`
 is false), which covers the atoms Z3 divides before it logs them and the `cut` lemmas that
@@ -58,7 +77,27 @@ has no integer root (integer elimination), or a bound that the equalities round 
 fractional value in a rational solution, and then each side may need atoms of its own (branch
 and bound, at most 256 atoms for a lemma and 32 on a branch). A lemma the search does not
 refute is an unjustified step and the certificate is rejected; that is the case of a lemma
-that rounds a sum of several bounds, none of them tight, over unbounded variables. Other
+that rounds a sum of several bounds, none of them tight, over unbounded variables.
+Integer `div` and `mod` by a numeral that is not 0 are nodes of the graph, `div A K` and
+`mod A K D`, valued by Euclidean division (`value` in `Basic.lean`: Lean's `/` and `%` on
+`Int`, which is what SMT-LIB defines: `x = k * (div x k) + (mod x k)` and
+`0 <= (mod x k) < |k|`). For an argument with an integer-valued linear form, the quotient is
+an integer term `q` of its own with the definition `k * q <= a` and `a <= k * q + |k| - 1`
+(`divInfo` in `Keys.lean`), and a `d` step checks a clause against it, as for an arithmetic
+`ite`. The remainder is the linear form `a - k * q`, where `q` is the quotient node `D` its
+node line names; the checker looks `D` up (`modLin`: the node `div A K`, below the remainder
+and above `A`), and a remainder that names anything else is a term nothing is known about. So
+the lemmas Z3 logs for a quotient or a remainder with the hint `arith` are a tautology (the
+identity) and two `d` steps (the bounds of the remainder), and the bounds Z3 derives from them
+are linear lemmas over the quotient's two bounds as unit clauses (`d` steps;
+`Normalizer.quotient_definition`). Z3 reorders sums, so `z3cert.py` reads a quotient of the
+log that is not a node of the input as the input's quotient by the same divisor whose
+argument has the same linear form, and failing that as one by another divisor
+(`Normalizer.quotient_argument`). A divisor that is 0 or not a numeral is refused by
+`z3cert.py` (`unsupported divisor`), and a node with the
+divisor 0 by the parser: SMT-LIB leaves `(div x 0)` open, and Lean's `x / 0` is 0. Not
+covered: `rem`, `abs`, and inputs that Z3 decides before it logs anything (`(> (mod x 3) 2)`:
+the log is `(assume false)`, an obligation). Other
 theories are not supported yet: `z3cert.py` stops with `unsupported operator` or
 `unsupported sort`.
 Each run writes `ex.*` into `D`, overwriting the
@@ -118,6 +157,13 @@ applications, the equalities and disequalities between arguments among them, and
 solution of all of them gives the functions consistent rational values on the finitely many
 arguments that occur. (This argument is not formalized.)
 
-An application's function is a number in the certificate; the name after ` ; ` on its node line
-is for the reader and is not parsed. That one number stands for one function of the input is,
-like the rest of the graph, the normalizer's work.
+An application's function is a number in the certificate, and the congruence step identifies
+applications by it; the name after ` ; ` on its node line is for the reader. `z3check` refuses
+(a parse error) a certificate in which one number has two names, so that two applications the
+reader sees under different names are never one function to the checker. The name is all the
+text after the first ` ; ` of the line. Two numbers may share a name (overloads). The check is
+on names only: the graph has no sorts, so one number applied to an Int variable here and to a
+Real variable there, which a reader may take for two overloads of one name, is one function to
+the checker. `z3cert.py` gives each name and signature its own number. That a number stands
+for the function of the input its name says is, like the rest of the graph, the normalizer's
+work.

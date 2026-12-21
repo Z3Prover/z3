@@ -8,6 +8,7 @@ certificate together with its obligations.
 import Z3Checker.Proof.Rup
 import Z3Checker.Proof.Implies
 import Z3Checker.Proof.Node
+import Z3Checker.Proof.Congr
 
 namespace Z3Checker
 
@@ -46,11 +47,11 @@ theorem infos_spec (g : Array Node) :
     acc.1.size = i ∧ acc.2.Good ∧ HasConsts acc.2 ∧ InfoOk g acc.2 acc.1
   have h := Array.foldl_induction (as := g) motive (init := ((#[] : Array Info), Tab.init))
     (f := fun (acc : Array Info × Tab) node =>
-      let r := nodeInfo acc.1 acc.1.size node acc.2
+      let r := nodeInfo g acc.1 acc.1.size node acc.2
       (acc.1.push r.1, r.2))
     ⟨rfl, init_good, init_consts,
       ⟨fun a h => absurd h (by simp), fun a h => absurd h (by simp), fun a h => absurd h (by simp),
-        fun a h => absurd h (by simp), fun a h => absurd h (by simp)⟩⟩
+        fun a h => absurd h (by simp), fun a h => absurd h (by simp), fun a h => absurd h (by simp)⟩⟩
     (by
       intro i acc ⟨hs, hg, hc, hi⟩
       have hgn : g[acc.1.size]? = some g[i] := by rw [hs]; simp
@@ -272,6 +273,26 @@ theorem stepOk_sound {idx : Conjuncts} {c : Cert} {inf : Array Info} {tab : Tab}
   | rup id lits hints =>
     simp only [stepOk] at hs
     exact rupOk_sound hdb hs
+  | congr id lits =>
+    simp only [stepOk, premisesOf, clauseKeys] at hs
+    split at hs
+    · rename_i ps ks hps hks
+      cases hf : lits.toList.any (litTrue (holds c.nodes ρ σ β φ))
+      · obtain ⟨l, hl, hc⟩ := List.any_eq_true.mp hs
+        -- the complements of the clause's keys are true where the clause is false
+        have hts : ∀ k ∈ ks.map tab.negOf,
+            keyEval tab.nodes (av c.nodes ρ σ β φ) β (holds c.nodes ρ σ β φ) k = true := by
+          obtain ⟨hlt, hev⟩ := mapM_litKey hg hi lits.toList ks hks
+          intro k hk
+          obtain ⟨k0, hk0, rfl⟩ := List.mem_map.mp hk
+          have hall := hev ρ σ β φ
+          rw [hf] at hall
+          rw [hg.neg_eval _ β _ k0 (hlt k0 hk0), Bool.eq_false_iff.mpr (List.any_eq_false.mp hall k0 hk0)]
+          rfl
+        have := congrLit_sound hg hi ρ σ β φ (premisesOf_holds hg hi ρ σ β φ _ ps hps hf) hts hc
+        exact (Bool.false_ne_true (hf.symm.trans (List.any_eq_true.mpr ⟨l, hl, this⟩))).elim
+      · exact hf
+    · simp at hs
   | obligation id lits => exact (hno id lits rfl).elim
   | unjustified id lits => simp [stepOk] at hs
 
