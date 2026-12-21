@@ -105,7 +105,7 @@ namespace seq {
         void add_lex(expr_ref_vector const& lhs, expr_ref_vector const& rhs, bool strict, eq_tree::dep_tracker dep = nullptr, proof* pr = nullptr, symbol rule = symbol("lex-input")) {
             str_lex lx(lhs, rhs, strict, dep, pr);
             if (!pr && m_dm.proofs_enabled())
-                lx.m_proof = m_dm.mk_proof(rule, lx.fact(u));
+                lx.m_proof = m_dm.mk_proof(rule, lx.fact(u), dep, {});
             m_lexs.push_back(lx);
             m_trail.push(push_back_trail<str_lex>(m_lexs));
         }

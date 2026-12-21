@@ -34,7 +34,7 @@ namespace seq {
     void replace_all_facet::remove(unsigned idx, symbol rule, proof* pr) {
         if (m_dm.proofs_enabled()) {
             m_trail.push(vector_field_trail<str_replace_all, proof_ref>(m_ras, idx, &str_replace_all::m_proof));
-            m_ras[idx].m_proof = m_dm.mk_proof(rule, m.mk_true(), { m_ras[idx].m_proof.get(), pr });
+            m_ras[idx].m_proof = m_dm.mk_proof(rule, m.mk_true(), nullptr, { m_ras[idx].m_proof.get(), pr });
         }
         m_trail.push(vector_field_trail<str_replace_all, bool>(m_ras, idx, &str_replace_all::m_active));
         m_ras[idx].m_active = false;
@@ -47,15 +47,15 @@ namespace seq {
             bool touched = subst_in_trailed(m_trail, m_ras, i, &str_replace_all::m_result, var, repl);
             touched |= subst_in_trailed(m_trail, m_ras, i, &str_replace_all::m_input, var, repl);
             touched |= subst_in_trailed(m_trail, m_ras, i, &str_replace_all::m_repl, var, repl);
-            if (touched && m_dm.proofs_enabled()) {
-                seq_util u(m);
-                m_trail.push(vector_field_trail<str_replace_all, proof_ref>(m_ras, i, &str_replace_all::m_proof));
-                m_ras[i].m_proof = m_dm.mk_proof(symbol("replace-all-substitute"), m_ras[i].fact(u),
-                                              { m_ras[i].m_proof.get(), m_dm.substitution_proof() });
-            }
             if (touched && subst_dep) {
                 m_trail.push(vector_field_trail<str_replace_all, eq_tree::dep_tracker>(m_ras, i, &str_replace_all::m_dep));
                 m_ras[i].m_dep = m_dm.mk_join(m_ras[i].m_dep, subst_dep);
+            }
+            if (touched && m_dm.proofs_enabled()) {
+                seq_util u(m);
+                m_trail.push(vector_field_trail<str_replace_all, proof_ref>(m_ras, i, &str_replace_all::m_proof));
+                m_ras[i].m_proof = m_dm.mk_proof(symbol("replace-all-substitute"), m_ras[i].fact(u), m_ras[i].m_dep,
+                                              { m_ras[i].m_proof.get(), m_dm.substitution_proof() });
             }
         }
     }
@@ -130,7 +130,7 @@ namespace seq {
         proof_ref pr(m);
         if (f.dm().proofs_enabled()) {
             str_replace_all ra(result, input, pattern, repl, dep);
-            pr = f.dm().mk_proof(rule, ra.fact(u), { source });
+            pr = f.dm().mk_proof(rule, ra.fact(u), dep, { source });
         }
         f.add(result, input, pattern, repl, dep, pr, rule);
         expr_ref rel = replace_all_length_relation(u, sf.get_arith_util(), r, input_expr, pattern, repl);

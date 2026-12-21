@@ -56,14 +56,14 @@ namespace seq {
         m_lexs[idx].m_rhs.append(rhs);
         if (m_dm.proofs_enabled()) {
             m_trail.push(vector_field_trail<str_lex, proof_ref>(m_lexs, idx, &str_lex::m_proof));
-            m_lexs[idx].m_proof = m_dm.mk_proof(rule, m_lexs[idx].fact(u), { m_lexs[idx].m_proof.get(), pr });
+            m_lexs[idx].m_proof = m_dm.mk_proof(rule, m_lexs[idx].fact(u), m_lexs[idx].m_dep, { m_lexs[idx].m_proof.get(), pr });
         }
     }
 
     void lex_facet::remove(unsigned idx, symbol rule, proof* pr) {
         if (m_dm.proofs_enabled()) {
             m_trail.push(vector_field_trail<str_lex, proof_ref>(m_lexs, idx, &str_lex::m_proof));
-            m_lexs[idx].m_proof = m_dm.mk_proof(rule, m.mk_true(), { m_lexs[idx].m_proof.get(), pr });
+            m_lexs[idx].m_proof = m_dm.mk_proof(rule, m.mk_true(), nullptr, { m_lexs[idx].m_proof.get(), pr });
         }
         m_trail.push(vector_erase_trail<str_lex>(m_lexs, idx));
         m_lexs.erase(m_lexs.begin() + idx);
@@ -73,14 +73,14 @@ namespace seq {
         for (unsigned i = 0; i < m_lexs.size(); ++i) {
             bool touched_l = subst_in_trailed(m_trail, m_lexs, i, &str_lex::m_lhs, var, repl);
             bool touched_r = subst_in_trailed(m_trail, m_lexs, i, &str_lex::m_rhs, var, repl);
-            if ((touched_l || touched_r) && m_dm.proofs_enabled()) {
-                m_trail.push(vector_field_trail<str_lex, proof_ref>(m_lexs, i, &str_lex::m_proof));
-                m_lexs[i].m_proof = m_dm.mk_proof(symbol("lex-substitute"), m_lexs[i].fact(u),
-                                               { m_lexs[i].m_proof.get(), m_dm.substitution_proof() });
-            }
             if ((touched_l || touched_r) && subst_dep) {
                 m_trail.push(vector_field_trail<str_lex, eq_tree::dep_tracker>(m_lexs, i, &str_lex::m_dep));
                 m_lexs[i].m_dep = m_dm.mk_join(m_lexs[i].m_dep, subst_dep);
+            }
+            if ((touched_l || touched_r) && m_dm.proofs_enabled()) {
+                m_trail.push(vector_field_trail<str_lex, proof_ref>(m_lexs, i, &str_lex::m_proof));
+                m_lexs[i].m_proof = m_dm.mk_proof(symbol("lex-substitute"), m_lexs[i].fact(u), m_lexs[i].m_dep,
+                                               { m_lexs[i].m_proof.get(), m_dm.substitution_proof() });
             }
         }
     }
@@ -509,7 +509,7 @@ namespace seq {
                     proof_ref cycle_pr(m);
                     auto include_premise = [&](expr* fact, proof* pr) {
                         cycle_facts = cycle_facts ? m.mk_and(cycle_facts, fact) : fact;
-                        cycle_pr = m_dm.mk_proof(symbol("lex-cycle-premises"), cycle_facts, { cycle_pr.get(), pr });
+                        cycle_pr = m_dm.mk_proof(symbol("lex-cycle-premises"), cycle_facts, dep, { cycle_pr.get(), pr });
                     };
                     unsigned cycle_len = on_path.size() - start;
                     for (unsigned k = start; k < on_path.size(); ++k) {
@@ -559,7 +559,7 @@ namespace seq {
                         str_lex const& lx = m_lexs[idx];
                         proof_ref equality_pr(m);
                         if (m_dm.proofs_enabled())
-                            equality_pr = m_dm.mk_proof(symbol("lex-nonstrict-cycle-equality"), equation_fact(u, lx.m_lhs, lx.m_rhs),
+                            equality_pr = m_dm.mk_proof(symbol("lex-nonstrict-cycle-equality"), equation_fact(u, lx.m_lhs, lx.m_rhs), dep,
                                                        { lx.m_proof.get(), cycle_pr.get() });
                         eqf.add_equation(lx.m_lhs, lx.m_rhs, dep, equality_pr, symbol("lex-nonstrict-cycle-equality"));
                         remove(idx, symbol("lex-nonstrict-cycle-discharge"), equality_pr);

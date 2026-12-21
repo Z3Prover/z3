@@ -123,8 +123,12 @@ proof_ref seq_axioms::mk_itos_coherence_clause(expr* e, rational const& value, e
 void seq_axioms::add_axiom_clause(unsigned num_lits, literal* lits, proof* pr) {
     if (m.proofs_enabled() && pr) {
         proof_ref source(pr, m);
+        // ctx().mk_clause drops repeated literals, so the normalized fact
+        // lists each literal once.
         expr_ref_vector disjuncts(m);
         for (unsigned i = 0; i < num_lits; ++i) {
+            if (std::find(lits, lits + i, lits[i]) != lits + i)
+                continue;
             expr* atom = ctx().bool_var2expr(lits[i].var());
             disjuncts.push_back(lits[i].sign() ? m.mk_not(atom) : atom);
         }

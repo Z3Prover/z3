@@ -40,7 +40,7 @@ namespace seq {
                                         expr* origin) {
         str_ncontains nc(h, n, dep, pr, origin);
         if (m_dm.proofs_enabled() && !nc.m_proof)
-            nc.m_proof = m_dm.mk_proof(rule, nc.fact(u));
+            nc.m_proof = m_dm.mk_proof(rule, nc.fact(u), dep, {});
         m_ncs.push_back(nc);
         m_trail.push(push_back_trail<str_ncontains>(m_ncs));
     }
@@ -57,7 +57,7 @@ namespace seq {
 
     void ncontains_facet::remove(unsigned idx, symbol const& rule) {
         if (m_dm.proofs_enabled() && m_ncs[idx].active())
-            m_dm.mk_proof(rule, m.mk_true(), { m_ncs[idx].m_proof.get() });
+            m_dm.mk_proof(rule, m.mk_true(), nullptr, { m_ncs[idx].m_proof.get() });
         m_trail.push(vector_field_trail<str_ncontains, bool>(m_ncs, idx, &str_ncontains::m_active));
         m_ncs[idx].m_active = false;
     }
@@ -66,7 +66,7 @@ namespace seq {
         auto const& old = m_ncs[idx];
         str_ncontains replacement(new_haystack, old.m_needle, old.m_dep);
         if (m_dm.proofs_enabled())
-            replacement.m_proof = m_dm.mk_proof(symbol("seq-ncontains-tail"), replacement.fact(u),
+            replacement.m_proof = m_dm.mk_proof(symbol("seq-ncontains-tail"), replacement.fact(u), old.m_dep,
                                                { old.m_proof.get() });
         expr_ref origin(old.m_origin);
         remove(idx, symbol("seq-ncontains-tail"));
@@ -81,15 +81,15 @@ namespace seq {
             bool touched_h = subst_in_trailed(m_trail, m_ncs, i, &str_ncontains::m_haystack, var, repl);
             bool touched_n = subst_in_trailed(m_trail, m_ncs, i, &str_ncontains::m_needle, var, repl);
             if (touched_h || touched_n) {
-                if (m_dm.proofs_enabled()) {
-                    proof_ref pr(m_dm.mk_proof(symbol("seq-ncontains-substitute"), m_ncs[i].fact(u),
-                                              { m_ncs[i].m_proof.get(), m_dm.substitution_proof() }), m);
-                    m_trail.push(vector_field_trail<str_ncontains, proof_ref>(m_ncs, i, &str_ncontains::m_proof));
-                    m_ncs[i].m_proof = pr;
-                }
                 if (subst_dep) {
                     m_trail.push(vector_field_trail<str_ncontains, eq_tree::dep_tracker>(m_ncs, i, &str_ncontains::m_dep));
                     m_ncs[i].m_dep = m_dm.mk_join(m_ncs[i].m_dep, subst_dep);
+                }
+                if (m_dm.proofs_enabled()) {
+                    proof_ref pr(m_dm.mk_proof(symbol("seq-ncontains-substitute"), m_ncs[i].fact(u), m_ncs[i].m_dep,
+                                              { m_ncs[i].m_proof.get(), m_dm.substitution_proof() }), m);
+                    m_trail.push(vector_field_trail<str_ncontains, proof_ref>(m_ncs, i, &str_ncontains::m_proof));
+                    m_ncs[i].m_proof = pr;
                 }
                 // A substitution can invalidate an earlier "no further
                 // progress" verdict, so rescan this obligation next round.
@@ -352,7 +352,7 @@ namespace seq {
                 auto add_avoiding = [&](expr_ref_vector const& tokens) {
                     str_mem derived(m, tokens, view::membership(avoiding, m), nc.m_dep);
                     if (f.dm().proofs_enabled())
-                        derived.m_proof = f.dm().mk_proof(symbol("seq-ncontains-exclusion"), derived.fact(u),
+                        derived.m_proof = f.dm().mk_proof(symbol("seq-ncontains-exclusion"), derived.fact(u), nc.m_dep,
                                                         { nc.m_proof.get() });
                     ac.mem_facet_ref().add(derived, symbol("seq-ncontains-exclusion"));
                 };
@@ -482,8 +482,11 @@ namespace seq {
                     sf.add_constraint(a.mk_ge(u.str.mk_length(token), zero), nullptr,
                                       nc.m_proof.get(), symbol("seq-ncontains-token-length"));
         proof_ref choice(m);
+        // add_assumption below creates the condition's leaf only after this
+        // step, so the choice has no dependency and every step of the split
+        // lists it.
         if (f.dm().proofs_enabled())
-            choice = f.dm().mk_proof(symbol("seq-ncontains-length-split"), condition);
+            choice = f.dm().mk_proof(symbol("seq-ncontains-length-split"), condition, nullptr, {});
         auto dep = ac.assumption_facet_ref().add_assumption(condition, ac.context(), choice.get(),
                                                         symbol("seq-ncontains-length-split"));
         sf.add_constraint(condition, dep, choice.get(), symbol("seq-ncontains-length-split"));
