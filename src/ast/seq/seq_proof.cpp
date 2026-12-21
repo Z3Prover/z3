@@ -28,7 +28,8 @@ Abstract:
 namespace seq {
 
     proof_tracker::proof_tracker(ast_manager& m, proof_manager& dm) :
-        m(m), u(m), m_dm(dm), m_proof(m), m_fact(m), m_root_state(m), m_context(m), m_pending(m), m_inputs(m) {
+        m(m), u(m), m_dm(dm), m_proof(m), m_fact(m), m_root_state(m), m_context(m), m_pending(m),
+        m_pending_cited(m), m_inputs(m) {
         dm.set_manager(m);
     }
 
@@ -41,8 +42,10 @@ namespace seq {
         m_context.reset();
         m_context_set.reset();
         m_pending.reset();
+        m_pending_cited.reset();
         m_inputs.reset();
         m_dm.end_rule();
+        m_dm.set_external_facts(nullptr);
     }
 
     sort* proof_tracker::side_sort(expr_ref_vector const& lhs, expr_ref_vector const& rhs) {
@@ -203,8 +206,54 @@ namespace seq {
             else if (auto* f = dynamic_cast<assumption_facet const*>(&facet)) {
                 for (auto const& e : f->assumptions()) add(e.m_proof);
             }
-            else if (auto* f = dynamic_cast<solver_facet_i const*>(&facet))
-                f->append_proofs(proofs);
+            else if (auto* f = dynamic_cast<solver_facet_i const*>(&facet)) {
+                svector<eq_tree::dep_tracker> deps;
+                f->append_proofs(proofs, deps);
+            }
+        }
+    }
+
+    // The proofs collect_proofs() lists, each with the dependency of its fact.
+    void proof_tracker::add_sources(eq_tree::node const& n) {
+        for (unsigned id = 0; id < n.num_facets(); ++id) {
+            if (!n.has_facet(id)) continue;
+            auto const& facet = n.facet(id);
+            if (auto* f = dynamic_cast<eq_facet const*>(&facet)) {
+                for (auto const& e : f->equations()) if (e.active()) m_dm.add_source(e.m_proof, e.m_dep);
+                for (auto const& s : f->substitutions()) m_dm.add_source(s.m_proof, s.m_dep);
+            }
+            else if (auto* f = dynamic_cast<deq_facet const*>(&facet)) {
+                for (auto const& e : f->disequations()) if (e.active()) m_dm.add_source(e.m_proof, e.m_dep);
+            }
+            else if (auto* f = dynamic_cast<mem_facet const*>(&facet)) {
+                for (auto const& e : f->memberships()) if (e.active()) m_dm.add_source(e.m_proof, e.m_dep);
+            }
+            else if (auto* f = dynamic_cast<ncontains_facet const*>(&facet)) {
+                for (auto const& e : f->ncontains()) if (e.active()) m_dm.add_source(e.m_proof, e.m_dep);
+            }
+            else if (auto* f = dynamic_cast<power_facet const*>(&facet)) {
+                for (auto const& e : f->powers()) if (e.active()) m_dm.add_source(e.m_proof, e.m_dep);
+            }
+            else if (auto* f = dynamic_cast<replace_all_facet const*>(&facet)) {
+                for (auto const& e : f->obligations()) if (e.active()) m_dm.add_source(e.m_proof, e.m_dep);
+            }
+            else if (auto* f = dynamic_cast<req_facet const*>(&facet)) {
+                for (auto const& e : f->reqs()) m_dm.add_source(e.m_proof, e.m_dep);
+            }
+            else if (auto* f = dynamic_cast<lex_facet const*>(&facet)) {
+                for (auto const& e : f->lexs()) m_dm.add_source(e.m_proof, e.m_dep);
+            }
+            else if (auto* f = dynamic_cast<assumption_facet const*>(&facet)) {
+                for (auto const& e : f->assumptions()) m_dm.add_source(e.m_proof, e.second);
+            }
+            else if (auto* f = dynamic_cast<solver_facet_i const*>(&facet)) {
+                proof_ref_vector proofs(m);
+                svector<eq_tree::dep_tracker> deps;
+                f->append_proofs(proofs, deps);
+                SASSERT(proofs.size() == deps.size());
+                for (unsigned i = 0; i < proofs.size(); ++i)
+                    m_dm.add_source(proofs.get(i), deps[i]);
+            }
         }
     }
 
@@ -295,8 +344,14 @@ namespace seq {
     }
 
     void proof_tracker::begin(eq_tree::node const& n, char const* rule) {
-        if (m_stack.empty())
+        if (m_stack.empty()) {
             reset();
+            // Steps with a dependency cite the facts of its external leaves.
+            if (auto* ac = dynamic_cast<ambient_context_i<eq_tree::dep_tracker>*>(n.ambient()))
+                m_dm.set_external_facts([ac](unsigned v) -> expr* {
+                    return (v & 1) ? nullptr : ac->external_conditional_dep_expr(v / 2);
+                });
+        }
         expr_ref state = snapshot(n);
         if (m_stack.empty()) {
             m_root_state = state;
@@ -305,6 +360,8 @@ namespace seq {
         m_stack.push_back(std::make_unique<frame>(m, state, rule));
         m_stack.back()->m_premises.append(m_pending);
         m_pending.reset();
+        m_stack.back()->m_cited.append(m_pending_cited);
+        m_pending_cited.reset();
         collect_context(n, *m_stack.back());
     }
 
@@ -312,10 +369,10 @@ namespace seq {
         SASSERT(!m_stack.empty());
         frame& f = *m_stack.back();
         collect_context(n, f);
-        proof_ref_vector sources(m);
-        collect_proofs(n, sources);
-        sources.append(f.m_hypotheses);
-        m_dm.begin_rule(symbol(rule ? rule : "seq-step"), branch, sources);
+        m_dm.begin_rule(symbol(rule ? rule : "seq-step"), branch);
+        add_sources(n);
+        for (proof* h : f.m_hypotheses)
+            m_dm.add_context_source(h);
     }
 
     void proof_tracker::append_input_proofs(proof_ref_vector& proofs) const {
@@ -333,6 +390,8 @@ namespace seq {
         if (committed) {
             m_pending.reset();
             m_pending.append(m_dm.generated());
+            m_pending_cited.reset();
+            m_pending_cited.append(m_dm.cited_external_facts());
         }
         m_dm.end_rule();
     }
@@ -343,10 +402,39 @@ namespace seq {
         collect_context(n, f);
         if (n.is_conflict() && (m_dm.generated().empty() || !m.is_false(m.get_fact(m_dm.generated().back())))) {
             expr_ref fact(m.mk_false(), m);
-            m_dm.mk_proof(symbol(rule ? rule : "seq-conflict"), fact, {nullptr});
+            symbol conflict_rule(rule ? rule : "seq-conflict");
+            // A conflict without a dependency may come from a rule that
+            // does not track one; it lists every source.
+            if (auto* d = n.conflict_dep())
+                m_dm.mk_proof(conflict_rule, fact, d, {nullptr});
+            else
+                m_dm.mk_proof(conflict_rule, fact, {nullptr});
         }
         f.m_premises.append(m_dm.generated());
+        f.m_cited.append(m_dm.cited_external_facts());
         m_dm.end_rule();
+    }
+
+    // The closure of f discharges the facts of its context and state. Pass
+    // the other facts its steps cite to the parent, or count them at the root.
+    void proof_tracker::close_cited(frame& f, bool root) {
+        if (f.m_cited.empty())
+            return;
+        obj_hashtable<expr> const& context = root ? m_context_set : f.m_context_set;
+        obj_hashtable<expr> state, seen;
+        state.insert(f.m_initial);
+        if (m.is_and(f.m_initial))
+            for (expr* arg : *to_app(f.m_initial))
+                state.insert(arg);
+        for (expr* fact : f.m_cited) {
+            if (context.contains(fact) || state.contains(fact) || seen.contains(fact))
+                continue;
+            seen.insert(fact);
+            if (root)
+                ++m_cited_outside;
+            else
+                m_stack.back()->m_cited.push_back(fact);
+        }
     }
 
     void proof_tracker::end(eq_tree::node const& n, stx::search_result result) {
@@ -360,6 +448,7 @@ namespace seq {
                 m_stack.back()->m_complete = false;
             return;
         }
+        close_cited(*f, root);
         expr_ref falsity(m.mk_false(), m);
         // A frame carries its own and all refuted children's external
         // premises outward. Branch-local facet states never enter this set.

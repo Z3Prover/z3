@@ -41,11 +41,13 @@ namespace seq {
             expr_ref_vector m_context;
             obj_hashtable<expr> m_context_set;
             proof_ref_vector m_hypotheses;
+            // External facts whose hypotheses the frame's steps cite.
+            expr_ref_vector m_cited;
             symbol m_incoming;
             bool m_complete = true;
 
             frame(ast_manager& m, expr* state, char const* rule) :
-                m_initial(state, m), m_premises(m), m_context(m), m_hypotheses(m),
+                m_initial(state, m), m_premises(m), m_context(m), m_hypotheses(m), m_cited(m),
                 m_incoming(rule ? symbol(rule) : symbol::null) {}
         };
 
@@ -64,7 +66,10 @@ namespace seq {
         obj_hashtable<expr> m_context_set;
         std::vector<std::unique_ptr<frame>> m_stack;
         proof_ref_vector m_pending;
+        expr_ref_vector m_pending_cited;
         proof_ref_vector m_inputs;
+        // Cited external facts that no closure discharged; see close_cited().
+        unsigned m_cited_outside = 0;
 
         expr_ref snapshot(eq_tree::node const& n);
         expr_ref conditional_state(expr* state, expr_ref_vector const& context) const;
@@ -72,6 +77,8 @@ namespace seq {
         void collect_context(eq_tree::node const& n, frame& f);
         void add_context(expr* fact, frame& f);
         void collect_proofs(eq_tree::node const& n, proof_ref_vector& proofs);
+        void add_sources(eq_tree::node const& n);
+        void close_cited(frame& f, bool root);
         void append_facts(stx::facet_i const& f, expr_ref_vector& facts);
         void append_equality(expr_ref_vector const& lhs, expr_ref_vector const& rhs,
                              bool equality, expr_ref_vector& facts);
@@ -113,6 +120,10 @@ namespace seq {
         proof* get_proof() const { return m_proof.get(); }
         expr* get_fact() const { refresh_fact(); return m_fact.get(); }
         void append_input_proofs(proof_ref_vector& proofs) const;
+        // External facts that steps cite but that neither a closure nor
+        // the root fact discharges, summed over all searches. Each is an
+        // open hypothesis of a search proof.
+        unsigned num_cited_outside() const { return m_cited_outside; }
     };
 
 }

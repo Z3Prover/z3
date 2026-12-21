@@ -49,7 +49,7 @@ namespace seq {
         proof_ref substitution(m_dm.substitution_proof(), m);
         if (m_dm.proofs_enabled() && !substitution) {
             expr_ref fact = substitution_fact(u, var, repl);
-            substitution = m_dm.mk_proof(symbol("seq-substitute"), fact);
+            substitution = m_dm.mk_proof(symbol("seq-substitute"), fact, subst_dep, {});
         }
         m_subst.push_back(subst_entry(m, var, repl, subst_dep, substitution, m_trail.get_num_scopes()));
         m_trail.push(push_back_trail<subst_entry>(m_subst));
@@ -213,7 +213,7 @@ namespace seq {
         if (!m_rw.reduce_eq(L, R, new_eqs, eq_changed)) {
             if (m_dm.proofs_enabled()) {
                 expr_ref fact(m.mk_false(), m);
-                m_dm.mk_proof(symbol("seq-eq-clash"), fact, {eq.m_proof});
+                m_dm.mk_proof(symbol("seq-eq-clash"), fact, eq.m_dep, {eq.m_proof});
             }
             conflict = true;
             conflict_dep = eq.m_dep;
@@ -403,7 +403,7 @@ namespace seq {
         if (dm && dm->proofs_enabled()) {
             seq_util u(mgr);
             expr_ref fact = substitution_fact(u, var, repl);
-            substitution = premise ? dm->mk_proof(rule, fact, {premise}) : dm->mk_proof(rule, fact);
+            substitution = premise ? dm->mk_proof(rule, fact, subst_dep, {premise}) : dm->mk_proof(rule, fact, subst_dep, {});
         }
         proof* no_substitution = nullptr;
         flet<proof*> scoped_substitution(dm ? dm->substitution_proof_ref() : no_substitution, substitution.get());
@@ -979,7 +979,7 @@ namespace seq {
         proof_ref substitution(m_dm.substitution_proof(), m);
         if (m_dm.proofs_enabled() && !substitution) {
             expr_ref fact = substitution_fact(u, var, repl);
-            substitution = m_dm.mk_proof(symbol("seq-substitute"), fact);
+            substitution = m_dm.mk_proof(symbol("seq-substitute"), fact, subst_dep, {});
         }
         for (unsigned i = 0; i < m_diseqs.size(); ++i) {
             if (!m_diseqs[i].active())
@@ -1084,7 +1084,7 @@ namespace seq {
             if (L.empty() && R.empty()) {
                 if (m_dm.proofs_enabled()) {
                     expr_ref fact(m.mk_false(), m);
-                    m_dm.mk_proof(symbol("seq-deq-identical"), fact, {dq.m_proof});
+                    m_dm.mk_proof(symbol("seq-deq-identical"), fact, dq.m_dep, {dq.m_proof});
                 }
                 // both sides forced identical: the disequation cannot hold.
                 conflict = true;

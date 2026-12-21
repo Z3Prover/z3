@@ -1749,6 +1749,16 @@ namespace smt {
         seq::ho_facet const& hf = m_ambient->ho_facet(*m_root);
         st.update("nseq length axioms", hf.num_length_axioms());
         st.update("nseq ho unfolds", hf.num_ho_unfolds());
+        if (m.proofs_enabled()) {
+            auto const& ps = m_tree.dep_mgr().get_stats();
+            st.update("nseq proof steps projected", ps.m_projected);
+            st.update("nseq proof premises projected", ps.m_projected_premises);
+            st.update("nseq proof leaf hypotheses", ps.m_leaf_hypotheses);
+            st.update("nseq proof sources skipped", ps.m_skipped_sources);
+            st.update("nseq proof steps full", ps.m_unprojected);
+            st.update("nseq proof premises full", ps.m_unprojected_premises);
+            st.update("nseq proof cited outside context", m_proofs.num_cited_outside());
+        }
         m_tree.collect_statistics(st);
     }
 

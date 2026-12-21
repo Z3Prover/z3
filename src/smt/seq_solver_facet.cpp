@@ -163,7 +163,7 @@ namespace seq {
         }
         proof_ref pr(m);
         if (m.proofs_enabled())
-            pr = m_dm ? (premise ? m_dm->mk_proof(rule, c, {premise}) : m_dm->mk_proof(rule, c)) : m.mk_hypothesis(c);
+            pr = m_dm ? (premise ? m_dm->mk_proof(rule, c, dep, {premise}) : m_dm->mk_proof(rule, c, dep, {})) : m.mk_hypothesis(c);
         m_own.push_back(constraint(m, c, dep, pr));
         m_trail.push(push_back_vector(m_own));
         m_solver.assert_expr(c, dep);

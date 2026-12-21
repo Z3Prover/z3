@@ -196,6 +196,80 @@ namespace {
         ENSURE(count_seq_proofs(m, choice, symbol("test-choice")) == 1);
     }
 
+    // A step with a dependency lists its parents, the sources whose
+    // dependency its dependency covers, and a hypothesis for the fact of
+    // each external leaf. In a split, a step without parents is a choice
+    // whose hypothesis later steps list when they depend on the choice.
+    static void tst_projected_premises() {
+        ast_manager m(ast_config{PGM_ENABLED});
+        reg_decl_plugins(m);
+        seq::proof_manager dm;
+        dm.set_manager(m);
+        auto mk_fact = [&](char const* name) { return expr_ref(m.mk_const(name, m.mk_bool_sort()), m); };
+        expr_ref a = mk_fact("a"), b = mk_fact("b"), c = mk_fact("c"), d = mk_fact("d");
+        expr_ref g = mk_fact("g"), h = mk_fact("h"), ext = mk_fact("ext"), out = mk_fact("out");
+        expr_ref given = mk_fact("given"), choice = mk_fact("choice");
+        proof_ref pa(m.mk_hypothesis(a), m), pb(m.mk_hypothesis(b), m), pc(m.mk_hypothesis(c), m);
+        proof_ref pd(m.mk_hypothesis(d), m), pg(m.mk_hypothesis(g), m), pctx(m.mk_hypothesis(h), m);
+        proof_ref parent(m.mk_hypothesis(given), m);
+        auto* l1 = dm.mk_leaf(1);
+        auto* l3 = dm.mk_leaf(3);
+        auto* l4 = dm.mk_leaf(4);
+        auto* l6 = dm.mk_leaf(6);
+        dm.set_external_facts([&](unsigned v) -> expr* { return v == 4 ? ext.get() : nullptr; });
+        auto has = [&](proof* pr, proof* p) {
+            for (unsigned i = 0; i < m.get_num_parents(pr); ++i)
+                if (m.get_parent(pr, i) == p)
+                    return true;
+            return false;
+        };
+        auto has_hypothesis = [&](proof* pr, expr* fact) {
+            proof_ref hypothesis(m.mk_hypothesis(fact), m);
+            return has(pr, hypothesis);
+        };
+
+        dm.begin_rule(symbol("test-propagation"), false);
+        dm.add_source(pa, l1);
+        dm.add_source(pb, dm.mk_join(l1, l3));
+        dm.add_source(pc, l3);
+        dm.add_source(pd, l3);
+        dm.add_source(pd, dm.mk_join(l1, l4));
+        dm.add_source(pg, nullptr);
+        dm.add_context_source(pctx);
+        auto before = dm.get_stats();
+        proof_ref step(dm.mk_proof(symbol("test-step"), out, dm.mk_join(l1, l4), {parent, pa}), m);
+        ENSURE(m.get_num_parents(step) == 5);
+        ENSURE(has(step, parent) && has(step, pa) && has(step, pd) && has(step, pg) && has_hypothesis(step, ext));
+        ENSURE(!has(step, pb) && !has(step, pc) && !has(step, pctx));
+        auto after = dm.get_stats();
+        ENSURE(after.m_projected == before.m_projected + 1);
+        ENSURE(after.m_skipped_sources == before.m_skipped_sources + 2);
+        ENSURE(after.m_leaf_hypotheses == before.m_leaf_hypotheses + 1);
+        ENSURE(dm.cited_external_facts().size() == 1 && dm.cited_external_facts().get(0) == ext);
+        // Without a dependency, a step lists every source.
+        proof_ref full(dm.mk_proof(symbol("test-full"), out, {parent}), m);
+        for (unsigned i = 0; i < m.get_num_parents(step); ++i)
+            ENSURE(has(full, m.get_parent(step, i)) || m.get_fact(m.get_parent(step, i)) == ext);
+        ENSURE(has(full, pb) && has(full, pc) && has(full, pctx));
+        proof_ref joined(dm.mk_proof(symbol("test-joined"), out, dm.mk_join(l3, l1), {}), m);
+        ENSURE(has(joined, pa) && has(joined, pb) && has(joined, pc) && has(joined, pd) && has(joined, pg));
+        ENSURE(!has(joined, pctx) && m.get_num_parents(joined) == 5);
+        proof_ref unconditional(dm.mk_proof(symbol("test-unconditional"), out, nullptr, {parent}), m);
+        ENSURE(m.get_num_parents(unconditional) == 2 && has(unconditional, parent) && has(unconditional, pg));
+        dm.end_rule();
+        ENSURE(dm.cited_external_facts().empty());
+
+        dm.begin_rule(symbol("test-split"), true);
+        dm.add_source(pa, l1);
+        proof_ref chosen(dm.mk_proof(symbol("test-choice"), choice, l6, {}), m);
+        ENSURE(has_hypothesis(chosen, choice) && !has(chosen, pa));
+        proof_ref dependent(dm.mk_proof(symbol("test-dependent"), out, dm.mk_join(l6, l1), {nullptr}), m);
+        ENSURE(has_hypothesis(dependent, choice) && has(dependent, pa));
+        proof_ref independent(dm.mk_proof(symbol("test-independent"), out, l1, {nullptr}), m);
+        ENSURE(!has_hypothesis(independent, choice) && has(independent, pa));
+        dm.end_rule();
+    }
+
     static void tst_assumption_contexts() {
         for (bool external_first : {false, true}) {
             ast_manager m(ast_config{PGM_ENABLED});
@@ -3674,6 +3748,7 @@ void tst_seq_proof() {
     tst_proof_source_growth();
     tst_seq_proof_checker();
     tst_constraint_proofs();
+    tst_projected_premises();
     tst_assumption_contexts();
     tst_split_coverage();
     tst_balanced_split_coverage();

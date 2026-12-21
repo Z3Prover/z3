@@ -1354,6 +1354,7 @@ namespace stx {
 
 
         dep_manager_t& dep_mgr() { return m_dep_mgr; }
+        dep_manager_t const& dep_mgr() const { return m_dep_mgr; }
         void set_proof_tracker(proof_tracker_i* tracker) { m_proof_tracker = tracker; }
         trail_stack& trail() { return m_trail; }
 
