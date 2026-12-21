@@ -779,14 +779,20 @@ namespace {
             todo.pop_back();
             if (seen.contains(pr)) continue;
             seen.insert(pr);
-            if (u.is_proof(pr) && pr->get_decl()->get_parameter(0).get_symbol() == symbol("seq-input")) {
-                ENSURE(m.get_num_parents(pr) > 0);
+            // A bridge to a core closure needs no premises.
+            if (u.is_proof(pr) && pr->get_decl()->get_parameter(0).get_symbol() == symbol("seq-input"))
                 connected_inputs = true;
-            }
             for (unsigned i = 0; i < m.get_num_parents(pr); ++i)
                 todo.push_back(m.get_parent(pr, i));
         }
         ENSURE(connected_inputs);
+        statistics st;
+        s->collect_statistics(st);
+        unsigned core_closures = 0;
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::string(st.get_key(i)) == "nseq proof core closures")
+                core_closures = st.get_uint_value(i);
+        ENSURE(core_closures > 0);
         check_seq_proof_bridges(m, retained, "seq-input");
         check_seq_proof_bridges(m, retained, "seq-search", "seq");
         check_seq_proof_bridges(m, retained, "seq-split", "seq");
@@ -2601,7 +2607,14 @@ namespace {
         check_nseq_unsat(R"(
             (declare-const n Int)
             (assert (str.prefixof "a" (str.from_int n)))
-        )", 1000000, {"seq-itos", "seq-itos-unfold", "seq-itos-coherence"});
+        )", 1000000, {"seq-itos", "seq-itos-unfold"});
+        // The bounds fix n, and the coherence clause gives its digits.
+        check_nseq_unsat(R"(
+            (declare-const n Int)
+            (assert (>= n 12))
+            (assert (<= n 12))
+            (assert (str.prefixof "2" (str.from_int n)))
+        )", 1000000, {"seq-itos-coherence"});
         check_nseq_unsat(R"(
             (declare-const b (_ BitVec 8))
             (assert (> (str.len (str.from_ubv b)) 3))

@@ -229,10 +229,13 @@ namespace seq {
         // Append-only substitution table used during model construction.
         // Walking it backwards yields the newest active binding. An entry
         // recorded at an outer scope is not among this node's equations,
-        // so reading it counts as a hidden entailment.
-        bool get_subst(expr* var, expr_ref_vector& out, eq_tree::dep_tracker* dep = nullptr) const;
+        // so reading it counts as a hidden entailment. With `used`, the
+        // proofs of the substitutions applied are added to it, each once.
+        bool get_subst(expr* var, expr_ref_vector& out, eq_tree::dep_tracker* dep = nullptr,
+                       proof_ref_vector* used = nullptr) const;
         void eliminate(expr* e, expr_ref_vector& out) const;
-        void eliminate(expr_ref_vector const& in, expr_ref_vector& out, eq_tree::dep_tracker* dep = nullptr) const;
+        void eliminate(expr_ref_vector const& in, expr_ref_vector& out, eq_tree::dep_tracker* dep = nullptr,
+                       proof_ref_vector* used = nullptr) const;
 
         // -- stx::facet_i --
         facet_i* clone(trail_stack& trail) const override;

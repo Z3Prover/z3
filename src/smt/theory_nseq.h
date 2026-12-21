@@ -210,8 +210,10 @@ namespace smt {
         // for the backend.
         void add_rejected_assumption(literal lit);
         bool assume_shared_equalities();
-        expr_ref_vector tokenize(seq::eq_tree::dep_tracker& dep, expr* e);
-        proof_ref mk_facet_proof(expr* input, expr* fact, char const* rule);
+        // With `used`, the proofs of the substitutions applied are added to it.
+        expr_ref_vector tokenize(seq::eq_tree::dep_tracker& dep, expr* e, proof_ref_vector* used = nullptr);
+        // Without `used`, the proof cites the input alone.
+        proof_ref mk_facet_proof(expr* input, expr* fact, char const* rule, proof_ref_vector const* used = nullptr);
 
         // Propagate e1 = e2 into the SMT core, justified by `lit`.
         bool propagate_eq(literal lit, expr* e1, expr* e2);

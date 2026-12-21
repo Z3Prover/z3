@@ -116,7 +116,8 @@ namespace seq {
                 out.push_back(&eq);
     }
 
-    bool eq_facet::get_subst(expr* var, expr_ref_vector& out, eq_tree::dep_tracker* dep) const {
+    bool eq_facet::get_subst(expr* var, expr_ref_vector& out, eq_tree::dep_tracker* dep,
+                             proof_ref_vector* used) const {
         for (unsigned i = m_subst.size(); i-- > 0; ) {
             if (m_subst[i].m_var == var) {
                 if (m_subst[i].m_scope < m_trail.get_num_scopes())
@@ -125,6 +126,9 @@ namespace seq {
                 out.append(m_subst[i].m_repl);
                 if (dep)
                     *dep = m_dm.mk_join(*dep, m_subst[i].m_dep);
+                proof* pr = m_subst[i].m_proof;
+                if (used && pr && !used->contains(pr))
+                    used->push_back(pr);
                 return true;
             }
         }
@@ -137,7 +141,8 @@ namespace seq {
         eliminate(in, out);
     }
 
-    void eq_facet::eliminate(expr_ref_vector const& in, expr_ref_vector& out, eq_tree::dep_tracker* dep) const {
+    void eq_facet::eliminate(expr_ref_vector const& in, expr_ref_vector& out, eq_tree::dep_tracker* dep,
+                             proof_ref_vector* used) const {
         out.reset();
         ptr_vector<expr> todo;
         expr_fast_mark1 on_stack;
@@ -152,7 +157,7 @@ namespace seq {
             todo.pop_back();
             on_stack.reset_mark(t);
             expr_ref_vector repl(m);
-            if (!on_stack.is_marked(t) && get_subst(t, repl, dep)) {
+            if (!on_stack.is_marked(t) && get_subst(t, repl, dep, used)) {
                 for (unsigned i = repl.size(); i-- > 0; )
                     push_token(repl.get(i));
             }

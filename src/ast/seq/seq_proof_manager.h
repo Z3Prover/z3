@@ -40,6 +40,13 @@ namespace seq {
             unsigned m_unprojected = 0;
             unsigned m_unprojected_premises = 0;
         };
+        // A step of the active rule: the dependency it was given, whether
+        // it is a choice, and whether it lists every source.
+        struct step_info {
+            dependency* m_dep;
+            bool m_choice;
+            bool m_full;
+        };
 
     private:
         // How a step with a dependency lists a source: a context source
@@ -63,6 +70,7 @@ namespace seq {
         unsigned m_num_listable = 0;
         svector<tracked_source> m_tracked;
         scoped_ptr<proof_ref_vector> m_generated;
+        svector<step_info> m_generated_info;
         bool m_active = false;
         bool m_branch = false;
         proof* m_substitution = nullptr;
@@ -84,6 +92,9 @@ namespace seq {
         // application, without repetitions.
         scoped_ptr<expr_ref_vector> m_cited;
         obj_hashtable<expr> m_cited_set;
+        // The dependency of mark() and its leaves.
+        dependency* m_marked = nullptr;
+        unsigned_vector m_marked_leaves;
         stats m_stats;
 
         void insert_source(proof* pr, source_kind kind, dependency* dep) {
@@ -134,6 +145,14 @@ namespace seq {
         }
 
         bool is_marked_leaf(unsigned v) const { return v < m_leaf_mark.size() && m_leaf_mark[v] == m_epoch; }
+
+        void mark_leaves(unsigned_vector const& leaves) {
+            for (unsigned v : leaves) {
+                if (v >= m_leaf_mark.size())
+                    m_leaf_mark.resize(v + 1, 0);
+                m_leaf_mark[v] = m_epoch;
+            }
+        }
 
         // Whether every leaf of dep is a leaf of d. The leaves of d are marked.
         bool covers(dependency* d, dependency* dep) {
@@ -189,6 +208,7 @@ namespace seq {
             m_branch = branch;
             reset_sources();
             m_generated->reset();
+            m_generated_info.reset();
         }
         // Every step lists these sources.
         void begin_rule(symbol const& rule, bool branch, proof_ref_vector const& sources) {
@@ -202,8 +222,25 @@ namespace seq {
             if (m_sources)
                 reset_sources();
             if (m_generated) m_generated->reset();
+            m_generated_info.reset();
         }
         proof_ref_vector const& generated() const { SASSERT(m_generated); return *m_generated; }
+        // One entry per step of generated().
+        svector<step_info> const& generated_info() const { return m_generated_info; }
+        // Marks the leaves of d for covered(). The marks last until the
+        // next step with a dependency, so use them outside rule applications.
+        void mark(dependency* d) {
+            next_epoch();
+            m_marked = d;
+            m_marked_leaves.reset();
+            linearize(d, m_marked_leaves);
+            mark_leaves(m_marked_leaves);
+        }
+        // Whether every leaf of dep is a leaf of the marked dependency. A
+        // null dep holds unconditionally.
+        bool covered(dependency* dep) { return covers(m_marked, dep); }
+        // The leaves of the marked dependency; a leaf can repeat.
+        unsigned_vector const& marked_leaves() const { return m_marked_leaves; }
         // Facts of the hypotheses that steps of the active rule added for
         // external leaves.
         expr_ref_vector const& cited_external_facts() const { SASSERT(m_cited); return *m_cited; }
@@ -263,6 +300,7 @@ namespace seq {
             proof* result = u.mk_proof(rule == symbol::null ? m_rule : rule, premises, fact);
             if (m_active) {
                 m_generated->push_back(result);
+                m_generated_info.push_back({ nullptr, m_branch && parents.size() == 0, true });
                 ++m_stats.m_unprojected;
                 m_stats.m_unprojected_premises += premises.size();
             }
@@ -307,11 +345,7 @@ namespace seq {
                     list(p);
             m_leaves.reset();
             linearize(d, m_leaves);
-            for (unsigned v : m_leaves) {
-                if (v >= m_leaf_mark.size())
-                    m_leaf_mark.resize(v + 1, 0);
-                m_leaf_mark[v] = m_epoch;
-            }
+            mark_leaves(m_leaves);
             if (d)
                 for (auto const& t : m_tracked)
                     if (m_covered_mark[t.m_source] != m_epoch && covers(d, t.m_dep))
@@ -329,7 +363,8 @@ namespace seq {
                         cite(f);
                     }
             m_stats.m_leaf_hypotheses += premises.size() - num_before_leaves;
-            if (m_branch && parents.size() == 0) {
+            bool choice = m_branch && parents.size() == 0;
+            if (choice) {
                 proof* hypothesis = m->mk_hypothesis(fact);
                 list(hypothesis);
                 m_stats.m_skipped_sources += m_num_listable - num_listed;
@@ -340,6 +375,7 @@ namespace seq {
             seq_util u(*m);
             proof* result = u.mk_proof(rule == symbol::null ? m_rule : rule, premises, fact);
             m_generated->push_back(result);
+            m_generated_info.push_back({ d, choice, false });
             ++m_stats.m_projected;
             m_stats.m_projected_premises += premises.size();
             return result;
