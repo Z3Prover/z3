@@ -36,7 +36,7 @@ namespace seq {
             return;
         if (m_dm.proofs_enabled()) {
             m_trail.push(vector_field_trail<str_power, proof_ref>(m_pows, idx, &str_power::m_proof));
-            m_pows[idx].m_proof = m_dm.mk_proof(rule, m.mk_true(), { m_pows[idx].m_proof.get(), pr });
+            m_pows[idx].m_proof = m_dm.mk_proof(rule, m.mk_true(), nullptr, { m_pows[idx].m_proof.get(), pr });
         }
         m_trail.push(vector_field_trail<str_power, bool>(m_pows, idx, &str_power::m_active));
         m_pows[idx].m_active = false;
@@ -61,7 +61,7 @@ namespace seq {
             proof_ref pr(m);
             if (m_dm.proofs_enabled()) {
                 str_power p(m, t, s, n);
-                pr = m_dm.mk_proof(symbol("power-substitution-token-definition"), p.fact(u), { m_dm.substitution_proof() });
+                pr = m_dm.mk_proof(symbol("power-substitution-token-definition"), p.fact(u), nullptr, { m_dm.substitution_proof() });
             }
             add_power(t, s, n, nullptr, pr, symbol("power-substitution-token-definition"));
         }
@@ -82,7 +82,7 @@ namespace seq {
             }
             if (m_dm.proofs_enabled()) {
                 m_trail.push(vector_field_trail<str_power, proof_ref>(m_pows, i, &str_power::m_proof));
-                m_pows[i].m_proof = m_dm.mk_proof(symbol("power-substitute-base"), m_pows[i].fact(u),
+                m_pows[i].m_proof = m_dm.mk_proof(symbol("power-substitute-base"), m_pows[i].fact(u), m_pows[i].m_dep,
                                                 { m_pows[i].m_proof.get(), m_dm.substitution_proof() });
             }
         }
@@ -559,7 +559,7 @@ namespace seq {
             proof_ref pr(m);
             if (f.dm().proofs_enabled()) {
                 str_power p(m, tok, base, e);
-                pr = f.dm().mk_proof(symbol("power-trichotomy-token-definition"), p.fact(u), { px.m_proof.get(), py.m_proof.get() });
+                pr = f.dm().mk_proof(symbol("power-trichotomy-token-definition"), p.fact(u), dep, { px.m_proof.get(), py.m_proof.get() });
             }
             f.add_power(tok, base, e, dep, pr, symbol("power-trichotomy-token-definition"));
             return tok;
@@ -838,7 +838,7 @@ namespace seq {
         proof_ref rest_pr(m);
         if (f.dm().proofs_enabled()) {
             str_power rest_p(m, rest, p.m_s, rest_exp);
-            rest_pr = f.dm().mk_proof(symbol("power-elimination-rest-definition"), rest_p.fact(f.get_seq_util()), { p.m_proof.get() });
+            rest_pr = f.dm().mk_proof(symbol("power-elimination-rest-definition"), rest_p.fact(f.get_seq_util()), nullptr, { p.m_proof.get() });
         }
         f.add_power(rest, p.m_s, rest_exp, nullptr, rest_pr, symbol("power-elimination-rest-definition"));
         eq_facet::equation const& eq = ef.equations()[t.m_eq_idx];
@@ -1355,7 +1355,7 @@ namespace seq {
         proof_ref power_pr(m);
         if (f.dm().proofs_enabled()) {
             str_power fresh_power(m, power_expr, base_str, fresh_n);
-            power_pr = f.dm().mk_proof(symbol("power-ground-prefix-definition"), fresh_power.fact(u), { nullptr });
+            power_pr = f.dm().mk_proof(symbol("power-ground-prefix-definition"), fresh_power.fact(u), dep, { nullptr });
         }
         f.add_power(power_expr.get(), base_str.get(), fresh_n, dep, power_pr, symbol("power-ground-prefix-definition"));
         has_more = true;

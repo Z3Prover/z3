@@ -55,10 +55,21 @@ namespace seq {
         proof_manager* m_dm;
         bool m_model_completion_blocked = false;
 
-        void cache_assumption(expr* a, dep_tracker_t dep, proof* premise, symbol const& rule, bool external) {
+        // The step for a derived assumption lists its premise and the facts
+        // whose dependency premise_dep covers. A choice keeps the
+        // assumption's own leaf, the dependency that facts derived from it
+        // join.
+        void cache_assumption(expr* a, dep_tracker_t dep, proof* premise, dep_tracker_t premise_dep,
+                              symbol const& rule, bool external) {
             proof_ref pr(m);
-            if (m.proofs_enabled())
-                pr = m_dm ? (premise ? m_dm->mk_proof(rule, a, {premise}) : m_dm->mk_proof(rule, a)) : m.mk_hypothesis(a);
+            if (m.proofs_enabled()) {
+                if (!m_dm)
+                    pr = m.mk_hypothesis(a);
+                else if (premise)
+                    pr = m_dm->mk_proof(rule, a, m_dm->mk_join(premise_dep, dep), {premise});
+                else
+                    pr = m_dm->mk_proof(rule, a, dep, {});
+            }
             m_assumptions.push_back(assumption(m, a, dep, pr, external));
             m_trail.push(push_back_vector(m_assumptions));
         }
@@ -70,15 +81,18 @@ namespace seq {
         ast_manager& get_manager() const { return m; }
 
         // Return the cached dependency for `a`, or register and cache one.
+        // premise_dep is the dependency of the facts besides the premise
+        // that `a` follows from; omit it when the premise alone implies `a`.
         dep_tracker_t add_assumption(expr* a, ambient_context_i<dep_tracker_t>& ac, proof* premise = nullptr,
-                                     symbol const& rule = symbol("seq-assume"), bool external = false) {
+                                     symbol const& rule = symbol("seq-assume"), bool external = false,
+                                     dep_tracker_t premise_dep = nullptr) {
             for (auto const& entry : m_assumptions)
                 if (entry.first == a && entry.m_external == external)
                     return entry.second;
             dep_tracker_t dep = ac.add_conditional_dep(a, external);
             if (external && !premise && m.proofs_enabled())
                 premise = m.mk_hypothesis(a);
-            cache_assumption(a, dep, premise, rule, external);
+            cache_assumption(a, dep, premise, premise_dep, rule, external);
             return dep;
         }
 
