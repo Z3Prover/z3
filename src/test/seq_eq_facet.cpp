@@ -726,6 +726,130 @@ namespace {
         ENSURE(count_seq_proofs(m, s->get_proof(), symbol("seq-conflict")) > 0);
     }
 
+    static bool has_repeated_argument(ast_manager& m, expr* fact) {
+        ptr_vector<expr> todo;
+        ast_mark visited;
+        todo.push_back(fact);
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            todo.pop_back();
+            if (!is_app(e) || visited.is_marked(e))
+                continue;
+            visited.mark(e, true);
+            app* a = to_app(e);
+            if (m.is_and(a) || m.is_or(a)) {
+                obj_hashtable<expr> args;
+                for (expr* arg : *a) {
+                    if (args.contains(arg))
+                        return true;
+                    args.insert(arg);
+                }
+            }
+            for (expr* arg : *a)
+                todo.push_back(arg);
+        }
+        return false;
+    }
+
+    // In "a" ++ y = x, x = "b" ++ z, y != z, the literals of x = "b" ++ z
+    // and y = z reach the conflict clause twice, and y != z is in two
+    // facets. Conflict facts, their bridges and the search states list
+    // each literal or fact once.
+    static void tst_nseq_proof_repeats() {
+        ast_manager m(ast_config{PGM_ENABLED});
+        reg_decl_plugins(m);
+        seq_util u(m);
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        solver_ref s = mk_smt_solver(m, p, symbol("QF_SLIA"));
+        expr_ref x(m.mk_const("repeats-x", u.mk_string_sort()), m);
+        expr_ref y(m.mk_const("repeats-y", u.mk_string_sort()), m);
+        expr_ref z(m.mk_const("repeats-z", u.mk_string_sort()), m);
+        expr_ref a(u.str.mk_string(zstring("a")), m);
+        expr_ref b(u.str.mk_string(zstring("b")), m);
+        expr_ref ay(u.str.mk_concat(a, y), m);
+        expr_ref bz(u.str.mk_concat(b, z), m);
+        expr_ref ay_x(m.mk_eq(ay, x), m);
+        expr_ref x_bz(m.mk_eq(x, bz), m);
+        expr_ref y_z(m.mk_eq(y, z), m);
+        expr_ref y_ne_z(m.mk_not(y_z), m);
+        s->assert_expr(ay_x);
+        s->assert_expr(x_bz);
+        s->assert_expr(y_ne_z);
+        ENSURE(s->check_sat(0, nullptr) == l_false);
+        proof_ref retained(s->get_proof(), m);
+        ENSURE(retained && m.is_false(m.get_fact(retained)));
+        ENSURE(count_seq_proofs(m, retained, symbol("seq-conflict")) > 0);
+        ENSURE(count_seq_proofs(m, retained, symbol("seq-search")) > 0);
+        ptr_vector<proof> todo;
+        obj_hashtable<proof> seen;
+        todo.push_back(retained);
+        while (!todo.empty()) {
+            proof* pr = todo.back();
+            todo.pop_back();
+            if (seen.contains(pr))
+                continue;
+            seen.insert(pr);
+            if (u.is_proof(pr))
+                ENSURE(!has_repeated_argument(m, m.get_fact(pr)));
+            for (unsigned i = 0; i < m.get_num_parents(pr); ++i)
+                todo.push_back(m.get_parent(pr, i));
+        }
+    }
+
+    // In the extract axiom of substr(x, 1, len(x)), the conditions
+    // |s| <= 0 and l <= 0 both become len(x) <= 0. The axiom instance
+    // keeps both copies; the normalized clause lists the literal once.
+    static void tst_nseq_axiom_repeats() {
+        ast_manager m(ast_config{PGM_ENABLED});
+        reg_decl_plugins(m);
+        seq_util u(m);
+        arith_util a(m);
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        solver_ref s = mk_smt_solver(m, p, symbol("QF_SLIA"));
+        expr_ref x(m.mk_const("axiom-repeats-x", u.mk_string_sort()), m);
+        expr_ref y(m.mk_const("axiom-repeats-y", u.mk_string_sort()), m);
+        expr_ref one(a.mk_int(1), m);
+        expr_ref two(a.mk_int(2), m);
+        expr_ref len_x(u.str.mk_length(x), m);
+        expr_ref tail(u.str.mk_substr(x, one, len_x), m);
+        expr_ref empty(u.str.mk_empty(u.mk_string_sort()), m);
+        expr_ref y_tail(m.mk_eq(y, tail), m);
+        expr_ref y_empty(m.mk_eq(y, empty), m);
+        expr_ref len_ge_2(a.mk_ge(len_x, two), m);
+        s->assert_expr(y_tail);
+        s->assert_expr(y_empty);
+        s->assert_expr(len_ge_2);
+        ENSURE(s->check_sat(0, nullptr) == l_false);
+        proof_ref retained(s->get_proof(), m);
+        ENSURE(retained && m.is_false(m.get_fact(retained)));
+        unsigned repeated_instances = 0, normalized_repeats = 0;
+        ptr_vector<proof> todo;
+        obj_hashtable<proof> seen;
+        todo.push_back(retained);
+        while (!todo.empty()) {
+            proof* pr = todo.back();
+            todo.pop_back();
+            if (seen.contains(pr))
+                continue;
+            seen.insert(pr);
+            for (unsigned i = 0; i < m.get_num_parents(pr); ++i)
+                todo.push_back(m.get_parent(pr, i));
+            if (!u.is_proof(pr) || pr->get_decl()->get_parameter(0).get_symbol() != symbol("seq-axiom-normalize"))
+                continue;
+            proof* instance = m.get_parent(pr, 0);
+            if (u.is_proof(instance) && instance->get_decl()->get_parameter(0).get_symbol() == symbol("seq-extract") &&
+                has_repeated_argument(m, m.get_fact(instance))) {
+                ++repeated_instances;
+                if (has_repeated_argument(m, m.get_fact(pr)))
+                    ++normalized_repeats;
+            }
+        }
+        ENSURE(repeated_instances > 0);
+        ENSURE(normalized_repeats == 0);
+    }
+
     static void tst_stoi_reentrant_axioms(bool proofs = false) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
@@ -3556,6 +3680,8 @@ void tst_seq_proof() {
     tst_diseq_split_coverage();
     tst_completion_fallback();
     tst_nseq_proof();
+    tst_nseq_proof_repeats();
+    tst_nseq_axiom_repeats();
     tst_branch_then_unsat(true);
 }
 

@@ -213,6 +213,19 @@ namespace seq {
         for (unsigned id = 0; id < n.num_facets(); ++id)
             if (n.has_facet(id))
                 append_facts(n.facet(id), facts);
+        // Facets can hold the same fact: an input disequation, for
+        // instance, is in the disequation facet and in the solver facet.
+        // List each fact once.
+        obj_hashtable<expr> seen;
+        unsigned j = 0;
+        for (unsigned i = 0; i < facts.size(); ++i) {
+            expr* fact = facts.get(i);
+            if (!seen.contains(fact)) {
+                seen.insert(fact);
+                facts.set(j++, fact);
+            }
+        }
+        facts.shrink(j);
         if (facts.empty())
             return expr_ref(m.mk_true(), m);
         if (facts.size() == 1)

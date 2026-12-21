@@ -1059,32 +1059,42 @@ namespace smt {
             for (unsigned i = 0; i < m_assumptions.size(); ++i)
                 if (!idxs.contains(2 * i + 1))
                     idxs.push_back(2 * i + 1);
+        // Different premises can give the same literal, e.g. an assumption
+        // and a fact of m_proof_context. ctx.mk_clause drops repeats from
+        // the clause, but the seq-conflict fact below would keep them.
         literal_vector clause;
+        uint_set in_clause;
+        auto add_literal = [&](literal lit) {
+            if (!in_clause.contains(lit.index())) {
+                in_clause.insert(lit.index());
+                clause.push_back(lit);
+            }
+        };
         for (unsigned idx : idxs) {
             if ((idx & 1) == 0) {
                 // Exhausted splits discharge their local choices.
                 if (expr* e = m_ambient->external_conditional_dep_expr(idx / 2))
-                    clause.push_back(~mk_literal(e));
+                    add_literal(~mk_literal(e));
                 continue;
             }
             assumption const& a = m_assumptions[idx / 2];
             if (a.lit != null_literal) {
                 SASSERT(ctx.get_assignment(a.lit) == l_true);
-                clause.push_back(~a.lit);
+                add_literal(~a.lit);
             }
             else if (a.is_diseq) {
                 // Lazily create the equality literal only if needed here.
                 SASSERT(a.n1->get_root() != a.n2->get_root());
-                clause.push_back(mk_eq(a.n1->get_expr(), a.n2->get_expr(), false));
+                add_literal(mk_eq(a.n1->get_expr(), a.n2->get_expr(), false));
             }
             else {
                 SASSERT(a.n1->get_root() == a.n2->get_root());
-                clause.push_back(~mk_eq(a.n1->get_expr(), a.n2->get_expr(), false));
+                add_literal(~mk_eq(a.n1->get_expr(), a.n2->get_expr(), false));
             }
         }
         if (pr)
             for (expr* e : m_proof_context)
-                clause.push_back(~mk_literal(e));
+                add_literal(~mk_literal(e));
         for (literal lit : clause)
             ctx.mark_as_relevant(lit);
         if (pr) {
