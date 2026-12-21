@@ -33,15 +33,15 @@ simplifier and the splitting procedure of `seq::monadic` (`Resplit`), has 96 mod
 It has no `sorry` and no axiom declaration, and builds with `--trust=0` and warnings as errors; the
 nightly build of 2026-12-18 checked it on all four shards, and it has not changed since.
 
-Open: seven issues reported since the release, two of them with a fix in review (entries of 2026-12-21
+Open: eight issues reported since the release, two of them with a fix in review (entries of 2026-12-21
 and 2026-12-15), and #12199, which makes proofs precise: the premises of a proof step become the facts
 that the Lean soundness argument uses (`WalkInv` in `Constraint`, `solve_valid` in `Soundness`). No
 external checker reads nseq proofs yet.
 
 ## Issues after the release, reviewed: 2026-12-21
 
-Ten issues filed between the integration (2026-12-04) and 2026-12-21 concern the sequence solver. Three
-are closed by fixes and seven are open, two of them with a fix in review. A search for "nseq" finds eight
+Eleven issues filed between the integration (2026-12-04) and 2026-12-21 concern the sequence solver. Three
+are closed by fixes and eight are open, two of them with a fix in review. A search for "nseq" finds nine
 of them; #11982 and #12170 do not name the solver and came from a wider search over string and sequence
 terms, read issue by issue.
 
@@ -57,6 +57,7 @@ terms, read issue by issue.
 | #12159 | crash: stack overflow in regex info after `pop` | open; fix in review (#12164) |
 | #12170 | invalid model for a String field of a datatype | open |
 | #12175 | unsat becomes a timeout on a length bound of `str.from_int` | open |
+| #12200 | unsat becomes a timeout, with growing memory, on `str.++`, `str.prefixof` and `str.contains` constraints | open |
 
 ## Precise proofs in review: 2026-12-21
 
