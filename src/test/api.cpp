@@ -962,6 +962,42 @@ static void test_nary_probe() {
     Z3_del_context(ctx);
 }
 
+static void test_char_and_u32string_range() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, [](Z3_context, Z3_error_code) {});
+
+    // Max valid Unicode code point in Z3 is 0x2FFFF.
+    Z3_ast ok_ch = Z3_mk_char(ctx, 0x2FFFF);
+    ENSURE(ok_ch != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+
+    Z3_ast bad_ch = Z3_mk_char(ctx, 0x30000);
+    ENSURE(bad_ch == nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+
+    unsigned ok_chars[2] = { 0x41, 0x2FFFF };
+    Z3_ast ok_str = Z3_mk_u32string(ctx, 2, ok_chars);
+    ENSURE(ok_str != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+
+    unsigned bad_chars[2] = { 0x41, 0x30000 };
+    Z3_ast bad_str = Z3_mk_u32string(ctx, 2, bad_chars);
+    ENSURE(bad_str == nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+
+    Z3_ast empty_str = Z3_mk_u32string(ctx, 0, nullptr);
+    ENSURE(empty_str != nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+
+    Z3_ast null_str = Z3_mk_u32string(ctx, 1, nullptr);
+    ENSURE(null_str == nullptr);
+    ENSURE(Z3_get_error_code(ctx) == Z3_INVALID_ARG);
+
+    Z3_del_context(ctx);
+}
+
 static void test_ignore_binder_names() {
     for (char const* value : { "default", "false", "true" }) {
         Z3_config cfg = Z3_mk_config();
@@ -1625,6 +1661,7 @@ static void test_max_with_nl_blocker();
 static void test_max_with_nl_giveup();
 
 void tst_api() {
+    test_char_and_u32string_range();
     test_euf_completion_preserves_equivalence();
     test_ignore_binder_names();
     test_intblast_final_check_term_lifetime();
