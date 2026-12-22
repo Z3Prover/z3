@@ -6932,6 +6932,65 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The normalizer eliminates over equalities instead of asking a solver (2026-12-21)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. `farkas` found the multipliers of
+every linear step by an LP in a z3 solver of its own: SMT-LIB text, a
+solver, a check, the model read back, about 0.5 ms whatever the size. Most
+queries are no linear program. An `euf` lemma is split on its one
+disequality `t != 0` into `t < 0` and `t > 0` (an `s` step), each side a
+query whose premises are equalities and that one bound; so is every equality
+of two arguments of a congruence that no premise states, and every
+disequality of a full assignment in a case search with theory conflicts.
+With at most one bound there is nothing to optimize: the equalities
+contradict one another, or the bound's form is a sum of them and a constant
+on the wrong side, or there are no multipliers. Now `farkas` answers such a
+query (equalities, true constants, at most one `le` or `lt`) by exact
+elimination (`Equalities`), and every other query goes to the LP as before.
+Each equality that the earlier ones do not imply becomes a row
+`v + others + constant = 0` over its smallest variable; a row is reduced by
+the later rows only where it is used and is kept reduced then, and what
+each row is a sum of is recorded once and the multipliers of the premises
+are read off that at the end, so a chain x0 = x1 = ... = xn costs about its
+length in any order (32,000 equalities: 0.1 s; the LP took 0.9 s and 2.2 GB
+for 8,000). Numbers are integers until a coefficient other than 1 or -1 is
+divided by, Fractions then. The answer is the LP's (multipliers exist or
+not: 45,000 random systems against the base's `farkas`); the multipliers are
+those over the first equalities that suffice, where the LP returned any
+solution, so both sides of a split use the same premises and a trimmed
+lemma can be shorter, and a case search can learn another lemma from a
+theory conflict. z3check checks every multiplier as before.
+Normalizer before -> after, the whole route repeated on the same inputs
+with the same limits (2026-12-21; z3check's verdict is the same on each):
+QF_UF qg5 gensys_brn805 15.3 -> 4.1 s (21,604 solver queries -> 0; 47,120
+steps, certified), gensys_brn420 21.1 -> 4.3 s (32,214 -> 0; rejected as
+before for 11 lemmas of another kind), gensys_icl565 7.2 -> 3.2 s, qg7
+iso_brn043 3.15 -> 0.51 s (5,188 -> 0), gensys_icl1228 6.1 -> 1.1 s (12,424
+-> 5; its 5 obligations as before), gensys_icl1079 10.2 -> 2.8 s; QF_IDL
+vlsat3_c27 4.8 -> 2.2 s, plan-21 4.7 -> 3.3 s (3,369 -> 1,421: the rest are
+LPs over several bounds), qlock-4-10-9 6.2 -> 5.1 s; on saved logs QF_UFLIA
+mathsat hard20 5.5 -> 0.8 s, hard17 4.2 -> 0.9 s, medium12 1.5 -> 0.1 s. Of
+the 90 sample files with a saved trimmed log 12 are refused as before (a
+sort or an operator the route does not read); on 76 of the other 78 the
+verdict of z3check and the number of steps of each kind are the same (52
+certificates byte for byte), and the two others are QF_LRA files whose case
+searches learn another lemma: mode_cntrl.base (three steps fewer, accepted
+with its one obligation as before) and uart-18.base (rejected as before, 17
+obligations for 18, 55.3 -> 38.5 s). Left on gensys_brn805: `propagate`
+over a pool, 2.5 of the 4.0 s, and Z3's trimming, 14.7 s, now the longest
+stage of the route.
+Tests: `test_proof_to_lean_checker_equality_lemma_cost.py` counts the checks
+the normalizer asks of z3 solvers, a number that does not depend on the
+machine: at most 30 for 120 generated cells of one `euf` lemma each (240
+before, none now), at most 250 on QF_UF qg7/iso_brn043 (5,188, none), at
+most 1,000 on qg5/gensys_icl1228 with no more obligations (12,424, 5); and
+`farkas` against Z3 on 400 random systems of equalities with at most one
+bound, the queries that take the elimination and the ones that do not, a
+chain of 4,000 equalities in four orders at no more than 12 times the lines
+of one of 500 (8.0), and the multipliers of a redundant system.
+
 ### The normalizer's case search takes its decision from a heap (2026-12-19)
 
 Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,

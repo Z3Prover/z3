@@ -328,5 +328,27 @@
    "UNSOUND": 0
   },
   "note": "z3cert.py reads uninterpreted sorts: a constant of a sort is an integer variable of its own, a function to a sort an integer-valued application"
+ },
+ {
+  "round": "178",
+  "timestamp": "2026-12-22T01:59:30.306604+00:00",
+  "revision": "2d842a8cb5e6b72a63c10eb732779f99332ff723",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 14,
+   "PARTIAL": 2,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3cert.py: farkas eliminates over equalities (and at most one bound) instead of asking a z3 solver; no change to the checker or the certificate format"
  }
 ]

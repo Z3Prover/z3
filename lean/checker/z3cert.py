@@ -1559,14 +1559,138 @@ def lp_values(model, positions):
     return [Fraction(str(model.eval(z3.Real("y%d" % i), model_completion=True).as_fraction())) for i in positions]
 
 
+class Equalities:
+    """The equalities t = 0 among premises (key tuples), solved by exact elimination: what
+    `farkas` asks when at most one premise is a bound. With no second bound nothing is
+    optimized: the equalities contradict one another, or the bound's form is a sum of them and
+    a constant on the wrong side, or there are no multipliers. No z3 solver is made for that
+    (the solver around an LP of a few rows was most of the normalizer's time on lemmas over
+    equalities: the two sides of every `s` step).
+
+    `rows` takes a variable v to an equality v + others + constant = 0 whose other variables
+    are all larger: (others, constant, sum). A row is made from each equality that the rows
+    before it do not imply, with their variables eliminated from it; a later row's variable
+    is eliminated from an earlier row only when that row is used (`settled`), so a chain of
+    equalities x0 = x1 = ... = xn costs about its length in any order. `sums` says what each
+    row is a sum of: (position, scale, [(sum, factor)]) is scale * (the premise at `position`,
+    if any, + factor * an earlier sum, ...). The multipliers of the premises are read off
+    that at the end (`multipliers`): kept by row they would be the square of a chain's length.
+    Numbers are integers until a coefficient other than 1 or -1 is divided by (Fractions
+    then). Premises that are no equalities are passed over: the caller sees to them."""
+
+    def __init__(self, premises):
+        self.premises = premises
+        self.rows = {}
+        self.sums = []
+        self.contradiction = None  # multipliers that sum the equalities to a positive constant
+        for i, p in enumerate(premises):
+            if p[0] != "eq" or not p[2]:
+                continue
+            form, constant, used = self.reduced(p[1])
+            if not form:
+                if constant:
+                    self.contradiction = self.multipliers(i, used, 1 if constant > 0 else -1)
+                    return
+                continue
+            v = min(form)
+            f = form.pop(v)
+            scale = f if f == 1 or f == -1 else 1 / Fraction(f)
+            self.sums.append((i, scale, used))
+            self.rows[v] = ({w: c * scale for w, c in form.items()}, constant * scale, len(self.sums) - 1)
+
+    def settled(self, v):
+        """The row of v with no variable of another row in it: the rows of such variables are
+        settled first and then subtracted, and the row is kept that way. Without recursion: a
+        chain is as deep as it is long."""
+        rows, todo = self.rows, [v]
+        while todo:
+            u = todo[-1]
+            others, constant, total = rows[u]
+            inner = [w for w in others if w in rows]
+            unsettled = [w for w in inner if any(x in rows for x in rows[w][0])]
+            if unsettled:
+                todo.extend(unsettled)
+                continue
+            todo.pop()
+            if inner:
+                form, used = dict(others), [(total, 1)]
+                for w in inner:
+                    constant = self.subtract(form, constant, used, w)
+                self.sums.append((None, 1, used))
+                rows[u] = (form, constant, len(self.sums) - 1)
+        return rows[v]
+
+    def subtract(self, form, constant, used, v):
+        """Eliminate v from the form (variable -> coefficient, changed in place) by the row of
+        v, which is settled; the new constant. `used` gets the row's sum and its factor."""
+        others, shift, total = self.rows[v]
+        f = form.pop(v)
+        for w, c in others.items():
+            c = form.get(w, 0) - f * c
+            if c:
+                form[w] = c
+            else:
+                del form[w]
+        used.append((total, -f))
+        return constant - f * shift
+
+    def reduced(self, linear):
+        """The linear form (refcheck's: sorted (variable, coefficient) pairs and a constant) with
+        the rows' variables eliminated: variable -> coefficient, the constant, and the sums
+        subtracted, [(sum, factor)]."""
+        form, constant, used = {v: c for v, c in linear[0] if c}, linear[1], []
+        for v in [v for v in form if v in self.rows]:  # a settled row brings in no such variable
+            self.settled(v)
+            constant = self.subtract(form, constant, used, v)
+        return form, constant, used
+
+    def multipliers(self, position, used, sign=1):
+        """Integer multipliers, one per premise, of sign * (the premise at `position` + factor *
+        sum, ... over `used`): each sum is replaced by what it is a sum of, the latest first, and
+        the result is scaled by its least common denominator."""
+        weights = [0] * len(self.sums)
+        for j, c in used:
+            weights[j] += sign * c
+        found = {position: sign}
+        for k in range(len(weights) - 1, -1, -1):
+            weight = weights[k]
+            if weight:
+                i, scale, parts = self.sums[k]
+                weight *= scale
+                if i is not None:
+                    found[i] = weight  # one row at most is made from a premise
+                for j, c in parts:
+                    weights[j] += weight * c
+        scale = 1
+        for c in found.values():
+            scale = scale * c.denominator // math.gcd(scale, c.denominator)
+        return [int(found.get(j, 0) * scale) for j in range(len(self.premises))]
+
+    def refutation(self, position=None):
+        """Multipliers as `farkas` returns them for the equalities and the premise at
+        `position`, a bound t <= 0 or t < 0 (None: the equalities alone). None when the
+        equalities have a solution where the bound holds."""
+        if self.contradiction is not None or position is None:
+            return self.contradiction
+        bound = self.premises[position]
+        form, constant, used = self.reduced(bound[1])
+        if form or constant < 0 or (constant == 0 and bound[0] != "lt"):
+            return None
+        return self.multipliers(position, used)
+
+
 def farkas(premises):
     """Nonnegative integer multipliers (any sign on equalities) that sum the premises t_i <= 0,
     t_i < 0 and t_i = 0 to a contradiction (no variable left, and a positive constant, or zero with
-    a strict premise used), or None. Exact rational LP through z3, one equation per variable
+    a strict premise used), or None. Equalities and at most one bound are solved by elimination
+    (`Equalities`); anything else is an exact rational LP through z3, one equation per variable
     over the premises that mention it."""
     for i, p in enumerate(premises):  # a false constant premise alone suffices
         if p[0] == "const" and not p[1]:
             return [1 if j == i else 0 for j in range(len(premises))]
+    bounds = [i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
+    if len(bounds) <= 1 and all(p[0] in ("le", "lt", "const") or (p[0] == "eq" and p[2]) for p in premises):
+        return Equalities(premises).refutation(bounds[0] if bounds else None)
     columns, constants = lp_columns(premises)
     strict = [i for i, p in enumerate(premises) if p[0] == "lt"]
     rows = ["(>= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] in ("le", "lt")]

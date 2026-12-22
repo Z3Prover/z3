@@ -126,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-21 23:10 UTC on revision `628677393` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-22 01:59 UTC on revision `2d842a8cb` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -726,5 +726,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 175 | 2026-12-19 | `689233cc7` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | verified route: the normalizer's case search takes its decision from a heap of the unassigned variables instead of a pass over all of them (same decisions and certificates; scale) |
 | 176 | 2026-12-19 | `13e339870` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | z3check: the congruence step reads Bool arguments (one key, or both true or both false under the premises) |
 | 177 | 2026-12-21 | `628677393` | 31 | 8 | 1 | 17 | 21 | 14 | 0 | z3cert.py reads uninterpreted sorts: a constant of a sort is an integer variable of its own, a function to a sort an integer-valued application |
+| 178 | 2026-12-22 | `2d842a8cb` | 31 | 8 | 1 | 17 | 21 | 14 | 0 | z3cert.py: farkas eliminates over equalities (and at most one bound) instead of asking a z3 solver; no change to the checker or the certificate format |
 
 <!-- lean-rules:end -->
