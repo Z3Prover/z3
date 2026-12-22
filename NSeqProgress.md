@@ -8,9 +8,9 @@ issues users report. The [architecture tour](deck/) explains how the parts fit t
 
 ## Where things stand
 
-As of 2026-12-21, on master [`b79f20fc6`](https://github.com/Z3Prover/z3/commit/b79f20fc61d045371c3130208c5599d36b771be7)
-(2026-12-19). z3-5.5.0 is still the latest release: the fixes merged since 2026-12-06 are on master and in
-the Nightly pre-release of 2026-12-19, not yet in a release.
+As of 2026-12-22, on master [`3d30d3a1a`](https://github.com/Z3Prover/z3/commit/3d30d3a1ac0d59f46dfb429952bd77d05049e925)
+(2026-12-22). z3-5.5.0 is still the latest release: the fixes merged from 2026-12-06 to 2026-12-19 are on
+master and in the Nightly pre-release of 2026-12-19; #12199 and #12139, merged since, are on master only.
 
 The Lean proofs about the solver are in `lean/Z3SeqProofs/NSeq`. They prove the rules of the search
 sound against the semantics of the constraints, and the search and its unsat cache sound end to end: when
@@ -34,9 +34,17 @@ It has no `sorry` and no axiom declaration, and builds with `--trust=0` and warn
 nightly build of 2026-12-18 checked it on all four shards, and it has not changed since.
 
 Open: eight issues reported since the release, two of them with a fix in review (entries of 2026-12-21
-and 2026-12-15), and #12199, which makes proofs precise: the premises of a proof step become the facts
-that the Lean soundness argument uses (`WalkInv` in `Constraint`, `solve_valid` in `Soundness`). No
-external checker reads nseq proofs yet.
+and 2026-12-15). Proofs are precise since #12199, but no checker reads nseq proof steps yet; the verified
+Lean checker, which #12195 extended to congruence and integer `div` and `mod`, does not cover them.
+
+## Precise proofs and a model fix merged: 2026-12-22
+
+#12199 (entry of 2026-12-21) is merged: a proof step of nseq now lists the facts its rule used, the facts
+that the Lean soundness argument relies on (`WalkInv` in `Constraint`, `solve_valid` in `Soundness`).
+#12139 fixes a use-after-free in model construction for sequences whose elements are not characters,
+such as `(Seq Int)`: a fresh value was freed while the solver computed its length, which can surface
+as an internal error. z3-5.5.0 has the defect. A search on 2026-12-22 found no issue about the sequence
+solver filed since the review of 2026-12-21.
 
 ## Issues after the release, reviewed: 2026-12-21
 
