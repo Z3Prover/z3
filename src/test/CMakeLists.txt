@@ -95,6 +95,7 @@ add_executable(test-z3
   list.cpp
   main.cpp
   macro_decl_parameter.cpp
+  macro_finder_option.cpp
   map.cpp
   matcher.cpp
   memory.cpp
