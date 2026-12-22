@@ -11,12 +11,12 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 
 | File | What it holds |
 |---|---|
-| `Basic.lean` | linear forms (`Lin.tighten`, `Lin.noIntRoot`: an integer-valued form divided by the gcd of its coefficients), key nodes, the graph and its semantics (`value`, `holds`) |
+| `Basic.lean` | linear forms (`Lin.tighten`, `Lin.noIntRoot`: an integer-valued form divided by the gcd of its coefficients), key nodes, the graph and its semantics (`value`, `holds`; `ReadOverWrite`: two function symbols are the `select` and the `store` of arrays) |
 | `Keys.lean` | the normal forms of comparisons (`normLe`, `normLt`, `normEq`), the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
-| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
+| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), the array axioms (`storeLit`, `readOk`, `argsDiff`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
 | `Parse.lean` | the `z3cert 1` text format |
 | `Main.lean` | the `z3check` executable |
-| `Proof/*.lean` | the soundness proof |
+| `Proof/*.lean` | the soundness proof; `Proof/StoreModel.lean`: `ReadOverWrite` has a model (`readOverWrite_model`) |
 
 The certificate format is described at the top of `lean/checker/z3cert.py`, the untrusted
 normalizer that writes it from an SMT-LIB input and a Z3 `sat.smt` clause log.
@@ -69,8 +69,33 @@ does not cover" for why integers will do). Array variables read with `select` ne
 the checker either: `z3cert.py` reads an array sort as a sort of its own (`iv A (Array Int
 Int)`) and `(select A i)` as the application of a function `select` of that sort of which
 nothing is known, which is how Z3 reasons about them too when the input builds no array (the
-congruences of `select` are `c` steps). `store`, constant arrays and the other array operators
-are refused (`unsupported operator`), so no array axiom is checked or taken on trust. Sorts
+congruences of `select` are `c` steps). `(store a i v)` is the application of a function
+`store` of the array sort, and the two read-over-write axioms are a step of the checker (`w`,
+`storeLit` in `Check.lean`). What the step rests on is a formula of the graph, the node `arr
+SEL STO`: the function symbols `SEL` and `STO` are the `select` and the `store` of arrays
+(`ReadOverWrite` in `Basic.lean`: for every array `a`, indices `i..` and value `v`, the read of
+`STO a i.. v` at `i..` is `v`, and at any other indices `j..` it is the read of `a` there).
+`z3cert.py` writes that node for each array sort with a `store` and asserts it (an `A` line
+after the input's assertions), and a `w` step names the assertion, as an `a` step names its
+assertion. The step accepts a clause with the positive literal of an equality, in either
+order, of a read `SEL [S, j..]` of a written array `S = STO [a, i.., v]` (below the read, and
+Int-valued, as an array is) with either
+`v`, when every `j` is the `i` at its place (one node twice, or equal as a congruence step
+compares arguments) and, under an Int-valued read, `v` has an integer-valued linear form (an
+Int-valued application is its function's value rounded down); or `SEL [a, j..]`, Int-valued as
+the read is, when for some place the disequality of `i` and `j` has the key `true` (two
+numerals, `x` and `x + 1`) or the key of a premise (the complement of another literal of the
+clause, the `i = j` of Z3's lemma). Two indices are told apart by their linear forms only
+(`argsDiff`), so the second axiom at a Bool index (`(Array Bool Int)`: `p` and `q` with
+`(not (= p q))`) is not accepted, and a refutation that needs it has a failed step (`array
+lemma not justified`); two Bool indices with one truth value are equal for the first axiom, as
+for a congruence. Z3 logs each instance as a lemma with the hint `array`,
+and leaves `i = j` out of the clause when it is false at level 0: `z3cert.py`
+(`Normalizer.read_over_write`) writes the `w` step for the logged clause, or else for the
+negated literals of the hint, or for the hint's own, whichever the test accepts, then the
+logged clause by unit propagation. Constant arrays, `map`, lambdas, arrays with Bool elements
+and extensionality (Z3's `(_ array-ext 0)` in a log) are refused (`unsupported`): each needs
+an axiom of its own, and none is taken on trust. Sorts
 that take parameters and the other interpreted sorts (bit-vectors, datatypes) are refused
 (`unsupported sort`). Linear integer arithmetic (QF_LIA) is checked as far as Farkas
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
@@ -189,22 +214,50 @@ where it is met. (A declared sort may be named `Array(Int, Int)` or `BitVec(2)`,
 Z3 prints the array and the bit-vector sort; were the printed text the name, a constant of the
 declared sort and one of the array sort would be one node.)
 
-An array is an element of a sort of its own in the certificate, and `select` a function over
-that sort of which nothing is known: one sort for each array sort, one function for each.
-From a model of the input, take the arrays that the input's terms denote as the elements of
-that sort and the model's `select` as the function: a model of the reading, to which the
-argument for sorts above applies. This holds because `z3cert.py` reads nothing else over an
-array: an input with `store`, a constant array, a lambda or `map` is refused, not read with
+An array is an element of a sort of its own in the certificate, `select` a function over that
+sort and `store` a function to it: one sort for each array sort, one `select` and one `store`
+for each. Of `select` alone nothing is said. Where an array sort has a `store`, the
+certificate asserts the node `arr SEL STO`, which holds of an interpretation exactly when its
+two functions satisfy the two read-over-write axioms (`holds_arr`, `ReadOverWrite`), so the
+theorem then says: no model of the input's assertions in which these two functions are the
+`select` and the `store` of arrays. That assertion is part of the reading, like the rest of
+the graph: the checker's proof does not show that it is the right thing to assert, only that
+every `w` step follows from it. It is the right thing because a model of the input gives a
+model of the graph in which it holds. `ReadOverWrite` asks for the two axioms at every
+argument the two functions can be given, not only at the arrays, index tuples and elements of
+an array sort: at index lists of every length, at values as `value` gives them (a number and a
+truth value each; the value written counts by its number), and at an `a` that is no array's
+number. So take the arrays of the model, with elements and indices already numbers (the
+arguments for sorts above and for the reals; a Bool index is its truth value), as functions
+from all lists of such values to numbers: an array of the model is 0 at every list that is no
+index tuple of its sort. Close the finitely many arrays that the input's terms denote under
+writing any number to one cell, at any list, which gives countably many functions; number
+them, each array an integer of its own, and give an array variable the number of its array.
+Let the `store` function write a cell of the array with the given number (of some fixed array
+when the first argument is no array's number: no integer, another integer, or with the truth
+value `true`) and return the result's number, and let `select` read a cell of the array found
+the same way. Then `store` and `select` terms have the values the model gives them (writing a
+cell and extending by 0 commute), equalities between arrays keep their truth values (one
+array, one number), the other functions keep their values on the arguments that occur, and
+the two axioms hold at every argument, as `ReadOverWrite` asks. (This argument, that the
+models of the input are kept, is not formalized. What Lean does check is that the assertion
+can hold at all: `readOverWrite_model` in `Proof/StoreModel.lean` gives one interpretation in
+which every pair of a `select` and a `store` symbol satisfies `ReadOverWrite`, with an array
+the numbered list of its writes; so the theorem is not empty for a certificate with `arr`
+nodes on their account.) An application has a number for its
+value, so an array with Bool elements cannot be read this way (two stores that differ in the
+truth value written would be one number), and `z3cert.py` refuses it. It reads nothing else
+over an array: an input with a constant array, a lambda or `map` is refused, not read with
 those terms dropped or taken for one of their arguments. What is lost is completeness only
-(a refutation that needs an array axiom, extensionality among them, has a lemma no step
-justifies). In `z3cert.py` an
+(a refutation that needs extensionality has a lemma that is refused). In `z3cert.py` an
 array sort is the tuple of its parts (index sorts, value sort), each a sort of the graph,
 and an uninterpreted sort is its name, a string: `(Array Int |my sort|)` and `(Array Int my
 sort)`, an array of two indices, are two tuples, and no sort an input declares (`|(Array Int
-Int)|`) is an array sort. The `select` of an array sort is a function number of its own kind,
-whatever functions named `select` the input declares (Z3 lets none have the builtin's
-argument sorts; one over an array sort and other sorts, `(declare-fun select ((Array Int Int)
-Bool) Int)`, is that declared function, in the input and in the log). A declared sort named as Z3 prints an array sort of the same input
+Int)|`) is an array sort. The `select` and the `store` of an array sort are function numbers
+of their own kind, whatever functions named `select` and `store` the input declares (Z3 lets
+none have the builtin's argument sorts; one over an array sort and other sorts, `(declare-fun
+select ((Array Int Int) Bool) Int)`, is that declared function, in the input and in the log),
+and only the builtin pair of an array sort is asserted to satisfy the axioms. A declared sort named as Z3 prints an array sort of the same input
 (`|Array(Int, Int)|`) is still refused.
 
 An application's function is a number in the certificate, and the congruence step identifies

@@ -74,6 +74,7 @@ private def node (kind : String) (args : List String) : Except String Node := do
   | ">" => let (a, b) ← two; pure (.gt a b)
   | "=" => let (a, b) ← two; pure (.eq a b)
   | "distinct" => pure (.distinct xs)
+  | "arr" => let (sel, sto) ← two; pure (.arr sel sto)
   | _ => throw s!"unknown node kind {kind}"
 
 private def words (s : String) : List String := (s.splitOn " ").filter (· ≠ "")
@@ -125,6 +126,11 @@ def parse (text : String) : Except String Cert := do
           | "s", [b, a] => pure (Step.split id (← ints first) (← ints b) (← ints a))
           | "r", [hs] => pure (Step.rup id (← ints first) (← nats hs))
           | "c", [] => pure (Step.congr id (← ints first))
+          | "w", [] => match first with
+            | a :: lits => do
+              let some a := a.toNat? | throw s!"bad assertion index: {line}"
+              pure (Step.store id a (← ints lits))
+            | [] => throw s!"array axiom without assertion: {line}"
           | "o", _ => pure (Step.obligation id (← ints first))
           | "x", _ => pure (Step.unjustified id (← ints first))
           | _, _ => throw s!"unknown step: {line}"

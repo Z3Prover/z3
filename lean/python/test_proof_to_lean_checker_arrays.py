@@ -30,7 +30,8 @@ What the tests assert:
   lemmas that hold, which are accepted; certificates of the inputs with one node line changed;
 - what an array axiom would have to justify is not accepted: satisfiable inputs over `store`
   and a constant array with hand-written logs that state a read-over-write lemma that does not
-  hold. (The lemmas that do hold, `log array`, are a gap of their own and are not asserted.)
+  hold. (The lemmas that do hold, `log array`, are asserted since `store` is read, in
+  test_proof_to_lean_checker_store.)
 - array sorts are told apart, from each other and from what an input may declare. One name may
   be a constant of two array sorts, of an array sort and Int, of an array sort and a declared
   sort; (Array Int |my sort|) and (Array Int my sort), an array with two indices, differ only in
@@ -43,16 +44,18 @@ What the tests assert:
 - a function `select` that an input declares over an array sort (Z3 accepts one whose other
   argument sorts are not the array's index sorts) is that function, in the input and in the
   log, and not the select of the array sort (added after the review of the fix);
-- an input with `store` or a constant array is refused where the input is read, whatever the
-  log says: with the clause log of the input that a reading without the operator would make
-  of it, which names no `store` (added after the review).
+- an input with a constant array is refused where the input is read, whatever the log says:
+  with the clause log of the input that a reading without the operator would make of it (added
+  after the review). The inputs with `store` beside it were refused the same way until `store`
+  was read (iteration 180); they are satisfiable and stay not accepted with such a log, now
+  because a store is a term of its own.
 
 Before the fix every test fails at its first input ("unsupported sort: Array(...)"). The
 refusals pass before the fix for the wrong reason (nothing over an array is read); they are
 here for what the fix adds.
 
-Out of this module's reach, and not asserted: `store`, constant arrays and extensionality (the
-array axioms, `log array`); arrays with Bool elements ((select P i) as a formula is a Bool-valued
+Out of this module's reach, and not asserted: `store` (test_proof_to_lean_checker_store),
+constant arrays and extensionality; arrays with Bool elements ((select P i) as a formula is a Bool-valued
 function, "unsupported sort of the function"); an index Z3 rewrites ((select A (+ i 1)) against
 (select A (+ 1 i)): an obligation for the input clause).
 """
@@ -612,8 +615,13 @@ class CheckerArrayTests(unittest.TestCase):
                 self.certified(other, log)
                 source = source_of(assertions, DECLARATIONS)
                 self.not_accepted(source, log, model)
-                self.assertIn("unsupported operator", verified(source, log)["detail"],
-                              "the input is not refused where it is read")
+                if "as const" in " ".join(assertions):
+                    self.assertIn("unsupported operator", verified(source, log)["detail"],
+                                  "the input is not refused where it is read")
+                else:
+                    # a store is read (test_proof_to_lean_checker_store): a term of its own, so
+                    # the log of the input without it justifies nothing
+                    self.assertNotIn("unsupported", verified(source, log)["detail"])
 
 
 if __name__ == "__main__":

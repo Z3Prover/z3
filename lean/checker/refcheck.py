@@ -24,7 +24,9 @@ x - y <= 0; 2x + 6y - 5 = 0 is the constant false). A term's
 linear form is a pair (LIN, DEN): the value LIN / DEN, with DEN a positive integer; comparisons
 clear the denominators. An application of an uninterpreted function (node kinds fi, fr) is a
 variable too, of its own node: the keys do not relate it to its arguments. The congruence step
-(`c`, congruence_ok) does.
+(`c`, congruence_ok) does, and the array step (`w`, store_ok) relates a read of a written array
+to the value written and to the array below, for a pair of function numbers that an asserted
+node `arr SEL STO` says are the select and the store of arrays.
 
 Integer division by a numeral K that is not 0 (node kinds `div A K` and `mod A K D`: SMT-LIB's
 Euclidean div and mod, Lean's `/` and `%` on Int), of a term A with an integer-valued linear
@@ -184,10 +186,20 @@ def congruence_ok(nodes, keys, premises, lit, truths=()):
     if not (a < e and b < e):
         return False
     (ka, xa), (kb, xb) = nodes[a], nodes[b]
-    if ka not in APPLICATIONS or kb != ka or not xa or not xb or xa[0] != xb[0] or len(xa) != len(xb):
+    if ka not in APPLICATIONS or kb != ka or not xa or not xb or xa[0] != xb[0]:
         return False
-    for x, y in zip(xa[1:], xb[1:]):
-        if not (x < a and y < b):
+    return arguments_equal(nodes, keys, premises, truths, a, b, xa[1:], xb[1:])
+
+
+def arguments_equal(nodes, keys, premises, truths, na, nb, xs, ys):
+    """Whether the arguments xs of the application at node na and ys of the one at node nb are
+    equal pairwise when the premises hold: as many, each below its application, and each pair one
+    node twice, two terms with linear forms whose equality is true or a premise, or two formulas
+    with one truth value (Lean: Z3Checker.argsEq)."""
+    if len(xs) != len(ys):
+        return False
+    for x, y in zip(xs, ys):
+        if not (x < na and y < nb):
             return False  # an argument is below its application
         if x == y:
             continue
@@ -201,9 +213,69 @@ def congruence_ok(nodes, keys, premises, lit, truths=()):
     return True
 
 
+def arguments_differ(keys, premises, na, nb, xs, ys):
+    """Whether the arguments xs (of the node na) and ys (of nb) differ at some position when
+    the premises hold: two terms with linear forms whose disequality is true (two numerals, x
+    and x + 1) or a premise (Lean: Z3Checker.argsDiff)."""
+    for x, y in zip(xs, ys):
+        if x < na and y < nb and keys.lins[x] is not None and keys.lins[y] is not None:
+            key = norm_eq(frac_diff(keys.lins[x], keys.lins[y]), False)
+            if key == ("const", True) or key in premises:
+                return True
+    return False
+
+
+def read_of_store(nodes, select, store, x):
+    """The parts of a read of a written array at node x, or None: x is `select [s, js..]`,
+    Int-valued or not, with s below it, and s is the Int-valued `store [a, is.., v]`. Returns
+    (whether x is Int-valued, s, js, a, is, v) (Lean: Z3Checker.readOfStore)."""
+    kind, xs = nodes[x]
+    if kind not in APPLICATIONS or len(xs) < 2 or xs[0] != select or not xs[1] < x:
+        return None
+    skind, ys = nodes[xs[1]]
+    if skind != "fi" or len(ys) < 3 or ys[0] != store:
+        return None
+    return kind == "fi", xs[1], xs[2:], ys[1], ys[2:-1], ys[-1]
+
+
+def read_ok(nodes, keys, premises, truths, select, store, e, x, y):
+    """Whether the sides x and y of the equality node e are equal by a read-over-write axiom
+    of the function numbers select and store when the premises hold: x is a read of a written
+    array, `select [s, js..]` with s = `store [a, is.., v]`, and either js are the indices is
+    and y is the value v (integer-valued under an Int-valued read, which is rounded down), or y
+    is `select [a, js..]`, Int-valued as x is, and is and js differ at some position
+    (Lean: Z3Checker.readOk)."""
+    parts = read_of_store(nodes, select, store, x)
+    if parts is None:
+        return False
+    is_int, s, js, a, indices, v = parts
+    if arguments_equal(nodes, keys, premises, truths, s, x, indices, js) \
+            and arguments_equal(nodes, keys, premises, truths, e, s, (y,), (v,)) \
+            and (not is_int or (keys.lins[y] is not None and frac_is_int(keys.lins[y]))):
+        return True
+    kind, zs = nodes[y]
+    return kind in APPLICATIONS and len(zs) >= 2 and zs[0] == select and (kind == "fi") == is_int \
+        and arguments_equal(nodes, keys, premises, truths, y, s, zs[1:2], (a,)) \
+        and arguments_equal(nodes, keys, premises, truths, y, x, zs[2:], js) \
+        and arguments_differ(keys, premises, s, x, indices, js)
+
+
+def store_ok(nodes, keys, premises, truths, select, store, lit):
+    """Whether the literal is an instance of a read-over-write axiom of the function numbers
+    select and store under the premises (key tuples, with the key ids `truths`): the positive
+    literal of a node (= A B) whose sides, in either order, are a read of a written array and
+    what an axiom says it is (Lean: Z3Checker.storeLit)."""
+    e = lit - 1
+    if lit <= 0 or e >= len(nodes) or nodes[e][0] != "=" or len(nodes[e][1]) != 2:
+        return False
+    a, b = nodes[e][1]
+    return a < e and b < e and (read_ok(nodes, keys, premises, truths, select, store, e, a, b)
+                                or read_ok(nodes, keys, premises, truths, select, store, e, b, a))
+
+
 def children(kind, args):
     """The child nodes among a node's arguments: not a name, a numeral or a function number."""
-    if kind in ("iv", "rv", "bv", "k"):
+    if kind in ("iv", "rv", "bv", "k", "arr"):
         return ()
     if kind in DIVISIONS:
         return (args[0],) + tuple(args[2:])
@@ -329,6 +401,10 @@ class Keys:
                         L = frac_add(la, (lin_scale((((2 * args[2], 1),), 0), k), 1), -1)
             elif kind == "bv":
                 K = I(("b", n, True))
+            elif kind == "arr":
+                # the function numbers args are the select and the store of arrays: a formula
+                # about the interpretation, an atom of its own (Lean: Node.arr, ReadOverWrite)
+                K = I(("atom", n, True))
             elif kind == "T":
                 K = I(("const", True))
             elif kind == "F":
@@ -546,7 +622,7 @@ def farkas_ok(premises, coeffs):
 
 # The ` ; `-separated sections of a step line by its kind (Lean: Z3Checker.parse); `o` and `x`
 # lines end in free text.
-SECTIONS = {"a": 1, "d": 1, "t": 1, "c": 1, "f": 2, "r": 2, "s": 3}
+SECTIONS = {"a": 1, "d": 1, "t": 1, "c": 1, "w": 1, "f": 2, "r": 2, "s": 3}
 
 
 def check(text):
@@ -589,6 +665,8 @@ def check(text):
                 args = (Fraction(parts[2]), int(parts[3]))
             else:
                 args = tuple(int(a) for a in parts[2:])
+                if kind == "arr" and (len(args) != 2 or not all(NATURAL.fullmatch(w) for w in parts[2:])):
+                    raise ValueError("arr: two arguments")
             nodes.append((kind, args))
             continue
         if head == "A":
@@ -599,7 +677,7 @@ def check(text):
             raise ValueError("unknown step: " + line)  # as Z3Checker.parse: `t 1 -3 ; note` is not a step
         first = [int(x) for x in sections[0]] if head != "x" else [int(x) for x in sections[0]]
         cid = first[0]
-        if head in ("a", "d"):
+        if head in ("a", "d", "w"):
             idx, lits = first[1], first[2:]
         else:
             lits = first[1:]
@@ -627,6 +705,13 @@ def check(text):
         elif head == "c":
             truths = [keys.neg(keys.lit_key(l)) for l in lits]
             ok = any(congruence_ok(nodes, keys, [keys.kn[k] for k in truths], l, truths) for l in lits)
+        elif head == "w":
+            # the assertion idx is a node `arr SELECT STORE`: the clause is an axiom of that pair
+            named = nodes[assertions[idx]] if 0 <= idx < len(assertions) and assertions[idx] < len(nodes) else None
+            if named is not None and named[0] == "arr":
+                truths = [keys.neg(keys.lit_key(l)) for l in lits]
+                premises = [keys.kn[k] for k in truths]
+                ok = any(store_ok(nodes, keys, premises, truths, named[1][0], named[1][1], l) for l in lits)
         elif head == "r":
             value = {}
             for l in lits:

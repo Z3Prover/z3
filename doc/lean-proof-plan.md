@@ -7218,6 +7218,70 @@ value is known (`f(x = 12)` against `f(z = 12)` under `x = z`). Tests:
 `test_proof_to_lean_checker_bool_arguments.py` (35 whole inputs, hand-written
 logs, changed and hand-written certificates).
 
+### The verified checker has the read-over-write axioms of arrays (2026-12-21)
+
+Breadth of the verified route. `z3cert.py` read array variables and `select`
+and stopped at the first `store` (`unsupported operator: Store`), so `log
+array / Int, unit`, a class the scripts route accepts, was UNSUPPORTED on the
+verified route: the last parity entry of the arena. Now `(store a i.. v)` is
+the application of a function `store` of its array sort (`Graph.store`, from
+`Z3_OP_STORE` in the input and from the log, where the builtin is told from
+a declared function `store` by the sorts of its arguments, as `select` is),
+and `z3check` has a step for the two axioms, `w ID ASSERTION LIT...`
+(`Step.store`, `storeLit` in `Check.lean`, mirrored by `store_ok` in
+`refcheck.py`): the positive literal of an equality, either way round, of a
+read `SEL [S, j..]` of `S = STO [a, i.., v]` with `v`, when the indices are
+equal pairwise (as the congruence step compares arguments) and, under an
+Int-valued read, `v` is integer-valued; or with `SEL [a, j..]`, when the
+disequality of an `i` and the `j` at its place is true by its key or is a
+premise of the clause. The meaning: an interpretation of the function symbols
+is arbitrary, and under an arbitrary one the axioms do not hold. So that two
+symbols are the `select` and the `store` of arrays is a formula of the graph,
+the node `arr SEL STO`, whose truth value is that property of the
+interpretation (`ReadOverWrite` in `Basic.lean`; `value` is `noncomputable`
+since, which nothing compiled uses). The normalizer writes the node for each
+array sort with a `store` and asserts it after the input's assertions, and a
+`w` step names that assertion; the checker refuses a `w` step whose assertion
+is no such node. `check_sound` and `check_unsat` are stated as before and
+depend on Lean's three axioms only (`Proof/Store.lean`: `holds_arr`,
+`readOk_sound`, `storeLit_sound`). What is trusted is the reading, as for the
+rest of the graph: that the builtin `select` and `store` of an array sort
+satisfy read-over-write in a model of the input, coded as the README of
+`lean/Z3Checker` describes (arrays numbered, a countable set closed under
+writing a cell). That the input's models are kept is argued there and not
+proved in Lean; that some interpretation satisfies `ReadOverWrite` for every
+pair of a select and a store symbol at once is proved
+(`readOverWrite_model` in `Proof/StoreModel.lean`, an array as the numbered
+list of its writes), so the theorem is not empty for a certificate on account
+of its `arr` assertions. Arrays with Bool elements are refused (an
+application has a number for its value), as are constant arrays, `map`,
+lambdas and extensionality lemmas (`unsupported`). Two indices are told
+apart by their linear forms, so the second axiom at a Bool index is not
+accepted yet (a failed step; the first axiom at a Bool index is). In the normalizer the
+hint `array` goes to `Normalizer.read_over_write`: a `w` step for the logged
+clause, or for the negated literals of the hint (Z3 leaves `i = j` out of the
+clause when it is false at level 0), or for the hint's one equality (the
+first axiom, written with its sides exchanged), then the logged clause by
+unit propagation. Of the 12 QF_AUFLIA sample files with a saved trimmed log,
+all stopped at `Store` before; now 4 certify (storecomm_t3_pp_nf_ni_00010_009
+with 40 axiom steps, storecomm_t3_pp_sf_ni_00040_003 with 156,
+storeinv_t3_pp_sf_ai_00008_001 with 34, swap_t1_pp_sf_ai_00003_002 with 19,
+each in at most 0.1 s of normalizer), 3 stop at an extensionality lemma, 1
+keeps an obligation and 4 have 2 to 11 unjustified `euf` lemmas among 70,000
+to 176,000 congruence steps; the certificates of the other 53 files are
+byte-identical. Tests: `test_proof_to_lean_checker_store.py` (24 whole inputs
+with each assertion left out in turn, 10 changed certificates, 7 genuine and
+25 forged hand-written lemmas, stores misread, declared functions named
+`store` and `select`, two sample files, certificates with the asserted pair
+removed or changed, the statement of the theorem over `ReadOverWrite`,
+three `arr` nodes holding together, the 60 certificates that the forged
+lemmas become when the normalizer's own test of an instance is switched off,
+each refused by `z3check`, and reads at a Bool index),
+arena inputs `log-array/select-of-stored-array` and
+`log-array/select-at-either-index`. Arena round 180, verified route: `log
+array` UNSUPPORTED -> ACCEPT (3 of 3 units, 3 of 3 mutants rejected), rules
+accepted 15 -> 16; no parity entry is left.
+
 ### The verified route reads array variables and `select` (2026-12-21)
 
 Breadth of the verified route. `z3cert.py` refused every input with a

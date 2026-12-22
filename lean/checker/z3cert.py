@@ -32,6 +32,14 @@ and writes one line-based text certificate:
                               or two formulas other than ite with one truth value: one key
                               ((= x y) and (= y x)), or both true by the premises (each a
                               premise or the constant), or both false
+    w ID ASSERTION LIT...     a read-over-write axiom of arrays: the assertion is a node
+                              `arr SEL STO`, and one LIT is the positive literal of a node
+                              (= X Y), in either order, X = SEL [S, J..] a read of S = STO [A,
+                              I.., V], and either every J is the I at its place and Y is V (as
+                              a congruence step compares arguments; an Int-valued read needs an
+                              integer-valued Y), or Y = SEL [A, J..] and for some place the
+                              disequality of I and J is true by its key (two numerals) or is a
+                              premise (the complement of another LIT)
     o ID LIT... ; REASON      an obligation: the checker takes the clause as a hypothesis, and the
                               final theorem assumes that the assertions imply it
     x ID LIT... ; REASON      a step the normalizer could not justify (the checker rejects it)
@@ -40,7 +48,7 @@ A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of
 
 NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q,
 + A.., - A.., ~ A, * Q A, div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B,
-ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A..
+ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A.., arr SEL STO
 (iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
 application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
 the function's name after ` ; ` for the reader. The checker gives an application a value that
@@ -53,8 +61,16 @@ so an input with a model has one in which the elements are integers. An array so
 such a sort, one for each array sort, with the parts of the sort after the name (iv A (Array Int
 Int)), and (select A I..) as the application of a function `select` of that sort of which
 nothing is known (fi or fr): the arrays of a model are functions and its select applies them,
-so the model is one of this reading. No other array operator is read: an input with store or
-a constant array is refused, and nothing an array axiom would have to justify is checked.
+so the model is one of this reading. (store A I.. V) is the application of a function `store`
+of that sort (fi: an array is an element). For each array sort with a store the graph has the
+node `arr SEL STO`, SEL and STO the numbers of the sort's select and store, and the certificate
+asserts it after the input's assertions: the formula that the two functions satisfy the
+read-over-write axioms, (select (store a i v) i) = v and (select (store a i v) j) = (select a
+j) for j other than i. It is true of the arrays of a model, so asserting it is part of the
+reading, as the node of an input assertion is; what follows from it is the checker's to decide
+(the `w` step). No other array operator is read: an input with a constant array, map or a
+lambda is refused, and so is one over arrays with Bool elements or with an extensionality
+lemma in its log.
 div, mod: the integer quotient
 and remainder of the node A by the integer K, which is not 0: SMT-LIB's div and mod by a
 numeral, Euclidean division, so A = K * (div A K) + (mod A K) and 0 <= (mod A K) < |K|. D is
@@ -84,6 +100,7 @@ class Graph:
         self.arrays = set()  # the array sorts: tuples ("Array", index sort.., value sort)
         self.printed = set()  # how z3 prints the array sorts of the input
         self.read = {}  # the array sorts of the input by z3's id: (the z3 sort, its tuple)
+        self.axioms = {}  # the array sorts with a store: (select number, store number, the `arr` node)
 
     def uninterpreted(self, name, sort=None):
         """Note the uninterpreted sort `name` (sort: the z3 sort, for a sort of the input) and
@@ -105,8 +122,8 @@ class Graph:
     def array(self, indices, value, printed=None):
         """Note the array sort from the sorts `indices` to the sort `value` (sorts of this graph)
         and return it: the tuple ("Array", index.., value). An array sort is read as a sort of
-        its own, of which nothing is known but its `select` (see `select`). It is a tuple of its
-        parts and an uninterpreted sort is a string, so no name an input may give a sort
+        its own, known only through its `select` and its `store` (see there). It is a tuple of
+        its parts and an uninterpreted sort is a string, so no name an input may give a sort
         (`(Array Int Int)`) is an array sort, and two array sorts are one tuple only when their
         parts are the same sorts in the same places. printed: how z3 prints a sort of the input,
         `Array(Int, Int)`; a declared sort of that name beside the array sort stays refused, as
@@ -153,12 +170,50 @@ class Graph:
         and its index sorts to its value sort, of which nothing is known. The arrays of a model
         of the input are functions and its `select` applies them, which is one way to read a
         sort and a function over it: an input with a model has a model of this reading. That
-        holds while nothing else over an array is interpreted: `store`, constant arrays and
-        the other array operators are not read (from_z3 and Log.term refuse them)."""
+        holds beside `store` (see `store`); constant arrays and the other array operators are
+        not read (from_z3 and Log.term refuse them)."""
         array = self.sorts[args[0]] if args else None
         if not isinstance(array, tuple) or len(array) != len(args) + 1:
             raise ValueError("unsupported select of %d arguments" % len(args))
-        return self.application("select", (array,) + array[1:-1], array[-1], args, builtin=True)
+        return self.application("select", *self.reads(array), args, builtin=True)
+
+    @staticmethod
+    def reads(array):
+        """The (parameter sorts, sort) of the `select` of the array sort `array`: the one place
+        that says which function reads a sort, for a select node and for the pair of an `arr`
+        node (`store`)."""
+        return (array,) + array[1:-1], array[-1]
+
+    def store(self, args):
+        """Node of (store A I.. V), A of an array sort with as many index sorts as there are
+        nodes I: the application of a function `store` of that array sort, from the array sort,
+        its index sorts and its value sort to the array sort (an element of a sort: fi). The
+        first store of an array sort adds the node `arr SEL STO` for the sort (`axioms`), which
+        the certificate asserts: the sort's `select` and `store` satisfy the two read-over-write
+        axioms. That is true of the arrays of a model of the input, which are functions with
+        `store` writing one cell, so the model is one of this reading; and it is all that is
+        said of `store`. Arrays with Bool elements are refused: an application has a number
+        for its value, and the checker's axioms are about the number written."""
+        array = self.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args):
+            raise ValueError("unsupported store of %d arguments" % len(args))
+        if array[-1] == "Bool":
+            raise ValueError("unsupported sort of the elements of a store: Bool")
+        node = self.application("store", (array,) + array[1:], array, args, builtin=True)
+        if array not in self.axioms:
+            numbers = self.function("select", *self.reads(array), builtin=True), self.nodes[node][1][0]
+            self.axioms[array] = numbers + (self.node("arr", list(numbers), "Bool"),)
+        return node
+
+    def function(self, name, params, sort, builtin=False):
+        """The number of the function `name` from the sorts params to `sort`: one for each name
+        and signature, and for the `select` and the `store` of an array sort (builtin) one of
+        their own kind."""
+        signature = (name, tuple(params), sort, builtin)
+        if signature not in self.function_index:
+            self.function_index[signature] = len(self.functions)
+            self.functions.append(name)
+        return self.function_index[signature]
 
     def application(self, name, params, sort, args, builtin=False):
         """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
@@ -166,8 +221,8 @@ class Graph:
         certificate, so that the checker's theorem is about the function. A parameter or the
         value may be of an uninterpreted sort, by its name in the signature: f from U to U and f
         from V to V are two functions. A value of such a sort is read as an integer (fi). The
-        same holds of an array sort. builtin: the function is the `select` of an array sort,
-        which is no declared function, whatever an input declares."""
+        same holds of an array sort. builtin: the function is the `select` or the `store` of
+        an array sort, which is no declared function, whatever an input declares."""
         if not self.known(sort) or sort == "Bool":
             raise ValueError("unsupported sort of the function %s: %s" % (name, sort_text(sort)))
         for param in params:
@@ -175,11 +230,8 @@ class Graph:
                 raise ValueError("unsupported sort of an argument of %s: %s" % (name, sort_text(param)))
         if len(args) != len(params):
             raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
-        signature = (name, tuple(params), sort, builtin)
-        if signature not in self.function_index:
-            self.function_index[signature] = len(self.functions)
-            self.functions.append(name)
-        return self.node("fr" if sort == "Real" else "fi", [self.function_index[signature]] + list(args), sort)
+        number = self.function(name, params, sort, builtin)
+        return self.node("fr" if sort == "Real" else "fi", [number] + list(args), sort)
 
 
 _Z3_KINDS = {
@@ -215,6 +267,8 @@ def from_z3(graph, expr, memo):
                 memo[key] = graph.element(e.decl().name(), sort)
         elif e.decl().kind() == z3.Z3_OP_SELECT:
             memo[key] = graph.select([memo[c.get_id()] for c in children])
+        elif e.decl().kind() == z3.Z3_OP_STORE:
+            memo[key] = graph.store([memo[c.get_id()] for c in children])
         elif e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
             decl = e.decl()
             params = [sort_name(graph, decl.domain(i)) for i in range(decl.arity())]
@@ -392,6 +446,8 @@ class Log:
             raise ValueError("unsupported log operator: %s" % " ".join(map(str, head)))
         if head == "select" and self.selects(s[1:], args):
             return g.select(args)
+        if head == "store" and self.stores(s[1:], args):
+            return g.store(args)
         signature = self.signature(head, s[1:], args, declared)
         if signature is not None:
             return g.application(head, *signature, args)
@@ -431,6 +487,18 @@ class Log:
         if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:-1]:
             return True
         return not any(len(f[0]) == len(args) for f in self.functions.get("select", ()))
+
+    def stores(self, terms, args):
+        """Whether (store TERMS) of the log (nodes args) is the store of an array sort, which
+        the log does not declare: the first argument is of an array sort with that many indices,
+        and the others are of its index sorts and its value sort. As for `select` (`selects`),
+        Z3 lets an input declare a function `store` with other argument sorts only."""
+        array = self.graph.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args):
+            return False
+        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:]:
+            return True
+        return not any(len(f[0]) == len(args) for f in self.functions.get("store", ()))
 
     def signature(self, name, terms, args, sort):
         """The declared (parameter sorts, sort) of the function `name` applied to the log terms
@@ -1012,6 +1080,10 @@ class Normalizer:
             got = self.quotient_definition(lits)
             if got is not None:
                 return got
+        if name == "array" and isinstance(hint, list):
+            got = self.read_over_write(lits, hint, preferred)
+            if got is not None:
+                return got
         premises = [p for p in hint_literals(self.log, hint)]
         lemma = list(dict.fromkeys([-self.lit(p) for p in premises]))
         got = self.theory(lits)  # the logged clause itself, when it is the whole lemma
@@ -1040,6 +1112,36 @@ class Normalizer:
         h = self.rup_hint(lits, [got] + preferred)
         return self.fail(lits, "clause does not follow from its %s lemma" % name) if h is None else \
             self.emit("r", lits, " ; " + " ".join(map(str, h)))
+
+    def read_over_write(self, lits, hint, preferred):
+        """The steps of a lemma with the hint `array` that is an instance of a read-over-write
+        axiom: a `w` step for the instance, then the lemma. Returns the id of the lemma's step,
+        or None with nothing emitted. Z3 writes (select (store a i v) i) = v as a unit clause,
+        the hint the equality with its sides exchanged; and i = j or (select (store a i v) j) =
+        (select a j) with the two literals negated in the hint, the first left out of the
+        clause when it is false at level 0. So the instance is the logged clause, or the
+        negated literals of the hint, or the hint's literals: the first of the three that the
+        checker's own test (refcheck.store_ok) takes for an axiom of an array sort, and the
+        logged clause follows from it by unit propagation."""
+        stated = [self.lit(p) for p in hint_literals(self.log, hint)]
+        for clause in (lits, [-l for l in stated], stated):
+            clause = list(dict.fromkeys(clause))
+            truths = [self.k.neg(self.k.lit_key(l)) for l in clause]
+            premises = [self.k.kn[k] for k in truths]
+            for position, (select, store, _) in enumerate(self.g.axioms.values()):
+                if not any(refcheck.store_ok(self.g.nodes, self.k, premises, truths, select, store, l)
+                           for l in clause):
+                    continue
+                cid = self.emit("w", clause, prefix="%d " % (len(self.assertions) + position))
+                if sorted(clause) == sorted(lits):
+                    return cid
+                self.index(cid)
+                h = self.rup_hint(lits, [cid] + preferred)
+                if h is None:
+                    self.retract(len(self.out) - 1, {cid})
+                    return None
+                return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+        return None
 
     def quotient_definition(self, lits):
         """A lemma with the hint `arith` over quotients, from their definitions; its id, or None
@@ -2023,6 +2125,8 @@ def certificate(source, log_text):
             line += " ; " + " ".join(graph.functions[args[0]].split())
         lines.append(line)
     lines.extend("A %d" % a for a in assertions)
+    # for each array sort with a store: its select and store satisfy read-over-write (Graph.store)
+    lines.extend("A %d" % node for _, _, node in graph.axioms.values())
     lines.extend(norm.out)
     stats = {}
     for line in norm.out:

@@ -372,5 +372,27 @@
    "UNSOUND": 0
   },
   "note": "verified route: array variables and select read as a sort of its own and an uninterpreted function (z3cert.py)"
+ },
+ {
+  "round": "180",
+  "timestamp": "2026-12-22T07:48:06.569758+00:00",
+  "revision": "8f96e6af66f5cc9184a67628015c0c7248ff3fbb",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 16,
+   "PARTIAL": 1,
+   "FAIL": 1,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3check checks the read-over-write axioms of arrays (store read on the verified route)"
  }
 ]

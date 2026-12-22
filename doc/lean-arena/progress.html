@@ -12,9 +12,9 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 179: 78 inference rules, 57 with a unit test; 170 unit tests, 134 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 180: 78 inference rules, 57 with a unit test; 171 unit tests, 135 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 31 accept, 8 partial, 1 fail, 17 unsupported, 21 no case.</text>
-<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 15 accept, 1 partial, 1 fail, 7 unsupported, 10 no case.</text>
+<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 16 accept, 1 partial, 1 fail, 6 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
 Group: 
 Scripts: ACCEPT; verified checker: PARTIAL
@@ -1578,7 +1578,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll(x, Or(Not(x == a), P(x)))) == (ForAll(x, P(a))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="974.5" cy="726.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="726.0" r="1.9" fill="#c084fc"/></g>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 64 tests (63 aimed); accept: scripts 16, verified 15/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 65 tests (64 aimed); accept: scripts 16, verified 16/34</text>
 <g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: PARTIAL; verified checker: PARTIAL
@@ -2713,31 +2713,48 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 </g>
 <g data-rule="log array"><title>log array: an array axiom: read over write, extensionality
 Group: Clause log (sat.smt)
-Scripts: ACCEPT; verified checker: UNSUPPORTED
+Scripts: ACCEPT; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
-  Int, unit: ACCEPT / UNSUPPORTED, 1
+  Int, binary: ACCEPT / ACCEPT, 1
+  Int, unit: ACCEPT / ACCEPT, 2
 Unit tests (scripts / verified):
-  log-array/select-of-stored-array: ACCEPT / UNSUPPORTED</title>
+  log-array/select-at-either-index: ACCEPT / ACCEPT
+  log-array/select-of-stored-array: ACCEPT / ACCEPT</title>
 <rect x="276.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/>
 <path d="M318.0 913.0a11 11 0 0 0 0 22 Z" fill="#34d399"/>
-<path d="M318.0 913.0a11 11 0 0 1 0 22 Z" fill="#c084fc"/>
+<path d="M318.0 913.0a11 11 0 0 1 0 22 Z" fill="#34d399"/>
 <circle cx="318.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/>
 <line x1="318.0" y1="913.0" x2="318.0" y2="935.0" stroke="#111827" stroke-width="0.8"/>
 <text x="318.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">array</text>
 </g>
+<g data-rule="log-array/select-at-either-index scripts"><title>Unit test log-array/select-at-either-index (rule log array)
+Input: lean/python/data/arena/rules/log-array/select-at-either-index/input.smt2
+Exercises: a read of a store is the value written or the element below it, by a case split on the index
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, binary: ACCEPT (expects ACCEPT)
+    step Or(k == m, Store(P, k, w)[m] == P[m]): accepted, mutant rejected
+  Int, unit: ACCEPT (expects ACCEPT)
+    step w == Store(P, k, w)[k]: accepted, mutant rejected</title><circle cx="307.0" cy="913.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="307.0" cy="913.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-array/select-of-stored-array scripts"><title>Unit test log-array/select-of-stored-array (rule log array)
 Input: lean/python/data/arena/rules/log-array/select-of-stored-array/input.smt2
 Exercises: reading back the index just written by a store gives another value
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
-    step 1 == Store(A, x, 1)[x]: accepted, mutant rejected</title><circle cx="302.5" cy="924.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="302.5" cy="924.0" r="1.9" fill="#34d399"/></g>
+    step 1 == Store(A, x, 1)[x]: accepted, mutant rejected</title><circle cx="307.0" cy="935.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="307.0" cy="935.0" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-array/select-at-either-index verified"><title>Unit test log-array/select-at-either-index (rule log array)
+Input: lean/python/data/arena/rules/log-array/select-at-either-index/input.smt2
+Exercises: a read of a store is the value written or the element below it, by a case split on the index
+Route: verified checker (z3check): ACCEPT
+  Int, binary: ACCEPT (expects ACCEPT)
+    step Or(k == m, Store(P, k, w)[m] == P[m]): accepted, mutant rejected
+  Int, unit: ACCEPT (expects ACCEPT)
+    step w == Store(P, k, w)[k]: accepted, mutant rejected</title><circle cx="329.0" cy="913.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="329.0" cy="913.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-array/select-of-stored-array verified"><title>Unit test log-array/select-of-stored-array (rule log array)
 Input: lean/python/data/arena/rules/log-array/select-of-stored-array/input.smt2
 Exercises: reading back the index just written by a store gives another value
-Route: verified checker (z3check): UNSUPPORTED
-  Int, unit: UNSUPPORTED
-    step 1 == Store(A, x, 1)[x]: unsupported, mutant rejected
-      unsupported operator: Store</title><circle cx="333.5" cy="924.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="333.5" cy="924.0" r="1.9" fill="#c084fc"/></g>
+Route: verified checker (z3check): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step 1 == Store(A, x, 1)[x]: accepted, mutant rejected</title><circle cx="329.0" cy="935.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="329.0" cy="935.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log datatype"><title>log datatype: a datatype axiom: constructors, accessors, acyclicity
 Group: Clause log (sat.smt)
 Scripts: UNSUPPORTED; verified checker: UNSUPPORTED
@@ -3080,7 +3097,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <tr><td><code>log euf cc</code></td><td>Clause log (sat.smt)</td><td>an equality lemma that uses congruence (cc)</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>8: <code>argument-chain</code>, <code>binary-congruence</code>, <code>boolean-arguments</code>, <code>nested-congruence</code>, <code>select-equal-arrays</code>, <code>select-index</code>, <code>sort-congruence</code>, <code>sort-ite-branches</code></td></tr>
 <tr><td><code>log euf comm</code></td><td>Clause log (sat.smt)</td><td>an equality lemma that uses congruence up to commutativity (comm)</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>3: <code>equality-argument</code>, <code>equality-argument-beside-a-premise</code>, <code>swapped-equalities</code></td></tr>
 <tr><td><code>log alldiff</code></td><td>Clause log (sat.smt)</td><td>a lemma of distinct: two of its arguments are equal</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/log-alldiff/TEST/</code>)</td></tr>
-<tr><td><code>log array</code></td><td>Clause log (sat.smt)</td><td>an array axiom: read over write, extensionality</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>1/1 / 0/1</td><td>1: <code>select-of-stored-array</code></td></tr>
+<tr><td><code>log array</code></td><td>Clause log (sat.smt)</td><td>an array axiom: read over write, extensionality</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>2: <code>select-at-either-index</code>, <code>select-of-stored-array</code></td></tr>
 <tr><td><code>log datatype</code></td><td>Clause log (sat.smt)</td><td>a datatype axiom: constructors, accessors, acyclicity</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>0/2 / 0/2</td><td>2: <code>cyclic-list</code>, <code>tester-and-constructor</code></td></tr>
 <tr><td><code>log inst</code></td><td>Clause log (sat.smt)</td><td>an instance of a universal formula</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>0/1 / 0/1</td><td>1: <code>one-instance</code></td></tr>
 <tr><td><code>log bv</code></td><td>Clause log (sat.smt)</td><td>a bit-vector lemma without a named hint</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td>0/1 / 0/1</td><td>1: <code>one-bit-slices</code></td></tr>

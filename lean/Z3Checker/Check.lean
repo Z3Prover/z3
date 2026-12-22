@@ -17,16 +17,19 @@ inductive Step where
   | split (id : Nat) (lits : Array Int) (below above : Array Int)
   | rup (id : Nat) (lits : Array Int) (hints : Array Nat)
   | congr (id : Nat) (lits : Array Int)
+  | store (id assertion : Nat) (lits : Array Int)
   | obligation (id : Nat) (lits : Array Int)
   | unjustified (id : Nat) (lits : Array Int)
   deriving Repr, Inhabited
 
 def Step.lits : Step → Array Int
   | .assume _ _ l | .defn _ _ l | .taut _ l | .farkas _ l _ | .split _ l _ _ | .rup _ l _ | .congr _ l
+  | .store _ _ l
   | .obligation _ l | .unjustified _ l => l
 
 def Step.id : Step → Nat
   | .assume i _ _ | .defn i _ _ | .taut i _ | .farkas i _ _ | .split i _ _ _ | .rup i _ _ | .congr i _
+  | .store i _ _
   | .obligation i _ | .unjustified i _ => i
 
 structure Cert where
@@ -141,6 +144,92 @@ def congrLit (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (
         | some (.app f i xs), some (.app f' i' ys) =>
           f == f' && i == i' && argsEq g inf tab ps ts a b xs.toList ys.toList
         | _, _ => false
+    | _ => false
+
+/-! ## Arrays
+
+An array is read through two function symbols, a `select` and a `store`. That an interpretation
+makes them satisfy the two read-over-write axioms is a formula node of the graph (`Node.arr`,
+`ReadOverWrite`), true or false like any other, which a certificate asserts. The step below
+names such an assertion and checks that its clause is an instance of one of the two axioms for
+that pair of symbols. -/
+
+/-- Whether the arguments `xs` of the application at node `na` and `ys` of the one at node `nb`
+differ at some position when the premises `ps` hold: two terms with linear forms whose
+disequality is the constant `true` (two numerals, `x` and `x + 1`) or one of `ps`. -/
+def argsDiff (inf : Array Info) (ps : List KNode) (na nb : Nat) : List Nat → List Nat → Bool
+  | x :: xs, y :: ys =>
+    (x < na && y < nb &&
+      match inf[x]?.bind (·.lin), inf[y]?.bind (·.lin) with
+      | some lx, some ly =>
+        let k := normEq (lx.diff ly) false
+        k == .const true || ps.contains k
+      | _, _ => false) || argsDiff inf ps na nb xs ys
+  | _, _ => false
+
+/-- Whether node `y` is a term with an integer-valued linear form. -/
+def intValued (inf : Array Info) (y : Nat) : Bool :=
+  match inf[y]?.bind (·.lin) with
+  | some l => l.isInt
+  | none => false
+
+/-- The parts of a read of a written array at node `x`: `x` is `sel [s, js..]`, Int-valued or
+not, with `s` below it, and `s` is the Int-valued `sto [a, is.., v]`. -/
+def readOfStore (g : Array Node) (sel sto x : Nat) :
+    Option (Bool × Nat × List Nat × Nat × List Nat × Nat) :=
+  match g[x]? with
+  | some (.app f isInt xs) =>
+    match xs.toList with
+    | s :: js =>
+      match g[s]? with
+      | some (.app f' true ys) =>
+        match ys.toList with
+        | a :: rest =>
+          match rest.getLast? with
+          | some v =>
+            if f == sel && f' == sto && decide (s < x) then some (isInt, s, js, a, rest.dropLast, v)
+            else none
+          | none => none
+        | [] => none
+      | _ => none
+    | [] => none
+  | _ => none
+
+/-- Whether the nodes `x` and `y`, the sides of the equality node `e`, are equal by a
+read-over-write axiom of `sel` and `sto` when the premises `ps` hold, whose key ids are `ts`:
+`x` is `sel [s, js..]` with `s = sto [a, is.., v]`, and either
+- the indices `js` are the indices `is` (pairwise, as `argsEq` compares arguments) and `y` is
+  the value `v` (one node, or equal by `argsEq`); under an Int-valued read, which is rounded
+  down, `y` has to be integer-valued; or
+- `y` is `sel [a', js'..]`, Int-valued as `x` is, with `a'` the array `a` and `js'` the indices
+  `js` (by `argsEq`), and `is` and `js` differ at some position (`argsDiff`). -/
+def readOk (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
+    (sel sto e x y : Nat) : Bool :=
+  match readOfStore g sel sto x with
+  | some (isInt, s, js, a, is, v) =>
+    (argsEq g inf tab ps ts s x is js && argsEq g inf tab ps ts e s [y] [v] &&
+      (!isInt || intValued inf y)) ||
+    match g[y]? with
+    | some (.app f2 isInt2 zs) =>
+      match zs.toList with
+      | a2 :: js2 =>
+        f2 == sel && isInt2 == isInt && argsEq g inf tab ps ts y s [a2] [a] &&
+          argsEq g inf tab ps ts y x js2 js && argsDiff inf ps s x is js
+      | [] => false
+    | _ => false
+  | none => false
+
+/-- Whether `l` is an instance of a read-over-write axiom of `sel` and `sto` under the premises
+`ps`, whose key ids are `ts`: the positive literal of an equality node whose sides, in either
+order, are a read of a written array and what the axiom says it is (`readOk`). -/
+def storeLit (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
+    (sel sto : Nat) (l : Int) : Bool :=
+  let e := l.natAbs - 1
+  decide (l > 0) &&
+    match g[e]? with
+    | some (.eq a b) =>
+      a < e && b < e &&
+        (readOk g inf tab ps ts sel sto e a b || readOk g inf tab ps ts sel sto e b a)
     | _ => false
 
 /-- A clause under a partial assignment of nodes. -/
@@ -317,6 +406,11 @@ def stepOk (idx : Conjuncts) (c : Cert) (inf : Array Info) (tab : Tab) (db : Arr
   | .congr _ lits => match premisesOf inf tab lits, clauseKeys inf tab lits with
     | some ps, some ks => lits.toList.any (congrLit c.nodes inf tab ps (ks.map tab.negOf))
     | _, _ => false
+  | .store _ i lits =>
+    match c.assertions[i]?.bind (c.nodes[·]?), premisesOf inf tab lits, clauseKeys inf tab lits with
+    | some (.arr sel sto), some ps, some ks =>
+      lits.toList.any (storeLit c.nodes inf tab ps (ks.map tab.negOf) sel sto)
+    | _, _, _ => false
   | .obligation _ _ => true
   | .unjustified _ _ => false
 
