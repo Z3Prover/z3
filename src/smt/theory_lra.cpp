@@ -4359,8 +4359,17 @@ public:
     }
 
     bool get_value(enode* n, rational& val) {
-        theory_var v = n->get_th_var(get_id());            
+        theory_var v = n->get_th_var(get_id());
         if (!is_registered_var(v)) return false;
+        // When nlsat certified the model, the LP values of the columns in its cone
+        // need not satisfy the nonlinear constraints; mk_value uses the NRA values,
+        // and so must other theories that read arithmetic values (e.g., intblast).
+        if (use_nra_model()) {
+            auto const& an = nl_value(v, m_nla->tmp1());
+            if (!m_nla->am().to_rational(an, val))
+                return false;
+            return !is_int(n) || val.is_int();
+        }
         lpvar vi = get_lpvar(v);
         if (lp().has_value(vi, val)) {
             TRACE(arith, tout << expr_ref(n->get_expr(), m) << " := " << val << "\n";);

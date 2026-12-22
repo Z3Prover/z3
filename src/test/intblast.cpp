@@ -21,6 +21,9 @@ Abstract:
       rewriter.bv_int2bv=false.
     - if_eq folded only bit-vector numerals, never the integer ones it is
       called with, so a shift by a constant became a chain of ite.
+    - The legacy core read arithmetic values for intblast from the LP solver
+      even when nlsat had certified the model, so the bit-vector model did not
+      match the integer one (theory_lra::get_value ignored use_nra_model).
     - Known answers for band and shifts, whose operands are no longer wrapped in
       mod 2^sz when they are already in range.
 
@@ -51,8 +54,12 @@ namespace {
 
     // Runs an SMT-LIB script with intblast, in the legacy core or the SAT core,
     // and with model validation on.
-    std::string run(char const* script, bool sat_core) {
+    std::string run(char const* script, bool sat_core, char const* seed = nullptr) {
         Z3_global_param_reset_all();
+        if (seed) {
+            Z3_global_param_set("smt.random_seed", seed);
+            Z3_global_param_set("smt.elim_unconstrained", "false");
+        }
         Z3_global_param_set("tactic.default_tactic", "smt");
         Z3_global_param_set("smt.bv.solver", "2");
         Z3_global_param_set("sat.smt", sat_core ? "true" : "false");
@@ -191,6 +198,26 @@ namespace {
         )", "sat\ntrue\n");
     }
 
+    void test_nra_model_values() {
+        // urem by a variable becomes x = q * c + r. When nlsat certifies the
+        // nonlinear part, intblast must read the value of (ubv_to_int c) from the
+        // NRA model, as arith's own model does, not the LP value. The failing
+        // search depends on the seed.
+        char const* script = R"(
+            (declare-const a (_ BitVec 8))
+            (declare-const c (_ BitVec 8))
+            (assert (bvsle (bvurem (bvmul #x10 c) c) a))
+            (check-sat)
+            (eval (bvsle (bvurem (bvmul #x10 c) c) a))
+        )";
+        for (char const* seed : { "0", "1", "2", "3", "4", "5", "6", "7" }) {
+            std::string r = run(script, g_sat_core, seed);
+            if (r != "sat\ntrue\n")
+                std::cerr << (g_sat_core ? "sat core" : "legacy core") << " seed " << seed << ": got\n" << r;
+            ENSURE(r == "sat\ntrue\n");
+        }
+    }
+
     struct no_trail : public bv2int_translator_trail {
         void push(push_back_vector<expr_ref_vector> const&) override {}
         void push(push_back_vector<ptr_vector<app>> const&) override {}
@@ -243,5 +270,6 @@ void tst_intblast() {
         test_binding_stays_int();
         test_mul_by_even_constant_model();
         test_band_and_shifts();
+        test_nra_model_values();
     }
 }
