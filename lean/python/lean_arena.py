@@ -1619,7 +1619,8 @@ def section(data, rounds):
               "", "Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. "
               "**PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the "
               "route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors "
-              "and arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of "
+              "and arrays built with `store` in the verified checker). **NO CASE**: no test makes Z3 use the "
+              "rule yet, a gap of "
               "the catalog. "
               "**UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not "
               "apply to the rules of the legacy proof object.", "",

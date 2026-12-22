@@ -49,7 +49,13 @@ checker refuses a certificate that gives one number two names. iv NAME SORT: the
 of the uninterpreted sort SORT, a node for each name and sort. The checker has no sorts and
 reads no text after iv: an element of a sort is an integer variable to it, and a function to a
 sort is integer-valued (fi). Only =, distinct, ite and uninterpreted functions take an element,
-so an input with a model has one in which the elements are integers. div, mod: the integer quotient
+so an input with a model has one in which the elements are integers. An array sort is read as
+such a sort, one for each array sort, with the parts of the sort after the name (iv A (Array Int
+Int)), and (select A I..) as the application of a function `select` of that sort of which
+nothing is known (fi or fr): the arrays of a model are functions and its select applies them,
+so the model is one of this reading. No other array operator is read: an input with store or
+a constant array is refused, and nothing an array axiom would have to justify is checked.
+div, mod: the integer quotient
 and remainder of the node A by the integer K, which is not 0: SMT-LIB's div and mod by a
 numeral, Euclidean division, so A = K * (div A K) + (mod A K) and 0 <= (mod A K) < |K|. D is
 the node `div A K`: the checker reads the remainder as A - K * D after checking that D is that
@@ -75,6 +81,9 @@ class Graph:
         self.functions, self.function_index = [], {}
         self.quotients = False  # whether there is a div node
         self.usorts = {}  # the uninterpreted sorts by name: the z3 sort of the input, None for the log's
+        self.arrays = set()  # the array sorts: tuples ("Array", index sort.., value sort)
+        self.printed = set()  # how z3 prints the array sorts of the input
+        self.read = {}  # the array sorts of the input by z3's id: (the z3 sort, its tuple)
 
     def uninterpreted(self, name, sort=None):
         """Note the uninterpreted sort `name` (sort: the z3 sort, for a sort of the input) and
@@ -84,6 +93,8 @@ class Graph:
         name of the checker's own sorts, were Z3 to accept it, too."""
         if name in VAR_KIND or name == "Proof":
             raise ValueError("unsupported sort: an uninterpreted sort named %s" % name)
+        if name in self.printed:
+            raise ValueError("unsupported sort: %s is the name of two sorts" % name)
         known = self.usorts.setdefault(name, sort)
         if sort is not None and known is not None and not z3.eq(known, sort):
             raise ValueError("unsupported sort: %s is the name of two sorts" % name)
@@ -91,12 +102,39 @@ class Graph:
             self.usorts[name] = sort
         return name
 
+    def array(self, indices, value, printed=None):
+        """Note the array sort from the sorts `indices` to the sort `value` (sorts of this graph)
+        and return it: the tuple ("Array", index.., value). An array sort is read as a sort of
+        its own, of which nothing is known but its `select` (see `select`). It is a tuple of its
+        parts and an uninterpreted sort is a string, so no name an input may give a sort
+        (`(Array Int Int)`) is an array sort, and two array sorts are one tuple only when their
+        parts are the same sorts in the same places. printed: how z3 prints a sort of the input,
+        `Array(Int, Int)`; a declared sort of that name beside the array sort stays refused, as
+        it was before arrays were read."""
+        parts = tuple(indices) + (value,)
+        if not indices or not all(self.known(part) for part in parts):
+            raise ValueError("unsupported sort: an array over %s" % " ".join(map(sort_text, parts)))
+        if printed is not None:
+            if printed in self.usorts:
+                raise ValueError("unsupported sort: %s is the name of two sorts" % printed)
+            self.printed.add(printed)
+        self.arrays.add(("Array",) + parts)
+        return ("Array",) + parts
+
+    def known(self, sort):
+        """Whether `sort` is a sort of this graph: Bool, Int, Real, a noted uninterpreted sort
+        (a string) or a noted array sort (a tuple)."""
+        if isinstance(sort, tuple):
+            return sort in self.arrays
+        return isinstance(sort, str) and (sort in VAR_KIND or sort in self.usorts)
+
     def element(self, name, sort):
         """Node of the constant `name` of the uninterpreted sort `sort`: a variable of its own,
         one for each name and sort (SMT-LIB lets one name be a constant of several sorts, and of
         a sort and Int). The checker has no sorts: it reads the node as an integer variable (kind
         iv, the sort after the name for the reader), which is enough for a refutation, since a
-        model over a sort gives one over the integers (lean/Z3Checker/README.md)."""
+        model over a sort gives one over the integers (lean/Z3Checker/README.md). `sort` may be
+        an array sort, which is read as a sort of its own (see `array`)."""
         return self.node("iv", [name, sort], sort)
 
     def node(self, kind, args, sort):
@@ -109,20 +147,35 @@ class Graph:
         self.index[key] = len(self.nodes) - 1
         return len(self.nodes) - 1
 
-    def application(self, name, params, sort, args):
+    def select(self, args):
+        """Node of (select A I..), A of an array sort with as many index sorts as there are
+        nodes I: the application of a function `select` of that array sort, from the array sort
+        and its index sorts to its value sort, of which nothing is known. The arrays of a model
+        of the input are functions and its `select` applies them, which is one way to read a
+        sort and a function over it: an input with a model has a model of this reading. That
+        holds while nothing else over an array is interpreted: `store`, constant arrays and
+        the other array operators are not read (from_z3 and Log.term refuse them)."""
+        array = self.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args) + 1:
+            raise ValueError("unsupported select of %d arguments" % len(args))
+        return self.application("select", (array,) + array[1:-1], array[-1], args, builtin=True)
+
+    def application(self, name, params, sort, args, builtin=False):
         """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
         of the function (one per name and signature), then args. It stays an application in the
         certificate, so that the checker's theorem is about the function. A parameter or the
         value may be of an uninterpreted sort, by its name in the signature: f from U to U and f
-        from V to V are two functions. A value of such a sort is read as an integer (fi)."""
-        if not isinstance(sort, str) or (sort not in ("Int", "Real") and sort not in self.usorts):
-            raise ValueError("unsupported sort of the function %s: %s" % (name, sort))
+        from V to V are two functions. A value of such a sort is read as an integer (fi). The
+        same holds of an array sort. builtin: the function is the `select` of an array sort,
+        which is no declared function, whatever an input declares."""
+        if not self.known(sort) or sort == "Bool":
+            raise ValueError("unsupported sort of the function %s: %s" % (name, sort_text(sort)))
         for param in params:
-            if not isinstance(param, str) or (param not in VAR_KIND and param not in self.usorts):
-                raise ValueError("unsupported sort of an argument of %s: %s" % (name, param))
+            if not self.known(param):
+                raise ValueError("unsupported sort of an argument of %s: %s" % (name, sort_text(param)))
         if len(args) != len(params):
             raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
-        signature = (name, tuple(params), sort)
+        signature = (name, tuple(params), sort, builtin)
         if signature not in self.function_index:
             self.function_index[signature] = len(self.functions)
             self.functions.append(name)
@@ -158,8 +211,10 @@ def from_z3(graph, expr, memo):
         elif z3.is_const(e) and e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
             if sort in VAR_KIND:
                 memo[key] = graph.node(VAR_KIND[sort], [e.decl().name()], sort)
-            else:  # sort_name gives no other name than that of an uninterpreted sort
+            else:  # sort_name gives nothing else than an uninterpreted sort or an array sort
                 memo[key] = graph.element(e.decl().name(), sort)
+        elif e.decl().kind() == z3.Z3_OP_SELECT:
+            memo[key] = graph.select([memo[c.get_id()] for c in children])
         elif e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
             decl = e.decl()
             params = [sort_name(graph, decl.domain(i)) for i in range(decl.arity())]
@@ -192,16 +247,37 @@ _Z3_SORTS = {z3.Z3_BOOL_SORT: "Bool", z3.Z3_INT_SORT: "Int", z3.Z3_REAL_SORT: "R
 
 
 def sort_name(graph, sort):
-    """The name of a z3 sort in the graph: Bool, Int, Real, or the name of an uninterpreted sort
-    (noted in the graph). A sort is read by its kind and no other sort has a name here: z3
-    prints (Array Int Int) as `Array(Int, Int)`, which an input may declare as the name of a
-    sort of its own, and a name for both would make one node of two constants of the input."""
+    """The sort of the graph for a z3 sort: Bool, Int, Real, the name of an uninterpreted sort
+    or the tuple of an array sort (both noted in the graph). A sort is read by its kind, an
+    array sort part by part, and never by how z3 prints it: z3 prints (Array Int Int) as
+    `Array(Int, Int)`, which an input may declare as the name of a sort of its own, and one
+    name for both would make one node of two constants of the input."""
     kind = sort.kind()
     if kind in _Z3_SORTS:
         return _Z3_SORTS[kind]
     if kind == z3.Z3_UNINTERPRETED_SORT:
         return graph.uninterpreted(sort.name(), sort)
+    if kind == z3.Z3_ARRAY_SORT:
+        # taken apart, noted and printed once: every term and parameter of the sort comes here.
+        # (The z3 sort is kept with its tuple, so that its id is that of no other sort.)
+        key = sort.get_id()
+        if key not in graph.read:
+            arity = z3.Z3_get_array_arity(sort.ctx_ref(), sort.ast)
+            graph.read[key] = sort, graph.array([sort_name(graph, sort.domain_n(i)) for i in range(arity)],
+                                                sort_name(graph, sort.range()), printed=str(sort))
+        return graph.read[key][1]
     raise ValueError("unsupported sort: %s" % sort)
+
+
+def sort_text(sort):
+    """A sort of the graph for the reader (a node line, a message): an array sort as SMT-LIB
+    writes it, a part that is not a plain word between bars. Nothing is identified by this
+    text."""
+    if isinstance(sort, tuple):
+        return "(%s)" % " ".join(["Array"] + [sort_text(part) for part in sort[1:]])
+    if isinstance(sort, str) and (not sort or any(c.isspace() or c in "()|" for c in sort)):
+        return "|%s|" % sort
+    return str(sort)
 
 
 def numeral_of(graph, n):
@@ -312,6 +388,10 @@ class Log:
                 return g.node("T" if s == "true" else "F", [], "Bool")
             raise ValueError("unknown symbol in the log: %s" % s)
         head, args = s[0], [self.term(a) for a in s[1:]]
+        if not isinstance(head, str):  # an indexed operator, ((_ array-ext 0) A B) of an array lemma
+            raise ValueError("unsupported log operator: %s" % " ".join(map(str, head)))
+        if head == "select" and self.selects(s[1:], args):
+            return g.select(args)
         signature = self.signature(head, s[1:], args, declared)
         if signature is not None:
             return g.application(head, *signature, args)
@@ -337,6 +417,20 @@ class Log:
             kind = _LOG_KINDS[head]
             return g.node(kind, args, sort if kind == "+" else ("Bool" if kind != "ite" else g.sorts[args[1]]))
         raise ValueError("unsupported log operator: %s" % head)
+
+    def selects(self, terms, args):
+        """Whether (select TERMS) of the log (nodes args) is the select of an array sort, which
+        the log does not declare: the first argument is of an array sort with that many
+        indices, and the others are of its index sorts. Z3 lets no input declare a function
+        `select` with those argument sorts, and lets one declare it with others (over (Array
+        Int Int) and Bool): when an index is of another sort, the application is one of a
+        declared function `select` of that many parameters, if the log declares one."""
+        array = self.graph.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args) + 1:
+            return False
+        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:-1]:
+            return True
+        return not any(len(f[0]) == len(args) for f in self.functions.get("select", ()))
 
     def signature(self, name, terms, args, sort):
         """The declared (parameter sorts, sort) of the function `name` applied to the log terms
@@ -368,6 +462,13 @@ class Log:
             return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
         return self.graph.sorts[node]
 
+    def sort_of(self, s):
+        """The graph's sort for a sort of the log: (Array I.. V) is the array sort of its parts,
+        anything else is left as the log writes it."""
+        if isinstance(s, list) and len(s) >= 3 and s[0] == "Array":
+            return self.graph.array([self.sort_of(part) for part in s[1:-1]], self.sort_of(s[-1]))
+        return s
+
     def literal(self, s):
         if isinstance(s, list) and s[0] == "not":
             return -self.literal(s[1])
@@ -385,13 +486,14 @@ class Log:
                 name, params, sort = c[1], c[2], c[3]
                 if sort == "Proof":
                     continue
+                params, sort = [self.sort_of(param) for param in params], self.sort_of(sort)
                 if params:
                     overloads = self.functions.setdefault(name, [])
                     if (tuple(params), sort) not in overloads:
                         overloads.append((tuple(params), sort))
                     continue
-                if not isinstance(sort, str) or (sort not in VAR_KIND and sort not in self.graph.usorts):
-                    raise ValueError("unsupported sort in the log: %s" % sort)
+                if not self.graph.known(sort):
+                    raise ValueError("unsupported sort in the log: %s" % sort_text(sort))
                 known = self.sorts.get(name, sort)
                 if known != sort and not (isinstance(known, str) and known in VAR_KIND and sort in VAR_KIND):
                     # The log writes a constant by its name alone: which of the two is meant is
@@ -399,7 +501,7 @@ class Log:
                     # declaration is taken, as before sorts were read: Z3's log declares a
                     # constant before the first step that uses it.)
                     raise ValueError("unsupported: the log declares %s with the sorts %s and %s"
-                                     % (name, known, sort))
+                                     % (name, sort_text(known), sort_text(sort)))
                 node = self.graph.node(VAR_KIND[sort], [name], sort) if sort in VAR_KIND \
                     else self.graph.element(name, sort)
                 self.names[name], self.sorts[name] = node, sort
@@ -408,6 +510,7 @@ class Log:
                 if sort == "Proof":
                     self.proofs[name] = body
                 else:
+                    sort = self.sort_of(sort)
                     self.names[name], self.sorts[name] = self.term(body, sort), sort
             elif head in ("assume", "infer", "del"):
                 parts, hint, deps = list(c[1:]), None, None
@@ -1914,7 +2017,8 @@ def certificate(source, log_text):
     lines = ["z3cert 1"]
     for i, (kind, args) in enumerate(graph.nodes):
         # a name is joined on whitespace: a quoted symbol with a line break is not to end the line
-        line = "n %d %s %s" % (i, kind, " ".join(" ".join(map(str, args)).split())) if args else "n %d %s" % (i, kind)
+        words = " ".join(sort_text(a) if isinstance(a, tuple) else str(a) for a in args).split()
+        line = "n %d %s %s" % (i, kind, " ".join(words)) if args else "n %d %s" % (i, kind)
         if kind in refcheck.APPLICATIONS:
             line += " ; " + " ".join(graph.functions[args[0]].split())
         lines.append(line)

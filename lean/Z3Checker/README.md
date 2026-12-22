@@ -65,8 +65,14 @@ has no sorts: `z3cert.py` writes a constant of a sort as an integer variable of 
 NAME SORT`, one node for each name and sort) and a function to a sort as an integer-valued
 application (`fi`; the function number is one name and signature, the sorts by name), so an
 equality lemma over a sort is a linear step and a congruence a `c` step (see "What the theorem
-does not cover" for why integers will do). Sorts that take parameters and every interpreted
-sort (arrays, bit-vectors, datatypes) are refused (`unsupported sort`). Linear integer arithmetic (QF_LIA) is checked as far as Farkas
+does not cover" for why integers will do). Array variables read with `select` need nothing of
+the checker either: `z3cert.py` reads an array sort as a sort of its own (`iv A (Array Int
+Int)`) and `(select A i)` as the application of a function `select` of that sort of which
+nothing is known, which is how Z3 reasons about them too when the input builds no array (the
+congruences of `select` are `c` steps). `store`, constant arrays and the other array operators
+are refused (`unsupported operator`), so no array axiom is checked or taken on trust. Sorts
+that take parameters and the other interpreted sorts (bit-vectors, datatypes) are refused
+(`unsupported sort`). Linear integer arithmetic (QF_LIA) is checked as far as Farkas
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
 its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`
 is false), which covers the atoms Z3 divides before it logs them and the `cut` lemmas that
@@ -177,11 +183,29 @@ functions, of the input to be two nodes, or two numbers: SMT-LIB lets one name b
 several sorts, so `z3cert.py` makes a variable of a name and its sort, and a function number
 of a name and its signature with the sorts by name, and refuses an input in which one name
 stands for two sorts (the instances of a parametric sort, as Z3 prints them). A sort is read by
-its kind in Z3, never by how it is printed: only Bool, Int, Real and an uninterpreted sort
-have a name in the graph, and a term or a function over any other sort is refused where it is
-met. (A declared sort may be named `Array(Int, Int)` or `BitVec(2)`, which is how Z3 prints
-the array and the bit-vector sort; were the printed text the name, a constant of the declared
-sort and one of the array sort would be one node.)
+its kind in Z3, never by how it is printed: only Bool, Int, Real, an uninterpreted sort and an
+array sort are sorts of the graph, and a term or a function over any other sort is refused
+where it is met. (A declared sort may be named `Array(Int, Int)` or `BitVec(2)`, which is how
+Z3 prints the array and the bit-vector sort; were the printed text the name, a constant of the
+declared sort and one of the array sort would be one node.)
+
+An array is an element of a sort of its own in the certificate, and `select` a function over
+that sort of which nothing is known: one sort for each array sort, one function for each.
+From a model of the input, take the arrays that the input's terms denote as the elements of
+that sort and the model's `select` as the function: a model of the reading, to which the
+argument for sorts above applies. This holds because `z3cert.py` reads nothing else over an
+array: an input with `store`, a constant array, a lambda or `map` is refused, not read with
+those terms dropped or taken for one of their arguments. What is lost is completeness only
+(a refutation that needs an array axiom, extensionality among them, has a lemma no step
+justifies). In `z3cert.py` an
+array sort is the tuple of its parts (index sorts, value sort), each a sort of the graph,
+and an uninterpreted sort is its name, a string: `(Array Int |my sort|)` and `(Array Int my
+sort)`, an array of two indices, are two tuples, and no sort an input declares (`|(Array Int
+Int)|`) is an array sort. The `select` of an array sort is a function number of its own kind,
+whatever functions named `select` the input declares (Z3 lets none have the builtin's
+argument sorts; one over an array sort and other sorts, `(declare-fun select ((Array Int Int)
+Bool) Int)`, is that declared function, in the input and in the log). A declared sort named as Z3 prints an array sort of the same input
+(`|Array(Int, Int)|`) is still refused.
 
 An application's function is a number in the certificate, and the congruence step identifies
 applications by it; the name after ` ; ` on its node line is for the reader. `z3check` refuses

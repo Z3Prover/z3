@@ -44,8 +44,9 @@ before the fix for the wrong reason (nothing over a sort is read); they are here
 fix adds.
 
 Out of this module's reach, and not asserted: Bool-valued functions over a sort (`P (U) Bool`,
-"unsupported sort of the function P: Bool"); arrays (`log euf cc / equalities` of
-log-euf-cc/select-index and `log array`); inputs Z3 decides before the log
+"unsupported sort of the function P: Bool"); the array axioms (`log array`; array variables
+under `select` are read since iteration 179, test_proof_to_lean_checker_arrays.py); inputs Z3
+decides before the log
 ((distinct a b c) against (or (= a b) (= b c) (= a c)): an obligation for the input clause);
 applications whose Int arguments Z3 rewrites ((k (+ x 1)) against (k (+ 1 x))); Bool arguments
 that are equal by a congruence of their own ((fe (= a c)) against (fe (= b c)) under a = b).
@@ -333,6 +334,10 @@ ALSO_READ = [
      "(declare-const e Int) (declare-const e Real) (declare-const d Int) (declare-const d Real)\n"
      "(declare-const r Real)\n",
      ["(< (as e Int) (as d Int))", "(< (as d Int) (as e Int))", "(< (as e Real) r)"]),
+    # A row of NOT_READ until arrays were read (iteration 179); its other array row, a select
+    # of an array of elements, is "elements of a sort" in test_proof_to_lean_checker_arrays.py.
+    ("a function of an array of elements", "(declare-sort U 0) (declare-const A (Array Int U)) (declare-const a U)\n"
+     "(declare-fun f ((Array Int U)) U)\n", ["(= (f A) a)", "(not (= a (f A)))"]),
 ]
 # (what, declarations, assertions, the word of the refusal): inputs that are not read. The first
 # is unsatisfiable and its clause log declares d and e twice: the log writes a constant by its
@@ -341,10 +346,6 @@ NOT_READ = [
     ("a constant name at two sorts, both in the log", TWO_CONSTANTS + "(declare-fun h (V) Int)\n",
      ["(= (as e U) (as d U))", "(= (as e V) (as d V))",
       "(not (= (+ (h (as e U)) (h (as e V))) (+ (h (as d U)) (h (as d V)))))"], "unsupported: the log declares"),
-    ("an array of elements", "(declare-sort U 0) (declare-const A (Array Int U)) (declare-const x Int)\n"
-     "(declare-const y Int)\n", ["(= x y)", "(not (= (select A x) (select A y)))"], "unsupported sort"),
-    ("a function of an array", "(declare-sort U 0) (declare-const A (Array Int U)) (declare-const a U)\n"
-     "(declare-fun f ((Array Int U)) U)\n", ["(= (f A) a)", "(not (= a (f A)))"], "unsupported sort"),
     ("a datatype", "(declare-datatypes ((D 0)) (((one) (two))))\n(declare-const a D) (declare-const b D)\n"
      "(declare-const c D)\n", ["(distinct a b c)"], "unsupported sort"),
     ("a bit-vector argument", "(declare-sort U 0) (declare-fun f ((_ BitVec 2)) U) (declare-const a U)\n",

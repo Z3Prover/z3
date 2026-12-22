@@ -7218,6 +7218,71 @@ value is known (`f(x = 12)` against `f(z = 12)` under `x = z`). Tests:
 `test_proof_to_lean_checker_bool_arguments.py` (35 whole inputs, hand-written
 logs, changed and hand-written certificates).
 
+### The verified route reads array variables and `select` (2026-12-21)
+
+Breadth of the verified route. `z3cert.py` refused every input with a
+constant of an array sort ("unsupported sort: Array(Int, Int)"), so the arena
+class `log euf cc / equalities` (`log-euf-cc/select-index`: `i = j` gives
+`(select A i) = (select A j)`) was UNSUPPORTED there while the scripts route
+accepts it. When an input has array variables and `select` and builds no
+array, Z3 logs no array axiom: congruences of `select` (`cc` terms), equality
+lemmas, Tseitin clauses of an ite over arrays and arithmetic over the
+elements, which is what it logs over an uninterpreted sort. The change is in
+the normalizer alone: an array sort is read as a sort of its own
+(`Graph.array`; a constant is `iv A (Array Int Int)`), and `(select A i..)`
+as the application of a function `select` of that sort of which nothing is
+known (`Graph.select`, an `fi` or `fr` node). The arrays of a model of the
+input and its `select` are one interpretation of such a sort and function, so
+a refutation of the reading refutes the input (README of `lean/Z3Checker`,
+"What the theorem does not cover"; not formalized, like the argument for
+sorts it rests on). It holds because nothing else over an array is read:
+`store`, constant arrays, `map` and lambdas stay `unsupported operator`, and
+a lemma that needs an array axiom has no step that justifies it (12
+hand-written logs with a read-over-write claim that does not hold are not
+accepted). `lean/Z3Checker`, its proof and `refcheck.py` are unchanged.
+In the graph an array sort is the tuple of its parts (index sorts, value
+sort) and an uninterpreted sort is a string, so the two cannot be one sort
+whatever an input names its sorts (`|(Array Int Int)|`), and `(Array Int |my
+sort|)` and `(Array Int my sort)` are two tuples. The test generator's
+prototype named an array sort by a string made of its parts and compared that
+with the declared names: a sort named `|(Array Int Int) Int|` as the value of
+an array then had the name of an array with two indices, and a satisfiable
+input (`e = d` at one of the two sorts, not at the other) was accepted with a
+hand-written log; it is a test now. The `select` of an
+array sort has a function number of its own kind beside any declared function
+named `select` (Z3 refuses a declared `select` whose argument sorts are the
+builtin's). A declared sort named as Z3 prints an array sort of the same
+input (`|Array(Int, Int)|`) stays refused, as before. In the log, `(Array Int
+Int)` is read as the sort of a declaration, and `select` as the builtin when
+its first argument is of an array sort with that many indices and the other
+arguments are of its index sorts (the log does not declare it). When an
+index is of another sort and the log declares a function `select` of that
+many parameters, the term is an application of that function: Z3 accepts
+`(declare-fun select ((Array Int Int) Bool) Int)`, and an input that used it
+kept an obligation, its applications being read as the builtin in the log
+(review of the change; 6 of 801 generated inputs gain a certificate, none
+loses one). A log term with an indexed operator (`((_ array-ext 0) A
+B)`, Z3's extensionality lemma) is `unsupported log operator` (it was a
+TypeError). An array sort of the input is taken apart once (`Graph.read`,
+by Z3's id of the sort, not by its printed text: Z3 prints `(Array Int |Int,
+Int|)` and `(Array Int Int Int)` alike): before, every term and parameter of
+the sort took it apart and printed it again (2,000 constants of an array of
+arrays: `from_z3` 0.76 s, now 0.35 s, as over a declared sort). Arena round 179, verified route: `log euf cc` PARTIAL -> ACCEPT
+(9 of 9 units), rules accepted 14 -> 15; `log array` is still UNSUPPORTED
+(`unsupported operator: Store`). Of 37 small array inputs, 27 certify; the
+others need `store` or a constant array (5), an extensionality lemma (1),
+quantifiers (1), Bool elements (a Bool-valued `select`, 1) or an index Z3
+rewrites (`(select A (+ j 1))`, 2). No sample file reads arrays without
+writing them, so none changes status (12 QF_AX / QF_AUFLIA files with a saved
+log now stop at `unsupported operator: Store`; the certificates of the other
+53 are byte-identical). Tests: `test_proof_to_lean_checker_arrays.py` (25
+whole inputs with each assertion left out in turn, 26 hand-written lemmas,
+12 changed certificates, array sorts told apart from each other and from
+declared sorts written alike, 6 inputs with a declared function `select`
+over an array sort, 4 inputs with `store` or a constant array against the
+log of the input a reading without the operator would make), arena inputs `log-euf-cc/select-index`,
+`log-euf-cc/select-equal-arrays`, `log-euf/array-equality-chain`.
+
 ### The verified route reads uninterpreted sorts (2026-12-21)
 
 Breadth of the verified route. `z3cert.py` refused every input that declares
