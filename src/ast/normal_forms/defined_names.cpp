@@ -69,6 +69,7 @@ struct defined_names::impl {
     bool mk_name(expr * e, expr_ref & new_def, proof_ref & new_def_pr, app_ref & n, proof_ref & pr);
     void push_scope();
     void pop_scope(unsigned num_scopes);
+    void merge_scope() { m_lims.pop_back(); }
     void reset();
     void translate(impl const& src, ast_translation& tr);
 
@@ -336,6 +337,11 @@ void defined_names::push() {
 void defined_names::pop(unsigned num_scopes) {
     m_impl->pop_scope(num_scopes);
     m_pos_impl->pop_scope(num_scopes);
+}
+
+void defined_names::merge_scope() {
+    m_impl->merge_scope();
+    m_pos_impl->merge_scope();
 }
 
 void defined_names::reset() {
