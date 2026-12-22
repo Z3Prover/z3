@@ -136,7 +136,7 @@ divisor 0 by the parser: SMT-LIB leaves `(div x 0)` open, and Lean's `x / 0` is 
 covered: `rem`, `abs`, and inputs that Z3 decides before it logs anything (`(> (mod x 3) 2)`:
 the log is `(assume false)`, an obligation). Other
 theories are not supported yet: `z3cert.py` stops with `unsupported operator` or
-`unsupported sort`.
+`unsupported sort`, and at a quantifier with `unsupported term`.
 Each run writes `ex.*` into `D`, overwriting the
 previous one.
 
@@ -182,7 +182,9 @@ operations, hashing).
 ## What the theorem does not cover
 
 The assertions are the certificate's graph. That this graph is the SMT-LIB input is not
-proved: the normalizer builds it from Z3's parse of the input.
+proved: the normalizer builds it from Z3's parse of the input (`from_z3`: a node for each
+term, read from z3's handle by its declaration kind, its arguments and, where the operator
+does not give it, its sort; never from how z3 prints it).
 
 Real variables and Real-valued functions range over the rationals. For linear arithmetic
 this loses nothing: a set of linear constraints with rational coefficients that has a real

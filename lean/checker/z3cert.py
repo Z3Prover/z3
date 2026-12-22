@@ -85,6 +85,7 @@ import time
 from fractions import Fraction
 
 import z3
+from z3 import z3core as core
 
 import refcheck
 
@@ -100,6 +101,7 @@ class Graph:
         self.arrays = set()  # the array sorts: tuples ("Array", index sort.., value sort)
         self.printed = set()  # how z3 prints the array sorts of the input
         self.read = {}  # the array sorts of the input by z3's id: (the z3 sort, its tuple)
+        self.declared = {}  # the functions of the input by z3's id: (the z3 one, (name, parameter sorts, sort))
         self.axioms = {}  # the array sorts with a store: (select number, store number, the `arr` node)
 
     def uninterpreted(self, name, sort=None):
@@ -242,62 +244,111 @@ _Z3_KINDS = {
 }
 
 
+# The operators of _Z3_KINDS whose node is a formula whatever its arguments are: its sort is not
+# asked for. (The others, ite and the sums, have the sort of an argument.)
+_Z3_FORMULAS = frozenset(op for op, kind in _Z3_KINDS.items() if kind not in ("ite", "+", "-", "~"))
+
+
 def from_z3(graph, expr, memo):
-    """Node of a z3 expression, iteratively (inputs nest deeply)."""
-    stack = [(expr, False)]
+    """Node of a z3 expression, iteratively (inputs nest deeply). memo: the node of every
+    subterm read so far, by z3's id; the caller keeps the expressions alive, so an id is one
+    term.
+
+    A large input is read here node by node, so a node is read from its handle by z3's C
+    functions (z3.z3core), with no z3.ExprRef made for it: its id, whether it is an
+    application, its arguments and their ids once (kept on the stack until they are read), the
+    kind of its declaration once. Its sort is asked for only where the operator does not give
+    it, and the name and the sorts of a declared function once (`signature`). Nothing is read
+    from how z3 prints a term, a sort or a declaration."""
+    context, ctx = expr.ctx, expr.ctx_ref()
+    ast_id, ast_kind, get_sort, sort_kind = (core.Z3_get_ast_id, core.Z3_get_ast_kind, core.Z3_get_sort,
+                                             core.Z3_get_sort_kind)
+    num_args, app_arg, app_decl, decl_kind = (core.Z3_get_app_num_args, core.Z3_get_app_arg, core.Z3_get_app_decl,
+                                              core.Z3_get_decl_kind)
+
+    def sort_of(a):
+        """The sort of the graph for the sort of the term `a`."""
+        sort = _Z3_SORTS.get(sort_kind(ctx, get_sort(ctx, a)))
+        return sort if sort is not None else sort_name(graph, z3.ExprRef(a, context).sort())
+
+    def signature(declaration):
+        """The (name, sorts of the parameters, sort) of a declared function, read once: every
+        application of it comes here. (The z3 declaration is kept with what was read, so that
+        its id is that of no other declaration.)"""
+        number = core.Z3_get_func_decl_id(ctx, declaration)
+        found = graph.declared.get(number)
+        if found is None:
+            decl = z3.FuncDeclRef(declaration, context)
+            params = tuple([sort_name(graph, decl.domain(i)) for i in range(decl.arity())])
+            found = graph.declared[number] = decl, (decl.name(), params, sort_name(graph, decl.range()))
+        return found[1]
+
+    root = expr.as_ast()
+    root_key = ast_id(ctx, root)
+    stack = [(root, root_key, None)]
     while stack:
-        e, expanded = stack.pop()
-        key = e.get_id()
+        a, key, ids = stack.pop()
         if key in memo:
             continue
-        children = e.children()
-        if not expanded:
-            stack.append((e, True))
-            stack.extend((c, False) for c in children if c.get_id() not in memo)
-            continue
-        sort = sort_name(graph, e.sort())
-        if z3.is_int_value(e):
-            memo[key] = graph.node("k", [Fraction(e.as_long())], sort)
-        elif z3.is_rational_value(e):
-            memo[key] = graph.node("k", [Fraction(e.numerator_as_long(), e.denominator_as_long())], sort)
-        elif z3.is_const(e) and e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
-            if sort in VAR_KIND:
-                memo[key] = graph.node(VAR_KIND[sort], [e.decl().name()], sort)
-            else:  # sort_name gives nothing else than an uninterpreted sort or an array sort
-                memo[key] = graph.element(e.decl().name(), sort)
-        elif e.decl().kind() == z3.Z3_OP_SELECT:
-            memo[key] = graph.select([memo[c.get_id()] for c in children])
-        elif e.decl().kind() == z3.Z3_OP_STORE:
-            memo[key] = graph.store([memo[c.get_id()] for c in children])
-        elif e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
-            decl = e.decl()
-            params = [sort_name(graph, decl.domain(i)) for i in range(decl.arity())]
-            memo[key] = graph.application(decl.name(), params, sort_name(graph, decl.range()),
-                                          [memo[c.get_id()] for c in children])
-        elif e.decl().kind() == z3.Z3_OP_MUL:
-            args = [memo[c.get_id()] for c in children]
-            memo[key] = mul_node(graph, args, sort)
-        elif e.decl().kind() == z3.Z3_OP_DIV:
-            args = [memo[c.get_id()] for c in children]
-            memo[key] = div_node(graph, args)
-        elif e.decl().kind() in _Z3_DIVISIONS:
-            args = [memo[c.get_id()] for c in children]
-            memo[key] = division_node(graph, _Z3_DIVISIONS[e.decl().kind()], args)
-        elif e.decl().kind() in _Z3_KINDS:
-            kind = _Z3_KINDS[e.decl().kind()]
-            args = [memo[c.get_id()] for c in children]
-            if kind == "=" and z3.is_bool(children[0]):
+        if ids is None:
+            if ast_kind(ctx, a) not in _Z3_APPLICATIONS:
+                raise ValueError("unsupported term: %s" % not_an_application(ctx, a))
+            arguments = [app_arg(ctx, a, i) for i in range(num_args(ctx, a))]
+            ids = [ast_id(ctx, c) for c in arguments]
+            pending = [(c, k, None) for c, k in zip(arguments, ids) if k not in memo]
+            if pending:
+                stack.append((a, key, ids))
+                stack.extend(pending)
+                continue
+        declaration = app_decl(ctx, a)
+        op = decl_kind(ctx, declaration)
+        args = [memo[k] for k in ids]
+        if op in _Z3_KINDS:
+            kind = _Z3_KINDS[op]
+            if op == z3.Z3_OP_EQ and sort_kind(ctx, get_sort(ctx, app_arg(ctx, a, 0))) == z3.Z3_BOOL_SORT:
                 kind = "<=>"
                 if len(args) != 2:
                     raise ValueError("Bool equality of more than two arguments")
-            memo[key] = graph.node(kind, args, sort)
+            memo[key] = graph.node(kind, args, "Bool" if op in _Z3_FORMULAS else sort_of(a))
+        elif op == z3.Z3_OP_ANUM:  # an integer or a rational numeral; its value as z3 writes it, P or P/Q
+            sort = "Int" if sort_kind(ctx, get_sort(ctx, a)) == z3.Z3_INT_SORT else "Real"
+            memo[key] = graph.node("k", [Fraction(core.Z3_get_numeral_string(ctx, a))], sort)
+        elif op == z3.Z3_OP_UNINTERPRETED and args:
+            memo[key] = graph.application(*signature(declaration), args)
+        elif op == z3.Z3_OP_UNINTERPRETED:  # a constant: read once (the memo), so nothing of it is kept
+            name, sort = z3.FuncDeclRef(declaration, context).name(), sort_of(a)
+            if sort in VAR_KIND:
+                memo[key] = graph.node(VAR_KIND[sort], [name], sort)
+            else:  # sort_name gives nothing else than an uninterpreted sort or an array sort
+                memo[key] = graph.element(name, sort)
+        elif op == z3.Z3_OP_MUL:
+            memo[key] = mul_node(graph, args, sort_of(a))
+        elif op == z3.Z3_OP_DIV:
+            memo[key] = div_node(graph, args)
+        elif op in _Z3_DIVISIONS:
+            memo[key] = division_node(graph, _Z3_DIVISIONS[op], args)
+        elif op == z3.Z3_OP_SELECT:  # the array sort was read with the array, the first argument
+            memo[key] = graph.select(args)
+        elif op == z3.Z3_OP_STORE:
+            memo[key] = graph.store(args)
         else:
-            raise ValueError("unsupported operator: %s" % e.decl())
-    return memo[expr.get_id()]
+            sort_of(a)  # a term of a sort that is not read is refused for its sort
+            raise ValueError("unsupported operator: %s" % z3.FuncDeclRef(declaration, context))
+    return memo[root_key]
 
 
 VAR_KIND = {"Bool": "bv", "Int": "iv", "Real": "rv"}
 _Z3_SORTS = {z3.Z3_BOOL_SORT: "Bool", z3.Z3_INT_SORT: "Int", z3.Z3_REAL_SORT: "Real"}
+_Z3_APPLICATIONS = (z3.Z3_APP_AST, z3.Z3_NUMERAL_AST)  # the kinds of the terms with a declaration and arguments
+
+
+def not_an_application(ctx, a):
+    """What a term with no declaration and no arguments is, for its refusal. It is refused
+    where it is met: nothing under a quantifier or a lambda is looked at."""
+    kind = core.Z3_get_ast_kind(ctx, a)
+    if kind == z3.Z3_QUANTIFIER_AST:
+        return "a lambda" if core.Z3_is_lambda(ctx, a) else "a quantifier"
+    return "a bound variable" if kind == z3.Z3_VAR_AST else "not an application"
 
 
 def sort_name(graph, sort):

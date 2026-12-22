@@ -6932,6 +6932,63 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The normalizer reads the input by raw handles (2026-12-22)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. Before it looks at the log the
+normalizer reads the input: Z3 parses it and `from_z3` makes a node of the
+graph for every subterm. It walked the terms through z3's Python wrappers:
+`children()` twice a node (an `ExprRef` per child each time), the sort of
+every node, and a chain of `z3.is_int_value`, `z3.is_rational_value`,
+`z3.is_const` and `e.decl().kind()` (a `FuncDeclRef` each time), about 790
+Python-level calls and 45 microseconds a node, where Z3's parser takes half
+a microsecond. Nothing in it grew faster than the input, but on an input that
+is large beside its refutation it was the time of the whole route. Now a
+node is read from its handle by z3's C functions (`z3.z3core`), with no
+wrapper made for it: its id, whether it is an application, its arguments and
+their ids once (kept on the stack until they are read), the kind of its
+declaration once; its sort only where the operator does not give it (a
+connective, a comparison, an equality is a formula); the name and the sorts
+of a declared function once per declaration. 52 to 53 calls a node on the
+benchmark's family. A sort is still read by its kind and part by part
+(`sort_name`), a declaration by its name and signature, a numeral by its
+value (`Z3_get_numeral_string`, as the wrappers did), and nothing by how z3
+prints it. A numeral is told by its declaration kind (`Z3_OP_ANUM`): the
+ast kind `Z3_NUMERAL_AST` also covers `pi`, which stays refused as an
+operator. The graph is the one read before, node for node (nodes, their
+order, sorts, function numbers, the sorts noted): compared on 40,000 inputs
+(39,000 random ones over every operator read and refused, the test data, the
+z3test regressions and the SMT-LIB sample files under 3 MB); the refusals are
+the same but one: a quantifier, a lambda or a bound variable is refused as
+`unsupported term` and named (`unsupported term: a quantifier`) where it is
+met, where the wrappers raised their own `Z3 application expected` or the
+walk went on into the body and refused something there (a quantifier over
+bit-vectors was `unsupported sort: BitVec(4)`).
+Normalizer before -> after, the whole route repeated on the same inputs with
+the same limits (2026-12-22; the certificate is the same bytes on each and
+z3check accepts it): QF_IDL parity/10.700.graph (6.5 MB, 315,168 nodes, a
+trimmed log of 57 clauses) 16.4 -> 3.7 s (the reading 14.1 -> 1.5 s; the
+route 26.3 -> 12.4 s), parity/13.400.graph 5.2 -> 1.2 s (4.5 -> 0.5 s),
+mathsat PO4-10-PO4 14.1 -> 10.4 s, 20210312-Bouvier vlsat3_c27 2.2 -> 1.4 s;
+QF_LIA SMPT BART-PT-040/RC-14 1.6 -> 0.4 s; QF_UF sokoban.3.prop1_ab_br_max
+3.9 -> 3.3 s. The peak does not move (10.700.graph 891 -> 893 MB): it is
+the graph and the log's clauses, not the wrappers. Left on 10.700.graph: Z3's
+solve with the clause log, 6.6 s, now the longest stage; in the normalizer
+the reading 1.5 s, `Normalizer.__init__` 0.8 s, the steps 0.7 s.
+Tests: `test_proof_to_lean_checker_input_reading_cost.py` counts the
+Python-level calls of the normalizer for a whole certificate, a number that
+does not depend on the machine, and allows 250 for each node of the graph
+(811 to 826 before, 71 to 92 now): on parity/24.100.graph (the smallest file
+of the benchmark's family, in `data/`), on three generated shapes of 200
+cells that the refutation does not use (a wide conjunction of clauses over
+difference atoms; linear terms; applications, elements of a sort and
+arrays), and in the slow tier on the first shape at 100,012 nodes, each
+with the nodes of the input counted by kind and z3check on the certificate;
+and, with no count, the graph of an input over every operator read against
+the nodes the wrappers made, numerals made through the API by their value,
+19 refusals, and a term shared by assertions read once.
+
 ### The normalizer eliminates over equalities instead of asking a solver (2026-12-21)
 
 Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
