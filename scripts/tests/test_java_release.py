@@ -226,5 +226,75 @@ class JavaReleaseWorkflowTests(unittest.TestCase):
                              | {'tmp/java-release-packages/' + name for name in java_packages})
 
 
+    def test_release_wires_manylinux_libz3_wheel_for_linux_x64(self):
+        root = Path(__file__).resolve().parents[2]
+        release = (root / '.github/workflows/release.yml').read_text(encoding='utf-8')
+        java_pkg = release.split('  java-package:\n', 1)[1].split('\n  python-package:\n', 1)[0]
+        self.assertIn('manylinux-python-amd64', java_pkg)
+        self.assertIn('linux-libz3-wheel-artifact: ManyLinuxPythonBuildAMD64', java_pkg)
+        wf = (root / '.github/workflows/java-package-artifacts.yml').read_text(encoding='utf-8')
+        self.assertIn('linux-libz3-wheel-artifact:', wf)
+        self.assertIn('--libz3-wheel linux-x64=native-artifacts/libz3-wheel-linux-x64', wf)
+        self.assertIn('{os: ubuntu-24.04, platform: linux-x64, architecture: x64}', wf)
+
+    def test_collect_and_assemble_with_manylinux_libz3_wheel_override(self):
+        import json, zipfile
+        from mk_java_package import assemble, checked_zip, sha256
+        import workflow_inputs
+        version, runtime = workflow_inputs.source_version()
+        elf_zip_z3 = b'\x7fELF\x02\x01\x01' + b'\x00' * 11 + b'\x3e\x00' + b'FROM_NATIVE_ZIP'
+        elf_whl_z3 = b'\x7fELF\x02\x01\x01' + b'\x00' * 11 + b'\x3e\x00' + b'FROM_MANYLINUX_WHEEL'
+        elf_java = b'\x7fELF\x02\x01\x01' + b'\x00' * 11 + b'\x3e\x00' + b'JNI_GLIBC_2_4'
+        with tempfile.TemporaryDirectory() as temporary:
+            tmp = Path(temporary)
+            api_jar = tmp / 'com.microsoft.z3.jar'
+            with zipfile.ZipFile(api_jar, 'w') as zf:
+                zf.writestr('com/microsoft/z3/Native.class', b'\xca\xfe\xba\xbeapi')
+                zf.writestr('com/microsoft/z3/NativeLibraryLoader.class', b'\xca\xfe\xba\xbeloader')
+                zf.writestr('com/microsoft/z3/Context.class', b'\xca\xfe\xba\xbectx')
+            root_name = f'z3-{version}-x64-glibc-2.43'
+            native_dir = tmp / 'downloads' / 'java-native-linux-x64'
+            native_dir.mkdir(parents=True)
+            zip_path = native_dir / (root_name + '.zip')
+            with zipfile.ZipFile(zip_path, 'w') as zf:
+                zf.writestr(root_name + '/java/com.microsoft.z3.jar', api_jar.read_bytes())
+                zf.writestr(root_name + '/LICENSE.txt', b'MIT')
+                zf.writestr(root_name + '/bin/libz3.so', elf_zip_z3)
+                zf.writestr(root_name + '/bin/libz3java.so', elf_java)
+            expected = {'repository': 'example/z3', 'run_id': '999', 'run_attempt': '1', 'source_commit': 'b' * 40}
+            workflow_inputs.record(native_dir, native_dir, 'linux-x64', expected)
+
+            wheel_dir = tmp / 'downloads' / 'libz3-wheel-linux-x64'
+            wheel_dir.mkdir(parents=True)
+            wheel_path = wheel_dir / f'z3_solver-{runtime}-py3-none-manylinux_2_27_x86_64.whl'
+            with zipfile.ZipFile(wheel_path, 'w') as zf:
+                zf.writestr('z3/lib/libz3.so', elf_whl_z3)
+
+            collected = tmp / 'collected'
+            workflow_inputs.collect(
+                tmp / 'downloads', collected, ['linux-x64'], expected,
+                libz3_wheels={'linux-x64': wheel_dir},
+            )
+            lock = json.loads((collected / 'inputs.json').read_text(encoding='utf-8'))
+            prep = json.loads((collected / 'preparation.json').read_text(encoding='utf-8'))
+            self.assertEqual(lock['platforms']['linux-x64']['libz3_wheel']['name'], wheel_path.name)
+
+            out_dir = tmp / 'out'
+            assemble(lock, collected, (collected / 'prepared-api.jar').read_bytes(), prep,
+                     out_dir, ['linux-x64'], None, 'z3', version, release=True)
+            jar_entries = checked_zip((out_dir / f'z3-{version}-linux-x64.jar').read_bytes())
+            self.assertEqual(jar_entries['com/microsoft/z3/native/linux-x64/libz3.so'], elf_whl_z3)
+            self.assertEqual(jar_entries['com/microsoft/z3/native/linux-x64/libz3java.so'], elf_java)
+            prov = json.loads(jar_entries['META-INF/z3/provenance.json'].decode('utf-8'))
+            self.assertEqual(prov['libraries']['libz3.so'], sha256(elf_whl_z3))
+            self.assertEqual(prov['release_asset']['libz3_wheel']['sha256'], sha256(wheel_path.read_bytes()))
+
+            # Tampered wheel checksum must be rejected
+            bad_lock = json.loads(json.dumps(lock))
+            bad_lock['platforms']['linux-x64']['libz3_wheel']['sha256'] = '0' * 64
+            with self.assertRaises(ValueError):
+                assemble(bad_lock, collected, (collected / 'prepared-api.jar').read_bytes(), prep,
+                         tmp / 'out_bad', ['linux-x64'], None, 'z3', version, release=True)
+
 if __name__ == '__main__':
     unittest.main()

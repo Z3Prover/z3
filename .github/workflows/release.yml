@@ -776,12 +776,13 @@ jobs:
 
   java-package:
     name: "Package and validate Java release artifacts"
-    needs: [ubuntu-build, ubuntu-arm64, windows-build-x64, mac-build-arm64]
+    needs: [ubuntu-build, ubuntu-arm64, windows-build-x64, mac-build-arm64, manylinux-python-amd64]
     permissions:
       contents: read
     uses: ./.github/workflows/java-package-artifacts.yml
     with:
       linux-artifact: UbuntuBuild
+      linux-libz3-wheel-artifact: ManyLinuxPythonBuildAMD64
       linux-arm64-artifact: UbuntuArm64
       windows-artifact: WindowsBuild-x64
       macos-artifact: MacArm64
