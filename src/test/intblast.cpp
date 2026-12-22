@@ -34,6 +34,8 @@ Abstract:
 #include "ast/bv_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/bv2int_translator.h"
+#include "ast/rewriter/expr_safe_replace.h"
+#include "ast/rewriter/th_rewriter.h"
 #include "util/debug.h"
 #include <iostream>
 #include <string>
@@ -260,10 +262,88 @@ namespace {
             ENSURE(bv.is_bv_ashr(e) || !has_ite(r));
         }
     }
+
+    // Translates every operator over operands of every shape and compares the
+    // value of the translation with the value of the bit-vector term. The
+    // terms are not simplified first, so numerals that are out of range, such
+    // as 272 for (bvshl #x88 #x01), reach the translator. In a debug or
+    // sanitizer build this also finds fresh terms that are not held.
+    void test_all_operators() {
+        ast_manager m;
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        arith_util a(m);
+        th_rewriter rw(m);
+        no_trail trail;
+        family_id fid = bv.get_family_id();
+        unsigned const sz = 8;
+        auto num = [&](unsigned n) { return expr_ref(bv.mk_numeral(n, sz), m); };
+        expr_ref x(m.mk_const("x", bv.mk_sort(sz)), m), y(m.mk_const("y", bv.mk_sort(sz)), m);
+
+        expr_ref_vector args(m);
+        args.push_back(x);
+        args.push_back(y);
+        for (unsigned n : { 0, 1, 3, 16, 0x88 })
+            args.push_back(num(n));
+        // 272, 288, 320 and 384: 16, 32, 64 and 128 after reduction.
+        for (unsigned n : { 0x88, 0x90, 0xa0, 0xc0 })
+            args.push_back(bv.mk_bv_shl(num(n), num(1)));
+        args.push_back(bv.mk_bv_add(x, y));
+        args.push_back(bv.mk_bv_sub(num(1), num(5)));
+        args.push_back(m.mk_ite(bv.mk_ule(x, y), bv.mk_bv_shl(num(0x88), num(1)), bv.mk_bv_sub(x, y)));
+
+        expr_ref_vector terms(m);
+        for (expr* s : args) {
+            for (decl_kind k : { OP_BNOT, OP_BNEG })
+                terms.push_back(m.mk_app(fid, k, s));
+            terms.push_back(bv.mk_zero_extend(3, s));
+            terms.push_back(bv.mk_sign_extend(3, s));
+            terms.push_back(bv.mk_extract(5, 2, s));
+            for (decl_kind k : { OP_ROTATE_LEFT, OP_ROTATE_RIGHT }) {
+                parameter p(3);
+                terms.push_back(m.mk_app(fid, k, 1, &p, 1, &s));
+            }
+            for (expr* t : args) {
+                for (decl_kind k : { OP_BADD, OP_BSUB, OP_BMUL, OP_BUDIV, OP_BUREM, OP_BSDIV, OP_BSREM, OP_BSMOD,
+                                     OP_BSHL, OP_BLSHR, OP_BASHR, OP_BAND, OP_BOR, OP_BXOR, OP_BNAND,
+                                     OP_BXNOR, OP_CONCAT, OP_BCOMP, OP_EXT_ROTATE_LEFT, OP_EXT_ROTATE_RIGHT,
+                                     OP_ULEQ, OP_UGEQ, OP_ULT, OP_UGT, OP_SLEQ, OP_SGEQ, OP_SLT, OP_SGT })
+                    terms.push_back(m.mk_app(fid, k, s, t));
+                terms.push_back(m.mk_eq(s, t));
+            }
+        }
+
+        std::pair<unsigned, unsigned> const values[] = { {0, 0}, {200, 5}, {7, 130}, {255, 16} };
+        for (expr* e : terms) {
+            bv2int_translator t(m, trail);
+            t.ensure_translated(e);
+            expr_ref r(t.translated(e), m);
+            for (auto [vx, vy] : values) {
+                expr_safe_replace subst(m);
+                subst.insert(x, num(vx));
+                subst.insert(y, num(vy));
+                expr_ref expected(e, m), actual(r, m);
+                subst(expected);
+                subst(actual);
+                rw(expected);
+                rw(actual);
+                rational v1, v2;
+                unsigned width = 0;
+                bool ok = m.is_bool(e) ? expected == actual && (m.is_true(actual) || m.is_false(actual))
+                    : bv.is_numeral(expected, v1, width) && a.is_numeral(actual, v2) &&
+                      v1 == mod(v2, rational::power_of_two(width));
+                if (!ok)
+                    std::cerr << mk_pp(e, m) << " for x = " << vx << ", y = " << vy << ": expected " << expected
+                              << ", got " << actual << "\nfrom " << r << "\n";
+                ENSURE(ok);
+            }
+        }
+    }
 }
 
 void tst_intblast() {
     test_if_eq_folds_int_numerals();
+    test_all_operators();
     for (bool sat_core : { false, true }) {
         g_sat_core = sat_core;
         test_lshr_dividend();
