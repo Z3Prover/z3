@@ -33,6 +33,7 @@
 #include "util/scoped_timer.h"
 #include "util/nat_set.h"
 #include "ast/ast_pp.h"
+#include "ast/bv_decl_plugin.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/proofs/lp_proof.h"
 #include "ast/rewriter/th_rewriter.h"
@@ -2924,6 +2925,30 @@ public:
     }
 
 
+    // x is known to lie in [0, 2^sz) in every model, so (mod x 2^sz) = x.
+    bool is_bv_bounded(expr* x, unsigned sz) {
+        rational r;
+        unsigned sz2 = 0;
+        expr* u = nullptr, * v = nullptr;
+        if (a.is_numeral(x, r))
+            return !r.is_neg() && r < rational::power_of_two(sz);
+        bv_util bv(m);
+        if (bv.is_ubv2int(x, u))
+            return bv.get_bv_size(u) <= sz;
+        if (a.is_mod(x, u, v) && a.is_numeral(v, r))
+            return r.is_pos() && r <= rational::power_of_two(sz);
+        if (a.is_band(x, sz2, u, v) || a.is_shl(x, sz2, u, v) || a.is_lshr(x, sz2, u, v) || a.is_ashr(x, sz2, u, v))
+            return sz2 <= sz;
+        return false;
+    }
+
+    // (mod x 2^sz), or x itself when it is already in range.
+    expr_ref mk_bv_mod(expr* x, unsigned sz) {
+        if (is_bv_bounded(x, sz))
+            return expr_ref(x, m);
+        return expr_ref(a.mk_mod(x, a.mk_int(rational::power_of_two(sz))), m);
+    }
+
     bool check_bv_term(app* n) {
         unsigned sz = 0;
         expr* _x = nullptr, * _y = nullptr;
@@ -2946,11 +2971,13 @@ public:
         rational N = rational::power_of_two(sz);
         valx = mod(valx, N);
         valy = mod(valy, N);
-        expr_ref x(a.mk_mod(_x, a.mk_int(N)), m);
-        expr_ref y(a.mk_mod(_y, a.mk_int(N)), m);
+        expr_ref x = mk_bv_mod(_x, sz);
+        expr_ref y = mk_bv_mod(_y, sz);
         SASSERT(0 <= valn && valn < N);
         
         // x mod 2^{i + 1} >= 2^i means the i'th bit is 1.
+        // Bits of x and y are taken from _x and _y: for i < sz,
+        // (mod (mod t 2^sz) 2^{i+1}) = (mod t 2^{i+1}) for every integer t.
         auto bitof = [&](expr* x, unsigned i) { 
             expr_ref r(a.mk_mod(x, a.mk_int(rational::power_of_two(i+1))), m);
             r = a.mk_ge(r, a.mk_int(rational::power_of_two(i)));
@@ -2964,19 +2991,19 @@ public:
                 bool yb = valy.get_bit(i);
                 bool nb = valn.get_bit(i);
                 if (xb && yb && !nb) {
-                    literal lx = bitof(x, i);
-                    literal ly = bitof(y, i);
+                    literal lx = bitof(_x, i);
+                    literal ly = bitof(_y, i);
                     literal ln = bitof(n, i);
                     ctx().mk_th_axiom(get_id(), ~lx, ~ly, ln);
                 }
                 else if (nb && !xb) {
                     literal ln = bitof(n, i);
-                    literal lx = bitof(x, i);
+                    literal lx = bitof(_x, i);
                     ctx().mk_th_axiom(get_id(), ~ln, lx);
                 }
                 else if (nb && !yb) {
                     literal ln = bitof(n, i);
-                    literal ly = bitof(y, i);
+                    literal ly = bitof(_y, i);
                     ctx().mk_th_axiom(get_id(), ~ln, ly);
                 }
                 else
@@ -3062,8 +3089,8 @@ public:
         expr* _x = nullptr, * _y = nullptr;
         VERIFY(a.is_band(n, sz, _x, _y) || a.is_shl(n, sz, _x, _y) || a.is_ashr(n, sz, _x, _y) || a.is_lshr(n, sz, _x, _y));
         rational N = rational::power_of_two(sz);
-        expr_ref x(a.mk_mod(_x, a.mk_int(N)), m);
-        expr_ref y(a.mk_mod(_y, a.mk_int(N)), m);
+        expr_ref x = mk_bv_mod(_x, sz);
+        expr_ref y = mk_bv_mod(_y, sz);
 
         // 0 <= n < 2^sz
         
@@ -3108,13 +3135,13 @@ public:
             // y >= sz & x >= 2^{sz-1} => n = -1
             // y = 0 => n = x
             auto signx = mk_literal(a.mk_ge(x, a.mk_int(N/2)));
-            expr_ref y_mod(a.mk_mod(y, a.mk_int(N)), m);
-            literal y_ge_sz = mk_literal(a.mk_ge(y_mod, a.mk_int(sz)));
+            // y is already reduced modulo N.
+            literal y_ge_sz = mk_literal(a.mk_ge(y, a.mk_int(sz)));
             literal n_eq_0 = mk_literal(m.mk_eq(n, a.mk_int(0)));
             ctx().mk_th_axiom(get_id(), ~y_ge_sz, signx, n_eq_0);
             literal n_eq_max = mk_literal(m.mk_eq(n, a.mk_int(N-1)));
             ctx().mk_th_axiom(get_id(), ~y_ge_sz, ~signx, n_eq_max);
-            literal y_eq_0 = mk_literal(a.mk_eq(y_mod, a.mk_int(0)));
+            literal y_eq_0 = mk_literal(a.mk_eq(y, a.mk_int(0)));
             literal n_eq_x = mk_literal(m.mk_eq(n, x));
             ctx().mk_th_axiom(get_id(), ~y_eq_0, n_eq_x);
         }
