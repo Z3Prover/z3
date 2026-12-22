@@ -266,4 +266,16 @@ void tst_elim_uncnstr() {
         (assert (= (bvmul #x0c a) b))
         (assert (= b #x24))
     )", false, true);
+    // (bvule t a) is replaced by (or k (= t #x00)), which is as deep as its parent
+    // (not (bvule t a)). reconstruct_terms visits the parent first, which already
+    // reconstructs the or, and then reaches the or itself, no longer a root. Debug
+    // builds failed SASSERT(n.is_root()) in reconstruct_term. From the command line:
+    //   (assert (bvult a (bvand b (bvmul #x80 c)))) with
+    //   tactic.default_tactic=smt sat.smt=true
+    check_contains_model(R"(
+        (declare-const a (_ BitVec 8))
+        (declare-const b (_ BitVec 8))
+        (declare-const c (_ BitVec 8))
+        (assert (not (bvule (bvnot (bvor (bvnot b) (bvnot (bvmul #x80 c)))) a)))
+    )");
 }
