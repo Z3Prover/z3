@@ -663,23 +663,27 @@ expr_ref bv2int_translator::if_eq(expr* n, unsigned k, expr* th, expr* el) {
     return expr_ref(m.mk_ite(m.mk_eq(n, a.mk_int(k)), th, el), m);
 }
 
+// Translate an equality between bit-vectors of the sort of bv_expr whose
+// translated sides are m_args[0] and m_args[1]. When a side is a numeral or
+// already in [0, 2^W), compare the residues directly; otherwise compare the
+// residue of the difference with 0.
+expr_ref bv2int_translator::mk_bv_eq(expr* bv_expr) {
+    rational N = rational::power_of_two(bv.get_bv_size(bv_expr));
+    if (a.is_numeral(arg(0)) || a.is_numeral(arg(1)) ||
+        is_bounded(arg(0), N) || is_bounded(arg(1), N)) {
+        expr_ref x(umod(bv_expr, 0), m);
+        return expr_ref(m.mk_eq(x, umod(bv_expr, 1)), m);
+    }
+    m_args[0] = a.mk_sub(arg(0), arg(1));
+    expr_ref normalized(umod(bv_expr, 0), m);
+    return expr_ref(m.mk_eq(normalized, a.mk_int(0)), m);
+}
+
 void bv2int_translator::translate_basic(app* e) {
     if (m.is_eq(e)) {
         bool has_bv_arg = any_of(*e, [&](expr* arg) { return bv.is_bv(arg); });
-        if (has_bv_arg) {
-            expr* bv_expr = e->get_arg(0);
-            rational N = rational::power_of_two(bv.get_bv_size(bv_expr));
-            if (a.is_numeral(arg(0)) || a.is_numeral(arg(1)) ||
-                is_bounded(arg(0), N) || is_bounded(arg(1), N)) {
-                expr_ref x(umod(bv_expr, 0), m);
-                set_translated(e, m.mk_eq(x, umod(bv_expr, 1)));
-            }
-            else {
-                m_args[0] = a.mk_sub(arg(0), arg(1));
-                expr_ref normalized(umod(bv_expr, 0), m);
-                set_translated(e, m.mk_eq(normalized, a.mk_int(0)));
-            }
-        }
+        if (has_bv_arg)
+            set_translated(e, mk_bv_eq(e->get_arg(0)));
         else
             set_translated(e, m.mk_eq(arg(0), arg(1)));
     }
@@ -795,9 +799,9 @@ void bv2int_translator::translate_eq(expr* e) {
         ensure_translated(x);
         ensure_translated(y);
         m_args.reset();
-        m_args.push_back(a.mk_sub(translated(x), translated(y)));
-        expr_ref normalized(umod(x, 0), m);
-        set_translated(e, m.mk_eq(normalized, a.mk_int(0)));
+        m_args.push_back(translated(x));
+        m_args.push_back(translated(y));
+        set_translated(e, mk_bv_eq(x));
     }
     m_preds.push_back(e);
     TRACE(bv, tout << mk_pp(e, m) << " " << mk_pp(translated(e), m) << "\n");
