@@ -139,6 +139,34 @@ static void check_nseq_bounded_replace_search() {
     check_model();
 }
 
+static void check_nseq_fresh_value_model() {
+    // Model construction picks a fresh value for an unconstrained (Seq Int)
+    // token and then evaluates the token's length; the fresh value must stay
+    // alive across that evaluation.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(set-option :model_validate true)\n"
+        "(declare-const x1 Bool)\n"
+        "(declare-const q0 (Seq Int))\n"
+        "(declare-const q1 (Seq Int))\n"
+        "(declare-const q (Seq Int))\n"
+        "(declare-const k Int)\n"
+        "(define-fun a1 () Bool (seq.suffixof (seq.replace q q1 (as seq.empty (Seq Int)))\n"
+        "  (seq.replace q0 q1 (as seq.empty (Seq Int)))))\n"
+        "(define-fun a2 () Bool (seq.prefixof q0 (ite x1 q (seq.unit k))))\n"
+        "(define-fun a3 () Bool (= k (ite (< 0 (seq.len q0)) (seq.nth q0 0) 0)))\n"
+        "(assert a1)(assert a2)(assert a3)\n"
+        "(check-sat)\n"
+        "(eval (and a1 a2 a3))\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\ntrue\n");
+}
+
 static void check_nseq_ambient_literal_proof() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -3725,6 +3753,7 @@ void tst_smt_context()
     check_const_array_store_chain(true);
     check_elim_predicates_named_assertions();
     check_nseq_incremental_length_model();
+    check_nseq_fresh_value_model();
     check_nseq_ambient_literal_proof();
     check_nseq_ambient_bound_dependencies();
     check_sequence_solver_aliases();

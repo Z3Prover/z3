@@ -1187,6 +1187,9 @@ namespace smt {
         // unconstrained sequence variable.
         auto mk_length_correct_fresh_value = [&](expr* t) -> expr* {
             expr* fallback = m_factory->get_fresh_value(t->get_sort());
+            // May not be referenced yet; evaluating the length of t below can
+            // create and release terms that share it.
+            m_factory->add_trail(fallback);
             if (!sf)
                 return fallback;
             rational len;
