@@ -7159,6 +7159,62 @@ value is known (`f(x = 12)` against `f(z = 12)` under `x = z`). Tests:
 `test_proof_to_lean_checker_bool_arguments.py` (35 whole inputs, hand-written
 logs, changed and hand-written certificates).
 
+### The verified route reads uninterpreted sorts (2026-12-21)
+
+Breadth of the verified route. `z3cert.py` refused every input that declares
+a sort ("unsupported sort: U", at the first constant or function over it), so
+nothing of QF_UF reached `z3check`. The checker's graph has no sorts and the
+change is in the normalizer alone: a constant of an uninterpreted sort is an
+integer variable of its own (`Graph.element`, node line `iv NAME SORT`), a
+function to a sort an integer-valued application (`fi`), and the log's
+`(declare-sort U 0)` is read. The only atoms over a sort are equalities, so
+Z3's `euf` lemmas over a sort are the linear steps the route already has
+(`f`, `s`) and its `cc` terms are `c` steps; `lean/Z3Checker`, its proof and
+`refcheck.py` are unchanged. Integers are enough for a refutation: from a
+model of the input, map the elements its terms denote to distinct integers,
+one map for each sort, and keep the functions' values on the arguments that
+occur (README of `lean/Z3Checker`, "What the theorem does not cover"; about
+the reading of the graph and not formalized, like the argument for the
+reals). The argument needs two constants or two functions of the input to
+stay two, and SMT-LIB lets one name be declared at several sorts, so a
+variable is keyed by its name and sort (`e` of sort U, `e` of sort V and the
+Int `e` are three nodes: a node made of the name alone accepted the
+satisfiable `(= (as e U) (as d U))`, `(not (= (as e V) (as d V)))` in the
+test generator's prototype), a function number by its name and its signature
+with the sorts by name, and an input in which one name stands for two sorts
+is refused (Z3 prints `(P Int)` and `(P Real)` of a parametric sort both as
+`P`; `proof_certificate.query_snapshot` refuses a sort with parameters
+before that). Arrays, bit-vectors and datatypes stay `unsupported sort`: a
+sort is read by its kind in Z3 and only Bool, Int, Real and an uninterpreted
+sort have a name in the graph. The first version named a sort that is not
+read by Z3's text for it and asked whether that name was a declared sort, so
+a declared sort named `|Array(Int, Int)|` or `|BitVec(2)|` merged with the
+array or bit-vector sort: ten satisfiable inputs (a constant pair and a
+function pair over an array, a bit-vector, an array of elements, a sequence
+and a floating-point sort) were accepted with a three-line hand-written log
+(review of iteration 177; they are rows of the test module now). A
+log that declares one constant name at two sorts of which one is
+uninterpreted is refused (`unsupported: the log declares e with the sorts U
+and V`): it writes a constant by its name alone. For Bool, Int and Real the
+later declaration is taken, as before (an input with an Int `e` and a Real
+`e` certified before this change and still does). Arena round 177,
+verified route: `log euf comm` PARTIAL -> ACCEPT,
+`log euf cc` class `equalities` UNSUPPORTED -> PARTIAL (its other input is
+`select` over an array); rules accepted 13 -> 14. SMT-LIB sample: 12 of the
+25 QF_UF files certify (all 8 `iso_*`, `gensys_brn805` with 47,120 steps in
+15.7 s of normalizer and 0.31 s of `z3check`, `gensys_icl565`, two hwbench
+files), and 4 files of other logics that only declare a sort (3 QF_UFLIA
+TwoSquares, 1 QF_AUFLIA Rodin); before, each stopped at `unsupported sort`.
+Not covered: Bool-valued functions (3 of the QF_UF files); `euf` lemmas whose
+conclusion is an equivalence of two equalities (2 to 11 unjustified steps in
+8 `gensys_*` files); input clauses Z3 simplified (5 obligations each in 2
+files); a constant name used at two sorts in one log. Tests:
+`test_proof_to_lean_checker_sorts.py` (31 whole inputs with each assertion
+left out in turn, hand-written logs, changed certificates, one name at
+several sorts, what is refused), three arena inputs
+(`log-euf-comm/swapped-equalities`, `log-euf-cc/sort-ite-branches`,
+`log-euf-cc/sort-congruence`).
+
 ### The verified checker reads integer div and mod by a numeral (2026-12-18)
 
 Breadth of the verified route. Its graph had no node for an integer

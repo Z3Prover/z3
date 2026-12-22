@@ -38,14 +38,18 @@ and writes one line-based text certificate:
 
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
-NODE KINDS: iv NAME, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q, + A.., - A.., ~ A,
-* Q A, div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B, ite C A B, <= A B,
-< A B, >= A B, > A B, = A B, distinct A..
+NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q,
++ A.., - A.., ~ A, * Q A, div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B,
+ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A..
 (iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
 application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
 the function's name after ` ; ` for the reader. The checker gives an application a value that
 depends on F and on the values of A.. only; one number F is one name and signature, and the
-checker refuses a certificate that gives one number two names. div, mod: the integer quotient
+checker refuses a certificate that gives one number two names. iv NAME SORT: the constant NAME
+of the uninterpreted sort SORT, a node for each name and sort. The checker has no sorts and
+reads no text after iv: an element of a sort is an integer variable to it, and a function to a
+sort is integer-valued (fi). Only =, distinct, ite and uninterpreted functions take an element,
+so an input with a model has one in which the elements are integers. div, mod: the integer quotient
 and remainder of the node A by the integer K, which is not 0: SMT-LIB's div and mod by a
 numeral, Euclidean division, so A = K * (div A K) + (mod A K) and 0 <= (mod A K) < |K|. D is
 the node `div A K`: the checker reads the remainder as A - K * D after checking that D is that
@@ -70,6 +74,30 @@ class Graph:
         self.nodes, self.index, self.sorts = [], {}, []
         self.functions, self.function_index = [], {}
         self.quotients = False  # whether there is a div node
+        self.usorts = {}  # the uninterpreted sorts by name: the z3 sort of the input, None for the log's
+
+    def uninterpreted(self, name, sort=None):
+        """Note the uninterpreted sort `name` (sort: the z3 sort, for a sort of the input) and
+        return the name. One name is one sort here. Z3 gives the instances of a parametric sort
+        one name ((P Int) and (P Real) are both P), and nothing over a sort that takes parameters
+        is read: a sort of the input whose name another sort of the input has is refused, and a
+        name of the checker's own sorts, were Z3 to accept it, too."""
+        if name in VAR_KIND or name == "Proof":
+            raise ValueError("unsupported sort: an uninterpreted sort named %s" % name)
+        known = self.usorts.setdefault(name, sort)
+        if sort is not None and known is not None and not z3.eq(known, sort):
+            raise ValueError("unsupported sort: %s is the name of two sorts" % name)
+        if sort is not None:
+            self.usorts[name] = sort
+        return name
+
+    def element(self, name, sort):
+        """Node of the constant `name` of the uninterpreted sort `sort`: a variable of its own,
+        one for each name and sort (SMT-LIB lets one name be a constant of several sorts, and of
+        a sort and Int). The checker has no sorts: it reads the node as an integer variable (kind
+        iv, the sort after the name for the reader), which is enough for a refutation, since a
+        model over a sort gives one over the integers (lean/Z3Checker/README.md)."""
+        return self.node("iv", [name, sort], sort)
 
     def node(self, kind, args, sort):
         key = (kind, tuple(args))
@@ -84,11 +112,13 @@ class Graph:
     def application(self, name, params, sort, args):
         """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
         of the function (one per name and signature), then args. It stays an application in the
-        certificate, so that the checker's theorem is about the function."""
-        if sort not in ("Int", "Real"):
+        certificate, so that the checker's theorem is about the function. A parameter or the
+        value may be of an uninterpreted sort, by its name in the signature: f from U to U and f
+        from V to V are two functions. A value of such a sort is read as an integer (fi)."""
+        if not isinstance(sort, str) or (sort not in ("Int", "Real") and sort not in self.usorts):
             raise ValueError("unsupported sort of the function %s: %s" % (name, sort))
         for param in params:
-            if not isinstance(param, str) or param not in VAR_KIND:
+            if not isinstance(param, str) or (param not in VAR_KIND and param not in self.usorts):
                 raise ValueError("unsupported sort of an argument of %s: %s" % (name, param))
         if len(args) != len(params):
             raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
@@ -96,7 +126,7 @@ class Graph:
         if signature not in self.function_index:
             self.function_index[signature] = len(self.functions)
             self.functions.append(name)
-        return self.node("fi" if sort == "Int" else "fr", [self.function_index[signature]] + list(args), sort)
+        return self.node("fr" if sort == "Real" else "fi", [self.function_index[signature]] + list(args), sort)
 
 
 _Z3_KINDS = {
@@ -120,19 +150,21 @@ def from_z3(graph, expr, memo):
             stack.append((e, True))
             stack.extend((c, False) for c in children if c.get_id() not in memo)
             continue
-        sort = "Bool" if z3.is_bool(e) else ("Real" if z3.is_real(e) else "Int")
+        sort = sort_name(graph, e.sort())
         if z3.is_int_value(e):
             memo[key] = graph.node("k", [Fraction(e.as_long())], sort)
         elif z3.is_rational_value(e):
             memo[key] = graph.node("k", [Fraction(e.numerator_as_long(), e.denominator_as_long())], sort)
         elif z3.is_const(e) and e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
-            if not (z3.is_bool(e) or z3.is_int(e) or z3.is_real(e)):
-                raise ValueError("unsupported sort: %s" % e.sort())
-            memo[key] = graph.node(VAR_KIND[sort], [e.decl().name()], sort)
+            if sort in VAR_KIND:
+                memo[key] = graph.node(VAR_KIND[sort], [e.decl().name()], sort)
+            else:  # sort_name gives no other name than that of an uninterpreted sort
+                memo[key] = graph.element(e.decl().name(), sort)
         elif e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
             decl = e.decl()
-            memo[key] = graph.application(decl.name(), [str(decl.domain(i)) for i in range(decl.arity())],
-                                          str(decl.range()), [memo[c.get_id()] for c in children])
+            params = [sort_name(graph, decl.domain(i)) for i in range(decl.arity())]
+            memo[key] = graph.application(decl.name(), params, sort_name(graph, decl.range()),
+                                          [memo[c.get_id()] for c in children])
         elif e.decl().kind() == z3.Z3_OP_MUL:
             args = [memo[c.get_id()] for c in children]
             memo[key] = mul_node(graph, args, sort)
@@ -156,6 +188,20 @@ def from_z3(graph, expr, memo):
 
 
 VAR_KIND = {"Bool": "bv", "Int": "iv", "Real": "rv"}
+_Z3_SORTS = {z3.Z3_BOOL_SORT: "Bool", z3.Z3_INT_SORT: "Int", z3.Z3_REAL_SORT: "Real"}
+
+
+def sort_name(graph, sort):
+    """The name of a z3 sort in the graph: Bool, Int, Real, or the name of an uninterpreted sort
+    (noted in the graph). A sort is read by its kind and no other sort has a name here: z3
+    prints (Array Int Int) as `Array(Int, Int)`, which an input may declare as the name of a
+    sort of its own, and a name for both would make one node of two constants of the input."""
+    kind = sort.kind()
+    if kind in _Z3_SORTS:
+        return _Z3_SORTS[kind]
+    if kind == z3.Z3_UNINTERPRETED_SORT:
+        return graph.uninterpreted(sort.name(), sort)
+    raise ValueError("unsupported sort: %s" % sort)
 
 
 def numeral_of(graph, n):
@@ -331,7 +377,11 @@ class Log:
         """Yield (command, literals, hint, dependencies) for assume and infer."""
         for c in self.commands:
             head = c[0]
-            if head == "declare-fun":
+            if head == "declare-sort":
+                if len(c) != 3 or not isinstance(c[1], str) or c[2] != "0":
+                    raise ValueError("unsupported sort declaration in the log: %s" % c[1:])
+                self.graph.uninterpreted(c[1])
+            elif head == "declare-fun":
                 name, params, sort = c[1], c[2], c[3]
                 if sort == "Proof":
                     continue
@@ -340,9 +390,19 @@ class Log:
                     if (tuple(params), sort) not in overloads:
                         overloads.append((tuple(params), sort))
                     continue
-                if sort not in VAR_KIND:
+                if not isinstance(sort, str) or (sort not in VAR_KIND and sort not in self.graph.usorts):
                     raise ValueError("unsupported sort in the log: %s" % sort)
-                self.names[name], self.sorts[name] = self.graph.node(VAR_KIND[sort], [name], sort), sort
+                known = self.sorts.get(name, sort)
+                if known != sort and not (isinstance(known, str) and known in VAR_KIND and sort in VAR_KIND):
+                    # The log writes a constant by its name alone: which of the two is meant is
+                    # not known. (Of a Bool, an Int and a Real constant of one name the later
+                    # declaration is taken, as before sorts were read: Z3's log declares a
+                    # constant before the first step that uses it.)
+                    raise ValueError("unsupported: the log declares %s with the sorts %s and %s"
+                                     % (name, known, sort))
+                node = self.graph.node(VAR_KIND[sort], [name], sort) if sort in VAR_KIND \
+                    else self.graph.element(name, sort)
+                self.names[name], self.sorts[name] = node, sort
             elif head == "define-const":
                 name, sort, body = c[1], c[2], c[3]
                 if sort == "Proof":
@@ -1139,6 +1199,8 @@ class Normalizer:
         return self.emit("r", lits, " ; " + " ".join(map(str, h)))
 
     def fail(self, lits, reason):
+        # the reason may hold a hint's name from the log: joined on whitespace, as a name of a node is
+        reason = " ".join(reason.split())
         self.stats.setdefault("fail_reasons", {}).setdefault(reason, 0)
         self.stats["fail_reasons"][reason] += 1
         return self.emit("x", lits, " ; " + reason)
@@ -1727,7 +1789,8 @@ def certificate(source, log_text):
     done = norm.run()
     lines = ["z3cert 1"]
     for i, (kind, args) in enumerate(graph.nodes):
-        line = "n %d %s %s" % (i, kind, " ".join(map(str, args))) if args else "n %d %s" % (i, kind)
+        # a name is joined on whitespace: a quoted symbol with a line break is not to end the line
+        line = "n %d %s %s" % (i, kind, " ".join(" ".join(map(str, args)).split())) if args else "n %d %s" % (i, kind)
         if kind in refcheck.APPLICATIONS:
             line += " ; " + " ".join(graph.functions[args[0]].split())
         lines.append(line)

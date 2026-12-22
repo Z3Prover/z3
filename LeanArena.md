@@ -126,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-19 16:35 UTC on revision `13e339870` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-21 23:10 UTC on revision `628677393` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -134,8 +134,8 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 31 | 13 |
-| PARTIAL | 8 | 3 |
+| ACCEPT | 31 | 14 |
+| PARTIAL | 8 | 2 |
 | FAIL | 1 | 1 |
 | UNSUPPORTED | 17 | 7 |
 | NO CASE | 21 | 10 |
@@ -144,7 +144,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (166 tests: 130 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 13 of the 34 clause-log rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (168 tests: 132 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 14 of the 34 clause-log rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -403,8 +403,8 @@ Unit tests that do not meet their `test.json`: none.
 | `log nla` | a nonlinear arithmetic lemma | 0/1 | FAIL | FAIL | 0/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | prime-product |
 | `log arith` | an arithmetic lemma without a named hint | 1/1 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | mod-above-divisor, negative-divisor |
 | `log euf` | an equality lemma by transitivity, without congruence | 1/1 | ACCEPT | ACCEPT | 5/5 (mutants rejected 4/4) | 5/5 (mutants rejected 4/4) | division-equality, equality-without-integer-root, int-transitive-chain |
-| `log euf cc` | an equality lemma that uses congruence (cc) | 2/2 | ACCEPT | PARTIAL | 6/6 (mutants rejected 6/6) | 5/6 (mutants rejected 6/6) | argument-chain, binary-congruence, boolean-arguments, nested-congruence, select-index |
-| `log euf comm` | an equality lemma that uses congruence up to commutativity (comm) | 2/2 | ACCEPT | PARTIAL | 4/4 (mutants rejected 4/4) | 2/4 (mutants rejected 4/4) | equality-argument, equality-argument-beside-a-premise, swapped-equalities |
+| `log euf cc` | an equality lemma that uses congruence (cc) | 2/2 | ACCEPT | PARTIAL | 8/8 (mutants rejected 8/8) | 7/8 (mutants rejected 8/8) | argument-chain, binary-congruence, boolean-arguments, nested-congruence, select-index, sort-congruence, sort-ite-branches |
+| `log euf comm` | an equality lemma that uses congruence up to commutativity (comm) | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | equality-argument, equality-argument-beside-a-premise, swapped-equalities |
 | `log alldiff` | a lemma of distinct: two of its arguments are equal | - | NO CASE | NO CASE | - | - | - |
 | `log array` | an array axiom: read over write, extensionality | 1/1 | ACCEPT | UNSUPPORTED | 1/1 (mutants rejected 1/1) | 0/1 (mutants rejected 1/1) | select-of-stored-array |
 | `log datatype` | a datatype axiom: constructors, accessors, acyclicity | 0/2 | UNSUPPORTED | UNSUPPORTED | 0/5 (mutants rejected 0/0) | 0/5 (mutants rejected 0/0) | cyclic-list, tester-and-constructor |
@@ -470,9 +470,9 @@ Unit tests that do not meet their `test.json`: none.
 | `log nla` | Int, binary | FAIL | FAIL | 2 | prime-product |
 | `log arith` | Int, unit | ACCEPT | ACCEPT | 4 | mod-above-divisor, negative-divisor |
 | `log euf` | equalities | ACCEPT | ACCEPT | 5 | division-equality, equality-without-integer-root, int-transitive-chain |
-| `log euf cc` | equalities | ACCEPT | UNSUPPORTED | 1 | select-index |
-| `log euf cc` | with applications | ACCEPT | ACCEPT | 5 | argument-chain, binary-congruence, boolean-arguments, nested-congruence |
-| `log euf comm` | equalities | ACCEPT | UNSUPPORTED | 2 | swapped-equalities |
+| `log euf cc` | equalities | ACCEPT | PARTIAL | 2 | select-index, sort-ite-branches |
+| `log euf cc` | with applications | ACCEPT | ACCEPT | 6 | argument-chain, binary-congruence, boolean-arguments, nested-congruence, sort-congruence |
+| `log euf comm` | equalities | ACCEPT | ACCEPT | 2 | swapped-equalities |
 | `log euf comm` | with applications | ACCEPT | ACCEPT | 2 | equality-argument, equality-argument-beside-a-premise |
 | `log array` | Int, unit | ACCEPT | UNSUPPORTED | 1 | select-of-stored-array |
 | `log datatype` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 1 | tester-and-constructor |
@@ -486,7 +486,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>166 unit tests</summary>
+<summary>168 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -647,9 +647,11 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-euf-cc/boolean-arguments` | `log euf cc` | p = q gives f(p) = f(q) for a Bool argument: one lemma from p and q both true, one from both false | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-cc/nested-congruence` | `log euf cc` | x = y gives f(f(x)) = f(f(y)): two congruences in one lemma, the second through the first | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-cc/select-index` | `log euf cc` | i = j gives (select A i) = (select A j) by congruence | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-euf-cc/sort-congruence` | `log euf cc` | a = b gives f(a) = f(b) for a function from an uninterpreted sort to itself | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-euf-cc/sort-ite-branches` | `log euf cc` | a = b over an uninterpreted sort gives ((ite p a b) = b) = ((ite p a b) = a): a congruence of the equality itself, no function applied | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-comm/equality-argument` | `log euf comm` | (= x y) and (= y x) are congruent only up to commutativity | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-comm/equality-argument-beside-a-premise` | `log euf comm` | z = x gives g(x = y, z) = g(y = x, x): the Bool arguments are equal up to commutativity, the Int arguments by the premise | aimed | 1/1 | 1/1 | 2 classes, meets |
-| `log-euf-comm/swapped-equalities` | `log euf comm` | equalities over an uninterpreted sort with swapped sides | aimed | 1/1 | 0/1 | 1 classes, meets |
+| `log-euf-comm/swapped-equalities` | `log euf comm` | equalities over an uninterpreted sort with swapped sides | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-array/select-of-stored-array` | `log array` | reading back the index just written by a store gives another value | aimed | 1/1 | 0/1 | 1 classes, meets |
 | `log-datatype/cyclic-list` | `log datatype` | a list is not its own tail (acyclicity) | aimed | 0/1 | 0/1 | meets |
 | `log-datatype/tester-and-constructor` | `log datatype` | a cons is not nil | aimed | 0/2 | 0/2 | meets |
@@ -689,7 +691,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log nla` | scripts | rejected (prime-product): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
 | `log nla` | verified | rejected (prime-product): nonlinear product |
 | `log euf cc` | verified | unsupported (select-index): unsupported sort: Array(Int, Int) |
-| `log euf comm` | verified | unsupported (swapped-equalities): unsupported sort: U |
 | `log array` | verified | unsupported (select-of-stored-array): unsupported sort: Array(Int, Int) |
 | `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
 | `log datatype` | verified | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
@@ -724,5 +725,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 174 | 2026-12-19 | `4b28c5b6b` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | verified checker: integer div and mod by a numeral (graph nodes idiv and imod valued by Euclidean division; the quotient defined by its two bounds, the remainder a linear form) |
 | 175 | 2026-12-19 | `689233cc7` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | verified route: the normalizer's case search takes its decision from a heap of the unassigned variables instead of a pass over all of them (same decisions and certificates; scale) |
 | 176 | 2026-12-19 | `13e339870` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | z3check: the congruence step reads Bool arguments (one key, or both true or both false under the premises) |
+| 177 | 2026-12-21 | `628677393` | 31 | 8 | 1 | 17 | 21 | 14 | 0 | z3cert.py reads uninterpreted sorts: a constant of a sort is an integer variable of its own, a function to a sort an integer-valued application |
 
 <!-- lean-rules:end -->

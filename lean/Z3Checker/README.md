@@ -59,8 +59,14 @@ literals of the lemma that make two Bool arguments both true or both false (Z3's
 closure merges an assigned Bool term with `true` or `false`). Not covered:
 Bool arguments that are an `ite` (`f (ite r p q)`), Bool arguments that are equal by a
 congruence of their own while neither truth value is known (`f (= x 12)` against `f (= z 12)`
-under `x = z`), and Bool-valued functions and uninterpreted sorts, which `z3cert.py`
-refuses. Linear integer arithmetic (QF_LIA) is checked as far as Farkas
+under `x = z`), and Bool-valued functions, which `z3cert.py`
+refuses. Uninterpreted sorts (`(declare-sort U 0)`) need nothing of the checker, whose graph
+has no sorts: `z3cert.py` writes a constant of a sort as an integer variable of its own (`iv
+NAME SORT`, one node for each name and sort) and a function to a sort as an integer-valued
+application (`fi`; the function number is one name and signature, the sorts by name), so an
+equality lemma over a sort is a linear step and a congruence a `c` step (see "What the theorem
+does not cover" for why integers will do). Sorts that take parameters and every interpreted
+sort (arrays, bit-vectors, datatypes) are refused (`unsupported sort`). Linear integer arithmetic (QF_LIA) is checked as far as Farkas
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
 its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`
 is false), which covers the atoms Z3 divides before it logs them and the `cut` lemmas that
@@ -156,6 +162,26 @@ What remains are linear constraints with rational coefficients on the Real-sorte
 applications, the equalities and disequalities between arguments among them, and a rational
 solution of all of them gives the functions consistent rational values on the finitely many
 arguments that occur. (This argument is not formalized.)
+
+An element of an uninterpreted sort is an integer in the certificate (an `iv` node, an `fi`
+application). For a refutation this loses nothing. A quantifier-free input uses a sort only
+through `=`, `distinct`, `ite` and uninterpreted functions and constants; `z3cert.py` reads
+nothing else over a sort, and no sort that is not uninterpreted. From a model of the input,
+map the finitely many elements that the input's terms denote to distinct integers, one map
+for each sort, and give each function the same values on the tuples of arguments that occur
+(anything elsewhere). Equalities between terms of a sort keep their truth values, so the
+result is a model of the graph; no model of the graph means no model of the input. This is
+about the reading of the graph, like the argument for the reals above, with which it
+composes (elements first), and it is not formalized. It needs two constants, or two
+functions, of the input to be two nodes, or two numbers: SMT-LIB lets one name be declared at
+several sorts, so `z3cert.py` makes a variable of a name and its sort, and a function number
+of a name and its signature with the sorts by name, and refuses an input in which one name
+stands for two sorts (the instances of a parametric sort, as Z3 prints them). A sort is read by
+its kind in Z3, never by how it is printed: only Bool, Int, Real and an uninterpreted sort
+have a name in the graph, and a term or a function over any other sort is refused where it is
+met. (A declared sort may be named `Array(Int, Int)` or `BitVec(2)`, which is how Z3 prints
+the array and the bit-vector sort; were the printed text the name, a constant of the declared
+sort and one of the array sort would be one node.)
 
 An application's function is a number in the certificate, and the congruence step identifies
 applications by it; the name after ` ; ` on its node line is for the reader. `z3check` refuses

@@ -306,5 +306,27 @@
    "UNSOUND": 0
   },
   "note": "z3check: the congruence step reads Bool arguments (one key, or both true or both false under the premises)"
+ },
+ {
+  "round": "177",
+  "timestamp": "2026-12-21T23:10:59.014470+00:00",
+  "revision": "62867739321192406c60bc53ba2cb10a1c73c896",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 14,
+   "PARTIAL": 2,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3cert.py reads uninterpreted sorts: a constant of a sort is an integer variable of its own, a function to a sort an integer-valued application"
  }
 ]
