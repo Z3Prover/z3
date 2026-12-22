@@ -21,7 +21,9 @@ Abstract:
 #include "solver/solver.h"
 #include "util/util.h"
 
-enum class scope { none, popped, inside };
+namespace {
+    enum class scope { none, popped, inside };
+}
 
 static void tst_translate(scope sc, ast_manager& m, ast_manager& dst) {
     bv_util bv(m), dst_bv(dst);
