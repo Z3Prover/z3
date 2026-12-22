@@ -380,7 +380,10 @@ void bv2int_translator::translate_bv(app* e) {
         if (!m_is_plugin && !a.is_numeral(arg(0)) && !a.is_numeral(arg(1)))
             r = a.mk_lshr(bv.get_bv_size(e), arg(0), arg(1));
         else {
-            expr* x = arg(0), * y = umod(e, 1);
+            // The dividend must be reduced: (x div 2^i) mod 2^W differs from
+            // (x mod 2^W) div 2^i when x is outside [0, 2^W).
+            // umod may return a fresh term: hold it, as if_eq drops the cases it skips.
+            expr_ref x(umod(e, 0), m), y(umod(e, 1), m);
             r = a.mk_int(0);
             IF_VERBOSE(4, verbose_stream() << "lshr " << mk_bounded_pp(e, m) << " " << bv.get_bv_size(e) << "\n");
             for (unsigned i = 0; i < bv.get_bv_size(e); ++i)
@@ -399,8 +402,8 @@ void bv2int_translator::translate_bv(app* e) {
             //
             unsigned sz = bv.get_bv_size(e);
             rational N = bv_size(e);
-            expr* x = umod(e, 0), * y = umod(e, 1);
-            expr* signx = a.mk_ge(x, a.mk_int(N / 2));
+            expr_ref x(umod(e, 0), m), y(umod(e, 1), m);
+            expr_ref signx(a.mk_ge(x, a.mk_int(N / 2)), m);
             {
                 auto _seq367_0 = a.mk_int(-1);
                 auto _seq367_1 = a.mk_int(0);

@@ -1,0 +1,247 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+Module Name:
+
+    intblast.cpp
+
+Abstract:
+
+    Regression tests for the bit-vector to integer translation (smt.bv.solver=2)
+    in the legacy core (theory_intblast) and the SAT core (intblast_solver).
+
+    - bvlshr by a variable amount divided the unreduced dividend: for
+      (bvlshr (bvsub #x7f u) u) the dividend is 127 + 255 * u, and
+      (127 + 255 * u) div 2^u is not (127 - u) mod 256 div 2^u.
+      The legacy core answered sat on an unsat input; the SAT core aborted.
+    - The int side of an intblast binding must stay in int vocabulary: the
+      rewriter rule that turns (= (ubv_to_int b) 0) into (= b #x00) makes the
+      binding (= b #x00) <=> (= b #x00) and drops the link between the bit-vector
+      atom and the integer that represents b. intblast now rewrites with
+      rewriter.bv_int2bv=false.
+    - if_eq folded only bit-vector numerals, never the integer ones it is
+      called with, so a shift by a constant became a chain of ite.
+    - Known answers for band and shifts, whose operands are no longer wrapped in
+      mod 2^sz when they are already in range.
+
+--*/
+#include "api/z3.h"
+#include "ast/arith_decl_plugin.h"
+#include "ast/ast_pp.h"
+#include "ast/bv_decl_plugin.h"
+#include "ast/reg_decl_plugins.h"
+#include "ast/rewriter/bv2int_translator.h"
+#include "util/debug.h"
+#include <iostream>
+#include <string>
+
+namespace {
+
+    void ignore_error(Z3_context, Z3_error_code) {}
+
+    // The output of the script, followed by the error message if there is one
+    // (for example an invalid model under model_validate), instead of exiting.
+    std::string eval(Z3_context ctx, char const* script) {
+        Z3_set_error_handler(ctx, ignore_error);
+        std::string r = Z3_eval_smtlib2_string(ctx, script);
+        if (Z3_get_error_code(ctx) != Z3_OK)
+            r += std::string("error: ") + Z3_get_error_msg(ctx, Z3_get_error_code(ctx)) + "\n";
+        return r;
+    }
+
+    // Runs an SMT-LIB script with intblast, in the legacy core or the SAT core,
+    // and with model validation on.
+    std::string run(char const* script, bool sat_core) {
+        Z3_global_param_reset_all();
+        Z3_global_param_set("tactic.default_tactic", "smt");
+        Z3_global_param_set("smt.bv.solver", "2");
+        Z3_global_param_set("sat.smt", sat_core ? "true" : "false");
+        Z3_global_param_set("model_validate", "true");
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string r = eval(ctx, script);
+        Z3_del_context(ctx);
+        Z3_global_param_reset_all();
+        return r;
+    }
+
+    // All cases run in the legacy core before any runs in the SAT core: the
+    // SAT core checks its own models and exits the process on an invalid one
+    // (euf::solver::validate_model), so a SAT-core failure ends the test
+    // without the report that a legacy-core failure prints.
+    bool g_sat_core = false;
+
+    void check(char const* script, char const* expected) {
+        std::string r = run(script, g_sat_core);
+        if (r != expected)
+            std::cerr << (g_sat_core ? "sat core" : "legacy core") << ": expected\n" << expected
+                      << "got\n" << r << "on\n" << script << "\n";
+        ENSURE(r == expected);
+    }
+
+    // Answers of the bit-blaster, for the same scripts.
+    void check_bitblast(char const* script, char const* expected) {
+        Z3_global_param_reset_all();
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string r = eval(ctx, script);
+        Z3_del_context(ctx);
+        if (r != expected)
+            std::cerr << "bit-blaster: expected\n" << expected << "got\n" << r << "on\n" << script << "\n";
+        ENSURE(r == expected);
+    }
+
+    void check_both(char const* script, char const* expected) {
+        if (!g_sat_core)
+            check_bitblast(script, expected);
+        check(script, expected);
+    }
+
+    void test_lshr_dividend() {
+        // (bvsub #x7f u) is 127 + 255 * u in the translation. For u = 4 the old
+        // translation computed 1147 div 16 = 71 = #x47 instead of 123 div 16 = 7.
+        check_both(R"(
+            (declare-const u (_ BitVec 8))
+            (assert (= (bvlshr (bvsub #x7f u) u) #x47))
+            (check-sat)
+        )", "unsat\n");
+        check_both(R"(
+            (declare-const u (_ BitVec 8))
+            (assert (= (bvlshr (bvsub #x7f u) u) #x07))
+            (check-sat)
+            (eval (= (bvlshr (bvsub #x7f u) u) #x07))
+        )", "sat\ntrue\n");
+        check_both(R"(
+            (declare-const u (_ BitVec 8))
+            (assert (bvslt (bvmul #x06 u) (bvlshr (bvsub #x7f u) u)))
+            (check-sat)
+            (eval (bvslt (bvmul #x06 u) (bvlshr (bvsub #x7f u) u)))
+        )", "sat\ntrue\n");
+    }
+
+    void test_binding_stays_int() {
+        // The rewriter folds (= (ubv_to_int b) 0) to (= b #x00) by default,
+        // and keeps it with bv_int2bv=false.
+        if (!g_sat_core)
+            check_bitblast(R"(
+            (declare-const b (_ BitVec 8))
+            (simplify (= (ubv_to_int b) 0))
+            (simplify (= (ubv_to_int b) 0) :bv_int2bv false)
+        )", "(= b #x00)\n(= (ubv_to_int b) 0)\n");
+        // Unsat only if the atom (= b #x00) is tied to the integer value of b.
+        check_both(R"(
+            (declare-const b (_ BitVec 8))
+            (assert (not (= b #x00)))
+            (assert (bvult b #x01))
+            (check-sat)
+        )", "unsat\n");
+        check_both(R"(
+            (declare-const b (_ BitVec 8))
+            (declare-const c (_ BitVec 8))
+            (assert (or (= b #x07) (= c #x07)))
+            (assert (bvugt b #x07))
+            (assert (bvugt c #x07))
+            (check-sat)
+        )", "unsat\n");
+    }
+
+    void test_mul_by_even_constant_model() {
+        // elim-unconstrained replaces 2 * a by a fresh value shifted left by one
+        // and must define a from the fresh value, not from the shifted one.
+        check_both(R"(
+            (declare-const a (_ BitVec 8))
+            (declare-const b (_ BitVec 8))
+            (assert (bvsge (bvmul #x02 a) b))
+            (check-sat)
+            (eval (bvsge (bvmul #x02 a) b))
+        )", "sat\ntrue\n");
+    }
+
+    void test_band_and_shifts() {
+        check_both(R"(
+            (declare-const a (_ BitVec 8))
+            (declare-const b (_ BitVec 8))
+            (assert (= (bvand a b) #xff))
+            (assert (not (= a #xff)))
+            (check-sat)
+        )", "unsat\n");
+        check_both(R"(
+            (declare-const a (_ BitVec 8))
+            (declare-const b (_ BitVec 8))
+            (assert (= (bvashr a b) #xff))
+            (assert (bvsge a #x00))
+            (check-sat)
+        )", "unsat\n");
+        check_both(R"(
+            (declare-const a (_ BitVec 8))
+            (declare-const b (_ BitVec 8))
+            (assert (= (bvlshr a b) #x80))
+            (assert (not (= b #x00)))
+            (check-sat)
+        )", "unsat\n");
+        check_both(R"(
+            (declare-const a (_ BitVec 8))
+            (declare-const b (_ BitVec 8))
+            (assert (= (bvand (bvshl a b) #x0f) #x0a))
+            (assert (= (bvand (bvlshr a b) #x03) #x02))
+            (check-sat)
+            (eval (and (= (bvand (bvshl a b) #x0f) #x0a) (= (bvand (bvlshr a b) #x03) #x02)))
+        )", "sat\ntrue\n");
+    }
+
+    struct no_trail : public bv2int_translator_trail {
+        void push(push_back_vector<expr_ref_vector> const&) override {}
+        void push(push_back_vector<ptr_vector<app>> const&) override {}
+        void push_idx(set_vector_idx_trail<expr_ref_vector> const&) override {}
+    };
+
+    bool has_ite(expr* e) {
+        if (!is_app(e))
+            return false;
+        app* a = to_app(e);
+        if (a->get_family_id() == basic_family_id && a->get_decl_kind() == OP_ITE)
+            return true;
+        for (expr* arg : *a)
+            if (has_ite(arg))
+                return true;
+        return false;
+    }
+
+    void test_if_eq_folds_int_numerals() {
+        // A shift by the constant 3 selects the case for 3 alone.
+        ast_manager m;
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        no_trail trail;
+        bv2int_translator t(m, trail);
+        expr_ref x(m.mk_const(symbol("x"), bv.mk_sort(8)), m);
+        expr_ref three(bv.mk_numeral(3, 8), m);
+        // A dividend that is not in range gets a fresh mod term from umod: the
+        // expansion must hold a reference to it across the cases it drops.
+        expr_ref y(m.mk_const(symbol("y"), bv.mk_sort(8)), m);
+        expr_ref sum(bv.mk_bv_add(x, y), m);
+        for (expr* e : { bv.mk_bv_lshr(x, three), bv.mk_bv_ashr(x, three), bv.mk_bv_shl(x, three),
+                         bv.mk_bv_lshr(sum, three), bv.mk_bv_ashr(sum, three) }) {
+            expr_ref keep(e, m);
+            t.ensure_translated(e);
+            expr* r = t.translated(e);
+            if (has_ite(r) && !bv.is_bv_ashr(e))
+                std::cerr << mk_pp(e, m) << " -> " << mk_pp(r, m) << "\n";
+            // ashr keeps one ite on the sign of x.
+            ENSURE(bv.is_bv_ashr(e) || !has_ite(r));
+        }
+    }
+}
+
+void tst_intblast() {
+    test_if_eq_folds_int_numerals();
+    for (bool sat_core : { false, true }) {
+        g_sat_core = sat_core;
+        test_lshr_dividend();
+        test_binding_stays_int();
+        test_mul_by_even_constant_model();
+        test_band_and_shifts();
+    }
+}
