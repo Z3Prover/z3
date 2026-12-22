@@ -259,6 +259,7 @@
     X(pdd_solver) \
     X(scoped_timer) \
     X(solver_pool) \
+    X(solver_translate) \
     X(finder) \
     X(totalizer) \
     X(distribution) \

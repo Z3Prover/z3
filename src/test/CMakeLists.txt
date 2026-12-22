@@ -196,6 +196,7 @@ add_executable(test-z3
   smt_context.cpp
   smt_context_pop.cpp
   solver_pool.cpp
+  solver_translate.cpp
   sorting_network.cpp
   spacer.cpp
   stack.cpp
