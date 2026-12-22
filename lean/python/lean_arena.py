@@ -67,6 +67,11 @@ import sys
 import tempfile
 import time
 
+try:
+    import fcntl
+except ImportError:  # Windows: no advisory locks
+    fcntl = None
+
 import z3
 
 import lean_test_support
@@ -143,12 +148,21 @@ Z3CHECK = ROOT / "lean" / ".lake" / "build" / "bin" / "z3check"
 def build_z3check(target="z3check"):
     """Build the verified checker from the checkout's Lean sources (incremental: under a second
     when it is up to date), so that no stale or missing binary is ever measured. With the target
-    `Z3Checker.Proof`, build its soundness proof, which the executable does not need."""
+    `Z3Checker.Proof`, build its soundness proof, which the executable does not need.
+    Processes that test at once (ci_lean_proofs.sh --jobs) build one at a time, under a lock on
+    lean/.lake/z3check.lock: two lake builds in one project directory overwrite each other's
+    outputs (`no such file or directory` on a Z3Checker module), and the project's default
+    targets, which those scripts build once up front, do not include the checker."""
     lean_dir = ROOT / "lean"
     toolchain = (lean_dir / "lean-toolchain").read_text(encoding="utf-8").strip()
     elan = shutil.which("elan") or str(Path.home() / ".elan" / "bin" / "elan")
-    result = subprocess.run([elan, "run", toolchain, "lake", "build", target], cwd=lean_dir,
-                            capture_output=True, text=True, start_new_session=True)
+    lock_path = lean_dir / ".lake" / "z3check.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "w") as lock:
+        if fcntl is not None:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        result = subprocess.run([elan, "run", toolchain, "lake", "build", target], cwd=lean_dir,
+                                capture_output=True, text=True, start_new_session=True)
     if result.returncode != 0 or not Z3CHECK.exists():
         raise RuntimeError("lake build %s failed:\n" % target + (result.stdout + result.stderr)[-3000:])
 

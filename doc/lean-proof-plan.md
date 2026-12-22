@@ -352,7 +352,11 @@ spends about half a second starting Lean, so the tests check each
 certificate once, with its `#print axioms` report in the same run; build
 the project once per process (`Z3_LEAN_SKIP_BUILD=1` makes the helper skip
 `lake build`); and check the documented inputs of a test in a few
-concatenated files (`prefetch`). Five stress tests, whose inputs exercise
+concatenated files (`prefetch`). The verified checker `z3check` is not among
+the project's default targets: `lean_arena.build_z3check` builds it in each
+test class that runs it, one process at a time under a lock on
+`lean/.lake/z3check.lock`, because two lake builds in one project directory
+overwrite each other's outputs. Five stress tests, whose inputs exercise
 the size and memory limits of the reconstruction (QF_LIA
 cut_lemma_02_002, QF_UF NEQ004_size4, the 13,000-node BubbleSort circuit,
 and two wide random division instances), run only with
