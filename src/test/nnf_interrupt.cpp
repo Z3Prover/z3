@@ -30,8 +30,10 @@ static lbool check_limited(solver& s, unsigned limit) {
     }
 }
 
-// where the check without a limit takes place
-enum class scope { same, nested, after_assert };
+namespace {
+    // where the check without a limit takes place
+    enum class scope { same, nested, after_assert };
+}
 
 // p(forall x . h(x) > x) & !p(false) & h(5) < 0
 // Returns false if the limit did not stop the first check.
