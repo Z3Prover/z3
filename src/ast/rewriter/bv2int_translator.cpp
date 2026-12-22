@@ -654,7 +654,7 @@ void bv2int_translator::translate_bv(app* e) {
 expr_ref bv2int_translator::if_eq(expr* n, unsigned k, expr* th, expr* el) {
     rational r;
     expr_ref _th(th, m), _el(el, m);
-    if (bv.is_numeral(n, r)) {
+    if (a.is_numeral(n, r)) {
         if (r == k)
             return expr_ref(th, m);
         else
