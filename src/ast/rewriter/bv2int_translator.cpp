@@ -775,8 +775,8 @@ expr* bv2int_translator::amod(expr* bv_expr, expr* x, rational const& N) {
         r = x;
     else if (a.is_mod(x, t, e) && a.is_numeral(t, v) && 0 <= v && v < N)
         r = x;
-    else if (a.is_mod(x, t, e) && a.is_numeral(e, v) && v == N)
-        // mod(t, N) is already in [0, N); no need to wrap it again.
+    else if (a.is_mod(x, t, e) && a.is_numeral(e, v) && 0 < v && v <= N)
+        // mod(t, v) is already in [0, v), a subset of [0, N); no need to wrap it again.
         r = x;
     else if (a.is_numeral(x, v))
         r = a.mk_int(mod(v, N));
