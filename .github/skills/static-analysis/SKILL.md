@@ -67,8 +67,8 @@ Result:
     to identify the responsible change.
 
 ```bash
-python3 ../../shared/z3db.py query "SELECT category, COUNT(*) as cnt FROM findings WHERE run_id IN (SELECT run_id FROM runs WHERE skill='static-analysis') GROUP BY category ORDER BY cnt DESC"
-python3 ../../shared/z3db.py runs --skill static-analysis --last 10
+python3 scripts/z3db.py query "SELECT category, COUNT(*) as cnt FROM findings WHERE run_id IN (SELECT run_id FROM runs WHERE skill='static-analysis') GROUP BY category ORDER BY cnt DESC"
+python3 scripts/z3db.py runs --skill static-analysis --last 10
 ```
 
 # Parameters

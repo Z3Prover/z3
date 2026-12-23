@@ -76,8 +76,8 @@ Result:
 
 Query past runs:
 ```bash
-python3 ../../shared/z3db.py runs --skill memory-safety --last 10
-python3 ../../shared/z3db.py query "SELECT category, severity, file, line, message FROM findings WHERE run_id IN (SELECT run_id FROM runs WHERE skill='memory-safety') ORDER BY run_id DESC LIMIT 20"
+python3 scripts/z3db.py runs --skill memory-safety --last 10
+python3 scripts/z3db.py query "SELECT category, severity, file, line, message FROM findings WHERE run_id IN (SELECT run_id FROM runs WHERE skill='memory-safety') ORDER BY run_id DESC LIMIT 20"
 ```
 
 # Parameters
