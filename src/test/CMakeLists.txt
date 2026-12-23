@@ -87,6 +87,7 @@ add_executable(test-z3
   hwf.cpp
   inc_sat_solver_interrupt.cpp
   inc_sat_solver_pop.cpp
+  inc_sat_solver_translate.cpp
   inf_rational.cpp
   interval.cpp
   karr.cpp
