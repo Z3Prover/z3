@@ -482,5 +482,27 @@
    "UNSOUND": 0
   },
   "note": "The normalizer finds the assertion of an input clause by marking keys upward from the clause's own instead of walking every candidate assertion (scale: sokoban.3.prop1 normalizer 3.35 -> 0.73 s; no outcome of a step or mutant changed)"
+ },
+ {
+  "round": "185",
+  "timestamp": "2026-12-23T18:30:16.182781+00:00",
+  "revision": "eec8fd6cec992605bac0e974ad68252fa46257b9",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The verified route reads array extensionality: ((_ array-ext I) a b) is a builtin function of the array sort, and the normalizer asserts the instance of the lemma for two array terms of the input (log array: Bool unit and Bool binary are new classes)"
  }
 ]

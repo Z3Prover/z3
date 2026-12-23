@@ -129,7 +129,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-23 13:55 UTC on revision `9321da5ec` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-23 18:30 UTC on revision `eec8fd6ce` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -137,8 +137,8 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 32 | 18 |
-| PARTIAL | 7 | 0 |
+| ACCEPT | 31 | 18 |
+| PARTIAL | 8 | 0 |
 | FAIL | 1 | 0 |
 | UNSUPPORTED | 17 | 6 |
 | NO CASE | 21 | 10 |
@@ -147,7 +147,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (175 tests: 139 aimed at their rule, 36 with an input shared by several rules); the scripts accept 32 of the rules, the verified checker 18 of the 34 clause-log rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (177 tests: 141 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 18 of the 34 clause-log rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -409,7 +409,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log euf cc` | an equality lemma that uses congruence (cc) | 2/2 | ACCEPT | ACCEPT | 9/9 (mutants rejected 9/9) | 9/9 (mutants rejected 9/9) | argument-chain, binary-congruence, boolean-arguments, nested-congruence, select-equal-arrays, select-index, sort-congruence, sort-ite-branches |
 | `log euf comm` | an equality lemma that uses congruence up to commutativity (comm) | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | equality-argument, equality-argument-beside-a-premise, swapped-equalities |
 | `log alldiff` | a lemma of distinct: two of its arguments are equal | - | NO CASE | NO CASE | - | - | - |
-| `log array` | an array axiom: read over write, extensionality | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 3/3) | 3/3 (mutants rejected 3/3) | select-at-either-index, select-of-stored-array |
+| `log array` | an array axiom: read over write, extensionality | 1/4 | PARTIAL | ACCEPT | 5/9 (mutants rejected 9/9) | 9/9 (mutants rejected 9/9) | extensionality-after-write, extensionality-over-a-sort, select-at-either-index, select-of-stored-array |
 | `log datatype` | a datatype axiom: constructors, accessors, acyclicity | 0/2 | UNSUPPORTED | UNSUPPORTED | 0/5 (mutants rejected 0/0) | 0/5 (mutants rejected 0/0) | cyclic-list, tester-and-constructor |
 | `log inst` | an instance of a universal formula | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/1 (mutants rejected 0/0) | 0/1 (mutants rejected 0/0) | one-instance |
 | `log bv` | a bit-vector lemma without a named hint | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | one-bit-slices |
@@ -425,7 +425,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log cnf` | a clause of the input's CNF conversion | - | NO CASE | NO CASE | - | - | - |
 
 <details>
-<summary>60 classes of steps in Clause log (sat.smt)</summary>
+<summary>62 classes of steps in Clause log (sat.smt)</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -480,8 +480,10 @@ Unit tests that do not meet their `test.json`: none.
 | `log euf cc` | with applications | ACCEPT | ACCEPT | 6 | argument-chain, binary-congruence, boolean-arguments, nested-congruence, sort-congruence |
 | `log euf comm` | equalities | ACCEPT | ACCEPT | 2 | swapped-equalities |
 | `log euf comm` | with applications | ACCEPT | ACCEPT | 2 | equality-argument, equality-argument-beside-a-premise |
-| `log array` | Int, binary | ACCEPT | ACCEPT | 1 | select-at-either-index |
-| `log array` | Int, unit | ACCEPT | ACCEPT | 2 | select-at-either-index, select-of-stored-array |
+| `log array` | Bool, binary | UNSUPPORTED | ACCEPT | 1 | extensionality-over-a-sort |
+| `log array` | Bool, unit | PARTIAL | ACCEPT | 3 | extensionality-after-write, extensionality-over-a-sort |
+| `log array` | Int, binary | PARTIAL | ACCEPT | 2 | extensionality-after-write, select-at-either-index |
+| `log array` | Int, unit | ACCEPT | ACCEPT | 3 | extensionality-after-write, select-at-either-index, select-of-stored-array |
 | `log datatype` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 1 | tester-and-constructor |
 | `log datatype` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 4 | cyclic-list, tester-and-constructor |
 | `log inst` | Bool, wide | UNSUPPORTED | UNSUPPORTED | 1 | one-instance |
@@ -493,7 +495,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>175 unit tests</summary>
+<summary>177 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -665,6 +667,8 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-euf-comm/equality-argument` | `log euf comm` | (= x y) and (= y x) are congruent only up to commutativity | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-comm/equality-argument-beside-a-premise` | `log euf comm` | z = x gives g(x = y, z) = g(y = x, x): the Bool arguments are equal up to commutativity, the Int arguments by the premise | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-comm/swapped-equalities` | `log euf comm` | equalities over an uninterpreted sort with swapped sides | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-array/extensionality-after-write` | `log array` | extensionality: an array with the value it holds written again is the same array | aimed | 1/3 | 3/3 | 4 classes, meets |
+| `log-array/extensionality-over-a-sort` | `log array` | extensionality over declared sorts: an array with the element it holds written again is the same array | aimed | 0/2 | 2/2 | 3 classes, meets |
 | `log-array/select-at-either-index` | `log array` | a read of a store is the value written or the element below it, by a case split on the index | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-array/select-of-stored-array` | `log array` | reading back the index just written by a store gives another value | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-datatype/cyclic-list` | `log datatype` | a list is not its own tail (acyclicity) | aimed | 0/1 | 0/1 | meets |
@@ -701,6 +705,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `elim-unused` | scripts | unsupported (bool-body): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `der` | scripts | unsupported (equality-guard): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `log nla` | scripts | rejected (application-factor): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
+| `log array` | scripts | unsupported (extensionality-after-write): unsupported arithmetic operator: array-ext |
 | `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
 | `log datatype` | verified | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
 | `log inst` | scripts | unsupported (one-instance): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
@@ -742,5 +747,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 182 | 2026-12-23 | `bbf0171ee` | 32 | 7 | 1 | 17 | 21 | 17 | 0 | verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with assertions that imply it together and have a model |
 | 183 | 2026-12-23 | `205af137c` | 32 | 7 | 1 | 17 | 21 | 18 | 0 | products of Int terms are nodes of the verified checker (prod), with a step for an equality multiplied by a term (m): log nla / Int, binary |
 | 184 | 2026-12-23 | `9321da5ec` | 32 | 7 | 1 | 17 | 21 | 18 | 0 | The normalizer finds the assertion of an input clause by marking keys upward from the clause's own instead of walking every candidate assertion (scale: sokoban.3.prop1 normalizer 3.35 -> 0.73 s; no outcome of a step or mutant changed) |
+| 185 | 2026-12-23 | `eec8fd6ce` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route reads array extensionality: ((_ array-ext I) a b) is a builtin function of the array sort, and the normalizer asserts the instance of the lemma for two array terms of the input (log array: Bool unit and Bool binary are new classes) |
 
 <!-- lean-rules:end -->

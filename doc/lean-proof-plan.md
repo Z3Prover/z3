@@ -6936,6 +6936,53 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The verified route reads array extensionality (2026-12-23)
+
+Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`):
+no change to the checker, its proof, `refcheck.py` or a limit. Z3 decides that
+two arrays are equal by naming an index where they would differ, `((_ array-ext
+0) a b)`, and logs `a = b` or `(select a k) != (select b k)` with the hint
+`array`; the normalizer stopped at the term (`unsupported log operator: _
+array-ext 0`, or `unsupported operator: Ext` where an input states it), so no
+refutation that proves two arrays equal was looked at: all 25 QF_AX files of
+the sample and 3 QF_AUFLIA files. Now the term is the application of a
+function of the array sort and the place (builtin, as `select` and `store`),
+and for two array terms of the input the graph makes the instance `(or (= a
+b) (not (= (select a k..) (select b k..))))` itself (`Graph.extensionality`),
+the certificate asserts it after the input's assertions and the `arr` nodes,
+and the lemma is an `a` step naming that assertion, which z3check tests as it
+tests an input clause (`Normalizer.extensionality`; the hint only says which
+two arrays to take). What is trusted is the reading, as for `arr SEL STO`:
+that the instance holds in a model of the input, argued in the README of
+`lean/Z3Checker`. Two restrictions carry that argument. Instances only, no
+axiom over all arrays of a sort: `ReadOverWrite` holds at index lists of every
+length, and an extensionality axiom at the sort's index tuples has no model
+beside it. And terms of the input only: the clause log is not trusted and its
+terms are not sort-checked, `(store A 0.5 5)` over an array from Int is a
+store node, and with the instances for that node and for `(store A 0.5 6)`
+asserted a log refutes any input (the test generator's prototype, which took
+any two array nodes, accepted a satisfiable input with such a log;
+`test_an_instance_is_over_arrays_of_the_input`). The two orders of a pair are
+two index terms, and no symmetry is assumed (to Z3 they are one index). An
+input that states an index itself (the arena's unit tests; no SMT-LIB input)
+is read with the term's documented meaning, which is the `sat.smt` core's and
+not always the default solver's: it answers `sat` on `(= (select A 0) 1)`,
+`(= (select B 0) 2)` and equal reads at the index of `A` and `B`, which the
+route certifies `unsat` on Z3's own log (pinned, with the README saying so).
+An instance that does not justify the lemma that asked for it is not asserted.
+On the trimmed logs saved by the last sweep of the sample (same files, same
+limits): QF_AX 0 -> 22 of 25 certified, QF_AUFLIA 17 -> 19 of 25
+(storecomm_t1_np_sf_ni_00020_006, storecomm_t2_np_sf_ni_00030_007), the
+normalizer at most 0.3 s on each of them. Not certified: three files with an
+input clause Z3 rewrote (an obligation; their extensionality lemma is over an
+array the input does not have, so it is not justified either), and six with
+2 to 11 unjustified `euf` lemmas, as before. Tests:
+`test_proof_to_lean_checker_extensionality.py` (11 whole inputs with each
+assertion left out, 4 sample files, 9 genuine and 14 forged hand-written
+lemmas, a declared function named `(_ array-ext 0)`, indices misread, the
+certificates without the added assertions, the two forged logs over terms of
+the log), two arena tests under `log-array`.
+
 ### The normalizer finds the assertion of an input clause by marking keys upward (2026-12-23)
 
 Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,

@@ -108,9 +108,23 @@ for a congruence. Z3 logs each instance as a lemma with the hint `array`,
 and leaves `i = j` out of the clause when it is false at level 0: `z3cert.py`
 (`Normalizer.read_over_write`) writes the `w` step for the logged clause, or else for the
 negated literals of the hint, or for the hint's own, whichever the test accepts, then the
-logged clause by unit propagation. Constant arrays, `map`, lambdas, arrays with Bool elements
-and extensionality (Z3's `(_ array-ext 0)` in a log) are refused (`unsupported`): each needs
-an axiom of its own, and none is taken on trust. Sorts
+logged clause by unit propagation. Extensionality needs nothing of the checker. Z3 decides
+that two arrays `a` and `b` are equal by naming an index where they would differ, the term
+`((_ array-ext 0) a b)` (one term for each index of an array of several, `(_ array-ext 1)`
+and so on), and logs the lemma `a = b` or `(select a k) != (select b k)` at that index `k`
+with the hint `array`. `z3cert.py` reads the term as the application of a function of the
+array sort and the place (as `select` and `store`, no declared function), and for two array
+terms of the input it adds the instance `(or (= a b) (not (= (select a k..) (select b
+k..))))` to the graph and asserts it, after the input's assertions and the `arr` nodes
+(`Graph.extensionality`). The lemma is then an `a` step that names that assertion (the
+checker tests that the assertion implies the clause, as for an input clause), and the logged
+clause, where Z3 left `a = b` out, follows by unit propagation
+(`Normalizer.extensionality`). What is asserted is an instance, never an axiom over all
+arrays of a sort, and only for terms of the input, never for one that only the log has: see
+"What the theorem does not cover" for both. A lemma about any other two arrays is a failed
+step (`array lemma not justified`). Constant arrays, `map`, lambdas and arrays with Bool
+elements are refused (`unsupported`): each needs an axiom of its own, and none is taken on
+trust. Sorts
 that take parameters and the other interpreted sorts (bit-vectors, datatypes) are refused
 (`unsupported sort`). Linear integer arithmetic (QF_LIA) is checked as far as Farkas
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
@@ -303,9 +317,9 @@ the numbered list of its writes; so the theorem is not empty for a certificate w
 nodes on their account.) An application has a number for its
 value, so an array with Bool elements cannot be read this way (two stores that differ in the
 truth value written would be one number), and `z3cert.py` refuses it. It reads nothing else
-over an array: an input with a constant array, a lambda or `map` is refused, not read with
-those terms dropped or taken for one of their arguments. What is lost is completeness only
-(a refutation that needs extensionality has a lemma that is refused). In `z3cert.py` an
+over an array but extensionality (the next paragraph): an input with a constant array, a
+lambda or `map` is refused, not read with those terms dropped or taken for one of their
+arguments. What is lost is completeness only. In `z3cert.py` an
 array sort is the tuple of its parts (index sorts, value sort), each a sort of the graph,
 and an uninterpreted sort is its name, a string: `(Array Int |my sort|)` and `(Array Int my
 sort)`, an array of two indices, are two tuples, and no sort an input declares (`|(Array Int
@@ -315,6 +329,55 @@ none have the builtin's argument sorts; one over an array sort and other sorts, 
 select ((Array Int Int) Bool) Int)`, is that declared function, in the input and in the log),
 and only the builtin pair of an array sort is asserted to satisfy the axioms. A declared sort named as Z3 prints an array sort of the same input
 (`|Array(Int, Int)|`) is still refused.
+
+Extensionality is in the certificate as assertions too, one for each pair of arrays whose
+lemma the log has: `(or (= a b) (not (= (select a k..) (select b k..))))` with `k..` the
+terms `((_ array-ext I) a b)`, applications of a function of the array sort and the place
+`I` that is no declared function (an input may declare `|(_ array-ext 0)|`; Z3 lets none
+declare `array-ext`). Like `arr SEL STO` the assertion is part of the reading, and the
+checker's proof says only what follows from it. It is the right thing to assert because a
+model of the input gives a model of the graph in which it holds: the arrays of the model are
+functions, two that are not equal differ at an index tuple, and such a tuple is what the
+terms `k..` are by Z3's documentation (`Z3_OP_ARRAY_EXT`: "an index, such that the arrays are
+different if they are different on the index") and to the core that writes the clause log
+(`sat.smt`). An input may state them (the unit tests of the Lean Arena do; no SMT-LIB input
+does), and is then read with that meaning: the theorem for such an input is about the models
+in which the function is that. Z3's default solver does not always take a stated term so. It
+leaves it a free function until it decides whether the two arrays differ, and answers `sat`
+on `(= (select A 0) 1)`, `(= (select B 0) 2)`, `(= (select A k) (select B k))` with `k` the
+index of `A` and `B`, which has no model as read here and which this route certifies
+`unsat` on Z3's own clause log
+(`test_an_index_stated_by_the_input_is_where_its_arrays_differ`). For any other input, give
+the function such a tuple's component at every two arrays that differ. In the model of the graph described above the
+terms `a` and `b` have the numbers of their arrays, `(= a b)` its truth value, the reads the
+values at the tuple, and the function its values on the arguments that occur, so the
+instance holds. (An index of a Real sort is a Real-sorted application as any other in the
+argument for the reals above. Not formalized, as the rest of this section.) To Z3 the index of `a` and `b`
+is that of `b` and `a`; here the two are two terms, an instance has the terms of its pair in
+one order, and nothing rests on their being equal: a refutation that needs it has a failed
+step.
+
+Two restrictions make that argument hold, and `test_proof_to_lean_checker_extensionality.py`
+has what goes wrong without each. Only instances are asserted, not a formula about the
+function symbols as `arr SEL STO` is: `ReadOverWrite` holds at index lists of every length
+and at every value, so under it a write at a list that is no index tuple of the sort gives
+an array with another number that reads the same at every index tuple, and an axiom "two
+arrays with the same reads at every index tuple are equal" would have no model beside it
+(the theorem would be empty, and a certificate could derive `false` from the two). And the
+instances are over terms of the input only, which `z3cert.py` decides where it makes the
+instance, not where it reads the log. The log is not trusted, and its terms are not
+sort-checked (the graph has one node for `1` and `1.0`): `(store A 0.5 5)` over an array from
+Int is a store node. With the instance for that node and `A` asserted, the index where the
+two differ is an integer, read-over-write gives equal reads there, so the two are equal and
+`A` holds 5 at 1/2; the same with 6 refutes any input. A term of the input has the sorts Z3
+checked, and its value in the model above is the number of an array of the input's model,
+for which the instance is true. (Z3's parser takes `(store A 0.5 5)` in an input, as `(store
+A (to_int 0.5) 5)`. `z3cert.py` refuses `to_int`; were it read one day, it has to be read as
+a function, never as its argument, or the store at 1/2 is a term of the input.) What this
+costs is completeness: a lemma about an array that Z3 built while simplifying the input, and
+that the input does not have, is not justified. An instance that a lemma asks for and that
+does not justify it is taken back, so a certificate asserts an instance only where a step
+names it.
 
 An application's function is a number in the certificate, and the congruence step identifies
 applications by it; the name after ` ; ` on its node line is for the reader. `z3check` refuses

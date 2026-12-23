@@ -11,7 +11,8 @@ and writes one line-based text certificate:
 
     z3cert 1
     n ID KIND ARG...          a node of the shared term/formula graph (see NODE KINDS)
-    A NODE                    an input assertion, in order
+    A NODE                    an input assertion, in order; after them what the reading of arrays
+                              adds: the `arr` nodes and the instances of extensionality (below)
     a ID ASSERTION LIT...     an input clause: the assertion implies the clause
     d ID NODE LIT...          a definitional clause of the arithmetic ite NODE (c ? a : b): its
                               definition (c -> ite = a) and (not c -> ite = b) implies the clause;
@@ -76,9 +77,19 @@ asserts it after the input's assertions: the formula that the two functions sati
 read-over-write axioms, (select (store a i v) i) = v and (select (store a i v) j) = (select a
 j) for j other than i. It is true of the arrays of a model, so asserting it is part of the
 reading, as the node of an input assertion is; what follows from it is the checker's to decide
-(the `w` step). No other array operator is read: an input with a constant array, map or a
-lambda is refused, and so is one over arrays with Bool elements or with an extensionality
-lemma in its log.
+(the `w` step). ((_ array-ext I) A B), Z3's name for the index number I of an index tuple at
+which the arrays A and B differ if they are not equal, is the application of a function of
+that array sort and place (fi or fr), and for two array terms of the input the certificate may
+assert the instance (or (= A B) (not (= (select A K..) (select B K..)))), K.. the terms of A
+and B in this order: extensionality, of which the checker has no rule. It is true of the
+arrays of a model with the terms K as Z3 documents them (Z3_OP_ARRAY_EXT) and as the core
+that writes the clause log takes them, so it is part of the reading too, and an `a` step
+derives the lemma Z3 logs from it. (Z3's default solver leaves a term K that an input states
+free until it decides whether A and B differ, and may answer sat where this reading has no
+model: lean/Z3Checker/README.md.) Only for terms of the input: a clause log is not
+trusted and its terms are not sort-checked, and an instance over (store A 1/2 5), A an array
+over Int, contradicts read-over-write. No other array operator is read: an input with a
+constant array, map or a lambda is refused, and so is one over arrays with Bool elements.
 div, mod: the integer quotient
 and remainder of the node A by the integer K, which is not 0: SMT-LIB's div and mod by a
 numeral, Euclidean division, so A = K * (div A K) + (mod A K) and 0 <= (mod A K) < |K|. D is
@@ -121,6 +132,13 @@ class Graph:
         self.read = {}  # the array sorts of the input by z3's id: (the z3 sort, its tuple)
         self.declared = {}  # the functions of the input by z3's id: (the z3 one, (name, parameter sorts, sort))
         self.axioms = {}  # the array sorts with a store: (select number, store number, the `arr` node)
+        # the numbers of the functions `(_ array-ext I)` of the array sorts (the place I of an index
+        # term is never asked for: an instance has its own terms, each made at its place)
+        self.indices = set()
+        # the nodes asserted after the input's assertions, in the order they were made, each with
+        # its place: the `arr` nodes (store) and the instances of extensionality (extensionality)
+        self.added = {}
+        self.input = 0  # the nodes below this number are those of the input's terms (from_z3)
 
     def uninterpreted(self, name, sort=None):
         """Note the uninterpreted sort `name` (sort: the z3 sort, for a sort of the input) and
@@ -223,7 +241,71 @@ class Graph:
         if array not in self.axioms:
             numbers = self.function("select", *self.reads(array), builtin=True), self.nodes[node][1][0]
             self.axioms[array] = numbers + (self.node("arr", list(numbers), "Bool"),)
+            self.added[self.axioms[array][2]] = len(self.added)
         return node
+
+    def ext(self, place, args):
+        """Node of ((_ array-ext PLACE) A B), A and B of one array sort with more than PLACE
+        index sorts: Z3's name for the index number PLACE of an index tuple at which A and B
+        differ if they are not equal. It is the application of a function of that array sort
+        and place, of its own kind as `select` and `store` are (builtin: no declared function,
+        whatever an input names `(_ array-ext 0)`), from two arrays to the index sort. Of the
+        function nothing is said but the instances that `extensionality` makes. The two orders
+        of A and B are two nodes (to Z3 they are one index; nothing here rests on that)."""
+        array = self.sorts[args[0]] if len(args) == 2 else None
+        if not isinstance(array, tuple) or self.sorts[args[1]] != array or not 0 <= place < len(array) - 2:
+            raise ValueError("unsupported array-ext %d of %d arguments" % (place, len(args)))
+        node = self.application("(_ array-ext %d)" % place, (array, array), array[1 + place], args, builtin=True)
+        self.indices.add(self.nodes[node][1][0])
+        return node
+
+    def extensionality(self, a, b):
+        """The instance of extensionality for the nodes A and B, two array terms of the input of
+        one sort, made here from the two nodes alone and asserted by the certificate after the
+        input's assertions: (the node, its place among `added`, the node (= A B), the node of
+        the equality of the two reads); None for any other two nodes. The instance is
+
+            (or (= A B) (not (= (select A K..) (select B K..))))    K = ((_ array-ext 0) A B), ..
+
+        with the index terms of this pair in this order, one for each place. It is true of the
+        arrays of a model: two functions that are not equal differ at an index tuple, and that
+        tuple is what the terms K are by Z3's documentation (Z3_OP_ARRAY_EXT) and to the core
+        that writes the clause log. An input that states them is read with that meaning, which
+        is not always the default solver's: it leaves a stated term free until it decides
+        whether A and B differ, and answers sat on (= (select A 0) 1), (= (select B 0) 2),
+        (= (select A K) (select B K)), which has no model as read here. For any other input a
+        model is extended by such a function. So asserting it is part of the reading, as `arr
+        SEL STO` is, and loses no model of the input (lean/Z3Checker/README.md); what follows
+        from it is the checker's to decide (an `a` step). Which pairs to take is the
+        normalizer's choice, from a log that is not trusted, so what is true of every pair it
+        may ask for has to be seen here:
+
+        - only terms of the input (`input`). Z3 has checked their sorts, so each is an array of
+          a model. A term of the log may be (store A 1/2 5) with A an array over Int (the graph
+          compares no sorts: 1 and 1.0 are one node): read-over-write, which the checker has at
+          every index, makes it another element than A that reads as A does at every integer,
+          and the instance for the two is false. (Z3 does parse (store A 0.5 5) in an input, as
+          (store A (to_int 0.5) 5). `from_z3` refuses `to_int`, and this rests on its never
+          reading a coercion as its argument: that would make the store at 1/2 a term of the
+          input);
+        - only instances, never an axiom for all arrays of a sort: that two elements with the
+          same reads at every index tuple are one contradicts read-over-write in the same way,
+          at index lists of another length."""
+        array = self.sorts[a]
+        if not isinstance(array, tuple) or self.sorts[b] != array or max(a, b) >= self.input:
+            return None
+        indices = [self.ext(place, [a, b]) for place in range(len(array) - 2)]
+        equal = self.node("=", [a, b], "Bool")
+        reads = self.node("=", [self.select([a] + indices), self.select([b] + indices)], "Bool")
+        instance = self.node("|", [equal, self.node("!", [reads], "Bool")], "Bool")
+        return instance, self.added.setdefault(instance, len(self.added)), equal, reads
+
+    def unused(self, instance):
+        """Take back the instance that `extensionality` has just added and that no step names:
+        it is the node added last, so the places of the others stay. A certificate then asserts
+        an instance only where a step rests on it, whatever pairs a log asks for."""
+        if self.added.pop(instance) != len(self.added):
+            raise ValueError("an instance that is not the node added last is taken back")
 
     def function(self, name, params, sort, builtin=False):
         """The number of the function `name` from the sorts params to `sort`: one for each name
@@ -349,6 +431,11 @@ def from_z3(graph, expr, memo):
             memo[key] = graph.select(args)
         elif op == z3.Z3_OP_STORE:
             memo[key] = graph.store(args)
+        elif op == z3.Z3_OP_ARRAY_EXT:  # ((_ array-ext I) A B): I is the declaration's one parameter
+            if core.Z3_get_decl_num_parameters(ctx, declaration) != 1 or \
+                    core.Z3_get_decl_parameter_kind(ctx, declaration, 0) != z3.Z3_PARAMETER_INT:
+                raise ValueError("unsupported operator: %s" % z3.FuncDeclRef(declaration, context))
+            memo[key] = graph.ext(core.Z3_get_decl_int_parameter(ctx, declaration, 0), args)
         else:
             sort_of(a)  # a term of a sort that is not read is refused for its sort
             raise ValueError("unsupported operator: %s" % z3.FuncDeclRef(declaration, context))
@@ -541,6 +628,10 @@ class Log:
             raise ValueError("unknown symbol in the log: %s" % s)
         head, args = s[0], [self.term(a) for a in s[1:]]
         if not isinstance(head, str):  # an indexed operator, ((_ array-ext 0) A B) of an array lemma
+            # (a function that an input names `(_ array-ext 0)` is a head between bars, a string)
+            if len(head) == 3 and head[:2] == ["_", "array-ext"] and isinstance(head[2], str) \
+                    and head[2].isascii() and head[2].isdigit():
+                return g.ext(int(head[2]), args)
             raise ValueError("unsupported log operator: %s" % " ".join(map(str, head)))
         if head == "select" and self.selects(s[1:], args):
             return g.select(args)
@@ -1377,6 +1468,8 @@ class Normalizer:
                 return got
         if name == "array" and isinstance(hint, list):
             got = self.read_over_write(lits, hint, preferred)
+            if got is None:
+                got = self.extensionality(lits, hint, preferred)
             if got is not None:
                 return got
         if name == "nla":
@@ -1436,11 +1529,11 @@ class Normalizer:
             clause = list(dict.fromkeys(clause))
             truths = [self.k.neg(self.k.lit_key(l)) for l in clause]
             premises = [self.k.kn[k] for k in truths]
-            for position, (select, store, _) in enumerate(self.g.axioms.values()):
+            for select, store, node in self.g.axioms.values():
                 if not any(refcheck.store_ok(self.g.nodes, self.k, premises, truths, select, store, l)
                            for l in clause):
                     continue
-                cid = self.emit("w", clause, prefix="%d " % (len(self.assertions) + position))
+                cid = self.emit("w", clause, prefix="%d " % (len(self.assertions) + self.g.added[node]))
                 if sorted(clause) == sorted(lits):
                     return cid
                 self.index(cid)
@@ -1449,6 +1542,55 @@ class Normalizer:
                     self.retract(len(self.out) - 1, {cid})
                     return None
                 return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+        return None
+
+    def extensionality(self, lits, hint, preferred):
+        """The steps of a lemma with the hint `array` that is an instance of extensionality:
+        an `a` step for the instance, which the graph makes and the certificate asserts
+        (`Graph.extensionality`), then the lemma. Returns the id of the lemma's step, or None
+        with no step emitted. Z3 writes a = b or (select a k..) != (select b k..), k.. the
+        terms ((_ array-ext I) a b), with the two literals negated in the hint and a = b left
+        out of the clause when it is false at level 0. The hint only says which two arrays to
+        take: the first index of the two reads it states equal is an `array-ext` term, and the
+        instance is that of the term's two arrays, which the graph makes for terms of the
+        input only. Whether the reads are those of the instance is compared here, and that the
+        clause follows from it is the checker's to decide."""
+        g = self.g
+        stated = [self.lit(p) for p in hint_literals(self.log, hint)]
+        for l in stated:
+            if l <= 0 or g.nodes[l - 1][0] != "=":
+                continue
+            sides = [g.nodes[side] for side in g.nodes[l - 1][1]]
+            if any(kind not in refcheck.APPLICATIONS or len(args) < 3 for kind, args in sides):
+                continue  # a read is (the number of select, the array, an index..)
+            kind, args = g.nodes[sides[0][1][2]]
+            if kind not in refcheck.APPLICATIONS or args[0] not in g.indices:
+                continue
+            asserted = len(g.added)
+            made = g.extensionality(*args[1:])
+            if made is None:
+                continue
+            fresh = made[1] == asserted  # added for this lemma: no earlier step names it
+            if sorted(g.nodes[made[3]][1]) != sorted(g.nodes[l - 1][1]):
+                if fresh:
+                    g.unused(made[0])  # an instance that is not the lemma's is not asserted
+                continue
+            place, equal = made[1:3]
+            # the equality of the arrays as the lemma writes it, which is the instance's by its key
+            equal = next((abs(s) - 1 for s in stated if s < 0 and g.nodes[abs(s) - 1][0] == "="
+                          and sorted(g.nodes[abs(s) - 1][1]) == sorted(args[1:])), equal)
+            clause = [equal + 1, -l]
+            cid = self.emit("a", clause, prefix="%d " % (len(self.assertions) + place))
+            if sorted(clause) == sorted(lits):
+                return cid
+            self.index(cid)
+            h = self.rup_hint(lits, [cid] + preferred)
+            if h is None:
+                self.retract(len(self.out) - 1, {cid})
+                if fresh:
+                    g.unused(made[0])
+                return None
+            return self.emit("r", lits, " ; " + " ".join(map(str, h)))
         return None
 
     def product(self, lits):
@@ -2480,6 +2622,7 @@ def normalized(source, log_text, unit_resolution):
     parsed = z3.parse_smt2_string(commands, ctx=context)
     memo = {}
     assertions = [from_z3(graph, a, memo) for a in parsed]
+    graph.input = len(graph.nodes)  # what the log adds from here on is no term of the input
     log = Log(graph, log_text)
     norm = Normalizer(graph, assertions, log)
     norm.unit_resolution = unit_resolution
@@ -2493,8 +2636,10 @@ def normalized(source, log_text, unit_resolution):
             line += " ; " + " ".join(graph.functions[args[0]].split())
         lines.append(line)
     lines.extend("A %d" % a for a in assertions)
-    # for each array sort with a store: its select and store satisfy read-over-write (Graph.store)
-    lines.extend("A %d" % node for _, _, node in graph.axioms.values())
+    # what the reading adds to the input's assertions, in the order it was made: for each array
+    # sort with a store, that its select and store satisfy read-over-write (Graph.store), and the
+    # instances of extensionality (Graph.extensionality)
+    lines.extend("A %d" % node for node in graph.added)
     lines.extend(norm.out)
     stats = {}
     for line in norm.out:
