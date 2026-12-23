@@ -746,7 +746,9 @@ public:
             expr_ref_vector fmls(m);
             flatten_and(fml, fmls);
 
-            (*this)(false, other_vars, mdl, fmls);
+            // Stay in classic projection when QEL has fallen back.
+            // Dispatching through operator() can re-enter spacer_qel.
+            mbp(false, other_vars, mdl, fmls, nullptr);
             fml = mk_and(fmls);
             m_rw(fml);
 
