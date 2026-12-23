@@ -371,8 +371,12 @@ void elim_unconstrained::reconstruct_terms() {
 
     std::stable_sort(nodes.begin(), nodes.end(), [&](node* a, node* b) { return get_depth(a->term()) < get_depth(b->term()); });
 
-    for (node* n : nodes) 
-        reconstruct_term(*n);    
+    // Reconstructing a node reconstructs its dirty children first. A child that was
+    // replaced by a deeper term can come after its parent in this order: by then it
+    // is reconstructed and no longer a root.
+    for (node* n : nodes)
+        if (n->is_root())
+            reconstruct_term(*n);
 }
 
 

@@ -14,6 +14,9 @@ Copyright (c) 2026 Microsoft Corporation
 #include "solver/simplifier_solver.h"
 #include "solver/solver.h"
 #include "tactic/core/elim_uncnstr_tactic.h"
+#include "tactic/core/elim_uncnstr2_tactic.h"
+#include "smt/tactic/smt_tactic_core.h"
+#include "tactic/tactical.h"
 #include "tactic/portfolio/default_tactic.h"
 #include <sstream>
 
@@ -124,7 +127,7 @@ namespace {
                 ENSURE(before[i] == result[0]->form(i));
     }
 
-    void check_model(char const* input, bool proofs = false) {
+    void check_model(char const* input, bool proofs = false, bool elim2 = false) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context ctx(false, &m);
@@ -133,7 +136,7 @@ namespace {
         goal_ref g = alloc(goal, m, proofs, true, false);
         for (expr* f : ctx.assertions())
             g->assert_expr(f);
-        tactic_ref t = mk_default_tactic(m);
+        tactic_ref t = elim2 ? and_then(mk_elim_uncnstr2_tactic(m), mk_smt_tactic_core(m)) : mk_default_tactic(m);
         model_ref md;
         labels_vec labels;
         proof_ref pr(m);
@@ -250,4 +253,29 @@ void tst_elim_uncnstr() {
         (assert (= (str.++ a b) "a"))
         (assert (= (str.++ a b) "b"))
     )", true);
+    // x * K for even K = J * 2^sh: x is defined as J^-1 * fresh, not J^-1 * (fresh << sh).
+    check_model(R"(
+        (declare-const a (_ BitVec 8))
+        (declare-const b (_ BitVec 8))
+        (assert (= (bvmul #x04 a) b))
+        (assert (= b #x10))
+    )", false, true);
+    check_model(R"(
+        (declare-const a (_ BitVec 8))
+        (declare-const b (_ BitVec 8))
+        (assert (= (bvmul #x0c a) b))
+        (assert (= b #x24))
+    )", false, true);
+    // (bvule t a) is replaced by (or k (= t #x00)), which is as deep as its parent
+    // (not (bvule t a)). reconstruct_terms visits the parent first, which already
+    // reconstructs the or, and then reaches the or itself, no longer a root. Debug
+    // builds failed SASSERT(n.is_root()) in reconstruct_term. From the command line:
+    //   (assert (bvult a (bvand b (bvmul #x80 c)))) with
+    //   tactic.default_tactic=smt sat.smt=true
+    check_contains_model(R"(
+        (declare-const a (_ BitVec 8))
+        (declare-const b (_ BitVec 8))
+        (declare-const c (_ BitVec 8))
+        (assert (not (bvule (bvnot (bvor (bvnot b) (bvnot (bvmul #x80 c)))) a)))
+    )");
 }

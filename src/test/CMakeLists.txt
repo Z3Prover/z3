@@ -55,6 +55,7 @@ add_executable(test-z3
   dlist.cpp
   egraph.cpp
   elim_uncnstr.cpp
+  intblast.cpp
   escaped.cpp
   euf_assoc_plugin.cpp
   euf_bv_plugin.cpp
