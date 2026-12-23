@@ -18,11 +18,14 @@ Revision History:
 --*/
 
 #include "util/mpz.h"
+#include "util/mpn.h"
 #include "util/rational.h"
 #include "util/timeit.h"
 #include "util/scoped_numeral.h"
 #include <iostream>
 #include <climits>
+#include <random>
+#include <vector>
 
 static void tst1() {
     synch_mpz_manager m;
@@ -524,7 +527,58 @@ static void tst_hash_small_big_bug() {
     ENSURE(a.hash() == rational(-1).hash());
 }
 
+// mpn_manager::mul picks a schoolbook, a 64-bit limb or a Karatsuba path by operand size.
+// Compare each path with a plain schoolbook product over 32-bit limbs.
+static void mpn_mul_reference(mpn_digit const* a, unsigned la, mpn_digit const* b, unsigned lb, mpn_digit* c) {
+    for (unsigned i = 0; i < la + lb; ++i)
+        c[i] = 0;
+    for (unsigned j = 0; j < lb; ++j) {
+        uint64_t carry = 0;
+        for (unsigned i = 0; i < la; ++i) {
+            uint64_t t = static_cast<uint64_t>(a[i]) * b[j] + c[i + j] + carry;
+            c[i + j] = static_cast<mpn_digit>(t);
+            carry = t >> 32;
+        }
+        c[j + la] = static_cast<mpn_digit>(carry);
+    }
+}
+
+static void tst_mpn_mul() {
+    mpn_manager m;
+    std::mt19937 rng(17);
+    auto fill = [&](std::vector<mpn_digit>& v, unsigned kind) {
+        for (auto& d : v) {
+            switch (kind) {
+            case 0: d = rng(); break;
+            case 1: d = UINT_MAX; break;
+            case 2: d = (rng() % 3 == 0) ? 0 : ((rng() % 2) ? UINT_MAX : rng()); break;
+            default: d = 0; break;
+            }
+        }
+        v.back() |= 0x80000000u;
+    };
+    auto check = [&](unsigned la, unsigned lb) {
+        std::vector<mpn_digit> a(la), b(lb), c(la + lb), r(la + lb);
+        for (unsigned kind = 0; kind < 4; ++kind) {
+            fill(a, kind);
+            fill(b, (kind + 1) % 4);
+            mpn_mul_reference(a.data(), la, b.data(), lb, r.data());
+            m.mul(a.data(), la, b.data(), lb, c.data());
+            ENSURE(c == r);
+            m.mul(b.data(), lb, a.data(), la, c.data());
+            ENSURE(c == r);
+        }
+    };
+    for (unsigned la = 1; la <= 40; ++la)
+        for (unsigned lb = 1; lb <= la; ++lb)
+            check(la, lb);
+    unsigned large[][2] = { {64, 64}, {97, 96}, {128, 128}, {200, 13}, {257, 129}, {300, 300}, {500, 5}, {700, 24} };
+    for (auto const& s : large)
+        check(s[0], s[1]);
+}
+
 void tst_mpz() {
+    tst_mpn_mul();
     tst_hash_small_big_bug();
     disable_trace("mpz");
     enable_trace("mpz_2k");

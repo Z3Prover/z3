@@ -282,7 +282,9 @@ bool mpn_manager::mul(mpn_digit const * a, unsigned lnga,
         trace_nl(c, 4);
         return true;
     }
-    if (lngb >= 5 || (lngb >= 2 && lnga >= 8)) {
+    // The 64-bit path costs packing and unpacking; for a 2-4 limb factor it pays off only
+    // once the schoolbook work lnga * lngb is large enough (measured crossover: 14x2, 10x3, 8x4).
+    if (lngb >= 5 || (lngb >= 2 && lnga * lngb >= 28)) {
         mul_u64_entry(a, lnga, b, lngb, c);
         trace_nl(c, lnga + lngb);
         return true;
