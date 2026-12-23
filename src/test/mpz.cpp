@@ -546,6 +546,7 @@ static void mpn_mul_reference(mpn_digit const* a, unsigned la, mpn_digit const* 
 static void tst_mpn_mul() {
     mpn_manager m;
     std::mt19937 rng(17);
+    unsigned zero_top = 0;
     auto fill = [&](std::vector<mpn_digit>& v, unsigned kind) {
         for (auto& d : v) {
             switch (kind) {
@@ -555,18 +556,24 @@ static void tst_mpn_mul() {
             default: d = 0; break;
             }
         }
-        v.back() |= 0x80000000u;
+        v.back() = kind == 2 ? 1 : (v.back() | 0x80000000u);
     };
     auto check = [&](unsigned la, unsigned lb) {
         std::vector<mpn_digit> a(la), b(lb), c(la + lb), r(la + lb);
+        auto mul_and_compare = [&](std::vector<mpn_digit> const& x, std::vector<mpn_digit> const& y) {
+            for (unsigned i = 0; i < c.size(); ++i)
+                c[i] = ~r[i];
+            m.mul(x.data(), static_cast<unsigned>(x.size()), y.data(), static_cast<unsigned>(y.size()), c.data());
+            ENSURE(c == r);
+        };
         for (unsigned kind = 0; kind < 4; ++kind) {
+            // kind 2 has top limb 1; paired with kind 3 (top bit only) the top result limb is 0
             fill(a, kind);
             fill(b, (kind + 1) % 4);
             mpn_mul_reference(a.data(), la, b.data(), lb, r.data());
-            m.mul(a.data(), la, b.data(), lb, c.data());
-            ENSURE(c == r);
-            m.mul(b.data(), lb, a.data(), la, c.data());
-            ENSURE(c == r);
+            zero_top += r.back() == 0;
+            mul_and_compare(a, b);
+            mul_and_compare(b, a);
         }
     };
     for (unsigned la = 1; la <= 40; ++la)
@@ -575,6 +582,7 @@ static void tst_mpn_mul() {
     unsigned large[][2] = { {64, 64}, {97, 96}, {128, 128}, {200, 13}, {257, 129}, {300, 300}, {500, 5}, {700, 24} };
     for (auto const& s : large)
         check(s[0], s[1]);
+    ENSURE(zero_top > 0);
 }
 
 void tst_mpz() {
