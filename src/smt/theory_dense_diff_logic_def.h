@@ -1047,6 +1047,13 @@ namespace smt {
             result = null_theory_var;
         }
         else if (internalize_objective(term, q, r, objective)) {
+            objective.erase_if([](auto const& entry) { return entry.second.is_zero(); });
+            // A dense difference-logic solver can encode exact objective
+            // bounds for constants and positive multiples of signed differences.
+            // Do not accept objectives whose bounds are not difference logic.
+            if (objective.size() > 2 ||
+                (objective.size() == 2 && objective[0].second != -objective[1].second))
+                return null_theory_var;
             m_objectives.push_back(objective);
             m_objective_consts.push_back(r);
             m_objective_assignments.push_back(vr);
@@ -1073,36 +1080,34 @@ namespace smt {
         objective_term const& t = m_objectives[v];
         expr_ref e(m), f(m), f2(m);
         TRACE(opt, tout << "mk_ineq " << v << " " << val << "\n";);
-        if (t.size() == 1 && t[0].second.is_one()) {
+        if (t.empty())
+            return expr_ref(m.mk_bool_val(is_strict ? val.is_neg() : val.is_nonpos()), m);
+        rational scale = abs(t[0].second);
+        SASSERT(scale.is_pos());
+        if (t.size() == 1) {
             f = get_enode(t[0].first)->get_expr();
-        }
-        else if (t.size() == 1 && t[0].second.is_minus_one()) {
-            f = m_autil.mk_uminus(get_enode(t[0].first)->get_expr());
-        }
-        else if (t.size() == 2 && t[0].second.is_one() && t[1].second.is_minus_one()) {
-            f = get_enode(t[0].first)->get_expr();
-            f2 = get_enode(t[1].first)->get_expr();
-            f = m_autil.mk_sub(f, f2); 
-        }
-        else if (t.size() == 2 && t[1].second.is_one() && t[0].second.is_minus_one()) {
-            f = get_enode(t[1].first)->get_expr();
-            f2 = get_enode(t[0].first)->get_expr();
-            f = m_autil.mk_sub(f, f2);
+            if (t[0].second.is_neg())
+                f = m_autil.mk_uminus(f);
         }
         else {
-            // 
-            expr_ref_vector const& core = m_objective_assignments[v];
-            f = m.mk_and(core);
-            if (is_strict) {
-                f = m.mk_not(f);
-            }
-            TRACE(arith, tout << "block: " << f << "\n";);
-            return f;
+            SASSERT(t.size() == 2 && t[0].second == -t[1].second);
+            unsigned pos = t[0].second.is_pos() ? 0 : 1;
+            f = get_enode(t[pos].first)->get_expr();
+            f2 = get_enode(t[1 - pos].first)->get_expr();
+            f = m_autil.mk_sub(f, f2);
         }
-        
-        e = m_autil.mk_numeral(val.get_rational(), f->get_sort());
-        
-        if (val.get_infinitesimal().is_neg()) {
+
+        // Divide by a positive scale to obtain an equivalent difference
+        // bound. Integer bounds must be rounded in the correct direction.
+        inf_eps bound(val);
+        bound /= scale;
+        if (m_autil.is_int(f)) {
+            rational k = is_strict ? floor(bound) + rational(1) : ceil(bound);
+            return expr_ref(m_autil.mk_ge(f, m_autil.mk_numeral(k, true)), m);
+        }
+        e = m_autil.mk_numeral(bound.get_rational(), f->get_sort());
+
+        if (bound.get_infinitesimal().is_neg()) {
             if (is_strict) {
                 f = m_autil.mk_ge(f, e);
             }
