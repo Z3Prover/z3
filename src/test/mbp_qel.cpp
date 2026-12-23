@@ -20,7 +20,10 @@ Author:
 #include "qe/mbp/mbp_qel_util.h"
 #include "qe/qe_tactic.h"
 #include "qe/qsat.h"
+#include "api/z3.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/bv_decl_plugin.h"
+#include "ast/occurs.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/datatype_decl_plugin.h"
 #include "ast/arith_decl_plugin.h"
@@ -28,6 +31,7 @@ Author:
 #include "smt/smt_context.h"
 #include "params/smt_params.h"
 #include <iostream>
+#include <string>
 
 // Test that MBP with QEL does not return false for a satisfiable formula
 // involving datatype accessors applied past the end of a list.
@@ -378,7 +382,321 @@ static void test_frobenius_qe_keeps_satisfying_bound() {
     VERIFY(ctx.check() == l_true);
 }
 
+// Project the array variables vars from fml with the QEL based MBP, under a
+// model of fml /\ side. The result must be true in the model, must not
+// mention vars, and must imply (exists vars . fml). The last property is
+// checked through refuted, a formula over the remaining symbols that
+// contradicts (exists vars . fml): the result must be inconsistent with it.
+// If allowed is given, the result must be consistent with it: it must not
+// exclude assignments that (exists vars . fml) allows and that need no
+// further case split.
+static void check_array_projection(ast_manager& m, char const* name, app_ref_vector const& array_vars,
+                                   expr* fml, expr* side, expr* refuted, expr* allowed = nullptr) {
+    std::cout << name << "\n";
+    std::cout << "  formula:\n     " << mk_pp(fml, m, 5) << "\n";
+    smt_params sparams;
+    sparams.m_model = true;
+    model_ref mdl;
+    {
+        smt::context ctx(m, sparams);
+        ctx.assert_expr(fml);
+        ctx.assert_expr(side);
+        VERIFY(ctx.check() == l_true);
+        ctx.get_model(mdl);
+    }
+    VERIFY(mdl->is_true(fml));
+
+    app_ref_vector vars(array_vars);
+    params_ref p;
+    p.set_bool("qsat_use_qel", true);
+    qe::mbproj mbp(m, p);
+    expr_ref projected(fml, m);
+    mbp.spacer(vars, *mdl.get(), projected);
+    std::cout << "  projected (qel=true):\n     " << mk_pp(projected, m, 5) << "\n";
+
+    VERIFY(vars.empty());
+    VERIFY(mdl->is_true(projected));
+    for (app* v : array_vars)
+        VERIFY(!occurs(v, projected));
+
+    smt::context ctx(m, sparams);
+    ctx.assert_expr(projected);
+    ctx.assert_expr(refuted);
+    VERIFY(ctx.check() == l_false);
+    if (allowed) {
+        smt::context ctx2(m, sparams);
+        ctx2.assert_expr(projected);
+        ctx2.assert_expr(allowed);
+        VERIFY(ctx2.check() == l_true);
+    }
+    std::cout << "  PASS\n\n";
+}
+
+// Two reads of an eliminated array constrain their indices:
+//   exists A . A[i] = 0 /\ A[j] = 1         is equivalent to   i != j
+//   exists A . A[i] = x /\ A[j] = y         is equivalent to   i = j => x = y
+// The projection has to split on i = j in the model. It used to drop the
+// index constraint and return true for both (issue #12128).
+static void test_array_read_indices() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    array_util arrays(m);
+    sort* integer = a.mk_int();
+    sort* array_int = arrays.mk_array_sort(integer, integer);
+    app_ref A(m.mk_const("A", array_int), m);
+    app_ref i(m.mk_const("i", integer), m);
+    app_ref j(m.mk_const("j", integer), m);
+    app_ref x(m.mk_const("x", integer), m);
+    app_ref y(m.mk_const("y", integer), m);
+    app_ref_vector vars(m);
+    vars.push_back(A);
+    expr_ref eq_ij(m.mk_eq(i, j), m);
+    expr_ref fml(m), refuted(m);
+
+    fml = m.mk_and(m.mk_eq(arrays.mk_select(A, i), a.mk_int(0)),
+                   m.mk_eq(arrays.mk_select(A, j), a.mk_int(1)));
+    check_array_projection(m, "test_array_read_indices: distinct indices", vars, fml, m.mk_true(), eq_ij);
+
+    fml = m.mk_and(m.mk_eq(arrays.mk_select(A, i), x),
+                   m.mk_eq(arrays.mk_select(A, j), y));
+    refuted = m.mk_and(eq_ij, m.mk_not(m.mk_eq(x, y)));
+    check_array_projection(m, "test_array_read_indices: equal indices", vars, fml, eq_ij, refuted);
+
+    // the same with two index positions; the second index is shared
+    sort* array_int2 = arrays.mk_array_sort(integer, integer, integer);
+    app_ref A2(m.mk_const("A2", array_int2), m);
+    vars.reset();
+    vars.push_back(A2);
+    fml = m.mk_and(m.mk_eq(arrays.mk_select(A2, i, x), a.mk_int(0)),
+                   m.mk_eq(arrays.mk_select(A2, j, x), a.mk_int(1)));
+    check_array_projection(m, "test_array_read_indices: two index positions", vars, fml, m.mk_true(), eq_ij);
+
+    // reads A2[i, x] and A2[j, y] are at the same position iff i = j and
+    // x = y. If one index differs in the model, its disequality is enough;
+    // the result must not fix the other index.
+    expr_ref eq_xy(m.mk_eq(x, y), m);
+    expr_ref same_position(m.mk_and(eq_ij, eq_xy), m);
+    fml = m.mk_and(m.mk_eq(arrays.mk_select(A2, i, x), a.mk_int(0)),
+                   m.mk_eq(arrays.mk_select(A2, j, y), a.mk_int(1)));
+    check_array_projection(m, "test_array_read_indices: first index differs", vars, fml,
+                           m.mk_and(m.mk_not(eq_ij), eq_xy), same_position, m.mk_not(eq_xy));
+    check_array_projection(m, "test_array_read_indices: second index differs", vars, fml,
+                           m.mk_and(eq_ij, m.mk_not(eq_xy)), same_position, m.mk_not(eq_ij));
+    app_ref v(m.mk_const("v", integer), m);
+    app_ref w(m.mk_const("w", integer), m);
+    fml = m.mk_and(m.mk_eq(arrays.mk_select(A2, i, x), v),
+                   m.mk_eq(arrays.mk_select(A2, j, y), w));
+    refuted = m.mk_and(same_position, m.mk_not(m.mk_eq(v, w)));
+    check_array_projection(m, "test_array_read_indices: both indices equal", vars, fml, same_position, refuted);
+
+    // nested arrays: M[i] and M[j] are the same array when i = j, so
+    //   exists M . M[i][x] = 0 /\ M[j][y] = 1    is equivalent to   i = j => x != y
+    sort* nested_array = arrays.mk_array_sort(integer, array_int);
+    app_ref M(m.mk_const("M", nested_array), m);
+    vars.reset();
+    vars.push_back(M);
+    fml = m.mk_and(m.mk_eq(arrays.mk_select(arrays.mk_select(M, i), x), a.mk_int(0)),
+                   m.mk_eq(arrays.mk_select(arrays.mk_select(M, j), y), a.mk_int(1)));
+    refuted = m.mk_and(eq_ij, m.mk_eq(x, y));
+    check_array_projection(m, "test_array_read_indices: nested arrays", vars, fml, eq_ij, refuted);
+}
+
+// The body of the step clause of issue #12128, reduced: two arrays over
+// bit-vectors that are read at a fixed position (ka, kb) and at r.
+//   exists A, B . A[ka] = 0 /\ B[kb] = 0 /\ A[r] != B[r] /\ A[r] = lower(B[r])
+// where lower(b) = ite(b + 191 <u 26, b | 32, b) is 0 only for b = 0.
+// The formula implies r != ka and r != kb.
+static void test_array_read_indices_bv() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    array_util arrays(m);
+    sort* index = bv.mk_sort(64);
+    sort* byte = bv.mk_sort(8);
+    sort* array_bv = arrays.mk_array_sort(index, byte);
+    app_ref A(m.mk_const("A", array_bv), m);
+    app_ref B(m.mk_const("B", array_bv), m);
+    app_ref ka(m.mk_const("ka", index), m);
+    app_ref kb(m.mk_const("kb", index), m);
+    app_ref r(m.mk_const("r", index), m);
+    app_ref_vector vars(m);
+    vars.push_back(A);
+    vars.push_back(B);
+
+    expr_ref zero(bv.mk_numeral(0, 8), m);
+    expr_ref a_r(arrays.mk_select(A, r), m);
+    expr_ref b_r(arrays.mk_select(B, r), m);
+    expr_ref is_upper(bv.mk_ult(bv.mk_bv_add(b_r, bv.mk_numeral(191, 8)), bv.mk_numeral(26, 8)), m);
+    expr_ref lower(m.mk_ite(is_upper, bv.mk_bv_or(b_r, bv.mk_numeral(32, 8)), b_r), m);
+    expr_ref_vector conjs(m);
+    conjs.push_back(m.mk_eq(arrays.mk_select(A, ka), zero));
+    conjs.push_back(m.mk_eq(arrays.mk_select(B, kb), zero));
+    conjs.push_back(m.mk_not(m.mk_eq(a_r, b_r)));
+    conjs.push_back(m.mk_eq(a_r, lower));
+    expr_ref fml(m.mk_and(conjs), m);
+    expr_ref refuted(m.mk_or(m.mk_eq(r, ka), m.mk_eq(r, kb)), m);
+    check_array_projection(m, "test_array_read_indices_bv", vars, fml, m.mk_true(), refuted);
+}
+
+// Evaluate an SMT-LIB2 script in a fresh context. The resource limit is set
+// in the script: no global parameter is changed, and a regression cannot
+// make the test run long.
+static std::string eval_smtlib2(char const* rlimit, std::string const& script) {
+    std::string spec = "(set-option :rlimit " + std::string(rlimit) + ")" + script;
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
+    Z3_del_context(ctx);
+    return response;
+}
+
+// Issue #12128: Spacer answered unsat on a satisfiable HORN problem where two
+// arrays occur only in the body of a clause, because the projection of the
+// arrays dropped the constraints on the indices they are read at, so that
+// reach facts contained unreachable states. The clauses are the input of the
+// issue; they are satisfied by
+//   c0 = r /\ c1 = r /\ r <=u ka /\ r <=u kb /\ kb <u nb.
+// $BV is the sort of the indices and counters. It is 64 bits in the issue;
+// Spacer does not find the invariant of that version in reasonable time, so
+// the test uses 4 bits, where it does. The answer was unsat for both. The
+// resource limit is several times what the sat answer needs; unknown is
+// accepted, unsat is not.
+static void test_horn_array_in_body() {
+    std::string clauses = R"(
+(set-logic HORN)
+(declare-fun I_31_bb2i1 ($BV $BV $BV $BV $BV $BV $BV) Bool)
+(assert (forall ((na $BV) (ka $BV) (nb $BV) (kb $BV))
+  (=> (and (bvult ka na) (bvult kb nb) (bvule na $MAX) (bvule nb $MAX))
+      (I_31_bb2i1 na ka nb kb $ZERO $ZERO $ZERO))))
+(assert (forall ((A (Array $BV (_ BitVec 8))) (na $BV) (ka $BV)
+                 (B (Array $BV (_ BitVec 8))) (nb $BV) (kb $BV)
+                 (cs_0 $BV) (cs_1 $BV) (rs_0 $BV)
+                 (ca_1_17 $BV) (ca_1_18 $BV) (ra_1_2 $BV) (ra_1_3 (_ BitVec 8))
+                 (ra_1_5 $BV) (ra_1_6 (_ BitVec 8)) (ra_1_7 Bool) (ra_1_14 (_ BitVec 8))
+                 (ra_1_15 (_ BitVec 32)) (ra_1_16 (_ BitVec 8)) (ra_1_17 Bool) (ra_1_18 (_ BitVec 8))
+                 (ra_1_19 (_ BitVec 8)) (ra_1_20 (_ BitVec 32)) (ra_1_21 (_ BitVec 32)) (ra_1_22 Bool)
+                 (ra_1_23 $BV))
+  (=> (and (I_31_bb2i1 na ka nb kb cs_0 cs_1 rs_0)
+           (= (select A ka) #x00)
+           (= (select B kb) #x00)
+           (= ca_1_17 (bvadd cs_1 $ONE))
+           (= ca_1_18 (bvadd cs_0 $ONE))
+           (= ra_1_2 (bvadd $ZERO rs_0))
+           (= ra_1_3 (select A ra_1_2))
+           (= ra_1_5 (bvadd $ZERO rs_0))
+           (bvule $ONE nb)
+           (bvule ra_1_5 (bvsub nb $ONE))
+           (= ra_1_6 (select B ra_1_5))
+           (= ra_1_7 (= ra_1_3 ra_1_6))
+           (not ra_1_7)
+           (= ra_1_14 ra_1_3)
+           (= ra_1_15 ((_ zero_extend 24) ra_1_14))
+           (= ra_1_16 (bvadd ra_1_6 (_ bv191 8)))
+           (= ra_1_17 (bvult ra_1_16 (_ bv26 8)))
+           (= ra_1_18 (bvor ra_1_6 (_ bv32 8)))
+           (= ra_1_19 (ite ra_1_17 ra_1_18 ra_1_6))
+           (= ra_1_20 ((_ zero_extend 24) ra_1_19))
+           (= ra_1_21 (bvsub ra_1_15 ra_1_20))
+           (= ra_1_22 (= ra_1_21 (_ bv0 32)))
+           ra_1_22
+           (= ra_1_23 (bvadd rs_0 $ONE)))
+      (I_31_bb2i1 na ka nb kb ca_1_18 ca_1_17 ra_1_23))))
+(assert (forall ((na $BV) (ka $BV) (nb $BV) (kb $BV)
+                 (cs_0 $BV) (cs_1 $BV) (rs_0 $BV))
+  (=> (and (I_31_bb2i1 na ka nb kb cs_0 cs_1 rs_0)
+           (bvult kb nb)
+           (not (and (bvule $ONE nb) (bvule cs_0 (bvsub nb $ONE)))))
+      false)))
+(check-sat)
+)";
+    auto replace_all = [](std::string& s, std::string const& from, std::string const& to) {
+        for (size_t pos = s.find(from); pos != std::string::npos; pos = s.find(from, pos + to.size()))
+            s.replace(pos, from.size(), to);
+    };
+    replace_all(clauses, "$BV", "(_ BitVec 4)");
+    replace_all(clauses, "$ZERO", "(_ bv0 4)");
+    replace_all(clauses, "$ONE", "(_ bv1 4)");
+    replace_all(clauses, "$MAX", "#x7");
+    std::string response = eval_smtlib2("50000000", clauses);
+    std::cout << "test_horn_array_in_body: 4 bits: " << response;
+    VERIFY(response == "sat\n" || response == "unknown\n");
+}
+
+// Small clause sets of the same kind that Spacer decides: the counter r
+// cannot pass the position k of the terminator, because A[k] = 0 and
+// A[r] != 0 imply r != k, so r <= k is invariant and the query is not
+// reachable. With the index constraint missing from the reach facts the
+// answer was unsat. The resource limits are a guard against a hang; they are
+// more than 30 times what the sat answers need.
+static void test_horn_array_in_body_small() {
+    std::string response = eval_smtlib2("100000000", R"(
+(set-logic HORN)
+(declare-fun I (Int Int) Bool)
+(assert (forall ((k Int)) (=> (>= k 0) (I k 0))))
+(assert (forall ((A (Array Int Int)) (k Int) (r Int))
+  (=> (and (I k r) (= (select A k) 0) (not (= (select A r) 0))) (I k (+ r 1)))))
+(assert (forall ((k Int) (r Int)) (=> (and (I k r) (>= r 2) (<= k 1)) false)))
+(check-sat)
+)");
+    std::cout << "test_horn_array_in_body_small: integers: " << response;
+    VERIFY(response == "sat\n");
+
+    response = eval_smtlib2("100000000", R"(
+(set-logic HORN)
+(declare-fun I ((_ BitVec 64) (_ BitVec 64)) Bool)
+(assert (forall ((k (_ BitVec 64))) (I k (_ bv0 64))))
+(assert (forall ((A (Array (_ BitVec 64) (_ BitVec 8))) (k (_ BitVec 64)) (r (_ BitVec 64)))
+  (=> (and (I k r) (bvult r (_ bv5 64)) (= (select A k) #x00) (not (= (select A r) #x00)))
+      (I k (bvadd r (_ bv1 64))))))
+(assert (forall ((k (_ BitVec 64)) (r (_ BitVec 64)))
+  (=> (and (I k r) (bvuge r (_ bv2 64)) (bvule k (_ bv1 64))) false)))
+(check-sat)
+)");
+    std::cout << "test_horn_array_in_body_small: 64-bit vectors: " << response;
+    VERIFY(response == "sat\n");
+}
+
+// qsat uses the same projection (smt.qsat_use_qel, default true):
+//   forall i j . exists A . A[i] = 0 /\ A[j] = 1               is false (i = j)
+//   exists i j . forall A . not (A[i] = 0 /\ A[j] = 1)         is true  (i = j)
+//   forall i j x y . exists M . M[i][x] = 0 /\ M[j][y] = 1     is false (i = j, x = y)
+// The answers were sat, unsat and sat.
+static void test_qsat_array_read_indices() {
+    std::string response = eval_smtlib2("10000000", R"(
+(assert (forall ((i Int) (j Int))
+  (exists ((A (Array Int Int))) (and (= (select A i) 0) (= (select A j) 1)))))
+(check-sat-using qsat)
+)");
+    std::cout << "test_qsat_array_read_indices: forall-exists: " << response;
+    VERIFY(response == "unsat\n");
+
+    response = eval_smtlib2("10000000", R"(
+(declare-const i Int)
+(declare-const j Int)
+(assert (forall ((A (Array Int Int))) (not (and (= (select A i) 0) (= (select A j) 1)))))
+(check-sat-using qsat)
+)");
+    std::cout << "test_qsat_array_read_indices: exists-forall: " << response;
+    VERIFY(response == "sat\n");
+
+    response = eval_smtlib2("10000000", R"(
+(assert (forall ((i Int) (j Int) (x Int) (y Int))
+  (exists ((M (Array Int (Array Int Int))))
+    (and (= (select (select M i) x) 0) (= (select (select M j) y) 1)))))
+(check-sat-using qsat)
+)");
+    std::cout << "test_qsat_array_read_indices: nested arrays: " << response;
+    VERIFY(response == "unsat\n");
+}
+
 void tst_mbp_qel() {
+    test_array_read_indices();
+    test_array_read_indices_bv();
+    test_horn_array_in_body();
+    test_horn_array_in_body_small();
+    test_qsat_array_read_indices();
     test_dt_accessor_past_end();
     test_dt_accessor_past_end_depth2();
     test_dt_multiple_vars();

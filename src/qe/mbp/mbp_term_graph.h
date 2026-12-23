@@ -144,6 +144,8 @@ public:
     const expr_ref_vector &get_lits() const { return m_lits; }
     void get_terms(expr_ref_vector &res, bool exclude_cground = true);
     bool is_cgr(expr *e);
+    // true if a and b are terms of the graph in the same equivalence class
+    bool are_equal(expr *a, expr *b);
     unsigned size() { return m_terms.size(); }
 
     void set_vars(func_decl_ref_vector const &decls, bool exclude = true);
