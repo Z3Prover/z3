@@ -352,7 +352,11 @@ spends about half a second starting Lean, so the tests check each
 certificate once, with its `#print axioms` report in the same run; build
 the project once per process (`Z3_LEAN_SKIP_BUILD=1` makes the helper skip
 `lake build`); and check the documented inputs of a test in a few
-concatenated files (`prefetch`). Five stress tests, whose inputs exercise
+concatenated files (`prefetch`). The verified checker `z3check` is not among
+the project's default targets: `lean_arena.build_z3check` builds it in each
+test class that runs it, one process at a time under a lock on
+`lean/.lake/z3check.lock`, because two lake builds in one project directory
+overwrite each other's outputs. Five stress tests, whose inputs exercise
 the size and memory limits of the reconstruction (QF_LIA
 cut_lemma_02_002, QF_UF NEQ004_size4, the 13,000-node BubbleSort circuit,
 and two wide random division instances), run only with
@@ -6932,6 +6936,122 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The normalizer reads the input by raw handles (2026-12-22)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. Before it looks at the log the
+normalizer reads the input: Z3 parses it and `from_z3` makes a node of the
+graph for every subterm. It walked the terms through z3's Python wrappers:
+`children()` twice a node (an `ExprRef` per child each time), the sort of
+every node, and a chain of `z3.is_int_value`, `z3.is_rational_value`,
+`z3.is_const` and `e.decl().kind()` (a `FuncDeclRef` each time), about 790
+Python-level calls and 45 microseconds a node, where Z3's parser takes half
+a microsecond. Nothing in it grew faster than the input, but on an input that
+is large beside its refutation it was the time of the whole route. Now a
+node is read from its handle by z3's C functions (`z3.z3core`), with no
+wrapper made for it: its id, whether it is an application, its arguments and
+their ids once (kept on the stack until they are read), the kind of its
+declaration once; its sort only where the operator does not give it (a
+connective, a comparison, an equality is a formula); the name and the sorts
+of a declared function once per declaration. 52 to 53 calls a node on the
+benchmark's family. A sort is still read by its kind and part by part
+(`sort_name`), a declaration by its name and signature, a numeral by its
+value (`Z3_get_numeral_string`, as the wrappers did), and nothing by how z3
+prints it. A numeral is told by its declaration kind (`Z3_OP_ANUM`): the
+ast kind `Z3_NUMERAL_AST` also covers `pi`, which stays refused as an
+operator. The graph is the one read before, node for node (nodes, their
+order, sorts, function numbers, the sorts noted): compared on 40,000 inputs
+(39,000 random ones over every operator read and refused, the test data, the
+z3test regressions and the SMT-LIB sample files under 3 MB); the refusals are
+the same but one: a quantifier, a lambda or a bound variable is refused as
+`unsupported term` and named (`unsupported term: a quantifier`) where it is
+met, where the wrappers raised their own `Z3 application expected` or the
+walk went on into the body and refused something there (a quantifier over
+bit-vectors was `unsupported sort: BitVec(4)`).
+Normalizer before -> after, the whole route repeated on the same inputs with
+the same limits (2026-12-22; the certificate is the same bytes on each and
+z3check accepts it): QF_IDL parity/10.700.graph (6.5 MB, 315,168 nodes, a
+trimmed log of 57 clauses) 16.4 -> 3.7 s (the reading 14.1 -> 1.5 s; the
+route 26.3 -> 12.4 s), parity/13.400.graph 5.2 -> 1.2 s (4.5 -> 0.5 s),
+mathsat PO4-10-PO4 14.1 -> 10.4 s, 20210312-Bouvier vlsat3_c27 2.2 -> 1.4 s;
+QF_LIA SMPT BART-PT-040/RC-14 1.6 -> 0.4 s; QF_UF sokoban.3.prop1_ab_br_max
+3.9 -> 3.3 s. The peak does not move (10.700.graph 891 -> 893 MB): it is
+the graph and the log's clauses, not the wrappers. Left on 10.700.graph: Z3's
+solve with the clause log, 6.6 s, now the longest stage; in the normalizer
+the reading 1.5 s, `Normalizer.__init__` 0.8 s, the steps 0.7 s.
+Tests: `test_proof_to_lean_checker_input_reading_cost.py` counts the
+Python-level calls of the normalizer for a whole certificate, a number that
+does not depend on the machine, and allows 250 for each node of the graph
+(811 to 826 before, 71 to 92 now): on parity/24.100.graph (the smallest file
+of the benchmark's family, in `data/`), on three generated shapes of 200
+cells that the refutation does not use (a wide conjunction of clauses over
+difference atoms; linear terms; applications, elements of a sort and
+arrays), and in the slow tier on the first shape at 100,012 nodes, each
+with the nodes of the input counted by kind and z3check on the certificate;
+and, with no count, the graph of an input over every operator read against
+the nodes the wrappers made, numerals made through the API by their value,
+19 refusals, and a term shared by assertions read once.
+
+### The normalizer eliminates over equalities instead of asking a solver (2026-12-21)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. `farkas` found the multipliers of
+every linear step by an LP in a z3 solver of its own: SMT-LIB text, a
+solver, a check, the model read back, about 0.5 ms whatever the size. Most
+queries are no linear program. An `euf` lemma is split on its one
+disequality `t != 0` into `t < 0` and `t > 0` (an `s` step), each side a
+query whose premises are equalities and that one bound; so is every equality
+of two arguments of a congruence that no premise states, and every
+disequality of a full assignment in a case search with theory conflicts.
+With at most one bound there is nothing to optimize: the equalities
+contradict one another, or the bound's form is a sum of them and a constant
+on the wrong side, or there are no multipliers. Now `farkas` answers such a
+query (equalities, true constants, at most one `le` or `lt`) by exact
+elimination (`Equalities`), and every other query goes to the LP as before.
+Each equality that the earlier ones do not imply becomes a row
+`v + others + constant = 0` over its smallest variable; a row is reduced by
+the later rows only where it is used and is kept reduced then, and what
+each row is a sum of is recorded once and the multipliers of the premises
+are read off that at the end, so a chain x0 = x1 = ... = xn costs about its
+length in any order (32,000 equalities: 0.1 s; the LP took 0.9 s and 2.2 GB
+for 8,000). Numbers are integers until a coefficient other than 1 or -1 is
+divided by, Fractions then. The answer is the LP's (multipliers exist or
+not: 45,000 random systems against the base's `farkas`); the multipliers are
+those over the first equalities that suffice, where the LP returned any
+solution, so both sides of a split use the same premises and a trimmed
+lemma can be shorter, and a case search can learn another lemma from a
+theory conflict. z3check checks every multiplier as before.
+Normalizer before -> after, the whole route repeated on the same inputs
+with the same limits (2026-12-21; z3check's verdict is the same on each):
+QF_UF qg5 gensys_brn805 15.3 -> 4.1 s (21,604 solver queries -> 0; 47,120
+steps, certified), gensys_brn420 21.1 -> 4.3 s (32,214 -> 0; rejected as
+before for 11 lemmas of another kind), gensys_icl565 7.2 -> 3.2 s, qg7
+iso_brn043 3.15 -> 0.51 s (5,188 -> 0), gensys_icl1228 6.1 -> 1.1 s (12,424
+-> 5; its 5 obligations as before), gensys_icl1079 10.2 -> 2.8 s; QF_IDL
+vlsat3_c27 4.8 -> 2.2 s, plan-21 4.7 -> 3.3 s (3,369 -> 1,421: the rest are
+LPs over several bounds), qlock-4-10-9 6.2 -> 5.1 s; on saved logs QF_UFLIA
+mathsat hard20 5.5 -> 0.8 s, hard17 4.2 -> 0.9 s, medium12 1.5 -> 0.1 s. Of
+the 90 sample files with a saved trimmed log 12 are refused as before (a
+sort or an operator the route does not read); on 76 of the other 78 the
+verdict of z3check and the number of steps of each kind are the same (52
+certificates byte for byte), and the two others are QF_LRA files whose case
+searches learn another lemma: mode_cntrl.base (three steps fewer, accepted
+with its one obligation as before) and uart-18.base (rejected as before, 17
+obligations for 18, 55.3 -> 38.5 s). Left on gensys_brn805: `propagate`
+over a pool, 2.5 of the 4.0 s, and Z3's trimming, 14.7 s, now the longest
+stage of the route.
+Tests: `test_proof_to_lean_checker_equality_lemma_cost.py` counts the checks
+the normalizer asks of z3 solvers, a number that does not depend on the
+machine: at most 30 for 120 generated cells of one `euf` lemma each (240
+before, none now), at most 250 on QF_UF qg7/iso_brn043 (5,188, none), at
+most 1,000 on qg5/gensys_icl1228 with no more obligations (12,424, 5); and
+`farkas` against Z3 on 400 random systems of equalities with at most one
+bound, the queries that take the elimination and the ones that do not, a
+chain of 4,000 equalities in four orders at no more than 12 times the lines
+of one of 500 (8.0), and the multipliers of a redundant system.
+
 ### The normalizer's case search takes its decision from a heap (2026-12-19)
 
 Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
@@ -7158,6 +7278,191 @@ argument formulas equal by a congruence of their own while neither truth
 value is known (`f(x = 12)` against `f(z = 12)` under `x = z`). Tests:
 `test_proof_to_lean_checker_bool_arguments.py` (35 whole inputs, hand-written
 logs, changed and hand-written certificates).
+
+### The verified checker has the read-over-write axioms of arrays (2026-12-21)
+
+Breadth of the verified route. `z3cert.py` read array variables and `select`
+and stopped at the first `store` (`unsupported operator: Store`), so `log
+array / Int, unit`, a class the scripts route accepts, was UNSUPPORTED on the
+verified route: the last parity entry of the arena. Now `(store a i.. v)` is
+the application of a function `store` of its array sort (`Graph.store`, from
+`Z3_OP_STORE` in the input and from the log, where the builtin is told from
+a declared function `store` by the sorts of its arguments, as `select` is),
+and `z3check` has a step for the two axioms, `w ID ASSERTION LIT...`
+(`Step.store`, `storeLit` in `Check.lean`, mirrored by `store_ok` in
+`refcheck.py`): the positive literal of an equality, either way round, of a
+read `SEL [S, j..]` of `S = STO [a, i.., v]` with `v`, when the indices are
+equal pairwise (as the congruence step compares arguments) and, under an
+Int-valued read, `v` is integer-valued; or with `SEL [a, j..]`, when the
+disequality of an `i` and the `j` at its place is true by its key or is a
+premise of the clause. The meaning: an interpretation of the function symbols
+is arbitrary, and under an arbitrary one the axioms do not hold. So that two
+symbols are the `select` and the `store` of arrays is a formula of the graph,
+the node `arr SEL STO`, whose truth value is that property of the
+interpretation (`ReadOverWrite` in `Basic.lean`; `value` is `noncomputable`
+since, which nothing compiled uses). The normalizer writes the node for each
+array sort with a `store` and asserts it after the input's assertions, and a
+`w` step names that assertion; the checker refuses a `w` step whose assertion
+is no such node. `check_sound` and `check_unsat` are stated as before and
+depend on Lean's three axioms only (`Proof/Store.lean`: `holds_arr`,
+`readOk_sound`, `storeLit_sound`). What is trusted is the reading, as for the
+rest of the graph: that the builtin `select` and `store` of an array sort
+satisfy read-over-write in a model of the input, coded as the README of
+`lean/Z3Checker` describes (arrays numbered, a countable set closed under
+writing a cell). That the input's models are kept is argued there and not
+proved in Lean; that some interpretation satisfies `ReadOverWrite` for every
+pair of a select and a store symbol at once is proved
+(`readOverWrite_model` in `Proof/StoreModel.lean`, an array as the numbered
+list of its writes), so the theorem is not empty for a certificate on account
+of its `arr` assertions. Arrays with Bool elements are refused (an
+application has a number for its value), as are constant arrays, `map`,
+lambdas and extensionality lemmas (`unsupported`). Two indices are told
+apart by their linear forms, so the second axiom at a Bool index is not
+accepted yet (a failed step; the first axiom at a Bool index is). In the normalizer the
+hint `array` goes to `Normalizer.read_over_write`: a `w` step for the logged
+clause, or for the negated literals of the hint (Z3 leaves `i = j` out of the
+clause when it is false at level 0), or for the hint's one equality (the
+first axiom, written with its sides exchanged), then the logged clause by
+unit propagation. Of the 12 QF_AUFLIA sample files with a saved trimmed log,
+all stopped at `Store` before; now 4 certify (storecomm_t3_pp_nf_ni_00010_009
+with 40 axiom steps, storecomm_t3_pp_sf_ni_00040_003 with 156,
+storeinv_t3_pp_sf_ai_00008_001 with 34, swap_t1_pp_sf_ai_00003_002 with 19,
+each in at most 0.1 s of normalizer), 3 stop at an extensionality lemma, 1
+keeps an obligation and 4 have 2 to 11 unjustified `euf` lemmas among 70,000
+to 176,000 congruence steps; the certificates of the other 53 files are
+byte-identical. Tests: `test_proof_to_lean_checker_store.py` (24 whole inputs
+with each assertion left out in turn, 10 changed certificates, 7 genuine and
+25 forged hand-written lemmas, stores misread, declared functions named
+`store` and `select`, two sample files, certificates with the asserted pair
+removed or changed, the statement of the theorem over `ReadOverWrite`,
+three `arr` nodes holding together, the 60 certificates that the forged
+lemmas become when the normalizer's own test of an instance is switched off,
+each refused by `z3check`, and reads at a Bool index),
+arena inputs `log-array/select-of-stored-array` and
+`log-array/select-at-either-index`. Arena round 180, verified route: `log
+array` UNSUPPORTED -> ACCEPT (3 of 3 units, 3 of 3 mutants rejected), rules
+accepted 15 -> 16; no parity entry is left.
+
+### The verified route reads array variables and `select` (2026-12-21)
+
+Breadth of the verified route. `z3cert.py` refused every input with a
+constant of an array sort ("unsupported sort: Array(Int, Int)"), so the arena
+class `log euf cc / equalities` (`log-euf-cc/select-index`: `i = j` gives
+`(select A i) = (select A j)`) was UNSUPPORTED there while the scripts route
+accepts it. When an input has array variables and `select` and builds no
+array, Z3 logs no array axiom: congruences of `select` (`cc` terms), equality
+lemmas, Tseitin clauses of an ite over arrays and arithmetic over the
+elements, which is what it logs over an uninterpreted sort. The change is in
+the normalizer alone: an array sort is read as a sort of its own
+(`Graph.array`; a constant is `iv A (Array Int Int)`), and `(select A i..)`
+as the application of a function `select` of that sort of which nothing is
+known (`Graph.select`, an `fi` or `fr` node). The arrays of a model of the
+input and its `select` are one interpretation of such a sort and function, so
+a refutation of the reading refutes the input (README of `lean/Z3Checker`,
+"What the theorem does not cover"; not formalized, like the argument for
+sorts it rests on). It holds because nothing else over an array is read:
+`store`, constant arrays, `map` and lambdas stay `unsupported operator`, and
+a lemma that needs an array axiom has no step that justifies it (12
+hand-written logs with a read-over-write claim that does not hold are not
+accepted). `lean/Z3Checker`, its proof and `refcheck.py` are unchanged.
+In the graph an array sort is the tuple of its parts (index sorts, value
+sort) and an uninterpreted sort is a string, so the two cannot be one sort
+whatever an input names its sorts (`|(Array Int Int)|`), and `(Array Int |my
+sort|)` and `(Array Int my sort)` are two tuples. The test generator's
+prototype named an array sort by a string made of its parts and compared that
+with the declared names: a sort named `|(Array Int Int) Int|` as the value of
+an array then had the name of an array with two indices, and a satisfiable
+input (`e = d` at one of the two sorts, not at the other) was accepted with a
+hand-written log; it is a test now. The `select` of an
+array sort has a function number of its own kind beside any declared function
+named `select` (Z3 refuses a declared `select` whose argument sorts are the
+builtin's). A declared sort named as Z3 prints an array sort of the same
+input (`|Array(Int, Int)|`) stays refused, as before. In the log, `(Array Int
+Int)` is read as the sort of a declaration, and `select` as the builtin when
+its first argument is of an array sort with that many indices and the other
+arguments are of its index sorts (the log does not declare it). When an
+index is of another sort and the log declares a function `select` of that
+many parameters, the term is an application of that function: Z3 accepts
+`(declare-fun select ((Array Int Int) Bool) Int)`, and an input that used it
+kept an obligation, its applications being read as the builtin in the log
+(review of the change; 6 of 801 generated inputs gain a certificate, none
+loses one). A log term with an indexed operator (`((_ array-ext 0) A
+B)`, Z3's extensionality lemma) is `unsupported log operator` (it was a
+TypeError). An array sort of the input is taken apart once (`Graph.read`,
+by Z3's id of the sort, not by its printed text: Z3 prints `(Array Int |Int,
+Int|)` and `(Array Int Int Int)` alike): before, every term and parameter of
+the sort took it apart and printed it again (2,000 constants of an array of
+arrays: `from_z3` 0.76 s, now 0.35 s, as over a declared sort). Arena round 179, verified route: `log euf cc` PARTIAL -> ACCEPT
+(9 of 9 units), rules accepted 14 -> 15; `log array` is still UNSUPPORTED
+(`unsupported operator: Store`). Of 37 small array inputs, 27 certify; the
+others need `store` or a constant array (5), an extensionality lemma (1),
+quantifiers (1), Bool elements (a Bool-valued `select`, 1) or an index Z3
+rewrites (`(select A (+ j 1))`, 2). No sample file reads arrays without
+writing them, so none changes status (12 QF_AX / QF_AUFLIA files with a saved
+log now stop at `unsupported operator: Store`; the certificates of the other
+53 are byte-identical). Tests: `test_proof_to_lean_checker_arrays.py` (25
+whole inputs with each assertion left out in turn, 26 hand-written lemmas,
+12 changed certificates, array sorts told apart from each other and from
+declared sorts written alike, 6 inputs with a declared function `select`
+over an array sort, 4 inputs with `store` or a constant array against the
+log of the input a reading without the operator would make), arena inputs `log-euf-cc/select-index`,
+`log-euf-cc/select-equal-arrays`, `log-euf/array-equality-chain`.
+
+### The verified route reads uninterpreted sorts (2026-12-21)
+
+Breadth of the verified route. `z3cert.py` refused every input that declares
+a sort ("unsupported sort: U", at the first constant or function over it), so
+nothing of QF_UF reached `z3check`. The checker's graph has no sorts and the
+change is in the normalizer alone: a constant of an uninterpreted sort is an
+integer variable of its own (`Graph.element`, node line `iv NAME SORT`), a
+function to a sort an integer-valued application (`fi`), and the log's
+`(declare-sort U 0)` is read. The only atoms over a sort are equalities, so
+Z3's `euf` lemmas over a sort are the linear steps the route already has
+(`f`, `s`) and its `cc` terms are `c` steps; `lean/Z3Checker`, its proof and
+`refcheck.py` are unchanged. Integers are enough for a refutation: from a
+model of the input, map the elements its terms denote to distinct integers,
+one map for each sort, and keep the functions' values on the arguments that
+occur (README of `lean/Z3Checker`, "What the theorem does not cover"; about
+the reading of the graph and not formalized, like the argument for the
+reals). The argument needs two constants or two functions of the input to
+stay two, and SMT-LIB lets one name be declared at several sorts, so a
+variable is keyed by its name and sort (`e` of sort U, `e` of sort V and the
+Int `e` are three nodes: a node made of the name alone accepted the
+satisfiable `(= (as e U) (as d U))`, `(not (= (as e V) (as d V)))` in the
+test generator's prototype), a function number by its name and its signature
+with the sorts by name, and an input in which one name stands for two sorts
+is refused (Z3 prints `(P Int)` and `(P Real)` of a parametric sort both as
+`P`; `proof_certificate.query_snapshot` refuses a sort with parameters
+before that). Arrays, bit-vectors and datatypes stay `unsupported sort`: a
+sort is read by its kind in Z3 and only Bool, Int, Real and an uninterpreted
+sort have a name in the graph. The first version named a sort that is not
+read by Z3's text for it and asked whether that name was a declared sort, so
+a declared sort named `|Array(Int, Int)|` or `|BitVec(2)|` merged with the
+array or bit-vector sort: ten satisfiable inputs (a constant pair and a
+function pair over an array, a bit-vector, an array of elements, a sequence
+and a floating-point sort) were accepted with a three-line hand-written log
+(review of iteration 177; they are rows of the test module now). A
+log that declares one constant name at two sorts of which one is
+uninterpreted is refused (`unsupported: the log declares e with the sorts U
+and V`): it writes a constant by its name alone. For Bool, Int and Real the
+later declaration is taken, as before (an input with an Int `e` and a Real
+`e` certified before this change and still does). Arena round 177,
+verified route: `log euf comm` PARTIAL -> ACCEPT,
+`log euf cc` class `equalities` UNSUPPORTED -> PARTIAL (its other input is
+`select` over an array); rules accepted 13 -> 14. SMT-LIB sample: 12 of the
+25 QF_UF files certify (all 8 `iso_*`, `gensys_brn805` with 47,120 steps in
+15.7 s of normalizer and 0.31 s of `z3check`, `gensys_icl565`, two hwbench
+files), and 4 files of other logics that only declare a sort (3 QF_UFLIA
+TwoSquares, 1 QF_AUFLIA Rodin); before, each stopped at `unsupported sort`.
+Not covered: Bool-valued functions (3 of the QF_UF files); `euf` lemmas whose
+conclusion is an equivalence of two equalities (2 to 11 unjustified steps in
+8 `gensys_*` files); input clauses Z3 simplified (5 obligations each in 2
+files); a constant name used at two sorts in one log. Tests:
+`test_proof_to_lean_checker_sorts.py` (31 whole inputs with each assertion
+left out in turn, hand-written logs, changed certificates, one name at
+several sorts, what is refused), three arena inputs
+(`log-euf-comm/swapped-equalities`, `log-euf-cc/sort-ite-branches`,
+`log-euf-cc/sort-congruence`).
 
 ### The verified checker reads integer div and mod by a numeral (2026-12-18)
 

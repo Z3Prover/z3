@@ -144,7 +144,7 @@ theorem distinct_pairs (ν : IVal) (β nv s : Nat → Bool) (ls : List Frac) (hp
     simp [e, this]
 
 /-- The valuation of linear-form variables that a model of the graph induces. -/
-def av (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) : IVal :=
+noncomputable def av (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) : IVal :=
   ⟨arith g ρ σ β φ, fun v hv => ⟨(value g ρ σ β φ (v / 2)).1.floor, by simp [arith, hv]⟩⟩
 
 theorem av_even (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n : Nat) :
@@ -586,6 +586,9 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
   | bv =>
     apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
     intro ρ σ β φ; rw [hholds, value]; simp [hgn, KNode.evalWith]
+  | arr sel sto =>
+    apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
+    intro ρ σ β φ; simp [KNode.evalWith]
   | tt =>
     apply finish_formula hc hi (builds_same hg h1)
     intro ρ σ β φ; rw [hholds, value, keyEval_of_get _ _ β _ hc.2 (by simp [KNode.members])]; simp [hgn, KNode.evalWith]

@@ -306,5 +306,115 @@
    "UNSOUND": 0
   },
   "note": "z3check: the congruence step reads Bool arguments (one key, or both true or both false under the premises)"
+ },
+ {
+  "round": "177",
+  "timestamp": "2026-12-21T23:10:59.014470+00:00",
+  "revision": "62867739321192406c60bc53ba2cb10a1c73c896",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 14,
+   "PARTIAL": 2,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3cert.py reads uninterpreted sorts: a constant of a sort is an integer variable of its own, a function to a sort an integer-valued application"
+ },
+ {
+  "round": "178",
+  "timestamp": "2026-12-22T01:59:30.306604+00:00",
+  "revision": "2d842a8cb5e6b72a63c10eb732779f99332ff723",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 14,
+   "PARTIAL": 2,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3cert.py: farkas eliminates over equalities (and at most one bound) instead of asking a z3 solver; no change to the checker or the certificate format"
+ },
+ {
+  "round": "179",
+  "timestamp": "2026-12-22T05:30:56.255286+00:00",
+  "revision": "53acdbbd11fc784472f5213d1bcddb1ad2ff5531",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 15,
+   "PARTIAL": 1,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: array variables and select read as a sort of its own and an uninterpreted function (z3cert.py)"
+ },
+ {
+  "round": "180",
+  "timestamp": "2026-12-22T07:48:06.569758+00:00",
+  "revision": "8f96e6af66f5cc9184a67628015c0c7248ff3fbb",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 16,
+   "PARTIAL": 1,
+   "FAIL": 1,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "z3check checks the read-over-write axioms of arrays (store read on the verified route)"
+ },
+ {
+  "round": "181",
+  "timestamp": "2026-12-22T13:29:51.595500+00:00",
+  "revision": "a1faf0388a30fbb0e0b5cd80079913576e0bcf67",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 16,
+   "PARTIAL": 1,
+   "FAIL": 1,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "the normalizer reads the input by raw z3 handles (from_z3 over z3core); every outcome is that of round 180"
  }
 ]
