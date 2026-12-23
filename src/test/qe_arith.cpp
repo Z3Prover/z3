@@ -15,6 +15,7 @@ Copyright (c) 2015 Microsoft Corporation
 #include "smt/smt_context.h"
 #include "ast/expr_abstract.h"
 #include "ast/rewriter/expr_safe_replace.h"
+#include "api/z3.h"
 #include <iostream>
 
 static expr_ref parse_fml(ast_manager& m, char const* str) {
@@ -104,6 +105,30 @@ static void test_issue_11882() {
     smt::context ctx(m, params);
     ctx.assert_expr(m.mk_not(m.mk_iff(result, expected)));
     VERIFY(l_false == ctx.check());
+}
+
+// A quantified variable below a mod with a negative numeral divisor must not be
+// projected as if it did not occur in the mod term.
+static void test_mod_negative_divisor() {
+    auto check = [](std::string const& formula, char const* expected) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string script = "(declare-const c Int)\n(assert " + formula + ")\n(check-sat)\n";
+        std::string response = Z3_eval_smtlib2_string(ctx, script.c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == expected);
+        Z3_del_context(ctx);
+    };
+
+    for (char const* divisor : {"2", "(- 2)", "4", "(- 4)"}) {
+        std::string mod = std::string("(mod x ") + divisor + ")";
+        // x + (x mod k) is even for every even k
+        check("(forall ((x Int)) (distinct (+ x " + mod + ") c))", "sat\n");
+        check("(forall ((d Int)) (exists ((x Int)) (= (+ x " + mod + ") d)))", "unsat\n");
+        // x - (x mod k) is a multiple of k
+        check("(forall ((d Int)) (exists ((x Int)) (= (- x " + mod + ") (* 4 d))))", "sat\n");
+    }
 }
 
 static char const* example1 = "(and (<= x 3.0) (<= (* 3.0 x) y) (<= z y))";
@@ -663,6 +688,7 @@ static void test_project() {
 void tst_qe_arith() {
     test_issue_6946();
     test_issue_11882();
+    test_mod_negative_divisor();
     test_project();
     return;
     check_random_ineqs();
