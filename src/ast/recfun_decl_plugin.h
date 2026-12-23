@@ -117,6 +117,7 @@ namespace recfun {
         expr_ref            m_rhs;  //!< definition
         family_id           m_fid;
         bool                m_is_macro;
+        bool                m_is_model_def = false; //!< defined by a theory to express a model, see copy_model_definitions
 
         def(ast_manager &m, family_id fid, symbol const & s, unsigned arity, sort *const * domain, sort* range, bool is_generated);
 
@@ -139,6 +140,8 @@ namespace recfun {
         bool is_fun_macro() const { return m_cases.size() == 1; }
         bool is_fun_defined() const { return !is_fun_macro(); }
         bool is_macro() const { return m_is_macro; }
+        bool is_model_def() const { return m_is_model_def; }
+        void set_model_def() { m_is_model_def = true; }
 
         def* copy(util& dst, ast_translation& tr);
 
@@ -295,6 +298,22 @@ namespace recfun {
     };
 
     
+    /**
+       \brief Prepare the manager tr.to() for a model that was built in the manager tr.from().
+
+       A model can refer to datatypes and to recursive functions that a theory defined in order
+       to express it. The definitions are kept by the plugins of the ast_manager, and
+       the model evaluator unfolds a recursive function with the definition of the manager.
+       This function copies the definitions that tr.to() does not have. It also replaces the model
+       definitions (def::is_model_def) of tr.to() whose right-hand side differs from the one in tr.from().
+       A theory redefines these functions each time it builds a model; without the replacement
+       tr.to() keeps the definition of an earlier model and the new model is evaluated with it.
+       Other definitions of tr.to() are not changed.
+
+       The caller must have exclusive access to tr.to(), and tr.from() must not be modified during the call.
+    */
+    void copy_model_definitions(ast_translation& tr);
+
     // one case-expansion of `f(t1...tn)`
     struct case_expansion {
         app_ref             m_lhs; // the term to expand

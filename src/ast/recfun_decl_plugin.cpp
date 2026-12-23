@@ -76,6 +76,7 @@ namespace recfun {
         bool is_generated = m_decl->get_parameter(0).get_int() != 0;
         def* r = alloc(def, tr.to(), fid, m_name, domain.size(), domain.data(), range, is_generated);
         r->m_rhs = tr(m_rhs.get());
+        r->m_is_model_def = m_is_model_def;
         for (auto* v : m_vars)
             r->m_vars.push_back(tr(v));
         for (auto const& c1 : m_cases) {
@@ -359,6 +360,39 @@ namespace recfun {
     util::util(ast_manager & m)
         : m_manager(m), m_fid(m.get_family_id("recfun")),
           m_plugin(dynamic_cast<decl::plugin*>(m.get_plugin(m_fid))) {
+    }
+
+    void copy_model_definitions(ast_translation& tr) {
+        ast_manager& src = tr.from();
+        ast_manager& dst = tr.to();
+        if (&src == &dst)
+            return;
+        dst.copy_families_plugins(src);
+        family_id fid = src.get_family_id("recfun");
+        if (fid == null_family_id || !src.has_plugin(fid))
+            return;
+        // copy_families_plugins gives a family the same id in both managers
+        decl::plugin& sp = *static_cast<decl::plugin*>(src.get_plugin(fid));
+        decl::plugin& dp = *static_cast<decl::plugin*>(dst.get_plugin(fid));
+        bool erased = false;
+        for (func_decl* f : sp.get_rec_funs()) {
+            def const& sd = sp.get_def(f);
+            if (!sd.is_model_def())
+                continue;
+            func_decl_ref g(tr(f), dst);
+            if (!dp.has_def(g))
+                continue;
+            def const& dd = dp.get_def(g);
+            if (!dd.is_model_def())
+                continue;
+            expr_ref rhs(tr(sd.get_rhs()), dst);
+            if (rhs == dd.get_rhs())
+                continue;
+            dp.erase_def(g);
+            erased = true;
+        }
+        if (erased)
+            dp.inherit(&sp, tr);
     }
 
     def * util::decl_fun(symbol const& name, unsigned n, sort *const * domain, sort * range, bool is_generated) {

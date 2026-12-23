@@ -21,6 +21,7 @@ Notes:
 #include "util/scoped_ptr_vector.h"
 #include "util/gparams.h"
 #include "tactic/tactical.h"
+#include "ast/recfun_decl_plugin.h"
 #include "tactic/goal_proof_converter.h"
 #ifndef SINGLE_THREAD
 #include <thread>
@@ -571,6 +572,10 @@ public:
                     }
                     
                     ast_translation translator(*(managers[i]), m, false);
+                    // A model in the result can refer to datatypes and recursive functions that the tactic
+                    // defined to build it. No lock is held: only the first thread that finishes gets here,
+                    // and the thread that owns m waits for the workers.
+                    recfun::copy_model_definitions(translator);
                     for (goal* g : _result) {
                         result.push_back(g->translate(translator));
                     }
@@ -794,6 +799,8 @@ public:
                                     }
                                 }
                                 ast_translation translator(new_m, m, false);
+                                // See par_tactical: only the first thread that finds a solution gets here.
+                                recfun::copy_model_definitions(translator);
                                 SASSERT(r2.size() == 1);
                                 result.push_back(r2[0]->translate(translator));                                
                             }       
@@ -848,6 +855,8 @@ public:
             expr_dependency_ref core(m);
             for (unsigned i = 0; i < r1_size; ++i) {
                 ast_translation translator(*(managers[i]), m, false);
+                // the workers have finished
+                recfun::copy_model_definitions(translator);
                 goal_ref_buffer * r = goals_vect[i];
                 unsigned j = result.size();
                 if (r != nullptr) {
