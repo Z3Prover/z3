@@ -41,7 +41,9 @@ namespace smt {
         m_rewriter(m, int_side_rewriter_params()),
         bv(m),
         a(m)
-    {}
+    {
+        m_translator.set_direct_eq(true);
+    }
 
     final_check_status theory_intblast::final_check_eh(unsigned) {
         for (auto e : m_translator.bv2int()) {

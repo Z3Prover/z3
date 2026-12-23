@@ -804,9 +804,16 @@ void bv2int_translator::translate_eq(expr* e) {
         ensure_translated(x);
         ensure_translated(y);
         m_args.reset();
-        m_args.push_back(translated(x));
-        m_args.push_back(translated(y));
-        set_translated(e, mk_bv_eq(x));
+        if (m_direct_eq) {
+            m_args.push_back(translated(x));
+            m_args.push_back(translated(y));
+            set_translated(e, mk_bv_eq(x));
+        }
+        else {
+            m_args.push_back(a.mk_sub(translated(x), translated(y)));
+            expr_ref normalized(umod(x, 0), m);
+            set_translated(e, m.mk_eq(normalized, a.mk_int(0)));
+        }
     }
     m_preds.push_back(e);
     TRACE(bv, tout << mk_pp(e, m) << " " << mk_pp(translated(e), m) << "\n");
