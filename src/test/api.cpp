@@ -1624,7 +1624,24 @@ static void test_intblast_bit_operators();
 static void test_max_with_nl_blocker();
 static void test_max_with_nl_giveup();
 
+static void test_horn_non_unique_values() {
+    cmd_context commands;
+    std::ostringstream output;
+    commands.set_regular_stream(output);
+    commands.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::istringstream script(R"(
+(set-logic HORN)
+(declare-fun P ((Array Int Int)) Bool)
+(assert (P (store ((as const (Array Int Int)) 0) 0 0)))
+(assert (=> (P ((as const (Array Int Int)) 0)) false))
+(check-sat)
+)");
+    ENSURE(parse_smt2_commands(commands, script));
+    ENSURE(output.str() == "unsat\n");
+}
+
 void tst_api() {
+    test_horn_non_unique_values();
     test_euf_completion_preserves_equivalence();
     test_ignore_binder_names();
     test_intblast_final_check_term_lifetime();
