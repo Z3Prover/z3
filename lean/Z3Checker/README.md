@@ -13,7 +13,7 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 |---|---|
 | `Basic.lean` | linear forms (`Lin.tighten`, `Lin.noIntRoot`: an integer-valued form divided by the gcd of its coefficients), key nodes, the graph and its semantics (`value`, `holds`; `ReadOverWrite`: two function symbols are the `select` and the `store` of arrays) |
 | `Keys.lean` | the normal forms of comparisons (`normLe`, `normLt`, `normEq`), the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
-| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), equality chains (`chainLit`, `linksEq`, `nodesEq`; the path search `chainPath` is not trusted), the array axioms (`storeLit`, `readOk`, `argsDiff`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
+| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), equality chains (`chainLit`, `linksEq`, `nodesEq`; the path search `chainPath` is not trusted), the array axioms (`storeLit`, `readOk`, `argsDiff`), the product step (`prodOk`, `prodLin`, `factors`; `productsInt`: no certificate with a product that is not integer-valued is accepted), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
 | `Parse.lean` | the `z3cert 1` text format |
 | `Main.lean` | the `z3check` executable |
 | `Proof/*.lean` | the soundness proof; `Proof/StoreModel.lean`: `ReadOverWrite` has a model (`readOverWrite_model`) |
@@ -149,7 +149,31 @@ argument has the same linear form, and failing that as one by another divisor
 `z3cert.py` (`unsupported divisor`), and a node with the
 divisor 0 by the parser: SMT-LIB leaves `(div x 0)` open, and Lean's `x / 0` is 0. Not
 covered: `rem`, `abs`, and inputs that Z3 decides before it logs anything (`(> (mod x 3) 2)`:
-the log is `(assume false)`, an obligation). Other
+the log is `(assume false)`, an obligation).
+A product of two or more Int terms is a node of the graph, `prod A B..`, valued by the product
+of the values of its factors (`value` in `Basic.lean`) and an integer term of its own in the
+linear forms, so a refutation that is linear in its products (`x * y >= 4` against `x * y <=
+3`) needs nothing more. `z3cert.py` (`mul_node`) writes one node for the ways Z3 writes one
+product: the numeral factors and the scales of scaled factors go into a `* Q` around the
+node, the factors of a factor that is a product are spliced in, and the factors are sorted; a
+factor that is a sum stays one factor. One step relates a product to its factors (`m`,
+`prodOk` in `Check.lean`): an equality `P = 0` that is a premise of the clause (the
+complement of a literal), multiplied by a term node `T`, is the equality `P * T = 0`, and the
+clause has a literal with that key. The line is `m ID LITS ; T W..`: for each term `c * a` of
+`P`, in the order of its key, the next `W` is the node of `a * T`, which the checker tests by
+the factors (`factors`: those of a `prod` node, or the node itself): those of `W` are those of
+`a` and those of `T`, in any order. The node of `a` has to have an integer-valued linear form
+(its variable in `P` is then its value), `W` and `T` linear forms without a denominator, and
+the constant of `P` is multiplied by the form of `T`. The checker makes no node: a product
+that the graph does not have is not in a key. Z3 logs this lemma with the hint `nla` when its
+search gives a factor a value (`(not (= x 2))` or `(= (+ (* x y) (* (- 2) y)) 0)`; the hint's
+polynomial refutation is not read) and as a congruence of `*` with the hint `euf` (`(not (= x
+z))` or `(= (* x y) (* z y))`); `z3cert.py` (`Normalizer.product`) looks for `T` among the
+terms of the clause's equalities and their factors and names the nodes. Not covered: the
+other lemmas of Z3's nonlinear solver (a product of two bounds, signs, monotonicity: `nla`
+with premises, `nla-unsupported`, `nlsat-assumed`, and the `cut` lemmas that need one), a
+factor that is a sum equal to a numeral (`x + z = 2` for `(x + z) * y`), two congruences of
+`*` in one lemma, and products of Real terms (see below). Other
 theories are not supported yet: `z3cert.py` stops with `unsupported operator` or
 `unsupported sort`, and at a quantifier with `unsupported term`.
 Each run writes `ex.*` into `D`, overwriting the
@@ -210,6 +234,21 @@ What remains are linear constraints with rational coefficients on the Real-sorte
 applications, the equalities and disequalities between arguments among them, and a rational
 solution of all of them gives the functions consistent rational values on the finitely many
 arguments that occur. (This argument is not formalized.)
+
+A product of Int terms keeps this argument: its value is among the values of the Int-sorted
+terms, which are kept. A product of two Real terms does not: `u * u = 2` has a real solution
+and no rational one, so "no rational assignment" would say less than SMT-LIB's `unsat`.
+Products of Real terms are therefore outside the checker, on both sides: `z3cert.py` refuses
+an input or a log with one (`unsupported product of Real terms`), and `check` derives nothing
+from a certificate with a `prod` node that has a factor without an integer-valued linear form
+(`productsInt`: every step counts as failed), whatever its steps are. `z3check` and
+`refcheck.py` end their summary of such a certificate with `refused: a product with a factor
+that is not integer-valued`. The two tests are not the same one. `z3cert.py` goes by the sort
+of the product (Z3's sort of the term in the input, the sort the log declares for it), not by
+the sorts of the factors' nodes: an Int and a Real term of one form, `(ite p 1 2)` and `(ite p
+1.0 2.0)`, are one node. The checker goes by the linear forms of the factors, and its test is
+the one that the theorem rests on: a log that declares a product of Real variables as an Int
+term gets a `prod` node from `z3cert.py` and a refusal from `check`.
 
 An element of an uninterpreted sort is an integer in the certificate (an `iv` node, an `fi`
 application). For a refutation this loses nothing. A quantifier-free input uses a sort only

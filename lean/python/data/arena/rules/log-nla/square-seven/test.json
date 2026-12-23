@@ -1,0 +1,9 @@
+{
+ "rule": "log nla",
+ "description": "7 is not the square of an integer between 1 and 7",
+ "expect": {
+  "verified": {
+   "Int, binary": "ACCEPT"
+  }
+ }
+}

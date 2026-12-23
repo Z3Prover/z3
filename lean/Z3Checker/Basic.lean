@@ -8,7 +8,8 @@ real one by `σ : Nat → Rat`, a Boolean one by `β : Nat → Bool`, all indexe
 application of an uninterpreted function is valued by `φ : Funs`, from the function symbol and
 the values of the arguments. Arrays are read through two such functions, a `select` and a `store`:
 that `φ` makes them satisfy the read-over-write axioms is a formula of the graph (`Node.arr`,
-`ReadOverWrite`), which a certificate asserts like any other.
+`ReadOverWrite`), which a certificate asserts like any other. A product of terms is a node
+valued by the product of its factors' values (`Node.prod`).
 -/
 
 namespace Z3Checker
@@ -190,10 +191,11 @@ when `isInt`. `idiv a k` and `imod a k d` are the integer quotient and remainder
 the integer `k` (SMT-LIB's `div` and `mod` by a numeral); `d` is a hint for the checker, the
 node of the quotient, and has no part in the value. `arr sel sto` is the formula that the
 function symbols `sel` and `sto` are the `select` and the `store` of arrays (`ReadOverWrite`);
-it has no children. -/
+it has no children. `prod xs` is the product of the term nodes `xs`. -/
 inductive Node where
   | iv | rv | bv
   | app (f : Nat) (isInt : Bool) (xs : Array Nat)
+  | prod (xs : Array Nat)
   | arr (sel sto : Nat)
   | idiv (a : Nat) (k : Int) | imod (a : Nat) (k : Int) (d : Nat)
   | num (k : Rat)
@@ -240,6 +242,7 @@ noncomputable def value (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (
     | x :: rest => (rest.foldl (· - ·) x, false)
   | some (.neg a) => (-(child a).1, false)
   | some (.mul k a) => (k * (child a).1, false)
+  | some (.prod xs) => ((nums xs).foldr (· * ·) 1, false)
   | some .tt => (0, true)
   | some .ff => (0, false)
   | some (.not a) => (0, !(child a).2)

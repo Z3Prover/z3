@@ -129,7 +129,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-23 07:04 UTC on revision `bbf0171ee` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-23 10:52 UTC on revision `205af137c` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -137,9 +137,9 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 32 | 17 |
+| ACCEPT | 32 | 18 |
 | PARTIAL | 7 | 0 |
-| FAIL | 1 | 1 |
+| FAIL | 1 | 0 |
 | UNSUPPORTED | 17 | 6 |
 | NO CASE | 21 | 10 |
 | UNSOUND | 0 | 0 |
@@ -147,7 +147,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (173 tests: 137 aimed at their rule, 36 with an input shared by several rules); the scripts accept 32 of the rules, the verified checker 17 of the 34 clause-log rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (175 tests: 139 aimed at their rule, 36 with an input shared by several rules); the scripts accept 32 of the rules, the verified checker 18 of the 34 clause-log rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -403,7 +403,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log bound` | a bound implied by other bounds | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | sum-with-disjunctive-bounds |
 | `log implied-eq` | an equality implied by arithmetic | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | antisymmetric-bounds, uf-antisymmetric-bounds |
 | `log cut` | an integer cut | 4/4 | ACCEPT | ACCEPT | 8/8 (mutants rejected 5/5) | 8/8 (mutants rejected 5/5) | doubled-difference-cycle, equality-and-loose-bounds, even-term-equals-odd-application, multiple-of-three, odd-equals-even, odd-even-sum, sum-of-equalities, sum-of-strict-bounds |
-| `log nla` | a nonlinear arithmetic lemma | 0/1 | FAIL | FAIL | 0/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | prime-product |
+| `log nla` | a nonlinear arithmetic lemma | 0/2 | FAIL | ACCEPT | 0/6 (mutants rejected 6/6) | 6/6 (mutants rejected 6/6) | application-factor, prime-product, square-seven |
 | `log arith` | an arithmetic lemma without a named hint | 1/1 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | mod-above-divisor, negative-divisor |
 | `log euf` | an equality lemma by transitivity, without congruence | 1/1 | ACCEPT | ACCEPT | 6/6 (mutants rejected 5/5) | 6/6 (mutants rejected 5/5) | array-equality-chain, division-equality, equality-without-integer-root, int-transitive-chain |
 | `log euf cc` | an equality lemma that uses congruence (cc) | 2/2 | ACCEPT | ACCEPT | 9/9 (mutants rejected 9/9) | 9/9 (mutants rejected 9/9) | argument-chain, binary-congruence, boolean-arguments, nested-congruence, select-equal-arrays, select-index, sort-congruence, sort-ite-branches |
@@ -425,7 +425,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log cnf` | a clause of the input's CNF conversion | - | NO CASE | NO CASE | - | - | - |
 
 <details>
-<summary>59 classes of steps in Clause log (sat.smt)</summary>
+<summary>60 classes of steps in Clause log (sat.smt)</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
@@ -472,7 +472,8 @@ Unit tests that do not meet their `test.json`: none.
 | `log cut` | Int, ternary | ACCEPT | ACCEPT | 1 | doubled-difference-cycle |
 | `log cut` | Int, wide | ACCEPT | ACCEPT | 3 | equality-and-loose-bounds, sum-of-equalities, sum-of-strict-bounds |
 | `log cut` | Int, wide, with applications | ACCEPT | ACCEPT | 1 | even-term-equals-odd-application |
-| `log nla` | Int, binary | FAIL | FAIL | 2 | prime-product |
+| `log nla` | Int, binary | FAIL | ACCEPT | 4 | prime-product, square-seven |
+| `log nla` | Int, binary, with applications | FAIL | ACCEPT | 2 | application-factor |
 | `log arith` | Int, unit | ACCEPT | ACCEPT | 4 | mod-above-divisor, negative-divisor |
 | `log euf` | equalities | ACCEPT | ACCEPT | 6 | array-equality-chain, division-equality, equality-without-integer-root, int-transitive-chain |
 | `log euf cc` | equalities | ACCEPT | ACCEPT | 3 | select-equal-arrays, select-index, sort-ite-branches |
@@ -492,7 +493,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>173 unit tests</summary>
+<summary>175 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -644,7 +645,9 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-cut/odd-even-sum` | `log cut` | 2x + 4y is even, so it is not 3 | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-cut/sum-of-equalities` | `log cut` | x + y = 3 and x - y = 2 sum to 2x = 5: the cut rounds a sum of premises, not one premise | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-cut/sum-of-strict-bounds` | `log cut` | 2 < x + y < 4 and 1 < x - y < 3 leave 2x = 5: the cut rounds a sum of bounds, and each bound alone has integer points | aimed | 1/1 | 1/1 | 2 classes, meets |
-| `log-nla/prime-product` | `log nla` | 7 is not a product of two integers between 1 and 7 | aimed | 0/1 | 0/1 | meets |
+| `log-nla/application-factor` | `log nla` | 7 is not a product of an integer and a function value, both between 1 and 7 | aimed | 0/1 | 1/1 | 1 classes, meets |
+| `log-nla/prime-product` | `log nla` | 7 is not a product of two integers between 1 and 7 | aimed | 0/1 | 1/1 | 1 classes, meets |
+| `log-nla/square-seven` | `log nla` | 7 is not the square of an integer between 1 and 7 | aimed | 0/1 | 1/1 | 1 classes, meets |
 | `log-arith/mod-above-divisor` | `log arith` | the remainder of x modulo 2 is asserted to exceed 1 | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-arith/negative-divisor` | `log arith` | the quotient by -3 times -3 is asserted to exceed x: the defining lemmas of div and mod by a negative numeral | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf/array-equality-chain` | `log euf` | A = B and B = C contradict A != C over arrays from Int to Int | aimed | 1/1 | 1/1 | 2 classes, meets |
@@ -697,8 +700,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `quant-inst` | scripts | unsupported (forall-instance): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `elim-unused` | scripts | unsupported (bool-body): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `der` | scripts | unsupported (equality-guard): quantified formulas: the Lean checker states quantifier-free formulas only |
-| `log nla` | scripts | rejected (prime-product): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
-| `log nla` | verified | rejected (prime-product): nonlinear product |
+| `log nla` | scripts | rejected (application-factor): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
 | `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
 | `log datatype` | verified | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
 | `log inst` | scripts | unsupported (one-instance): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
@@ -738,5 +740,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 180 | 2026-12-22 | `8f96e6af6` | 31 | 8 | 1 | 17 | 21 | 16 | 0 | z3check checks the read-over-write axioms of arrays (store read on the verified route) |
 | 181 | 2026-12-22 | `a1faf0388` | 31 | 8 | 1 | 17 | 21 | 16 | 0 | the normalizer reads the input by raw z3 handles (from_z3 over z3core); every outcome is that of round 180 |
 | 182 | 2026-12-23 | `bbf0171ee` | 32 | 7 | 1 | 17 | 21 | 17 | 0 | verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with assertions that imply it together and have a model |
+| 183 | 2026-12-23 | `205af137c` | 32 | 7 | 1 | 17 | 21 | 18 | 0 | products of Int terms are nodes of the verified checker (prod), with a step for an equality multiplied by a term (m): log nla / Int, binary |
 
 <!-- lean-rules:end -->

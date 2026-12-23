@@ -34,6 +34,14 @@ form. The quotient is a variable of its own node n, with the definition K * n <=
 A <= K * n + |K| - 1 (the key defs[n], which a `d` step checks a clause against). The remainder
 is the linear form A - K * D when D is the node `div A K`; it needs no definition, its bounds
 are the quotient's. Any other div or mod node is an integer variable without a definition.
+
+A product of terms (node kind `prod A B..`, two or more factors) is an integer variable of its
+own node too when every factor has an integer-valued linear form; the keys do not relate it to
+its factors. The product step (`m`, product_ok) does: an equality P = 0 that is a premise,
+multiplied by a term T, is the equality P * T = 0, each term of P times T a product node that
+the step names. A product with a factor that is not integer-valued is refused, with the whole
+certificate: the checker's theorem is about rational values of the Real terms, which is enough
+for linear constraints only (u * u = 2 has a real solution and no rational one).
 """
 import math
 import re
@@ -273,6 +281,38 @@ def store_ok(nodes, keys, premises, truths, select, store, lit):
                                 or read_ok(nodes, keys, premises, truths, select, store, e, b, a))
 
 
+def factors(nodes, n):
+    """The factors of the term node n: the arguments of a product node, each below it; of any
+    other node, the node itself (Lean: Z3Checker.factors)."""
+    kind, args = nodes[n]
+    return list(args) if kind == "prod" and all(a < n for a in args) else [n]
+
+
+def product_ok(nodes, keys, premises, clause, t, products):
+    """Whether the clause (the key tuples of its literals) has the equality P * T = 0 for a
+    premise P = 0 (key tuples `premises`), T the term node t with an integer linear form:
+    `products` names, for each term c * a of P in order, the node of a * T, whose factors are
+    those of the integer-valued term node a and those of T, in any order; the constant of P is
+    multiplied by the linear form of T (Lean: Z3Checker.prodOk, prodLin)."""
+    if not t < len(keys.lins) or keys.lins[t] is None or keys.lins[t][1] != 1:
+        return False
+    for p in premises:
+        if p[0] != "eq" or not p[2] or len(p[1][0]) != len(products):
+            continue
+        total = lin_scale(keys.lins[t][0], p[1][1])
+        for (v, c), w in zip(p[1][0], products):
+            a = v // 2
+            if v % 2 or not (a < len(keys.lins) and w < len(keys.lins)) or keys.lins[w] is None \
+                    or keys.lins[w][1] != 1 or keys.lins[a] is None or not frac_is_int(keys.lins[a]) \
+                    or sorted(factors(nodes, w)) != sorted(factors(nodes, a) + factors(nodes, t)):
+                break
+            total = lin_add(total, keys.lins[w][0], c)
+        else:
+            if norm_eq(total, True) in clause:
+                return True
+    return False
+
+
 def children(kind, args):
     """The child nodes among a node's arguments: not a name, a numeral or a function number."""
     if kind in ("iv", "rv", "bv", "k", "arr"):
@@ -301,6 +341,7 @@ class Keys:
         self.conjunct_index = {}  # per conjunction key; a key never changes once interned
         self.conjunct_entries = 0  # the entries of all of them
         self.size = 0              # the keys and the members of and/or keys (Lean: Tab.size)
+        self.real_products = 0     # the product nodes with a factor that is not integer-valued
         self.extend()
 
     def intern(self, t):
@@ -399,6 +440,15 @@ class Keys:
                     elif a < args[2] < n and self.nodes[args[2]] == ("div", (a, k)):
                         # the remainder of a by k is a - k * q, q the quotient node
                         L = frac_add(la, (lin_scale((((2 * args[2], 1),), 0), k), 1), -1)
+            elif kind == "prod":
+                # a product of integer-valued terms: an integer variable of its own. With any
+                # other factor it is no term of the checker's (Lean: Z3Checker.productsInt)
+                K = I(("atom", n, True))
+                subs = [lin(a) for a in args]
+                if all(x is not None and frac_is_int(x) for x in subs):
+                    L = ((((2 * n, 1),), 0), 1)
+                else:
+                    self.real_products += 1
             elif kind == "bv":
                 K = I(("b", n, True))
             elif kind == "arr":
@@ -610,6 +660,8 @@ def farkas_ok(premises, coeffs):
                     return False
                 return True  # a false premise
             continue
+        if p[0] not in ("le", "lt", "eq"):
+            return False  # no linear premise: an atom, a Boolean variable, a conjunction (Lean: farkasGo)
         if p[0] in ("le", "lt") and c < 0:
             return False
         if p[0] == "lt" and c > 0:
@@ -622,20 +674,31 @@ def farkas_ok(premises, coeffs):
 
 # The ` ; `-separated sections of a step line by its kind (Lean: Z3Checker.parse); `o` and `x`
 # lines end in free text.
-SECTIONS = {"a": 1, "d": 1, "t": 1, "c": 1, "w": 1, "f": 2, "r": 2, "s": 3}
+SECTIONS = {"a": 1, "d": 1, "t": 1, "c": 1, "w": 1, "f": 2, "r": 2, "m": 2, "s": 3}
+
+
+class Steps(dict):
+    """The steps of a certificate counted by (kind, accepted). refused: why none of them is
+    accepted whatever it is, or None."""
+    refused = None
 
 
 def check(text):
+    """(whether the empty clause is derived, the steps: a Steps) of a certificate text."""
     lines = text.splitlines()
     if lines[0] != "z3cert 1":
         raise ValueError("not a z3cert 1 certificate")
     nodes, assertions, clauses, functions = [], [], {}, {}
     keys = Keys(nodes)
-    stats, empty = {}, False
+    stats, empty, steps = Steps(), False, {}
     for line in lines[1:]:
         if not line:
             continue
         head, rest = line.split(" ", 1) if " " in line else (line, "")
+        if head not in ("n", "A"):
+            steps[head] = steps.get(head, 0) + 1
+        if empty and head != "n":
+            continue  # the empty clause is derived: only the nodes are still read (a product)
         if head == "n":
             parts = rest.split()
             i, kind = int(parts[0]), parts[1]
@@ -667,6 +730,8 @@ def check(text):
                 args = tuple(int(a) for a in parts[2:])
                 if kind == "arr" and (len(args) != 2 or not all(NATURAL.fullmatch(w) for w in parts[2:])):
                     raise ValueError("arr: two arguments")
+                if kind == "prod" and (len(args) < 2 or not all(NATURAL.fullmatch(w) for w in parts[2:])):
+                    raise ValueError("prod: two or more factors")
             nodes.append((kind, args))
             continue
         if head == "A":
@@ -712,6 +777,16 @@ def check(text):
                 truths = [keys.neg(keys.lit_key(l)) for l in lits]
                 premises = [keys.kn[k] for k in truths]
                 ok = any(store_ok(nodes, keys, premises, truths, named[1][0], named[1][1], l) for l in lits)
+        elif head == "m":
+            # a product step: the term node, then the product node of each term of the premise
+            if not sections[1] or not all(NATURAL.fullmatch(x) for x in sections[1]):
+                raise ValueError("product step without a term: " + line)  # as Z3Checker.parse
+            named = [int(x) for x in sections[1]]
+            if all(n < len(nodes) for n in named):
+                keys.extend()
+                literals = [keys.lit_key(l) for l in lits]
+                ok = product_ok(nodes, keys, [keys.kn[keys.neg(k)] for k in literals],
+                                [keys.kn[k] for k in literals], named[0], named[1:])
         elif head == "r":
             value = {}
             for l in lits:
@@ -735,7 +810,13 @@ def check(text):
             clauses[cid] = lits
             if not lits:
                 empty = True
-                break
+    keys.extend()
+    if keys.real_products:
+        # a product with a factor that is not integer-valued: nothing of the certificate is
+        # accepted. As Z3Checker.check counts: no step is looked at, all of them failed
+        stats = Steps({(head, False): count for head, count in steps.items()})
+        stats.refused = "a product with a factor that is not integer-valued"
+        return False, stats
     return empty, stats
 
 
@@ -743,8 +824,9 @@ def main():
     import time
     t = time.time()
     empty, stats = check(open(sys.argv[1]).read())
-    print("checked in %.1fs: empty clause %s; steps %s" % (time.time() - t, "derived" if empty else "NOT derived",
-                                                             dict(sorted(stats.items()))))
+    print("checked in %.1fs: empty clause %s; steps %s%s" % (time.time() - t, "derived" if empty else "NOT derived",
+                                                               dict(sorted(stats.items())),
+                                                               "; refused: " + stats.refused if stats.refused else ""))
     return empty
 
 

@@ -185,6 +185,22 @@ theorem value_imod {g : Array Node} {n a d : Nat} {k : Int} (h : g[n]? = some (.
     (value g ρ σ β φ n).1 = (((if a < n then value g ρ σ β φ a else (0, false)).1.floor % k : Int) : Rat) := by
   rw [value]; simp only [h]; rfl
 
+/-- A product is valued by the product of the values of its factors. -/
+theorem value_prod {g : Array Node} {n : Nat} {xs : Array Nat} (h : g[n]? = some (.prod xs))
+    (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) :
+    (value g ρ σ β φ n).1 =
+      (xs.toList.map fun a => (if a < n then value g ρ σ β φ a else (0, false)).1).foldr (· * ·) 1 := by
+  rw [value]; simp only [h]
+
+/-- A product of integers is an integer. -/
+theorem foldr_mul_int : ∀ (l : List Rat), (∀ x ∈ l, ∃ z : Int, x = z) →
+    ∃ z : Int, l.foldr (· * ·) (1 : Rat) = (z : Rat)
+  | [], _ => ⟨1, by simp⟩
+  | x :: l, h => by
+    obtain ⟨a, ha⟩ := h x (by simp)
+    obtain ⟨b, hb⟩ := foldr_mul_int l (fun y hy => h y (by simp [hy]))
+    exact ⟨a * b, by rw [List.foldr_cons, ha, hb]; push_cast; rfl⟩
+
 /-- Euclidean division by `k ≠ 0`, in the rationals: `k * (z / k) ≤ z ≤ k * (z / k) + (|k| - 1)`. -/
 theorem ediv_bounds (z : Int) {k : Int} (hk : k ≠ 0) :
     (k : Rat) * ((z / k : Int) : Rat) ≤ (z : Rat) ∧
@@ -199,7 +215,7 @@ theorem ediv_bounds (z : Int) {k : Int} (hk : k ≠ 0) :
 /-- A node whose value is a number whatever is below it: every kind of term but `ite`, whose
 value is that of a branch. -/
 def Node.isTerm : Node → Bool
-  | .iv | .rv | .app .. | .idiv .. | .imod .. | .num _ | .add _ | .sub _ | .neg _ | .mul _ _ => true
+  | .iv | .rv | .app .. | .prod _ | .idiv .. | .imod .. | .num _ | .add _ | .sub _ | .neg _ | .mul _ _ => true
   | _ => false
 
 /-- The truth-value part of the value of such a node is `false`. -/
@@ -583,6 +599,25 @@ theorem nodeInfo_spec {g : Array Node} {tab : Tab} {infos : Array Info} {node : 
     refine (Frac.rep_smul k (hlin a l' hl' ρ σ β φ)).congr ?_
     conv => rhs; rw [value]
     simp [hgn]
+  | prod xs =>
+    apply finish_arith hg hc hi (isTerm_snd hgn rfl)
+    intro l hl ρ σ β φ
+    split at hl
+    · -- every factor is integer-valued: an integer variable of its own
+      rename_i hall
+      cases hl
+      apply rep_termVar
+      intro _
+      rw [value_prod hgn]
+      apply foldr_mul_int
+      intro x hx
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
+      have hla := List.all_eq_true.mp hall a ha
+      split at hla
+      · rename_i la hla'
+        exact Frac.rep_int (ν := av g ρ σ β φ) (hlin a la hla' ρ σ β φ) hla
+      · simp at hla
+    · simp at hl
   | bv =>
     apply finish_formula hc hi (intern_builds hg _ (by simp [KNode.members]))
     intro ρ σ β φ; rw [hholds, value]; simp [hgn, KNode.evalWith]

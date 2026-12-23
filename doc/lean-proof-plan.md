@@ -6936,6 +6936,38 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The verified checker reads products of Int terms (2026-12-22)
+
+Breadth of the verified route. `z3cert.py` read a product only when all its
+factors but one were numerals and stopped at any other (`nonlinear product`),
+so nothing of an input with `(* x y)` was checked: `log nla / Int, binary` was
+the one class of the arena that was `z3check FAIL`. Now a product of two or
+more Int terms is a node of the graph, `prod A B..` (`Node.prod`, valued by
+the product of its factors' values; `mul_node` in `z3cert.py` writes one node
+for the ways Z3 writes one product), an integer term of its own in the linear
+forms, and `z3check` has one step that relates it to its factors, `m ID LIT...
+; T W...` (`Step.prod`, `prodOk` in `Check.lean`, mirrored by `product_ok` in
+`refcheck.py`, proved in `Proof/Prod.lean`): an equality `P = 0` that is a
+premise, multiplied by the term node `T`, is a literal of the clause, each
+term of `P` times `T` a product node `W` whose factors are those of the two.
+That is Z3's `nla` lemma for a factor with a value (the hint's polynomial
+refutation is not read) and its congruence of `*` (hint `euf`). The statement
+of `check_unsat` is unchanged. Products of Real terms stay outside, in the
+normalizer (`unsupported product of Real terms`) and in `check`
+(`productsInt`): the theorem is about rational values of the Real terms, and
+`u * u = 2` has a real solution and no rational one. The normalizer goes by
+the sort of the product itself (Z3's sort in the input, the declared sort in
+the log), since an Int and a Real term of one form (`(ite p 1 2)`, `(ite p 1.0
+2.0)`) share a node and its recorded sort; the checker goes by the linear
+forms of the factors and says `refused: a product with a factor that is not
+integer-valued`. Not done: the other
+lemmas of the nonlinear solver (`nla` with premises, `nla-unsupported`,
+`nlsat-assumed`, the `cut` lemmas over a product of two bounds), so `(= (* x
+y) 7)` with both factors between 1 and 7 still ends at `cut lemma not
+justified`. Tests: `test_proof_to_lean_checker_products.py` (whole inputs,
+misread products, changed certificates, 20 forged lemmas), the arena tests
+`log-nla/prime-product`, `square-seven`, `application-factor`.
+
 ### The normalizer puts back the literals that Z3's units removed from an input clause (2026-12-22)
 
 Coverage of the verified route, in the normalizer (`lean/checker/z3cert.py`,

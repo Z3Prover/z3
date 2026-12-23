@@ -19,18 +19,19 @@ inductive Step where
   | congr (id : Nat) (lits : Array Int)
   | chain (id : Nat) (lits : Array Int)
   | store (id assertion : Nat) (lits : Array Int)
+  | prod (id : Nat) (lits : Array Int) (term : Nat) (prods : Array Nat)
   | obligation (id : Nat) (lits : Array Int)
   | unjustified (id : Nat) (lits : Array Int)
   deriving Repr, Inhabited
 
 def Step.lits : Step → Array Int
   | .assume _ _ l | .defn _ _ l | .taut _ l | .farkas _ l _ | .split _ l _ _ | .rup _ l _ | .congr _ l
-  | .chain _ l | .store _ _ l
+  | .chain _ l | .store _ _ l | .prod _ l _ _
   | .obligation _ l | .unjustified _ l => l
 
 def Step.id : Step → Nat
   | .assume i _ _ | .defn i _ _ | .taut i _ | .farkas i _ _ | .split i _ _ _ | .rup i _ _ | .congr i _
-  | .chain i _ | .store i _ _
+  | .chain i _ | .store i _ _ | .prod i _ _ _
   | .obligation i _ | .unjustified i _ => i
 
 structure Cert where
@@ -323,6 +324,67 @@ def storeLit (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (
         (readOk g inf tab ps ts sel sto e a b || readOk g inf tab ps ts sel sto e b a)
     | _ => false
 
+/-! ## Products
+
+A product of terms is a node of the graph, valued by the product of its factors' values
+(`Node.prod`). The linear forms do not know it: a product is a variable of its own there. The
+step below is the one place that relates a product to its factors: an equality `P = 0` times a
+term `T` is the equality `P * T = 0`, where each term `c * a` of `P` times `T` is `c` times
+the product node of the factors of `a` and of `T`, and the constant of `P` times `T` is linear
+in `T`. The step names `T` and those product nodes; the checker makes no node. -/
+
+/-- The factors of term node `a`: the children of a product node, each below it (as `value`
+reads them); of any other node, the node itself. -/
+def factors (g : Array Node) (a : Nat) : List Nat :=
+  match g[a]? with
+  | some (.prod xs) => if xs.toList.all (fun c => decide (c < a)) then xs.toList else [a]
+  | _ => [a]
+
+/-- `acc` and, for each term `c * v` of the coefficient list and its node `w` of `ws`, `c`
+times the linear form of `w`, when `w` is the product of the node of `v` and the term node
+`t`: `v` is the integer variable of a node with an integer-valued linear form (so that the
+variable is the node's value), `w` has a linear form without a denominator, and the factors of
+`w` are those of the node of `v` and those of `t`, in any order. -/
+def prodLin (g : Array Node) (inf : Array Info) (t : Nat) :
+    List (Nat × Int) → List Nat → Lin → Option Lin
+  | [], [], acc => some acc
+  | (v, c) :: cs, w :: ws, acc =>
+    match inf[w]?.bind (·.lin) with
+    | some fw =>
+      if v % 2 == 0 && intValued inf (v / 2) && fw.den == 1 &&
+          (factors g w).isPerm (factors g (v / 2) ++ factors g t)
+      then prodLin g inf t cs ws (acc.add (fw.lin.smul c)) else none
+    | none => none
+  | _, _, _ => none
+
+/-- Whether the clause with the key ids `ks` holds when its premises `ps` do, by a premise
+`P = 0` multiplied by the term node `t`: `t` has a linear form `T` without a denominator, `ws`
+are the product nodes of the terms of `P` and `t` (`prodLin`), and one of `ks` is the key of
+`Σ c * w + const * T = 0`. -/
+def prodOk (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ks : List Nat)
+    (t : Nat) (ws : List Nat) : Bool :=
+  match inf[t]?.bind (·.lin) with
+  | some ft =>
+    ft.den == 1 && ps.any fun p => match p with
+      | .eq P true =>
+        match prodLin g inf t P.coefs ws (ft.lin.smul P.const) with
+        | some total => ks.any fun i => tab.nodes[i]? == some (normEq total true)
+        | none => false
+      | _ => false
+  | none => false
+
+/-- Whether every product node has a linear form: each of its factors is integer-valued, and
+so is the product. A product with any other factor is no term of the checker's: its theorem is
+about rational values of the Real terms, which loses nothing for linear constraints, and `u * u
+= 2` has a real solution and no rational one. `check` accepts no certificate with such a
+node. -/
+def productsInt (g : Array Node) (inf : Array Info) : Bool :=
+  (g.foldl (fun (st : Bool × Nat) node =>
+    (st.1 && (match node, inf[st.2]? with
+      | .prod _, some i => i.lin.isSome
+      | .prod _, none => false
+      | _, _ => true), st.2 + 1)) (true, 0)).1
+
 /-- A clause under a partial assignment of nodes. -/
 inductive Status where
   | sat | conflict | unit (l : Int) | open
@@ -508,6 +570,9 @@ def stepOk (idx : Conjuncts) (c : Cert) (inf : Array Info) (tab : Tab) (db : Arr
     | some (.arr sel sto), some ps, some ks =>
       lits.toList.any (storeLit c.nodes inf tab ps (ks.map tab.negOf) sel sto)
     | _, _, _ => false
+  | .prod _ lits t ws => match premisesOf inf tab lits, clauseKeys inf tab lits with
+    | some ps, some ks => prodOk c.nodes inf tab ps ks t ws.toList
+    | _, _ => false
   | .obligation _ _ => true
   | .unjustified _ _ => false
 
@@ -528,8 +593,12 @@ def checkGo (idx : Conjuncts) (c : Cert) (inf : Array Info) (tab : Tab) :
       else checkGo idx c inf tab ss (db.push (some s.lits)) r
     else checkGo idx c inf tab ss (db.push none) { r with failed := r.failed + 1 }
 
+/-- Check a certificate: its steps in order, when its product nodes are integer-valued
+(`productsInt`); with any other product no step is looked at, and all count as failed. -/
 def check (c : Cert) : Result :=
   let (inf, tab) := infos c.nodes
-  checkGo (conjunctIndex c inf tab) c inf tab c.steps.toList #[] { empty := false, checked := 0, failed := 0, obligations := #[] }
+  if productsInt c.nodes inf then
+    checkGo (conjunctIndex c inf tab) c inf tab c.steps.toList #[] { empty := false, checked := 0, failed := 0, obligations := #[] }
+  else { empty := false, checked := 0, failed := c.steps.size, obligations := #[] }
 
 end Z3Checker

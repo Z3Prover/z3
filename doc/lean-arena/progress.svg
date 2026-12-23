@@ -4,9 +4,9 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 182: 78 inference rules, 57 with a unit test; 173 unit tests, 137 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 183: 78 inference rules, 57 with a unit test; 175 unit tests, 139 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 32 accept, 7 partial, 1 fail, 17 unsupported, 21 no case.</text>
-<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 17 accept, 1 fail, 6 unsupported, 10 no case.</text>
+<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 18 accept, 6 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
 Group: 
 Scripts: ACCEPT; verified checker: PARTIAL
@@ -1570,7 +1570,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll(x, Or(Not(x == a), P(x)))) == (ForAll(x, P(a))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="974.5" cy="726.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="726.0" r="1.9" fill="#c084fc"/></g>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 67 tests (66 aimed); accept: scripts 17, verified 17/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 69 tests (68 aimed); accept: scripts 17, verified 18/34</text>
 <g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
@@ -2420,18 +2420,30 @@ Route: verified checker (z3check): ACCEPT
     step Or(x + y &lt;= 2, 4 &lt;= x + y, x + -1*y &lt;= 1, 3 &lt;= x + -1*y): accepted, mutant rejected</title><circle cx="1161.0" cy="873.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1161.0" cy="873.2" r="1.9" fill="#34d399"/></g>
 <g data-rule="log nla"><title>log nla: a nonlinear arithmetic lemma
 Group: Clause log (sat.smt)
-Scripts: FAIL; verified checker: FAIL
+Scripts: FAIL; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
-  Int, binary: FAIL / FAIL, 2
+  Int, binary: FAIL / ACCEPT, 4
+  Int, binary, with applications: FAIL / ACCEPT, 2
 Unit tests (scripts / verified):
-  log-nla/prime-product: FAIL / FAIL</title>
+  log-nla/application-factor: FAIL / ACCEPT
+  log-nla/prime-product: FAIL / ACCEPT
+  log-nla/square-seven: FAIL / ACCEPT</title>
 <rect x="1200.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/>
 <path d="M1242.0 847.0a11 11 0 0 0 0 22 Z" fill="#f87171"/>
-<path d="M1242.0 847.0a11 11 0 0 1 0 22 Z" fill="#f87171"/>
+<path d="M1242.0 847.0a11 11 0 0 1 0 22 Z" fill="#34d399"/>
 <circle cx="1242.0" cy="858.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/>
 <line x1="1242.0" y1="847.0" x2="1242.0" y2="869.0" stroke="#111827" stroke-width="0.8"/>
 <text x="1242.0" y="883.0" font-size="10" text-anchor="middle" fill="#e5e7eb">nla</text>
 </g>
+<g data-rule="log-nla/application-factor scripts"><title>Unit test log-nla/application-factor (rule log nla)
+Input: lean/python/data/arena/rules/log-nla/application-factor/input.smt2
+Exercises: 7 is not a product of an integer and a function value, both between 1 and 7
+Route: scripts (proof_to_lean.py + Lean kernel): FAIL
+  Int, binary, with applications: FAIL
+    step Or(Not(x == 2), x*f(y) + -2*f(y) == 0): rejected, mutant rejected
+      the refutation uses a lemma of the nonlinear solver, which is not certified: nla
+    step Or(Not(x == 3), x*f(y) + -3*f(y) == 0): rejected, mutant rejected
+      the refutation uses a lemma of the nonlinear solver, which is not certified: nla</title><circle cx="1234.2" cy="844.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1234.2" cy="844.6" r="1.9" fill="#f87171"/></g>
 <g data-rule="log-nla/prime-product scripts"><title>Unit test log-nla/prime-product (rule log nla)
 Input: lean/python/data/arena/rules/log-nla/prime-product/input.smt2
 Exercises: 7 is not a product of two integers between 1 and 7
@@ -2441,15 +2453,36 @@ Route: scripts (proof_to_lean.py + Lean kernel): FAIL
       the refutation uses a lemma of the nonlinear solver, which is not certified: nla
     step Or(Not(x == 3), x*y + -3*y == 0): rejected, mutant rejected
       the refutation uses a lemma of the nonlinear solver, which is not certified: nla</title><circle cx="1226.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1226.5" cy="858.0" r="1.9" fill="#f87171"/></g>
+<g data-rule="log-nla/square-seven scripts"><title>Unit test log-nla/square-seven (rule log nla)
+Input: lean/python/data/arena/rules/log-nla/square-seven/input.smt2
+Exercises: 7 is not the square of an integer between 1 and 7
+Route: scripts (proof_to_lean.py + Lean kernel): FAIL
+  Int, binary: FAIL
+    step Or(Not(x == 2), x*x + -2*x == 0): rejected, mutant rejected
+      the refutation uses a lemma of the nonlinear solver, which is not certified: nla
+    step Or(Not(x == 3), x*x + -3*x == 0): rejected, mutant rejected
+      the refutation uses a lemma of the nonlinear solver, which is not certified: nla</title><circle cx="1234.2" cy="871.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1234.2" cy="871.4" r="1.9" fill="#f87171"/></g>
+<g data-rule="log-nla/application-factor verified"><title>Unit test log-nla/application-factor (rule log nla)
+Input: lean/python/data/arena/rules/log-nla/application-factor/input.smt2
+Exercises: 7 is not a product of an integer and a function value, both between 1 and 7
+Route: verified checker (z3check): ACCEPT
+  Int, binary, with applications: ACCEPT (expects ACCEPT)
+    step Or(Not(x == 2), x*f(y) + -2*f(y) == 0): accepted, mutant rejected
+    step Or(Not(x == 3), x*f(y) + -3*f(y) == 0): accepted, mutant rejected</title><circle cx="1249.8" cy="844.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1249.8" cy="844.6" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-nla/prime-product verified"><title>Unit test log-nla/prime-product (rule log nla)
 Input: lean/python/data/arena/rules/log-nla/prime-product/input.smt2
 Exercises: 7 is not a product of two integers between 1 and 7
-Route: verified checker (z3check): FAIL
-  Int, binary: FAIL
-    step Or(Not(x == 2), x*y + -2*y == 0): rejected, mutant rejected
-      nonlinear product
-    step Or(Not(x == 3), x*y + -3*y == 0): rejected, mutant rejected
-      nonlinear product</title><circle cx="1257.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1257.5" cy="858.0" r="1.9" fill="#f87171"/></g>
+Route: verified checker (z3check): ACCEPT
+  Int, binary: ACCEPT (expects ACCEPT)
+    step Or(Not(x == 2), x*y + -2*y == 0): accepted, mutant rejected
+    step Or(Not(x == 3), x*y + -3*y == 0): accepted, mutant rejected</title><circle cx="1257.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1257.5" cy="858.0" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-nla/square-seven verified"><title>Unit test log-nla/square-seven (rule log nla)
+Input: lean/python/data/arena/rules/log-nla/square-seven/input.smt2
+Exercises: 7 is not the square of an integer between 1 and 7
+Route: verified checker (z3check): ACCEPT
+  Int, binary: ACCEPT (expects ACCEPT)
+    step Or(Not(x == 2), x*x + -2*x == 0): accepted, mutant rejected
+    step Or(Not(x == 3), x*x + -3*x == 0): accepted, mutant rejected</title><circle cx="1249.8" cy="871.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1249.8" cy="871.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log arith"><title>log arith: an arithmetic lemma without a named hint
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT

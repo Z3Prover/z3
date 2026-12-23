@@ -1,0 +1,5 @@
+(declare-const x Int)
+(assert (= (* x x) 7))
+(assert (> x 1))
+(assert (< x 7))
+(check-sat)

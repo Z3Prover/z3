@@ -40,6 +40,14 @@ and writes one line-based text certificate:
                               integer-valued Y), or Y = SEL [A, J..] and for some place the
                               disequality of I and J is true by its key (two numerals) or is a
                               premise (the complement of another LIT)
+    m ID LIT... ; T W...      a product: an equality P = 0 that is a premise (the complement of
+                              a LIT), multiplied by the term node T, is a LIT up to the key:
+                              P * T = 0, where for each term C * A of P, in the order of its
+                              key, the next W is the node of A * T (the factors of W are those
+                              of A and those of T, in any order; a node that is no prod is its
+                              own one factor), and the constant of P is multiplied by the
+                              linear form of T. (not (= x 2)) or (= (* x y) (* 2 y)): T is y
+                              and W the node of (* x y)
     o ID LIT... ; REASON      an obligation: the checker takes the clause as a hypothesis, and the
                               final theorem assumes that the assertions imply it
     x ID LIT... ; REASON      a step the normalizer could not justify (the checker rejects it)
@@ -47,7 +55,7 @@ and writes one line-based text certificate:
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
 NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q,
-+ A.., - A.., ~ A, * Q A, div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B,
++ A.., - A.., ~ A, * Q A, prod A B.., div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B,
 ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A.., arr SEL STO
 (iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
 application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
@@ -75,13 +83,22 @@ div, mod: the integer quotient
 and remainder of the node A by the integer K, which is not 0: SMT-LIB's div and mod by a
 numeral, Euclidean division, so A = K * (div A K) + (mod A K) and 0 <= (mod A K) < |K|. D is
 the node `div A K`: the checker reads the remainder as A - K * D after checking that D is that
-node, and as a term it knows nothing about otherwise.)
+node, and as a term it knows nothing about otherwise.
+prod: the product of the term nodes A B.., two or more, each integer-valued: a product of Int
+terms, valued by the product of the values of its factors and an integer term of its own in
+the linear forms. The factors are sorted by node, with no numeral, no scaled term and no
+product among them (`mul_node`), so that the ways Z3 writes one product are one node. Nothing
+relates the node to its factors but the `m` step. A product with a factor that is not
+integer-valued is no node: the checker refuses a certificate that has one, and this program
+an input or a log with a product of Real terms. The checker's theorem is about rational values
+of the Real terms, which is enough for linear constraints only.)
 """
 import argparse
 import heapq
 import math
 import sys
 import time
+from collections import Counter
 from fractions import Fraction
 
 import z3
@@ -97,6 +114,7 @@ class Graph:
         self.nodes, self.index, self.sorts = [], {}, []
         self.functions, self.function_index = [], {}
         self.quotients = False  # whether there is a div node
+        self.products = set()  # the prod nodes
         self.usorts = {}  # the uninterpreted sorts by name: the z3 sort of the input, None for the log's
         self.arrays = set()  # the array sorts: tuples ("Array", index sort.., value sort)
         self.printed = set()  # how z3 prints the array sorts of the input
@@ -395,8 +413,25 @@ def numeral_of(graph, n):
     return None
 
 
-def mul_node(graph, args, sort):
-    """Linear products only: all factors but one are numerals."""
+def mul_node(graph, args, sort, of=None):
+    """Node of a product of the nodes args, of the sort `sort`. The numeral factors are
+    multiplied into one scale, and a product with at most one other factor is linear: the
+    numeral, or the node `* Q A`. A product of two or more terms is a node of its own, `prod
+    A B..`, in one form for the ways Z3 writes it (the input and the log order the factors
+    differently, and the log takes a numeral out and flattens a product of products): the
+    scale of a factor `* Q A` or `~ A` goes to the front, the factors of a factor that is a
+    product are spliced in, the factors are sorted by node, and the scale is a `* Q` around
+    the product. A factor that is a sum stays one factor.
+
+    Only a product of Int terms is read. The checker's theorem is about rational values of
+    the Real terms, which loses nothing for linear constraints and is not enough for a product
+    of two Real terms: u * u = 2 has a real solution and no rational one. (The checker
+    refuses a product node with a factor that is not integer-valued as well.)
+
+    Which of the two a product is, its own sort says: `sort` for a term of the input (z3's sort
+    of the term, and the factors of an Int product are Int terms), `of` for a term of the log
+    (`Log.term`). The sorts that the graph keeps for the factors do not: a node has the sort of
+    the first term that made it, and (ite p 1 2) and (ite p 1.0 2.0) are one node."""
     scale, rest = Fraction(1), []
     for a in args:
         value = numeral_of(graph, a)
@@ -405,7 +440,19 @@ def mul_node(graph, args, sort):
         else:
             scale *= value
     if len(rest) > 1:
-        raise ValueError("nonlinear product")
+        if (of or sort) != "Int":
+            raise ValueError("unsupported product of Real terms")
+        parts = []
+        for a in rest:
+            kind, inner = graph.nodes[a]
+            while kind in ("*", "~"):
+                scale *= Fraction(inner[0]) if kind == "*" else -1
+                a = inner[-1]
+                kind, inner = graph.nodes[a]
+            parts.extend(inner if kind == "prod" else [a])
+        product = graph.node("prod", sorted(parts), "Int")
+        graph.products.add(product)
+        return product if scale == 1 else graph.node("*", [scale, product], "Int")
     if not rest:
         return graph.node("k", [scale], sort)
     return graph.node("*", [scale, rest[0]], sort)
@@ -509,7 +556,12 @@ class Log:
         if head == "-":
             return g.node("-", args, sort)
         if head == "*":
-            return mul_node(g, args, sort)
+            # Whether it is a product of Int terms: by the sort the log declares for it (Z3
+            # defines every product as a constant of its sort), or else by its factors as the
+            # log writes them (`sort`: a name by its declaration, a numeral by its spelling).
+            # `sort` above is from the nodes of the factors, and a node an Int and a Real term
+            # share has the sort of whichever came first
+            return mul_node(g, args, sort, declared if declared in ("Int", "Real") else self.sort(s, None))
         if head == "/":
             return div_node(g, args)
         if head in refcheck.DIVISIONS:
@@ -1242,6 +1294,18 @@ class Normalizer:
             self.occurrences.setdefault(-l, []).append(cid)
 
     def infer(self, lits, hint, deps, dep_ids):
+        """The step of an inferred clause `lits` with the hint `hint`; its id. A clause with no
+        hint or the hint `rup` is derived by unit propagation. A theory lemma is tried by the
+        step of its hint (euf: congruence, arith: a quotient's definition, array:
+        read-over-write, nla: a product), then as a linear lemma: the logged clause, then the
+        literals the hint lists when they are another clause, from which the logged one is to
+        follow by unit propagation.
+
+        The hint `nla` is the one whose literals are not read (`hint_literals` is not called for
+        it): it carries a polynomial refutation, which says what Z3 did and is not checked, and
+        no step here uses the premises of the other lemmas of the nonlinear solver (a product
+        of two bounds, a sign). Only the logged clause is tried, as a product step and as a
+        linear lemma, so such a lemma ends at `nla lemma not justified`."""
         preferred = [dep_ids[d] for d in (deps[1:] if deps else []) if d in dep_ids]
         name = hint[0] if isinstance(hint, list) else hint
         if name in (None, "rup"):
@@ -1260,12 +1324,25 @@ class Normalizer:
             got = self.read_over_write(lits, hint, preferred)
             if got is not None:
                 return got
+        if name == "nla":
+            # a lemma of the nonlinear solver: an equality multiplied by a term, or nothing.
+            # The hint's polynomial refutation says what Z3 did; nothing of it is read
+            got = self.product(lits)
+            if got is None:
+                got = self.theory(lits)
+            return self.fail(lits, "nla lemma not justified") if got is None else got
         premises = [p for p in hint_literals(self.log, hint)]
         lemma = list(dict.fromkeys([-self.lit(p) for p in premises]))
         got = self.theory(lits)  # the logged clause itself, when it is the whole lemma
         if got is not None:
             return got
         got = self.theory(lemma) if premises and sorted(lemma) != sorted(lits) else None
+        if got is None and name == "euf" and self.g.products:
+            # a congruence of `*`: the equality of two factors multiplied by the others
+            got = self.product(lits)
+            if got is not None:
+                return got
+            got = self.product(lemma) if premises and sorted(lemma) != sorted(lits) else None
         if got is None and name == "tseitin":
             got = self.by_cases(lits)
             if got is not None:
@@ -1317,6 +1394,40 @@ class Normalizer:
                     self.retract(len(self.out) - 1, {cid})
                     return None
                 return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+        return None
+
+    def product(self, lits):
+        """A product step (`m`) for the clause `lits`: its id, or None with nothing emitted.
+        The clause has an equality P = 0 as a premise (the complement of a literal) and a
+        literal with the key of P * T = 0 for a term node T, each term c * a of P times T the
+        product node of the factors of a and of T, the constant of P times T's linear form. Z3
+        logs it with the hint `nla` when its search gives a factor a value ((not (= x 2)) or
+        (= (+ (* x y) (* (- 2) y)) 0)), and as a congruence of `*` with the hint `euf` ((not
+        (= x z)) or (= (* x y) (* z y))). T is looked for among the terms of the clause's
+        equalities, their factors, and the products of some of the factors of one; the checker's
+        own test (refcheck.product_ok) decides, and the step names T and the product nodes."""
+        g, k = self.g, self.k
+        k.extend()
+        keys = [k.lit_key(l) for l in lits]
+        clause = [k.kn[key] for key in keys]
+        used = {v // 2 for key in clause if key[0] == "eq" and key[2] for v, _ in key[1][0]}
+        terms = set(used)
+        for n in used:
+            mine = refcheck.factors(g.nodes, n)
+            terms.update(mine)
+            if len(mine) > 2:
+                terms.update(m for m in g.products
+                             if len(g.nodes[m][1]) < len(mine) and not Counter(g.nodes[m][1]) - Counter(mine))
+        for key in keys:
+            p = k.kn[k.neg(key)]
+            if p[0] != "eq" or not p[2]:
+                continue
+            for t in sorted(terms):
+                rest = refcheck.factors(g.nodes, t)
+                products = [g.index.get(("prod", tuple(sorted(refcheck.factors(g.nodes, v // 2) + rest))))
+                            for v, _ in p[1][0]]
+                if None not in products and refcheck.product_ok(g.nodes, k, [p], clause, t, products):
+                    return self.emit("m", lits, " ; " + " ".join(map(str, [t] + products)))
         return None
 
     def quotient_definition(self, lits):
