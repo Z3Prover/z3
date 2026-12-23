@@ -126,6 +126,7 @@ def parse (text : String) : Except String Cert := do
           | "s", [b, a] => pure (Step.split id (← ints first) (← ints b) (← ints a))
           | "r", [hs] => pure (Step.rup id (← ints first) (← nats hs))
           | "c", [] => pure (Step.congr id (← ints first))
+          | "e", [] => pure (Step.chain id (← ints first))
           | "w", [] => match first with
             | a :: lits => do
               let some a := a.toNat? | throw s!"bad assertion index: {line}"
