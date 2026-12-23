@@ -13,7 +13,7 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 |---|---|
 | `Basic.lean` | linear forms (`Lin.tighten`, `Lin.noIntRoot`: an integer-valued form divided by the gcd of its coefficients), key nodes, the graph and its semantics (`value`, `holds`; `ReadOverWrite`: two function symbols are the `select` and the `store` of arrays) |
 | `Keys.lean` | the normal forms of comparisons (`normLe`, `normLt`, `normEq`), the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
-| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), the array axioms (`storeLit`, `readOk`, `argsDiff`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
+| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), equality chains (`chainLit`, `linksEq`, `nodesEq`; the path search `chainPath` is not trusted), the array axioms (`storeLit`, `readOk`, `argsDiff`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
 | `Parse.lean` | the `z3cert 1` text format |
 | `Main.lean` | the `z3check` executable |
 | `Proof/*.lean` | the soundness proof; `Proof/StoreModel.lean`: `ReadOverWrite` has a model (`readOverWrite_model`) |
@@ -60,7 +60,22 @@ closure merges an assigned Bool term with `true` or `false`). Not covered:
 Bool arguments that are an `ite` (`f (ite r p q)`), Bool arguments that are equal by a
 congruence of their own while neither truth value is known (`f (= x 12)` against `f (= z 12)`
 under `x = z`), and Bool-valued functions, which `z3cert.py`
-refuses. Uninterpreted sorts (`(declare-sort U 0)`) need nothing of the checker, whose graph
+refuses.
+
+Equality chains are a step of their own too (`e`, `chainLit` in `Check.lean`): a clause with the
+positive literal of an equality `x = y` whose sides are linked by a path `x = t1`, `t1 = t2`,
+..., `tk = y`, each link a pair that `argsEq` would accept as one pair of arguments (one node
+twice, linear forms equal as they stand or by a premise, two formulas with one truth value), so
+`r = 1` and `q = r` give `q = 1` with no Farkas sum and no split. The line is `e ID LITS`, with
+no hint: `z3check` finds the path itself, a breadth-first search over the equalities the
+clause's negative literals state, then, when that finds none, also between any two of their
+sides that are equal by a premise (`y + 1` to `z` under `y = z - 1`). The search is not trusted
+(`chainPath`): the path it returns is checked link by link (`linksEq`), and the soundness proof
+(`chainLit_sound` in `Proof/Chain.lean`) holds for any path. `z3cert.py` does not write `e`
+steps yet, and `refcheck.py` does not read them; `checker/demo/Chain.lean` checks hand-written
+certificates with them (`chain/`), run as `RouteB.lean` is below.
+
+Uninterpreted sorts (`(declare-sort U 0)`) need nothing of the checker, whose graph
 has no sorts: `z3cert.py` writes a constant of a sort as an integer variable of its own (`iv
 NAME SORT`, one node for each name and sort) and a function to a sort as an integer-valued
 application (`fi`; the function number is one name and signature, the sorts by name), so an

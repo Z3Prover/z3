@@ -1,0 +1,26 @@
+z3cert 1
+n 0 k 1
+n 1 iv x
+n 2 iv A (Array Int Int)
+n 3 fi 0 2 1 0 ; store
+n 4 arr 1 0
+n 5 iv B (Array Int Int)
+n 6 = 5 3
+n 7 fi 1 5 1 ; select
+n 8 = 7 0
+n 9 ! 8
+n 10 fi 1 3 1 ; select
+n 11 = 0 10
+n 12 = 10 0
+n 13 = 7 10
+A 6
+A 9
+A 4
+a 0 0 7
+a 1 1 -9
+w 2 2 12
+c 3 -7 14
+e 4 -12 9 -14
+r 5 -12 -7 9 ; 3 4
+r 6 9 ; 0 2 5
+r 7  ; 1 6
