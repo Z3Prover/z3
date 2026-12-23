@@ -111,11 +111,23 @@ git clone https://github.com/microsoft/vcpkg.git
 
 ## Building Z3 using Bazel
 
-Z3 can be built using [Bazel](https://bazel.build/). This is known to work on
-Ubuntu with Clang (but may work elsewhere with other compilers):
+With [Bazel](https://bazel.build/) 7.4.1 or later and a C++20 compiler, build both
+libraries and run the command-line solver from the repository root.
+
+```sh
+bazel build //:z3_static //:z3_dynamic
+bazel run //:z3_bin -- -version
+bazel test //bazel/tests:all
 ```
-bazel build //...
-```
+
+In another Bazel module, add `@z3` to your C or C++ target's `deps` to link
+the shared library. Use `@z3//:z3_static` for a static link. Both targets
+provide headers such as `<z3.h>` and `<z3++.h>`. To invoke the solver as a
+Bazel tool, use `@z3//:z3_bin`.
+
+The shared library keeps the major.minor filename on Linux and macOS. For an
+install directory with unversioned and full-version symlinks, use the
+[CMake build][3].
 
 ## Dependencies
 
