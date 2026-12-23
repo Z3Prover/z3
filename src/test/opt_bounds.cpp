@@ -1925,6 +1925,37 @@ static void tst_lex_epsilon_bounds() {
     }
 }
 
+// The optimum r - epsilon is validated with a lower bound that replaces the weaker lower bounds of the objective.
+// The number that the model takes for epsilon must satisfy the replaced bounds as well.
+static void tst_strict_bound_models() {
+    for (bool maximize : {false, true})
+    for (bool guarded : {false, true})
+    for (bool sum : {false, true})
+    for (unsigned arith_solver : {2u, 6u}) {
+        opt_fixture f;
+        Z3_params p = Z3_mk_params(f.ctx);
+        Z3_params_inc_ref(f.ctx, p);
+        Z3_params_set_bool(f.ctx, p, f.symbol("smt.auto_config"), false);
+        Z3_params_set_uint(f.ctx, p, f.symbol("smt.arith.solver"), arith_solver);
+        Z3_optimize_set_params(f.ctx, f.opt, p);
+        Z3_params_dec_ref(f.ctx, p);
+        Z3_ast t = sum ? f.sum(f.real("x"), f.real("y")) : f.real("x");
+        Z3_ast above = Z3_mk_gt(f.ctx, t, f.num(7, 2));
+        if (guarded) {
+            Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), Z3_mk_bool_sort(f.ctx));
+            f.add(Z3_mk_implies(f.ctx, b, above));
+            f.add(Z3_mk_implies(f.ctx, Z3_mk_not(f.ctx, b), Z3_mk_gt(f.ctx, t, f.num(15, 4))));
+        }
+        else
+            f.add(above);
+        f.add(Z3_mk_lt(f.ctx, t, f.num(4)));
+        unsigned h = f.objective(maximize ? t : Z3_mk_unary_minus(f.ctx, t), maximize);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_symbolic_bounds(f, h, 0, maximize ? 4 : -4, maximize ? -1 : 1);
+        ensure_model_value(f, Z3_mk_ite(f.ctx, above, f.num(1), f.num(0)), f.num(1));
+    }
+}
+
 // After an unbounded lexicographic objective, a later objective takes the
 // limit of its optima as the unbounded objective grows. With y <= 10 and
 // x >= y the limit of y is 10 and the next objective z <= y - 3 gives 7.
@@ -2742,6 +2773,7 @@ void tst_opt_bounds() {
     tst_rational_bounds();
     tst_infinity_and_epsilon();
     tst_lex_epsilon_bounds();
+    tst_strict_bound_models();
     tst_symba_bounds();
     tst_symba_boolean_equality_bounds();
     tst_bitvector_bounds();
