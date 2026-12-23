@@ -1118,6 +1118,22 @@ static void tst_dense_ufidl_scaled_objective() {
     check(constraints + "(maximize (* 3 (- y x)))(check-sat)(get-objectives)(get-value (x y))",
           "sat\n(objectives\n ((* 3 (- y x)) 27)\n)\n((x 0)\n (y 9))\n");
 
+    // A genuine non-difference objective must still be accepted and solved
+    // using general arithmetic instead of approximating its objective bound.
+    std::string sums = R"(
+(set-logic QF_UFIDL)
+(declare-const x Int)
+(declare-const y Int)
+(assert (or (and (= x 0) (= y 2)) (and (= x 1) (= y 3))
+            (and (= x 2) (= y 4)) (and (= x 3) (= y 5))
+            (and (= x 4) (= y 6)) (and (= x 5) (= y 7))
+            (and (= x 6) (= y 8)) (and (= x 7) (= y 9))
+            (and (= x 8) (= y 0)) (and (= x 9) (= y 1))))
+)";
+    check(sums + "(maximize (+ x y))(check-sat)(get-objectives)(get-value (x y))",
+          "sat\n(objectives\n ((+ x y) 16)\n)\n((x 7)\n (y 9))\n");
+    check(sums + "(maximize (+ (* 2 x) (* (- 3) y)))(check-sat)(get-objectives)(get-value (x y))",
+          "sat\n(objectives\n ((+ (* 2 x) (* (- 3) y)) 16)\n)\n((x 8)\n (y 0))\n");
 }
 
 // For x >= 0, y >= 0, x + y <= 5, lexicographic maximization gives (5, 0).
