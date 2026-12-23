@@ -1,0 +1,14 @@
+{
+ "rule": "log assume",
+ "description": "the asserted unit p removes (not p) from (or (not p) q r): Z3 logs the input clause (or q r), which no single assertion implies",
+ "expect": {
+  "scripts": {
+   "Bool, binary": "ACCEPT",
+   "Bool, unit": "ACCEPT"
+  },
+  "verified": {
+   "Bool, binary": "ACCEPT",
+   "Bool, unit": "ACCEPT"
+  }
+ }
+}

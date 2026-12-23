@@ -1,0 +1,14 @@
+{
+ "rule": "log assume",
+ "description": "the asserted op(a, a) != a removes the diagonal from a column of a quasigroup table: Z3 logs the input clause over the other two elements",
+ "expect": {
+  "scripts": {
+   "Bool, binary, with applications": "ACCEPT",
+   "Bool, unit, with applications": "ACCEPT"
+  },
+  "verified": {
+   "Bool, binary, with applications": "ACCEPT",
+   "Bool, unit, with applications": "ACCEPT"
+  }
+ }
+}

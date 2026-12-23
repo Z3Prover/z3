@@ -6936,6 +6936,107 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The normalizer puts back the literals that Z3's units removed from an input clause (2026-12-22)
+
+Coverage of the verified route, in the normalizer (`lean/checker/z3cert.py`,
+not trusted) and in the Lean Arena's harness: no change to the checker, its
+proof, `refcheck.py` or the certificate format, and no limit touched. Z3's
+sat.smt core leaves a literal out of an input clause when a unit it already
+has makes the literal false, and the clause log has the clause as it was
+added: `p`, then `(or (not p) q r)`, is logged as `(assume p)` and
+`(assume q r)`. No single assertion implies `(or q r)`, so the normalizer had
+no `a` step for it; the search over the assertions that share an atom with
+the clause never reaches the unit, and the clause was left as an obligation
+(`o`), which rejects the input. Now (`Normalizer.unit_resolved_assumption`,
+tried when no single assertion implies the clause) the left-out literals are
+put back: an `a` step for the clause with them, which one assertion implies
+by its keys, and an `r` step that resolves them away against unit clauses.
+A unit is a unit clause the certificate already has or a conjunct of an
+assertion, assumed by an `a` step of its own (a trimmed log need not keep a
+unit that only simplified a clause, and a step cut out of a log comes
+without the clauses before it). The literals to put back are found by
+walking the keys of a candidate assertion as the checker reads an `a` step
+(a conjunction: one conjunct; a disjunction: every member), a member being a
+key of the clause or the complement of a unit, the fewest of them. That
+covers a clause that is
+not a part of an input disjunction: `(or p (and q r))` with `(not p)` and
+`(not r)` is logged as `(assume q)` and the empty clause. Z3 does not
+propagate while it adds the input (with `(or p q)`, `(not p)` and then
+`(or (not q) r t)` the log has the third clause whole), so units are enough.
+A second defect was in `refute`, which sums asserted bounds to refute a
+left-out disjunct: it took the asserted disequalities for equalities (`y != 1`
+and `y != 2` "sum" to `1 = 0`) and wrote an `f` step that z3check failed;
+`refute` now sums bounds and equalities only, and `farkas` gives a
+disequality the multiplier 0.
+Two files of the SMT-LIB sample stopped at five such clauses each and at
+nothing else, and certify now (QF_UF QG-classification/qg5; the route
+repeated on the same inputs with the same limits, 2026-12-22): gensys_icl1228
+normalizer 0.97 -> 0.28 s, certificate 333,968 -> 334,075 B, z3check 0.03 s,
+"steps checked 4320, obligations 5" -> "steps checked 4325, failed 0,
+obligations 0"; gensys_icl1079 2.64 -> 1.49 s, 1,193,588 -> 1,194,276 B, 0.08
+s, 10,810 steps and 5 obligations -> 10,816 steps and none. Of the 74 sample
+files with a saved trimmed log, 49 certify before and after and these two
+are new; 65 certificates are the same bytes, and four files that certified
+have fewer steps, since a clause that the case search used to derive is now
+three steps (QF_UFLIA plan-21 27,400 -> 12,064 steps, 2.76 -> 2.19 MB;
+qlock-4-10-9 35,842 -> 34,417; QF_LIA RF-09 41 -> 30, RF-14 58 -> 47). On
+2,800 random inputs with units and nested clauses 2,434 certify, 259 more
+than before and none fewer; of the 366 still rejected, 364 have a Tseitin
+lemma that Z3 logged without a literal a unit refutes (not closed here) and
+5 keep an obligation (3 have both): the two looked at are clauses that Z3
+also rewrote (a flipped `ite`, a repeated conjunct).
+The step alone does lose inputs, which the review's fuzz found (units as
+atoms with a second spelling, in conjunctions, as what is left of a clause):
+9 of 8,500 random inputs that the base certified were rejected. A clause
+that the step justifies is three steps, where the case searches derived it
+with clauses of their own that stay in the certificate (parts of assertions,
+gate clauses), and a later step that the normalizer cannot justify by itself
+(eight times a Tseitin lemma of the kind above, once an input clause that Z3
+also rewrote) had followed from those. So `certificate` normalizes a log
+that is not justified, when the step was used on it, once more without the
+step, and takes the second certificate when every step of it is justified.
+The 9 certify again; on the review's four seeds and two new ones (12,000
+inputs, 16,463 logs with those less some unit lines) no input that the base
+certified is rejected, and none of 19,179 satisfiable weakenings is
+certified. The second run is paid only by an input that is rejected either
+way: the 23 rejected files of the sample take 23.0 s of normalizer with the
+retry and 22.9 s without, the 74 files 44.9 against 44.8 s.
+The same review reached a defect that the base has too: `drop_disjuncts`,
+giving up after `refute` had emitted steps for an earlier member, took the
+steps back and left their ids in the occurrence lists, where a later unit
+propagation over all clauses found an id that names no clause (KeyError on a
+log with unit lines removed). The ids are taken back with the steps
+(`take_back`).
+The Lean Arena cut an input clause
+out with the one assertion that implies it and had no test for the others
+("no single assertion implies the input clause"): `isolate_log` now states
+assertions that imply the clause together, none of which can be left out,
+chosen for the logged clause so that a mutant keeps its teeth. The stated
+assertions have a model: a contradiction among the assertions that has
+nothing to do with the clause implies it too, and its mutant, and the
+deletion can end there (`p`, `(or (not p) q r)`, `s`, `(not s)` was cut out
+with `s`, `(not s)`). When what is left refutes itself the deletion starts
+again from assertions that are satisfiable together, each one that the ones
+kept before it leave satisfiable, in input order and then in the reverse
+order; a clause for which neither order gives a set that implies it is
+unsupported. `log assume`
+is ACCEPT on both routes for `log-assume/or-of-and` and the new tests
+`unit-resolved-disjunct` and `application-unit-resolved-disjunct`.
+Tests: `test_proof_to_lean_checker_simplified_input_clauses.py` (15 inputs
+with a dropped disjunct, 4 with disequalities among the facts, the two
+files in the slow tier; a log without the unit's line with and without the
+unit's assertion; a disjunct that only a sum of bounds refutes; `farkas`;
+three inputs that are certified only by the second run; the occurrence
+lists after a failed `drop_disjuncts`) and
+`test_proof_to_lean_arena.InputClauseCutOutTests` (six inputs with a
+contradiction beside the clause: the stated assertions are satisfiable, the
+step is accepted and its mutant rejected).
+Not closed: a clause with two or more literals to put back is looked for in
+every candidate assertion, so n such clauses over n candidates cost n squared
+walks, the order of `find_assertion` before it (n units `p_i` and n clauses
+`(or (not p_i) (not p_i+1) q r)`: 0.20, 0.76, 3.1, 12.0 s of normalizer at n
+= 200, 400, 800, 1600, all certified; the base certifies none of them).
+
 ### The normalizer reads the input by raw handles (2026-12-22)
 
 Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,

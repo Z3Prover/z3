@@ -4,9 +4,9 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 181: 78 inference rules, 57 with a unit test; 171 unit tests, 135 aimed at their rule, 36 with an input shared by several rules.</text>
-<text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 31 accept, 8 partial, 1 fail, 17 unsupported, 21 no case.</text>
-<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 16 accept, 1 partial, 1 fail, 6 unsupported, 10 no case.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 182: 78 inference rules, 57 with a unit test; 173 unit tests, 137 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 32 accept, 7 partial, 1 fail, 17 unsupported, 21 no case.</text>
+<text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 17 accept, 1 fail, 6 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
 Group: 
 Scripts: ACCEPT; verified checker: PARTIAL
@@ -1570,13 +1570,15 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll(x, Or(Not(x == a), P(x)))) == (ForAll(x, P(a))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="974.5" cy="726.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="726.0" r="1.9" fill="#c084fc"/></g>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 65 tests (64 aimed); accept: scripts 16, verified 16/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 67 tests (66 aimed); accept: scripts 17, verified 17/34</text>
 <g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
-Scripts: PARTIAL; verified checker: PARTIAL
+Scripts: ACCEPT; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
-  Bool, binary: ACCEPT / ACCEPT, 1
-  Bool, unit: PARTIAL / PARTIAL, 4
+  Bool, binary: ACCEPT / ACCEPT, 3
+  Bool, binary, with applications: ACCEPT / ACCEPT, 2
+  Bool, unit: ACCEPT / ACCEPT, 6
+  Bool, unit, with applications: ACCEPT / ACCEPT, 2
   Int, binary: ACCEPT / ACCEPT, 1
   Int, unit: ACCEPT / ACCEPT, 2
   Int, unit, with applications: ACCEPT / ACCEPT, 2
@@ -1584,19 +1586,31 @@ Classes of its steps (scripts / verified, steps):
   Real, unit: ACCEPT / ACCEPT, 2
   Real, unit, with applications: ACCEPT / ACCEPT, 2
 Unit tests (scripts / verified):
+  log-assume/application-unit-resolved-disjunct: ACCEPT / ACCEPT
   log-assume/bool-or: ACCEPT / ACCEPT; input shared with 1 other rules
   log-assume/int-application: ACCEPT / ACCEPT
   log-assume/int-or: ACCEPT / ACCEPT
-  log-assume/or-of-and: PARTIAL / PARTIAL
+  log-assume/or-of-and: ACCEPT / ACCEPT
   log-assume/real-application: ACCEPT / ACCEPT
-  log-assume/real-or: ACCEPT / ACCEPT</title>
+  log-assume/real-or: ACCEPT / ACCEPT
+  log-assume/unit-resolved-disjunct: ACCEPT / ACCEPT</title>
 <rect x="24.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/>
-<path d="M66.0 847.0a11 11 0 0 0 0 22 Z" fill="#fb923c"/>
-<path d="M66.0 847.0a11 11 0 0 1 0 22 Z" fill="#fb923c"/>
+<path d="M66.0 847.0a11 11 0 0 0 0 22 Z" fill="#34d399"/>
+<path d="M66.0 847.0a11 11 0 0 1 0 22 Z" fill="#34d399"/>
 <circle cx="66.0" cy="858.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/>
 <line x1="66.0" y1="847.0" x2="66.0" y2="869.0" stroke="#111827" stroke-width="0.8"/>
 <text x="66.0" y="883.0" font-size="10" text-anchor="middle" fill="#e5e7eb">assume</text>
 </g>
+<g data-rule="log-assume/application-unit-resolved-disjunct scripts"><title>Unit test log-assume/application-unit-resolved-disjunct (rule log assume)
+Input: lean/python/data/arena/rules/log-assume/application-unit-resolved-disjunct/input.smt2
+Exercises: the asserted op(a, a) != a removes the diagonal from a column of a quasigroup table: Z3 logs the input clause over the other two elements
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Bool, binary, with applications: ACCEPT (expects ACCEPT)
+    step Or(op(b, a) == b, op(c, a) == c): accepted, mutant rejected
+    step Or(op(b, a) == b, op(c, a) == c): accepted, mutant rejected
+  Bool, unit, with applications: ACCEPT (expects ACCEPT)
+    step Not(op(a, a) == a): accepted, mutant rejected
+    step Not(op(b, a) == b): accepted, mutant rejected</title><circle cx="63.0" cy="842.8" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="63.0" cy="842.8" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/bool-or scripts"><title>Unit test log-assume/bool-or (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/bool-or/input.smt2
 Exercises: a Boolean disjunction refuted by the negations of its disjuncts
@@ -1606,14 +1620,14 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Or(p, q): accepted, mutant rejected
   Bool, unit: ACCEPT (expects ACCEPT)
     step Not(p): accepted, mutant rejected
-    step Not(q): accepted, mutant rejected</title><circle cx="62.0" cy="843.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="62.0" cy="843.0" r="1.9" fill="#34d399"/></g>
+    step Not(q): accepted, mutant rejected</title><circle cx="57.4" cy="845.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="57.4" cy="845.1" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/int-application scripts"><title>Unit test log-assume/int-application (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/int-application/input.smt2
 Exercises: contradictory Int bounds on an application f(x)
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit, with applications: ACCEPT (expects ACCEPT)
     step Not(f(x) &lt;= 0): accepted, mutant rejected
-    step Not(1 &lt;= f(x)): accepted, mutant rejected</title><circle cx="55.0" cy="847.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="55.0" cy="847.0" r="1.9" fill="#34d399"/></g>
+    step Not(1 &lt;= f(x)): accepted, mutant rejected</title><circle cx="53.1" cy="849.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="53.1" cy="849.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/int-or scripts"><title>Unit test log-assume/int-or (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/int-or/input.smt2
 Exercises: a disjunction of Int bounds refuted by opposite Int bounds
@@ -1622,22 +1636,21 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Or(Not(x &lt;= 0), Not(y &lt;= 0)): accepted, mutant rejected
   Int, unit: ACCEPT (expects ACCEPT)
     step Not(0 &lt;= x): accepted, mutant rejected
-    step Not(0 &lt;= y): accepted, mutant rejected</title><circle cx="51.0" cy="854.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="51.0" cy="854.0" r="1.9" fill="#34d399"/></g>
+    step Not(0 &lt;= y): accepted, mutant rejected</title><circle cx="50.8" cy="855.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="50.8" cy="855.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/or-of-and scripts"><title>Unit test log-assume/or-of-and (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/or-of-and/input.smt2
 Exercises: an input clause of (or p (and q r)) that no single assertion implies after CNF
-Route: scripts (proof_to_lean.py + Lean kernel): PARTIAL
-  Bool, unit: PARTIAL (expects PARTIAL)
-    step (assume r): unsupported, mutant unsupported
-      no single assertion implies the input clause
-    step Not(p): accepted, mutant rejected</title><circle cx="51.0" cy="862.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="51.0" cy="862.0" r="1.9" fill="#fb923c"/></g>
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Bool, unit: ACCEPT (expects ACCEPT)
+    step r: accepted, mutant rejected
+    step Not(p): accepted, mutant rejected</title><circle cx="50.8" cy="861.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="50.8" cy="861.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/real-application scripts"><title>Unit test log-assume/real-application (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/real-application/input.smt2
 Exercises: contradictory Real bounds on an application f(x)
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Real, unit, with applications: ACCEPT (expects ACCEPT)
     step Not(f(x) &lt;= 0): accepted, mutant rejected
-    step Not(0 &lt;= f(x)): accepted, mutant rejected</title><circle cx="55.0" cy="869.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="55.0" cy="869.0" r="1.9" fill="#34d399"/></g>
+    step Not(0 &lt;= f(x)): accepted, mutant rejected</title><circle cx="53.1" cy="866.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="53.1" cy="866.6" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/real-or scripts"><title>Unit test log-assume/real-or (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/real-or/input.smt2
 Exercises: a disjunction of Real bounds refuted by opposite Real bounds
@@ -1646,7 +1659,27 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Or(Not(x &lt;= 0), Not(y &lt;= 0)): accepted, mutant rejected
   Real, unit: ACCEPT (expects ACCEPT)
     step Not(0 &lt;= x): accepted, mutant rejected
-    step Not(0 &lt;= y): accepted, mutant rejected</title><circle cx="62.0" cy="873.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="62.0" cy="873.0" r="1.9" fill="#34d399"/></g>
+    step Not(0 &lt;= y): accepted, mutant rejected</title><circle cx="57.4" cy="870.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="57.4" cy="870.9" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-assume/unit-resolved-disjunct scripts"><title>Unit test log-assume/unit-resolved-disjunct (rule log assume)
+Input: lean/python/data/arena/rules/log-assume/unit-resolved-disjunct/input.smt2
+Exercises: the asserted unit p removes (not p) from (or (not p) q r): Z3 logs the input clause (or q r), which no single assertion implies
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Bool, binary: ACCEPT (expects ACCEPT)
+    step Or(q, r): accepted, mutant rejected
+    step Or(q, r): accepted, mutant rejected
+  Bool, unit: ACCEPT (expects ACCEPT)
+    step p: accepted, mutant rejected
+    step Not(q): accepted, mutant rejected</title><circle cx="63.0" cy="873.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="63.0" cy="873.2" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-assume/application-unit-resolved-disjunct verified"><title>Unit test log-assume/application-unit-resolved-disjunct (rule log assume)
+Input: lean/python/data/arena/rules/log-assume/application-unit-resolved-disjunct/input.smt2
+Exercises: the asserted op(a, a) != a removes the diagonal from a column of a quasigroup table: Z3 logs the input clause over the other two elements
+Route: verified checker (z3check): ACCEPT
+  Bool, binary, with applications: ACCEPT (expects ACCEPT)
+    step Or(op(b, a) == b, op(c, a) == c): accepted, mutant rejected
+    step Or(op(b, a) == b, op(c, a) == c): accepted, mutant rejected
+  Bool, unit, with applications: ACCEPT (expects ACCEPT)
+    step Not(op(a, a) == a): accepted, mutant rejected
+    step Not(op(b, a) == b): accepted, mutant rejected</title><circle cx="69.0" cy="842.8" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="69.0" cy="842.8" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/bool-or verified"><title>Unit test log-assume/bool-or (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/bool-or/input.smt2
 Exercises: a Boolean disjunction refuted by the negations of its disjuncts
@@ -1656,14 +1689,14 @@ Route: verified checker (z3check): ACCEPT
     step Or(p, q): accepted, mutant rejected
   Bool, unit: ACCEPT (expects ACCEPT)
     step Not(p): accepted, mutant rejected
-    step Not(q): accepted, mutant rejected</title><circle cx="70.0" cy="843.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="70.0" cy="843.0" r="1.9" fill="#34d399"/></g>
+    step Not(q): accepted, mutant rejected</title><circle cx="74.6" cy="845.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="74.6" cy="845.1" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/int-application verified"><title>Unit test log-assume/int-application (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/int-application/input.smt2
 Exercises: contradictory Int bounds on an application f(x)
 Route: verified checker (z3check): ACCEPT
   Int, unit, with applications: ACCEPT (expects ACCEPT)
     step Not(f(x) &lt;= 0): accepted, mutant rejected
-    step Not(1 &lt;= f(x)): accepted, mutant rejected</title><circle cx="77.0" cy="847.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="77.0" cy="847.0" r="1.9" fill="#34d399"/></g>
+    step Not(1 &lt;= f(x)): accepted, mutant rejected</title><circle cx="78.9" cy="849.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="78.9" cy="849.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/int-or verified"><title>Unit test log-assume/int-or (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/int-or/input.smt2
 Exercises: a disjunction of Int bounds refuted by opposite Int bounds
@@ -1672,22 +1705,21 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(x &lt;= 0), Not(y &lt;= 0)): accepted, mutant rejected
   Int, unit: ACCEPT (expects ACCEPT)
     step Not(0 &lt;= x): accepted, mutant rejected
-    step Not(0 &lt;= y): accepted, mutant rejected</title><circle cx="81.0" cy="854.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="81.0" cy="854.0" r="1.9" fill="#34d399"/></g>
+    step Not(0 &lt;= y): accepted, mutant rejected</title><circle cx="81.2" cy="855.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="81.2" cy="855.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/or-of-and verified"><title>Unit test log-assume/or-of-and (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/or-of-and/input.smt2
 Exercises: an input clause of (or p (and q r)) that no single assertion implies after CNF
-Route: verified checker (z3check): PARTIAL
-  Bool, unit: PARTIAL (expects PARTIAL)
-    step (assume r): unsupported, mutant unsupported
-      no single assertion implies the input clause
-    step Not(p): accepted, mutant rejected</title><circle cx="81.0" cy="862.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="81.0" cy="862.0" r="1.9" fill="#fb923c"/></g>
+Route: verified checker (z3check): ACCEPT
+  Bool, unit: ACCEPT (expects ACCEPT)
+    step r: accepted, mutant rejected
+    step Not(p): accepted, mutant rejected</title><circle cx="81.2" cy="861.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="81.2" cy="861.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/real-application verified"><title>Unit test log-assume/real-application (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/real-application/input.smt2
 Exercises: contradictory Real bounds on an application f(x)
 Route: verified checker (z3check): ACCEPT
   Real, unit, with applications: ACCEPT (expects ACCEPT)
     step Not(f(x) &lt;= 0): accepted, mutant rejected
-    step Not(0 &lt;= f(x)): accepted, mutant rejected</title><circle cx="77.0" cy="869.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="77.0" cy="869.0" r="1.9" fill="#34d399"/></g>
+    step Not(0 &lt;= f(x)): accepted, mutant rejected</title><circle cx="78.9" cy="866.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="78.9" cy="866.6" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-assume/real-or verified"><title>Unit test log-assume/real-or (rule log assume)
 Input: lean/python/data/arena/rules/log-assume/real-or/input.smt2
 Exercises: a disjunction of Real bounds refuted by opposite Real bounds
@@ -1696,7 +1728,17 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(x &lt;= 0), Not(y &lt;= 0)): accepted, mutant rejected
   Real, unit: ACCEPT (expects ACCEPT)
     step Not(0 &lt;= x): accepted, mutant rejected
-    step Not(0 &lt;= y): accepted, mutant rejected</title><circle cx="70.0" cy="873.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="70.0" cy="873.0" r="1.9" fill="#34d399"/></g>
+    step Not(0 &lt;= y): accepted, mutant rejected</title><circle cx="74.6" cy="870.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="74.6" cy="870.9" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-assume/unit-resolved-disjunct verified"><title>Unit test log-assume/unit-resolved-disjunct (rule log assume)
+Input: lean/python/data/arena/rules/log-assume/unit-resolved-disjunct/input.smt2
+Exercises: the asserted unit p removes (not p) from (or (not p) q r): Z3 logs the input clause (or q r), which no single assertion implies
+Route: verified checker (z3check): ACCEPT
+  Bool, binary: ACCEPT (expects ACCEPT)
+    step Or(q, r): accepted, mutant rejected
+    step Or(q, r): accepted, mutant rejected
+  Bool, unit: ACCEPT (expects ACCEPT)
+    step p: accepted, mutant rejected
+    step Not(q): accepted, mutant rejected</title><circle cx="69.0" cy="873.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="69.0" cy="873.2" r="1.9" fill="#34d399"/></g>
 <g data-rule="log rup"><title>log rup: a clause that follows by unit propagation from earlier clauses
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT

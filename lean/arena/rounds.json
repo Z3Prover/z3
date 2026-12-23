@@ -416,5 +416,27 @@
    "UNSOUND": 0
   },
   "note": "the normalizer reads the input by raw z3 handles (from_z3 over z3core); every outcome is that of round 180"
+ },
+ {
+  "round": "182",
+  "timestamp": "2026-12-23T07:04:42.447931+00:00",
+  "revision": "bbf0171ee059ce7ca0adf13a47859a640ef6d4ce",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 17,
+   "PARTIAL": 0,
+   "FAIL": 1,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with assertions that imply it together and have a model"
  }
 ]
