@@ -19,7 +19,14 @@ def accepts (text : String) : Bool :=
 /-- The certificate parses and the empty clause is not derived. -/
 def rejects (text : String) : Bool :=
   match parse text with
-  | .ok c => !(check c).empty
+  | .ok c =>
+    let (inf, tab) := infos c.nodes
+    let idx := conjunctIndex c inf tab
+    let badChain := c.steps.toList.any fun s =>
+      match s with
+      | .chain _ _ => !(stepOk idx c inf tab #[] s)
+      | _ => false
+    badChain && !(check c).empty
   | .error _ => false
 
 /-- x = y, y = z and w = z (the other way round) give x = w. -/
