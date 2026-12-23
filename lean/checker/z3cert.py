@@ -714,6 +714,7 @@ class Normalizer:
         self.out, self.clauses, self.next_id = [], {}, 0
         self.by_dep = {}
         self.stats = {}
+        self._assertion_keys = None  # find_assertion
         self.unrefuted = 0  # atoms of `rounded` spent on lemmas it did not refute
         self._arguments, self._scanned = {}, 0  # quotient_argument
         self._quotient_bounds = {}
@@ -739,11 +740,65 @@ class Normalizer:
 
     # assumed clauses
     def find_assertion(self, lits):
-        keys = self.k.target([self.k.lit_key(l) for l in lits])
-        for i in self.candidates(lits):
-            if self.k.implies(self.k.key(self.assertions[i], True), keys):
-                return i
+        """An assertion that implies the clause by its keys (`Keys.implies`: what z3check checks
+        of an `a` step), or None when there is none. The keys that imply the clause are marked
+        upward from the clause's own through the keys of the assertions: a conjunction once one
+        member is marked, a disjunction once all are. It costs the keys marked and the keys
+        they are members of, not the assertions over the clause's variables: an assertion that
+        does not imply the clause is not walked."""
+        parents, root_of = self.assertion_keys()
+        kn = self.k.kn
+        marked = self.k.target([self.k.lit_key(l) for l in lits])
+        false = self.k.kidx.get(("const", False))
+        if false in root_of:
+            marked.add(false)
+        # the keys with the fewest parents first (popped from the end): a key of many
+        # assertions is reached only when the others did not lead to one
+        work = sorted(marked, key=lambda x: (-len(parents.get(x, ())), x))
+        for x in reversed(work):
+            if x in root_of:
+                return root_of[x]
+        waiting = {}  # disjunction -> the position of its first member that is not marked
+        while work:
+            for p in parents.get(work.pop(), ()):
+                if p in marked:
+                    continue
+                members = kn[p][1]
+                if kn[p][0] == "or":
+                    j = waiting.get(p, 0)
+                    while j < len(members) and members[j] in marked:
+                        j += 1
+                    if j < len(members):
+                        waiting[p] = j
+                        continue
+                marked.add(p)
+                if p in root_of:
+                    return root_of[p]
+                work.append(p)
         return None
+
+    def assertion_keys(self):
+        """(key -> the conjunctions and disjunctions it is a member of, key -> the first
+        assertion it is the key of), over the keys under the assertions. A key is entered once,
+        however many assertions share it."""
+        if self._assertion_keys is None:
+            kn = self.k.kn
+            parents, root_of, reached = {}, {}, []
+            for i, a in enumerate(self.assertions):
+                root = self.k.key(a, True)
+                if root not in root_of:
+                    root_of[root] = i
+                    reached.append(root)
+            seen = set(reached)
+            for x in reached:  # grows: the assertions in the order of the input, then their members
+                if kn[x][0] in ("and", "or"):
+                    for m in dict.fromkeys(kn[x][1]):
+                        parents.setdefault(m, []).append(x)
+                        if m not in seen:
+                            seen.add(m)
+                            reached.append(m)
+            self._assertion_keys = parents, root_of
+        return self._assertion_keys
 
     def candidates(self, lits):
         if not hasattr(self, "_occ"):

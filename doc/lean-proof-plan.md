@@ -6936,6 +6936,79 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The normalizer finds the assertion of an input clause by marking keys upward (2026-12-23)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. For a clause that the log assumes
+the normalizer writes `a ID ASSERTION LITERALS`, and the log does not say
+which assertion. `find_assertion` asked every assertion that shares a
+variable or an application with the clause, in input order, whether it
+implies the clause (`Keys.implies`), and an assertion that does not was
+walked whole, again for the next clause: a clause cost the size of every
+assertion over its variables before its own. On QF_UF 2018-Goel-hwbench
+sokoban.3.prop1_ab_br_max (7,643 assertions, two of them `distinct` over 209
+elements, 21,736 disequalities each by their key) that was 2.65 of the
+normalizer's 3.35 s: 59,422 assertions asked for 1,463 clauses, 27.2 million
+keys walked. Now the search has one table over the keys under all the
+assertions, key -> the conjunctions and disjunctions it is a member of (a key
+is entered once, however many assertions share it), and the key of every
+assertion with the first assertion that has it. The keys that imply the
+clause are marked upward from the clause's own: a conjunction once one member
+is marked, a disjunction once all are (the position of its first unmarked
+member is kept, so a disjunction is read once a clause), the keys with the
+fewest parents first, until the key of an assertion is marked. That is
+`Keys.implies` asked of every assertion at once: on 10,000 random graphs
+(120,000 clauses, also with nested conjunctions kept as keys of their own)
+the search names an assertion exactly when one implies the clause, and one
+that does. It finds what the old search found and, in 1% of the random
+clauses, an assertion that shares no variable with the clause and was not
+asked before (its key is a constant: `false` asserted); where several
+assertions imply a clause another one may be named.
+So with `false` among the assertions every assumed clause is an `a` step
+that names it, and none goes on to `valid` or the case searches (on 3,000
+random inputs through Z3's log, 109 certificates got shorter this way, for
+example 233 -> 12 steps; none was lost or gained).
+z3check checks the named assertion as before.
+Before -> after, the whole route repeated on the same inputs with the same
+limits (2026-12-23, each stage in a process of its own): sokoban normalizer
+3.35 -> 0.73 s (`find_assertion` 2.65 -> 0.02 s; the route 5.2 -> 2.5 s), the
+certificate 688,030 -> 688,032 B with the same 4,243 steps (two `a` steps
+name another assertion), z3check accepts it in 0.07 s, peak 179 MB as
+before; the same file reduced to the 1,391 assertions its refutation uses
+3.14 -> 0.51 s. On the 183 SMT-LIB sample files whose logs the test
+generator's sweep had saved the outcome of z3check is the same on each, the
+steps by kind are the same, three certificates differ and only in the
+assertion that an `a` step names (7 steps: sokoban 2, two QF_AUFLIA Rodin
+files 2 and 3), and no file is more than 0.02 s slower (111 s of normalizer
+in all, 113 s before; the sweep repeated on the committed code).
+Left: an atom that is a member of n conjunctions which are themselves members
+of disjunctions (`(or (and p q_i) r_i)`, the clauses `(or p r_i)`) marks all
+n for each clause, where the old search walked half of the n assertions
+(n = 2,000: 0.59 s, 2.61 s before); and a clause that no single assertion
+implies still goes through the later searches, which walk the candidates.
+Tests: `test_proof_to_lean_checker_assertion_search_cost.py` counts the
+Python-level calls of the normalizer: the reduced benchmark within 8 million
+(53.5 million before, 2.0 now); cells of three clauses beside a `distinct`
+over 209 values instead of 16, at most 100 calls for each pair more (1,218
+at 300 cells and 7,551 at 2,000 before, 21.3 now); clauses that each share
+an element with every other, 6 times the calls for 4 times the clauses (10.6
+before, 3.98 now). The marking is loops in one function, which a count of
+calls does not see, so two tests count executed lines: n clauses with one
+literal in common, and n assertions over one conjunction of n members, at
+most 6 times the lines for 4 times n (14.2 and 15.0 before, 4.0 now). Two
+more of the same kind pin what keeps the marking linear where it would stay
+exact without it (review): the clauses with one literal in common behind an
+assertion that names every other literal first, so that the common one has
+the largest key (followed in the order of the keys instead of by the number
+of parents: 12.0 times the lines for 4 times n, 14.1 before the change,
+3.98 now), and 8 clauses of n literals that a unit simplified, each of 8
+disjunctions lacking one member (a disjunction read from its first member
+each time it is reached: 15.0 times; 3.97 now and before the change). With
+no count: the random comparison with `Keys.implies`, and the generator's
+hand-written logs (a clause implied through a disjunction of conjunctions,
+under nested conjunctions, behind assertions over the same variables).
+
 ### The verified checker reads products of Int terms (2026-12-22)
 
 Breadth of the verified route. `z3cert.py` read a product only when all its

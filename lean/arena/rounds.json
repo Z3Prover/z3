@@ -460,5 +460,27 @@
    "UNSOUND": 0
   },
   "note": "products of Int terms are nodes of the verified checker (prod), with a step for an equality multiplied by a term (m): log nla / Int, binary"
+ },
+ {
+  "round": "184",
+  "timestamp": "2026-12-23T13:55:37.837268+00:00",
+  "revision": "9321da5ec900a8181c7a30761f0c40606bc04570",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The normalizer finds the assertion of an input clause by marking keys upward from the clause's own instead of walking every candidate assertion (scale: sokoban.3.prop1 normalizer 3.35 -> 0.73 s; no outcome of a step or mutant changed)"
  }
 ]

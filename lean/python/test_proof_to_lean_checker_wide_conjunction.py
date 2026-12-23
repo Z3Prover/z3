@@ -578,7 +578,7 @@ class WideConjunctionCheckerTests(unittest.TestCase):
             % (peak / 2**20, large, base / 2**20, small, PEAK_GROWTH, PEAK_FLOOR // 2**20))
 
     def test_reference_checker_memory_grows_with_the_shared_conjunctions_not_the_ways_to_them(self):
-        """The same for refcheck.py, whose index the normalizer builds through `find_assertion`.
+        """The same for the index of refcheck.py (`Keys.conjuncts`).
         Measured 2026-12-17, peak of Python's allocations (tracemalloc) at 6 / 12 levels with the
         conjunction twice in its parent: 1.3 / 2.5 MB (1.9 times); entering a conjunct once per
         way: 1.6 / 19.2 MB (12 times). Under two conjunctions: 3.8 / 7.8 MB; once per way: 4.1 /
@@ -596,8 +596,8 @@ class WideConjunctionCheckerTests(unittest.TestCase):
                     "%.1f MB on 6 (allowed: %d times)" % (peaks[1] / 2**20, peaks[0] / 2**20, PEAK_GROWTH))
 
     def test_reference_checker_memory_grows_with_the_assertions_over_one_conjunction_not_their_product(self):
-        """refcheck.py enters a conjunction in its index when a step first names it (the
-        normalizer: when `find_assertion` first tries it), so here every assertion has a step.
+        """refcheck.py enters a conjunction in its index when a step first names it, so here
+        every assertion has a step.
         Measured 2026-12-17, peak of Python's allocations at 300 / 1,200 assertions: 2.5 / 9.5 MB
         (3.8 times); with an index of every assertion 11.0 / 166.0 MB (15 times)."""
         small, large = REFERENCE_ROOTED_SIZES
