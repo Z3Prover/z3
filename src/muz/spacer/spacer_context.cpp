@@ -2182,12 +2182,13 @@ void pred_transformer::frames::simplify_formulas ()
         }
         // something got simplified, find out which lemmas remain
         else {
-            num_sumbsumed += (sz - r->size());
             // For every expression in the result, copy corresponding
             // lemma into new_lemmas
             // XXX linear search. optimize if needed.
-            for (unsigned k = 0; k < r->size(); ++k) {
-                bool found = false;
+            unsigned num_new = new_lemmas.size();
+            bool found = true;
+            for (unsigned k = 0; found && k < r->size(); ++k) {
+                found = false;
                 for (unsigned n = begin; n < end; ++n) {
                     if (m_lemmas[n]->get_expr() == r->form(k)) {
                         new_lemmas.push_back(m_lemmas[n]);
@@ -2195,23 +2196,15 @@ void pred_transformer::frames::simplify_formulas ()
                         break;
                     }
                 }
-                if (!found) {
-                    verbose_stream() << "Failed to find a lemma for: "
-                                     << mk_pp(r->form(k), m) << "\n";
-                    verbose_stream() << "Available lemmas are: ";
-                    for (unsigned n = begin; n < end; ++n) {
-                        verbose_stream() << n << ": "
-                                         << mk_pp(m_lemmas[n]->get_expr(), m)
-                                         << "\n";
-                    }
-
-                    verbose_stream() << "Simplified goal is:\n";
-                    for (unsigned k = 0; k < r->size(); ++k)
-                        verbose_stream() << k << ": "
-                                         << mk_pp(r->form(k), m) << "\n";
-                }
-                ENSURE(found);
-                SASSERT(found);
+            }
+            if (found)
+                num_sumbsumed += (sz - r->size());
+            else {
+                // The goal splits a lemma that is a conjunction, and its conjuncts
+                // are not lemmas. Keep all lemmas of this level.
+                new_lemmas.shrink(num_new);
+                for (unsigned n = begin; n < end; ++n)
+                    new_lemmas.push_back(m_lemmas[n]);
             }
         }
     }
