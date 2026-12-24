@@ -32,6 +32,7 @@ Abstract:
 #include <initializer_list>
 #include <iostream>
 #include <sstream>
+#include <vector>
 
 namespace {
 
@@ -2069,6 +2070,62 @@ static void tst_lex_after_unbounded() {
     }
 }
 
+// No model attains the first optimum. A model has a number in the place of epsilon
+// and violates the bound for the first objective, so the values of the later
+// objectives in a model are not bounds for them.
+static void tst_lex_after_open_optimum() {
+    struct optimum { char const* finite; int epsilon_sign; };
+    struct { char const* problem; std::vector<optimum> optima; } const cases[] = {
+        // The shortest time, then the lowest cost.
+        {"(declare-const time Real)(declare-const cost Real)"
+         "(assert (> time 0.0))(assert (>= cost (- 100.0 (* 2.0 time))))"
+         "(minimize time)(minimize cost)(assert-soft (>= time 10.0))",
+         {{"0", 1}, {"100", -1}, {"1", 0}}},
+        // z does not depend on x and y.
+        {"(declare-const x Real)(declare-const y Real)(declare-const z Real)"
+         "(assert (> x 0.0))(assert (= y (+ x 5.0)))(assert (<= 0.0 z 9.0))"
+         "(minimize x)(maximize y)(maximize z)",
+         {{"0", 1}, {"5", 1}, {"9", 0}}},
+        // y is at most 5/2 + 1/2*epsilon, so y > 5/2 is too strong.
+        // x <= 1.4 can hold in a model, but not at the optimum of x.
+        {"(declare-const x Real)(declare-const y Real)"
+         "(assert (<= (+ x y) 4.0))(assert (> (- y x) 1.0))"
+         "(maximize x)(maximize y)(assert-soft (<= x 1.4))",
+         {{"3/2", -1}, {"5/2", 1}, {"1", 0}}},
+        // f makes the solver try x = y first, where x + y is at most 4 + 2*epsilon.
+        {"(declare-const x Real)(declare-const y Real)(declare-fun f (Real) Int)"
+         "(assert (= (f x) 0))(assert (= (f y) 0))"
+         "(assert (< 2.0 x 7.0))(assert (< 2.0 y 3.0))"
+         "(minimize x)(maximize (+ x y))",
+         {{"2", 1}, {"5", 0}}},
+    };
+    for (auto const& c : cases)
+    for (unsigned arith_solver : {2u, 6u}) {
+        opt_fixture f;
+        Z3_params p = Z3_mk_params(f.ctx);
+        Z3_params_inc_ref(f.ctx, p);
+        Z3_params_set_bool(f.ctx, p, f.symbol("smt.auto_config"), false);
+        Z3_params_set_uint(f.ctx, p, f.symbol("smt.arith.solver"), arith_solver);
+        Z3_optimize_set_params(f.ctx, f.opt, p);
+        Z3_params_dec_ref(f.ctx, p);
+        Z3_optimize_from_string(f.ctx, f.opt, c.problem);
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        ENSURE(f.check() == Z3_L_TRUE);
+        for (unsigned h = 0; h < c.optima.size(); ++h)
+        for (bool lower : {true, false}) {
+            Z3_ast_vector v = lower ? Z3_optimize_get_lower_as_vector(f.ctx, f.opt, h) :
+                                      Z3_optimize_get_upper_as_vector(f.ctx, f.opt, h);
+            ENSURE(v && Z3_get_error_code(f.ctx) == Z3_OK);
+            Z3_ast_vector_inc_ref(f.ctx, v);
+            ensure_value(f, Z3_ast_vector_get(f.ctx, v, 0), f.num(0));
+            ensure_value(f, Z3_ast_vector_get(f.ctx, v, 1),
+                         Z3_mk_numeral(f.ctx, c.optima[h].finite, Z3_mk_real_sort(f.ctx)));
+            ENSURE(Z3_algebraic_sign(f.ctx, Z3_ast_vector_get(f.ctx, v, 2)) == c.optima[h].epsilon_sign);
+            Z3_ast_vector_dec_ref(f.ctx, v);
+        }
+    }
+}
+
 static void set_unbounded_curve(opt_fixture& f, bool enabled) {
     Z3_params p = Z3_mk_params(f.ctx);
     Z3_params_inc_ref(f.ctx, p);
@@ -2705,6 +2762,8 @@ void tst_opt_bounds() {
     tst_labels_after_maximize();
     std::cout << "opt_bounds: lexicographic objectives after an unbounded objective\n";
     tst_lex_after_unbounded();
+    std::cout << "opt_bounds: lexicographic objectives after an open optimum\n";
+    tst_lex_after_open_optimum();
     std::cout << "opt_bounds: unbounded integer objectives along polynomial curves\n";
     tst_nlsat_unbounded_reals_only();
     tst_unbounded_curve_cancellation();

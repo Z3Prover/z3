@@ -44,6 +44,8 @@ namespace opt {
         unsigned         m_nlsat_supremum_rlimit = 100000;
         bool             m_lex_after_unbounded = true;
         bool             m_unbounded_curve = true;
+        // A bound r + k*epsilon was asserted for an optimum that no model attains.
+        bool             m_open_commitment = false;
         model_ref        m_model, m_best_model;
         svector<symbol>  m_labels;
         sref_vector<model> m_models;
@@ -69,6 +71,7 @@ namespace opt {
 
         unsigned get_num_objectives() const { return m_objs.size(); }
         void commit_assignment(unsigned index);
+        bool has_open_commitment() const { return m_open_commitment; }
         objective_value get_lower(unsigned index) const;
         objective_value get_upper(unsigned index) const;
         // A finite, unattained limit certified by the nlsat-cell engine.

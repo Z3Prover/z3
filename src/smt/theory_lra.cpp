@@ -4943,7 +4943,8 @@ public:
 
     expr_ref mk_ge(generic_model_converter& fm, theory_var v, inf_rational const& val) {
         rational r = val.get_rational();
-        bool is_strict = val.get_infinitesimal().is_pos();
+        // v > r is the bound v >= r + delta.
+        bool is_strict = val.get_infinitesimal().is_one();
         // A negative infinitesimal encodes a delta-rational lower bound
         // v >= r - delta.  It arises when validating a strict maximization
         // optimum (supremum r reported as r - epsilon): no lconstraint_kind
@@ -4953,7 +4954,9 @@ public:
         // (feasible together with the problem's own strict bound v <= r - delta,
         // fixing v = r - delta), which is exactly what makes the supremum
         // achievable in the delta field and lets check_bound validate it.
-        bool is_lower_eps = val.get_infinitesimal().is_neg();
+        // Under such a bound for an earlier lexicographic objective, the optimum
+        // of a later one can be r + k*delta for any k.
+        bool is_lower_eps = !val.get_infinitesimal().is_zero() && !is_strict;
         app_ref b(m);
         bool is_int = a.is_int(get_expr(v));
         TRACE(arith, display(tout << "v" << v << "\n"););
