@@ -407,6 +407,8 @@ namespace {
             { "(push)(declare-fun fa (Int) (Array Int (_ BitVec 3)))(declare-const k Int)"
               "(declare-const m1 (Array Int (_ BitVec 3)))(declare-const m2 (Array Int (_ BitVec 3)))"
               "(assert (= (fa 0) (store m1 k a)))(assert (= (fa 0) (store m2 k (bvadd a #b001))))", "unsat" },
+            // SMT core: sat, the axioms that define bvshl were not relevant
+            { "(push)(assert (not (bvsle b (bvshl a c))))(assert (bvslt b #b000))(assert (bvslt c #b000))", "unsat" },
             // and the same without a conflict
             { "(declare-fun g ((_ BitVec 3)) Int)(assert (< (g (bvand a b)) (g (bvor a b))))", "sat" } };
         for (auto const& [fmls, expected] : goals) {
@@ -418,6 +420,27 @@ namespace {
                 ENSURE(r == std::string(expected) + "\n");
             }
         }
+    }
+
+    // The axioms that define bvor and shifts were not relevant, and final check repeated them.
+    void test_bv_axioms_are_relevant() {
+        std::string r = run(
+            "(declare-const a (_ BitVec 3))"
+            "(declare-const b (_ BitVec 3))"
+            "(declare-const c (_ BitVec 3))"
+            "(declare-fun f ((_ BitVec 3)) (_ BitVec 3))"
+            "(declare-fun g ((_ BitVec 3)) Int)"
+            "(declare-fun h (Int) (_ BitVec 3))"
+            "(declare-fun p ((_ BitVec 3)) Bool)"
+            "(declare-const m (Array (_ BitVec 3) (_ BitVec 3)))"
+            "(declare-const mi (Array Int (_ BitVec 3)))"
+            "(declare-const i Int)"
+            "(declare-const j Int)"
+            "(declare-const q Bool)"
+            "(assert (= (select m a) ((_ rotate_left 1) c)))"
+            "(assert (forall ((x (_ BitVec 3))) (= (h i) (bvor c x))))"
+            "(check-sat)", false);
+        ENSURE(r == "sat\n");
     }
 
     // The class of a term can contain an argument of the term, so that computing model values
@@ -519,6 +542,7 @@ namespace {
 
 void tst_intblast() {
     test_functions_and_arrays();
+    test_bv_axioms_are_relevant();
     test_cyclic_classes();
     test_intblast_rewriter_defaults();
     test_dispatch();
