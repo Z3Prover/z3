@@ -4691,6 +4691,11 @@ public:
         return true;
     }
 
+    // The nonlinear core can exist without a nonlinear term, for example for the division of a bounded term.
+    // Then the linear solver decides alone, and its optimum or an unbounded objective must not be replaced
+    // by the value of the current point.
+    bool has_nonlinear_terms() const { return m_nla && m_nla->need_check(); }
+
     lp::lp_status max_with_lp(theory_var v, lpvar& vi, lp::impq& term_max, std::optional<theory_opt::upper_bound>* upper) {
         if (!lp().is_feasible() || lp().has_changed_columns())
             make_feasible();
@@ -4699,7 +4704,7 @@ public:
         bool dual = upper && m_nla;
         // Integer repair may replace the LP optimum with a stale feasible value.
         // For linear real objectives, retain the hint and let opt_solver validate integrality.
-        auto st = lp().maximize_term(vi, term_max, /*fix_int_cols*/ m_nla || is_int(v), dual ? &dep : nullptr);
+        auto st = lp().maximize_term(vi, term_max, /*fix_int_cols*/ has_nonlinear_terms() || is_int(v), dual ? &dep : nullptr);
         bool is_global;
         if (dual && st == lp::lp_status::OPTIMAL && !m.limit().is_canceled() && bound_premises(dep, is_global)) {
             // The exact reduced costs prove this upper bound. Dropping a
@@ -4718,7 +4723,7 @@ public:
     // Returns true if NLA handled the result (blocker and result are set).
     // Returns false if maximize should fall through to the normal status switch.
     bool max_with_nl(theory_var v, lp::lp_status& st, unsigned level, expr_ref& blocker, inf_eps& result) {
-        if (!m_nla || (st != lp::lp_status::OPTIMAL && st != lp::lp_status::UNBOUNDED))
+        if (!has_nonlinear_terms() || (st != lp::lp_status::OPTIMAL && st != lp::lp_status::UNBOUNDED))
             return false;
         // Save the LP optimum before NLA check may restore x.
         auto lp_val = value(v);
