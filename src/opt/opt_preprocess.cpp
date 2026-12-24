@@ -226,7 +226,10 @@ namespace opt {
             lower += weight*rational(i);
             IF_VERBOSE(1, verbose_stream() << "(opt.maxsat mutex size: " << i + 1 << " weight: " << weight << ")\n";);
             sum2 += weight * rational(i + 1);
-            new_soft.insert(soft, weight);
+            // The disjunction may already be a soft constraint, either an
+            // original one outside the mutex or one built for an earlier
+            // mutex. Add the weights rather than overwrite the old weight.
+            new_soft.insert_if_not_there(soft, rational(0)) += weight;
             for (; i > 0 && weights[i-1] == w; --i) {} 
             weight = w;
         }        

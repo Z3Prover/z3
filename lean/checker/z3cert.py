@@ -32,20 +32,46 @@ and writes one line-based text certificate:
                               or two formulas other than ite with one truth value: one key
                               ((= x y) and (= y x)), or both true by the premises (each a
                               premise or the constant), or both false
+    w ID ASSERTION LIT...     a read-over-write axiom of arrays: the assertion is a node
+                              `arr SEL STO`, and one LIT is the positive literal of a node
+                              (= X Y), in either order, X = SEL [S, J..] a read of S = STO [A,
+                              I.., V], and either every J is the I at its place and Y is V (as
+                              a congruence step compares arguments; an Int-valued read needs an
+                              integer-valued Y), or Y = SEL [A, J..] and for some place the
+                              disequality of I and J is true by its key (two numerals) or is a
+                              premise (the complement of another LIT)
     o ID LIT... ; REASON      an obligation: the checker takes the clause as a hypothesis, and the
                               final theorem assumes that the assertions imply it
     x ID LIT... ; REASON      a step the normalizer could not justify (the checker rejects it)
 
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
-NODE KINDS: iv NAME, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q, + A.., - A.., ~ A,
-* Q A, div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B, ite C A B, <= A B,
-< A B, >= A B, > A B, = A B, distinct A..
+NODE KINDS: iv NAME, iv NAME SORT, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q,
++ A.., - A.., ~ A, * Q A, div A K, mod A K D, T, F, ! A, & A.., | A.., => A B, <=> A B, xor A B,
+ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A.., arr SEL STO
 (iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
 application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
 the function's name after ` ; ` for the reader. The checker gives an application a value that
 depends on F and on the values of A.. only; one number F is one name and signature, and the
-checker refuses a certificate that gives one number two names. div, mod: the integer quotient
+checker refuses a certificate that gives one number two names. iv NAME SORT: the constant NAME
+of the uninterpreted sort SORT, a node for each name and sort. The checker has no sorts and
+reads no text after iv: an element of a sort is an integer variable to it, and a function to a
+sort is integer-valued (fi). Only =, distinct, ite and uninterpreted functions take an element,
+so an input with a model has one in which the elements are integers. An array sort is read as
+such a sort, one for each array sort, with the parts of the sort after the name (iv A (Array Int
+Int)), and (select A I..) as the application of a function `select` of that sort of which
+nothing is known (fi or fr): the arrays of a model are functions and its select applies them,
+so the model is one of this reading. (store A I.. V) is the application of a function `store`
+of that sort (fi: an array is an element). For each array sort with a store the graph has the
+node `arr SEL STO`, SEL and STO the numbers of the sort's select and store, and the certificate
+asserts it after the input's assertions: the formula that the two functions satisfy the
+read-over-write axioms, (select (store a i v) i) = v and (select (store a i v) j) = (select a
+j) for j other than i. It is true of the arrays of a model, so asserting it is part of the
+reading, as the node of an input assertion is; what follows from it is the checker's to decide
+(the `w` step). No other array operator is read: an input with a constant array, map or a
+lambda is refused, and so is one over arrays with Bool elements or with an extensionality
+lemma in its log.
+div, mod: the integer quotient
 and remainder of the node A by the integer K, which is not 0: SMT-LIB's div and mod by a
 numeral, Euclidean division, so A = K * (div A K) + (mod A K) and 0 <= (mod A K) < |K|. D is
 the node `div A K`: the checker reads the remainder as A - K * D after checking that D is that
@@ -59,6 +85,7 @@ import time
 from fractions import Fraction
 
 import z3
+from z3 import z3core as core
 
 import refcheck
 
@@ -70,6 +97,64 @@ class Graph:
         self.nodes, self.index, self.sorts = [], {}, []
         self.functions, self.function_index = [], {}
         self.quotients = False  # whether there is a div node
+        self.usorts = {}  # the uninterpreted sorts by name: the z3 sort of the input, None for the log's
+        self.arrays = set()  # the array sorts: tuples ("Array", index sort.., value sort)
+        self.printed = set()  # how z3 prints the array sorts of the input
+        self.read = {}  # the array sorts of the input by z3's id: (the z3 sort, its tuple)
+        self.declared = {}  # the functions of the input by z3's id: (the z3 one, (name, parameter sorts, sort))
+        self.axioms = {}  # the array sorts with a store: (select number, store number, the `arr` node)
+
+    def uninterpreted(self, name, sort=None):
+        """Note the uninterpreted sort `name` (sort: the z3 sort, for a sort of the input) and
+        return the name. One name is one sort here. Z3 gives the instances of a parametric sort
+        one name ((P Int) and (P Real) are both P), and nothing over a sort that takes parameters
+        is read: a sort of the input whose name another sort of the input has is refused, and a
+        name of the checker's own sorts, were Z3 to accept it, too."""
+        if name in VAR_KIND or name == "Proof":
+            raise ValueError("unsupported sort: an uninterpreted sort named %s" % name)
+        if name in self.printed:
+            raise ValueError("unsupported sort: %s is the name of two sorts" % name)
+        known = self.usorts.setdefault(name, sort)
+        if sort is not None and known is not None and not z3.eq(known, sort):
+            raise ValueError("unsupported sort: %s is the name of two sorts" % name)
+        if sort is not None:
+            self.usorts[name] = sort
+        return name
+
+    def array(self, indices, value, printed=None):
+        """Note the array sort from the sorts `indices` to the sort `value` (sorts of this graph)
+        and return it: the tuple ("Array", index.., value). An array sort is read as a sort of
+        its own, known only through its `select` and its `store` (see there). It is a tuple of
+        its parts and an uninterpreted sort is a string, so no name an input may give a sort
+        (`(Array Int Int)`) is an array sort, and two array sorts are one tuple only when their
+        parts are the same sorts in the same places. printed: how z3 prints a sort of the input,
+        `Array(Int, Int)`; a declared sort of that name beside the array sort stays refused, as
+        it was before arrays were read."""
+        parts = tuple(indices) + (value,)
+        if not indices or not all(self.known(part) for part in parts):
+            raise ValueError("unsupported sort: an array over %s" % " ".join(map(sort_text, parts)))
+        if printed is not None:
+            if printed in self.usorts:
+                raise ValueError("unsupported sort: %s is the name of two sorts" % printed)
+            self.printed.add(printed)
+        self.arrays.add(("Array",) + parts)
+        return ("Array",) + parts
+
+    def known(self, sort):
+        """Whether `sort` is a sort of this graph: Bool, Int, Real, a noted uninterpreted sort
+        (a string) or a noted array sort (a tuple)."""
+        if isinstance(sort, tuple):
+            return sort in self.arrays
+        return isinstance(sort, str) and (sort in VAR_KIND or sort in self.usorts)
+
+    def element(self, name, sort):
+        """Node of the constant `name` of the uninterpreted sort `sort`: a variable of its own,
+        one for each name and sort (SMT-LIB lets one name be a constant of several sorts, and of
+        a sort and Int). The checker has no sorts: it reads the node as an integer variable (kind
+        iv, the sort after the name for the reader), which is enough for a refutation, since a
+        model over a sort gives one over the integers (lean/Z3Checker/README.md). `sort` may be
+        an array sort, which is read as a sort of its own (see `array`)."""
+        return self.node("iv", [name, sort], sort)
 
     def node(self, kind, args, sort):
         key = (kind, tuple(args))
@@ -81,22 +166,74 @@ class Graph:
         self.index[key] = len(self.nodes) - 1
         return len(self.nodes) - 1
 
-    def application(self, name, params, sort, args):
-        """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
-        of the function (one per name and signature), then args. It stays an application in the
-        certificate, so that the checker's theorem is about the function."""
-        if sort not in ("Int", "Real"):
-            raise ValueError("unsupported sort of the function %s: %s" % (name, sort))
-        for param in params:
-            if not isinstance(param, str) or param not in VAR_KIND:
-                raise ValueError("unsupported sort of an argument of %s: %s" % (name, param))
-        if len(args) != len(params):
-            raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
-        signature = (name, tuple(params), sort)
+    def select(self, args):
+        """Node of (select A I..), A of an array sort with as many index sorts as there are
+        nodes I: the application of a function `select` of that array sort, from the array sort
+        and its index sorts to its value sort, of which nothing is known. The arrays of a model
+        of the input are functions and its `select` applies them, which is one way to read a
+        sort and a function over it: an input with a model has a model of this reading. That
+        holds beside `store` (see `store`); constant arrays and the other array operators are
+        not read (from_z3 and Log.term refuse them)."""
+        array = self.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args) + 1:
+            raise ValueError("unsupported select of %d arguments" % len(args))
+        return self.application("select", *self.reads(array), args, builtin=True)
+
+    @staticmethod
+    def reads(array):
+        """The (parameter sorts, sort) of the `select` of the array sort `array`: the one place
+        that says which function reads a sort, for a select node and for the pair of an `arr`
+        node (`store`)."""
+        return (array,) + array[1:-1], array[-1]
+
+    def store(self, args):
+        """Node of (store A I.. V), A of an array sort with as many index sorts as there are
+        nodes I: the application of a function `store` of that array sort, from the array sort,
+        its index sorts and its value sort to the array sort (an element of a sort: fi). The
+        first store of an array sort adds the node `arr SEL STO` for the sort (`axioms`), which
+        the certificate asserts: the sort's `select` and `store` satisfy the two read-over-write
+        axioms. That is true of the arrays of a model of the input, which are functions with
+        `store` writing one cell, so the model is one of this reading; and it is all that is
+        said of `store`. Arrays with Bool elements are refused: an application has a number
+        for its value, and the checker's axioms are about the number written."""
+        array = self.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args):
+            raise ValueError("unsupported store of %d arguments" % len(args))
+        if array[-1] == "Bool":
+            raise ValueError("unsupported sort of the elements of a store: Bool")
+        node = self.application("store", (array,) + array[1:], array, args, builtin=True)
+        if array not in self.axioms:
+            numbers = self.function("select", *self.reads(array), builtin=True), self.nodes[node][1][0]
+            self.axioms[array] = numbers + (self.node("arr", list(numbers), "Bool"),)
+        return node
+
+    def function(self, name, params, sort, builtin=False):
+        """The number of the function `name` from the sorts params to `sort`: one for each name
+        and signature, and for the `select` and the `store` of an array sort (builtin) one of
+        their own kind."""
+        signature = (name, tuple(params), sort, builtin)
         if signature not in self.function_index:
             self.function_index[signature] = len(self.functions)
             self.functions.append(name)
-        return self.node("fi" if sort == "Int" else "fr", [self.function_index[signature]] + list(args), sort)
+        return self.function_index[signature]
+
+    def application(self, name, params, sort, args, builtin=False):
+        """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
+        of the function (one per name and signature), then args. It stays an application in the
+        certificate, so that the checker's theorem is about the function. A parameter or the
+        value may be of an uninterpreted sort, by its name in the signature: f from U to U and f
+        from V to V are two functions. A value of such a sort is read as an integer (fi). The
+        same holds of an array sort. builtin: the function is the `select` or the `store` of
+        an array sort, which is no declared function, whatever an input declares."""
+        if not self.known(sort) or sort == "Bool":
+            raise ValueError("unsupported sort of the function %s: %s" % (name, sort_text(sort)))
+        for param in params:
+            if not self.known(param):
+                raise ValueError("unsupported sort of an argument of %s: %s" % (name, sort_text(param)))
+        if len(args) != len(params):
+            raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
+        number = self.function(name, params, sort, builtin)
+        return self.node("fr" if sort == "Real" else "fi", [number] + list(args), sort)
 
 
 _Z3_KINDS = {
@@ -107,55 +244,145 @@ _Z3_KINDS = {
 }
 
 
+# The operators of _Z3_KINDS whose node is a formula whatever its arguments are: its sort is not
+# asked for. (The others, ite and the sums, have the sort of an argument.)
+_Z3_FORMULAS = frozenset(op for op, kind in _Z3_KINDS.items() if kind not in ("ite", "+", "-", "~"))
+
+
 def from_z3(graph, expr, memo):
-    """Node of a z3 expression, iteratively (inputs nest deeply)."""
-    stack = [(expr, False)]
+    """Node of a z3 expression, iteratively (inputs nest deeply). memo: the node of every
+    subterm read so far, by z3's id; the caller keeps the expressions alive, so an id is one
+    term.
+
+    A large input is read here node by node, so a node is read from its handle by z3's C
+    functions (z3.z3core), with no z3.ExprRef made for it: its id, whether it is an
+    application, its arguments and their ids once (kept on the stack until they are read), the
+    kind of its declaration once. Its sort is asked for only where the operator does not give
+    it, and the name and the sorts of a declared function once (`signature`). Nothing is read
+    from how z3 prints a term, a sort or a declaration."""
+    context, ctx = expr.ctx, expr.ctx_ref()
+    ast_id, ast_kind, get_sort, sort_kind = (core.Z3_get_ast_id, core.Z3_get_ast_kind, core.Z3_get_sort,
+                                             core.Z3_get_sort_kind)
+    num_args, app_arg, app_decl, decl_kind = (core.Z3_get_app_num_args, core.Z3_get_app_arg, core.Z3_get_app_decl,
+                                              core.Z3_get_decl_kind)
+
+    def sort_of(a):
+        """The sort of the graph for the sort of the term `a`."""
+        sort = _Z3_SORTS.get(sort_kind(ctx, get_sort(ctx, a)))
+        return sort if sort is not None else sort_name(graph, z3.ExprRef(a, context).sort())
+
+    def signature(declaration):
+        """The (name, sorts of the parameters, sort) of a declared function, read once: every
+        application of it comes here. (The z3 declaration is kept with what was read, so that
+        its id is that of no other declaration.)"""
+        number = core.Z3_get_func_decl_id(ctx, declaration)
+        found = graph.declared.get(number)
+        if found is None:
+            decl = z3.FuncDeclRef(declaration, context)
+            params = tuple([sort_name(graph, decl.domain(i)) for i in range(decl.arity())])
+            found = graph.declared[number] = decl, (decl.name(), params, sort_name(graph, decl.range()))
+        return found[1]
+
+    root = expr.as_ast()
+    root_key = ast_id(ctx, root)
+    stack = [(root, root_key, None)]
     while stack:
-        e, expanded = stack.pop()
-        key = e.get_id()
+        a, key, ids = stack.pop()
         if key in memo:
             continue
-        children = e.children()
-        if not expanded:
-            stack.append((e, True))
-            stack.extend((c, False) for c in children if c.get_id() not in memo)
-            continue
-        sort = "Bool" if z3.is_bool(e) else ("Real" if z3.is_real(e) else "Int")
-        if z3.is_int_value(e):
-            memo[key] = graph.node("k", [Fraction(e.as_long())], sort)
-        elif z3.is_rational_value(e):
-            memo[key] = graph.node("k", [Fraction(e.numerator_as_long(), e.denominator_as_long())], sort)
-        elif z3.is_const(e) and e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
-            if not (z3.is_bool(e) or z3.is_int(e) or z3.is_real(e)):
-                raise ValueError("unsupported sort: %s" % e.sort())
-            memo[key] = graph.node(VAR_KIND[sort], [e.decl().name()], sort)
-        elif e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
-            decl = e.decl()
-            memo[key] = graph.application(decl.name(), [str(decl.domain(i)) for i in range(decl.arity())],
-                                          str(decl.range()), [memo[c.get_id()] for c in children])
-        elif e.decl().kind() == z3.Z3_OP_MUL:
-            args = [memo[c.get_id()] for c in children]
-            memo[key] = mul_node(graph, args, sort)
-        elif e.decl().kind() == z3.Z3_OP_DIV:
-            args = [memo[c.get_id()] for c in children]
-            memo[key] = div_node(graph, args)
-        elif e.decl().kind() in _Z3_DIVISIONS:
-            args = [memo[c.get_id()] for c in children]
-            memo[key] = division_node(graph, _Z3_DIVISIONS[e.decl().kind()], args)
-        elif e.decl().kind() in _Z3_KINDS:
-            kind = _Z3_KINDS[e.decl().kind()]
-            args = [memo[c.get_id()] for c in children]
-            if kind == "=" and z3.is_bool(children[0]):
+        if ids is None:
+            if ast_kind(ctx, a) not in _Z3_APPLICATIONS:
+                raise ValueError("unsupported term: %s" % not_an_application(ctx, a))
+            arguments = [app_arg(ctx, a, i) for i in range(num_args(ctx, a))]
+            ids = [ast_id(ctx, c) for c in arguments]
+            pending = [(c, k, None) for c, k in zip(arguments, ids) if k not in memo]
+            if pending:
+                stack.append((a, key, ids))
+                stack.extend(pending)
+                continue
+        declaration = app_decl(ctx, a)
+        op = decl_kind(ctx, declaration)
+        args = [memo[k] for k in ids]
+        if op in _Z3_KINDS:
+            kind = _Z3_KINDS[op]
+            if op == z3.Z3_OP_EQ and sort_kind(ctx, get_sort(ctx, app_arg(ctx, a, 0))) == z3.Z3_BOOL_SORT:
                 kind = "<=>"
                 if len(args) != 2:
                     raise ValueError("Bool equality of more than two arguments")
-            memo[key] = graph.node(kind, args, sort)
+            memo[key] = graph.node(kind, args, "Bool" if op in _Z3_FORMULAS else sort_of(a))
+        elif op == z3.Z3_OP_ANUM:  # an integer or a rational numeral; its value as z3 writes it, P or P/Q
+            sort = "Int" if sort_kind(ctx, get_sort(ctx, a)) == z3.Z3_INT_SORT else "Real"
+            memo[key] = graph.node("k", [Fraction(core.Z3_get_numeral_string(ctx, a))], sort)
+        elif op == z3.Z3_OP_UNINTERPRETED and args:
+            memo[key] = graph.application(*signature(declaration), args)
+        elif op == z3.Z3_OP_UNINTERPRETED:  # a constant: read once (the memo), so nothing of it is kept
+            name, sort = z3.FuncDeclRef(declaration, context).name(), sort_of(a)
+            if sort in VAR_KIND:
+                memo[key] = graph.node(VAR_KIND[sort], [name], sort)
+            else:  # sort_name gives nothing else than an uninterpreted sort or an array sort
+                memo[key] = graph.element(name, sort)
+        elif op == z3.Z3_OP_MUL:
+            memo[key] = mul_node(graph, args, sort_of(a))
+        elif op == z3.Z3_OP_DIV:
+            memo[key] = div_node(graph, args)
+        elif op in _Z3_DIVISIONS:
+            memo[key] = division_node(graph, _Z3_DIVISIONS[op], args)
+        elif op == z3.Z3_OP_SELECT:  # the array sort was read with the array, the first argument
+            memo[key] = graph.select(args)
+        elif op == z3.Z3_OP_STORE:
+            memo[key] = graph.store(args)
         else:
-            raise ValueError("unsupported operator: %s" % e.decl())
-    return memo[expr.get_id()]
+            sort_of(a)  # a term of a sort that is not read is refused for its sort
+            raise ValueError("unsupported operator: %s" % z3.FuncDeclRef(declaration, context))
+    return memo[root_key]
 
 
 VAR_KIND = {"Bool": "bv", "Int": "iv", "Real": "rv"}
+_Z3_SORTS = {z3.Z3_BOOL_SORT: "Bool", z3.Z3_INT_SORT: "Int", z3.Z3_REAL_SORT: "Real"}
+_Z3_APPLICATIONS = (z3.Z3_APP_AST, z3.Z3_NUMERAL_AST)  # the kinds of the terms with a declaration and arguments
+
+
+def not_an_application(ctx, a):
+    """What a term with no declaration and no arguments is, for its refusal. It is refused
+    where it is met: nothing under a quantifier or a lambda is looked at."""
+    kind = core.Z3_get_ast_kind(ctx, a)
+    if kind == z3.Z3_QUANTIFIER_AST:
+        return "a lambda" if core.Z3_is_lambda(ctx, a) else "a quantifier"
+    return "a bound variable" if kind == z3.Z3_VAR_AST else "not an application"
+
+
+def sort_name(graph, sort):
+    """The sort of the graph for a z3 sort: Bool, Int, Real, the name of an uninterpreted sort
+    or the tuple of an array sort (both noted in the graph). A sort is read by its kind, an
+    array sort part by part, and never by how z3 prints it: z3 prints (Array Int Int) as
+    `Array(Int, Int)`, which an input may declare as the name of a sort of its own, and one
+    name for both would make one node of two constants of the input."""
+    kind = sort.kind()
+    if kind in _Z3_SORTS:
+        return _Z3_SORTS[kind]
+    if kind == z3.Z3_UNINTERPRETED_SORT:
+        return graph.uninterpreted(sort.name(), sort)
+    if kind == z3.Z3_ARRAY_SORT:
+        # taken apart, noted and printed once: every term and parameter of the sort comes here.
+        # (The z3 sort is kept with its tuple, so that its id is that of no other sort.)
+        key = sort.get_id()
+        if key not in graph.read:
+            arity = z3.Z3_get_array_arity(sort.ctx_ref(), sort.ast)
+            graph.read[key] = sort, graph.array([sort_name(graph, sort.domain_n(i)) for i in range(arity)],
+                                                sort_name(graph, sort.range()), printed=str(sort))
+        return graph.read[key][1]
+    raise ValueError("unsupported sort: %s" % sort)
+
+
+def sort_text(sort):
+    """A sort of the graph for the reader (a node line, a message): an array sort as SMT-LIB
+    writes it, a part that is not a plain word between bars. Nothing is identified by this
+    text."""
+    if isinstance(sort, tuple):
+        return "(%s)" % " ".join(["Array"] + [sort_text(part) for part in sort[1:]])
+    if isinstance(sort, str) and (not sort or any(c.isspace() or c in "()|" for c in sort)):
+        return "|%s|" % sort
+    return str(sort)
 
 
 def numeral_of(graph, n):
@@ -266,6 +493,12 @@ class Log:
                 return g.node("T" if s == "true" else "F", [], "Bool")
             raise ValueError("unknown symbol in the log: %s" % s)
         head, args = s[0], [self.term(a) for a in s[1:]]
+        if not isinstance(head, str):  # an indexed operator, ((_ array-ext 0) A B) of an array lemma
+            raise ValueError("unsupported log operator: %s" % " ".join(map(str, head)))
+        if head == "select" and self.selects(s[1:], args):
+            return g.select(args)
+        if head == "store" and self.stores(s[1:], args):
+            return g.store(args)
         signature = self.signature(head, s[1:], args, declared)
         if signature is not None:
             return g.application(head, *signature, args)
@@ -291,6 +524,32 @@ class Log:
             kind = _LOG_KINDS[head]
             return g.node(kind, args, sort if kind == "+" else ("Bool" if kind != "ite" else g.sorts[args[1]]))
         raise ValueError("unsupported log operator: %s" % head)
+
+    def selects(self, terms, args):
+        """Whether (select TERMS) of the log (nodes args) is the select of an array sort, which
+        the log does not declare: the first argument is of an array sort with that many
+        indices, and the others are of its index sorts. Z3 lets no input declare a function
+        `select` with those argument sorts, and lets one declare it with others (over (Array
+        Int Int) and Bool): when an index is of another sort, the application is one of a
+        declared function `select` of that many parameters, if the log declares one."""
+        array = self.graph.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args) + 1:
+            return False
+        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:-1]:
+            return True
+        return not any(len(f[0]) == len(args) for f in self.functions.get("select", ()))
+
+    def stores(self, terms, args):
+        """Whether (store TERMS) of the log (nodes args) is the store of an array sort, which
+        the log does not declare: the first argument is of an array sort with that many indices,
+        and the others are of its index sorts and its value sort. As for `select` (`selects`),
+        Z3 lets an input declare a function `store` with other argument sorts only."""
+        array = self.graph.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args):
+            return False
+        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:]:
+            return True
+        return not any(len(f[0]) == len(args) for f in self.functions.get("store", ()))
 
     def signature(self, name, terms, args, sort):
         """The declared (parameter sorts, sort) of the function `name` applied to the log terms
@@ -322,6 +581,13 @@ class Log:
             return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
         return self.graph.sorts[node]
 
+    def sort_of(self, s):
+        """The graph's sort for a sort of the log: (Array I.. V) is the array sort of its parts,
+        anything else is left as the log writes it."""
+        if isinstance(s, list) and len(s) >= 3 and s[0] == "Array":
+            return self.graph.array([self.sort_of(part) for part in s[1:-1]], self.sort_of(s[-1]))
+        return s
+
     def literal(self, s):
         if isinstance(s, list) and s[0] == "not":
             return -self.literal(s[1])
@@ -331,23 +597,39 @@ class Log:
         """Yield (command, literals, hint, dependencies) for assume and infer."""
         for c in self.commands:
             head = c[0]
-            if head == "declare-fun":
+            if head == "declare-sort":
+                if len(c) != 3 or not isinstance(c[1], str) or c[2] != "0":
+                    raise ValueError("unsupported sort declaration in the log: %s" % c[1:])
+                self.graph.uninterpreted(c[1])
+            elif head == "declare-fun":
                 name, params, sort = c[1], c[2], c[3]
                 if sort == "Proof":
                     continue
+                params, sort = [self.sort_of(param) for param in params], self.sort_of(sort)
                 if params:
                     overloads = self.functions.setdefault(name, [])
                     if (tuple(params), sort) not in overloads:
                         overloads.append((tuple(params), sort))
                     continue
-                if sort not in VAR_KIND:
-                    raise ValueError("unsupported sort in the log: %s" % sort)
-                self.names[name], self.sorts[name] = self.graph.node(VAR_KIND[sort], [name], sort), sort
+                if not self.graph.known(sort):
+                    raise ValueError("unsupported sort in the log: %s" % sort_text(sort))
+                known = self.sorts.get(name, sort)
+                if known != sort and not (isinstance(known, str) and known in VAR_KIND and sort in VAR_KIND):
+                    # The log writes a constant by its name alone: which of the two is meant is
+                    # not known. (Of a Bool, an Int and a Real constant of one name the later
+                    # declaration is taken, as before sorts were read: Z3's log declares a
+                    # constant before the first step that uses it.)
+                    raise ValueError("unsupported: the log declares %s with the sorts %s and %s"
+                                     % (name, sort_text(known), sort_text(sort)))
+                node = self.graph.node(VAR_KIND[sort], [name], sort) if sort in VAR_KIND \
+                    else self.graph.element(name, sort)
+                self.names[name], self.sorts[name] = node, sort
             elif head == "define-const":
                 name, sort, body = c[1], c[2], c[3]
                 if sort == "Proof":
                     self.proofs[name] = body
                 else:
+                    sort = self.sort_of(sort)
                     self.names[name], self.sorts[name] = self.term(body, sort), sort
             elif head in ("assume", "infer", "del"):
                 parts, hint, deps = list(c[1:]), None, None
@@ -849,6 +1131,10 @@ class Normalizer:
             got = self.quotient_definition(lits)
             if got is not None:
                 return got
+        if name == "array" and isinstance(hint, list):
+            got = self.read_over_write(lits, hint, preferred)
+            if got is not None:
+                return got
         premises = [p for p in hint_literals(self.log, hint)]
         lemma = list(dict.fromkeys([-self.lit(p) for p in premises]))
         got = self.theory(lits)  # the logged clause itself, when it is the whole lemma
@@ -877,6 +1163,36 @@ class Normalizer:
         h = self.rup_hint(lits, [got] + preferred)
         return self.fail(lits, "clause does not follow from its %s lemma" % name) if h is None else \
             self.emit("r", lits, " ; " + " ".join(map(str, h)))
+
+    def read_over_write(self, lits, hint, preferred):
+        """The steps of a lemma with the hint `array` that is an instance of a read-over-write
+        axiom: a `w` step for the instance, then the lemma. Returns the id of the lemma's step,
+        or None with nothing emitted. Z3 writes (select (store a i v) i) = v as a unit clause,
+        the hint the equality with its sides exchanged; and i = j or (select (store a i v) j) =
+        (select a j) with the two literals negated in the hint, the first left out of the
+        clause when it is false at level 0. So the instance is the logged clause, or the
+        negated literals of the hint, or the hint's literals: the first of the three that the
+        checker's own test (refcheck.store_ok) takes for an axiom of an array sort, and the
+        logged clause follows from it by unit propagation."""
+        stated = [self.lit(p) for p in hint_literals(self.log, hint)]
+        for clause in (lits, [-l for l in stated], stated):
+            clause = list(dict.fromkeys(clause))
+            truths = [self.k.neg(self.k.lit_key(l)) for l in clause]
+            premises = [self.k.kn[k] for k in truths]
+            for position, (select, store, _) in enumerate(self.g.axioms.values()):
+                if not any(refcheck.store_ok(self.g.nodes, self.k, premises, truths, select, store, l)
+                           for l in clause):
+                    continue
+                cid = self.emit("w", clause, prefix="%d " % (len(self.assertions) + position))
+                if sorted(clause) == sorted(lits):
+                    return cid
+                self.index(cid)
+                h = self.rup_hint(lits, [cid] + preferred)
+                if h is None:
+                    self.retract(len(self.out) - 1, {cid})
+                    return None
+                return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+        return None
 
     def quotient_definition(self, lits):
         """A lemma with the hint `arith` over quotients, from their definitions; its id, or None
@@ -1139,6 +1455,8 @@ class Normalizer:
         return self.emit("r", lits, " ; " + " ".join(map(str, h)))
 
     def fail(self, lits, reason):
+        # the reason may hold a hint's name from the log: joined on whitespace, as a name of a node is
+        reason = " ".join(reason.split())
         self.stats.setdefault("fail_reasons", {}).setdefault(reason, 0)
         self.stats["fail_reasons"][reason] += 1
         return self.emit("x", lits, " ; " + reason)
@@ -1497,14 +1815,138 @@ def lp_values(model, positions):
     return [Fraction(str(model.eval(z3.Real("y%d" % i), model_completion=True).as_fraction())) for i in positions]
 
 
+class Equalities:
+    """The equalities t = 0 among premises (key tuples), solved by exact elimination: what
+    `farkas` asks when at most one premise is a bound. With no second bound nothing is
+    optimized: the equalities contradict one another, or the bound's form is a sum of them and
+    a constant on the wrong side, or there are no multipliers. No z3 solver is made for that
+    (the solver around an LP of a few rows was most of the normalizer's time on lemmas over
+    equalities: the two sides of every `s` step).
+
+    `rows` takes a variable v to an equality v + others + constant = 0 whose other variables
+    are all larger: (others, constant, sum). A row is made from each equality that the rows
+    before it do not imply, with their variables eliminated from it; a later row's variable
+    is eliminated from an earlier row only when that row is used (`settled`), so a chain of
+    equalities x0 = x1 = ... = xn costs about its length in any order. `sums` says what each
+    row is a sum of: (position, scale, [(sum, factor)]) is scale * (the premise at `position`,
+    if any, + factor * an earlier sum, ...). The multipliers of the premises are read off
+    that at the end (`multipliers`): kept by row they would be the square of a chain's length.
+    Numbers are integers until a coefficient other than 1 or -1 is divided by (Fractions
+    then). Premises that are no equalities are passed over: the caller sees to them."""
+
+    def __init__(self, premises):
+        self.premises = premises
+        self.rows = {}
+        self.sums = []
+        self.contradiction = None  # multipliers that sum the equalities to a positive constant
+        for i, p in enumerate(premises):
+            if p[0] != "eq" or not p[2]:
+                continue
+            form, constant, used = self.reduced(p[1])
+            if not form:
+                if constant:
+                    self.contradiction = self.multipliers(i, used, 1 if constant > 0 else -1)
+                    return
+                continue
+            v = min(form)
+            f = form.pop(v)
+            scale = f if f == 1 or f == -1 else 1 / Fraction(f)
+            self.sums.append((i, scale, used))
+            self.rows[v] = ({w: c * scale for w, c in form.items()}, constant * scale, len(self.sums) - 1)
+
+    def settled(self, v):
+        """The row of v with no variable of another row in it: the rows of such variables are
+        settled first and then subtracted, and the row is kept that way. Without recursion: a
+        chain is as deep as it is long."""
+        rows, todo = self.rows, [v]
+        while todo:
+            u = todo[-1]
+            others, constant, total = rows[u]
+            inner = [w for w in others if w in rows]
+            unsettled = [w for w in inner if any(x in rows for x in rows[w][0])]
+            if unsettled:
+                todo.extend(unsettled)
+                continue
+            todo.pop()
+            if inner:
+                form, used = dict(others), [(total, 1)]
+                for w in inner:
+                    constant = self.subtract(form, constant, used, w)
+                self.sums.append((None, 1, used))
+                rows[u] = (form, constant, len(self.sums) - 1)
+        return rows[v]
+
+    def subtract(self, form, constant, used, v):
+        """Eliminate v from the form (variable -> coefficient, changed in place) by the row of
+        v, which is settled; the new constant. `used` gets the row's sum and its factor."""
+        others, shift, total = self.rows[v]
+        f = form.pop(v)
+        for w, c in others.items():
+            c = form.get(w, 0) - f * c
+            if c:
+                form[w] = c
+            else:
+                del form[w]
+        used.append((total, -f))
+        return constant - f * shift
+
+    def reduced(self, linear):
+        """The linear form (refcheck's: sorted (variable, coefficient) pairs and a constant) with
+        the rows' variables eliminated: variable -> coefficient, the constant, and the sums
+        subtracted, [(sum, factor)]."""
+        form, constant, used = {v: c for v, c in linear[0] if c}, linear[1], []
+        for v in [v for v in form if v in self.rows]:  # a settled row brings in no such variable
+            self.settled(v)
+            constant = self.subtract(form, constant, used, v)
+        return form, constant, used
+
+    def multipliers(self, position, used, sign=1):
+        """Integer multipliers, one per premise, of sign * (the premise at `position` + factor *
+        sum, ... over `used`): each sum is replaced by what it is a sum of, the latest first, and
+        the result is scaled by its least common denominator."""
+        weights = [0] * len(self.sums)
+        for j, c in used:
+            weights[j] += sign * c
+        found = {position: sign}
+        for k in range(len(weights) - 1, -1, -1):
+            weight = weights[k]
+            if weight:
+                i, scale, parts = self.sums[k]
+                weight *= scale
+                if i is not None:
+                    found[i] = weight  # one row at most is made from a premise
+                for j, c in parts:
+                    weights[j] += weight * c
+        scale = 1
+        for c in found.values():
+            scale = scale * c.denominator // math.gcd(scale, c.denominator)
+        return [int(found.get(j, 0) * scale) for j in range(len(self.premises))]
+
+    def refutation(self, position=None):
+        """Multipliers as `farkas` returns them for the equalities and the premise at
+        `position`, a bound t <= 0 or t < 0 (None: the equalities alone). None when the
+        equalities have a solution where the bound holds."""
+        if self.contradiction is not None or position is None:
+            return self.contradiction
+        bound = self.premises[position]
+        form, constant, used = self.reduced(bound[1])
+        if form or constant < 0 or (constant == 0 and bound[0] != "lt"):
+            return None
+        return self.multipliers(position, used)
+
+
 def farkas(premises):
     """Nonnegative integer multipliers (any sign on equalities) that sum the premises t_i <= 0,
     t_i < 0 and t_i = 0 to a contradiction (no variable left, and a positive constant, or zero with
-    a strict premise used), or None. Exact rational LP through z3, one equation per variable
+    a strict premise used), or None. Equalities and at most one bound are solved by elimination
+    (`Equalities`); anything else is an exact rational LP through z3, one equation per variable
     over the premises that mention it."""
     for i, p in enumerate(premises):  # a false constant premise alone suffices
         if p[0] == "const" and not p[1]:
             return [1 if j == i else 0 for j in range(len(premises))]
+    bounds = [i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
+    if len(bounds) <= 1 and all(p[0] in ("le", "lt", "const") or (p[0] == "eq" and p[2]) for p in premises):
+        return Equalities(premises).refutation(bounds[0] if bounds else None)
     columns, constants = lp_columns(premises)
     strict = [i for i, p in enumerate(premises) if p[0] == "lt"]
     rows = ["(>= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
@@ -1727,11 +2169,15 @@ def certificate(source, log_text):
     done = norm.run()
     lines = ["z3cert 1"]
     for i, (kind, args) in enumerate(graph.nodes):
-        line = "n %d %s %s" % (i, kind, " ".join(map(str, args))) if args else "n %d %s" % (i, kind)
+        # a name is joined on whitespace: a quoted symbol with a line break is not to end the line
+        words = " ".join(sort_text(a) if isinstance(a, tuple) else str(a) for a in args).split()
+        line = "n %d %s %s" % (i, kind, " ".join(words)) if args else "n %d %s" % (i, kind)
         if kind in refcheck.APPLICATIONS:
             line += " ; " + " ".join(graph.functions[args[0]].split())
         lines.append(line)
     lines.extend("A %d" % a for a in assertions)
+    # for each array sort with a store: its select and store satisfy read-over-write (Graph.store)
+    lines.extend("A %d" % node for _, _, node in graph.axioms.values())
     lines.extend(norm.out)
     stats = {}
     for line in norm.out:

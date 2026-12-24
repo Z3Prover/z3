@@ -1854,6 +1854,7 @@ del _lib_name
 del _lib_names
 del _default_dirs
 del _all_dirs
+del _failures
 del _ext
 del _sover
 """)

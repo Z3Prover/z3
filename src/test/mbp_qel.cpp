@@ -329,6 +329,50 @@ static void test_qe2_does_not_expose_array_bound_constant() {
         VERIFY(constant == valid || constant == mem || constant == a_var || constant == b_var);
 }
 
+// Regression: projecting an array through a multi-dimensional store must use the
+// stored value, not the second index, in the select equalities it adds.
+static void test_array_project_multidim_store() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    array_util arrays(m);
+
+    sort* integer = a.mk_int();
+    sort* domain[] = { integer, integer };
+    sort_ref array2(arrays.mk_array_sort(2, domain, integer), m);
+    app_ref arr(m.mk_const("a", array2), m);
+    app_ref b(m.mk_const("b", array2), m);
+    app_ref i(m.mk_const("i", integer), m);
+    expr_ref zero(a.mk_int(0), m), one(a.mk_int(1), m);
+    expr* inner_args[] = { arr, i, one, a.mk_int(42) };
+    expr_ref inner(arrays.mk_store(4, inner_args), m);
+    expr* outer_args[] = { inner, zero, zero, a.mk_int(99) };
+    expr_ref outer(arrays.mk_store(4, outer_args), m);
+    expr* arr_00[] = { arr, zero, zero };
+    expr_ref store_eq(m.mk_eq(outer, b), m);
+    expr_ref sel_00(arrays.mk_select(3, arr_00), m);
+    expr_ref sel_eq(m.mk_eq(sel_00, zero), m);
+    expr_ref i_pos(a.mk_gt(i, zero), m);
+    expr_ref fml(m.mk_and(store_eq, sel_eq, i_pos), m);
+
+    model_ref mdl;
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(fml);
+    VERIFY(ctx.check() == l_true);
+    ctx.get_model(mdl);
+
+    app_ref_vector vars(m);
+    vars.push_back(arr);
+    params_ref p;
+    p.set_bool("qsat_use_qel", false);
+    qe::mbproj mbp(m, p);
+    expr_ref projected(fml, m);
+    mbp.spacer(vars, *mdl.get(), projected);
+
+    VERIFY(mdl->is_true(projected));
+}
+
 static void test_frobenius_qe_keeps_satisfying_bound() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -385,4 +429,5 @@ void tst_mbp_qel() {
     test_qe2_does_not_expose_fresh_constant();
     test_qe2_does_not_expose_array_bound_constant();
     test_frobenius_qe_keeps_satisfying_bound();
+    test_array_project_multidim_store();
 }

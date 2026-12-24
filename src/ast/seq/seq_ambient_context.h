@@ -271,7 +271,7 @@ namespace seq {
         void add_assumption(expr* c, dep_tracker_t dep, proof* premise = nullptr,
                             symbol const& rule = symbol("seq-assume")) const {
             solver_facet_ref().add_constraint(c, dep, premise, rule);
-            assumption_facet_ref().add_assumption(c, m_ac, premise, rule);
+            assumption_facet_ref().add_assumption(c, m_ac, premise, rule, false, dep);
         }
         req_facet& req_facet_ref() const { return m_ac.req_facet(m_node); }
         lex_facet& lex_facet_ref() const { return m_ac.lex_facet(m_node); }

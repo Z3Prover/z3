@@ -17,16 +17,20 @@ inductive Step where
   | split (id : Nat) (lits : Array Int) (below above : Array Int)
   | rup (id : Nat) (lits : Array Int) (hints : Array Nat)
   | congr (id : Nat) (lits : Array Int)
+  | chain (id : Nat) (lits : Array Int)
+  | store (id assertion : Nat) (lits : Array Int)
   | obligation (id : Nat) (lits : Array Int)
   | unjustified (id : Nat) (lits : Array Int)
   deriving Repr, Inhabited
 
 def Step.lits : Step → Array Int
   | .assume _ _ l | .defn _ _ l | .taut _ l | .farkas _ l _ | .split _ l _ _ | .rup _ l _ | .congr _ l
+  | .chain _ l | .store _ _ l
   | .obligation _ l | .unjustified _ l => l
 
 def Step.id : Step → Nat
   | .assume i _ _ | .defn i _ _ | .taut i _ | .farkas i _ _ | .split i _ _ _ | .rup i _ _ | .congr i _
+  | .chain i _ | .store i _ _
   | .obligation i _ | .unjustified i _ => i
 
 structure Cert where
@@ -141,6 +145,182 @@ def congrLit (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (
         | some (.app f i xs), some (.app f' i' ys) =>
           f == f' && i == i' && argsEq g inf tab ps ts a b xs.toList ys.toList
         | _, _ => false
+    | _ => false
+
+/-! ## Equality chains
+
+Transitivity: `x = t1`, `t1 = t2`, ..., `tk = y` give `x = y`. Each link is a pair that `argsEq`
+would accept as one argument pair: one node twice, linear forms equal as they stand or by a
+premise, or formulas with one truth value. The path is found by a search in the checker
+(`chainPath`), which needs no proof: whatever path it returns is checked link by link
+(`linksEq`). -/
+
+/-- Whether the nodes `x` and `y` have one value when the premises `ps` hold, whose key ids are
+`ts`: the test `argsEq` makes on one pair of arguments. -/
+def nodesEq (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
+    (x y : Nat) : Bool :=
+  x == y ||
+    match inf[x]?.bind (·.lin), inf[y]?.bind (·.lin) with
+    | some lx, some ly =>
+      let k := normEq (lx.diff ly) true
+      k == .const true || ps.contains k
+    | _, _ => propsEq g inf tab ts x y
+
+/-- Whether the path from `x` through the nodes `ms` to `y` has equal neighbours (`nodesEq`). -/
+def linksEq (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat) :
+    Nat → List Nat → Nat → Bool
+  | x, [], y => nodesEq g inf tab ps ts x y
+  | x, m :: ms, y => nodesEq g inf tab ps ts x m && linksEq g inf tab ps ts m ms y
+
+/-- The equalities between nodes that the complement of a clause asserts: an edge `(a, b)` for
+each negative literal of an equality node `a = b`. -/
+def chainEdges (g : Array Node) (lits : List Int) : List (Nat × Nat) :=
+  lits.filterMap fun (l : Int) =>
+    if l < 0 then
+      match (g[l.natAbs - 1]? : Option Node) with
+      | some (.eq a b) => some (a, b)
+      | _ => none
+    else none
+
+/-- The neighbours of node `n` over `edges`, either way. -/
+def edgeNbrs (edges : List (Nat × Nat)) (n : Nat) : List Nat :=
+  edges.filterMap fun (a, b) => if a == n then some b else if b == n then some a else none
+
+/-- Breadth-first search for `y` from the queue, over the neighbours `nbrs` gives. Each entry
+of the queue is a node and the path to it, reversed and with the node itself; `seen` are the
+nodes queued so far. -/
+def chainSearch (nbrs : Nat → List Nat) (y : Nat) :
+    Nat → List (Nat × List Nat) → List Nat → Option (List Nat)
+  | 0, _, _ => none
+  | _, [], _ => none
+  | fuel + 1, (n, back) :: queue, seen =>
+    if n == y then some back.reverse
+    else
+      let fresh := (nbrs n).eraseDups.filter (!seen.contains ·)
+      chainSearch nbrs y fuel (queue ++ fresh.map fun m => (m, m :: back)) (seen ++ fresh)
+
+/-- The nodes strictly between `x` and `y` on a shortest path, if one is found: first over
+`edges` alone, then also between any two sides of `edges` (and `y`) that `eq` says are equal, a
+link such as `y + 1` to `z` under the premise `y = z - 1`. Not trusted: `chainLit` checks what
+it returns. -/
+def chainPath (eq : Nat → Nat → Bool) (edges : List (Nat × Nat)) (x y : Nat) :
+    Option (List Nat) :=
+  let fuel := 2 * edges.length + 4
+  let strip := fun (p : List Nat) => (p.drop 1).dropLast
+  match chainSearch (edgeNbrs edges) y fuel [(x, [x])] [x] with
+  | some p => some (strip p)
+  | none =>
+    let sides := (y :: edges.flatMap fun (a, b) => [a, b]).eraseDups
+    (chainSearch (fun n => edgeNbrs edges n ++ sides.filter (eq n)) y fuel [(x, [x])] [x]).map strip
+
+/-- `nodesEq` on terms for the search, with the premises in a hash set: one pair costs one
+normal form and one lookup, not a pass over the premises. Not trusted. -/
+def nodesEqFast (inf : Array Info) (pset : Std.HashSet KNode) (x y : Nat) : Bool :=
+  x == y ||
+    match inf[x]?.bind (·.lin), inf[y]?.bind (·.lin) with
+    | some lx, some ly =>
+      let k := normEq (lx.diff ly) true
+      k == .const true || pset.contains k
+    | _, _ => false
+
+/-- Whether `l` is the conclusion of an equality chain under the premises `ps`, whose key ids are
+`ts`: the positive literal of an equality node whose sides are linked by a path of nodes with
+equal neighbours (`linksEq`). The path is the one `chainPath` finds over `edges`, with `pset`
+the premises for its test (or none: the sides equal directly). -/
+def chainLit (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
+    (pset : Std.HashSet KNode) (edges : List (Nat × Nat)) (l : Int) : Bool :=
+  let e := l.natAbs - 1
+  decide (l > 0) &&
+    match g[e]? with
+    | some (.eq a b) =>
+      a < e && b < e &&
+        linksEq g inf tab ps ts a ((chainPath (nodesEqFast inf pset) edges a b).getD []) b
+    | _ => false
+
+/-! ## Arrays
+
+An array is read through two function symbols, a `select` and a `store`. That an interpretation
+makes them satisfy the two read-over-write axioms is a formula node of the graph (`Node.arr`,
+`ReadOverWrite`), true or false like any other, which a certificate asserts. The step below
+names such an assertion and checks that its clause is an instance of one of the two axioms for
+that pair of symbols. -/
+
+/-- Whether the arguments `xs` of the application at node `na` and `ys` of the one at node `nb`
+differ at some position when the premises `ps` hold: two terms with linear forms whose
+disequality is the constant `true` (two numerals, `x` and `x + 1`) or one of `ps`. -/
+def argsDiff (inf : Array Info) (ps : List KNode) (na nb : Nat) : List Nat → List Nat → Bool
+  | x :: xs, y :: ys =>
+    (x < na && y < nb &&
+      match inf[x]?.bind (·.lin), inf[y]?.bind (·.lin) with
+      | some lx, some ly =>
+        let k := normEq (lx.diff ly) false
+        k == .const true || ps.contains k
+      | _, _ => false) || argsDiff inf ps na nb xs ys
+  | _, _ => false
+
+/-- Whether node `y` is a term with an integer-valued linear form. -/
+def intValued (inf : Array Info) (y : Nat) : Bool :=
+  match inf[y]?.bind (·.lin) with
+  | some l => l.isInt
+  | none => false
+
+/-- The parts of a read of a written array at node `x`: `x` is `sel [s, js..]`, Int-valued or
+not, with `s` below it, and `s` is the Int-valued `sto [a, is.., v]`. -/
+def readOfStore (g : Array Node) (sel sto x : Nat) :
+    Option (Bool × Nat × List Nat × Nat × List Nat × Nat) :=
+  match g[x]? with
+  | some (.app f isInt xs) =>
+    match xs.toList with
+    | s :: js =>
+      match g[s]? with
+      | some (.app f' true ys) =>
+        match ys.toList with
+        | a :: rest =>
+          match rest.getLast? with
+          | some v =>
+            if f == sel && f' == sto && decide (s < x) then some (isInt, s, js, a, rest.dropLast, v)
+            else none
+          | none => none
+        | [] => none
+      | _ => none
+    | [] => none
+  | _ => none
+
+/-- Whether the nodes `x` and `y`, the sides of the equality node `e`, are equal by a
+read-over-write axiom of `sel` and `sto` when the premises `ps` hold, whose key ids are `ts`:
+`x` is `sel [s, js..]` with `s = sto [a, is.., v]`, and either
+- the indices `js` are the indices `is` (pairwise, as `argsEq` compares arguments) and `y` is
+  the value `v` (one node, or equal by `argsEq`); under an Int-valued read, which is rounded
+  down, `y` has to be integer-valued; or
+- `y` is `sel [a', js'..]`, Int-valued as `x` is, with `a'` the array `a` and `js'` the indices
+  `js` (by `argsEq`), and `is` and `js` differ at some position (`argsDiff`). -/
+def readOk (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
+    (sel sto e x y : Nat) : Bool :=
+  match readOfStore g sel sto x with
+  | some (isInt, s, js, a, is, v) =>
+    (argsEq g inf tab ps ts s x is js && argsEq g inf tab ps ts e s [y] [v] &&
+      (!isInt || intValued inf y)) ||
+    match g[y]? with
+    | some (.app f2 isInt2 zs) =>
+      match zs.toList with
+      | a2 :: js2 =>
+        f2 == sel && isInt2 == isInt && argsEq g inf tab ps ts y s [a2] [a] &&
+          argsEq g inf tab ps ts y x js2 js && argsDiff inf ps s x is js
+      | [] => false
+    | _ => false
+  | none => false
+
+/-- Whether `l` is an instance of a read-over-write axiom of `sel` and `sto` under the premises
+`ps`, whose key ids are `ts`: the positive literal of an equality node whose sides, in either
+order, are a read of a written array and what the axiom says it is (`readOk`). -/
+def storeLit (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
+    (sel sto : Nat) (l : Int) : Bool :=
+  let e := l.natAbs - 1
+  decide (l > 0) &&
+    match g[e]? with
+    | some (.eq a b) =>
+      a < e && b < e &&
+        (readOk g inf tab ps ts sel sto e a b || readOk g inf tab ps ts sel sto e b a)
     | _ => false
 
 /-- A clause under a partial assignment of nodes. -/
@@ -317,6 +497,17 @@ def stepOk (idx : Conjuncts) (c : Cert) (inf : Array Info) (tab : Tab) (db : Arr
   | .congr _ lits => match premisesOf inf tab lits, clauseKeys inf tab lits with
     | some ps, some ks => lits.toList.any (congrLit c.nodes inf tab ps (ks.map tab.negOf))
     | _, _ => false
+  | .chain _ lits => match premisesOf inf tab lits, clauseKeys inf tab lits with
+    | some ps, some ks =>
+      let edges := chainEdges c.nodes lits.toList
+      let pset := ps.foldl (·.insert ·) ({} : Std.HashSet KNode)
+      lits.toList.any (chainLit c.nodes inf tab ps (ks.map tab.negOf) pset edges)
+    | _, _ => false
+  | .store _ i lits =>
+    match c.assertions[i]?.bind (c.nodes[·]?), premisesOf inf tab lits, clauseKeys inf tab lits with
+    | some (.arr sel sto), some ps, some ks =>
+      lits.toList.any (storeLit c.nodes inf tab ps (ks.map tab.negOf) sel sto)
+    | _, _, _ => false
   | .obligation _ _ => true
   | .unjustified _ _ => false
 
