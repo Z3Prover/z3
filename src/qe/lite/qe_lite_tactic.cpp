@@ -753,7 +753,7 @@ namespace qel {
         ast_manager&             m;
         array_util               a;
         is_variable_proc*        m_is_variable;
-        ptr_vector<expr>         m_todo;
+        used_vars                m_used_vars;
         expr_mark                m_visited;
 
         bool is_variable(expr * e) const {
@@ -761,7 +761,8 @@ namespace qel {
         }
 
         void mark_all(expr* e) {
-            for_each_expr(*this, m_visited, e);
+            // Collect free variable indices relative to the enclosing binder.
+            m_used_vars.process(e);
         }
 
         void mark_all(expr_ref_vector const& fmls, unsigned j) {
@@ -792,12 +793,12 @@ namespace qel {
                 if (!is_variable(A)) {
                     return false;
                 }
-                m_visited.reset();
+                m_used_vars.reset();
                 for (unsigned j = 1; j < a1->get_num_args(); ++j) {
                     mark_all(a1->get_arg(j));
                 }
                 mark_all(e2);
-                if (m_visited.is_marked(A)) {
+                if (m_used_vars.contains(to_var(A)->get_idx())) {
                     return false;
                 }
                 ptr_vector<expr> args;
@@ -845,6 +846,7 @@ namespace qel {
                     to_app(a1)->get_num_args() == to_app(a2)->get_num_args()) {
                     expr* e1 = to_app(a1)->get_arg(0);
                     expr* e2 = to_app(a2)->get_arg(0);
+                    m_used_vars.reset();
                     m_visited.reset();
                     mark_all(conjs, i);
                     mark_all(e1);
@@ -856,6 +858,9 @@ namespace qel {
                             return false;
                         }
                         if (x != y) {
+                            return false;
+                        }
+                        if (m_used_vars.contains(to_var(x)->get_idx())) {
                             return false;
                         }
                         if (m_visited.is_marked(x)) {
@@ -884,8 +889,6 @@ namespace qel {
                 solve_neq_select(fmls, i, fmls[i].get());
             }
         }
-
-        void operator()(expr* e) {}
 
         void set_is_variable_proc(is_variable_proc& proc) { m_is_variable = &proc;}
 

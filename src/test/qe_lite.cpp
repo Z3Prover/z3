@@ -8,7 +8,9 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/bool_rewriter.h"
 #include "qe/lite/qe_lite_tactic.h"
+#include "parsers/smt2/smt2parser.h"
 #include "smt/smt_context.h"
+#include <sstream>
 
 static expr_ref apply_qe_lite(ast_manager& m, expr* fml) {
     expr_ref result(fml, m);
@@ -97,6 +99,33 @@ static void test_mixed_sort_declarations() {
     VERIFY(l_false == ctx.check());
 }
 
+static void test_nested_array_index_occurrence() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context commands(false, &m);
+    std::istringstream input(R"(
+(declare-const A (Array Int Int))
+(declare-const B (Array Int Int))
+(declare-fun h (Real) Bool)
+(assert (h 0.0))
+(assert (= (select A 0) (select B 0)))
+(assert (distinct A B))
+(assert (forall ((x Int))
+  (or (= (select A x) (select B x))
+      (forall ((z Real)) (=> (h z) (not (= x 0)))))))
+)");
+    VERIFY(parse_smt2_commands(commands, input));
+
+    smt_params params;
+    smt::context ctx(m, params);
+    for (expr* fml : commands.assertions()) {
+        expr_ref result = apply_qe_lite(m, fml);
+        ctx.assert_expr(result);
+    }
+    // The arrays need only agree at 0, not everywhere.
+    VERIFY(l_true == ctx.check());
+}
+
 static void test_lambda_unchanged() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -120,4 +149,5 @@ void tst_qe_lite() {
     test_fully_forbidden_bv();
     test_mixed_sort_declarations();
     test_lambda_unchanged();
+    test_nested_array_index_occurrence();
 }
