@@ -1454,9 +1454,8 @@ namespace datalog {
         m_ctx.ensure_opened();
         m_rules.reset();
         datalog::rule_manager& rule_manager = m_ctx.get_rule_manager();
-        rule_set& rules0 = m_ctx.get_rules();
-        datalog::rule_set old_rules(rules0);
-        rule_manager.mk_query(query, rules0);
+        scoped_restore_rules old_rules(m_ctx);
+        rule_manager.mk_query(query, m_ctx.get_rules());
         expr_ref bg_assertion = m_ctx.get_background_assertion();
         apply_default_transformation(m_ctx);
 
@@ -1475,8 +1474,7 @@ namespace datalog {
         m_query_pred = rules.get_output_predicate();
         m_rules.replace_rules(rules);
         m_rules.close();
-        m_ctx.reopen();
-        m_ctx.replace_rules(old_rules);
+        old_rules.restore();
 
         checkpoint();
 
