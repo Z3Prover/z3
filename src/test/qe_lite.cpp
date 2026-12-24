@@ -5,6 +5,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 #include "ast/bv_decl_plugin.h"
 #include "ast/arith_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/bool_rewriter.h"
 #include "qe/lite/qe_lite_tactic.h"
@@ -115,7 +116,49 @@ static void test_lambda_unchanged() {
     VERIFY(l_false == ctx.check());
 }
 
+static void test_multidimensional_array_indices() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    array_util a(m);
+
+    sort* s = arith.mk_int();
+    sort* arr = a.mk_array_sort(s, s, s);
+    app_ref A(m.mk_fresh_const("A", arr), m);
+    app_ref B(m.mk_fresh_const("B", arr), m);
+    expr_ref x(m.mk_var(0, s), m);
+    expr_ref y(m.mk_var(1, s), m);
+    symbol name("x");
+
+    // Agreement on the diagonal does not imply equality of the arrays.
+    expr_ref diag(m.mk_eq(a.mk_select(A, x, x), a.mk_select(B, x, x)), m);
+    expr_ref fml(m.mk_forall(1, &s, &name, diag), m);
+    expr_ref result = apply_qe_lite(m, fml);
+    expr_ref zero(a.mk_const_array(arr, arith.mk_int(0)), m);
+    expr* args[] = { zero, arith.mk_int(0), arith.mk_int(1), arith.mk_int(1) };
+    expr_ref off_diagonal(a.mk_store(4, args), m);
+
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(m.mk_eq(A, zero));
+    ctx.assert_expr(m.mk_eq(B, off_diagonal));
+    ctx.assert_expr(result);
+    VERIFY(l_true == ctx.check());
+
+    // Independent indices still admit the extensionality rewrite.
+    sort* sorts[] = { s, s };
+    symbol names[] = { symbol("y"), symbol("x") };
+    expr_ref all(m.mk_eq(a.mk_select(A, y, x), a.mk_select(B, y, x)), m);
+    expr_ref all_fml(m.mk_forall(2, sorts, names, all), m);
+    result = apply_qe_lite(m, all_fml);
+    VERIFY(!has_quantifiers(result));
+    smt::context check(m, params);
+    check.assert_expr(m.mk_not(m.mk_iff(result, m.mk_eq(A, B))));
+    VERIFY(l_false == check.check());
+}
+
 void tst_qe_lite() {
+    test_multidimensional_array_indices();
     test_disequality_elimination();
     test_fully_forbidden_bv();
     test_mixed_sort_declarations();

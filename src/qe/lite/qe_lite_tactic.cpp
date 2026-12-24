@@ -861,6 +861,7 @@ namespace qel {
                         if (m_visited.is_marked(x)) {
                             return false;
                         }
+                        m_visited.mark(x, true);
                     }
                     conjs[i] = m.mk_not(m.mk_eq(e1, e2));
                     return true;
