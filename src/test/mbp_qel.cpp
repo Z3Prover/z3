@@ -349,9 +349,11 @@ static void test_array_project_multidim_store() {
     expr* outer_args[] = { inner, zero, zero, a.mk_int(99) };
     expr_ref outer(arrays.mk_store(4, outer_args), m);
     expr* arr_00[] = { arr, zero, zero };
-    expr_ref fml(m.mk_and(m.mk_eq(outer, b),
-                          m.mk_eq(arrays.mk_select(3, arr_00), zero),
-                          a.mk_gt(i, zero)), m);
+    expr_ref store_eq(m.mk_eq(outer, b), m);
+    expr_ref sel_00(arrays.mk_select(3, arr_00), m);
+    expr_ref sel_eq(m.mk_eq(sel_00, zero), m);
+    expr_ref i_pos(a.mk_gt(i, zero), m);
+    expr_ref fml(m.mk_and(store_eq, sel_eq, i_pos), m);
 
     model_ref mdl;
     smt_params params;
