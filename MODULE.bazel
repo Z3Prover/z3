@@ -1,11 +1,13 @@
 module(
     name = "z3",
-    version = "5.5.0",  # TODO: Read from VERSION.txt - currently manual sync required
-    bazel_compatibility = [">=7.0.0"],
+    version = "5.5.0",  # Kept in sync with scripts/VERSION.txt by scripts/update_version.py.
+    bazel_compatibility = [">=7.4.1"],
 )
 
-bazel_dep(name = "rules_foreign_cc", version = "0.16.0")
-bazel_dep(name = "rules_license", version = "1.0.0")
+bazel_dep(name = "bazel_skylib", version = "1.8.2")
+bazel_dep(name = "platforms", version = "0.0.11")
+bazel_dep(name = "rules_cc", version = "0.2.19")
+bazel_dep(name = "rules_python", version = "1.7.0")
 
 # Enables formatting all Bazel files (.bazel, .bzl) by running:
 # ```bash
@@ -17,5 +19,3 @@ bazel_dep(
     version = "8.0.1",
     dev_dependency = True,
 )
-
-bazel_dep(name = "platforms", version = "0.0.11")

@@ -91,6 +91,7 @@
     X(proof_replay) \
     X(simplifier) \
     X(elim_uncnstr) \
+    X(intblast) \
     X(bit_blaster) \
     X(var_subst) \
     X(simple_parser) \
@@ -106,6 +107,7 @@
     X(api_polynomial) \
     X(api_pb) \
     X(api_datalog) \
+    X(api_interrupt) \
     X(api_qbmc_recursive) \
     X(spacer) \
     X(parametric_datatype) \
@@ -170,6 +172,7 @@
     X(substitution) \
     X(inc_sat_solver_interrupt) \
     X(inc_sat_solver_pop) \
+    X(inc_sat_solver_translate) \
     X(ff_domain) \
     X(ff_solver) \
     X(ff_euf) \
@@ -259,6 +262,7 @@
     X(pdd_solver) \
     X(scoped_timer) \
     X(solver_pool) \
+    X(solver_translate) \
     X(finder) \
     X(totalizer) \
     X(distribution) \

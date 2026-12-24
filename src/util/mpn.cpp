@@ -16,6 +16,11 @@ Author:
 Revision History:
 
 --*/
+#include <bit>
+#include <cstring>
+#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_ARM64))
+#include <intrin.h>
+#endif
 #include "util/debug.h"
 #include "util/trace.h"
 #include "util/buffer.h"
@@ -23,6 +28,154 @@ Revision History:
 
 typedef uint64_t mpn_double_digit;
 static_assert(sizeof(mpn_double_digit) == 2 * sizeof(mpn_digit), "size alignment");
+
+#if defined(__SIZEOF_INT128__) || (defined(_MSC_VER) && (defined(_M_X64) || defined(_M_ARM64)))
+#define Z3_MPN_HAS_U64_MUL 1
+namespace {
+inline uint64_t mul_add_u64(uint64_t a, uint64_t b, uint64_t acc, uint64_t cin, uint64_t & cout) {
+#if defined(__SIZEOF_INT128__)
+    unsigned __int128 p = static_cast<unsigned __int128>(a) * b + acc + cin;
+    cout = static_cast<uint64_t>(p >> 64);
+    return static_cast<uint64_t>(p);
+#elif defined(_MSC_VER) && defined(_M_X64)
+    uint64_t hi = 0;
+    uint64_t lo = _umul128(a, b, &hi);
+    unsigned char c1 = _addcarry_u64(0, lo, acc, &lo);
+    unsigned char c2 = _addcarry_u64(0, lo, cin, &lo);
+    cout = hi + c1 + c2;
+    return lo;
+#else
+    uint64_t hi = __umulh(a, b), lo = a * b;
+    lo += acc;
+    uint64_t c1 = lo < acc;
+    lo += cin;
+    cout = hi + c1 + (lo < cin);
+    return lo;
+#endif
+}
+
+inline void pack_u32_to_u64(mpn_digit const * src, unsigned len32, uint64_t * dst) {
+    unsigned n64 = len32 >> 1;
+    if constexpr (std::endian::native == std::endian::little) { if (n64) std::memcpy(dst, src, sizeof(uint64_t) * n64); }
+    else { for (unsigned i = 0; i < n64; ++i) dst[i] = static_cast<uint64_t>(src[2 * i]) | (static_cast<uint64_t>(src[2 * i + 1]) << 32); }
+    if (len32 & 1) dst[n64] = static_cast<uint64_t>(src[len32 - 1]);
+}
+inline void unpack_u64_to_u32(uint64_t const * src, mpn_digit * dst, unsigned len32) {
+    unsigned n64 = len32 >> 1;
+    if constexpr (std::endian::native == std::endian::little) { if (n64) std::memcpy(dst, src, sizeof(uint64_t) * n64); }
+    else { for (unsigned i = 0; i < n64; ++i) { dst[2 * i] = static_cast<mpn_digit>(src[i]); dst[2 * i + 1] = static_cast<mpn_digit>(src[i] >> 32); } }
+    if (len32 & 1) dst[len32 - 1] = static_cast<mpn_digit>(src[n64]);
+}
+#if defined(_MSC_VER)
+#define Z3_MPN_RESTRICT __restrict
+#define Z3_MPN_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+#define Z3_MPN_RESTRICT __restrict__
+#define Z3_MPN_NOINLINE __attribute__((noinline))
+#else
+#define Z3_MPN_RESTRICT
+#define Z3_MPN_NOINLINE
+#endif
+inline uint64_t add_u64(uint64_t const * a, unsigned na, uint64_t const * b, unsigned nb, uint64_t * dst) {
+    SASSERT(na >= nb);
+#if defined(_MSC_VER) && defined(_M_X64)
+    unsigned char carry = 0;
+    for (unsigned i = 0; i < nb; ++i) carry = _addcarry_u64(carry, a[i], b[i], &dst[i]);
+    for (unsigned i = nb; i < na; ++i) carry = _addcarry_u64(carry, a[i], 0, &dst[i]);
+    return carry;
+#else
+    uint64_t carry = 0;
+    for (unsigned i = 0; i < nb; ++i) {
+        uint64_t s = a[i] + b[i], r = s + carry;
+        carry = static_cast<uint64_t>(s < a[i]) + static_cast<uint64_t>(r < s);
+        dst[i] = r;
+    }
+    for (unsigned i = nb; i < na; ++i) { uint64_t r = a[i] + carry; carry = static_cast<uint64_t>(r < a[i]); dst[i] = r; }
+    return carry;
+#endif
+}
+inline void sub_u64_inplace(uint64_t * a, unsigned na, uint64_t const * b, unsigned nb) {
+    SASSERT(na >= nb);
+#if defined(_MSC_VER) && defined(_M_X64)
+    unsigned char borrow = 0;
+    for (unsigned i = 0; i < nb; ++i) borrow = _subborrow_u64(borrow, a[i], b[i], &a[i]);
+    for (unsigned i = nb; i < na && borrow; ++i) borrow = _subborrow_u64(borrow, a[i], 0, &a[i]);
+    SASSERT(borrow == 0);
+#else
+    uint64_t borrow = 0;
+    for (unsigned i = 0; i < nb; ++i) {
+        uint64_t ai = a[i], d = ai - b[i], r = d - borrow;
+        borrow = static_cast<uint64_t>(d > ai) + static_cast<uint64_t>(r > d);
+        a[i] = r;
+    }
+    for (unsigned i = nb; i < na && borrow; ++i) { uint64_t ai = a[i]; a[i] = ai - 1; borrow = (ai == 0); }
+    SASSERT(borrow == 0);
+#endif
+}
+void mul_u64_basecase(uint64_t const * Z3_MPN_RESTRICT a, unsigned na, uint64_t const * Z3_MPN_RESTRICT b, unsigned nb, uint64_t * Z3_MPN_RESTRICT c) {
+    uint64_t v0 = b[0];
+    if (v0 == 0) std::memset(c, 0, sizeof(uint64_t) * (na + 1));
+    else { uint64_t carry = 0; for (unsigned i = 0; i < na; ++i) c[i] = mul_add_u64(a[i], v0, 0, carry, carry); c[na] = carry; }
+    for (unsigned j = 1; j < nb; ++j) {
+        uint64_t vj = b[j];
+        if (vj == 0) c[j + na] = 0;
+        else { uint64_t carry = 0; uint64_t * Z3_MPN_RESTRICT cj = c + j; for (unsigned i = 0; i < na; ++i) cj[i] = mul_add_u64(a[i], vj, cj[i], carry, carry); cj[na] = carry; }
+    }
+}
+
+constexpr unsigned KARATSUBA_U64_THRESH = 12;
+
+void mul_u64(uint64_t const * a, unsigned na, uint64_t const * b, unsigned nb, uint64_t * c, uint64_t * scratch) {
+    if (na < nb) { std::swap(a, b); std::swap(na, nb); }
+    if (nb < KARATSUBA_U64_THRESH) { mul_u64_basecase(a, na, b, nb, c); return; }
+    if (na >= (nb << 1) - 1) {
+        mul_u64(a, nb, b, nb, c, scratch);
+        uint64_t * prod = scratch, * next_scratch = prod + (nb << 1);
+        for (unsigned off = nb; off < na; off += nb) {
+            unsigned chunk = std::min(nb, na - off);
+            mul_u64(a + off, chunk, b, nb, prod, next_scratch);
+            uint64_t carry = add_u64(c + off, nb, prod, nb, c + off);
+            for (unsigned i = nb; i < chunk + nb; ++i) {
+                uint64_t r = prod[i] + carry;
+                carry = static_cast<uint64_t>(r < prod[i]);
+                c[off + i] = r;
+            }
+            SASSERT(carry == 0);
+        }
+        return;
+    }
+    unsigned m = (na + 1) >> 1, na_hi = na - m, nb_hi = nb - m;
+    mul_u64(a, m, b, m, c, scratch);
+    mul_u64(a + m, na_hi, b + m, nb_hi, c + (m << 1), scratch);
+    uint64_t * sa = scratch, * sb = sa + (m + 1), * z1 = sb + (m + 1), * next_scratch = z1 + ((m + 1) << 1);
+    uint64_t ca = add_u64(a, m, a + m, na_hi, sa); sa[m] = ca;
+    uint64_t cb = add_u64(b, m, b + m, nb_hi, sb); sb[m] = cb;
+    unsigned nsa = m + (ca ? 1u : 0u), nsb = m + (cb ? 1u : 0u);
+    mul_u64(sa, nsa, sb, nsb, z1, next_scratch);
+    unsigned nz1 = nsa + nsb;
+    sub_u64_inplace(z1, nz1, c, m << 1);
+    sub_u64_inplace(z1, nz1, c + (m << 1), na_hi + nb_hi);
+    uint64_t carry = add_u64(c + m, na + nb - m, z1, std::min(nz1, na + nb - m), c + m);
+    SASSERT(carry == 0); (void)carry;
+}
+Z3_MPN_NOINLINE void mul_u64_entry(mpn_digit const * a, unsigned lnga, mpn_digit const * b, unsigned lngb, mpn_digit * c) {
+    unsigned na64 = (lnga + 1) >> 1, nb64 = (lngb + 1) >> 1;
+    size_t scratch_words = (nb64 >= KARATSUBA_U64_THRESH) ? (5 * static_cast<size_t>(na64) + 64) : 0;
+    size_t need = static_cast<size_t>(na64) + nb64 + (na64 + nb64) + scratch_words;
+    constexpr size_t STACK_U64 = 448;
+    uint64_t stack_u64[STACK_U64];
+    uint64_t * buf = (need <= STACK_U64) ? stack_u64 : static_cast<uint64_t *>(memory::allocate(need * sizeof(uint64_t)));
+    uint64_t * a64 = buf, * b64 = a64 + na64, * c64 = b64 + nb64, * scratch = c64 + (na64 + nb64);
+    pack_u32_to_u64(a, lnga, a64);
+    pack_u32_to_u64(b, lngb, b64);
+    mul_u64(a64, na64, b64, nb64, c64, scratch);
+    unpack_u64_to_u32(c64, c, lnga + lngb);
+    if (buf != stack_u64) memory::deallocate(buf);
+}
+} // namespace
+#else
+#define Z3_MPN_HAS_U64_MUL 0
+#endif
 
 int mpn_manager::compare(mpn_digit const * a, unsigned lnga, 
                          mpn_digit const * b, unsigned lngb) const {
@@ -96,13 +249,49 @@ bool mpn_manager::mul(mpn_digit const * a, unsigned lnga,
                       mpn_digit const * b, unsigned lngb,
                       mpn_digit * c) const {
     trace(a, lnga, b, lngb, "*");
-    // Essentially Knuth's Algorithm M. 
-    // Perhaps implement a more efficient version, see e.g., Knuth, Section 4.3.3.    
-    unsigned i;
-    mpn_digit k;
-
 #define DIGIT_BITS (sizeof(mpn_digit)*8)
 #define HALF_BITS (sizeof(mpn_digit)*4)
+    if (lnga < lngb) { std::swap(a, b); std::swap(lnga, lngb); }
+    if (lngb == 0) {
+        for (unsigned i = 0; i < lnga; ++i) c[i] = 0;
+        trace_nl(c, lnga);
+        return true;
+    }
+    if (lngb == 1) {
+        mpn_digit v0 = b[0], k = 0;
+        if (v0 == 0) {
+            std::memset(c, 0, sizeof(mpn_digit) * (lnga + 1));
+        } else {
+            for (unsigned i = 0; i < lnga; ++i) {
+                mpn_double_digit t = static_cast<mpn_double_digit>(a[i]) * v0 + k;
+                c[i] = static_cast<mpn_digit>(t);
+                k = static_cast<mpn_digit>(t >> DIGIT_BITS);
+            }
+            c[lnga] = k;
+        }
+        trace_nl(c, lnga + 1);
+        return true;
+    }
+#if Z3_MPN_HAS_U64_MUL
+    if (lnga == 2 && lngb == 2) {
+        uint64_t av = static_cast<uint64_t>(a[0]) | (static_cast<uint64_t>(a[1]) << 32);
+        uint64_t bv = static_cast<uint64_t>(b[0]) | (static_cast<uint64_t>(b[1]) << 32);
+        uint64_t hi = 0, lo = mul_add_u64(av, bv, 0, 0, hi);
+        c[0] = static_cast<mpn_digit>(lo); c[1] = static_cast<mpn_digit>(lo >> 32);
+        c[2] = static_cast<mpn_digit>(hi); c[3] = static_cast<mpn_digit>(hi >> 32);
+        trace_nl(c, 4);
+        return true;
+    }
+    // The 64-bit path costs packing and unpacking; for a 2-4 limb factor it pays off only
+    // once the schoolbook work lnga * lngb is large enough (measured crossover: 14x2, 10x3, 8x4).
+    if (lngb >= 5 || (lngb >= 2 && lnga * lngb >= 28)) {
+        mul_u64_entry(a, lnga, b, lngb, c);
+        trace_nl(c, lnga + lngb);
+        return true;
+    }
+#endif
+    unsigned i;
+    mpn_digit k;
 
     for (unsigned i = 0; i < lnga; ++i)
         c[i] = 0;

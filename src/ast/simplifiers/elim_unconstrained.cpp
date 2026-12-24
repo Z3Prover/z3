@@ -107,6 +107,10 @@ eliminate:
      if r then        
         set_root(n, r)
 
+A top node is an asserted formula or takes the place of one, so it is constrained.
+It is not eliminated, and the inverter is not told that it is unconstrained
+when it is an argument of t.
+
 
 
 --*/
@@ -121,8 +125,10 @@ eliminate:
 
 elim_unconstrained::elim_unconstrained(ast_manager& m, dependent_expr_state& fmls) :
     dependent_expr_simplifier(m, fmls), m_inverter(m), m_lt(*this), m_heap(1024, m_lt), m_trail(m), m_args(m) {
+    // an asserted constant is constrained by its assertion, also when it has a single parent
     std::function<bool(expr*)> is_var = [&](expr* e) {
-        return is_uninterp_const(e) && !m_fmls.frozen(e) && !m_disabled.is_marked(e) && get_node(e).is_root() && get_node(e).num_parents() <= 1;
+        return is_uninterp_const(e) && !m_fmls.frozen(e) && !m_disabled.is_marked(e) &&
+               get_node(e).is_root() && !get_node(e).is_top() && get_node(e).num_parents() <= 1;
     };
     m_inverter.set_is_var(is_var);
 }
@@ -202,6 +208,9 @@ void elim_unconstrained::set_root(node& n, node& r) {
     if (&n == &r)
         return;
     r.add_parents(n.parents());    
+    // r takes the place of n in the assertions
+    if (n.is_top())
+        r.set_top();
     n.set_root(r);
     for (auto p : n.parents())
         invalidate_parents(*p);
@@ -371,8 +380,12 @@ void elim_unconstrained::reconstruct_terms() {
 
     std::stable_sort(nodes.begin(), nodes.end(), [&](node* a, node* b) { return get_depth(a->term()) < get_depth(b->term()); });
 
-    for (node* n : nodes) 
-        reconstruct_term(*n);    
+    // Reconstructing a node reconstructs its dirty children first. A child that was
+    // replaced by a deeper term can come after its parent in this order: by then it
+    // is reconstructed and no longer a root.
+    for (node* n : nodes)
+        if (n->is_root())
+            reconstruct_term(*n);
 }
 
 

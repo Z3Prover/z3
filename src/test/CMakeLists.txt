@@ -17,6 +17,7 @@ add_executable(test-z3
   api_polynomial.cpp
   api_pb.cpp
   api_datalog.cpp
+  api_interrupt.cpp
   api_qbmc_recursive.cpp
   parametric_datatype.cpp
   arith_rewriter.cpp
@@ -54,6 +55,7 @@ add_executable(test-z3
   dlist.cpp
   egraph.cpp
   elim_uncnstr.cpp
+  intblast.cpp
   escaped.cpp
   euf_assoc_plugin.cpp
   euf_bv_plugin.cpp
@@ -86,6 +88,7 @@ add_executable(test-z3
   hwf.cpp
   inc_sat_solver_interrupt.cpp
   inc_sat_solver_pop.cpp
+  inc_sat_solver_translate.cpp
   inf_rational.cpp
   interval.cpp
   karr.cpp
@@ -196,6 +199,7 @@ add_executable(test-z3
   smt_context.cpp
   smt_context_pop.cpp
   solver_pool.cpp
+  solver_translate.cpp
   sorting_network.cpp
   spacer.cpp
   stack.cpp

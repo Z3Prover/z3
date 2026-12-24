@@ -39,6 +39,7 @@ Author:
 #include "sat/smt/sat_th.h"
 #include "util/statistics.h"
 #include "ast/rewriter/bv2int_translator.h"
+#include "ast/rewriter/th_rewriter.h"
 
 namespace euf {
     class solver;
@@ -63,6 +64,9 @@ namespace intblast {
         arith_util a;
         translator_trail trail;
         bv2int_translator m_translator;
+        // Rewriter for the integer side of the bindings; it must not move
+        // integer atoms back into bit-vector vocabulary.
+        th_rewriter m_rewriter;
         
         scoped_ptr<::solver> m_solver;
 

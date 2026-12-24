@@ -81,6 +81,17 @@ extern "C" {
         Z3_TRY;
         LOG_Z3_mk_u32string(c, sz, chars);
         RESET_ERROR_CODE();
+        if (sz > 0 && !chars) {
+            SET_ERROR_CODE(Z3_INVALID_ARG, "null string buffer");
+            RETURN_Z3(nullptr);
+        }
+        unsigned max_ch = zstring::max_char();
+        for (unsigned i = 0; i < sz; ++i) {
+            if (chars[i] > max_ch) {
+                SET_ERROR_CODE(Z3_INVALID_ARG, "character code out of range");
+                RETURN_Z3(nullptr);
+            }
+        }
         zstring s(sz, chars);
         app* a = mk_c(c)->sutil().str.mk_string(s);
         mk_c(c)->save_ast_trail(a);
@@ -92,7 +103,11 @@ extern "C" {
         Z3_TRY;
         LOG_Z3_mk_char(c, ch);
         RESET_ERROR_CODE();
-        app* a = mk_c(c)->sutil().str.mk_char(ch);        
+        if (ch > zstring::max_char()) {
+            SET_ERROR_CODE(Z3_INVALID_ARG, "character code out of range");
+            RETURN_Z3(nullptr);
+        }
+        app* a = mk_c(c)->sutil().str.mk_char(ch);
         mk_c(c)->save_ast_trail(a);
         RETURN_Z3(of_ast(a));
         Z3_CATCH_RETURN(nullptr);
