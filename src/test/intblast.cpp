@@ -22,6 +22,8 @@ Abstract:
     - Arithmetic tells the other theories that x & y = z through ubv2int(x & y) and
       ubv2int(z). These did not exist for operations below functions and arrays
       with a result that is not a bit-vector: wrong sat, and aborts in the SAT core.
+    - The SAT core did not tell arithmetic about bit-vectors that the e-graph found to be
+      equal without an equality atom, for example by array axioms: wrong sat.
     - The SAT core built the model value of f(c) from ubv2int(f(c)), which need not
       exist, and of a bit-vector operation from arguments without a value yet.
     - if_eq folded only bit-vector numerals, never the integer ones it is
@@ -87,7 +89,7 @@ namespace {
     // All cases run in the SMT core before any runs in the SAT core: the
     // SAT core checks its own models and exits the process on an invalid one
     // (euf::solver::validate_model), so a SAT-core failure ends the test
-    // without the report that a SMT-core failure prints.
+    // without the report that an SMT-core failure prints.
     bool g_sat_core = false;
 
     void check(char const* script, char const* expected) {
@@ -395,6 +397,16 @@ namespace {
             // SMT core: invalid model, ubv2int(bvurem c a) has its value from an equal integer term
             { "(declare-fun g ((_ BitVec 3)) Int)(assert (distinct a #b000))"
               "(assert (< (g #b000) (g (bvurem c a))))", "sat" },
+            // SAT core: sat, arithmetic was not told about equalities found by the e-graph
+            { "(push)(assert (= (store m c (bvadd a #b001)) (store m c a)))", "unsat" },
+            // SAT core: sat, unless new_eq_eh raises a conflict when mk_eq returns false for a + 1 = a
+            { "(push)(declare-fun fa (Int) (Array Int (_ BitVec 3)))(declare-const k Int)"
+              "(declare-const m1 (Array Int (_ BitVec 3)))(declare-const m2 (Array Int (_ BitVec 3)))"
+              "(assert (= (fa 0) (store m1 k (bvadd a #b001))))(assert (= (fa 0) (store m2 k a)))", "unsat" },
+            // the same in the other order: the e-graph reports the pair differently
+            { "(push)(declare-fun fa (Int) (Array Int (_ BitVec 3)))(declare-const k Int)"
+              "(declare-const m1 (Array Int (_ BitVec 3)))(declare-const m2 (Array Int (_ BitVec 3)))"
+              "(assert (= (fa 0) (store m1 k a)))(assert (= (fa 0) (store m2 k (bvadd a #b001))))", "unsat" },
             // and the same without a conflict
             { "(declare-fun g ((_ BitVec 3)) Int)(assert (< (g (bvand a b)) (g (bvor a b))))", "sat" } };
         for (auto const& [fmls, expected] : goals) {
@@ -409,7 +421,7 @@ namespace {
     }
 
     // The class of a term can contain an argument of the term, so that computing model values
-    // from the arguments of classes does not terminate.
+    // from the arguments of classes does not terminate. Guards get_value_plugin.
     void test_cyclic_classes() {
         std::string r = run(
             "(declare-const a (_ BitVec 8))"

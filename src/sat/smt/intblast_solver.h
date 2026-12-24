@@ -123,11 +123,11 @@ namespace intblast {
 
         bool unit_propagate() override;
 
-        void get_antecedents(sat::literal l, sat::ext_justification_idx idx, sat::literal_vector& r, bool probing) override {}
+        void get_antecedents(sat::literal l, sat::ext_justification_idx idx, sat::literal_vector& r, bool probing) override;
 
         sat::check_result check() override;
 
-        std::ostream& display_justification(std::ostream& out, sat::ext_justification_idx idx) const override { return out; }
+        std::ostream& display_justification(std::ostream& out, sat::ext_justification_idx idx) const override { return euf::th_explain::from_index(idx).display(out); }
 
         std::ostream& display_constraint(std::ostream& out, sat::ext_constraint_idx idx) const override { return out; }
 
@@ -146,6 +146,8 @@ namespace intblast {
         void eq_internalized(euf::enode* n) override;
 
         void apply_sort_cnstr(euf::enode* n, sort* s) override;
+
+        void new_eq_eh(euf::th_eq const& eq) override;
 
         rational get_value(expr* e) const;
 

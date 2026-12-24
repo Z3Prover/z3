@@ -111,6 +111,28 @@ namespace intblast {
         m_translator.internalize_bv(to_app(n->get_expr()));
     }
 
+    // Tell arithmetic about equalities x = y found by the e-graph, e.g., for arrays and datatypes.
+    // eq_internalized translates x = y, and add_predicate_axioms relates it to the translation.
+    void solver::new_eq_eh(euf::th_eq const& eq) {
+        euf::enode* x = var2enode(eq.v1()), * y = var2enode(eq.v2());
+        if (!m_is_plugin || !bv.is_bv(x->get_expr()) || !bv.is_bv(y->get_expr()))
+            return;
+        expr_ref atom = ctx.mk_eq(x->get_expr(), y->get_expr());
+        if (m.is_true(atom))
+            return;
+        // mk_eq returns false for terms that are never equal, such as a and a + 1. The e-graph
+        // does not detect this when it merges them, so raise the conflict here.
+        if (m.is_false(atom)) {
+            ctx.set_conflict(euf::th_explain::conflict(*this, x, y, ctx.mk_smt_hint(name(), x, y)));
+            return;
+        }
+        ctx.mark_relevant(ctx.mk_literal(atom));
+    }
+
+    void solver::get_antecedents(sat::literal l, sat::ext_justification_idx idx, sat::literal_vector& r, bool probing) {
+        ctx.get_th_antecedents(l, euf::th_explain::from_index(idx), r, probing);
+    }
+
     void solver::eq_internalized(euf::enode* n) {
         m_translator.translate_eq(n->get_expr());
     }
