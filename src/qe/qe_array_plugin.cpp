@@ -215,7 +215,7 @@ namespace qe {
             // -> 
             // A |-> store(store(t, i, w), j, w') where w, w' are fresh.
             // t[i] = v
-            // store(t, i, v)[j] = u
+            // store(t, i, w)[j] = u
             //
             unsigned idx = 0;
             vector<ptr_vector<expr> > args;
@@ -224,20 +224,19 @@ namespace qe {
                 app* A = contains_A.x();
                 app_ref w(m);
 
-                expr_ref store_t(rhs, m), store_T(rhs, m), select_t(m);
+                expr_ref store_t(rhs, m), select_t(m);
                 ptr_vector<expr> args2;
-                for (unsigned i = args.size(); i > 0; ) {
-                    --i;
+                // Undo updates from outermost to innermost, restoring a fresh
+                // previous value at each index before undoing the next store.
+                for (unsigned i = 0; i < args.size(); ++i) {
                     args2.reset();
                     w = m.mk_fresh_const("w", args[i].back()->get_sort());
-                    args2.push_back(store_T);
+                    args2.push_back(store_t);
                     args2.append(args[i]);
-                    
+
                     select_t = m.mk_app(m_fid, OP_SELECT, args2.size()-1, args2.data());
                     fml = m.mk_and(fml, m.mk_eq(select_t, args2.back()));
-                    store_T = m.mk_app(m_fid, OP_STORE, args2.size(), args2.data());
 
-                    args2[0] = store_t;
                     args2.back() = w;
                     store_t = m.mk_app(m_fid, OP_STORE, args2.size(), args2.data());
 
