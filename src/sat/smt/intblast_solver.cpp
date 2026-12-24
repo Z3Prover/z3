@@ -101,6 +101,16 @@ namespace intblast {
         return true;
     }
 
+    // Terms of bit-vector sort that belong to no or to another theory, e.g., a in p(a).
+    void solver::apply_sort_cnstr(euf::enode* n, sort* s) {
+        SASSERT(bv.is_bv_sort(s));
+        force_push();
+        if (n->is_attached_to(get_id()))
+            return;
+        mk_var(n);
+        m_translator.internalize_bv(to_app(n->get_expr()));
+    }
+
     void solver::eq_internalized(euf::enode* n) {
         m_translator.translate_eq(n->get_expr());
     }
@@ -401,7 +411,31 @@ namespace intblast {
             es[i] = m_translator.translated(es.get(i));
     }
 
+    bool solver::add_shared_ubv2int() {
+        bool added = false;
+        unsigned num_vars = get_num_vars();
+        for (unsigned v = 0; v < num_vars; ++v) {
+            euf::enode* n = var2enode(v);
+            if (!bv.is_bv(n->get_expr()) || !ctx.is_relevant(n))
+                continue;
+            bool is_shared = false, has_ubv2int = false;
+            for (euf::enode* p : euf::enode_parents(n->get_root())) {
+                family_id fid = to_app(p->get_expr())->get_family_id();
+                has_ubv2int |= bv.is_ubv2int(p->get_expr());
+                is_shared |= fid != get_id() && fid != m.get_basic_family_id();
+            }
+            if (!is_shared || has_ubv2int)
+                continue;
+            expr_ref b2i(bv.mk_ubv2int(n->get_expr()), m);
+            ctx.internalize(b2i);
+            added = true;
+        }
+        return added;
+    }
+
     sat::check_result solver::check() { 
+        if (add_shared_ubv2int())
+            return sat::check_result::CR_CONTINUE;
         // ensure that bv2int is injective
         for (auto e : m_translator.bv2int()) {
             euf::enode* n = expr2enode(e);

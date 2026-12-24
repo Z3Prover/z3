@@ -88,6 +88,11 @@ namespace intblast {
         bool add_predicate_axioms();
         bool add_bv2int_axioms();
 
+        // Bit-vectors are shared with the other theories through the integer variables ubv2int(e).
+        // Arithmetic can only report that e1 = e2 if ubv2int(e1) and ubv2int(e2) both exist, so
+        // each class with a parent outside of bit-vectors needs one, e.g., x & y in g(x & y).
+        bool add_shared_ubv2int();
+
         euf::theory_var mk_var(euf::enode* n) override;
 
         void add_value_plugin(euf::enode* n, model& mdl, expr_ref_vector& values);
@@ -139,6 +144,8 @@ namespace intblast {
         sat::literal internalize(expr* e, bool, bool) override;
 
         void eq_internalized(euf::enode* n) override;
+
+        void apply_sort_cnstr(euf::enode* n, sort* s) override;
 
         rational get_value(expr* e) const;
 

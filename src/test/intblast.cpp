@@ -19,6 +19,9 @@ Abstract:
       variables: (= (ubv_to_int b) 0) became (= b #x00), and simplifying the
       argument of f in ubv2int(f(int2bv(n))) replaced a variable with bounds by one
       without. The results were wrong sat and invalid models.
+    - Arithmetic tells the other theories that x & y = z through ubv2int(x & y) and
+      ubv2int(z). These did not exist for operations below functions and arrays
+      with a result that is not a bit-vector: wrong sat, and aborts in the SAT core.
     - The SAT core built the model value of f(c) from ubv2int(f(c)), which need not
       exist, and of a bit-vector operation from arguments without a value yet.
     - if_eq folded only bit-vector numerals, never the integer ones it is
@@ -373,7 +376,23 @@ namespace {
             { "(define-fun t () (_ BitVec 3) (concat #b0 (bvmul #b10 ((_ extract 1 0) a))))"
               "(assert (bvult (bvadd (f t) #b001) (f t)))(assert (distinct (f t) #b111))", "unsat" },
             { "(declare-const w (_ BitVec 2))(define-fun t () (_ BitVec 3) ((_ zero_extend 1) (bvadd w w)))"
-              "(assert (bvult (bvadd (f t) #b001) (f t)))(assert (distinct (f t) #b111))", "unsat" } };
+              "(assert (bvult (bvadd (f t) #b001) (f t)))(assert (distinct (f t) #b111))", "unsat" },
+            // Shared terms without an integer variable. SMT core: sat, SAT core: abort.
+            { "(declare-fun g ((_ BitVec 3)) Int)"
+              "(assert (< (g (bvand a b)) (g (bvsub (bvadd a b) (bvor a b)))))", "unsat" },
+            { "(declare-fun g ((_ BitVec 3)) Bool)(assert (bvule c (bvand a b)))(assert (bvule (bvand a b) c))"
+              "(assert (g c))(assert (not (g (bvand a b))))", "unsat" },
+            { "(declare-sort S 0)(declare-fun g ((_ BitVec 3)) S)"
+              "(assert (distinct (g (bvand a b)) (g (bvsub (bvadd a b) (bvor a b)))))", "unsat" },
+            { "(declare-const n (Array (_ BitVec 3) Int))"
+              "(assert (< (select n (bvand a b)) (select n (bvsub (bvadd a b) (bvor a b)))))", "unsat" },
+            // SAT core: abort, a was not registered with intblast
+            { "(declare-fun p ((_ BitVec 3)) Bool)(assert (p a))", "sat" },
+            // SMT core: invalid model, ubv2int(bvurem c a) has its value from an equal integer term
+            { "(declare-fun g ((_ BitVec 3)) Int)(assert (distinct a #b000))"
+              "(assert (< (g #b000) (g (bvurem c a))))", "sat" },
+            // and the same without a conflict
+            { "(declare-fun g ((_ BitVec 3)) Int)(assert (< (g (bvand a b)) (g (bvor a b))))", "sat" } };
         for (auto const& [fmls, expected] : goals) {
             std::string script = std::string(decls) + fmls + "(check-sat)";
             for (bool sat_core : { false, true }) {
