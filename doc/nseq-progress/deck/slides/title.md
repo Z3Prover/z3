@@ -2,13 +2,13 @@
 
 #### Summary
 
-The opening title introduces this presentation.
+The thesis with a live opening.
 
 #### Keywords
 
-title, introduction, presentation
+nseq, sequence solver, search tree, overview
 
 #### Captions
 
-- Welcome to this presentation.
-- Let's explore one useful idea together.
+- Can one search tree carry everything a string solver must answer for?
+- nseq solves strings as one search over facets whose facts carry their dependencies: refutations become conflict clauses, the cache reuses refuted cores, proof steps become checkable obligations, and a Lean model proves the walk sound under stated assumptions.

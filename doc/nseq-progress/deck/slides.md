@@ -1,12 +1,54 @@
 # Cracktro slide list
 
-Minimal authoring skeleton: edit `slides/<id>.md` with its slide module; reorder links here. The runtime generates the band header
-from `bands`; include it here too. Each slide needs a unique stable Id, Summary, Keywords and at least two caption turns.
-Created by `scaffold.mjs --minimal`; omitting the flag creates the tutorial instead. Reruns preserve existing talk
-files and refresh only the engine. A docs build refreshes captions.js after changes to this list.
+Each slide is one module in `deck/<id>.js` and one section in `slides/<id>.md`; edit them together. Reorder the links below to
+reorder the talk. The runtime builds band headers from `bands` in `deck.js`; they are listed here too, so their captions have a
+home. Every slide needs a unique, stable Id, a Summary, Keywords and at least two caption turns; a docs build refreshes captions.js.
 
 <!-- cracktro:slides -->
 - [title](slides/title.md)
-- [your-story](slides/your-story.md)
-- [first-idea](slides/first-idea.md)
-- [next-step](slides/next-step.md)
+- [features](slides/features.md)
+- [what-is-nseq](slides/what-is-nseq.md)
+- [feature-one-tree](slides/feature-one-tree.md)
+- [feature-regex-engine](slides/feature-regex-engine.md)
+- [feature-sound-conflicts](slides/feature-sound-conflicts.md)
+- [feature-checked](slides/feature-checked.md)
+- [the-setting](slides/the-setting.md)
+- [three-eras](slides/three-eras.md)
+- [who-built-it](slides/who-built-it.md)
+- [after-the-release](slides/after-the-release.md)
+- [nseq-inventory](slides/nseq-inventory.md)
+- [inspiration-one-search](slides/inspiration-one-search.md)
+- [into-nseq](slides/into-nseq.md)
+- [query-flow](slides/query-flow.md)
+- [string-solver-selection](slides/string-solver-selection.md)
+- [theory-intake](slides/theory-intake.md)
+- [axioms-and-skolems](slides/axioms-and-skolems.md)
+- [ambient-arithmetic](slides/ambient-arithmetic.md)
+- [models-from-snapshots](slides/models-from-snapshots.md)
+- [search-core](slides/search-core.md)
+- [search-tree](slides/search-tree.md)
+- [solver-lineup](slides/solver-lineup.md)
+- [dependency-cores](slides/dependency-cores.md)
+- [unsat-cache](slides/unsat-cache.md)
+- [word-facets](slides/word-facets.md)
+- [word-equations](slides/word-equations.md)
+- [powers](slides/powers.md)
+- [facet-zoo](slides/facet-zoo.md)
+- [regex-engine](slides/regex-engine.md)
+- [regex-membership](slides/regex-membership.md)
+- [length-abstraction](slides/length-abstraction.md)
+- [monadic-decomposition](slides/monadic-decomposition.md)
+- [membership-splits](slides/membership-splits.md)
+- [proofs](slides/proofs.md)
+- [proof-dag](slides/proof-dag.md)
+- [proof-audit](slides/proof-audit.md)
+- [certificate-gap](slides/certificate-gap.md)
+- [lean](slides/lean.md)
+- [lean-walk-invariant](slides/lean-walk-invariant.md)
+- [lean-regex-models](slides/lean-regex-models.md)
+- [lean-growth](slides/lean-growth.md)
+- [the-whole](slides/the-whole.md)
+- [handoffs](slides/handoffs.md)
+- [test-and-tooling](slides/test-and-tooling.md)
+- [results](slides/results.md)
+- [open-problems](slides/open-problems.md)
