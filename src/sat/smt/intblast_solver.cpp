@@ -504,29 +504,60 @@ namespace intblast {
     }
 
     void solver::add_value_plugin(euf::enode* n, model& mdl, expr_ref_vector& values) {
+        get_value_plugin(n, values);
+    }
+
+    expr* solver::get_value_plugin(euf::enode* n, expr_ref_vector& values) {
+        unsigned id = n->get_root_id();
+        if (expr* v = values.get(id, nullptr))
+            return v;
+        expr* e = n->get_expr();
         expr_ref value(m);
-        if (n->interpreted())
-            value = n->get_expr();
-        else if (to_app(n->get_expr())->get_family_id() == bv.get_family_id()) {
+        arith::arith_value av(ctx);
+        rational r;
+        auto has_int_value = [&](expr* t) {
+            return a.is_numeral(t, r) || (ctx.get_enode(t) && av.get_value(t, r));
+        };
+        // The integer that represents the class is ubv2int, or the translation, of one of its
+        // terms. Neither has to be internalized for a given term.
+        for (euf::enode* sib : euf::enode_class(n)) {
+            expr* s = sib->get_expr();
+            expr_ref b2i(bv.mk_ubv2int(s), m);
+            if (sib->interpreted())
+                value = s;
+            else if (has_int_value(b2i) || (m_translator.is_translated(s) && has_int_value(m_translator.translated(s))))
+                value = bv.mk_numeral(mod(r, rational::power_of_two(bv.get_bv_size(s))), bv.get_bv_size(s));
+            if (value)
+                break;
+        }
+        // Otherwise compute the value from the arguments. Recurse on the arguments of the term n,
+        // not of its root: a class can contain an argument of its own terms, as in x = x + y,
+        // but terms get smaller.
+        if (!value && m.is_ite(e)) {
+            for (unsigned i = 1; i <= 2 && !value; ++i)
+                if (n->get_arg(i)->get_root() == n->get_root())
+                    value = get_value_plugin(n->get_arg(i), values);
+        }
+        else if (!value && to_app(e)->get_family_id() == bv.get_family_id()) {
             bv_rewriter rw(m);
             rw.set_mkbv2num(true);
             expr_ref_vector args(m);
-            for (auto arg : euf::enode_args(n))
-                args.push_back(values.get(arg->get_root_id()));
+            for (auto arg : euf::enode_args(n)) {
+                expr* x = arg->get_expr();
+                if (bv.is_bv(x))
+                    args.push_back(get_value_plugin(arg, values));
+                else if (a.is_int(x) && has_int_value(x))
+                    args.push_back(a.mk_int(r));
+                else
+                    args.push_back(values.get(arg->get_root_id()));
+            }
             rw.mk_app(n->get_decl(), args.size(), args.data(), value);
         }
-        else {
-            expr_ref bv2int(bv.mk_ubv2int(n->get_expr()), m);
-            euf::enode* b2i = ctx.get_enode(bv2int);
-            SASSERT(b2i);
-            VERIFY(b2i);
-            arith::arith_value av(ctx);
-            rational r;
-            VERIFY(av.get_value(b2i->get_expr(), r));
-            value = bv.mk_numeral(r, bv.get_bv_size(n->get_expr()));
-        }
-        values.set(n->get_root_id(), value);
+        VERIFY(value);
+        values.reserve(id + 1);
+        values.set(id, value);
         TRACE(model, tout << "add_value " << ctx.bpp(n) << " := " << value << "\n");
+        return values.get(id);
     }
 
     void solver::finalize_model(model& mdl) {
