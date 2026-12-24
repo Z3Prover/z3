@@ -6936,6 +6936,49 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The verified route derives Z3's congruence of two equality atoms (2026-12-23)
+
+Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`):
+no change to the checker, its proof, `refcheck.py`, the certificate format or a
+limit, and nothing asserted. To Z3's congruence closure an equality atom is an
+application of `=`; a congruence of two atoms that a refutation used ten times
+is stated as a clause (dynamic Ackermannization, `euf_ackerman.cpp`): `(not (=
+a b))` or `(= (= c a) (= c b))` with the hint `(euf (= a b) (not I) (cc I))`,
+`I` the conclusion, used afterwards through the gate clauses of `I`. The
+normalizer's congruence step is about uninterpreted functions and the
+conclusion is no atom of a linear lemma, so the step ended as `euf lemma not
+justified`: 13 files of the sample (8 QF_UF qg5, 4 QF_AUFLIA swap, 1 QF_AX
+swap) rejected for 2 to 11 such steps each. `Normalizer.equality_atoms` now
+derives the lemma with the steps the checker has: for the other literals `P`
+and the atoms `E`, `F`, the linear lemmas `P or (not E) or F` and `P or E or
+(not F)` (transitivity with one disequality, `s` steps), the tautologies `I or
+E or F` and `I or (not E) or (not F)` (`t` steps, by the key of the
+equivalence), and two unit propagations, the first for the case that `E` is
+false. Six steps a lemma, no search, tried after the linear lemma and the
+tautology and only for a clause with a literal of that shape, so an `euf`
+lemma that is not justified costs what it did. The derivation reads one clause
+and believes no hint, so a clause that is no congruence stays a failed step.
+Z3 logs the lemma without a premise that is true at level 0
+(`sat::solver::mk_clause_core` drops the false literal unless it runs in trim
+mode; the hint keeps it; 3 of 207 such lemmas in the untrimmed logs of 33
+sample files): for those the clause the hint lists is derived the same way,
+last, after everything else failed, and the logged clause follows from it by
+unit propagation (found in review; without it the Lean Arena's cut-outs of
+such steps stayed `euf lemma not justified`). On the trimmed logs saved by the
+last sweep of the sample (182
+files with a log, same limits): 112 -> 125 certified, the 13 files, none lost;
+134 certificates are the same bytes, the normalizer takes 103.9 s before and
+101.4 s after over all files, and no `euf lemma not justified` is left on
+them. Not read: atoms over formulas (an equivalence of two equivalences; one
+in the untrimmed log of gensys_brn023, none in a trimmed log) and an
+equivalence with a negated side. Tests:
+`test_proof_to_lean_checker_equality_atoms.py` (10 lemmas in the shapes of the
+sample logs with either atom true, each assertion left out, 8 clauses that are
+no congruence with and without the `cc` term, every such lemma of Z3's log of
+two small inputs with its mutant, two sample files, the lemma read from its
+clause alone, the lemma logged without a premise by hand and by Z3), three
+arena tests under `log-euf-cc`.
+
 ### The verified route reads array extensionality (2026-12-23)
 
 Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`):

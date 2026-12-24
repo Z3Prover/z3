@@ -1445,7 +1445,11 @@ class Normalizer:
         step of its hint (euf: congruence, arith: a quotient's definition, array:
         read-over-write, nla: a product), then as a linear lemma: the logged clause, then the
         literals the hint lists when they are another clause, from which the logged one is to
-        follow by unit propagation.
+        follow by unit propagation. An euf lemma that is neither is tried as Z3's congruence of
+        two equality atoms (`equality_atoms`): the logged clause, and last, when nothing else
+        justified it, the hint's clause (Z3 leaves a premise that is true at level 0 out of the
+        logged clause and keeps it in the hint). The hint's clause is derived like any other,
+        so nothing the hint says is taken on trust.
 
         The hint `nla` is the one whose literals are not read (`hint_literals` is not called for
         it): it carries a polynomial refutation, which says what Z3 did and is not checked, and
@@ -1485,6 +1489,11 @@ class Normalizer:
         if got is not None:
             return got
         got = self.theory(lemma) if premises and sorted(lemma) != sorted(lits) else None
+        if got is None and name == "euf":
+            # no linear lemma and no tautology: a congruence of `=` over two equality atoms
+            got = self.equality_atoms(lits)
+            if got is not None:
+                return got
         if got is None and name == "euf" and self.g.products:
             # a congruence of `*`: the equality of two factors multiplied by the others
             got = self.product(lits)
@@ -1507,6 +1516,10 @@ class Normalizer:
             if got is not None:
                 return got
             got = self.rounded(lemma) if premises and sorted(lemma) != sorted(lits) else None
+        if got is None and name == "euf" and premises and sorted(lemma) != sorted(lits):
+            # the congruence of two equality atoms, logged without a premise that is true at
+            # level 0: the hint lists the whole lemma, and the logged clause follows from it
+            got = self.equality_atoms(lemma)
         if got is None:
             return self.fail(lits, "%s lemma not justified" % name)
         self.index(got)
@@ -1737,8 +1750,10 @@ class Normalizer:
         premises and the cc equalities so far by a linear step (transitivity is a Farkas sum). A
         hint need not list its cc terms in dependency order: those whose arguments do not follow
         yet are tried again after the others. Last, the lemma follows from the premises and the
-        cc equalities by a linear step and unit propagation. A cc over an interpreted head (`=`
-        on Bool terms, `+`) needs no step: equal terms have equal keys or linear forms.
+        cc equalities by a linear step and unit propagation. A cc over an interpreted head needs
+        no congruence step: equal sums have equal linear forms, and a cc over `=` (two equality
+        atoms with equal arguments) is either an intermediate fact of a linear lemma or the
+        lemma's conclusion, which `equality_atoms` derives.
 
         A pair of Bool arguments (two formula nodes, no linear forms) needs nothing when the two
         have one key ((= x y) and (= y x), which Z3 justifies with a `comm` term). Otherwise Z3's
@@ -1886,6 +1901,58 @@ class Normalizer:
             self.retract(start, indexed)
             return None
         return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+
+    def equality_atoms(self, lits):
+        """The steps of an euf lemma that concludes an equivalence of two equality atoms: Z3's
+        congruence of `=` itself, (not (= a b)) or (= (= c a) (= c b)), which it states as a
+        clause once a refutation has used it often (dynamic Ackermannization; the hint is
+        (euf (= a b) (not I) (cc I)) for the conclusion I). Returns the id of the lemma's step,
+        or None with nothing emitted.
+
+        The lemma is derived, not assumed: with P the other literals and E, F the two atoms,
+        the clauses P or (not E) or F and P or E or (not F) are linear lemmas (transitivity is a
+        Farkas sum; the false atom is a disequality, so each is a step with a split), the
+        clauses I or E or F and I or (not E) or (not F) are tautologies by the key of the
+        equivalence, and two unit propagations give the lemma: the first over the case that E
+        is false, the second from its result. Only the clause `lits` is read: a clause that is
+        no congruence has no such linear lemmas, whatever its hint says. (`infer` calls this
+        for the logged clause and, when Z3 left a premise that is true at level 0 out of it,
+        for the clause its hint lists, from which the logged one is then to follow by unit
+        propagation.) Atoms over formulas (an equality of two equivalences) are not read."""
+        g = self.g
+        for conclusion in lits:
+            if conclusion <= 0 or g.nodes[conclusion - 1][0] != "<=>":
+                continue
+            sides = [strip(g, a + 1) for a in g.nodes[conclusion - 1][1]]
+            if not all(positive and g.nodes[node][0] == "=" for node, positive in sides):
+                continue
+            first, second = (node + 1 for node, _ in sides)
+            rest = [l for l in lits if l != conclusion]
+            start, steps = len(self.out), []
+            for clause in (rest + [-first, second], rest + [first, -second]):
+                steps.append(self.theory(list(dict.fromkeys(clause))))
+                if steps[-1] is None:
+                    break
+            else:
+                for clause in ([conclusion, first, second], [conclusion, -first, -second]):
+                    clause = list(dict.fromkeys(clause))
+                    if self.k.valid([self.k.lit_key(l) for l in clause]):
+                        steps.append(self.emit("t", clause))
+            if len(steps) == 4:
+                # the four are this lemma's reasons only and are not indexed: later steps use
+                # the lemma. A lemma that has E or its complement among its literals needs no
+                # case
+                h = propagate(self.clauses, lits, steps, self.occurrences)
+                if h is None:
+                    case = lits + [first]
+                    h = propagate(self.clauses, case, steps, self.occurrences)
+                    if h is not None:
+                        steps.append(self.emit("r", case, " ; " + " ".join(map(str, h))))
+                        h = propagate(self.clauses, lits, steps[::-1], self.occurrences)
+                if h is not None:
+                    return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+            self.retract(start, ())
+        return None
 
     def fail(self, lits, reason):
         # the reason may hold a hint's name from the log: joined on whitespace, as a name of a node is

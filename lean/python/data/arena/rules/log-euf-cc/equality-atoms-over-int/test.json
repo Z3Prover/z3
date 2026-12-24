@@ -1,0 +1,12 @@
+{
+ "rule": "log euf cc",
+ "description": "a congruence of = over two equality atoms of Int terms: f(x) = e0 gives (f(x) = e1) = (e0 = e1), Z3's Ackermann lemma (six applications cannot take seven distinct values)",
+ "expect": {
+  "scripts": {
+   "with applications": "ACCEPT"
+  },
+  "verified": {
+   "with applications": "ACCEPT"
+  }
+ }
+}

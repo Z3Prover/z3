@@ -12,7 +12,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 185: 78 inference rules, 57 with a unit test; 177 unit tests, 141 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 186: 78 inference rules, 57 with a unit test; 180 unit tests, 144 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 31 accept, 8 partial, 1 fail, 17 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 18 accept, 6 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
@@ -1578,7 +1578,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll(x, Or(Not(x == a), P(x)))) == (ForAll(x, P(a))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="974.5" cy="726.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="726.0" r="1.9" fill="#c084fc"/></g>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 71 tests (70 aimed); accept: scripts 16, verified 18/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 74 tests (73 aimed); accept: scripts 16, verified 18/34</text>
 <g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
@@ -2607,12 +2607,15 @@ Route: verified checker (z3check): ACCEPT
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
 Classes of its steps (scripts / verified, steps):
-  equalities: ACCEPT / ACCEPT, 3
-  with applications: ACCEPT / ACCEPT, 6
+  equalities: ACCEPT / ACCEPT, 5
+  with applications: ACCEPT / ACCEPT, 10
 Unit tests (scripts / verified):
   log-euf-cc/argument-chain: ACCEPT / ACCEPT
   log-euf-cc/binary-congruence: ACCEPT / ACCEPT
   log-euf-cc/boolean-arguments: ACCEPT / ACCEPT
+  log-euf-cc/equality-atoms: ACCEPT / ACCEPT
+  log-euf-cc/equality-atoms-over-int: ACCEPT / ACCEPT
+  log-euf-cc/equality-atoms-without-premise: ACCEPT / ACCEPT
   log-euf-cc/nested-congruence: ACCEPT / ACCEPT
   log-euf-cc/select-equal-arrays: ACCEPT / ACCEPT
   log-euf-cc/select-index: ACCEPT / ACCEPT
@@ -2630,99 +2633,141 @@ Input: lean/python/data/arena/rules/log-euf-cc/argument-chain/input.smt2
 Exercises: x = y and y = z give f(x) = f(z): the arguments are equal by transitivity, through no literal of the lemma
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   with applications: ACCEPT (expects ACCEPT)
-    step Or(Not(x == y), Not(y == z), f(x) == f(z)): accepted, mutant rejected</title><circle cx="63.0" cy="908.8" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="63.0" cy="908.8" r="1.9" fill="#34d399"/></g>
+    step Or(Not(x == y), Not(y == z), f(x) == f(z)): accepted, mutant rejected</title><circle cx="63.8" cy="908.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="63.8" cy="908.7" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/binary-congruence scripts"><title>Unit test log-euf-cc/binary-congruence (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/binary-congruence/input.smt2
 Exercises: x = y gives g(x, z) = g(y, z)
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   with applications: ACCEPT (expects ACCEPT)
-    step Or(Not(x == y), g(x, z) == g(y, z)): accepted, mutant rejected</title><circle cx="57.4" cy="911.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="57.4" cy="911.1" r="1.9" fill="#34d399"/></g>
+    step Or(Not(x == y), g(x, z) == g(y, z)): accepted, mutant rejected</title><circle cx="59.6" cy="909.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="59.6" cy="909.9" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/boolean-arguments scripts"><title>Unit test log-euf-cc/boolean-arguments (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/boolean-arguments/input.smt2
 Exercises: p = q gives f(p) = f(q) for a Bool argument: one lemma from p and q both true, one from both false
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   with applications: ACCEPT (expects ACCEPT)
     step Or(q, p, f(p) == f(q)): accepted, mutant rejected
-    step Or(Not(q), Not(p), f(p) == f(q)): accepted, mutant rejected</title><circle cx="53.1" cy="915.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="53.1" cy="915.4" r="1.9" fill="#34d399"/></g>
+    step Or(Not(q), Not(p), f(p) == f(q)): accepted, mutant rejected</title><circle cx="55.8" cy="912.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="55.8" cy="912.3" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-euf-cc/equality-atoms scripts"><title>Unit test log-euf-cc/equality-atoms (rule log euf cc)
+Input: lean/python/data/arena/rules/log-euf-cc/equality-atoms/input.smt2
+Exercises: a congruence of = over two equality atoms: x = e0 gives (x = e1) = (e0 = e1), Z3&#x27;s Ackermann lemma (six cells cannot take seven distinct values)
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  equalities: ACCEPT (expects ACCEPT)
+    step Or(Not(x4 == e3), (x4 == e5) == (e3 == e5)): accepted, mutant rejected
+    step Or(Not(x0 == e2), (x0 == e4) == (e2 == e4)): accepted, mutant rejected</title><circle cx="53.0" cy="915.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="53.0" cy="915.6" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-euf-cc/equality-atoms-over-int scripts"><title>Unit test log-euf-cc/equality-atoms-over-int (rule log euf cc)
+Input: lean/python/data/arena/rules/log-euf-cc/equality-atoms-over-int/input.smt2
+Exercises: a congruence of = over two equality atoms of Int terms: f(x) = e0 gives (f(x) = e1) = (e0 = e1), Z3&#x27;s Ackermann lemma (six applications cannot take seven distinct values)
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  with applications: ACCEPT (expects ACCEPT)
+    step Or(Not(f(x4) == e3), (f(x4) == e5) == (e3 == e5)): accepted, mutant rejected
+    step Or(Not(f(x0) == e2), (f(x0) == e4) == (e2 == e4)): accepted, mutant rejected</title><circle cx="51.1" cy="919.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="51.1" cy="919.6" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-euf-cc/equality-atoms-without-premise scripts"><title>Unit test log-euf-cc/equality-atoms-without-premise (rule log euf cc)
+Input: lean/python/data/arena/rules/log-euf-cc/equality-atoms-without-premise/input.smt2
+Exercises: a congruence of = over two equality atoms logged without its premise: f(x0) = f(x1) is asserted, so Z3 leaves (not (= (f x0) (f x1))) out of the clause and keeps it in the hint (eight applications, two asserted equal to a third, cannot take seven distinct values)
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  with applications: ACCEPT (expects ACCEPT)
+    step (f(x0) == e4) == (f(x1) == e4): accepted, mutant rejected
+    step (f(x1) == e4) == (f(x2) == e4): accepted, mutant rejected</title><circle cx="50.5" cy="924.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="50.5" cy="924.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/nested-congruence scripts"><title>Unit test log-euf-cc/nested-congruence (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/nested-congruence/input.smt2
 Exercises: x = y gives f(f(x)) = f(f(y)): two congruences in one lemma, the second through the first
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   with applications: ACCEPT (expects ACCEPT)
-    step Or(Not(x == y), f(f(x)) == f(f(y))): accepted, mutant rejected</title><circle cx="50.8" cy="921.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="50.8" cy="921.0" r="1.9" fill="#34d399"/></g>
+    step Or(Not(x == y), f(f(x)) == f(f(y))): accepted, mutant rejected</title><circle cx="51.1" cy="928.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="51.1" cy="928.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/select-equal-arrays scripts"><title>Unit test log-euf-cc/select-equal-arrays (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/select-equal-arrays/input.smt2
 Exercises: A = B gives (select A x) = (select B x) by congruence in the array argument
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   equalities: ACCEPT (expects ACCEPT)
-    step Or(Not(A == B), A[x] == B[x]): accepted, mutant rejected</title><circle cx="50.8" cy="927.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="50.8" cy="927.0" r="1.9" fill="#34d399"/></g>
+    step Or(Not(A == B), A[x] == B[x]): accepted, mutant rejected</title><circle cx="53.0" cy="932.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="53.0" cy="932.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/select-index scripts"><title>Unit test log-euf-cc/select-index (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/select-index/input.smt2
 Exercises: i = j gives (select A i) = (select A j) by congruence
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   equalities: ACCEPT (expects ACCEPT)
-    step Or(Not(i == j), A[i] == A[j]): accepted, mutant rejected</title><circle cx="53.1" cy="932.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="53.1" cy="932.6" r="1.9" fill="#34d399"/></g>
+    step Or(Not(i == j), A[i] == A[j]): accepted, mutant rejected</title><circle cx="55.8" cy="935.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="55.8" cy="935.7" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/sort-congruence scripts"><title>Unit test log-euf-cc/sort-congruence (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/sort-congruence/input.smt2
 Exercises: a = b gives f(a) = f(b) for a function from an uninterpreted sort to itself
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   with applications: ACCEPT (expects ACCEPT)
-    step Or(Not(a == b), f(a) == f(b)): accepted, mutant rejected</title><circle cx="57.4" cy="936.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="57.4" cy="936.9" r="1.9" fill="#34d399"/></g>
+    step Or(Not(a == b), f(a) == f(b)): accepted, mutant rejected</title><circle cx="59.6" cy="938.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="59.6" cy="938.1" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/sort-ite-branches scripts"><title>Unit test log-euf-cc/sort-ite-branches (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/sort-ite-branches/input.smt2
 Exercises: a = b over an uninterpreted sort gives ((ite p a b) = b) = ((ite p a b) = a): a congruence of the equality itself, no function applied
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   equalities: ACCEPT (expects ACCEPT)
-    step Or(If(p, a, b) == b, Not(If(p, a, b) == a), Not(a == b)): accepted, mutant rejected</title><circle cx="63.0" cy="939.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="63.0" cy="939.2" r="1.9" fill="#34d399"/></g>
+    step Or(If(p, a, b) == b, Not(If(p, a, b) == a), Not(a == b)): accepted, mutant rejected</title><circle cx="63.8" cy="939.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="63.8" cy="939.3" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/argument-chain verified"><title>Unit test log-euf-cc/argument-chain (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/argument-chain/input.smt2
 Exercises: x = y and y = z give f(x) = f(z): the arguments are equal by transitivity, through no literal of the lemma
 Route: verified checker (z3check): ACCEPT
   with applications: ACCEPT (expects ACCEPT)
-    step Or(Not(x == y), Not(y == z), f(x) == f(z)): accepted, mutant rejected</title><circle cx="69.0" cy="908.8" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="69.0" cy="908.8" r="1.9" fill="#34d399"/></g>
+    step Or(Not(x == y), Not(y == z), f(x) == f(z)): accepted, mutant rejected</title><circle cx="68.2" cy="908.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="68.2" cy="908.7" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/binary-congruence verified"><title>Unit test log-euf-cc/binary-congruence (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/binary-congruence/input.smt2
 Exercises: x = y gives g(x, z) = g(y, z)
 Route: verified checker (z3check): ACCEPT
   with applications: ACCEPT (expects ACCEPT)
-    step Or(Not(x == y), g(x, z) == g(y, z)): accepted, mutant rejected</title><circle cx="74.6" cy="911.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="74.6" cy="911.1" r="1.9" fill="#34d399"/></g>
+    step Or(Not(x == y), g(x, z) == g(y, z)): accepted, mutant rejected</title><circle cx="72.4" cy="909.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="72.4" cy="909.9" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/boolean-arguments verified"><title>Unit test log-euf-cc/boolean-arguments (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/boolean-arguments/input.smt2
 Exercises: p = q gives f(p) = f(q) for a Bool argument: one lemma from p and q both true, one from both false
 Route: verified checker (z3check): ACCEPT
   with applications: ACCEPT (expects ACCEPT)
     step Or(q, p, f(p) == f(q)): accepted, mutant rejected
-    step Or(Not(q), Not(p), f(p) == f(q)): accepted, mutant rejected</title><circle cx="78.9" cy="915.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="78.9" cy="915.4" r="1.9" fill="#34d399"/></g>
+    step Or(Not(q), Not(p), f(p) == f(q)): accepted, mutant rejected</title><circle cx="76.2" cy="912.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="76.2" cy="912.3" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-euf-cc/equality-atoms verified"><title>Unit test log-euf-cc/equality-atoms (rule log euf cc)
+Input: lean/python/data/arena/rules/log-euf-cc/equality-atoms/input.smt2
+Exercises: a congruence of = over two equality atoms: x = e0 gives (x = e1) = (e0 = e1), Z3&#x27;s Ackermann lemma (six cells cannot take seven distinct values)
+Route: verified checker (z3check): ACCEPT
+  equalities: ACCEPT (expects ACCEPT)
+    step Or(Not(x4 == e3), (x4 == e5) == (e3 == e5)): accepted, mutant rejected
+    step Or(Not(x0 == e2), (x0 == e4) == (e2 == e4)): accepted, mutant rejected</title><circle cx="79.0" cy="915.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="79.0" cy="915.6" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-euf-cc/equality-atoms-over-int verified"><title>Unit test log-euf-cc/equality-atoms-over-int (rule log euf cc)
+Input: lean/python/data/arena/rules/log-euf-cc/equality-atoms-over-int/input.smt2
+Exercises: a congruence of = over two equality atoms of Int terms: f(x) = e0 gives (f(x) = e1) = (e0 = e1), Z3&#x27;s Ackermann lemma (six applications cannot take seven distinct values)
+Route: verified checker (z3check): ACCEPT
+  with applications: ACCEPT (expects ACCEPT)
+    step Or(Not(f(x4) == e3), (f(x4) == e5) == (e3 == e5)): accepted, mutant rejected
+    step Or(Not(f(x0) == e2), (f(x0) == e4) == (e2 == e4)): accepted, mutant rejected</title><circle cx="80.9" cy="919.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="80.9" cy="919.6" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-euf-cc/equality-atoms-without-premise verified"><title>Unit test log-euf-cc/equality-atoms-without-premise (rule log euf cc)
+Input: lean/python/data/arena/rules/log-euf-cc/equality-atoms-without-premise/input.smt2
+Exercises: a congruence of = over two equality atoms logged without its premise: f(x0) = f(x1) is asserted, so Z3 leaves (not (= (f x0) (f x1))) out of the clause and keeps it in the hint (eight applications, two asserted equal to a third, cannot take seven distinct values)
+Route: verified checker (z3check): ACCEPT
+  with applications: ACCEPT (expects ACCEPT)
+    step (f(x0) == e4) == (f(x1) == e4): accepted, mutant rejected
+    step (f(x1) == e4) == (f(x2) == e4): accepted, mutant rejected</title><circle cx="81.5" cy="924.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="81.5" cy="924.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/nested-congruence verified"><title>Unit test log-euf-cc/nested-congruence (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/nested-congruence/input.smt2
 Exercises: x = y gives f(f(x)) = f(f(y)): two congruences in one lemma, the second through the first
 Route: verified checker (z3check): ACCEPT
   with applications: ACCEPT (expects ACCEPT)
-    step Or(Not(x == y), f(f(x)) == f(f(y))): accepted, mutant rejected</title><circle cx="81.2" cy="921.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="81.2" cy="921.0" r="1.9" fill="#34d399"/></g>
+    step Or(Not(x == y), f(f(x)) == f(f(y))): accepted, mutant rejected</title><circle cx="80.9" cy="928.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="80.9" cy="928.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/select-equal-arrays verified"><title>Unit test log-euf-cc/select-equal-arrays (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/select-equal-arrays/input.smt2
 Exercises: A = B gives (select A x) = (select B x) by congruence in the array argument
 Route: verified checker (z3check): ACCEPT
   equalities: ACCEPT (expects ACCEPT)
-    step Or(Not(A == B), A[x] == B[x]): accepted, mutant rejected</title><circle cx="81.2" cy="927.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="81.2" cy="927.0" r="1.9" fill="#34d399"/></g>
+    step Or(Not(A == B), A[x] == B[x]): accepted, mutant rejected</title><circle cx="79.0" cy="932.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="79.0" cy="932.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/select-index verified"><title>Unit test log-euf-cc/select-index (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/select-index/input.smt2
 Exercises: i = j gives (select A i) = (select A j) by congruence
 Route: verified checker (z3check): ACCEPT
   equalities: ACCEPT (expects ACCEPT)
-    step Or(Not(i == j), A[i] == A[j]): accepted, mutant rejected</title><circle cx="78.9" cy="932.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="78.9" cy="932.6" r="1.9" fill="#34d399"/></g>
+    step Or(Not(i == j), A[i] == A[j]): accepted, mutant rejected</title><circle cx="76.2" cy="935.7" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="76.2" cy="935.7" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/sort-congruence verified"><title>Unit test log-euf-cc/sort-congruence (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/sort-congruence/input.smt2
 Exercises: a = b gives f(a) = f(b) for a function from an uninterpreted sort to itself
 Route: verified checker (z3check): ACCEPT
   with applications: ACCEPT (expects ACCEPT)
-    step Or(Not(a == b), f(a) == f(b)): accepted, mutant rejected</title><circle cx="74.6" cy="936.9" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="74.6" cy="936.9" r="1.9" fill="#34d399"/></g>
+    step Or(Not(a == b), f(a) == f(b)): accepted, mutant rejected</title><circle cx="72.4" cy="938.1" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="72.4" cy="938.1" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf-cc/sort-ite-branches verified"><title>Unit test log-euf-cc/sort-ite-branches (rule log euf cc)
 Input: lean/python/data/arena/rules/log-euf-cc/sort-ite-branches/input.smt2
 Exercises: a = b over an uninterpreted sort gives ((ite p a b) = b) = ((ite p a b) = a): a congruence of the equality itself, no function applied
 Route: verified checker (z3check): ACCEPT
   equalities: ACCEPT (expects ACCEPT)
-    step Or(If(p, a, b) == b, Not(If(p, a, b) == a), Not(a == b)): accepted, mutant rejected</title><circle cx="69.0" cy="939.2" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="69.0" cy="939.2" r="1.9" fill="#34d399"/></g>
+    step Or(If(p, a, b) == b, Not(If(p, a, b) == a), Not(a == b)): accepted, mutant rejected</title><circle cx="68.2" cy="939.3" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="68.2" cy="939.3" r="1.9" fill="#34d399"/></g>
 <g data-rule="log euf comm"><title>log euf comm: an equality lemma that uses congruence up to commutativity (comm)
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
@@ -3215,7 +3260,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <tr><td><code>log nla</code></td><td>Clause log (sat.smt)</td><td>a nonlinear arithmetic lemma</td><td><span class="s" style="background:#f87171"></span>FAIL</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>0/2 / 2/2</td><td>3: <code>application-factor</code>, <code>prime-product</code>, <code>square-seven</code></td></tr>
 <tr><td><code>log arith</code></td><td>Clause log (sat.smt)</td><td>an arithmetic lemma without a named hint</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>1/1 / 1/1</td><td>2: <code>mod-above-divisor</code>, <code>negative-divisor</code></td></tr>
 <tr><td><code>log euf</code></td><td>Clause log (sat.smt)</td><td>an equality lemma by transitivity, without congruence</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>1/1 / 1/1</td><td>4: <code>array-equality-chain</code>, <code>division-equality</code>, <code>equality-without-integer-root</code>, <code>int-transitive-chain</code></td></tr>
-<tr><td><code>log euf cc</code></td><td>Clause log (sat.smt)</td><td>an equality lemma that uses congruence (cc)</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>8: <code>argument-chain</code>, <code>binary-congruence</code>, <code>boolean-arguments</code>, <code>nested-congruence</code>, <code>select-equal-arrays</code>, <code>select-index</code>, <code>sort-congruence</code>, <code>sort-ite-branches</code></td></tr>
+<tr><td><code>log euf cc</code></td><td>Clause log (sat.smt)</td><td>an equality lemma that uses congruence (cc)</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>11: <code>argument-chain</code>, <code>binary-congruence</code>, <code>boolean-arguments</code>, <code>equality-atoms</code>, <code>equality-atoms-over-int</code>, <code>equality-atoms-without-premise</code>, <code>nested-congruence</code>, <code>select-equal-arrays</code>, <code>select-index</code>, <code>sort-congruence</code>, <code>sort-ite-branches</code></td></tr>
 <tr><td><code>log euf comm</code></td><td>Clause log (sat.smt)</td><td>an equality lemma that uses congruence up to commutativity (comm)</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>2/2 / 2/2</td><td>3: <code>equality-argument</code>, <code>equality-argument-beside-a-premise</code>, <code>swapped-equalities</code></td></tr>
 <tr><td><code>log alldiff</code></td><td>Clause log (sat.smt)</td><td>a lemma of distinct: two of its arguments are equal</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/log-alldiff/TEST/</code>)</td></tr>
 <tr><td><code>log array</code></td><td>Clause log (sat.smt)</td><td>an array axiom: read over write, extensionality</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td>1/4 / 4/4</td><td>4: <code>extensionality-after-write</code>, <code>extensionality-over-a-sort</code>, <code>select-at-either-index</code>, <code>select-of-stored-array</code></td></tr>
