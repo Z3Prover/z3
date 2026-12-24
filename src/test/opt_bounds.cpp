@@ -1925,6 +1925,34 @@ static void ensure_symbolic_bounds(opt_fixture& f, unsigned h, int infinity, int
     }
 }
 
+// The strict optimum of x with |x| > x is 0 - epsilon / 2. The bound that validates it does not imply x >= 0,
+// so x <= 0 must not fix x to 0 in a check with an assumption.
+static void tst_strict_optimum_with_assumption() {
+    for (unsigned seed = 0; seed < 4; ++seed) {
+        opt_fixture f;
+        Z3_params p = Z3_mk_params(f.ctx);
+        Z3_params_inc_ref(f.ctx, p);
+        Z3_params_set_uint(f.ctx, p, f.symbol("smt.random_seed"), seed);
+        Z3_optimize_set_params(f.ctx, f.opt, p);
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        Z3_params_dec_ref(f.ctx, p);
+
+        Z3_ast x = f.real("x"), zero = f.num(0);
+        Z3_ast g = Z3_mk_const(f.ctx, f.symbol("g"), Z3_mk_bool_sort(f.ctx));
+        Z3_ast abs_x = Z3_mk_ite(f.ctx, Z3_mk_le(f.ctx, x, zero), Z3_mk_unary_minus(f.ctx, x), x);
+        f.add(Z3_mk_gt(f.ctx, abs_x, x));
+        f.objective(x);
+        ENSURE(Z3_optimize_check(f.ctx, f.opt, 1, &g) == Z3_L_TRUE);
+        Z3_model m = Z3_optimize_get_model(f.ctx, f.opt);
+        ENSURE(m);
+        Z3_model_inc_ref(f.ctx, m);
+        Z3_ast value = nullptr;
+        ENSURE(Z3_model_eval(f.ctx, m, x, true, &value));
+        ENSURE(Z3_algebraic_is_neg(f.ctx, value));
+        Z3_model_dec_ref(f.ctx, m);
+    }
+}
+
 // Unconstrained max/min must yield +/-oo. Strict bounds x<1 and x>1 must
 // yield 1-epsilon and 1+epsilon, with matching scalar/vector encodings.
 static void tst_infinity_and_epsilon() {
@@ -3057,6 +3085,7 @@ void tst_opt_bounds() {
     tst_nested_objective();
     tst_rational_bounds();
     tst_infinity_and_epsilon();
+    tst_strict_optimum_with_assumption();
     tst_lex_epsilon_bounds();
     tst_strict_bound_models();
     tst_symba_bounds();
