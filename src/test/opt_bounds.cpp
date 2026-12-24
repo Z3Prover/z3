@@ -2419,6 +2419,66 @@ static void tst_bounded_integer_ite() {
     }
 }
 
+// The model of a check has the value that is reported as the optimum of its objective,
+// also when the search takes this value from a model that is updated afterwards.
+static void tst_model_reaches_optimum() {
+    for (unsigned seed = 0; seed < 6; ++seed) {
+        auto set_seed = [&](opt_fixture& f) {
+            Z3_params p = Z3_mk_params(f.ctx);
+            Z3_params_inc_ref(f.ctx, p);
+            Z3_params_set_uint(f.ctx, p, f.symbol("smt.random_seed"), seed);
+            Z3_optimize_set_params(f.ctx, f.opt, p);
+            ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+            Z3_params_dec_ref(f.ctx, p);
+        };
+        {
+            // Lexicographic: the least square of 3 <= y <= 7 is 9.
+            opt_fixture f;
+            set_seed(f);
+            Z3_sort ints = Z3_mk_int_sort(f.ctx);
+            auto num = [&](int n) { return Z3_mk_int(f.ctx, n, ints); };
+            Z3_ast y = Z3_mk_const(f.ctx, f.symbol("y"), ints);
+            Z3_ast v = Z3_mk_const(f.ctx, f.symbol("v"), ints);
+            Z3_ast v_mod_4 = Z3_mk_mod(f.ctx, v, num(4));
+            Z3_ast y_squared = f.square(y);
+            Z3_ast distinct[] = {y, v};
+            f.add(Z3_mk_le(f.ctx, num(1), v));
+            f.add(Z3_mk_le(f.ctx, v, num(7)));
+            unsigned first = f.objective(v_mod_4, false);
+            unsigned second = f.objective(y_squared, false);
+            f.add(Z3_mk_distinct(f.ctx, 2, distinct));
+            f.add(Z3_mk_le(f.ctx, num(3), y));
+            f.add(Z3_mk_le(f.ctx, y, num(7)));
+            ENSURE(f.check() == Z3_L_TRUE);
+            ensure_finite_bounds(f, first, f.num(0), Z3_INT_SORT);
+            ensure_finite_bounds(f, second, f.num(9), Z3_INT_SORT);
+            ensure_model_value(f, v_mod_4, num(0));
+            ensure_model_value(f, y_squared, num(9));
+        }
+        {
+            // Box: the second check returns the model of the second objective.
+            opt_fixture f("box");
+            set_seed(f);
+            Z3_sort ints = Z3_mk_int_sort(f.ctx);
+            auto num = [&](int n) { return Z3_mk_int(f.ctx, n, ints); };
+            Z3_ast y = Z3_mk_const(f.ctx, f.symbol("y"), ints);
+            Z3_ast v = Z3_mk_const(f.ctx, f.symbol("v"), ints);
+            Z3_ast factors[] = {Z3_mk_mod(f.ctx, num(1), y), y};
+            Z3_ast product = Z3_mk_mul(f.ctx, 2, factors);
+            f.add(Z3_mk_le(f.ctx, num(0), v));
+            f.add(Z3_mk_le(f.ctx, v, num(10)));
+            f.objective(product, false);
+            f.add(Z3_mk_le(f.ctx, num(-3), y));
+            f.add(Z3_mk_le(f.ctx, y, num(-2)));
+            f.objective(product, true);
+            ENSURE(f.check() == Z3_L_TRUE);
+            ensure_model_value(f, product, num(-3));
+            ENSURE(f.check() == Z3_L_TRUE);
+            ensure_model_value(f, product, num(-2));
+        }
+    }
+}
+
 static void tst_min_max_ite_sums() {
     struct test_case {
         char const* constraints;
@@ -2717,6 +2777,8 @@ void tst_opt_bounds() {
     tst_bounded_integer_ite();
     tst_maxsmt_mutex_existing_disjunction();
     tst_min_max_ite_sums();
+    std::cout << "opt_bounds: models that reach the reported optimum\n";
+    tst_model_reaches_optimum();
     std::cout << "opt_bounds: finite open bounds and polynomial objectives\n";
     tst_open_bounds();
     tst_open_polynomial_objectives();
