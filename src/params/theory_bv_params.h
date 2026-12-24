@@ -43,6 +43,14 @@ struct theory_bv_params {
     
     void updt_params(params_ref const & p);
 
+    // Does p, or the global module smt, select intblast (smt.bv.solver=2)?
+    static bool is_intblast(params_ref const & p);
+
+    // Rewriter defaults for goals that intblast solves; a value the user gives replaces them.
+    // bv_le2extract splits an unsigned bound into a bound on the low bits and an equality on
+    // the high bits. This suits bit-blasting, but intblast translates each extract to div and mod.
+    static void set_intblast_defaults(params_ref & p);
+
     void display(std::ostream & out) const;
 };
 

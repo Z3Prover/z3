@@ -29,6 +29,9 @@ Abstract:
     - The SMT core read arithmetic values for intblast from the LP solver
       even when nlsat had certified the model, so the bit-vector model did not
       match the integer one (theory_lra::get_value ignored use_nra_model).
+    - Plain (check-sat) dropped smt.bv.solver=2 for bit-vector goals: the default
+      tactic, the tactics for QF_BV, QF_ABV, QF_AUFBV and QF_UFBV, and the
+      incremental solver for QF_BV sent them to the SAT solver.
     - Known answers for band and shifts, whose operands are no longer wrapped in
       mod 2^sz when they are already in range.
 
@@ -41,6 +44,7 @@ Abstract:
 #include "ast/rewriter/bv2int_translator.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "params/theory_bv_params.h"
 #include "util/debug.h"
 #include <iostream>
 #include <string>
@@ -422,11 +426,90 @@ namespace {
             "(check-sat)", true);
         ENSURE(r == "sat\n");
     }
+
+    // Checks a satisfiable bit-vector goal and returns whether the arithmetic solver
+    // got bounds, which is the case for intblast and not for bit-blasting.
+    bool uses_intblast(char const* logic, char const* decls, bool incremental, bool sat_core, char const* bv_solver) {
+        Z3_global_param_reset_all();
+        Z3_global_param_set("sat.smt", sat_core ? "true" : "false");
+        Z3_global_param_set("smt.bv.solver", bv_solver);
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_solver s = logic ? Z3_mk_solver_for_logic(ctx, Z3_mk_string_symbol(ctx, logic)) : Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, s);
+        Z3_solver_from_string(ctx, s, decls);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        if (incremental)
+            Z3_solver_push(ctx, s);
+        ENSURE(Z3_solver_check(ctx, s) == Z3_L_TRUE);
+        Z3_stats st = Z3_solver_get_statistics(ctx, s);
+        Z3_stats_inc_ref(ctx, st);
+        bool found = false;
+        for (unsigned i = 0; i < Z3_stats_size(ctx, st); ++i)
+            found |= std::string(Z3_stats_get_key(ctx, st, i)) == "arith-lower";
+        Z3_stats_dec_ref(ctx, st);
+        Z3_solver_dec_ref(ctx, s);
+        Z3_del_context(ctx);
+        Z3_global_param_reset_all();
+        return found;
+    }
+
+    void test_dispatch() {
+        char const* bv =
+            "(declare-const a (_ BitVec 8))(declare-const b (_ BitVec 8))"
+            "(assert (bvugt (bvmul a b) #x45))(assert (bvult (bvadd a b) #x20))(assert (bvult a b))";
+        // the function and the array can be eliminated by ackermannization
+        std::string uf = std::string(bv) + "(declare-fun f ((_ BitVec 8)) (_ BitVec 8))(assert (bvult (f a) (f b)))";
+        std::string arr = std::string(bv) + "(declare-const m (Array (_ BitVec 8) (_ BitVec 8)))"
+            "(assert (bvult (select m a) (select m b)))";
+        struct { char const* logic; char const* decls; } const goals[] = {
+            { nullptr, bv }, { "QF_BV", bv }, { "QF_UFBV", uf.c_str() }, { "QF_ABV", arr.c_str() },
+            { "QF_AUFBV", arr.c_str() }, { nullptr, arr.c_str() } };
+        bool all_ok = true;
+        for (auto const& [logic, decls] : goals)
+            for (bool incremental : { false, true })
+                for (bool sat_core : { false, true })
+                    for (char const* bv_solver : { "0", "2" }) {
+                        bool intblast = bv_solver[0] == '2';
+                        if (uses_intblast(logic, decls, incremental, sat_core, bv_solver) == intblast)
+                            continue;
+                        all_ok = false;
+                        std::cerr << "dispatch: logic " << (logic ? logic : "none") << " incremental " << incremental
+                                  << " sat_core " << sat_core << " bv.solver " << bv_solver << "\n";
+                    }
+        ENSURE(all_ok);
+    }
+
+    // intblast keeps an unsigned bound whole, unless the user asks for bv_le2extract.
+    void test_intblast_rewriter_defaults() {
+        ast_manager m;
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        expr_ref x(m.mk_const("x", bv.mk_sort(8)), m);
+        expr_ref le(bv.mk_ule(x, bv.mk_numeral(4, 8)), m);
+        auto is_kept = [&](params_ref const& p) {
+            th_rewriter rw(m, p);
+            expr_ref r(le);
+            rw(r);
+            return r == le;
+        };
+        params_ref p;
+        ENSURE(!is_kept(p));
+        theory_bv_params::set_intblast_defaults(p);
+        ENSURE(is_kept(p));
+        params_ref user;
+        user.set_bool("bv_le2extract", true);
+        theory_bv_params::set_intblast_defaults(user);
+        ENSURE(!is_kept(user));
+    }
 }
 
 void tst_intblast() {
     test_functions_and_arrays();
     test_cyclic_classes();
+    test_intblast_rewriter_defaults();
+    test_dispatch();
     test_if_eq_folds_int_numerals();
     test_all_operators();
     for (bool sat_core : { false, true }) {
