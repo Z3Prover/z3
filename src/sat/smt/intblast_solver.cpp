@@ -26,9 +26,11 @@ namespace intblast {
     void translator_trail::push(push_back_vector<ptr_vector<app>> const& c) { ctx.push(c); }
     void translator_trail::push_idx(set_vector_idx_trail<expr_ref_vector> const& c) { ctx.push(c); }
 
+    // The integer side of an axiom is over variables ubv2int(e). The rewriter must not change
+    // which variables occur in it, or the axiom no longer says anything about them.
     static params_ref int_side_rewriter_params() {
         params_ref p;
-        p.set_bool("bv_int2bv", false);
+        p.set_bool("opaque_ubv2int", true);
         return p;
     }
 
