@@ -303,8 +303,14 @@ window.CracktroDeck.slide({
       text(1070, 398, "wn-mod-t", "nseq", MID),
       text(1070, 436, "wn-mod-s", "strings, sequences", MID),
       text(1070, 462, "wn-mod-s", "and regexes", MID),
-      s("rect", { x: 1186, y: 330, width: 10, height: 24, rx: 3, class: "wn-slit" }),
-      s("rect", { x: 1186, y: 432, width: 10, height: 24, rx: 3, class: "wn-slit" }),
+      // The two output slits leave with the intake arrows at step 5, when the dashed callout lines take over the
+      // box's right edge.
+      s(
+        "g",
+        { class: "wn-pre5" },
+        s("rect", { x: 1186, y: 330, width: 10, height: 24, rx: 3, class: "wn-slit" }),
+        s("rect", { x: 1186, y: 432, width: 10, height: 24, rx: 3, class: "wn-slit" }),
+      ),
       s("circle", { cx: 978, cy: 320, r: 9, class: "wn-lamp-off" }),
     );
     const lamp = s(
