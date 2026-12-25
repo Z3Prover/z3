@@ -381,8 +381,12 @@ namespace smt {
                 if (!av.get_value_equiv(p->get_expr(), size) || size >= rational(members.size()))
                     continue;
                 literal_vector lemma;
-                for (auto q : members)
+                for (auto q : members) {
                     lemma.push_back(~mk_literal(q->get_expr()));
+                    // The sets may cease to be equal after backtracking.
+                    if (q->get_arg(1) != p->get_arg(0))
+                        lemma.push_back(~mk_literal(m.mk_eq(q->get_arg(1)->get_expr(), p->get_arg(0)->get_expr())));
+                }
                 for (unsigned i = 0; i < members.size(); ++i)
                     for (unsigned j = 0; j < i; ++j)
                         lemma.push_back(mk_literal(m.mk_eq(members[i]->get_arg(0)->get_expr(), members[j]->get_arg(0)->get_expr())));
