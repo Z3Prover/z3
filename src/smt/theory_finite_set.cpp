@@ -372,7 +372,7 @@ namespace smt {
                     }
                 }
             }
-            if (members.size() < 2)
+            if (members.empty())
                 continue;
             for (auto p : enode::parents(s)) {
                 if (!u.is_size(p->get_expr()) || p->get_arg(0)->get_root() != s)
