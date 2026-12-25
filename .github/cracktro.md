@@ -96,7 +96,7 @@ Open the printed URL; the deck is at `/deck/`, the report at `/`.
   `verify/slide.mjs` and `verify/ci.mjs --serve` with `CHROME_PATH`.
 - Stories: unavailable.
 - Evidence/refresh: helpers in the installed skill; plans in
-  `doc/nseq-progress/deck/refresh/`.
+  `doc/nseq-progress/deck/refresh/`, indexed by `doc/nseq-progress/deck/data-refresh.md`.
 
 ## Before publishing
 
