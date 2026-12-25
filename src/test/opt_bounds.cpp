@@ -2678,6 +2678,57 @@ static void tst_bitvector_bounds() {
     }
 }
 
+// Only (a,b,c,d) = (1,0,4,2) is feasible. The model gives 2*5 + 252,
+// but a missed BV round-trip merge used to give an optimum of 260.
+static void tst_bv_roundtrip_bound() {
+    std::istringstream input(R"(
+(set-logic ALL)
+(define-fun f ((x Int) (y Int) (z Int)) Int
+  (let ((a ((_ int2bv 8) x)) (b ((_ int2bv 8) y)) (c ((_ int2bv 8) z)))
+    (let ((d (bvadd (bvor a b) c)))
+      (let ((q (bvsmod (bvnot (bvadd a b)) (ite (= d #x00) #x01 d))))
+        (bv2nat (bvadd (bvor q c) (bvnot a)))))))
+
+(declare-const a Int)
+(declare-const b Int)
+(declare-const c Int) (assert (<= 0 c 5))
+(declare-const d Int)
+(declare-const u Int) (assert (<= 0 u 5))
+(declare-const v Int) (assert (<= 0 v 255))
+(assert (exists ((k Int)) (and (or (= k 1) (= k 2)) (= (+ a k) d))))
+(assert (= u (f a b c)))
+(assert (= v (f c d a)))
+
+(define-fun row ((a Int) (b Int) (c Int) (x Int) (y Int) (z Int)) Bool
+  (and (= a x) (= b y) (= c z)))
+(assert (or (row a b c 0 0 0) (row a b c 0 1 2) (row a b c 1 0 4) (row a b c 2 0 2)
+            (row a b c 3 3 2) (row a b c 4 0 3) (row a b c 4 2 1) (row a b c 4 4 4)))
+(assert (or (row c d a 0 0 0) (row c d a 0 1 2) (row c d a 3 3 2)
+            (row c d a 4 0 3) (row c d a 4 2 1) (row c d a 4 4 4)))
+
+(declare-const obj Int)
+(assert (= obj (+ u u v)))
+(minimize obj)
+(check-sat)
+)");
+    std::ostringstream output;
+    cmd_context cmd(false);
+    cmd.set_regular_stream(output);
+    // Match the SMT-LIB shell's solver setup to reproduce the missed merge.
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    install_opt_cmds(cmd);
+    ENSURE(parse_smt2_commands(cmd, input));
+    auto* result = cmd.get_check_sat_result();
+    ENSURE(result && result->status() == l_true);
+    auto& opt = dynamic_cast<opt::context&>(*cmd.get_opt());
+    expr_ref expected(arith_util(cmd.m()).mk_int(262), cmd.m());
+    model_ref mdl;
+    result->get_model(mdl);
+    ENSURE(mdl && (*mdl)(opt.get_objective(0)) == expected);
+    ENSURE(opt.get_lower(0) == expected);
+    ENSURE(opt.get_upper(0) == expected);
+}
+
 }
 
 // Run all the optimization tests defined above.
@@ -2745,4 +2796,5 @@ void tst_opt_bounds() {
     tst_symba_bounds();
     tst_symba_boolean_equality_bounds();
     tst_bitvector_bounds();
+    tst_bv_roundtrip_bound();
 }

@@ -984,11 +984,37 @@ static void check_legacy_arith_zero_product() {
     }
 }
 
+struct propagation_context : smt::context {
+    using smt::context::context;
+    using smt::context::propagate;
+};
+
+static void check_bv_roundtrip_propagation() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    smt_params params;
+    propagation_context ctx(m, params);
+    ctx.push();
+    bv_util bv(m);
+    arith_util arith(m);
+    expr_ref x(m.mk_const("x", bv.mk_sort(2)), m);
+    expr_ref i(m.mk_const("i", arith.mk_int()), m);
+    expr_ref y(bv.mk_int2bv(2, i), m);
+    expr_ref eq(m.mk_eq(i, bv.mk_ubv2int(x)), m);
+    expr_ref x0(bv.mk_bit2bool(x, 0), m), y0(bv.mk_bit2bool(y, 0), m);
+    ctx.internalize(y, false);
+    ctx.internalize(eq, false);
+    ctx.mark_as_relevant(eq.get());
+    ctx.mark_as_relevant(x0.get());
+    // Leave the high bit open so matching fixed values cannot trigger the merge.
+    ctx.assign(ctx.get_literal(x0), smt::b_justification::mk_axiom());
+    ctx.assign(ctx.get_literal(eq), smt::b_justification::mk_axiom());
+    ENSURE(ctx.propagate());
+    ENSURE(ctx.get_enode(x)->get_root() == ctx.get_enode(y)->get_root());
+    ENSURE(ctx.get_assignment(ctx.get_literal(y0)) == l_true);
+}
+
 static void check_arithmetic_propagation_cancellation() {
-    struct propagation_context : smt::context {
-        using smt::context::context;
-        using smt::context::propagate;
-    };
     for (bool cancel : {false, true}) {
         ast_manager m;
         reg_decl_plugins(m);
@@ -3799,6 +3825,7 @@ void tst_smt_context_long() {
 
 void tst_smt_context()
 {
+    check_bv_roundtrip_propagation();
     check_nseq_bounded_replace_search();
     check_const_array_store_chain(false);
     check_const_array_store_chain(true);
