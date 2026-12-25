@@ -51,3 +51,14 @@ composition: nested
 animation: staged-transition
 devices: predict-reveal, evidence-drill, annotation, direct-labels
 continuity: opens the deck motif, the facet-tile search tree; what-is-nseq opens with this walk, and open-problems redraws the tree with its open branches dashed
+
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: a933bc664267
+rubric: 3
+ranked: 2026-12-25
+why: The measured walk now shows every part of the subtitle: an equation and a regex at step 0, lengths in the root's arithmetic facet and on both split edges, two first-letter clashes, a root core of eq and mem, and ¬eq ∨ ¬mem returned as unsat, with witnesses, a MEASURED line from step 0 and legend keys at first use (boringness 1: a tree specific to this formula that closes red). Focus stays at 2 because at the end the gradient wordmark and the all-red tree, whose root now spans the full width, compete with 'unsat'.
+fix: Apply a visual-language.md staged-transition with annotation: at step 5, thin the refuted tree's red outlines and have both leaves' eq/mem chips rise and merge into ¬eq ∨ ¬mem, so handing the clause back is the single focal moment. New thesis line: 'One search tree answers for equations, regexes and lengths, and its dead ends hand the SMT core one clause.'
+

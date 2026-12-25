@@ -52,3 +52,14 @@ composition: single
 animation: staged-transition
 devices: predict-reveal, direct-labels, highlight, evidence-drill
 continuity: opens the facets band with the token-tape motif (a cell is a token, a cut is a Nielsen split, the ruler is length arithmetic, a stamped cell is a fresh variable); powers, axioms and length abstraction reuse the tape
+
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: c2dd8f788e7f
+rubric: 3
+ranked: 2026-12-25
+why: A fixed n0 root, +1-badged depth columns and step-5 dimming make every mapping truthful and the last step focal, but steps 0 and 2 still add five to seven things each and the held frame carries about 170 words across ten panels.
+fix: Apply the visual-language.md staged-transition and highlight techniques: bring the fresh-variable and Nielsen-cut legend entries in with the chips at step 1 so step 0 adds about four things, and keep the seven token-facet jacks lit at step 5 so the held frame still shows the fan-out; title: 'A Nielsen cut reaches seven of twelve facets; only its length reaches arithmetic'.
+

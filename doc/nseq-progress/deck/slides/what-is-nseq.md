@@ -51,3 +51,14 @@ techniques: illustration, flow-diagram
 composition: single
 animation: staged-transition
 continuity: the root-node card, a close-up of nseq's inside that catches the tape and the slip, sets up feature-one-tree's node card and its facet tiles
+
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: 946cd5b4f1eb
+rubric: 3
+ranked: 2026-12-25
+why: Strong: the action title states both the alias finding and where the constraints land; each of the six build states (empty slot → nseq wired in → stub, no-solver and legacy plate → seq-family atoms routed → word equation and membership tiles → root node) answers its caption's question and leads into feature-one-tree; the selector dial with seq, nseq and auto joined onto one cable into nseq is a truthful image of the aliasing you can sketch from memory (boringness 1); the dashed zoom lines from nseq's now-bare right edge clearly show the root node as nseq's inside; claims have Show evidence buttons. Weak: the final frame is still dense (about 10 groups and five evidence buttons), and the dimmed dial panel is still the largest shape, competing with the root-node payoff at the right edge.
+fix: Apply the overview-to-detail pattern as a focus pass: after step 3, shrink the dial panel to a small faded plate under nseq and enlarge the root-node close-up so the word equation and membership are the single focal point; new title: 'seq, nseq and auto all wire in nseq, so string equalities and memberships start at its root node'.
+

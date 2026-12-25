@@ -50,3 +50,14 @@ techniques: custom:derivative-board, custom:trapdoor-walk, flow-diagram
 composition: juxtaposed
 animation: staged-transition, custom:marker-scan
 devices: predict-reveal, direct-labels, highlight, evidence-drill
+
+#### Rank
+
+total: 92.4
+scores: thesis 3, arc 3, focus 2, encoding 3, evidence 3, voice 3, memorability 2
+fingerprint: 1c397b987698
+rubric: 3
+ranked: 2026-12-25
+why: Clear action title, accurate plank/trapdoor/fog walk tied to the diagram, fully labelled measured verdict and a clean hand-off to the next slide; but the held frame is a three-panel dashboard where four highlights compete (teal start box, red ∅ pit, yellow fog, teal question), and steps 0 and 4 each add more than four new items.
+fix: Apply visual-language.md highlight (focus+context) at step 5: grey out the diagram and the ∅ pit, keep only the paused walker at a denser fog bank and the 'no verdict' vs 'unsat, 0 search nodes' rows lit; title: 'Each letter costs one derivative: ∅ refutes at once, a variable stops the walk'.
+
