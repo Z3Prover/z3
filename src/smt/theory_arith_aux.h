@@ -2273,7 +2273,13 @@ namespace smt {
             return;
         if (is_base(v))
             return;
-        update_value(v, inf_numeral(r));
+        // The initial value is only a hint: ignore it if it does not fit the variable.
+        if (is_int(v) && !r.is_int())
+            return;
+        inf_numeral val(r);
+        if ((lower(v) && val < lower_bound(v)) || (upper(v) && val > upper_bound(v)))
+            return;
+        set_value(v, val);
     }
 
 
