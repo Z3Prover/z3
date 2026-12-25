@@ -99,7 +99,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "3",
-          cfg: {
+          title: "RELEASE_NOTES.md, 5.5.0: word equations and disequalities",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "RELEASE_NOTES.md, 5.5.0: word equations and disequalities",
             file: "RELEASE_NOTES.md",
@@ -116,11 +117,12 @@ window.CracktroDeck.slide({
             mark: [52, 53, 54, 55],
             note: "Release notes for 5.5.0: deq_facet consumes broadcast substitutions, and the token-list facets share the subst_sink_i interface.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/RELEASE_NOTES.md?plain=1#L49-L55",
-          },
+          }),
         },
         {
           lit: "5",
-          cfg: {
+          title: "lean/README.md: module table (word equations)",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: module table (word equations)",
             file: "lean/README.md",
@@ -133,7 +135,7 @@ window.CracktroDeck.slide({
             mark: [331, 332, 333],
             note: "The Lean README module table maps NielsenSplit, EqRules and DeqRules to the C++ functions they model.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L331-L333",
-          },
+          }),
         },
       ],
     });

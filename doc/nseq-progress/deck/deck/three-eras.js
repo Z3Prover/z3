@@ -86,7 +86,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "1",
-          cfg: {
+          title: "RELEASE_NOTES.md: Version 5.5.0",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "RELEASE_NOTES.md: Version 5.5.0",
             file: "RELEASE_NOTES.md",
@@ -99,7 +100,7 @@ window.CracktroDeck.slide({
             mark: [6, 7],
             note: "The release notes open with the switch of the default solver; the counts on the next line are not used (they do not reproduce with these queries).",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/RELEASE_NOTES.md?plain=1#L6-L8",
-          },
+          }),
         },
       ],
     });

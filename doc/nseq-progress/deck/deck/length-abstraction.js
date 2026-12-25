@@ -89,7 +89,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "5",
-          cfg: {
+          title: "lean/README.md: module table rows for the length abstractions",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: module table rows for the length abstractions",
             file: "lean/README.md",
@@ -105,7 +106,7 @@ window.CracktroDeck.slide({
             mark: [324, 325, 326, 329],
             note: "The module table maps profile_abs and check_letter_conflict to ProfileAbs.lean and LetterCount.lean, len_abs and rex::info to LenAbs.lean and LengthAbs.lean, and encode_length_set to LengthSet.lean.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L324-L329",
-          },
+          }),
         },
       ],
       dense: true,

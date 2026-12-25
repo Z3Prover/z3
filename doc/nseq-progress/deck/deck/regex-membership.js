@@ -100,7 +100,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "5",
-          cfg: {
+          title: "lean/README.md: Sequence and regex semantics (Z3SeqProofs)",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: Sequence and regex semantics (Z3SeqProofs)",
             file: "lean/README.md",
@@ -117,7 +118,7 @@ window.CracktroDeck.slide({
             mark: [176, 177, 180, 181],
             note: "The Lean README introduces Z3SeqProofs as the semantic backing of the derivative engine and the mem facet, with derivatives proved sound and complete.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L176-L182",
-          },
+          }),
         },
       ],
       dense: true,

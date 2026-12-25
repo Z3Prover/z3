@@ -286,7 +286,8 @@
       if (c.href) Object.assign(attrs, { href: c.href, target: "_blank", rel: "noopener" });
       return h(c.href ? "a" : "span", attrs, h("span", { class: "sb-chip-t" }, c.label), h("span", { class: "sb-badge" }, c.badge));
     };
-    const panel = p => h("span", { class: "sb-panel", "data-lit": p.lit }, window.CracktroDeck.evidence(p.cfg), h("span", { class: "sb-panel-t" }, p.cfg.title));
+    // Each stub builds its panel button with CracktroDeck.evidence({ ... }) on an inline literal, so refresh/evidence.mjs checks the excerpt.
+    const panel = p => h("span", { class: "sb-panel", "data-lit": p.lit }, p.button, h("span", { class: "sb-panel-t" }, p.title));
     const strips = [];
     if (d.chips.length) strips.push(h("div", { class: "sb-strip" }, h("span", { class: "sb-strip-t" }, d.strip || "Sources"), d.chips.map(chip), d.more ? h("span", { class: "sb-more" }, `+${d.more} more on file`) : null));
     if (d.panels.length) strips.push(h("div", { class: "sb-strip" }, h("span", { class: "sb-strip-t" }, "Panels"), d.panels.map(panel)));

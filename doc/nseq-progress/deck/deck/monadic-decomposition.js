@@ -97,7 +97,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "3",
-          cfg: {
+          title: "lean/README.md: module table rows for the engine and its clients",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: module table rows for the engine and its clients",
             file: "lean/README.md",
@@ -110,11 +111,12 @@ window.CracktroDeck.slide({
             mark: [322, 323],
             note: "The Lean module table pairs seq::monadic with mem_leaf_split and models mem_monadic_split and mem_char_split separately, in MemSplit.lean.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L321-L323",
-          },
+          }),
         },
         {
           lit: "5",
-          cfg: {
+          title: "lean/README.md: what MonSearch.lean proves and assumes",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: what MonSearch.lean proves and assumes",
             file: "lean/README.md",
@@ -131,7 +133,7 @@ window.CracktroDeck.slide({
             mark: [438, 439, 440, 443],
             note: "A complete live search needs finitely many live states per state, while a sound oracle alone keeps l_false and complete read-offs sound.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L438-L444",
-          },
+          }),
         },
       ],
       dense: true,

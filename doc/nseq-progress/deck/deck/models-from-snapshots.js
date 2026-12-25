@@ -92,7 +92,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "1",
-          cfg: {
+          title: "Release notes 5.5.0: the winning branch",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "Release notes 5.5.0: the winning branch",
             file: "RELEASE_NOTES.md",
@@ -105,7 +106,7 @@ window.CracktroDeck.slide({
             mark: [47, 48],
             note: "The search keeps the winning branch after sat for model extraction.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/RELEASE_NOTES.md?plain=1#L46-L48",
-          },
+          }),
         },
       ],
     });

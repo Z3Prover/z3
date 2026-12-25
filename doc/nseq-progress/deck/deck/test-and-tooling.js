@@ -80,7 +80,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "2",
-          cfg: {
+          title: "lean-cpp-refs.yml: what the reference check does",
+          button: window.CracktroDeck.evidence({
             kind: "yaml",
             title: "lean-cpp-refs.yml: what the reference check does",
             file: ".github/workflows/lean-cpp-refs.yml",
@@ -97,7 +98,7 @@ window.CracktroDeck.slide({
             mark: [3, 4, 5, 6],
             note: "Names, never line numbers; resolved against src/; runs only when the Lean sources or the checker change.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/.github/workflows/lean-cpp-refs.yml?plain=1#L1-L7",
-          },
+          }),
         },
       ],
     });

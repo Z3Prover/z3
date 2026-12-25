@@ -90,7 +90,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "1",
-          cfg: {
+          title: "lean/README.md: the search modules and their results",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: the search modules and their results",
             file: "lean/README.md",
@@ -103,11 +104,12 @@ window.CracktroDeck.slide({
             mark: [335, 336],
             note: "Markdown table rows: Search.lean, Soundness.lean and SoundnessRules.lean with the C++ they model and their main results (Refuted.sound, Solve.refutes, solve_valid).",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L335-L337",
-          },
+          }),
         },
         {
           lit: "3",
-          cfg: {
+          title: "lean/README.md: how the checks run",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: how the checks run",
             file: "lean/README.md",
@@ -126,7 +128,7 @@ window.CracktroDeck.slide({
             mark: [561, 564, 565, 568],
             note: "--trust=0, warnings (sorry and admit) as errors, --memory=8192, 'Lean checks passed.'",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L561-L569",
-          },
+          }),
         },
       ],
     });

@@ -94,7 +94,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "1",
-          cfg: {
+          title: "Release notes 5.5.0: regex membership",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "Release notes 5.5.0: regex membership",
             file: "RELEASE_NOTES.md",
@@ -107,7 +108,7 @@ window.CracktroDeck.slide({
             mark: [61, 62],
             note: "The membership facet propagates dead states and splits positive memberships through monadic decompositions.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/RELEASE_NOTES.md?plain=1#L61-L63",
-          },
+          }),
         },
       ],
     });

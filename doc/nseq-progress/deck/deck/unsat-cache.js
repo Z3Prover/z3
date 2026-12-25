@@ -90,7 +90,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "4",
-          cfg: {
+          title: "lean/README.md: the cache obligation",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: the cache obligation",
             file: "lean/README.md",
@@ -107,7 +108,7 @@ window.CracktroDeck.slide({
             mark: [372, 373, 374, 375],
             note: "The engine contract, the hazards K3-K5 before #12087, and the purity obligations that replace them.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L370-L376",
-          },
+          }),
         },
       ],
     });

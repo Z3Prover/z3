@@ -89,7 +89,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "4",
-          cfg: {
+          title: "Release notes 5.5.0: Proofs and preprocessing",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "Release notes 5.5.0: Proofs and preprocessing",
             file: "RELEASE_NOTES.md",
@@ -104,7 +105,7 @@ window.CracktroDeck.slide({
             mark: [102, 103, 104],
             note: "The release notes name the feature and its two PRs, but not the rule names or the bridge.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/RELEASE_NOTES.md?plain=1#L100-L104",
-          },
+          }),
         },
       ],
       dense: true,

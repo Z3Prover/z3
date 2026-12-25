@@ -85,7 +85,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "1",
-          cfg: {
+          title: "Release notes 5.5.0: shared axiom builders",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "Release notes 5.5.0: shared axiom builders",
             file: "RELEASE_NOTES.md",
@@ -100,11 +101,12 @@ window.CracktroDeck.slide({
             mark: [120, 123],
             note: "nseq's axiom builders are shared through seq::axioms.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/RELEASE_NOTES.md?plain=1#L120-L124",
-          },
+          }),
         },
         {
           lit: "4",
-          cfg: {
+          title: "lean/README.md: what solve_valid assumes",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: what solve_valid assumes",
             file: "lean/README.md",
@@ -119,7 +121,7 @@ window.CracktroDeck.slide({
             mark: [366, 367, 368],
             note: "The Lean soundness theorem assumes well-ordered skolems and literals that read none.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L365-L369",
-          },
+          }),
         },
       ],
     });

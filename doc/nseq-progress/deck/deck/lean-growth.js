@@ -85,7 +85,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "2",
-          cfg: {
+          title: "lean/README.md: The word-equation solver (NSeq)",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: The word-equation solver (NSeq)",
             file: "lean/README.md",
@@ -100,11 +101,12 @@ window.CracktroDeck.slide({
             mark: [300, 301, 302],
             note: "The README's own description of what the NSeq library models.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L300-L304",
-          },
+          }),
         },
         {
           lit: "4",
-          cfg: {
+          title: "lean-proofs.yml: the Lean check step",
+          button: window.CracktroDeck.evidence({
             kind: "yaml",
             title: "lean-proofs.yml: the Lean check step",
             file: ".github/workflows/lean-proofs.yml",
@@ -122,7 +124,7 @@ window.CracktroDeck.slide({
             mark: [171, 176, 177],
             note: "Each of the four shards runs scripts/ci_lean_proofs.sh with two Lean processes at a time; nightly.yml calls this workflow, which is not a deployment prerequisite.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/.github/workflows/lean-proofs.yml?plain=1#L170-L177",
-          },
+          }),
         },
       ],
     });

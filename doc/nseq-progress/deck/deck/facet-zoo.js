@@ -93,7 +93,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "1",
-          cfg: {
+          title: "Release notes 5.5.0: negated containment and higher-order sequences",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "Release notes 5.5.0: negated containment and higher-order sequences",
             file: "RELEASE_NOTES.md",
@@ -113,7 +114,7 @@ window.CracktroDeck.slide({
             mark: [64, 68],
             note: "Release notes for 5.5.0: the items on negated containment and on higher-order sequences, two of the seven facets.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/RELEASE_NOTES.md?plain=1#L64-L73",
-          },
+          }),
         },
       ],
       dense: true,

@@ -94,7 +94,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "2",
-          cfg: {
+          title: "lean/README.md: regex equivalence",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: regex equivalence",
             file: "lean/README.md",
@@ -111,11 +112,12 @@ window.CracktroDeck.slide({
             mark: [190, 191, 193, 196],
             note: "Worklist, union-find of xor pairs, guards that cannot be evaluated; only a certain path justifies l_false.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L190-L196",
-          },
+          }),
         },
         {
           lit: "3",
-          cfg: {
+          title: "lean/README.md: the search of seq::monadic refines Decide",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: the search of seq::monadic refines Decide",
             file: "lean/README.md",
@@ -135,11 +137,12 @@ window.CracktroDeck.slide({
             mark: [427, 428, 432, 435],
             note: "Markdown prose naming monSearch, OracleExact, monSearch_eq_dnf and the l_undef / l_false guarantees.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L427-L436",
-          },
+          }),
         },
         {
           lit: "5",
-          cfg: {
+          title: "lean/README.md: completeness relative to a finite closure",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: completeness relative to a finite closure",
             file: "lean/README.md",
@@ -154,7 +157,7 @@ window.CracktroDeck.slide({
             mark: [197, 198, 200, 201],
             note: "The open question: is the cofactor closure of Z3's derivative finite?",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L197-L201",
-          },
+          }),
         },
       ],
       dense: true,

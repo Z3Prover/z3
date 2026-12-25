@@ -83,7 +83,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "1",
-          cfg: {
+          title: "Release notes 5.5.0: legacy solver removal",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "Release notes 5.5.0: legacy solver removal",
             file: "RELEASE_NOTES.md",
@@ -99,7 +100,7 @@ window.CracktroDeck.slide({
             mark: [113, 114],
             note: "The release notes state that 'seq' remains an alias for nseq and 'empty' still selects theory_seq_empty.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/RELEASE_NOTES.md?plain=1#L111-L116",
-          },
+          }),
         },
       ],
     });

@@ -94,7 +94,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "4",
-          cfg: {
+          title: "lean/README.md: not modelled yet",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: not modelled yet",
             file: "lean/README.md",
@@ -110,7 +111,7 @@ window.CracktroDeck.slide({
             mark: [378, 379, 381, 382],
             note: "The README's own list of what the NSeq model leaves out.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L377-L382",
-          },
+          }),
         },
       ],
       dense: true,

@@ -92,7 +92,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "1",
-          cfg: {
+          title: "lean/README.md: not yet wired into the exporter",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: not yet wired into the exporter",
             file: "lean/README.md",
@@ -108,11 +109,12 @@ window.CracktroDeck.slide({
             mark: [243, 244, 245, 246],
             note: "proof_to_lean.py recognises no sequence fragment; the actual rule names and premise structure are the starting point.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L242-L247",
-          },
+          }),
         },
         {
           lit: "2",
-          cfg: {
+          title: "lean/python/README.md: a JSON export marked unverified",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/python/README.md: a JSON export marked unverified",
             file: "lean/python/README.md",
@@ -125,11 +127,12 @@ window.CracktroDeck.slide({
             mark: [10, 11, 12],
             note: "A first milestone toward independent proof checking, not a Lean proof or a verified unsat verdict.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/python/README.md?plain=1#L10-L12",
-          },
+          }),
         },
         {
           lit: "3",
-          cfg: {
+          title: "lean/python/README.md: legacy proofs and the sat.smt clause log",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/python/README.md: legacy proofs and the sat.smt clause log",
             file: "lean/python/README.md",
@@ -145,11 +148,12 @@ window.CracktroDeck.slide({
             mark: [13, 15, 16],
             note: "The clause log is the default source for arithmetic and uninterpreted functions.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/python/README.md?plain=1#L13-L18",
-          },
+          }),
         },
         {
           lit: "3",
-          cfg: {
+          title: "fstar/PROOF_CHECKING.md: the F* checker's interactive mode",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "fstar/PROOF_CHECKING.md: the F* checker's interactive mode",
             file: "fstar/PROOF_CHECKING.md",
@@ -165,11 +169,12 @@ window.CracktroDeck.slide({
             mark: [2610, 2611, 2613],
             note: "The extracted checker checks each unsat proof through the callback; its reports are comments, not replacements for the result.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/fstar/PROOF_CHECKING.md?plain=1#L2610-L2615",
-          },
+          }),
         },
         {
           lit: "4",
-          cfg: {
+          title: "fstar/FORMALIZATION.md: not yet a checker for native Z3 regex output",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "fstar/FORMALIZATION.md: not yet a checker for native Z3 regex output",
             file: "fstar/FORMALIZATION.md",
@@ -185,7 +190,7 @@ window.CracktroDeck.slide({
             mark: [82, 83, 84, 87],
             note: "Generic and executable, with a conditional soundness theorem; the native integration is still to be supplied.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/fstar/FORMALIZATION.md?plain=1#L82-L87",
-          },
+          }),
         },
       ],
     });

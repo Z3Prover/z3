@@ -82,7 +82,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "1",
-          cfg: {
+          title: "Release notes 5.5.0",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "Release notes 5.5.0",
             file: "RELEASE_NOTES.md",
@@ -95,7 +96,7 @@ window.CracktroDeck.slide({
             mark: [7, 8],
             note: "The release notes name the plugin-based engine and its facets, but carry neither the counts nor the order.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/RELEASE_NOTES.md?plain=1#L6-L8",
-          },
+          }),
         },
       ],
     });

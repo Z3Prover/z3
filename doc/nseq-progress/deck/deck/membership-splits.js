@@ -90,7 +90,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "1",
-          cfg: {
+          title: "lean/README.md: module table rows for the membership splits",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: module table rows for the membership splits",
             file: "lean/README.md",
@@ -106,7 +107,7 @@ window.CracktroDeck.slide({
             mark: [322, 323, 327],
             note: "The Lean module table maps mem_monadic_split and mem_char_split to MemSplit.lean, seq::monadic and mem_leaf_split to Monadic.lean, and mem_parikh_split to LengthAbs.lean.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L322-L327",
-          },
+          }),
         },
       ],
       dense: true,

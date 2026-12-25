@@ -86,7 +86,8 @@ window.CracktroDeck.slide({
       panels: [
         {
           lit: "2",
-          cfg: {
+          title: "lean/README.md: the NSeq model",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: the NSeq model",
             file: "lean/README.md",
@@ -101,11 +102,12 @@ window.CracktroDeck.slide({
             mark: [302, 303, 304],
             note: "A search node's facts each carry a dependency on input literals; a rule propagates, splits or refutes.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L300-L304",
-          },
+          }),
         },
         {
           lit: "4",
-          cfg: {
+          title: "lean/README.md: WalkInv and solve_valid",
+          button: window.CracktroDeck.evidence({
             kind: "markdown",
             title: "lean/README.md: WalkInv and solve_valid",
             file: "lean/README.md",
@@ -125,7 +127,7 @@ window.CracktroDeck.slide({
             mark: [305, 306, 307, 311],
             note: "Plain-language summary of the invariant and the two soundness theorems.",
             href: "https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/lean/README.md?plain=1#L304-L313",
-          },
+          }),
         },
       ],
     });
