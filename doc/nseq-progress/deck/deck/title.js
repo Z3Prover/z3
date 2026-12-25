@@ -36,18 +36,24 @@ window.CracktroDeck.slide({
 .tt .tt-tag.mem { color: var(--tint); border: 1.5px solid var(--acc); }
 .tt .tt-node { padding: 14px 18px 16px; }
 .tt .tt-node::after { content: ""; position: absolute; inset: -4px; border: 3px solid var(--red); border-radius: 18px; box-shadow: 0 0 22px #f8514955; opacity: 0; transition: opacity .45s; pointer-events: none; }
-.tt .tt-root { left: 86px; top: 284px; width: 860px; height: 170px; }
+.tt .tt-root { left: 0; top: 270px; width: 1032px; height: 170px; }
 .tt .tt-n1 { left: 0; top: 556px; width: 490px; height: 170px; }
 .tt .tt-n2 { left: 542px; top: 556px; width: 490px; height: 170px; }
 .tt .tt-nh { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 30px; }
 .tt .tt-ns { display: flex; align-items: center; gap: 8px; font: 600 20px/1.25 var(--mono); color: var(--red2); white-space: nowrap; }
 .tt .tt-tiles { display: flex; gap: 16px; margin-top: 10px; }
 .tt .tt-tile { flex: 1 1 0; min-width: 0; padding: 6px 14px 8px; border: 1.5px solid var(--edge); border-radius: 10px; background: var(--deep); }
-.tt .tt-root .tt-tile:first-child { flex: 0 0 360px; }
+/* root tiles on a fixed grid: the membership tile spans the power and arithmetic slots until propagation */
+.tt .tt-root .tt-tiles { display: grid; grid-template-columns: 340px 260px 360px; }
+.tt .tt-root .tt-tile { grid-row: 1; }
+.tt .tt-root .tt-te { grid-column: 1; }
+.tt .tt-root .tt-tm { grid-column: 2 / 4; }
+.tt .tt-root .tt-tp { grid-column: 2; }
+.tt .tt-root .tt-ta { grid-column: 3; }
 .tt .tt-th { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 30px; }
 .tt .tt-tags { display: flex; gap: 8px; }
 .tt .tt-exw { display: block; height: 44px; margin-top: 4px; white-space: nowrap; }
-.tt .tt-ex { font: 500 32px/44px var(--mono); color: var(--hd); white-space: nowrap; }
+.tt .tt-ex { font: 500 30px/44px var(--mono); color: var(--hd); white-space: nowrap; }
 .tt .tt-n1 .tt-ex, .tt .tt-n2 .tt-ex { font-size: 28px; }
 .tt .tt-ex sup { font-size: 20px; line-height: 0; vertical-align: 13px; }
 .tt .tt-dot { color: var(--mut); }
@@ -55,7 +61,8 @@ window.CracktroDeck.slide({
 .tt .tt-tok.k { padding: 0 4px; }
 .tt .tt-tok.k::after { content: ""; position: absolute; inset: 2px 0 0; border: 2px solid var(--red); border-radius: 5px; opacity: 0; transition: opacity .35s .15s; }
 .tt .tt-pill { position: absolute; translate: -50% -50%; padding: 4px 12px; border: 1.5px solid var(--edge); border-radius: 999px; background: var(--surface); font: 500 20px/1.25 var(--mono); color: var(--mut); white-space: nowrap; }
-.tt .tt-pill.e { color: var(--tint); border-color: var(--acc); }
+.tt .tt-pill.e { color: var(--tint); border-color: var(--acc); font-size: 24px; }
+.tt .tt-pill sup { font-size: 18px; line-height: 0; vertical-align: 9px; }
 .tt .tt-pill.r { color: var(--red2); border-color: var(--red); }
 .tt .tt-wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .tt .tt-fcw { position: absolute; inset: 0; pointer-events: none; }
@@ -65,7 +72,8 @@ window.CracktroDeck.slide({
 .tt .tt-w.r { stroke: var(--red); }
 .tt .tt-ahm { fill: var(--mut); }
 .tt .tt-ahr { fill: var(--red); }
-.tt .tt-legend { position: absolute; left: 0; top: 780px; display: flex; align-items: center; gap: 26px; padding: 8px 16px; border-radius: 10px; background: var(--surface); }
+.tt .tt-legend { position: absolute; left: 0; top: 780px; display: flex; gap: 12px; }
+.tt .tt-lgb { display: flex; align-items: center; gap: 26px; padding: 8px 16px; border-radius: 10px; background: var(--surface); }
 .tt .tt-key { display: flex; align-items: center; gap: 10px; font: 500 20px/1.25 var(--mono); color: var(--mut); white-space: nowrap; }
 .tt .tt-sw { width: 32px; height: 20px; border: 1.5px solid var(--edge); border-radius: 5px; background: var(--deep); }
 .tt .tt-sw.r { background: none; border: 2.5px solid var(--red); }
@@ -76,13 +84,19 @@ window.CracktroDeck.slide({
   transition: opacity .45s, transform .5s cubic-bezier(.2,.9,.2,1), visibility 0s .5s; }
 .tt .tt-st.tt-pill { transform: scale(.85); }
 .tt .tt-j1 { opacity: 0; visibility: hidden; transform: scale(.3); transition: opacity .25s, transform .25s, visibility 0s .25s; }
-.tt.s1 .tt-j1, .tt.s1 .tt-at1, .tt.s2 .tt-at2, .tt.s3 .tt-at3, .tt.s4 .tt-at4, .tt.s5 .tt-at5 { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
-.tt.s1 .tt-j1 { transition: opacity .3s .3s, transform .45s cubic-bezier(.3,1.6,.5,1) .3s, visibility 0s .3s; }
-.tt.s1 .tt-at1 { transition-delay: .6s, .6s, 0s; }
+.tt.s1 .tt-j1, .tt.s2 .tt-at2, .tt.s3 .tt-at3, .tt.s4 .tt-at4, .tt.s5 .tt-at5 { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.tt.s1 .tt-j1 { transition: opacity .3s .8s, transform .45s cubic-bezier(.3,1.6,.5,1) .8s, visibility 0s .8s; }
 .tt.s2 .tt-at2.tt-pill { transition-delay: .25s, .25s, 0s; }
 .tt.s5 .tt-at5.tt-late { transition-delay: .5s, .5s, 0s; }
 .tt .tt-off1 { transition: opacity .3s, visibility 0s 0s; }
 .tt.s1 .tt-off1 { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+/* propagation swaps the membership tile for the power and arithmetic tiles (never both at once), then rewrites the equation */
+.tt .tt-sx { transition: opacity .2s .2s, visibility 0s .2s; }
+.tt.s1 .tt-sx { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
+.tt .tt-sn { opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity .2s, transform .2s, visibility 0s .2s; }
+.tt.s1 .tt-sn { opacity: 1; visibility: visible; transform: none; transition: opacity .45s .2s, transform .5s cubic-bezier(.2,.9,.2,1) .2s, visibility 0s .2s; }
+.tt.s1 .tt-sn.tt-ta { transition-delay: .32s, .32s, .32s; }
+.tt.s1 .tt-eqw > .tt-in { animation-delay: .5s; }
 .tt.s3 .tt-n1::after, .tt.s3 .tt-n2::after, .tt.s4 .tt-root::after, .tt.s3 .tt-tok.k::after { opacity: 1; }
 .tt .tt-grow { opacity: 0; transform: scale(0); transition: transform .5s cubic-bezier(.2,.9,.2,1), opacity .2s; }
 .tt.s2 .tt-grow.g2, .tt.s5 .tt-grow.g5 { opacity: 1; transform: none; }
@@ -97,6 +111,7 @@ window.CracktroDeck.slide({
 .active .tt-cuew { animation: ttup .6s cubic-bezier(.2,.9,.2,1) both 1.5s; }
 .active .tt-core { animation: ttup .7s cubic-bezier(.2,.9,.2,1) both .35s; }
 .active .tt-root, .active .tt-wires, .active .tt-fcw { animation: ttup .7s cubic-bezier(.2,.9,.2,1) both .65s; }
+.active .tt-legend, .active .tt-meas { animation: ttup .7s cubic-bezier(.2,.9,.2,1) both 1.1s; }
 .tt.tt-inst *, .tt.tt-inst *::before, .tt.tt-inst *::after { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .tt *, .tt *::before, .tt *::after { transition-duration: .001s !important; transition-delay: 0s !important; animation-duration: .001s !important; animation-delay: 0s !important; }
@@ -133,7 +148,8 @@ window.CracktroDeck.slide({
       });
       return el;
     };
-    const tile = (label, tags, expr) => h("div", { class: "tt-tile" }, h("div", { class: "tt-th" }, label, h("span", { class: "tt-tags" }, tags)), expr);
+    const tile = (label, tags, expr, cls = "") => h("div", { class: `tt-tile ${cls}`.trim() }, h("div", { class: "tt-th" }, label, h("span", { class: "tt-tags" }, tags)), expr);
+    const pw = exp => ["a", h("sup", {}, exp)];
     const cap = text => h("span", { class: "tt-cap" }, text);
     const typed = (text, cls) => h("span", { class: `${cls} tt-ty` }, [...text].map((c, k) => h("span", { "--k": k }, c)));
 
@@ -242,9 +258,8 @@ window.CracktroDeck.slide({
 
     // Equations are drawn as asserted, with the string variable in capitals; the solver stores them with the sides
     // swapped (see the notes). Run panels keep the verbatim SMT-LIB x.
-    const eqExpr = readout("tt-exw", step => (step < 1 ? ["x", () => ex("X a b = b a X")] : ["n", () => ex("a^n a b = b a a^n")]));
-    const powLabel = readout("tt-capw", step => (step < 1 ? ["m", () => cap("membership facet")] : ["p", () => cap("power facet · word template")]));
-    const powExpr = readout("tt-exw", step => (step < 1 ? ["m", () => plain("X ∈ a*")] : ["p", () => ex("X = a^n")]));
+    const eqExpr = readout("tt-exw tt-eqw", step => (step < 1 ? ["x", () => ex("X a b = b a X")] : ["n", () => ex("a^n a b = b a a^n")]));
+    const exw = n => h("span", { class: "tt-exw" }, n);
     const root = h(
       "div",
       { class: "tt-panel tt-node tt-root" },
@@ -281,8 +296,11 @@ window.CracktroDeck.slide({
       h(
         "div",
         { class: "tt-tiles" },
-        tile(cap("equation facet"), [tag("eq"), h("span", { class: "tt-tag mem tt-j1" }, "mem")], eqExpr),
-        tile(powLabel, [tag("mem")], powExpr),
+        tile(cap("equation facet"), [tag("eq"), h("span", { class: "tt-tag mem tt-j1" }, "mem")], eqExpr, "tt-te"),
+        tile(cap("membership facet"), [tag("mem")], exw(plain("X ∈ a*")), "tt-tm tt-sx"),
+        tile(cap("power facet"), [tag("mem")], exw(ex("X = a^n")), "tt-tp tt-sn"),
+        // Part of the trace's solver facet: the length equality and the template's lower bound, both resting on mem.
+        tile(cap("arithmetic facet"), [tag("mem")], exw(h("span", { class: "tt-ex" }, "|X| = |", pw("n"), "|, n ≥ 0")), "tt-ta tt-sn"),
       ),
     );
     const child = (cls, n, src) =>
@@ -305,12 +323,12 @@ window.CracktroDeck.slide({
         s("marker", { id: ah, viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: "auto" }, s("path", { class: "tt-ahm", d: "M0,0 L10,5 L0,10 z" })),
         s("marker", { id: ahr, viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: "auto" }, s("path", { class: "tt-ahr", d: "M0,0 L10,5 L0,10 z" })),
       ),
-      s("path", { class: "tt-w m", d: "M300,188 L300,279", "marker-end": url("ah") }),
-      grow("a g2", "M300,456 L245,554", 300, 456),
-      grow("a g2", "M732,456 L787,554", 732, 456),
-      s("path", { class: "tt-w r tt-redge", d: "M300,456 L245,554" }),
-      s("path", { class: "tt-w r tt-redge", d: "M732,456 L787,554" }),
-      grow("r g5", "M830,281 L830,170", 830, 281, url("ahr")),
+      s("path", { class: "tt-w m", d: "M300,188 L300,265", "marker-end": url("ah") }),
+      grow("a g2", "M386,442 L245,554", 386, 442),
+      grow("a g2", "M646,442 L787,554", 646, 442),
+      s("path", { class: "tt-w r tt-redge", d: "M386,442 L245,554" }),
+      s("path", { class: "tt-w r tt-redge", d: "M646,442 L787,554" }),
+      grow("r g5", "M830,267 L830,170", 830, 267, url("ahr")),
     );
 
     const fig = h(
@@ -321,21 +339,26 @@ window.CracktroDeck.slide({
       child("tt-n1", 1, "a b = b a"),
       child("tt-n2", 2, "a a^n−1 a b = b a a a^n−1"),
       wires,
-      h("div", { class: "tt-fcw" }, h("span", { class: "tt-pill", style: "left: 396px; top: 234px" }, "final check")),
-      h("span", { class: "tt-pill tt-st tt-at2", style: "left: 516px; top: 505px" }, "power-peel split"),
-      h("span", { class: "tt-pill e tt-st tt-at2", style: "left: 272px; top: 505px" }, "n ≤ 0"),
-      h("span", { class: "tt-pill e tt-st tt-at2", style: "left: 760px; top: 505px" }, "n ≥ 1"),
-      h("span", { class: "tt-pill r tt-st tt-at5", style: "left: 700px; top: 234px" }, "conflict clause"),
+      h("div", { class: "tt-fcw" }, h("span", { class: "tt-pill", style: "left: 396px; top: 227px" }, "final check")),
+      h("span", { class: "tt-pill tt-st tt-at2", style: "left: 516px; top: 466px" }, "power-peel split"),
+      // Each case pill carries the child's new length fact (the trace's solver facet at nodes 1 and 2).
+      h("span", { class: "tt-pill e tt-st tt-at2", style: "left: 288px; top: 520px" }, "n ≤ 0, |", pw("n"), "| = 0"),
+      h("span", { class: "tt-pill e tt-st tt-at2", style: "left: 744px; top: 520px" }, "n ≥ 1, |", pw("n"), "| = 1 + |", pw("n−1"), "|"),
+      h("span", { class: "tt-pill r tt-st tt-at5", style: "left: 700px; top: 227px" }, "conflict clause"),
       h(
         "div",
-        { class: "tt-legend tt-st tt-at1" },
-        h("span", { class: "tt-key" }, h("i", { class: "tt-sw" }), "facet: one kind of constraint"),
-        h("span", { class: "tt-key" }, tag("eq"), "a literal the fact rests on"),
-        h("span", { class: "tt-key tt-st tt-at3" }, h("i", { class: "tt-sw r" }), "refuted"),
+        { class: "tt-legend" },
+        h(
+          "div",
+          { class: "tt-lgb" },
+          h("span", { class: "tt-key" }, h("i", { class: "tt-sw" }), "facet: one kind of constraint"),
+          h("span", { class: "tt-key" }, tag("eq"), "a literal the fact rests on"),
+        ),
+        h("div", { class: "tt-lgb tt-st tt-at3" }, h("span", { class: "tt-key" }, h("i", { class: "tt-sw r" }), "refuted")),
       ),
       h(
         "div",
-        { class: "tt-meas tt-st tt-at1" },
+        { class: "tt-meas" },
         h("span", {}, h("b", {}, "MEASURED"), " · one tiny public formula, build of 3d30d3a1a · snapshot 2026-12-22"),
         window.CracktroDeck.evidence({
           kind: "run",
@@ -364,8 +387,8 @@ window.CracktroDeck.slide({
     const el = h("section", { class: "slide tt" }, left, fig);
 
     const DESCRIBE = [
-      "Propagation: the word template rewrites X ∈ a* to the power X = aⁿ, so the equation becomes aⁿ·a·b = b·a·aⁿ and now rests on both eq and mem.",
-      "One power-peel split covers every case: n ≤ 0 gives node 1, a·b = b·a; n ≥ 1 gives node 2, a·aⁿ⁻¹·a·b = b·a·a·aⁿ⁻¹.",
+      "Propagation: the word template rewrites X ∈ a* to the power X = aⁿ, and the arithmetic facet records |X| = |aⁿ| and n ≥ 0, all resting on mem; substituting the power turns the equation into aⁿ·a·b = b·a·aⁿ, which now rests on both eq and mem.",
+      "One power-peel split covers every case: n ≤ 0 gives node 1, where |aⁿ| = 0 and the equation reads a·b = b·a; n ≥ 1 gives node 2, where |aⁿ| = 1 + |aⁿ⁻¹| and the equation reads a·aⁿ⁻¹·a·b = b·a·a·aⁿ⁻¹.",
       "Both children clash on their first letters, a against b, and close red.",
       'The root closes red: its dependency core is the union of its children\'s, eq and mem, and each literal alone is sat (X = "bab", X = "a").',
       "The root's conflict clause ¬eq ∨ ¬mem goes back to the SMT core, and check-sat answers unsat.",
@@ -379,7 +402,7 @@ window.CracktroDeck.slide({
       group: "title",
       el,
       notes:
-        'What: The deck\'s title over a live walk of nseq\'s search on one tiny public formula, t1: X·"ab" = "ba"·X with X ∈ a* (the stage writes the string variable x of the SMT-LIB file in capitals; run panels keep it verbatim). On a build of 3d30d3a1a it is unsat with core (eq mem): 3 search nodes, 1 power-peel split, 1 word-template rewrite and 1 nseq conflict, counts for this formula only. Each literal alone is sat: z3 smt.string_solver=nseq on one literal per file gives x = "bab" and x = "a".\n' +
+        'What: The deck\'s title over a live walk of nseq\'s search on one tiny public formula, t1: X·"ab" = "ba"·X with X ∈ a* (the stage writes the string variable x of the SMT-LIB file in capitals; run panels keep it verbatim). On a build of 3d30d3a1a it is unsat with core (eq mem): 3 search nodes, 1 power-peel split, 1 word-template rewrite and 1 nseq conflict, counts for this formula only. Each literal alone is sat: z3 smt.string_solver=nseq on one literal per file gives x = "bab" and x = "a". The arithmetic tile and the case pills draw part of the trace\'s solver facet (12, 14 and 15 constraints at nodes 0, 1 and 2): |X| = |aⁿ| and n ≥ 0 rest on mem (proof rules seq-length-equality and seq-mem-word-template-lower), and each child adds its length fact (power-nonpositive-unfold or power-peel-positive-unfold, then seq-length-equality).\n' +
         "Why: The deck's main picture. One search tree holds the string constraints as facets on its nodes, and every fact carries the input literals it rests on, so a refuted tree becomes one conflict clause for the SMT core (theory_nseq::final_check_eh reads the root's conflict dependency, theory_nseq::report_conflict adds the clause); later bands add the cache, proofs and the Lean model.\n" +
         'When: Ask "sat or unsat?" before the first press. The slide draws each equation as asserted; the solver stores it with the sides swapped (its seq-input fact turns x·"ab" = "ba"·x into "ba"·x = x·"ab", and the trace\'s root holds b a aⁿ = aⁿ a b); equality is symmetric. The finale redraws this tree with its open branches dashed.',
       ...stepper(5, {

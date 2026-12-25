@@ -3,7 +3,7 @@
 // of the knob over the weld leaves nseq installed (empty wires a stub solver, none no solver, and a screwed blank plate
 // marks the removed legacy solver). Then the SMT core routes the formula's equality and membership to nseq while the
 // switch fades to grey; nseq's intake prints a word equation and a membership slip, and both drop into the root node
-// of nseq's search tree, on a card tabbed inside nseq and still wired to it.
+// of nseq's search tree, on a card tabbed inside nseq that dashed callout lines mark as a close-up of nseq's inside.
 window.CracktroDeck.slide({
   id: "what-is-nseq",
   scope: true,
@@ -111,6 +111,7 @@ window.CracktroDeck.slide({
     .wn .wn-ntab { fill: none; stroke: var(--ac); stroke-width: 3; }
     .wn .wn-ntab-p { fill: var(--surf); }
     .wn .wn-ntab-t { fill: var(--ac); font: 700 24px/1 var(--mono); }
+    .wn .wn-zoom { fill: none; stroke: var(--ac); stroke-width: 2.5; stroke-dasharray: 8 9; stroke-linecap: round; }
     .wn .wn-ghost-e { fill: none; stroke: var(--dim); stroke-width: 3; stroke-dasharray: 6 7; stroke-linecap: round; }
     .wn .wn-ghost { fill: var(--halo); stroke: var(--dim); stroke-width: 3; stroke-dasharray: 6 7; }
     .wn .cr-evb.wn-ev { position: absolute; width: 52px; height: 52px; border-width: 2px; border-radius: 12px; opacity: 1; }
@@ -118,7 +119,7 @@ window.CracktroDeck.slide({
     .wn .cr-evb.wn-ev:not(:hover):not(:focus-visible):not(.cue) { color: var(--ac); background: var(--surf); border-color: var(--ac); }
     .wn .wn-ev-route { left: 826px; top: 614px; }
     .wn .wn-ev-release { left: 906px; top: 891px; }
-    .wn .wn-ev-family { left: 814px; top: 278px; }
+    .wn .wn-ev-family { left: 832px; top: 250px; }
     .wn .wn-ev-eq { left: 1776px; top: 312px; }
     .wn .wn-ev-mem { left: 1668px; top: 426px; }
     .wn .wn-s1, .wn .wn-s2, .wn .wn-s3, .wn .wn-s4, .wn .wn-s5, .wn .wn-pre1, .wn .wn-pre4, .wn .wn-pre5 { transition: opacity .35s, visibility .35s; }
@@ -200,8 +201,7 @@ window.CracktroDeck.slide({
     .wn[data-anim="5"] .wn-node { animation: wn-node-in .45s ease-out both; }
     .wn[data-anim="5"] .wn-node-h { animation: wn-fade .3s ease-out 1.15s both; }
     .wn[data-anim="5"] .wn-move { animation: wn-fall .8s cubic-bezier(.5, 0, .6, 1) .35s both; }
-    .wn[data-anim="5"] .wn-feed { animation: wn-draw .8s ease-in-out .35s both; }
-    .wn[data-anim="5"] .wn-fhead { animation: wn-fade .2s ease-out 1.1s both; }
+    .wn[data-anim="5"] .wn-zoom-g { animation: wn-fade .4s ease-out both; }
     .wn[data-anim="5"] .wn-ghosts { animation: wn-fade .4s ease-out 1.3s both; }
     .wn.cr-still *, html.motion-off .wn * { animation: none !important; transition: none !important; }
     @media (prefers-reduced-motion: reduce) { .wn * { animation: none !important; transition: none !important; } }
@@ -540,11 +540,16 @@ window.CracktroDeck.slide({
       s("path", { d: "M1387,444 L1401,452 L1387,460 Z", class: "wn-head" }),
     );
 
-    // ---------- the root node of nseq's search tree, still wired to nseq's ports ----------
-    // The card appears only at step 5, well clear of the switch panel, tabbed "inside nseq". It is opaque and painted
-    // before the intake, so the tape and the slip land on it; the feeds follow them down and stay in the held frame.
-    const DROP = 360;
-    const [R1, R2] = [338 + DROP, 452 + DROP];
+    // ---------- the root node of nseq's search tree, drawn as a close-up of nseq's inside ----------
+    // The card appears only at step 5, well clear of the switch panel, tabbed "inside nseq"; dashed callout lines from
+    // the nseq box's right corners to the card's top corners mark it as a magnified view of nseq. It is opaque and
+    // painted before the intake, so the tape and the slip land on it (they drop 360 units, .wn-move).
+    const zoom = s(
+      "g",
+      { class: "wn-s5 wn-zoom-g" },
+      s("path", { d: "M1184.7,297.3 L1838.7,537.3", class: "wn-zoom" }),
+      s("path", { d: "M1184.7,486.7 L1385.3,537.3", class: "wn-zoom" }),
+    );
     const node = s(
       "g",
       { class: "wn-s5" },
@@ -568,14 +573,6 @@ window.CracktroDeck.slide({
       s("circle", { cx: 1556, cy: 944, r: 14, class: "wn-ghost" }),
       s("circle", { cx: 1668, cy: 944, r: 14, class: "wn-ghost" }),
     );
-    const feeds = s(
-      "g",
-      { class: "wn-s5" },
-      s("path", { d: `M1196,342 H1332 Q1352,342 1352,362 V${R1 - 20} Q1352,${R1} 1372,${R1} H1395`, class: "wn-arr wn-feed", pathLength: 1 }),
-      s("path", { d: `M1196,444 H1298 Q1318,444 1318,464 V${R2 - 20} Q1318,${R2} 1338,${R2} H1395`, class: "wn-arr wn-feed", pathLength: 1 }),
-      s("path", { d: `M1386,${R1 - 8} L1400,${R1} L1386,${R1 + 8} Z`, class: "wn-head wn-fhead" }),
-      s("path", { d: `M1386,${R2 - 8} L1400,${R2} L1386,${R2 + 8} Z`, class: "wn-head wn-fhead" }),
-    );
 
     const LABELS = [
       "Rigged switch. Z3's SMT core has a line to a vacant string-solver slot. Below it, a setup board for the option " +
@@ -588,12 +585,12 @@ window.CracktroDeck.slide({
         "auto; at every stop a spark runs over the weld and up the same cable into nseq, which stays installed. Then " +
         "the switch's other two positions appear: empty, wired to a stub solver, and none, an open lead with no solver.",
       "The example formula arrives as an SMT-LIB script. The SMT core routes its equality and its membership along the " +
-        "seq-family line to nseq; the other theories (arithmetic, bit-vectors, arrays, datatypes) hang dark off the core, " +
-        "and the switch panel, its job done, fades to grey.",
+        "line labelled seq-family atoms to nseq; the other theories (arithmetic, bit-vectors, arrays, datatypes) hang " +
+        "dark off the core, and the switch panel, its job done, fades to grey.",
       "nseq's intake: the equality becomes the word equation X a b = b a X on a tape, a cell per token, and the " +
         "membership becomes the slip X in a-star.",
-      "The tape and the slip drop into the root node, the start of nseq's search tree, on a card tabbed inside nseq " +
-        "and still wired to nseq's two ports; the card reads: next, open the node.",
+      "The tape and the slip drop into the root node, the start of nseq's search tree, on a card tabbed inside nseq: " +
+        "a close-up of nseq's inside, joined to the nseq box by dashed callout lines. The card reads: next, open the node.",
     ];
     const fig = h(
       "svg",
@@ -609,8 +606,10 @@ window.CracktroDeck.slide({
       card,
       s("rect", { x: HUB.x - HUB.r, y: HUB.y - HUB.r, width: 2 * HUB.r, height: 2 * HUB.r, rx: HUB.r, class: "wn-hub" }),
       text(HUB.x, Y0 + 10, "wn-hub-t", "SMT core", MID),
-      text(840, 360, "wn-wlab wn-halo wn-s3", "seq family", MID),
+      text(858, 328, "wn-wlab wn-halo wn-s3", "seq-family", MID),
+      text(858, 358, "wn-wlab wn-halo wn-s3", "atoms", MID),
       sw,
+      zoom,
       slot,
       mod,
       lamp,
@@ -619,7 +618,6 @@ window.CracktroDeck.slide({
       ghosts,
       intake,
       arrows,
-      feeds,
     );
 
     const evFamily = window.CracktroDeck.evidence({
@@ -719,9 +717,9 @@ window.CracktroDeck.slide({
       describe: [
         "Setup reads the switch once: the knife latch snaps shut with the knob still on nseq, the default; the weld and the cable light and nseq drops into the string solver slot, its lamp lit.",
         "A screwed plate marks the legacy solver, removed in 5.5.0; the knob sweeps seq, nseq and auto, a spark runs over the weld into nseq at each stop and nseq stays installed; then empty, wired to a stub solver, and none, with no solver, appear.",
-        "The SMT-LIB card arrives and the SMT core routes its equality and membership along the seq-family line to nseq; the other theories hang dark off the core, and the switch, its job done, fades to grey.",
+        "The SMT-LIB card arrives and the SMT core routes its equality and membership, both seq-family atoms, along the line to nseq; the other theories hang dark off the core, and the switch, its job done, fades to grey.",
         "nseq takes both in: the equality prints as the word equation X a b = b a X, a cell per token, and the membership as the slip X ∈ a*.",
-        "The tape and the slip drop into the root node, the start of nseq's search tree, on a card tabbed inside nseq and still wired to its ports; the card points to the next slide: open the node.",
+        "The tape and the slip drop into the root node, the start of nseq's search tree, on a card tabbed inside nseq: a close-up of nseq's inside, joined to the nseq box by dashed callout lines; the card points to the next slide: open the node.",
       ],
       onStep(step, total, { direction, instant }) {
         for (let k = 1; k <= total; k++) el.classList.toggle(`wn-g${k}`, step >= k);
@@ -736,9 +734,9 @@ window.CracktroDeck.slide({
       group: "features",
       el,
       notes: [
-        "What: Where strings go inside Z3. The option smt.string_solver is read once, at setup, before any atom is internalized (context::setup_context returns early once configured): setup_seq_str sends seq, nseq and auto down one branch, setup_nseq, which installs theory_nseq; empty installs a stub solver (theory_seq_empty), none no string solver, and any other value is rejected. Release 5.5.0 removed the legacy theory_seq and kept seq as an alias for nseq. Then the SMT core routes the formula's equality and membership, both of the seq family, to nseq: new_eq_eh tokenizes the equality into a word equation in the root node's eq_facet (the tape writes the script's variable x as X, the deck's notation for variables), and assign_eh adds the membership to its mem_facet.",
+        "What: Where strings go inside Z3. The option smt.string_solver is read once, at setup, before any atom is internalized (context::setup_context returns early once configured): setup_seq_str sends seq, nseq and auto down one branch, setup_nseq, which installs theory_nseq; empty installs a stub solver (theory_seq_empty), none no string solver, and any other value is rejected. Release 5.5.0 removed the legacy theory_seq and kept seq as an alias for nseq. Then the SMT core routes the formula's equality and membership, both of the seq family, to nseq: new_eq_eh tokenizes the equality into a word equation in the root node's eq_facet (the tape writes the script's variable x as X, the deck's notation for variables), and assign_eh adds the membership to its mem_facet. The root node belongs to nseq itself (theory_nseq's constructor builds m_root with m_tree.mk_root()), so the card is drawn as a close-up of nseq's inside.",
         "Why: It gives nseq an address and a starting point before the band opens a search node. What empty's stub and none mean in full, the seq-regular pre-pass and the two entry paths come on string-solver-selection; the other intake handlers on theory-intake. A false membership enters with the complemented regex. Preprocessing can remove an equality before the core reports it, so the slide does not claim that every equality reaches the root.",
-        "When: Quiet: the entry shows the SMT core, a vacant string-solver slot and the switch with its knife latch open and the knob on nseq, the default. Setup closes the latch with the knob unmoved and seats nseq; the legacy plate appears, the knob sweeps seq, nseq and auto over the weld with a spark reaching nseq at every stop, and the empty and none positions appear. Then the atoms are routed (the switch fades to grey), the intake is printed and it drops into the root node, on a card tabbed inside nseq and still wired to it. Outgoing question: how can one node hold an equation and a membership side by side? feature-one-tree answers with facet tiles on a node card.",
+        "When: Quiet: the entry shows the SMT core, a vacant string-solver slot and the switch with its knife latch open and the knob on nseq, the default. Setup closes the latch with the knob unmoved and seats nseq; the legacy plate appears, the knob sweeps seq, nseq and auto over the weld with a spark reaching nseq at every stop, and the empty and none positions appear. Then the atoms are routed along the line marked seq-family atoms (the switch fades to grey), the intake is printed and it drops into the root node, on a card tabbed inside nseq that dashed callout lines mark as a close-up of nseq's inside. Outgoing question: how can one node hold an equation and a membership side by side? feature-one-tree answers with facet tiles on a node card.",
       ].join("\n"),
       ...steps,
     };
