@@ -37,6 +37,12 @@ namespace {
         ENSURE(response == expected);
     }
 
+    std::string replace(std::string s, std::string const& from, std::string const& to) {
+        size_t pos = s.find(from);
+        ENSURE(pos != std::string::npos);
+        return s.replace(pos, from.length(), to);
+    }
+
     // the assertion from the issue
     char const* fml =
         "(let ((l1 (str.len f0))) (let ((l2 (str.len f1))) (let ((l3 (+ l1 (* (- 1) l2))))"
@@ -57,4 +63,7 @@ void tst_nseq_model_lengths() {
     check(decls + "(declare-const p Bool)(assert (=> p " + fml + "))(check-sat-assuming (p))" + e, "sat\ntrue\n");
     // the same problem without a scope
     check(decls + a + "(check-sat)" + e, "sat\ntrue\n");
+    // a variant in which arithmetic has the length of a token only under an equal term
+    std::string f = replace(replace(fml, "(>= l7 0)", "(>= l1 0)"), "(>= (str.len l10) 1)", "true");
+    check(decls + "(push 1)(assert " + f + ")(check-sat)(eval " + f + ")", "sat\ntrue\n");
 }
