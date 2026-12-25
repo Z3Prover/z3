@@ -280,6 +280,19 @@ namespace seq {
                         return false;
                     }
                     get_ambient(n).add_assumption(eq_expr, eq_dep, parent_proof, symbol("seq-eq-unit"));
+                    // Preserve the word substitution when reduce_itos replaces
+                    // str.from_int(i) = "digits" with i = n.
+                    if (!word_eq && !element_eq && word_sort && u.is_string(word_sort)) {
+                        auto& arith = get_ambient(n).solver_facet_ref().get_arith_util();
+                        rational value;
+                        if (arith.is_int(l) && arith.is_numeral(r, value) && !value.is_neg()) {
+                            expr_ref from(u.str.mk_itos(l), m);
+                            expr_ref word(u.str.mk_string(value.to_string()), m);
+                            expr_ref_vector repl(m);
+                            u.str.get_concat_units(word, repl);
+                            broadcast_subst(n, from, repl, eq_dep, parent_proof, symbol("seq-eq-itos"));
+                        }
+                    }
                     if (element_eq) {
                         // Substitute whole unit tokens so other word equations
                         // and membership facets see the element equality.
