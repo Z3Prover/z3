@@ -93,9 +93,19 @@ namespace smt {
     * For every (supported) set expression ensure associated Boolean expressions follow semantics
     */
     void theory_finite_set_size::add_def_axioms(enode_vector const& ns) {
+        enode_vector singletons;
         for (auto n : ns) {
             expr *e = n->get_expr();
-            if (u.is_empty(e)) {
+            if (u.is_singleton(e)) {
+                arith_util a(m);
+                expr_ref size(u.mk_size(e), m);
+                ctx.mk_th_axiom(th.get_id(), th.mk_literal(m.mk_eq(size, a.mk_int(1))));
+                for (auto p : singletons)
+                    if (p->get_sort() == n->get_sort() && m.are_distinct(p->get_arg(0)->get_expr(), n->get_arg(0)->get_expr()))
+                        m_solver->assert_expr(m.mk_not(m.mk_and(n2b[p], n2b[n])));
+                singletons.push_back(n);
+            }
+            else if (u.is_empty(e)) {
                 m_solver->assert_expr(m.mk_not(n2b[n]));
             }
             else if (u.is_union(e)) {
@@ -134,9 +144,6 @@ namespace smt {
      * For every set membership (set.in x s) track propositional 
      * (set.in x S) => b_{x} => b_S
      * ~(set.in x S) => b_{x} => not b_S
-     * 
-     * Constrain singletons with cardinality constraints:
-     * |{x}| = 1
      */
 
     void theory_finite_set_size::add_singleton_axioms(enode_vector const &ns) {
@@ -168,13 +175,6 @@ namespace smt {
                 bs.push_back(t);
                 m_assumptions.insert(t, lit);
                 m_solver->assert_expr(m.mk_implies(t, is_in));
-
-                // add size axiom |s| = 1
-                arith_util a(m);
-                expr_ref lhs(u.mk_size(s->get_expr()), m);
-                expr_ref rhs(a.mk_int(1), m);
-                auto l = th.mk_literal(m.mk_eq(lhs, rhs));
-                ctx.mk_th_axiom(th.get_id(), l);
             }
         }
     }
@@ -353,11 +353,17 @@ namespace smt {
                         lits.push_back(is_pos ? ~lit : lit);
                     }
                 }
+                obj_map<expr, expr*> representatives;
                 for (auto f : m_set_size_decls) {
                     for (auto n : ctx.enodes_of(f)) {
                         if (!n2b.contains(n->get_arg(0)))
                             continue;
-                        expr_ref eq(m.mk_eq(n->get_expr(), slack_sums[n->get_expr()]), m);
+                        // Sets with identical regions have equal cardinality.
+                        expr* sum = slack_sums[n->get_expr()];
+                        expr* rhs = sum;
+                        if (sum != z && !representatives.find(sum, rhs))
+                            representatives.insert(sum, n->get_expr());
+                        expr_ref eq(m.mk_eq(n->get_expr(), rhs), m);
                         auto lit = th.mk_literal(eq);
                         literal_vector lemma(lits);
                         lemma.push_back(lit);
@@ -376,61 +382,23 @@ namespace smt {
             model_ref mdl;
             m_solver->get_model(mdl);
 
-            // Determine whether this propositional model has a "definite member":
-            // an element known to be in some active set, whose singleton is the
-            // only active singleton.  When true, at least one concrete element
-            // witnesses the pattern, so the slack lower-bound is 1 instead of 0.
-            //
-            // Conditions for a definite member:
-            //   (a) Exactly one equivalence class of singletons is active in the model.
-            //   (b) There is a positive membership assertion  (set.in e s)  where
-            //       - e belongs to that singleton class, and
-            //       - the set s is active in the model.
-            //
-            // When multiple distinct singleton classes are simultaneously active the
-            // pattern requires an element to be in several disjoint singletons at once
-            // (impossible for distinct concrete values), so we conservatively use lb=0.
-
-            enode *active_elem_root = nullptr;
-            bool multiple_singleton_classes = false;
-            for (auto& [en, b] : n2b) {
-                if (!u.is_singleton(en->get_expr())) 
-                    continue;
-                if (!mdl->is_true(b)) 
-                    continue;
-                auto elem_root = en->get_arg(0)->get_root();
-                if (!active_elem_root) {
-                    active_elem_root = elem_root;
-                } else if (active_elem_root != elem_root) {
-                    multiple_singleton_classes = true;
-                    break;
-                }
-            }
-
-            bool has_definite_member = false;
-            if (!multiple_singleton_classes && active_elem_root) {
-                for (auto& [k, v] : m_assumptions) {
-                    if (!std::holds_alternative<in>(v)) 
-                        continue;
-                    auto& in_val = std::get<in>(v);
-                    if (!in_val.is_pos) 
-                        continue;
-                    if (in_val.n->get_arg(0)->get_root() != active_elem_root) 
-                        continue;
-                    auto set_en = in_val.n->get_arg(1);
-                    if (!n2b.contains(set_en)) 
-                        continue;
-                    if (!mdl->is_true(n2b[set_en])) 
-                        continue;
-                    has_definite_member = true;
-                    break;
-                }
-            }
-
+            // A singleton can occur in several regions. Its size equation
+            // already requires their slacks to sum to one.
             expr_ref slack(m.mk_fresh_const(symbol("slack"), a.mk_int()), m);
-            int slack_lb = has_definite_member ? 1 : 0;
-            ctx.mk_th_axiom(th.get_id(), th.mk_literal(a.mk_ge(slack, a.mk_int(slack_lb))));
+            ctx.mk_th_axiom(th.get_id(), th.mk_literal(a.mk_ge(slack, z)));
 
+            // A nonempty region shared by two singletons forces their elements equal.
+            obj_map<sort, expr*> elements;
+            for (auto [n, b] : n2b) {
+                if (!u.is_singleton(n->get_expr()) || !mdl->is_true(b))
+                    continue;
+                expr* x = n->get_arg(0)->get_expr();
+                expr* y = nullptr;
+                if (!elements.find(x->get_sort(), y))
+                    elements.insert(x->get_sort(), x);
+                else
+                    ctx.mk_th_axiom(th.get_id(), th.mk_literal(m.mk_eq(slack, z)), th.mk_literal(m.mk_eq(x, y)));
+            }
 
             expr_ref_vector props(m);
             for (auto f : m_set_size_decls) {
@@ -466,10 +434,9 @@ namespace smt {
     lbool theory_finite_set_size::final_check() {
         if (m_set_size_decls.empty())
             return l_true;
-        if (!m_solver) {
+        // Keep region enumeration in the same scope as solver initialization.
+        if (!m_solver)
             initialize_solver();
-            return l_false;
-        }
         if (!m_solver_ran)
             return run_solver();
 

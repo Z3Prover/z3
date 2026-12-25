@@ -419,6 +419,46 @@ static void tst_finite_set_size_regressions() {
         Z3_solver_from_string(ctx, solver, cases[i]);
         ENSURE(Z3_solver_check(ctx, solver) == (i == 2 ? Z3_L_TRUE : Z3_L_FALSE));
     }
+    // #12277: 1 belongs to exactly one of A intersect B and A minus B.
+    Z3_solver_reset(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-const A (FiniteSet Int))"
+        "(declare-const B (FiniteSet Int))"
+        "(assert (set.in 1 A))"
+        "(assert (= (set.size A) 1))"
+        "(assert (= (set.size B) 1))");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    Z3_solver_push(ctx, solver);
+    Z3_solver_from_string(ctx, solver, "(assert (set.in 2 A))");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+    Z3_solver_pop(ctx, solver, 1);
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+
+    Z3_solver_reset(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-const x Int)(declare-const y Int)"
+        "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+        "(assert (set.in x A))(assert (set.in y B))"
+        "(assert (= (+ (set.size A) (set.size B)) (+ 1 (set.size (set.intersect A B)))))");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    for (auto constraint : {"(assert (distinct x y))", "(assert (< x y))"}) {
+        Z3_solver_push(ctx, solver);
+        Z3_solver_from_string(ctx, solver, constraint);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+        Z3_solver_pop(ctx, solver, 1);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    }
+
+    // Distinct singleton sets must admit separate nonempty regions.
+    Z3_solver_reset(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-const A (FiniteSet Int))(declare-const B (FiniteSet Int))"
+        "(declare-const x Int)(declare-const y Int)"
+        "(assert (set.in x A))(assert (set.in y B))(assert (distinct x y))"
+        "(assert (= (set.size A) 1))(assert (= (set.size B) 1))"
+        "(assert (distinct A B))");
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+
     for (unsigned relevancy = 0; relevancy <= 2; ++relevancy) {
         Z3_config cfg = Z3_mk_config();
         Z3_context ctx = Z3_mk_context(cfg);
