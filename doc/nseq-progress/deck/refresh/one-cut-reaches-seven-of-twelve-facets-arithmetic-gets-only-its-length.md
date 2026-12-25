@@ -121,7 +121,7 @@ Y·X = X·Y; the run panels keep the SMT lowercase.
 - Solve w1 alone in a fresh process; counters of a shared context depend on the formulas solved before.
 - The solver facet (arithmetic on stage) is no `subst_sink_i`: a cut gives it only the length equation, so 8 of 12 facets
   get something; the slide counts the 7 that receive the substitution and draws the eighth as a ruler cable.
-- On w1 only eq, deq and the solver facet hold constraints: the other five sinks are reached but empty (Ø); never draw
+- On w1 only eq, deq and the solver facet hold constraints: the other five sinks are reached but empty (∅); never draw
   content for them.
 - The eq facet stores the asserted x·y = y·x as y·x = x·y (`theory_nseq::new_eq_eh` files the sides in the order the
   core passes them), so the first cut lands on y; keep that orientation on the tape.
@@ -285,7 +285,7 @@ Y·X = X·Y; the run panels keep the SMT lowercase.
       "window": "code at 3d30d3a1a",
       "snapshot": "2026-12-22",
       "source": "git grep -h -o -E 'register_facet_bound<seq::[a-z_]+>' 3d30d3a1ac0d59f46dfb429952bd77d05049e925 -- src/smt/theory_nseq.cpp (12 facets); git grep -h 'public subst_sink_i' 3d30d3a1ac0d59f46dfb429952bd77d05049e925 -- src (7 classes: eq_facet, deq_facet, lex_facet, mem_facet, ncontains_facet, power_facet, replace_all_facet); git grep -n 'apply_subst(' 3d30d3a1ac0d59f46dfb429952bd77d05049e925 -- src/ast/seq (one call, inside broadcast_subst); facet registration: https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/src/smt/theory_nseq.cpp?plain=1#L190-L201; broadcast_subst: https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/src/ast/seq/seq_eq_facet.cpp?plain=1#L399-L428; declaration: https://github.com/Z3Prover/z3/blob/3d30d3a1ac0d59f46dfb429952bd77d05049e925/src/ast/seq/seq_eq_facet.h?plain=1#L264-L265",
-      "uncertainty": "Static grep at 3d30d3a1a: the solver, assumption, req, stoi and ho facets implement no subst_sink_i, so broadcast_subst never calls apply_subst on them; the solver facet receives the length equation instead. On w1 only the eq, deq and solver facets hold constraints, so five of the seven sinks are reached but hold nothing (Ø on stage).",
+      "uncertainty": "Static grep at 3d30d3a1a: the solver, assumption, req, stoi and ho facets implement no subst_sink_i, so broadcast_subst never calls apply_subst on them; the solver facet receives the length equation instead. On w1 only the eq, deq and solver facets hold constraints, so five of the seven sinks are reached but hold nothing (∅ on stage).",
       "symbol": "seq::subst_sink_i, seq::broadcast_subst",
       "excerpt": {
         "kind": "cpp",
@@ -432,7 +432,7 @@ Y·X = X·Y; the run panels keep the SMT lowercase.
         "evidence": [
           "ev-mechanism"
         ],
-        "visual": "five cut chips hang off the stored tape Y·X = X·Y; the two extension chips carry a stamped cell; a dashed cut line marks the heads (diff card on the chips' label)"
+        "visual": "five cut chips hang off a small n0 root chip (Y·X = X·Y, as stored); the tape panel is a viewer that shows n0 until a chip is dropped, then that child of n0, named in its eyebrow and linked to its chip; the two extension chips carry a stamped cell; a dashed cut line marks the heads (diff card on the n0 root chip)"
       },
       {
         "assertion": "One cut is one substitution: broadcast_subst sends it to the 7 of 12 facets that implement subst_sink_i, the solver facet gets only the length equation, and four facets hear nothing.",
@@ -440,7 +440,7 @@ Y·X = X·Y; the run panels keep the SMT lowercase.
           "ev-broadcast",
           "ev-deq"
         ],
-        "visual": "drag a chip onto the tape: it plugs into the hub and the facet rows regroup; one cable and a brace reach the seven rows that work on tokens, a ruler cable carries |Y| = |X| + |Y′| to arithmetic (tagged holds lengths) and the four rows with no token lists stay dark, each naming what it holds; then the tape changes in place (the fresh Y′ cell arrives, the shared X is struck and the root's commuting shape returns), word equations keep Y′·X = X·Y′, the disequation ε ≠ Y′ is struck as it moves to arithmetic as |Y′| > 0, and five sinks show Ø"
+        "visual": "drag a chip onto the tape: it plugs into the hub and the facet rows regroup; one cable and a brace reach the seven rows that work on tokens, a ruler cable carries |Y| = |X| + |Y′| to arithmetic (tagged holds lengths) and the four rows with no token lists stay dark, each naming what it holds; then the tape changes in place (the fresh Y′ cell arrives, the shared X is struck and the root's commuting shape returns), word equations keep Y′·X = X·Y′, the disequation ε ≠ Y′ is struck as it moves to arithmetic as |Y′| > 0, and five sinks show ∅"
       },
       {
         "assertion": "On w1 all five children close: y := x leaves x ≠ x in the disequation facet and, by our reading, lengths close the other four; one Nielsen split and 6 search nodes give unsat, and the Lean model of the split admits no sixth cut.",
@@ -451,12 +451,12 @@ Y·X = X·Y; the run panels keep the SMT lowercase.
         "visual": "each chip greys out under a large closing mark (X≠X ⊥ for n3, ⊥* inferred for the rest); the verdict panel shows unsat, 6 search nodes and 1 Nielsen split with its run panel, the ⊥* legend and the Lean line"
       },
       {
-        "assertion": "Only cuts that stamp a fresh variable cost search depth; progress edges are free.",
+        "assertion": "Only cuts that stamp a fresh variable count toward the search's depth bound; progress edges are free.",
         "evidence": [
           "ev-depth",
           "ev-block"
         ],
-        "visual": "n4 and n5 slide one column right onto a faint depth-1 mark while the other three stay at depth 0, and the cables and verdict dim; the depth note carries two labelled diff cards (split: the extension branches pushed as non-progress, with the block split's fresh-tail branch in its note; bound: the depth bound)"
+        "visual": "n4 and n5 slide one column right into the +1 toward bound column, each with a +1 badge in the stamp style, while n1, n2 and n3 stay in the free column (depth-bound cost, not tree level: all five are children of n0); the tape, hub, facets and verdict step back to muted ink and the cables dim; the depth note carries two labelled diff cards (split: the extension branches pushed as non-progress, with the block split's fresh-tail branch in its note; bound: the depth bound)"
       }
     ]
   },
@@ -617,7 +617,7 @@ Y·X = X·Y; the run panels keep the SMT lowercase.
       "interaction: the viewer drags a cut chip onto the tape (or clicks it, or presses Enter on it); the cut plugs into the hub and the facet rows show its child",
       "animation: the rows regroup; one cable and a brace run from the hub to the seven token rows and a ruler cable to arithmetic; then the tape rewrites in place (the fresh cell arrives, the shared front is struck, the root's shape returns) and the disequation moves to arithmetic",
       "revelation: the opening question, which seven facets hear a cut, is answered by the braced rows while four stay dark, each naming what it holds instead",
-      "pacing: at the last step the two stamped chips slide one column right onto the depth-1 mark, the depth cost"
+      "pacing: at the last step the two stamped chips slide one column right into the +1 toward bound column while the rest of the frame steps back, the depth-bound cost"
     ]
   },
   "layout": "Router / hub fan-out: the root's token tape and five cut chips feed a hub whose trunk and ruler cables reach a patch bay of twelve facet rows",
@@ -634,7 +634,7 @@ Y·X = X·Y; the run panels keep the SMT lowercase.
     "The search-tree slides show the same broadcast (same seven sinks); keep the full broadcast story on this slide only."
   ],
   "visualization": {
-    "takeaway": "One Nielsen cut is one substitution: it reaches the seven facets that work on tokens, arithmetic gets only its length, four facets hear nothing, and only cuts that stamp a fresh variable cost depth.",
+    "takeaway": "One Nielsen cut is one substitution: it reaches the seven facets that work on tokens, arithmetic gets only its length, four facets hear nothing, and only cuts that stamp a fresh variable count toward the depth bound.",
     "audience": "Z3 contributors and SMT/string researchers who know word equations but not nseq's facets; the slide explains a search node and a facet before using them.",
     "data": "w1: unsat, 6 search nodes, 1 Nielsen split (one CLI run on a build of the snapshot's source); 12 registered facets, 7 of them subst_sink_i and the solver facet fed only the length equation (git grep and broadcast_subst at 3d30d3a1a); the root and five children with their new constraints from the search trace.",
     "intent": [
@@ -668,7 +668,7 @@ Y·X = X·Y; the run panels keep the SMT lowercase.
       "substitution": "Specific to nseq: the seven sinks, the solver facet's length equation and the progress flags come from seq_eq_facet at the snapshot; a Nielsen solver without facets has no broadcast to show.",
       "causality": "No causal claim beyond the code: the counts are what one run reports and git grep finds; n3's closing reason is read from the code and the other four are marked inferred (⊥*).",
       "diversity": "Four concepts differ in technique set and composition: code-listing and table juxtaposed; network-graph and unit-chart single; illustration, flow-diagram and unit-chart single with staged transitions; illustration and small-multiples superposed.",
-      "encoding": "One row per registered facet (registration order until a cut plugs in, then grouped by what it receives), so 7 of 12 is an exact unit count; cable style encodes what a facet receives (substitution, length only, nothing); one chip per cut in branch order; a stamped cell marks exactly the fresh variables; the column (depth 0 or depth 1) encodes the depth cost."
+      "encoding": "One row per registered facet (registration order until a cut plugs in, then grouped by what it receives), so 7 of 12 is an exact unit count; cable style encodes what a facet receives (substitution, length only, nothing); one chip per cut in branch order; a stamped cell marks exactly the fresh variables; the column (free, or +1 toward the depth bound) encodes the depth-bound cost, not the tree level."
     }
   }
 }

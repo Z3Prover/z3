@@ -8,8 +8,8 @@
     .sb * { box-sizing: border-box; }
     .sb.sb-t-hero { --ac: light-dark(#374bbb, #7b8ae0); }
     .sb.sb-t-teal { --ac: light-dark(#0b6b71, #5fd3d9); }
-    .sb.sb-t-green { --ac: light-dark(#1a7f37, #56d364); }
-    .sb.sb-t-amber { --ac: light-dark(#9a6700, #e3b341); }
+    .sb.sb-t-green { --ac: light-dark(#116329, #56d364); }
+    .sb.sb-t-amber { --ac: light-dark(#875a00, #e3b341); }
     .sb .sb-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
     .sb .sb-kick { margin: 0; color: var(--ac); font: 500 20px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
     .sb .sb-tags { display: flex; flex: none; gap: 8px; }
@@ -48,6 +48,7 @@
     .sb .sb-badge { flex: none; color: light-dark(#59636e, #8b949e); font: 500 14px/1 var(--mono); }
     .sb .sb-chip.cr-reveal-lit, .sb .sb-panel.cr-reveal-lit { border-color: var(--ac);
       background: color-mix(in srgb, var(--ac) 18%, light-dark(#ffffff, #151b23)); }
+    .sb :is(.sb-chip, .sb-panel).cr-reveal-lit .sb-badge { color: light-dark(#59636e, #b1bac4); }
     .sb .sb-more { color: light-dark(#59636e, #8b949e); font-size: 16px; }
     /* Band headers. The runtime fits tile titles, and lifts the tile row towards the heading, by setting a value and
        measuring at once; motion-off (Q, ?motion=0, the verify tools) gives every element a 1 ms transition, so those
@@ -62,6 +63,11 @@
     .cr-evd-code[aria-label^="Markdown excerpt"] .cr-evd-l { grid-template-columns: 5.2ch 2ch minmax(0, 1fr); white-space: pre-wrap; }
     .cr-evd-code[aria-label^="Markdown excerpt"] .cr-evd-n { white-space: nowrap; }
     .cr-evd-code[aria-label^="Markdown excerpt"] .cr-evd-l > :last-child { overflow-wrap: anywhere; }
+    /* Idle Show evidence buttons: the runtime draws them in #8b949e at opacity .55, under the 3:1 a control's icon needs
+       (WCAG 1.4.11) on every band in both themes. Draw them opaque in the muted ink, with a quieter border; hover,
+       focus and the slot pill keep the runtime's look, and a slide's own rule (more specific) still restyles them. */
+    .slide .cr-evb:where(:not(.cr-evb-slot, .cue, :hover, :focus-visible)) { opacity: 1; color: light-dark(#59636e, #8b949e);
+      border-color: light-dark(#8c959f, #6e7681); }
   `;
   // ---------- theme ----------
   // Z3 blue #374bbb (hue 231°; the Z3 Guide's stylesheet and resources/icon.jpg) and its ramp at 62% saturation.

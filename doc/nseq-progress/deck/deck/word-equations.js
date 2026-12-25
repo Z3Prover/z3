@@ -1,9 +1,9 @@
 // One cut reaches seven of twelve facets; arithmetic gets only its length (#word-equations). w1 (asserted x·y = y·x,
 // |x| = |y|, x ≠ y; capitals on stage) at search node n0: the eq facet stores the equation as Y·X = X·Y on a token
-// tape. word_eq_split offers five Nielsen cuts as chips; dropping one on the tape plugs it into a hub. The facet rows
+// tape. word_eq_split offers five Nielsen cuts as chips under an n0 root; dropping one on the tape plugs it into a hub. The facet rows
 // regroup by what broadcast_subst sends: one brace to the 7 of 12 that implement subst_sink_i, a ruler cable (the
-// length equation only) to the solver facet, nothing to the other four. Then the tape rewrites in place into the
-// child. Steps: cuts, n4 sent, the rewrite, verdict, depth.
+// length equation only) to the solver facet, nothing to the other four. Then the tape viewer shows the child, rewritten
+// in place. Steps: cuts, n4 sent, the rewrite, verdict, depth-bound cost.
 window.CracktroDeck.slide({
   id: "word-equations",
   scope: true,
@@ -54,10 +54,11 @@ window.CracktroDeck.slide({
     .we .we-tag { position: absolute; color: var(--we-ac); font: 600 18px/1.25 var(--sans); white-space: nowrap; }
     .we .we-blk.an, .we .we-tag.an { animation: we-in .35s ease 1.2s both; }
 
-    .we .we-root { left: 72px; top: 172px; width: 448px; height: 288px; transition: border-color .2s, box-shadow .2s; }
+    .we .we-root { left: 72px; top: 172px; width: 432px; height: 464px; transition: border-color .2s, box-shadow .2s; }
     .we .we-root.tgt { border: 2px dashed var(--we-ac); }
     .we .we-root.drop { border-style: solid; box-shadow: 0 0 0 6px color-mix(in srgb, var(--we-ac) 35%, transparent); }
-    .we .we-root .we-eb { position: absolute; left: 20px; top: 16px; }
+    .we .we-root .we-eb { position: absolute; left: 20px; top: 10px; display: flex; align-items: center; gap: 8px; height: 26px; white-space: nowrap; }
+    .we .we-root .we-eb .we-np { padding: 3px 8px; font-size: 16px; }
     .we .we-as { position: absolute; left: 20px; top: 40px; color: var(--we-mu); font: 400 18px/1.2 var(--sans); white-space: nowrap; }
     .we .we-as code { color: var(--we-fg); font-weight: 600; }
     .we .we-sa { position: absolute; left: 20px; top: 72px; color: var(--we-mu); font: 400 16px/1 var(--sans); }
@@ -74,29 +75,34 @@ window.CracktroDeck.slide({
     .we .we-rl { position: absolute; left: 232px; top: 250px; font: 600 21px/1 var(--mono); transition: left .45s ease; }
     .we .we-root.ch .we-rl { visibility: hidden; }
 
-    .we .we-key { left: 72px; top: 484px; width: 448px; height: 124px; padding: 0 20px; display: grid; grid-template-columns: auto auto;
-      justify-content: space-between; align-content: center; gap: 12px 16px; }
-    .we .we-key > span { display: flex; align-items: center; gap: 12px; font: 400 20px/1.1 var(--sans); white-space: nowrap; }
-    .we .we-key .we-cell { width: 44px; height: 40px; border-radius: 6px; }
+    .we .we-key { position: absolute; left: 20px; top: 306px; width: 392px; box-sizing: border-box; padding-top: 22px; border-top: 2px solid var(--we-ln);
+      display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 18px 16px; }
+    .we .we-key > span { display: flex; align-items: center; gap: 10px; font: 400 19px/1.1 var(--sans); white-space: nowrap; }
+    .we .we-key .we-cell { width: 40px; height: 38px; border-radius: 6px; }
     .we .we-key svg { flex: none; overflow: visible; }
     .we .we-key .rp { fill: none; stroke: var(--we-fg); stroke-width: 2; }
     .we .we-key .kc { fill: var(--we-s2); stroke: var(--we-ln); stroke-width: 2; }
     .we .we-key .kx { fill: none; stroke: var(--we-ac); stroke-width: 3; stroke-dasharray: 5 4; }
 
-    .we .we-vd { left: 72px; top: 632px; width: 448px; height: 212px; padding: 14px 20px; display: grid; align-content: start; gap: 6px; }
+    .we .we-vd { left: 72px; top: 656px; width: 432px; height: 196px; padding: 12px 20px; display: grid; align-content: start; gap: 6px; }
     .we .we-vd .big { color: var(--we-no); font: 700 34px/1.15 var(--mono); transition: color .3s ease; }
     .we .we-vd .ln { display: flex; align-items: center; gap: 8px; min-height: 36px; font: 500 20px/1.2 var(--sans); white-space: nowrap; }
     .we .we-vd .mu { color: var(--we-mu); }
     .we .we-vd .x { color: var(--we-no); font: 700 20px/1 var(--mono); transition: color .3s ease; }
 
-    .we .we-cuts { position: absolute; left: 558px; top: 166px; height: 36px; padding: 0 8px; display: flex; align-items: center; gap: 8px;
-      border-radius: 8px; background: var(--we-sf); color: var(--we-mu); font: 600 19px/1 var(--sans); white-space: nowrap; }
+    .we .we-n0 { left: 530px; top: 160px; height: 42px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-color: var(--we-mu);
+      border-radius: 12px; white-space: nowrap; }
+    .we .we-n0 .nm { color: var(--we-mu); font: 600 16px/1 var(--mono); }
+    .we .we-n0 .eq { font: 700 22px/1 var(--mono); }
     .we .we-chip { position: absolute; left: 566px; width: 204px; height: 80px; box-sizing: border-box; padding: 8px 12px 10px 14px; display: grid;
       align-content: space-between; border: 2px solid var(--we-ac); border-radius: 12px; background: var(--we-sf); color: var(--we-fg); font: inherit;
       text-align: left; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
       transition: opacity .35s ease, transform .35s ease, background-color .25s ease, border-color .25s ease; }
     .we .we-chip .top { display: flex; align-items: center; height: 18px; }
     .we .we-chip .nm { color: var(--we-mu); font: 600 16px/1 var(--mono); }
+    .we .we-chip .pb { display: none; margin-left: 10px; padding: 2px 5px; border: 2px dashed var(--we-am); border-radius: 6px; background: var(--we-sf);
+      color: var(--we-am); font: 700 17px/1 var(--mono); }
+    .we .we-chip.deep .pb { display: inline-block; }
     .we .we-chip.on .nm { color: var(--we-fg); }
     .we .we-chip .cu { display: flex; align-items: center; gap: 10px; font: 700 24px/1 var(--mono); white-space: nowrap; transition: color .25s ease; }
     .we .we-chip .cu .st-i { margin-left: 2px; }
@@ -113,12 +119,13 @@ window.CracktroDeck.slide({
     .we .we-ghost { position: absolute; z-index: 5; width: 204px; height: 60px; box-sizing: border-box; display: grid; place-items: center;
       border: 2px dashed var(--we-ac); border-radius: 12px; background: var(--we-sf); color: var(--we-fg); font: 700 24px/1 var(--mono);
       pointer-events: none; box-shadow: 0 12px 32px rgb(0 0 0 / .35); }
-    .we .we-dl { position: absolute; top: 691px; padding: 3px 6px; border-radius: 6px; background: var(--we-sf); color: var(--we-mu);
-      font: 600 16px/1 var(--mono); white-space: nowrap; }
+    .we .we-dl { position: absolute; top: 692px; padding: 4px 8px; border: 2px solid var(--we-mu); border-radius: 7px; background: var(--we-sf);
+      color: var(--we-fg); font: 700 18px/1 var(--mono); white-space: nowrap; }
+    .we .we-dl.pl { border-style: dashed; border-color: var(--we-am); color: var(--we-am); }
     .we .we-af { position: absolute; left: 558px; top: 724px; height: 30px; padding: 0 8px; display: flex; align-items: center; gap: 10px;
       border-radius: 8px; background: var(--we-sf); color: var(--we-ac); font: 600 19px/1 var(--sans); white-space: nowrap; }
     .we .we-af .grip { color: var(--we-ac); }
-    .we .we-dn { left: 566px; top: 770px; padding: 8px 16px; display: grid; gap: 2px; }
+    .we .we-dn { left: 566px; top: 744px; padding: 8px 16px; display: grid; gap: 2px; border: 3px solid var(--we-am); }
     .we .we-dn .ln { display: flex; align-items: center; gap: 8px; min-height: 38px; font: 500 20px/1.2 var(--sans); white-space: nowrap; }
 
     .we .we-pred { left: 876px; top: 470px; width: 256px; height: 148px; padding: 14px 16px; border: 2px dashed var(--we-mu); display: grid;
@@ -218,8 +225,16 @@ window.CracktroDeck.slide({
     .we .we-dg { stroke: var(--we-mu); stroke-width: 2; stroke-dasharray: 4 6; }
     .we .we-cord { stroke: var(--we-ac); stroke-width: 6; stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset .25s ease, stroke-opacity .3s ease; }
     .we .we-cord.go { stroke-dashoffset: 0; }
-    .we.dim .we-tr, .we.dim .we-br, .we.dim .we-sb, .we.dim .we-cl, .we.dim .we-ct, .we.dim .we-cord, .we.dim .we-mvp, .we.dim .we-mvh { stroke-opacity: .35; }
+    .we .we-glh { stroke: var(--we-sf); stroke-width: 10; }
+    .we .we-gla { stroke: var(--we-ac); stroke-width: 3; stroke-dasharray: 6 5; }
+    .we .we-svg .we-glm path { fill: var(--we-ac); }
+    .we.dim .we-tr, .we.dim .we-br, .we.dim .we-sb, .we.dim .we-cl, .we.dim .we-ct, .we.dim .we-cord, .we.dim .we-mvp, .we.dim .we-mvh, .we.dim .we-gla { stroke-opacity: .35; }
+    .we.dim .we-svg .we-glm path { fill-opacity: .35; }
     .we.dim .we-vd .big, .we.dim .we-vd .x, .we.dim .we-chip .bd { color: var(--we-mu); }
+    /* Step 5 (depth): the tape, the hub, the facets and the verdict step back; text keeps full opacity, in the muted ink. */
+    .we.dim .we-root, .we.dim .we-hub, .we.dim .we-ck, .we.dim .we-sh, .we.dim .we-bay, .we.dim .we-vd {
+      --we-fg: var(--we-mu); --we-ac: var(--we-mu); --we-am: var(--we-mu); --we-no: var(--we-mu); color: var(--we-mu); }
+    .we.dim .we-root.tgt, .we.dim .we-hub, .we.dim .we-bay .we-row.k-sink, .we.dim .we-bay .we-row.k-len, .we.dim .we-bay .we-row .port { border-color: var(--we-ln); }
 
     .we .we-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -367,16 +382,47 @@ window.CracktroDeck.slide({
     const cell = (t, cls) => h("span", { class: `we-cell${cls ? ` ${cls}` : ""}` }, t);
     const show = (node, on) => node.classList.toggle("we-hid", !on);
 
-    // ---------- n0 (or the dropped cut's child): the stored equation on two token tapes, with the ruler ----------
+    // ---------- the tape viewer: n0 (or the dropped cut's child) on two token tapes, with the ruler ----------
     const cutLine = h("span", { class: "we-cut we-fx we-hid", "aria-hidden": "true" });
-    const rootEb = h("span", { class: "we-eb" }, "search node n0");
+    const rootEb = h("span", { class: "we-eb" });
+    const paintEb = (k) =>
+      rootEb.replaceChildren(
+        ...(k == null
+          ? ["tape shows search node", h("span", { class: "we-np" }, "n0")]
+          : ["tape shows", h("span", { class: "we-np on" }, `n${k + 1}`), h("span", { class: "sep", "aria-hidden": "true" }), "child of n0"]),
+      );
     const tapeA = h("span", { class: "we-tape a" });
     const tapeB = h("span", { class: "we-tape b" });
     const deco = h("span", { class: "we-deco", "aria-hidden": "true" });
     const ruler = h("span", { class: "we-rul", "aria-hidden": "true" });
     const rulerLbl = h("span", { class: "we-rl" }, "|X| = |Y|");
+    const kCut = h(
+      "span",
+      { class: "we-fx" },
+      s(
+        "svg",
+        { width: 44, height: 40, viewBox: "0 0 44 40", "aria-hidden": "true" },
+        s("rect", { class: "kc", x: 1, y: 8, width: 17, height: 24, rx: 4 }),
+        s("rect", { class: "kc", x: 26, y: 8, width: 17, height: 24, rx: 4 }),
+        s("path", { class: "kx", d: "M22 1V39" }),
+      ),
+      "Nielsen cut",
+    );
+    const key = h(
+      "div",
+      { class: "we-key", role: "group", "aria-label": "Key" },
+      h("span", {}, cell("", "k"), "token"),
+      h("span", {}, cell("", "k st"), "fresh variable"),
+      h(
+        "span",
+        {},
+        s("svg", { width: 44, height: 16, viewBox: "0 0 44 16", "aria-hidden": "true" }, s("path", { class: "rp", d: "M1 1H43M1 1V14M22 1V14M43 1V14M11.5 1V8M32.5 1V8" })),
+        "length arithmetic",
+      ),
+      kCut,
+    );
     const ROOT_LABEL =
-      "Search node n0: w1 asserts X·Y = Y·X, |X| = |Y| and X ≠ Y; the word facet stores Y·X = X·Y on two token tapes, with the ruler |X| = |Y|. Drop a cut chip here.";
+      "Tape viewer, showing search node n0, the root: w1 asserts X·Y = Y·X, |X| = |Y| and X ≠ Y; the word facet stores Y·X = X·Y on two token tapes, with the ruler |X| = |Y|. Drop a cut chip here.";
     const root = h(
       "div",
       { class: "we-pn we-root", role: "group", "aria-label": ROOT_LABEL },
@@ -390,6 +436,30 @@ window.CracktroDeck.slide({
       cutLine,
       ruler,
       rulerLbl,
+      key,
+    );
+    // The root of the five-cut tree (its evidence: the five Nielsen cases); the viewer shows it until a cut is dropped.
+    const n0Chip = h(
+      "div",
+      { class: "we-pn we-n0 we-fx we-hid", role: "group", "aria-label": "Search node n0, the root of the five cuts: Y·X = X·Y" },
+      h("span", { class: "nm" }, "n0"),
+      h("span", { class: "eq" }, "Y·X = X·Y"),
+      window.CracktroDeck.evidence({
+        kind: "diff",
+        title: "PR #11966 · src/ast/seq/seq_eq_facet.cpp",
+        file: "src/ast/seq/seq_eq_facet.cpp",
+        first: 568,
+        lines: [
+          "+                if ((lv || !lu) && (rv || !ru)) {",
+          "+                    // Two variables use the standard five Nielsen cases:",
+          "+                    // either side is empty, the variables are equal, or",
+          "+                    // one properly extends the other. The non-empty cases",
+          "+                    // are guarded by len(v) > 0 to keep branches disjoint.",
+        ],
+        mark: [569, 570, 571, 572],
+        note: "word_eq_split: the two-variable case opens with the five Nielsen cases; the non-empty ones are guarded by len(v) > 0 so the branches stay disjoint.",
+        href: "https://github.com/Z3Prover/z3/blob/1711fac2d7202915cf238d722c48db21de91bdc9/src/ast/seq/seq_eq_facet.cpp?plain=1#L568-L572",
+      }),
     );
     const setRuler = (n) => {
       ruler.style.width = `${n * 80 - 8}px`;
@@ -428,41 +498,16 @@ window.CracktroDeck.slide({
       }
       deco.replaceChildren(...dk);
       setRuler(tp ? tp.len : 2);
-      rootEb.textContent = `search node n${tp ? k + 1 : 0}`;
+      paintEb(tp ? k : null);
       root.setAttribute(
         "aria-label",
         tp
-          ? `Search node n${k + 1}: the cut ${cutText(CUTS[k])} turns the tapes into ${tp.words.map(word).join(" = ")}; ${
+          ? `Tape viewer, showing n${k + 1}, a child of n0: the cut ${cutText(CUTS[k])} turns the tapes into ${tp.words.map(word).join(" = ")}; ${
               tp.solved ? "both sides match, so the word equation is solved." : `the shared front is struck, leaving ${NODES[k].eq}, the same shape as n0.`
             }`
           : ROOT_LABEL,
       );
     };
-    const kCut = h(
-      "span",
-      { class: "we-fx" },
-      s(
-        "svg",
-        { width: 44, height: 40, viewBox: "0 0 44 40", "aria-hidden": "true" },
-        s("rect", { class: "kc", x: 1, y: 8, width: 17, height: 24, rx: 4 }),
-        s("rect", { class: "kc", x: 26, y: 8, width: 17, height: 24, rx: 4 }),
-        s("path", { class: "kx", d: "M22 1V39" }),
-      ),
-      "Nielsen cut",
-    );
-    const key = h(
-      "div",
-      { class: "we-pn we-key", role: "group", "aria-label": "Key" },
-      h("span", {}, cell("", "k"), "token"),
-      h("span", {}, cell("", "k st"), "fresh variable"),
-      h(
-        "span",
-        {},
-        s("svg", { width: 44, height: 16, viewBox: "0 0 44 16", "aria-hidden": "true" }, s("path", { class: "rp", d: "M1 1H43M1 1V14M22 1V14M43 1V14M11.5 1V8M32.5 1V8" })),
-        "length arithmetic",
-      ),
-      kCut,
-    );
     // ---------- verdict (step 4) ----------
     const verdict = h(
       "div",
@@ -516,32 +561,13 @@ window.CracktroDeck.slide({
     );
 
     // ---------- the five cut chips, hanging off n0 ----------
-    const cutsLbl = h(
-      "div",
-      { class: "we-cuts we-fx we-hid" },
-      "five cuts",
-      window.CracktroDeck.evidence({
-        kind: "diff",
-        title: "PR #11966 · src/ast/seq/seq_eq_facet.cpp",
-        file: "src/ast/seq/seq_eq_facet.cpp",
-        first: 568,
-        lines: [
-          "+                if ((lv || !lu) && (rv || !ru)) {",
-          "+                    // Two variables use the standard five Nielsen cases:",
-          "+                    // either side is empty, the variables are equal, or",
-          "+                    // one properly extends the other. The non-empty cases",
-          "+                    // are guarded by len(v) > 0 to keep branches disjoint.",
-        ],
-        mark: [569, 570, 571, 572],
-        note: "word_eq_split: the two-variable case opens with the five Nielsen cases; the non-empty ones are guarded by len(v) > 0 so the branches stay disjoint.",
-        href: "https://github.com/Z3Prover/z3/blob/1711fac2d7202915cf238d722c48db21de91bdc9/src/ast/seq/seq_eq_facet.cpp?plain=1#L568-L572",
-      }),
-    );
-    const chipLabel = (k, closed) => {
+    const chipLabel = (k, closed, deep) => {
       const c = CUTS[k];
       const n = NODES[k];
-      const base = `n${k + 1}, the cut ${cutText(c)}${c.fresh ? ` with the fresh variable ${c.fresh}` : ""}`;
-      if (closed) return `${base}: closed, ${n.conflict ? `on ${n.deq} in the disequations` : "on lengths (inferred)"}. Drag it onto the tape, or press Enter, to replay it.`;
+      const base = `n${k + 1}, a child of n0: the cut ${cutText(c)}${c.fresh ? ` with the fresh variable ${c.fresh}` : ""}`;
+      const cost = deep ? (c.fresh ? "; it adds one toward the depth bound" : "; it is free for the depth bound") : "";
+      if (closed)
+        return `${base}: closed, ${n.conflict ? `on ${n.deq} in the disequations` : "on lengths (inferred)"}${cost}. Drag it onto the tape, or press Enter, to replay it.`;
       return `${base}. Drag it onto the tape, or press Enter, to send it to the facets.`;
     };
     const badges = [];
@@ -555,13 +581,17 @@ window.CracktroDeck.slide({
       badges.push(bd);
       return h(
         "button",
-        { class: "we-chip we-fx we-hid", type: "button", style: { top: `${CHIP_Y[k] - 40}px` }, "aria-label": chipLabel(k, false) },
-        h("span", { class: "top" }, h("span", { class: "nm" }, `n${k + 1}`)),
+        { class: "we-chip we-fx we-hid", type: "button", style: { top: `${CHIP_Y[k] - 40}px` }, "aria-label": chipLabel(k, false, false) },
+        h("span", { class: "top" }, h("span", { class: "nm" }, `n${k + 1}`), ...(c.fresh ? [h("span", { class: "pb", "aria-hidden": "true" }, "+1")] : [])),
         h("span", { class: "cu" }, h("span", { class: "grip", "aria-hidden": "true" }), h("span", {}, ...cutNodes(c))),
         bd,
       );
     });
-    const dls = ["depth 0", "depth 1"].map((t, i) => h("span", { class: "we-dl we-fx we-hid", style: { left: `${560 + i * DEEP}px` } }, t));
+    // Depth-bound cost: the two columns the chips sit in at step 5.
+    const dls = [
+      h("span", { class: "we-dl we-fx we-hid", style: { left: "560px" } }, "free"),
+      h("span", { class: "we-dl pl we-fx we-hid", style: { left: `${560 + DEEP}px` } }, "+1 toward bound"),
+    ];
     const afford = h("div", { class: "we-af we-fx we-hid" }, h("span", { class: "grip", "aria-hidden": "true" }), "drag onto the tape");
     const labelled = (b, text) => {
       b.classList.add("lb");
@@ -575,7 +605,7 @@ window.CracktroDeck.slide({
       h(
         "span",
         { class: "ln" },
-        "stamped cuts cost depth",
+        "depth bound counts only stamped cuts",
         labelled(
           window.CracktroDeck.evidence({
             kind: "diff",
@@ -662,7 +692,7 @@ window.CracktroDeck.slide({
         }),
       ),
     );
-    const nilLine = h("span", { class: "we-fx we-hid" }, h("span", { class: "nil" }, "Ø"), "empty");
+    const nilLine = h("span", { class: "we-fx we-hid" }, h("span", { class: "nil" }, "∅"), "empty");
     const ckey = h(
       "div",
       { class: "we-pn we-ck we-fx we-hid", role: "group", "aria-label": "Cable key" },
@@ -849,19 +879,25 @@ window.CracktroDeck.slide({
     );
     const live = h("div", { class: "we-sr", "aria-live": "polite" });
 
-    // ---------- wires: n0 to the chips, depth guides, and the cord from the chosen chip to the hub ----------
+    // ---------- wires: n0 to the chips, depth guides, the viewer link, and the cord from the chosen chip to the hub ----------
     const P = (d, cls) => s("path", { d, class: cls });
     const rails = s(
       "g",
       { class: "we-g we-hid" },
-      P("M520 316H542", "we-rail"),
-      P(`M542 ${CHIP_Y[0]}V${CHIP_Y[4]}`, "we-rail"),
+      P(`M542 202V${CHIP_Y[4]}`, "we-rail"),
       ...CHIP_Y.map((y) => P(`M542 ${y}H700`, "we-rail")),
     );
     const depthG = s("g", { class: "we-g we-hid" }, P("M566 206V688", "we-dg"), P(`M${566 + DEEP} 206V688`, "we-dg"));
+    // A dashed link from the chip on the tape to the viewer's edge; its halo lifts it over the rails.
+    const VIEW_R = 504;
+    const glHalo = P("", "we-glh");
+    const glLine = s("path", { d: "", class: "we-gla", "marker-end": "url(#we-glk)" });
+    const glk = CD.aw.arrow("we-glk", "currentColor", 4);
+    glk.setAttribute("class", "we-glm");
+    const glG = s("g", { class: "we-g we-hid" }, s("defs", {}, glk), glHalo, glLine);
     const cord = s("path", { class: "we-cord go", pathLength: 1, d: `M770 ${HUB.y}H${HUB.x}` });
     const cordG = s("g", { class: "we-g we-hid" }, cord);
-    const svg = s("svg", { class: "we-svg", viewBox: "0 0 1920 1080", width: 1920, height: 1080, "aria-hidden": "true" }, depthG, rails, cordG);
+    const svg = s("svg", { class: "we-svg", viewBox: "0 0 1920 1080", width: 1920, height: 1080, "aria-hidden": "true" }, depthG, rails, glG, cordG);
 
     const el = h(
       "section",
@@ -869,9 +905,8 @@ window.CracktroDeck.slide({
       svg,
       head("Word equations", "One cut reaches seven of twelve facets; arithmetic gets only its length"),
       root,
-      key,
       verdict,
-      cutsLbl,
+      n0Chip,
       ...chips,
       ...dls,
       afford,
@@ -911,7 +946,7 @@ window.CracktroDeck.slide({
           ...(rew && n.l3 ? [{ t: n.l3, hd: n.moved, mk: marks && !n.conflict ? "inf" : null }] : []),
         ];
       if (f.kind === "none") return on ? [{ t: f.why, rs: true }] : [];
-      return rew ? [{ t: "Ø", m: true }] : [];
+      return rew ? [{ t: "∅", m: true }] : [];
     };
     const MK = { ok: " ✓", bad: " ⊥", inf: " ⊥*" };
     const instantly = (fn) => {
@@ -950,13 +985,22 @@ window.CracktroDeck.slide({
       root.classList.toggle("ch", want != null);
       show(cutLine, step >= 1 && want == null);
       show(kCut, want == null);
-      [cutsLbl, rails, afford, ...chips].forEach((x) => show(x, step >= 1));
+      [rails, n0Chip, ...chips].forEach((x) => show(x, step >= 1));
+      show(afford, step >= 1 && !deep);
       chips.forEach((b, j) => {
         b.classList.toggle("on", j === k);
         b.classList.toggle("deep", deep && !!CUTS[j].fresh);
         b.classList.toggle("cl", marks);
-        b.setAttribute("aria-label", chipLabel(j, marks));
+        b.setAttribute("aria-label", chipLabel(j, marks, deep));
       });
+      // The viewer link steps back with the viewer at step 5.
+      show(glG, want != null && !(deep && !lever));
+      if (want != null) {
+        const gx = 566 + (deep && CUTS[want].fresh ? DEEP : 0);
+        const gy = CHIP_Y[want] - 26;
+        glHalo.setAttribute("d", `M${gx} ${gy}H${VIEW_R + 6}`);
+        glLine.setAttribute("d", `M${gx} ${gy}H${VIEW_R + 6}`);
+      }
       badges.forEach((b) => show(b, marks));
       [...dls, depthG, depthNote].forEach((x) => show(x, deep));
       show(verdict, marks);
@@ -1038,7 +1082,7 @@ window.CracktroDeck.slide({
       const z = r.width / 1920 || 1;
       return [(e.clientX - r.left) / z, (e.clientY - r.top) / z];
     };
-    const overRoot = ([x, y]) => x >= 72 && x <= 520 && y >= 172 && y <= 460;
+    const overRoot = ([x, y]) => x >= 72 && x <= VIEW_R && y >= 172 && y <= 636;
     function dragEnd() {
       if (drag) {
         if (drag.ghost) drag.ghost.remove();
@@ -1087,9 +1131,9 @@ window.CracktroDeck.slide({
       describe: [
         "Five cut chips hang off n0: Y or X empty, Y equal to X, or one extending the other with a stamped fresh variable. Drag one onto the tape.",
         `n4, the cut Y:=X·Y′, plugs into the hub: the facets regroup, the ${NSINK} that work on tokens get the substitution through one brace, arithmetic gets only the length, and four with no token lists stay dark.`,
-        "The tape changes in place: Y becomes X·Y′, the shared X is struck, and Y′·X = X·Y′ has n0's shape; ε ≠ Y′ leaves the disequations as |Y′| > 0 in arithmetic.",
+        "The tape now shows n4, a child of n0, and changes in place: Y becomes X·Y′, the shared X is struck, and Y′·X = X·Y′ has n0's shape; ε ≠ Y′ leaves the disequations as |Y′| > 0 in arithmetic.",
         `All five children close: n3 on X ≠ X, the others on lengths (inferred from the trace). Unsat in ${DATA.nodes} search nodes and ${DATA.splits} Nielsen split.`,
-        "Depth marks: n4 and n5 sit at depth 1, the other three at depth 0; only a cut that stamps a fresh variable costs depth. Next: powers.",
+        "n4 and n5 each add +1 toward the depth bound, which counts only edges that bring in a fresh variable; n1, n2 and n3 are free. Next: powers.",
       ],
     });
     paint(null);
@@ -1098,9 +1142,9 @@ window.CracktroDeck.slide({
       group: "facets",
       el,
       notes: [
-        `What: w1 asserts x·y = y·x, |x| = |y| and x ≠ y (lowercase in SMT-LIB, capitals on stage). At the root n0 the eq facet holds the equation as y·x = x·y: theory_nseq::new_eq_eh files the two sides in the order the core passes them, so the tape shows Y·X = X·Y and the first cut lands on Y. Predict: which seven of the ${FACETS.length} facets hear a cut? Once a cut plugs in, the rows regroup by what broadcast_subst sends: the seven token-based facets that implement subst_sink_i (eq, deq, power, mem, ncontains, replace_all, lex) get apply_subst through one brace; the solver facet holds lengths and gets only add_length_constraint (for n4, |Y| = |X| + |Y′|); assumption (branch-local Boolean assumptions), req (pending regex (dis)equality requests), stoi ((stoi term, depth) pairs) and ho (map/fold terms) hold no token lists and receive nothing. On w1 only eq, deq and the solver facet hold constraints (the solver facet holds 8 at n0; the stage shows |X| = |Y|), so five sinks are reached but empty (Ø).`,
-        "Why: word_eq_split cuts the two head variables five ways: Y:=ε, X:=ε, Y:=X, Y:=X·Y′, X:=Y·X′; Y:=X and the two extensions carry a len(v) > 0 guard that keeps the branches disjoint (n3's |Y| > 0 is that guard; the stage leaves out n4's and n5's guards). At n4 the tapes become X·Y′·X = X·X·Y′; the eq facet strips the shared X and keeps Y′·X = X·Y′, the root's commuting shape over the fresh Y′: the textbook Nielsen loop, which word rules alone could keep cutting. deq_propagation turns ε ≠ Y′ into |Y′| > 0 in the solver facet (rule seq-deq-nonempty) and removes the disequation (remove_disequation_trailed), so the stage strikes it. n3 closes in the deq facet: X ≠ X cancels to ε ≠ ε (deq_facet::simplify, rule seq-deq-identical). For n1, n2, n4 and n5 the trace lists only the new constraints; their lengths contradict |X| = |Y| (n4: |Y| = |X| + |Y′| with |Y′| > 0), which is our inference, marked ⊥*. Depth: word_eq_split pushes the two extension branches as non-progress edges, and the search's depth bound counts each non-progress edge once while progress edges are free (stx_search_tree.h). The block split, used when a variable faces letters, pushes its whole-block branch with a fresh tail (v:=c·v′) as non-progress too (v:=ε is always tried first, with no clash check; a proper prefix whose next letter clashes is skipped); w1 never takes it. fiveWay_exhaustive and blockSplit_exhaustive (NielsenSplit.lean) are proved for a Lean model of the split, not for the C++.",
-        "When: → per step: the five cuts; n4 plugged in (the rows regroup: one brace to the seven token facets, a ruler cable to arithmetic, four dark with what they hold instead); the tape rewrite (Y′ stamped, the shared X struck, the disequation handed to arithmetic as |Y′| > 0); the verdict (closed chips, unsat); depth marks (n4 and n5 one column right, cables dimmed). From step 1 drag a cut chip onto the tape, or focus it and press Enter (a click works too): the tape rewrites in place and the hub, brace and facet rows show that cut's child. Next or Back restores the scripted frame. Next slide: powers stay one token.",
+        `What: w1 asserts x·y = y·x, |x| = |y| and x ≠ y (lowercase in SMT-LIB, capitals on stage). At the root n0 the eq facet holds the equation as y·x = x·y: theory_nseq::new_eq_eh files the two sides in the order the core passes them, so the tape shows Y·X = X·Y and the first cut lands on Y. Predict: which seven of the ${FACETS.length} facets hear a cut? Once a cut plugs in, the rows regroup by what broadcast_subst sends: the seven token-based facets that implement subst_sink_i (eq, deq, power, mem, ncontains, replace_all, lex) get apply_subst through one brace; the solver facet holds lengths and gets only add_length_constraint (for n4, |Y| = |X| + |Y′|); assumption (branch-local Boolean assumptions), req (pending regex (dis)equality requests), stoi ((stoi term, depth) pairs) and ho (map/fold terms) hold no token lists and receive nothing. On w1 only eq, deq and the solver facet hold constraints (the solver facet holds 8 at n0; the stage shows |X| = |Y|), so five sinks are reached but empty (∅). The left panel is a viewer: it shows n0 until a cut is dropped, then that cut's child (its eyebrow names the node); the n0 chip at the top of the five-cut tree is the root all five children hang off.`,
+        "Why: word_eq_split cuts the two head variables five ways: Y:=ε, X:=ε, Y:=X, Y:=X·Y′, X:=Y·X′; Y:=X and the two extensions carry a len(v) > 0 guard that keeps the branches disjoint (n3's |Y| > 0 is that guard; the stage leaves out n4's and n5's guards). At n4 the tapes become X·Y′·X = X·X·Y′; the eq facet strips the shared X and keeps Y′·X = X·Y′, the root's commuting shape over the fresh Y′: the textbook Nielsen loop, which word rules alone could keep cutting. deq_propagation turns ε ≠ Y′ into |Y′| > 0 in the solver facet (rule seq-deq-nonempty) and removes the disequation (remove_disequation_trailed), so the stage strikes it. n3 closes in the deq facet: X ≠ X cancels to ε ≠ ε (deq_facet::simplify, rule seq-deq-identical). For n1, n2, n4 and n5 the trace lists only the new constraints; their lengths contradict |X| = |Y| (n4: |Y| = |X| + |Y′| with |Y′| > 0), which is our inference, marked ⊥*. Depth: word_eq_split pushes the two extension branches as non-progress edges, and the search's depth bound counts each non-progress edge on the path from the root once while progress edges (a variable eliminated, an arithmetic decision) are free (stx_search_tree.h); the step-5 columns show that cost (free, or +1 toward the bound), not the tree level: all five chips are children of n0. The block split, used when a variable faces letters, pushes its whole-block branch with a fresh tail (v:=c·v′) as non-progress too (v:=ε is always tried first, with no clash check; a proper prefix whose next letter clashes is skipped); w1 never takes it. fiveWay_exhaustive and blockSplit_exhaustive (NielsenSplit.lean) are proved for a Lean model of the split, not for the C++.",
+        "When: → per step: the five cuts off the n0 root; n4 plugged in (the rows regroup: one brace to the seven token facets, a ruler cable to arithmetic, four dark with what they hold instead); the tape rewrite (the viewer now shows n4, a child of n0, linked to its chip: Y′ stamped, the shared X struck, the disequation handed to arithmetic as |Y′| > 0); the verdict (closed chips, unsat); depth-bound cost (n4 and n5 move into the +1 column with a +1 badge; the tape, hub, facets and verdict step back). From step 1 drag a cut chip onto the tape, or focus it and press Enter (a click works too): the tape rewrites in place and the hub, brace and facet rows show that cut's child. Next or Back restores the scripted frame. Next slide: powers stay one token.",
       ].join("\n"),
       ...st,
       enter(dir) {

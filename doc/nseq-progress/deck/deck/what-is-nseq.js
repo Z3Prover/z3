@@ -677,7 +677,7 @@ window.CracktroDeck.slide({
       ],
       mark: [436, 437],
       note: "new_eq_eh tokenizes both sides of a sequence equality into the two sides of one word equation.",
-      href: "https://github.com/Z3Prover/z3/pull/12199/files#diff-34e5669a4156bea1dfc4e1a1d537911bfc17f7e1e17ae868b920cf2d4ea8b2f2R435",
+      href: "https://github.com/Z3Prover/z3/blob/91af5d37973d7bcdff95cfca58025840f22f47c7/src/smt/theory_nseq.cpp?plain=1#L435-L437",
     });
     const evMem = window.CracktroDeck.evidence({
       kind: "diff",
