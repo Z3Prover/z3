@@ -20,6 +20,7 @@ add_executable(test-z3
   api_interrupt.cpp
   api_qbmc_recursive.cpp
   parametric_datatype.cpp
+  arith_axioms_rlimit.cpp
   arith_rewriter.cpp
   arith_simplifier_plugin.cpp
   ast.cpp
