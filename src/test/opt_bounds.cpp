@@ -1890,6 +1890,50 @@ static void tst_infinity_and_epsilon() {
     }
 }
 
+// The division of a bounded term, here q = (i mod 60) div 15, creates the nonlinear core although the problem is linear.
+// The optimum of a real objective must still come from the linear solver: infinite, open, or attained at a value of q.
+static void tst_div_mod_bounds() {
+    for (bool maximize : {true, false}) {
+        auto compare = [&](opt_fixture& f, bool strict, Z3_ast a, Z3_ast b) {
+            if (maximize)
+                f.add(strict ? Z3_mk_lt(f.ctx, a, b) : Z3_mk_le(f.ctx, a, b));
+            else
+                f.add(strict ? Z3_mk_gt(f.ctx, a, b) : Z3_mk_ge(f.ctx, a, b));
+        };
+        auto quotient = [&](opt_fixture& f) {
+            Z3_sort ints = Z3_mk_int_sort(f.ctx);
+            Z3_ast i = Z3_mk_const(f.ctx, f.symbol("i"), ints);
+            return Z3_mk_div(f.ctx, Z3_mk_mod(f.ctx, i, Z3_mk_int(f.ctx, 60, ints)), Z3_mk_int(f.ctx, 15, ints));
+        };
+        {
+            opt_fixture f;
+            Z3_ast x = f.real("x");
+            f.add(Z3_mk_ge(f.ctx, quotient(f), Z3_mk_int(f.ctx, 2, Z3_mk_int_sort(f.ctx))));
+            compare(f, false, f.num(3, 2), x);
+            unsigned h = f.objective(x, maximize);
+            ENSURE(f.check() == Z3_L_TRUE);
+            ensure_symbolic_bounds(f, h, maximize ? 1 : -1, 0, 0);
+        }
+        {
+            opt_fixture f;
+            Z3_ast x = f.real("x");
+            f.add(Z3_mk_ge(f.ctx, quotient(f), Z3_mk_int(f.ctx, 2, Z3_mk_int_sort(f.ctx))));
+            compare(f, true, x, f.num(4));
+            unsigned h = f.objective(x, maximize);
+            ENSURE(f.check() == Z3_L_TRUE);
+            ensure_symbolic_bounds(f, h, 0, 4, maximize ? -1 : 1);
+        }
+        {
+            opt_fixture f;
+            Z3_ast x = f.real("x");
+            compare(f, false, f.sum(x, x), Z3_mk_int2real(f.ctx, quotient(f)));
+            unsigned h = f.objective(x, maximize);
+            ENSURE(f.check() == Z3_L_TRUE);
+            ensure_finite_bounds(f, h, maximize ? f.num(3, 2) : f.num(0), maximize ? Z3_REAL_SORT : Z3_INT_SORT);
+        }
+    }
+}
+
 // Refreshing later Lex objectives must preserve an earlier infinitesimal optimum.
 static void tst_lex_epsilon_bounds() {
     for (bool maximize : {false, true})
@@ -2740,6 +2784,7 @@ void tst_opt_bounds() {
     std::cout << "opt_bounds: rational, infinity, epsilon, and BV compatibility\n";
     tst_nested_objective();
     tst_rational_bounds();
+    tst_div_mod_bounds();
     tst_infinity_and_epsilon();
     tst_lex_epsilon_bounds();
     tst_symba_bounds();
