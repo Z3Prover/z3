@@ -1628,4 +1628,77 @@ let congruent_product_mutants () : Lemma (
   assert_norm (not (K.congruent_int_products congruent_factor_bounds
     (App imul [Var 0 integer; la]) (App imul [Var 0 integer; zi])))
 
+let crossed_product = App imul [zi; xi]
+let crossed_product_facts =
+  FStar.List.Tot.append congruent_factor_bounds
+    [R.mk_not_expr (K.int_ge congruent_left_product crossed_product)]
+let crossed_product_node : U.proof_node = {
+  U.kind = U.Unverified "th-lemma";
+  conclusion = U.Holds R.false_expr;
+  premises = FStar.List.Tot.map (fun e -> { U.conclusion = U.Holds e; hypotheses = [e] })
+                                crossed_product_facts;
+}
+
+let crossed_product_congruence_actual_route () : Lemma (
+  K.congruent_int_products crossed_product_facts congruent_left_product crossed_product /\
+  K.congruent_int_products crossed_product_facts crossed_product congruent_left_product /\
+  (match K.check_node core_schema [] crossed_product_node with
+   | Some (fact, 0) -> fact.U.hypotheses == crossed_product_facts | _ -> false)) =
+  assert_norm (K.congruent_int_products crossed_product_facts congruent_left_product crossed_product);
+  assert_norm (K.congruent_int_products crossed_product_facts crossed_product congruent_left_product);
+  assert_norm (match K.check_node core_schema [] crossed_product_node with
+               | Some (fact, 0) -> fact.U.hypotheses == crossed_product_facts | _ -> false)
+
+let crossed_product_congruence_refuses_mutants () : Lemma (
+  not (K.congruent_int_products
+    [leq (minus la zi) izero; R.mk_not_expr (K.int_ge congruent_left_product crossed_product)]
+    congruent_left_product crossed_product) /\
+  not (K.congruent_int_products crossed_product_facts congruent_left_product (App imul [zi; lb])) /\
+  not (K.congruent_int_products crossed_product_facts
+    (App { imul with interp = None } [xi; la]) (App { imul with interp = None } [zi; xi])) /\
+  not (K.congruent_int_products crossed_product_facts
+    (App imul [Var 0 integer; la]) (App imul [zi; Var 0 integer]))) =
+  assert_norm (not (K.congruent_int_products
+    [leq (minus la zi) izero; R.mk_not_expr (K.int_ge congruent_left_product crossed_product)]
+    congruent_left_product crossed_product));
+  assert_norm (not (K.congruent_int_products crossed_product_facts congruent_left_product (App imul [zi; lb])));
+  assert_norm (not (K.congruent_int_products crossed_product_facts
+    (App { imul with interp = None } [xi; la]) (App { imul with interp = None } [zi; xi])));
+  assert_norm (not (K.congruent_int_products crossed_product_facts
+    (App imul [Var 0 integer; la]) (App imul [zi; Var 0 integer])))
+
+let gap_product = App imul [xi; zi]
+let gap_neg (x:expr) = App imul [K.int_minus_one; x]
+let gap_clause (strict:bool) (factor:expr) =
+  disjunction [R.mk_not_expr (K.int_le gap_product (if strict then K.int_minus_one else izero));
+               K.int_le gap_product (gap_neg factor)]
+let gap_node (strict:bool) (factor:expr) : U.proof_node = {
+  U.kind = U.Unverified "th-lemma";
+  conclusion = U.Holds (gap_clause strict factor);
+  premises = [];
+}
+
+let negative_product_gap_replay () : Lemma (
+  (match K.check_node core_schema [] (gap_node true xi) with Some (_, 0) -> true | _ -> false) /\
+  (match K.check_node core_schema [] (gap_node true zi) with Some (_, 0) -> true | _ -> false)) =
+  assert_norm (match K.check_node core_schema [] (gap_node true xi) with Some (_, 0) -> true | _ -> false);
+  assert_norm (match K.check_node core_schema [] (gap_node true zi) with Some (_, 0) -> true | _ -> false)
+
+let negative_product_gap_mutants () : Lemma (
+  (match K.check_node core_schema [] (gap_node false xi) with Some (_, 1) -> true | _ -> false) /\
+  not (K.negative_int_product_gap [K.int_le gap_product K.int_minus_one]
+    (App { imul with interp = None } [xi; zi]) true) /\
+  not (K.negative_int_product_gap [K.int_le gap_product K.int_minus_one]
+    (App imul [Var 0 integer; zi]) true)) =
+  assert_norm (match K.check_node core_schema [] (gap_node false xi) with Some (_, 1) -> true | _ -> false);
+  assert_norm (not (K.negative_int_product_gap [K.int_le gap_product K.int_minus_one]
+    (App { imul with interp = None } [xi; zi]) true));
+  assert_norm (not (K.negative_int_product_gap [K.int_le gap_product K.int_minus_one]
+    (App imul [Var 0 integer; zi]) true))
+
+let negative_product_gap_zero_countermodel () : Lemma (
+  T.truth core_schema booleans equality (valued (xyz 2 0 0)) (gap_clause false xi) == false) =
+  assert (T.truth core_schema booleans equality (valued (xyz 2 0 0)) (gap_clause false xi) == false) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
+
 #pop-options

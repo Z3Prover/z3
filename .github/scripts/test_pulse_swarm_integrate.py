@@ -17,6 +17,50 @@ spec.loader.exec_module(integration)
 
 
 class IntegrationIsolationTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'linux', 'requires Linux file locking')
+    def test_candidate_full_fstar_invocations_serialize_and_propagate_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ('output', 'source', 'trusted-cpp/cpp'):
+                (root / name).mkdir(parents=True, exist_ok=True)
+
+            def execute(image, work, command, *args, **kwargs):
+                self.assertEqual(command[command.index('-FstarExe') + 1], '/work/serial-fstar')
+                self.assertEqual(command[command.index('-VerificationJobs') + 1], '2')
+                self.assertIn('-RunTests', command)
+                (work / 'reports').mkdir()
+                (work / 'reports/scope-ocaml.json').write_text('{}')
+
+            with patch.object(integration, 'execute', side_effect=execute):
+                work = integration.fresh_build('sha256:' + 'a' * 64, root, root / 'source',
+                                               'validation', tests=True)
+            wrapper = work / 'serial-fstar'
+            wrapper.write_text(wrapper.read_text().replace("'/opt/fstar/bin/fstar.exe'", repr(sys.executable))
+                               .replace("'/work/fstar.lock'", repr(str(root / 'fstar.lock'))))
+            fake = root / 'fake-fstar.py'
+            fake.write_text('''import os, sys, time
+fd = os.open(sys.argv[1], os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+try:
+    time.sleep(0.5)
+finally:
+    os.close(fd)
+    os.unlink(sys.argv[1])
+sys.exit(int(sys.argv[2]))
+''')
+            command = [sys.executable, str(wrapper), str(fake), str(root / 'active'), '0']
+            processes = [subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                         for _ in range(2)]
+            try:
+                for process in processes:
+                    _, errors = process.communicate(timeout=10)
+                    self.assertEqual(process.returncode, 0, errors.decode())
+            finally:
+                for process in processes:
+                    if process.poll() is None:
+                        process.kill()
+                        process.communicate()
+            self.assertEqual(subprocess.run(command[:-1] + ['7']).returncode, 7)
+
     @unittest.skipUnless(os.name == 'posix', 'requires unprivileged symlinks')
     def test_candidate_scope_symlink_cannot_export_host_files(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -49,10 +93,13 @@ class IntegrationIsolationTests(unittest.TestCase):
                 (work / 'reports').mkdir()
                 (work / 'reports/scope-ocaml.json').write_text('{}')
                 if '-RunTests' in command:
+                    self.assertEqual(command[command.index('-FstarExe') + 1], '/work/serial-fstar')
                     (work / 'cpp/canary').write_text('test-forged-library')
                     (work / 'checked').mkdir()
                     (work / 'checked/forged.checked').write_text('test-forged-cache')
                 else:
+                    self.assertEqual(command[command.index('-FstarExe') + 1], '/opt/fstar/bin/fstar.exe')
+                    self.assertFalse((work / 'serial-fstar').exists())
                     self.assertFalse((work / 'checked').exists())
 
             def replay(image, work, *args):

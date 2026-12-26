@@ -101,6 +101,31 @@ test('validated patches open one reviewable PR into their source branch, with me
     assert.match((await f.publish())[0].error, /refusing to overwrite/);
 });
 
+test('a single flattened download publishes its digest-bound candidate only once', async t => {
+    const f = fixture(t), folder = path.join(f.directory, 'pulse-swarm-candidate-fstar-1');
+    fs.renameSync(path.join(folder, 'change.patch'), path.join(f.directory, 'change.patch'));
+    fs.rmdirSync(folder);
+    assert.equal((await f.publish())[0].status, 'created');
+    assert.equal((await f.publish())[0].status, 'existing');
+    assert.equal(f.writes.filter(([kind]) => kind === 'pr').length, 1);
+});
+
+test('flattened PR downloads reject extra files and digest drift before writes', async t => {
+    for (const variant of ['extra', 'digest']) await t.test(variant, async t => {
+        const f = fixture(t), folder = path.join(f.directory, 'pulse-swarm-candidate-fstar-1');
+        fs.renameSync(path.join(folder, 'change.patch'), path.join(f.directory, 'change.patch'));
+        fs.rmdirSync(folder);
+        if (variant === 'extra') {
+            fs.writeFileSync(path.join(f.directory, 'extra.txt'), 'unexpected');
+            await assert.rejects(f.publish, /Unexpected candidate artifact/);
+        } else {
+            fs.appendFileSync(path.join(f.directory, 'change.patch'), '\n');
+            assert.match((await f.publish())[0].error, /digest mismatch/);
+        }
+        assert.equal(f.writes.length, 0);
+    });
+});
+
 test('advancing the source branch creates a draft requiring revalidation, never an automatic rebase', async t => {
     const f = fixture(t);
     f.advanceBase();

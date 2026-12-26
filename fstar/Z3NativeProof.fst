@@ -17,6 +17,10 @@ module FP = Z3FiniteFieldCertificate
 module DT = Z3DatatypeSyntax
 module CP = Z3ClauseProof
 module R = Z3ClauseSyntax
+module Def = Z3DefinitionSyntax
+module Prep = Z3DocumentPreparation
+module DV = Z3SortedIntDivision
+module SP = Z3SortedProof
 
 [@@FStar.Attributes.cherry_boxed]
 noeq
@@ -599,6 +603,159 @@ let rec marshal_proof_jobs (st:state) (jobs:list proof_job) : ML state =
                        entries = entry :: st.entries; next_proof = st.next_proof + 1 } in
     marshal_proof_jobs st rest
 
+(* Specialize a proof-only Real division alias, not an input symbol. The
+   reconstructed certificate must replay from the unchanged inputs. *)
+let real_division_alias (formula:expr) : option func_decl =
+  match formula with
+  | App eq [App div xs; App alias ys] ->
+    if eq = R.eq_decl (SortApp RealSymbol []) &&
+       div = Z3SortedReal.real_divide_decl && xs = ys &&
+       alias.interp = None && alias.int_params = [] &&
+       alias.domain = div.domain && alias.range = div.range
+    then Some alias else None
+  | _ -> None
+
+let rec specialize_real_expression (alias:func_decl) (e:expr)
+  : Tot expr (decreases e) =
+  match e with
+  | Var _ _ -> e
+  | App f args ->
+    App (if f = alias then Z3SortedReal.real_divide_decl else f)
+      (specialize_real_arguments alias args)
+  | Quantifier k bs s body -> Quantifier k bs s (specialize_real_expression alias body)
+
+and specialize_real_arguments (alias:func_decl) (es:list expr)
+  : Tot (list expr) (decreases es) =
+  match es with
+  | [] -> []
+  | e :: rest -> specialize_real_expression alias e :: specialize_real_arguments alias rest
+
+let specialize_real_rule (alias:func_decl) (r:rule) : rule =
+  match r with
+  | QuantifierIntroduction c ->
+    QuantifierIntroduction { c with binder_entries =
+      map_prepend (fun e -> { e with binder_formula = specialize_real_expression alias e.binder_formula })
+        c.binder_entries [] }
+  | QuantifierInstantiation args -> QuantifierInstantiation (specialize_real_arguments alias args)
+  | _ -> r
+
+let rec find_real_division_alias (inputs:list expr) (entries:list P.entry)
+  : Tot (option func_decl) (decreases entries) =
+  match entries with
+  | [] -> None
+  | e :: rest ->
+    let candidate = if e.P.premise_ids = [] then real_division_alias e.P.formula else None in
+    match candidate with
+    | Some alias ->
+      let d = { Def.symbol = alias; variables = []; body = R.true_expr } in
+      if Def.fresh_args [d] inputs then Some alias
+      else find_real_division_alias inputs rest
+    | None -> find_real_division_alias inputs rest
+
+let specialize_real_division_alias (doc:P.document)
+  : result:P.document{result.P.assertions == doc.P.assertions /\ result.P.root == doc.P.root} =
+  match find_real_division_alias doc.P.assertions doc.P.entries with
+  | None -> doc
+  | Some alias ->
+    { doc with
+      P.expressions = specialize_real_arguments alias doc.P.expressions;
+      P.entries = map_prepend (fun e -> {
+        e with P.formula = specialize_real_expression alias e.P.formula;
+               P.rule = specialize_real_rule alias e.P.rule }) doc.P.entries [] }
+
+(* A fresh auxiliary function can be eliminated from a certificate, not
+   asserted equal to div in every model. The reconstructed proof is checked
+   again against the unchanged inputs, including every affected premise. *)
+let division_alias_pair (left right:expr) : option Def.definition =
+  match left, right with
+  | App g [a; b], App f [c; d] ->
+    if DV.classify g = DV.Quotient && f.interp = None &&
+       f.domain = g.domain && f.range = g.range && f.int_params = [] &&
+       a = c && b = d && sorts_match [a; b] g.domain
+    then Some {
+      Def.symbol = f; Def.variables = [0; 1];
+      Def.body = App g [Var 0 g.range; Var 1 g.range];
+    }
+    else None
+  | _, _ -> None
+
+let division_alias (e:P.entry) : option Def.definition =
+  if e.P.rule <> Unverified "th-lemma" || e.P.premise_ids <> [] ||
+     not (Some? (expression_budget 4096 e.P.formula)) ||
+     not (Z3ExprScope.scoped [] e.P.formula) then None
+  else match e.P.formula with
+  | App f [a; b] ->
+    if f <> R.eq_decl DV.quotient_decl.range then None
+    else (match division_alias_pair a b with
+          | Some d -> Some d
+          | None -> division_alias_pair b a)
+  | _ -> None
+
+let rec find_division_alias (inputs:list expr) (entries:list P.entry)
+  : Tot (option Def.definition) (decreases entries) =
+  match entries with
+  | [] -> None
+  | e :: rest ->
+    (match division_alias e with
+     | Some d ->
+       if Def.fresh_args [d] inputs then Some d
+       else find_division_alias inputs rest
+     | None -> find_division_alias inputs rest)
+
+let expand_division_alias_rule (d:Def.definition) (kind:rule) : option rule =
+  let expand = Def.expand 1 [d] in
+  match kind with
+  | QuantifierInstantiation args ->
+    (match Def.expand_args 1 [d] args with
+     | Some args -> Some (QuantifierInstantiation args) | None -> None)
+  | ArithmeticGomory c ->
+    (match expand c.Z3LpGomorySyntax.split with
+     | Some e -> Some (ArithmeticGomory { c with Z3LpGomorySyntax.split = e })
+     | None -> None)
+  | ArithmeticLattice c ->
+    (match expand c.Z3LpGomorySyntax.split with
+     | Some e -> Some (ArithmeticLattice { c with Z3LpGomorySyntax.split = e })
+     | None -> None)
+  | FiniteFieldPac _ -> None
+  | _ -> Prep.expand_rule [d] kind
+
+let rec expand_division_alias_entries (d:Def.definition) (entries:list P.entry)
+  : Tot (option (list P.entry)) (decreases entries) =
+  match entries with
+  | [] -> Some []
+  | e :: rest ->
+    (match Def.expand 1 [d] e.P.formula, expand_division_alias_rule d e.P.rule,
+           expand_division_alias_entries d rest with
+     | Some formula, Some kind, Some entries ->
+       Some ({ e with P.formula = formula; P.rule = kind } :: entries)
+     | _, _, _ -> None)
+
+let eliminate_division_alias (doc:P.document)
+  : result:P.document{result.P.assertions == doc.P.assertions /\
+                      result.P.root == doc.P.root} =
+  match find_division_alias doc.P.assertions doc.P.entries with
+  | None -> doc
+  | Some d ->
+    (match expand_division_alias_entries d doc.P.entries with
+     | Some entries -> { doc with P.entries = entries }
+     | None -> doc)
+
+let lemma_eliminate_division_alias (#base:sort -> Type0)
+  (s:Z3DatatypeSignature.checked_schema) (bc:Z3DatatypeSignature.boolean_carrier base)
+  (eq:Z3SortedSemantics.scalar_model base) (choice:Z3SortedSkolem.hilbert_choice base s)
+  (other:Z3DatatypeValue.interpretation base (Z3DatatypeSignature.signature s)) (doc:P.document)
+  : Lemma (requires SP.check_document_epsilon s (eliminate_division_alias doc) == Some 0 /\
+                    Z3SortedQuantifier.forall_model s bc other /\
+                    Z3SortedSkolem.exists_model s bc other /\
+                    (Z3SortedReal.real_primitive s ==> Z3SortedReal.real_model s bc eq other) /\
+                    DV.division_laws s bc eq other)
+          (ensures not (Z3SortedSemantics.truths s bc eq other doc.P.assertions)) =
+  SP.lemma_check_document_epsilon s bc eq choice other (eliminate_division_alias doc)
+
+let reconstruct_division_aliases (doc:P.document)
+  : result:P.document{result.P.assertions == doc.P.assertions /\ result.P.root == doc.P.root} =
+  eliminate_division_alias (specialize_real_division_alias doc)
+
 let marshal_state (assertions:list N.ast) (proof:N.ast) : ML (P.document & state) =
   let st = marshal_expressions (empty_state ()) assertions in
   let inputs = cached_expressions st assertions in
@@ -620,8 +777,9 @@ let marshal_state (assertions:list N.ast) (proof:N.ast) : ML (P.document & state
   let expressions =
     if st.clausal then L.fold_left (fun es e -> e.P.formula :: es) st.all_expressions entries
     else st.all_expressions in
-  { P.declarations = declarations; P.expressions = expressions;
-    P.assertions = inputs; P.entries = entries; P.root = root }, st
+  let doc = { P.declarations = declarations; P.expressions = expressions;
+              P.assertions = inputs; P.entries = entries; P.root = root } in
+  reconstruct_division_aliases doc, st
 
 let marshal (assertions:list N.ast) (proof:N.ast) : ML P.document =
   let doc, _ = marshal_state assertions proof in doc
