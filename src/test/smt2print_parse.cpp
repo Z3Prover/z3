@@ -9,6 +9,7 @@ Copyright (c) 2015 Microsoft Corporation
 
 #include "api/z3.h"
 #include "ast/ast_pp_util.h"
+#include "ast/arith_decl_plugin.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
@@ -547,6 +548,120 @@ static void test_ast_pp_util_pop_removed_datatype() {
     VERIFY(parse_smt2_commands(ctx2, is2));
 }
 
+static void test_ast_pp_util_overloaded_const() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util au(m);
+    sort* int_s = au.mk_int();
+    sort* bool_s = m.mk_bool_sort();
+    sort* proof_s = m.mk_proof_sort();
+
+    sort* nla_dom[2] = { int_s, bool_s };
+    sort* pp_dom[2] = { proof_s, proof_s };
+    func_decl_ref nla2(m.mk_func_decl(symbol("nla"), 2, nla_dom, proof_s), m);
+    func_decl_ref nla0(m.mk_const_decl(symbol("nla"), proof_s), m);
+    func_decl_ref c1(m.mk_func_decl(symbol("c"), 1, &int_s, int_s), m);
+    func_decl_ref c0(m.mk_const_decl(symbol("c"), int_s), m);
+    func_decl_ref u0(m.mk_const_decl(symbol("u"), int_s), m);
+    func_decl_ref u1(m.mk_func_decl(symbol("u"), 1, &int_s, int_s), m);
+    func_decl_ref pair_proof(m.mk_func_decl(symbol("pair_proof"), 2, pp_dom, proof_s), m);
+
+    expr_ref e_nla2(m.mk_app(nla2.get(), au.mk_int(1), m.mk_true()), m);
+    expr_ref e_nla0(m.mk_const(nla0.get()), m);
+    expr_ref e_pair(m.mk_app(pair_proof.get(), e_nla2.get(), e_nla0.get()), m);
+    expr_ref e_c0(m.mk_const(c0.get()), m);
+    expr_ref e_c1(m.mk_app(c1.get(), e_c0.get()), m);
+    expr_ref e_u0(m.mk_const(u0.get()), m);
+    expr_ref e_u1(m.mk_app(u1.get(), e_u0.get()), m);
+    expr_ref e_eq(m.mk_eq(e_c1.get(), e_u0.get()), m);
+
+    ast_pp_util pp(m);
+    std::ostringstream out;
+    // Incremental semantics: 0-ary nla emitted before 2-ary nla is unambiguous bare.
+    pp.collect(e_nla0);
+    pp.display_decls(out);
+    std::ostringstream bare_nla;
+    pp.display_expr_def(bare_nla, e_nla0);
+    VERIFY(bare_nla.str() == "nla");
+
+    pp.collect(e_pair);
+    pp.collect(e_eq);
+    pp.display_decls(out);
+    pp.define_expr(out, e_pair);
+    pp.define_expr(out, e_eq);
+    out << "(define-const test_nla0 Proof ";
+    pp.display_expr_def(out, e_nla0) << ")\n";
+    out << "(define-const test_c0 Int ";
+    pp.display_expr_def(out, e_c0) << ")\n";
+    out << "(define-const test_u0 Int ";
+    pp.display_expr_def(out, e_u0) << ")\n";
+
+    std::string printed = out.str();
+    VERIFY(printed.find("(as nla Proof)") != std::string::npos);
+    VERIFY(printed.find("(as c Int)") != std::string::npos);
+    VERIFY(printed.find("(as u Int)") == std::string::npos);
+
+    // Popping an overload restores bare printing for u.
+    pp.push();
+    pp.collect(e_u1);
+    std::ostringstream scoped_out;
+    pp.display_decls(scoped_out);
+    std::ostringstream qual_u;
+    pp.display_expr_def(qual_u, e_u0);
+    VERIFY(qual_u.str() == "(as u Int)");
+    pp.pop(1);
+    std::ostringstream bare_u;
+    pp.display_expr_def(bare_u, e_u0);
+    VERIFY(bare_u.str() == "u");
+
+    ast_manager m2;
+    reg_decl_plugins(m2);
+    cmd_context ctx2(false, &m2);
+    ctx2.set_ignore_check(true);
+    std::istringstream is2(printed);
+    VERIFY(parse_smt2_commands(ctx2, is2));
+}
+
+static void test_ast_pp_util_param_ctor() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context ctx(false, &m);
+    ctx.set_ignore_check(true);
+    char const* spec =
+        "(declare-datatypes ((Opt 1)) ((par (T) ((None) (Some (val T))))))\n"
+        "(declare-datatypes ((Unit 0)) (((unit))))\n"
+        "(declare-const w (Opt Bool))\n"
+        "(declare-const v (Opt Int))\n"
+        "(declare-const u Unit)\n"
+        "(assert (= w (as None (Opt Bool))))\n"
+        "(assert (= v (as None (Opt Int))))\n"
+        "(assert (= u unit))\n";
+    std::istringstream is(spec);
+    VERIFY(parse_smt2_commands(ctx, is));
+    VERIFY(ctx.assertions().size() == 3);
+
+    ast_pp_util pp(m);
+    std::ostringstream out;
+    for (unsigned i = 0; i < 3; ++i) {
+        expr* f = ctx.assertions().get(i);
+        pp.collect(f);
+        pp.display_decls(out);
+        pp.define_expr(out, f);
+    }
+
+    std::string printed = out.str();
+    VERIFY(printed.find("(as None (Opt Bool))") != std::string::npos);
+    VERIFY(printed.find("(as None (Opt Int))") != std::string::npos);
+    VERIFY(printed.find("(as unit Unit)") == std::string::npos);
+
+    ast_manager m2;
+    reg_decl_plugins(m2);
+    cmd_context ctx2(false, &m2);
+    ctx2.set_ignore_check(true);
+    std::istringstream is2(printed);
+    VERIFY(parse_smt2_commands(ctx2, is2));
+}
+
 static void test_solver_proof_log_printer() {
     // Exercise the real solver.proof.log path end-to-end (sibling datatypes),
     // then check the emitted proof log with Z3_eval_smtlib2_string.
@@ -686,6 +801,8 @@ void tst_smt2print_parse() {
     test_logic_sort_namespace();
     test_ast_pp_util_incremental_datatypes();
     test_ast_pp_util_pop_removed_datatype();
+    test_ast_pp_util_overloaded_const();
+    test_ast_pp_util_param_ctor();
     test_solver_proof_log_printer();
 
     // Regression test for GitHub issue #10815:

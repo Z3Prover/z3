@@ -36,6 +36,24 @@ void ast_pp_util::collect(expr_ref_vector const& es) {
     collect(es.size(), es.data());
 }
 
+void ast_pp_util::record_decl(func_decl* f) {
+    symbol const& name = f->get_name();
+    unsigned count = 0;
+    m_decl_counts.find(name, count);
+    m_decl_counts.insert(name, count + 1);
+}
+
+void ast_pp_util::unrecord_decl(func_decl* f) {
+    symbol const& name = f->get_name();
+    unsigned count = 0;
+    if (m_decl_counts.find(name, count)) {
+        if (count <= 1)
+            m_decl_counts.erase(name);
+        else
+            m_decl_counts.insert(name, count - 1);
+    }
+}
+
 void ast_pp_util::display_decls(std::ostream& out) {
     unsigned n = coll.get_type_vars().size();
     for (unsigned i = m_type_vars; i < n; ++i)
@@ -73,8 +91,10 @@ void ast_pp_util::display_decls(std::ostream& out) {
     n = coll.get_num_decls();
     for (unsigned i = m_decls; i < n; ++i) {
         func_decl* f = coll.get_func_decls()[i];
-        if (coll.should_declare(f) && !m_removed.contains(f)) 
+        if (coll.should_declare(f) && !m_removed.contains(f)) {
             ast_smt2_pp(out, f, m_env) << "\n";
+            record_decl(f);
+        }
     }
     m_decls = n;
     
@@ -84,6 +104,7 @@ void ast_pp_util::display_decls(std::ostream& out) {
     for (unsigned i = m_rec_decls; i < n; ++i) {
         func_decl* f = coll.get_rec_decls()[i];
         recfuns.push_back(std::make_pair(f, u.get_def(f).get_rhs()));
+        record_decl(f);
     }
     if (!recfuns.empty())
         ast_smt2_pp_recdefs(out, recfuns, m_env);
@@ -100,6 +121,7 @@ void ast_pp_util::reset() {
     m_is_defined.reset();
     m_defined.reset();
     m_defined_lim.reset(); 
+    m_decl_counts.reset();
 }
 
 void ast_pp_util::display_skolem_decls(std::ostream& out) {
@@ -107,8 +129,10 @@ void ast_pp_util::display_skolem_decls(std::ostream& out) {
     unsigned n = coll.get_num_decls();
     for (unsigned i = m_decls; i < n; ++i) {
         func_decl* f = coll.get_func_decls()[i];
-        if (coll.should_declare(f) && !m_removed.contains(f) && f->is_skolem()) 
+        if (coll.should_declare(f) && !m_removed.contains(f) && f->is_skolem()) {
             ast_smt2_pp(out, f, m_env) << "\n";
+            record_decl(f);
+        }
     }
     m_decls = n;    
 }
@@ -177,6 +201,14 @@ void ast_pp_util::pop(unsigned n) {
     m_decls.pop(n);
     m_sorts.pop(n);
     m_type_vars.pop(n);
+    m_decl_counts.reset();
+    for (unsigned i = 0; i < m_decls; ++i) {
+        func_decl* f = coll.get_func_decls()[i];
+        if (coll.should_declare(f) && !m_removed.contains(f))
+            record_decl(f);
+    }
+    for (unsigned i = 0; i < m_rec_decls; ++i)
+        record_decl(coll.get_rec_decls()[i]);
     unsigned old_sz = m_defined_lim[m_defined_lim.size() - n];
     for (unsigned i = m_defined.size(); i-- > old_sz; ) 
         m_is_defined.mark(m_defined.get(i), false);
@@ -185,8 +217,20 @@ void ast_pp_util::pop(unsigned n) {
 }
 
 std::ostream& ast_pp_util::display_expr_def(std::ostream& out, expr* n) {
-    if (is_app(n) && to_app(n)->get_num_args() == 0)
+    if (is_app(n) && to_app(n)->get_num_args() == 0) {
+        func_decl* d = to_app(n)->get_decl();
+        if (coll.should_declare(d)) {
+            unsigned count = 0;
+            if (m_decl_counts.find(d->get_name(), count) && count > 1)
+                return out << "(as " << mk_pp(n, m) << " " << mk_pp(n->get_sort(), m) << ")";
+        }
+        else {
+            datatype_util dt_util(m);
+            if (dt_util.is_constructor(d) && dt_util.get_datatype_num_parameter_sorts(n->get_sort()) > 0)
+                return out << "(as " << mk_ismt2_func(d, m) << " " << mk_pp(n->get_sort(), m) << ")";
+        }
         return out << mk_pp(n, m);
+    }
     else
         return out << "$" << n->get_id();
 }
