@@ -314,7 +314,10 @@ namespace smt {
                 m_var2orig.insert(v, v);
             }
             else {
-                if (!pushed) pushed = true, push();                
+                if (!pushed) {
+                    push(); // throws when the resource limit is reached
+                    pushed = true;
+                }
                 expr_ref c(m.mk_fresh_const("v", v->get_sort()), m);
                 expr_ref eq(m.mk_eq(c, v), m);
                 assert_expr(eq);
@@ -327,7 +330,10 @@ namespace smt {
                 assumptions.push_back(a);
             }
             else {
-                if (!pushed) pushed = true, push();                
+                if (!pushed) {
+                    push(); // throws when the resource limit is reached
+                    pushed = true;
+                }
                 expr_ref c(m.mk_fresh_const("a", a->get_sort()), m);
                 expr_ref eq(m.mk_eq(c, a), m);
                 assert_expr(eq);
@@ -355,6 +361,8 @@ namespace smt {
 
         model_ref mdl;
         get_model(mdl);
+        if (!mdl)
+            return l_undef;
         expr_ref_vector trail(m);
         model_evaluator eval(*mdl.get());
         expr_ref val(m);
