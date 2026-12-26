@@ -54,6 +54,8 @@ Notes:
 #include "params/tactic_params.hpp"
 #include "parsers/smt2/smt2parser.h"
 #include "params/sat_params.hpp"
+#include "params/theory_bv_params.h"
+#include "tactic/smtlogics/smt_tactic.h"
 
 tactic* mk_tactic_for_logic(ast_manager& m, params_ref const& p, symbol const& logic);
 
@@ -86,6 +88,10 @@ static tactic *mk_ff_tactic(ast_manager &m, params_ref const &p) {
 tactic * mk_tactic_for_logic(ast_manager & m, params_ref const & p, symbol const & logic) {
     if (smt_logics::logic_is_ff(logic))
         return mk_ff_tactic(m, p);
+    // The tactics for these logics bit-blast, or bit-blast what remains after ackermannization.
+    if (theory_bv_params::is_intblast(p) &&
+        (logic=="QF_BV" || logic=="QF_ABV" || logic=="QF_AUFBV" || logic=="QF_UFBV"))
+        return mk_intblast_tactic(m, p);
     if (logic=="QF_UF")
         return mk_qfuf_tactic(m, p);
     else if (logic=="QF_BV")
@@ -164,7 +170,7 @@ static solver* mk_solver_for_logic(ast_manager & m, params_ref const & p, symbol
     bv_rewriter rw(m);
     solver* s = mk_special_solver_for_logic(m, p, logic);
     tactic_params tp;
-    if (!s && logic == "QF_BV" && rw.hi_div0()) 
+    if (!s && logic == "QF_BV" && rw.hi_div0() && !theory_bv_params::is_intblast(p))
         s = mk_inc_sat_solver(m, p);
     if (!s && tp.default_tactic() == "sat")
         s = mk_inc_sat_solver(m, p);

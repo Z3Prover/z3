@@ -26,9 +26,11 @@ namespace intblast {
     void translator_trail::push(push_back_vector<ptr_vector<app>> const& c) { ctx.push(c); }
     void translator_trail::push_idx(set_vector_idx_trail<expr_ref_vector> const& c) { ctx.push(c); }
 
+    // The integer side of an axiom is over variables ubv2int(e). The rewriter must not change
+    // which variables occur in it, or the axiom no longer says anything about them.
     static params_ref int_side_rewriter_params() {
         params_ref p;
-        p.set_bool("bv_int2bv", false);
+        p.set_bool("opaque_ubv2int", true);
         return p;
     }
 
@@ -97,6 +99,38 @@ namespace intblast {
         SASSERT(n->is_attached_to(get_id()));
         m_translator.internalize_bv(a);
         return true;
+    }
+
+    // Terms of bit-vector sort that belong to no or to another theory, e.g., a in p(a).
+    void solver::apply_sort_cnstr(euf::enode* n, sort* s) {
+        SASSERT(bv.is_bv_sort(s));
+        force_push();
+        if (n->is_attached_to(get_id()))
+            return;
+        mk_var(n);
+        m_translator.internalize_bv(to_app(n->get_expr()));
+    }
+
+    // Tell arithmetic about equalities x = y found by the e-graph, e.g., for arrays and datatypes.
+    // eq_internalized translates x = y, and add_predicate_axioms relates it to the translation.
+    void solver::new_eq_eh(euf::th_eq const& eq) {
+        euf::enode* x = var2enode(eq.v1()), * y = var2enode(eq.v2());
+        if (!m_is_plugin || !bv.is_bv(x->get_expr()) || !bv.is_bv(y->get_expr()))
+            return;
+        expr_ref atom = ctx.mk_eq(x->get_expr(), y->get_expr());
+        if (m.is_true(atom))
+            return;
+        // mk_eq returns false for terms that are never equal, such as a and a + 1. The e-graph
+        // does not detect this when it merges them, so raise the conflict here.
+        if (m.is_false(atom)) {
+            ctx.set_conflict(euf::th_explain::conflict(*this, x, y, ctx.mk_smt_hint(name(), x, y)));
+            return;
+        }
+        ctx.mark_relevant(ctx.mk_literal(atom));
+    }
+
+    void solver::get_antecedents(sat::literal l, sat::ext_justification_idx idx, sat::literal_vector& r, bool probing) {
+        ctx.get_th_antecedents(l, euf::th_explain::from_index(idx), r, probing);
     }
 
     void solver::eq_internalized(euf::enode* n) {
@@ -399,7 +433,31 @@ namespace intblast {
             es[i] = m_translator.translated(es.get(i));
     }
 
+    bool solver::add_shared_ubv2int() {
+        bool added = false;
+        unsigned num_vars = get_num_vars();
+        for (unsigned v = 0; v < num_vars; ++v) {
+            euf::enode* n = var2enode(v);
+            if (!bv.is_bv(n->get_expr()) || !ctx.is_relevant(n))
+                continue;
+            bool is_shared = false, has_ubv2int = false;
+            for (euf::enode* p : euf::enode_parents(n->get_root())) {
+                family_id fid = to_app(p->get_expr())->get_family_id();
+                has_ubv2int |= bv.is_ubv2int(p->get_expr());
+                is_shared |= fid != get_id() && fid != m.get_basic_family_id();
+            }
+            if (!is_shared || has_ubv2int)
+                continue;
+            expr_ref b2i(bv.mk_ubv2int(n->get_expr()), m);
+            ctx.internalize(b2i);
+            added = true;
+        }
+        return added;
+    }
+
     sat::check_result solver::check() { 
+        if (add_shared_ubv2int())
+            return sat::check_result::CR_CONTINUE;
         // ensure that bv2int is injective
         for (auto e : m_translator.bv2int()) {
             euf::enode* n = expr2enode(e);
@@ -504,29 +562,60 @@ namespace intblast {
     }
 
     void solver::add_value_plugin(euf::enode* n, model& mdl, expr_ref_vector& values) {
+        get_value_plugin(n, values);
+    }
+
+    expr* solver::get_value_plugin(euf::enode* n, expr_ref_vector& values) {
+        unsigned id = n->get_root_id();
+        if (expr* v = values.get(id, nullptr))
+            return v;
+        expr* e = n->get_expr();
         expr_ref value(m);
-        if (n->interpreted())
-            value = n->get_expr();
-        else if (to_app(n->get_expr())->get_family_id() == bv.get_family_id()) {
+        arith::arith_value av(ctx);
+        rational r;
+        auto has_int_value = [&](expr* t) {
+            return a.is_numeral(t, r) || (ctx.get_enode(t) && av.get_value(t, r));
+        };
+        // The integer that represents the class is ubv2int, or the translation, of one of its
+        // terms. Neither has to be internalized for a given term.
+        for (euf::enode* sib : euf::enode_class(n)) {
+            expr* s = sib->get_expr();
+            expr_ref b2i(bv.mk_ubv2int(s), m);
+            if (sib->interpreted())
+                value = s;
+            else if (has_int_value(b2i) || (m_translator.is_translated(s) && has_int_value(m_translator.translated(s))))
+                value = bv.mk_numeral(mod(r, rational::power_of_two(bv.get_bv_size(s))), bv.get_bv_size(s));
+            if (value)
+                break;
+        }
+        // Otherwise compute the value from the arguments. Recurse on the arguments of the term n,
+        // not of its root: a class can contain an argument of its own terms, as in x = x + y,
+        // but terms get smaller.
+        if (!value && m.is_ite(e)) {
+            for (unsigned i = 1; i <= 2 && !value; ++i)
+                if (n->get_arg(i)->get_root() == n->get_root())
+                    value = get_value_plugin(n->get_arg(i), values);
+        }
+        else if (!value && to_app(e)->get_family_id() == bv.get_family_id()) {
             bv_rewriter rw(m);
             rw.set_mkbv2num(true);
             expr_ref_vector args(m);
-            for (auto arg : euf::enode_args(n))
-                args.push_back(values.get(arg->get_root_id()));
+            for (auto arg : euf::enode_args(n)) {
+                expr* x = arg->get_expr();
+                if (bv.is_bv(x))
+                    args.push_back(get_value_plugin(arg, values));
+                else if (a.is_int(x) && has_int_value(x))
+                    args.push_back(a.mk_int(r));
+                else
+                    args.push_back(values.get(arg->get_root_id()));
+            }
             rw.mk_app(n->get_decl(), args.size(), args.data(), value);
         }
-        else {
-            expr_ref bv2int(bv.mk_ubv2int(n->get_expr()), m);
-            euf::enode* b2i = ctx.get_enode(bv2int);
-            SASSERT(b2i);
-            VERIFY(b2i);
-            arith::arith_value av(ctx);
-            rational r;
-            VERIFY(av.get_value(b2i->get_expr(), r));
-            value = bv.mk_numeral(r, bv.get_bv_size(n->get_expr()));
-        }
-        values.set(n->get_root_id(), value);
+        VERIFY(value);
+        values.reserve(id + 1);
+        values.set(id, value);
         TRACE(model, tout << "add_value " << ctx.bpp(n) << " := " << value << "\n");
+        return values.get(id);
     }
 
     void solver::finalize_model(model& mdl) {

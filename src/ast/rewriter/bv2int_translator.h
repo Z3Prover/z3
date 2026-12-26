@@ -85,7 +85,7 @@ public:
 
     // Translate equalities from translate_eq with mk_bv_eq, which compares the sides directly
     // when one is a numeral or already in range, instead of mod(x - y, 2^W) = 0. This pays off
-    // when the arithmetic solver adds equality axioms eagerly (theory_lra in the legacy core).
+    // when the arithmetic solver adds equality axioms eagerly (theory_lra in the SMT core).
     // The SAT core handles arithmetic disequalities lazily in final check, where a direct
     // comparison of two bounded terms becomes an open case split x < y or x > y.
     void set_direct_eq(bool b) { m_direct_eq = b; }

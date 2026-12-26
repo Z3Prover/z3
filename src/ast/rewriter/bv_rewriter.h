@@ -64,7 +64,6 @@ class bv_rewriter : public poly_rewriter<bv_rewriter_core> {
     bool       m_bvnot_simpl;
     bool       m_le_extra;
     bool       m_le2extract;
-    bool       m_int2bv;
     bool       m_mkbv2num = false;
     
     bool is_zero_bit(expr * x, unsigned idx);

@@ -150,6 +150,8 @@ void asserted_formulas::set_eliminate_and(bool flag) {
     m_params.set_bool("bv_sort_ac", true);
     m_params.set_bool("coalesce_chars", true);
     m_params.set_bool("som", true);
+    if (m_smt_params.m_bv_solver == 2)
+        theory_bv_params::set_intblast_defaults(m_params);
     if (m_smt_params.m_arith_mode == arith_solver_id::AS_OLD_ARITH)
         m_params.set_bool("flat", true);
     m_rewriter.updt_params(m_params);
