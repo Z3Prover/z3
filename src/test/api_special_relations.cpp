@@ -797,8 +797,39 @@ static void tst_order_shared_after_check() {
     Z3_del_context(ctx);
 }
 
+// An equality puts its arguments into the same component of a piecewise linear order.
+// The negative atom not R(a, b) is then in conflict with a = b, because R is reflexive.
+static void tst_piecewise_linear_order_equalities() {
+    auto check = [](char const* decls, char const* script, char const* expected) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string input = decls;
+        input += script;
+        std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+        if (result != expected)
+            std::cout << input << "\nproduced: " << result << "expected: " << expected;
+        ENSURE(result == expected);
+        Z3_del_context(ctx);
+    };
+    char const* usort = R"(
+        (declare-sort U 0)
+        (declare-const a U) (declare-const b U) (declare-const c U)
+        (define-fun R ((x U) (y U)) Bool ((_ piecewise-linear-order 0) x y))
+    )";
+    char const* isort = R"(
+        (declare-const a Int) (declare-const b Int)
+        (define-fun R ((x Int) (y Int)) Bool ((_ piecewise-linear-order 0) x y))
+    )";
+    check(isort, "(assert (<= a b)) (assert (<= b a)) (assert (not (R a b))) (check-sat)", "unsat\n");
+    check(usort, "(assert (not (R a b))) (push 1) (assert (= a b)) (check-sat) (pop 1) (check-sat)", "unsat\nsat\n");
+    check(usort, "(assert (xor (R b c) (R a b))) (push 1) (assert (= c b)) (assert (= c a)) (check-sat)", "unsat\n");
+    check(usort, "(assert (not (R a b))) (push 1) (assert (= b c)) (check-sat)", "sat\n");
+}
+
 void tst_api_special_relations() {
     tst_order_shared_after_check();
+    tst_piecewise_linear_order_equalities();
     tst_tree_order();
     tst_tree_order_relations();
     tst_tree_order_closure();
