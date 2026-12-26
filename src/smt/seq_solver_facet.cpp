@@ -347,11 +347,13 @@ namespace seq {
     lbool solver_facet::implies(expr* c, eq_tree::dep_tracker* core) const {
         expr_ref pin(c, m);
         m_solver.push();
+        // The check throws when it is stopped by a resource limit. The
+        // scope with the negated query must not stay in the backend.
+        on_scope_exit pop_query([&]() { m_solver.pop(1); });
         m_solver.assert_expr(m.mk_not(c));
         lbool r = m_solver.check();
         if (core)
             *core = r == l_false ? m_solver.unsat_core() : nullptr;
-        m_solver.pop(1);
         if (r == l_false)
             ++m_num_hidden_entailments;
         // If `not c` is UNSAT then `c` is implied; otherwise report unknown.

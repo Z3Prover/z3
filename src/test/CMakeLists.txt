@@ -177,6 +177,7 @@ add_executable(test-z3
   seq_parikh.cpp
   seq_eq_approx.cpp
   seq_solver_facet.cpp
+  seq_solver_interrupt.cpp
   seq_eq_facet.cpp
   seq_ho_facet.cpp
   seq_lex_facet.cpp

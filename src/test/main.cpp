@@ -171,6 +171,7 @@
     X(smt2print_parse) \
     X(substitution) \
     X(inc_sat_solver_interrupt) \
+    X(seq_solver_interrupt) \
     X(inc_sat_solver_pop) \
     X(inc_sat_solver_translate) \
     X(ff_domain) \
