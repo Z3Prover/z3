@@ -1195,7 +1195,12 @@ namespace smt {
             rational len;
             expr_ref len_t(m_seq.str.mk_length(t), m);
             m_th_rewriter(len_t);
-            if (!sf->value(len_t, len) || !len.is_int() || len.is_neg())
+            // The leaf's solver facet need not know every length that arithmetic has decided
+            // (for example the length of a substring whose offset arithmetic fixed); a value of
+            // another length would contradict the arithmetic assignment the search relied on.
+            // Arithmetic can have the length under an equal term, so ask for the class of len_t.
+            if ((!sf->value(len_t, len) || !len.is_int() || len.is_neg()) &&
+                (!get_num_value(len_t, len) || len.is_neg()))
                 return fallback;
             if (len.is_zero())
                 return m_seq.str.mk_empty(t->get_sort());
