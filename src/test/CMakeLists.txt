@@ -133,6 +133,7 @@ add_executable(test-z3
   pdd.cpp
   pdd_solver.cpp
   permutation.cpp
+  fd_solver_interrupt.cpp
   ff_domain.cpp
   ff_solver.cpp
   ff_euf.cpp

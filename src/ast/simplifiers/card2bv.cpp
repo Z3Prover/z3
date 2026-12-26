@@ -29,25 +29,27 @@ void card2bv::reduce() {
                         
     expr_ref new_f1(m), new_f2(m);
     proof_ref new_pr(m);
+    expr_ref_vector fmls(m);
+    unsigned num_fresh = 0;
     for (unsigned idx : indices()) {
         auto [f, p, d] = m_fmls[idx]();
         rw1(f, new_f1);        
         rw2(false, new_f1, new_f2, new_pr);        
         if (new_f2 != f) {
             TRACE(card2bv, tout << "Rewriting " << new_f1 << "\n" << new_f2 << "\n");
+            // The rewriters throw when they are interrupted. Add the definitions of the fresh
+            // constants together with the formula that uses them, not after the last formula.
+            fmls.reset();
+            rw2.flush_side_constraints(fmls);
+            for (expr* e : fmls)
+                m_fmls.add(dependent_expr(m, e, nullptr, nullptr));
+            func_decl_ref_vector const& fns = rw2.fresh_constants();
+            for (; num_fresh < fns.size(); ++num_fresh)
+                m_fmls.model_trail().hide(fns.get(num_fresh));
             m_fmls.update(idx, dependent_expr(m, new_f2, mp(p, new_pr), d));
             ++m_stats.m_num_rewrites;
         }
     }
-    
-    expr_ref_vector fmls(m);
-    rw2.flush_side_constraints(fmls);
-    for (expr* e : fmls)
-        m_fmls.add(dependent_expr(m, e, nullptr, nullptr));
-
-    func_decl_ref_vector const& fns = rw2.fresh_constants();
-    for (func_decl* f : fns)
-        m_fmls.model_trail().hide(f);    
 }
 
 void card2bv::collect_statistics(statistics& st) const {
