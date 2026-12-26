@@ -446,6 +446,8 @@ namespace opt {
             }
             else {
                 is_sat = execute_lex();
+                if (is_sat == l_true && m_optsmt.has_open_commitment())
+                    replace_model(asms);
             }
         }
         }
@@ -643,6 +645,43 @@ namespace opt {
         DEBUG_CODE(if (r == l_true) validate_lex(););
         return r;
     }    
+
+    // In a model that is close to an open optimum, every strict bound gets the same tiny
+    // number for epsilon. Keep the values of the objectives, and let a solver without the
+    // commitments choose the other values.
+    void context::replace_model(expr_ref_vector const& asms) {
+        // A callback can add constraints that are only known to the solver of the search.
+        if (m_incremental || !m_labels.empty() || m_preferred || contains_quantifiers())
+            return;
+        solver_ref s = mk_smt_solver(m, params_ref(), m_logic);
+        s->assert_expr(m_hard_constraints);
+        s->assert_expr(asms);
+        for (objective const& obj : m_objectives) {
+            if (obj.m_type == O_MAXSMT) {
+                for (expr* t : obj.m_terms)
+                    if (m_model->is_true(t))
+                        s->assert_expr(t);
+                continue;
+            }
+            expr_ref val = (*m_model)(obj.m_term);
+            if (!m.is_value(val))
+                return;
+            rational r, grid = rational::power_of_two(40);
+            if (!m_arith.is_numeral(val, r) || denominator(r) <= rational::power_of_two(64))
+                s->assert_expr(m.mk_eq(obj.m_term, val));
+            // The value of an open optimum is not special, only its distance to the optimum.
+            else if (obj.m_type == O_MAXIMIZE)
+                s->assert_expr(m_arith.mk_ge(obj.m_term, m_arith.mk_numeral(floor(r * grid) / grid, false)));
+            else
+                s->assert_expr(m_arith.mk_le(obj.m_term, m_arith.mk_numeral(ceil(r * grid) / grid, false)));
+        }
+        model_ref mdl;
+        // The answer is known, so the check gets a budget.
+        if (bounded_limit_query(m, 1000000, [&]() { return s->check_sat(0, nullptr); }) == l_true)
+            s->get_model(mdl);
+        if (mdl)
+            m_model = mdl;
+    }
 
     // Objective unbounded_index has no finite optimum. Each later arithmetic
     // objective takes the limit of its optima as that objective grows without

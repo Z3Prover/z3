@@ -308,6 +308,7 @@ namespace opt {
         lbool execute_min_max(unsigned index, bool committed, bool scoped, bool is_max);        
         lbool execute_maxsat(symbol const& s, bool committed, bool scoped);
         lbool execute_lex();
+        void replace_model(expr_ref_vector const& asms);
         lbool execute_lex_after_unbounded(unsigned unbounded_index);
         lbool execute_box();
         lbool execute_pareto();

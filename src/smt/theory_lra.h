@@ -116,9 +116,10 @@ namespace smt {
         void setup() override;
 
         // optimization
-        expr_ref mk_ge(generic_model_converter& fm, theory_var v, inf_rational const& val);
+        expr_ref mk_ge(generic_model_converter& fm, theory_var v, inf_rational const& val, bool exact = false);
         inf_eps value(theory_var) override;
         inf_eps maximize(theory_var v, expr_ref& blocker) override;
+        bool has_exact_maximum() const override { return true; }
         inf_eps maximize_with_bound(theory_var v, expr_ref& blocker, std::optional<upper_bound>& upper) override;
         theory_var add_objective(app* term) override;
     };

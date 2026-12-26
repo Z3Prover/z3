@@ -45,13 +45,15 @@ namespace opt {
         bool             m_lex_after_unbounded = true;
         bool             m_unbounded_curve = true;
         // A bound r + k*epsilon was asserted for an optimum that no model attains.
+        // Only set for the basic engine and an arithmetic solver with exact maxima.
         bool             m_open_commitment = false;
+        app_ref          m_epsilon;
         model_ref        m_model, m_best_model;
         svector<symbol>  m_labels;
         sref_vector<model> m_models;
     public:
         optsmt(ast_manager& m, context& ctx): 
-            m(m), m_context(ctx), m_s(nullptr), m_objs(m), m_lower_fmls(m) {}
+            m(m), m_context(ctx), m_s(nullptr), m_objs(m), m_lower_fmls(m), m_epsilon(m) {}
 
         void setup(opt_solver& solver);
 
@@ -108,6 +110,14 @@ namespace opt {
         lbool refine_real_objective(unsigned idx, bool is_maximize, inf_eps const& hi, bool smt_gave_up);
         lbool bisect(unsigned idx, bool is_maximize, inf_eps hi);
         nlsat_outcome nlsat_cells(unsigned idx, bool is_maximize, inf_eps const& hi);
+        // The factor of epsilon for an open optimum of objective i. The distance of a later
+        // objective is much smaller than that of an earlier one.
+        rational distance(unsigned i) const { return rational::power_of_two(256 * (m_objs.size() - i)); }
+        rational distance_part(rational const& k, rational* lead = nullptr) const;
+        rational eps_increment(rational const& k, rational const& step) const;
+        objective_value printed(objective_value const& v) const;
+        void commit_literally(unsigned i, inf_eps const& v);
+        void maximize_slice(unsigned idx, inf_eps& value);
         bool prove_unbounded_above(unsigned idx, unsigned rlimit_budget, sref_vector<model> const& recent_models);
 
         lbool reaches_infinity(unsigned idx, model_ref& witness);

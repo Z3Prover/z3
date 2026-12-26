@@ -43,6 +43,7 @@ Notes:
 #include "smt/theory_arith.h"
 #include "ast/ast_pp.h"
 #include "ast/ast_util.h"
+#include "ast/for_each_expr.h"
 #include "model/model_pp.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "opt/opt_params.hpp"
@@ -195,7 +196,7 @@ namespace opt {
         lbool is_sat = l_true;
         expr_ref bound(m), last_bound(m);
 
-        geometric_step step;
+        geometric_step step, eps_step;
         scoped_pushes scopes(*m_s);
         objective_search search(upper(obj_index));
         inf_eps last_objective = inf_eps(rational(-1), inf_rational(0));
@@ -217,6 +218,10 @@ namespace opt {
                   if (is_sat == l_true) m_s->display(tout);
                   );
             if (is_sat == l_true) {                
+                // The value in this check; a model has a number for epsilon.
+                inf_eps current;
+                if (m_open_commitment)
+                    current = m_s->current_objective_value(obj_index);
                 // Once a finite cap is known, leave refinement to the normal
                 // search instead of perturbing it with more certification probes.
                 bool probe_bound = !search.upper().is_finite();
@@ -233,12 +238,8 @@ namespace opt {
                 }
                 recent_models.push_back(m_model.get());
                 inf_eps obj = m_s->saved_objective_value(obj_index);
-                if (m_open_commitment && result.bound_valid && obj.get_infinitesimal().is_pos()) {
-                    // The blocker obj > r does not exclude the value r + k*epsilon.
-                    // The atom of an exact bound needs its own scope.
-                    scopes.push();
-                    bound = m_s->mk_ge(obj_index, obj + inf_eps(rational(0), inf_rational(rational(0), rational(1))));
-                }
+                if (m_open_commitment && !result.bound_valid)
+                    obj = current;
                 TRACE(opt, tout << "saved objective: " << obj << "\n";);
                 update_lower_lex(obj_index, obj, is_maximize);
                 if (m.limit().is_canceled()) {
@@ -269,6 +270,24 @@ namespace opt {
                     // infinite (reslimit::push treats 0 as no limit)
                     if (unbounded_check_rlimit <= UINT_MAX / 2)
                         unbounded_check_rlimit *= 2;
+                }
+                if (!m_open_commitment || !result.bound_valid || obj.get_infinitesimal().is_zero())
+                    eps_step.reset();
+                else {
+                    // The blockers obj > r and obj >= r do not compare the factors of epsilon.
+                    // An optimum that no model attains is only excluded by one that is attained.
+                    // The atom of an exact bound needs its own scope, and push removes the
+                    // assignment that the labels are read from.
+                    rational const& k = obj.get_infinitesimal();
+                    rational attained = distance_part(k);
+                    if (attained <= k) {
+                        eps_step.update(true);
+                        attained = k + eps_increment(k, eps_step.value());
+                    }
+                    else
+                        eps_step.reset();
+                    scopes.push();
+                    bound = m_s->mk_ge(obj_index, inf_eps(rational(0), inf_rational(obj.get_rational(), attained)));
                 }
                 // When maximize_objective could not validate its arithmetic
                 // hint (result.bound_valid == false), the blocker refers to
@@ -314,6 +333,11 @@ namespace opt {
                 search.exclude_below(std::max(obj, lower(obj_index)));
                 m_s->assert_expr(bound);
                 last_bound = bound;
+            }
+            else if (is_sat == l_false && eps_step.value() > rational::one()) {
+                // The last bound is an exact one with a larger factor of epsilon.
+                eps_step.reset();
+                scopes.pop();
             }
             else if (is_sat == l_false && step.value() > rational::one()) {
                 step.reset();
@@ -450,7 +474,8 @@ namespace opt {
     }
 
     lbool optsmt::refine_real_objective(unsigned idx, bool is_maximize, inf_eps const& hi, bool smt_gave_up) {
-        if (m_optsmt_nlsat) {
+        // A model has a number in the place of epsilon.
+        if (m_optsmt_nlsat && !m_open_commitment) {
             nlsat_outcome outcome;
             try {
                 outcome = nlsat_cells(idx, is_maximize, hi);
@@ -547,6 +572,33 @@ namespace opt {
         return nlsat_outcome::incomplete;
     }
 
+    // Fix every integer term to its value in m_model. The remaining problem is
+    // linear over the reals, so the arithmetic solver finds its maximum, a vertex
+    // that halving the interval does not reach.
+    void optsmt::maximize_slice(unsigned idx, inf_eps& value) {
+        arith_util arith(m);
+        expr_ref_vector hard(m), fixed(m);
+        for (unsigned i = 0; i < m_s->get_num_assertions(); ++i)
+            hard.push_back(m_s->get_assertion(i));
+        for (expr* t : subterms::all(hard)) {
+            if (!arith.is_int(t) || arith.is_numeral(t) || !is_ground(t))
+                continue;
+            expr_ref val = (*m_model)(t);
+            if (arith.is_numeral(val))
+                fixed.push_back(m.mk_eq(t, val));
+        }
+        solver::scoped_push scope(*m_s);
+        m_s->assert_expr(fixed);
+        if (m_s->check_sat(0, nullptr) != l_true)
+            return;
+        expr_ref blocker(m);
+        auto result = m_s->maximize_objective(idx, blocker, false, false);
+        if (!result.bound_valid || !result.hint.is_finite() || result.hint <= value)
+            return;
+        value = result.hint;
+        m_s->get_model(m_model);
+    }
+
     /**
        \brief Search the interval [m_lower[idx], hi] for the optimum of a
        real-valued objective when the arithmetic solver cannot push it
@@ -576,14 +628,20 @@ namespace opt {
                 bound /= rational(2);
             }
             lbool is_sat;
+            inf_eps current;
             {
                 solver::scoped_push scope(*m_s);
                 search.enter_region(strict ? lo : bound);
                 m_s->assert_expr(m_s->mk_ge(idx, bound));
                 is_sat = m_s->check_sat(0, nullptr);
                 TRACE(opt, tout << "bisect " << (strict ? "strict " : "mid ") << bound << " " << is_sat << "\n";);
-                if (is_sat == l_true)
+                if (is_sat == l_true) {
                     m_s->get_model(m_model);
+                    if (m_open_commitment) {
+                        current = m_s->current_objective_value(idx);
+                        maximize_slice(idx, current);
+                    }
+                }
             }
             search.leave_region(is_sat);
             hi = search.upper();
@@ -598,7 +656,9 @@ namespace opt {
                 inf_eps v = bound;
                 rational q;
                 expr_ref val = (*m_model)(m_objs.get(idx));
-                if (arith.is_numeral(val, q) && inf_eps(q) >= bound)
+                if (m_open_commitment)
+                    v = current;
+                else if (arith.is_numeral(val, q) && inf_eps(q) >= bound)
                     v = inf_eps(q);
                 else if (strict)
                     continue;  // no exact value to record; the midpoint query makes progress
@@ -758,6 +818,7 @@ namespace opt {
     void optsmt::setup(opt_solver& solver) {
         m_s = &solver;
         m_open_commitment = false;
+        m_epsilon = nullptr;
         solver.reset_objectives();
         m_vars.reset();
 
@@ -846,6 +907,14 @@ namespace opt {
         arith_util arith(m);
         expr_ref val = (*mdl)(m_objs.get(idx));
         return model_value_bound(arith, val, true, value);
+    }
+
+    // The rational with the smallest denominator in [lo, hi].
+    static rational simplest_between(rational const& lo, rational const& hi) {
+        rational f = floor(lo);
+        if (f == lo || f + 1 <= hi)
+            return f == lo ? f : f + 1;
+        return f + rational(1) / simplest_between(rational(1) / (hi - f), rational(1) / (lo - f));
     }
 
     /**
@@ -969,6 +1038,12 @@ namespace opt {
             }
         }
         scopes.reset();
+        // Next to an open optimum the objective can exceed its limit by a multiple of the
+        // tiny number for epsilon.
+        if (m_open_commitment && lo.is_finite() && hi.is_finite() && lo < hi &&
+            hi - lo < inf_eps(rational(1) / rational::power_of_two(30)) &&
+            simplest_between(lo.get_rational(), hi.get_rational()) == lo.get_rational())
+            decided = true;
         m_lower[idx] = lo;
         m_upper[idx] = decided ? lo : hi;
         IF_VERBOSE(1, verbose_stream() << "(optsmt " << (is_maximize ? "lower" : "upper") << " bound after unbounded objective: "
@@ -1014,22 +1089,96 @@ namespace opt {
     }
 
 
+    // Print the factor of the distance to an open optimum as if the distance were epsilon.
+    objective_value optsmt::printed(objective_value const& v) const {
+        inf_eps const& b = v.rational_bound();
+        if (!m_open_commitment || !b.is_finite() || v.exact_finite())
+            return v;
+        rational lead;
+        distance_part(b.get_infinitesimal(), &lead);
+        return objective_value(m, inf_eps(rational(0), inf_rational(b.get_rational(), lead)));
+    }
+
     objective_value optsmt::get_lower(unsigned i) const {
         if (i >= m_lower.size())
             return objective_value(m);
-        return m_lower[i];
+        return printed(m_lower[i]);
     }
 
     objective_value optsmt::get_upper(unsigned i) const {
         if (i >= m_upper.size())
             return objective_value(m);
-        return m_upper[i];
+        return printed(m_upper[i]);
     }
 
     void optsmt::get_model(model_ref& mdl, svector<symbol> & labels) {        
         mdl = m_best_model.get();
         TRACE(opt, tout << *mdl << "\n";);
         labels = m_labels;
+    }
+
+    // The factor k of a value r + k*epsilon is a sum a*distance(i) + ... + b, where b is
+    // small. Return the sum without b, and in lead the first a, or b if there is none.
+    rational optsmt::distance_part(rational const& k, rational* lead) const {
+        // The next smaller distance is 2^256 times smaller, and b is less than 2^64. Two
+        // different values of a differ by more, unless their denominators exceed 2^95.
+        rational const tolerance = rational(1) / rational::power_of_two(192);
+        rational rest = k;
+        if (lead)
+            lead->reset();
+        for (unsigned i = 0; i < m_objs.size(); ++i) {
+            rational a = rest / distance(i);
+            a = simplest_between(a - tolerance, a + tolerance);
+            rest -= a * distance(i);
+            if (lead && lead->is_zero())
+                *lead = a;
+        }
+        if (lead && lead->is_zero())
+            *lead = rest;
+        return k - rest;
+    }
+
+    // The first step only asks for a better factor. The next ones double from the distance
+    // that k is a multiple of.
+    rational optsmt::eps_increment(rational const& k, rational const& step) const {
+        if (!step.is_one())
+            for (unsigned i = 0; i < m_objs.size(); ++i)
+                if (abs(k) * rational::power_of_two(64) >= distance(i))
+                    return step * distance(i) / rational(2);
+        return step;
+    }
+
+    // Commit objective i to the value v in the presence of an optimum that no model attains.
+    // Such an optimum r - epsilon is replaced by r - distance(i)*epsilon: the simplex uses one
+    // epsilon for every strict atom, and an atom over a small multiple of the distance must
+    // have room for it. The value is possible, because one convex cell contains models
+    // arbitrarily close to the optimum. m_epsilon is a variable that these constraints fix to
+    // epsilon, so the commitments are linear constraints also for unboundedness proofs.
+    void optsmt::commit_literally(unsigned i, inf_eps const& v) {
+        arith_util arith(m);
+        expr* obj = m_objs.get(i);
+        rational const& r = v.get_rational();
+        rational k = distance_part(v.get_infinitesimal());
+        bool is_open = k != v.get_infinitesimal();
+        if (!m_epsilon) {
+            m_epsilon = m.mk_fresh_const("opt.epsilon", arith.mk_real());
+            m_context.fm().hide(m_epsilon);
+        }
+        if (is_open)
+            k -= distance(i);
+        bool is_int = arith.is_int(obj);
+        expr_ref value(arith.mk_numeral(is_int ? ceil(r) : r, is_int), m);
+        if (!is_int)
+            value = arith.mk_add(value, arith.mk_mul(arith.mk_numeral(k, false), m_epsilon));
+        if (is_open) {
+            // The number for epsilon in a model keeps the objective within 2^-30 of its optimum.
+            rational max_eps = rational(1) / (distance(0) * rational::power_of_two(30));
+            m_s->assert_expr(arith.mk_gt(m_epsilon, arith.mk_numeral(rational(0), false)));
+            m_s->assert_expr(arith.mk_le(m_epsilon, arith.mk_numeral(max_eps, false)));
+            m_s->assert_expr(arith.mk_le(obj, value));
+            m_s->assert_expr(m_s->mk_ge(i, inf_eps(rational(0), inf_rational(r, k))));
+        }
+        m_s->assert_expr(arith.mk_ge(obj, value));
     }
 
     // force lower_bound(i) <= objective_value(i)    
@@ -1049,8 +1198,17 @@ namespace opt {
         }
         else if (lo.is_finite()) {
             // Only assert bounds for bounded objectives
+            // The symba engine searches for all objectives together.
+            if (!lo.get_infinitesimal().is_zero() && m_optsmt_engine == symbol("basic") &&
+                m_s->get_optimizer().has_exact_maximum()) {
+                m_open_commitment = true;
+                m_s->set_exact_bounds();
+            }
+            if (m_open_commitment) {
+                commit_literally(i, lo);
+                return;
+            }
             m_s->assert_expr(m_s->mk_ge(i, lo));
-            m_open_commitment |= !lo.get_infinitesimal().is_zero();
             if (arith.is_int_real(m_objs.get(i)) && lo.get_infinitesimal().is_zero()) {
                 // Some arithmetic theories represent mk_ge as an opaque Boolean
                 // atom. Independent unboundedness proofs need the arithmetic

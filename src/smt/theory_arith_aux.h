@@ -1067,6 +1067,13 @@ namespace smt {
     }
 
     template<typename Ext>
+    bool theory_arith<Ext>::has_exact_maximum() const {
+        // With the default options this solver runs only for difference constraints.
+        return ctx.get_fparams().m_arith_mode == arith_solver_id::AS_NEW_ARITH &&
+            m_nl_monomials.empty() && all_of(m_data, [](var_data const& d) { return !d.m_is_int; });
+    }
+
+    template<typename Ext>
     inf_eps_rational<inf_rational> theory_arith<Ext>::maximize(theory_var v, expr_ref& blocker) {
         TRACE(bound_bug, display_var(tout, v); display(tout););
         if (ctx.get_fparams().m_threads > 1)

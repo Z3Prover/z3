@@ -92,6 +92,7 @@ namespace opt {
         bool                m_first;
         bool                m_was_unknown;
         unsigned            m_dual_bound_rlimit;
+        bool                m_exact_bounds = false;
         unsigned            m_dual_bound_checks = 0;
         unsigned            m_dual_bound_refutations = 0;
     public:
@@ -186,6 +187,8 @@ namespace opt {
         model* get_model_idx(unsigned obj_index) { return m_objective_models[obj_index]; }
 
         bool was_unknown() const { return m_was_unknown; }
+        // mk_ge takes r + k*epsilon literally from now on.
+        void set_exact_bounds() { m_exact_bounds = true; }
 
         vector<inf_eps> const& get_objective_values();
         expr_ref mk_ge(unsigned obj_index, inf_eps const& val);
