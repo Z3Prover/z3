@@ -253,6 +253,7 @@
     X(ddnf1) \
     X(model_evaluator) \
     X(get_consequences) \
+    X(consequences_interrupt) \
     X(pb2bv) \
     X_ARGV(sat_lookahead) \
     X_ARGV(sat_local_search) \
