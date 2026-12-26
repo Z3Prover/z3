@@ -353,6 +353,63 @@ static void check_datatype_commands(char const* input, char const* expected, cha
     Z3_del_context(ctx);
 }
 
+static void test_substituted_array_cardinality() {
+    struct test_case {
+        char const* parameter;
+        char const* field;
+        char const* concrete;
+        sort_size expected;
+    };
+    test_case cases[] = {
+        {"E", "(Array Bool T)", "(Array Bool E)", sort_size(4)},
+        {"One", "(Array Bool T)", "(Array Bool One)", sort_size(1)},
+        {"Int", "(Array Bool T)", "(Array Bool Int)", sort_size::mk_infinite()},
+        {"(_ BitVec 64)", "(Array Bool T)", "(Array Bool (_ BitVec 64))", sort_size::mk_very_big()},
+        {"E", "(Array T Bool)", "(Array E Bool)", sort_size(4)},
+        {"Int", "(Array T Bool)", "(Array Int Bool)", sort_size::mk_infinite()},
+        {"E", "(Array Bool Bool T)", "(Array Bool Bool E)", sort_size(16)},
+        {"E", "(Array Bool (Array Bool T))", "(Array Bool (Array Bool E))", sort_size(16)}
+    };
+    for (auto const& test : cases) {
+        for (bool array_first : {false, true}) {
+            std::string input =
+                "(declare-datatype E ((e1) (e2)))\n"
+                "(declare-datatype One ((one)))\n"
+                "(declare-datatype P (par (T) ((p (g " + std::string(test.field) + ")))))\n";
+            std::string array = "(declare-const a " + std::string(test.concrete) + ")\n";
+            std::string datatype = "(declare-const q (P " + std::string(test.parameter) + "))\n";
+            input += array_first ? array + datatype : datatype + array;
+            input += "(assert (= (g q) a))\n";
+            cmd_context cmd;
+            std::istringstream is(input);
+            ENSURE(parse_smt2_commands(cmd, is));
+            sort_size const& actual = cmd.find_func_decl(symbol("a"))->get_range()->get_num_elements();
+            ENSURE(actual.is_finite() == test.expected.is_finite());
+            ENSURE(actual.is_infinite() == test.expected.is_infinite());
+            ENSURE(actual.is_very_big() == test.expected.is_very_big());
+            if (test.expected.is_finite())
+                ENSURE(actual.size() == test.expected.size());
+        }
+    }
+
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    char const* input =
+        "(declare-datatype E ((e1) (e2)))\n"
+        "(declare-datatype P (par (T) ((p (g (Array Bool T))))))\n"
+        "(declare-const q (P E))\n"
+        "(declare-const a (Array Bool E))\n"
+        "(declare-const b (Array Bool E))\n"
+        "(declare-const c (Array Bool E))\n"
+        "(declare-const d (Array Bool E))\n"
+        "(assert (forall ((x (Array Bool E))) (or (= x a) (= x b) (= x c) (= x d))))\n"
+        "(check-sat)\n";
+    std::string result = Z3_eval_smtlib2_string(ctx, input);
+    ENSURE(result == "sat\n" || result == "unknown\n");
+    Z3_del_context(ctx);
+}
+
 static void test_scoped_sort_alias_datatype() {
     check_datatype_commands(
         "(declare-datatypes ((Option 1)) ((par (X) ((none) (some (val X))))))\n"
@@ -874,4 +931,5 @@ void tst_parametric_datatype() {
     test_smt2_parametric_datatype_is_constructor();
     test_subterm_declarations();
     test_array_field_cardinality();
+    test_substituted_array_cardinality();
 }

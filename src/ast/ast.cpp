@@ -1946,6 +1946,9 @@ sort * ast_manager::substitute(sort* s, unsigned n, sort * const * src, sort * c
     if (!change) {
         return s;
     }
+    family_id array_fid = get_family_id("array");
+    if (array_fid != null_family_id && s->is_sort_of(array_fid, ARRAY_SORT))
+        return mk_sort(s->get_family_id(), s->get_decl_kind(), ps.size(), ps.data());
     decl_info dinfo(s->get_family_id(), s->get_decl_kind(), ps.size(), ps.data(), s->private_parameters());
     sort_info sinfo(std::move(dinfo), s->get_num_elements());
     return mk_sort(s->get_name(), &sinfo);
