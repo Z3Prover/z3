@@ -954,6 +954,44 @@ static void test_eq2bv_recursive_definitions() {
     }
 }
 
+// eq2bv replaces color by a bit-vector. The solver sees the integer color again when an initial value or a preferred
+// formula mentions it. The value of color in the model must still come from the bit-vector.
+static void test_eq2bv_hints() {
+    for (char const* command : {
+            "(set-initial-value color 1)",
+            "(set-initial-value copy 1)",
+            "(set-initial-value price 5)",
+            "(set-initial-value (= color 1) true)",
+            "(prefer (= color 1))",
+            "(prefer (distinct color 1))"}) {
+        std::ostringstream input;
+        input <<
+            "(declare-const color Int)\n"
+            "(declare-const copy Int)\n"
+            "(declare-const price Int)\n"
+            "(declare-const cost Int)\n"
+            "(assert (>= color 0))\n"
+            "(assert (= copy color))\n"
+            "(assert (= price (ite (= color 1) 5 3)))\n"
+            "(assert (>= cost 0))\n"
+            "(minimize cost)\n"
+            "(assert-soft (distinct color 1))\n"
+            << command <<
+            "(check-sat)\n"
+            "(eval (and (distinct color 1) (= copy color) (= price 3)))\n"
+            "(assert (distinct color 0))\n"
+            "(check-sat)\n"
+            "(eval (and (distinct color 0 1) (= copy color) (= price 3)))\n";
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx, input.str().c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\ntrue\nsat\ntrue\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_dt2bv_under_qf_dt() {
     // dt2bv turns the enumeration sort into bit-vectors. The SMT core then needs
     // a bit-vector theory although the declared logic is QF_DT.
@@ -1703,6 +1741,7 @@ void tst_api() {
     test_intblast_bit_operators();
     test_bv_bounds2_propagate_eq();
     test_eq2bv_recursive_definitions();
+    test_eq2bv_hints();
     test_dt2bv_under_qf_dt();
     test_solver_model_completion();
     test_apps();

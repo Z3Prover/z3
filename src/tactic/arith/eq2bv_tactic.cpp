@@ -77,13 +77,16 @@ class eq2bv_tactic : public tactic {
 
     class bvmc : public model_converter {
         obj_map<func_decl, func_decl*> m_map;
+        func_decl_ref_vector m_pinned; // the functions in m_map
         func_decl_ref_vector m_vars;
         vector<rational> m_values;
     public:
-        bvmc(ast_manager& m): m_vars(m) {}
+        bvmc(ast_manager& m): m_pinned(m), m_vars(m) {}
         
         void insert(func_decl* c_new, func_decl* c_old) {
             m_map.insert(c_new, c_old);
+            m_pinned.push_back(c_new);
+            m_pinned.push_back(c_old);
         }
 
         void insert(func_decl* var, rational const& val) { 
@@ -99,6 +102,9 @@ class eq2bv_tactic : public tactic {
             model_ref new_m = alloc(model, m);
             new_m->copy_func_interps(*mdl);
             new_m->copy_usort_interps(*mdl);
+            obj_hashtable<func_decl> replaced;
+            for (auto const& [c_new, c_old] : m_map)
+                replaced.insert(c_old);
             unsigned sz = mdl->get_num_constants(), bvsz;
             for (unsigned i = 0; i < sz; ++i) {
                 func_decl* f = mdl->get_constant(i), *g;
@@ -107,7 +113,9 @@ class eq2bv_tactic : public tactic {
                     val = a.mk_numeral(r, true);
                     new_m->register_decl(g, val);
                 }
-                else {
+                // The solver has a value for a replaced integer, too, when an initial value or a preferred
+                // formula mentions it. It does not count, because the constraints are on the bit-vector.
+                else if (!replaced.contains(f)) {
                     new_m->register_decl(f, val);
                 }
             }
@@ -121,7 +129,7 @@ class eq2bv_tactic : public tactic {
         model_converter* translate(ast_translation & translator) override {
             bvmc* v = alloc(bvmc, translator.to());
             for (auto const& kv : m_map) {
-                v->m_map.insert(translator(kv.m_key), translator(kv.m_value));
+                v->insert(translator(kv.m_key), translator(kv.m_value));
             }
             for (unsigned i = 0; i < m_vars.size(); ++i) {
                 v->insert(translator(m_vars.get(i)), m_values[i]);
