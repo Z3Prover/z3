@@ -23,6 +23,7 @@ Author:
 #include "ast/occurs.h"
 #include "ast/for_each_expr.h"
 #include "ast/converters/model_converter.h"
+#include "ast/rewriter/expr_safe_replace.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "math/polynomial/algebraic_numbers.h"
 #include "nlsat/nlsat_solver.h"
@@ -151,12 +152,15 @@ namespace opt {
        Uninterpreted functions of positive arity are rejected because nlsat
        would treat their applications as unrelated variables (no congruence).
        has_int records a term of sort Int other than a numeral.
+       has_free_power records a power with a variable exponent, which nlsat
+       treats as a variable.
     */
     struct nra_fragment_check {
         ast_manager& m;
         arith_util&  a;
         bool         ok = true;
         bool         has_int = false;
+        bool         has_free_power = false;
         nra_fragment_check(ast_manager& m, arith_util& a): m(m), a(a) {}
         void operator()(var*) { ok = false; }
         void operator()(quantifier*) { ok = false; }
@@ -164,6 +168,8 @@ namespace opt {
             if (!ok)
                 return;
             family_id fid = n->get_family_id();
+            expr* x = nullptr, *y = nullptr;
+            has_free_power |= a.is_power(n, x, y) && !a.is_numeral(y);
             if (fid == m.get_basic_family_id() || fid == a.get_family_id())
                 ;
             else if (fid == null_family_id && n->get_num_args() == 0)
@@ -183,11 +189,11 @@ namespace opt {
         expr_fast_mark1 visited;
         for (expr* f : hard) {
             for_each_expr_core<nra_fragment_check, expr_fast_mark1, false, false>(chk, visited, f);
-            if (!chk.ok || (reals_only && chk.has_int))
+            if (!chk.ok || (reals_only && (chk.has_int || chk.has_free_power)))
                 return false;
         }
         for_each_expr_core<nra_fragment_check, expr_fast_mark1, false, false>(chk, visited, obj);
-        return chk.ok && !(reals_only && chk.has_int);
+        return chk.ok && !(reals_only && (chk.has_int || chk.has_free_power));
     }
 
     lbool nlsat_opt::can_approach_from_below(goal const& pg, app* T, expr* bound) {
@@ -544,6 +550,41 @@ namespace opt {
         }
     }
 
+    // The limit check gives up on integer variables. In a linear problem it is enough that the
+    // objective approaches the supremum for some values of the integers, so take those of the
+    // best model. Other problems are returned as they are.
+    goal_ref nlsat_opt::fix_integers(search_state& state) {
+        auto& am = state.m_solver.am();
+        expr_safe_replace sub(m);
+        for (unsigned x = 0; x < state.m_x2t.size(); ++x) {
+            expr* e = state.m_x2t.get(x);
+            if (!e || !m_arith.is_int(e))
+                continue;
+            if (!am.is_int(state.m_solver.value(x)))
+                return state.m_goal;
+            sub.insert(e, m_arith.mk_numeral(am, state.m_solver.value(x), true));
+        }
+        if (sub.empty())
+            return state.m_goal;
+        th_rewriter rw(m);
+        goal_ref g = alloc(goal, m, false, true, false);
+        for (unsigned i = 0; i < state.m_goal->size(); ++i) {
+            expr_ref f(state.m_goal->form(i), m);
+            for (expr* t : subterms::all(f)) {
+                unsigned factors = 0;
+                if (m_arith.is_mul(t))
+                    for (expr* arg : *to_app(t))
+                        factors += !m_arith.is_numeral(arg);
+                if (factors > 1 || m_arith.is_power(t))
+                    return state.m_goal;
+            }
+            sub(f);
+            rw(f);
+            g->assert_expr(f);
+        }
+        return g;
+    }
+
     // Fill the result from the search outcome, then certify a remaining finite candidate.
     lbool nlsat_opt::certify_result(search_state& state, unsigned supremum_rlimit, result& res) {
         if (!state.m_has_best)
@@ -553,10 +594,11 @@ namespace opt {
         set_value(state.m_solver.am(), state.m_best, res.m_value, res.m_lower, res.m_upper);
         res.m_attained = state.m_status == l_false;
         if (state.m_status == l_true && state.m_has_sup) {
+            goal_ref g = fix_integers(state);   // the next check replaces the best model
             prove_strict_upper_bound(state.m_solver, state.m_variable, state.m_sup, state.m_best, res);
             if (res.m_has_sup)
                 res.m_open = bounded_limit_query(m, supremum_rlimit, [&]() {
-                    return can_approach_from_below(*state.m_goal, state.m_objective, res.m_sup);
+                    return can_approach_from_below(*g, state.m_objective, res.m_sup);
                 }) == l_true;
         }
         return res.m_attained || res.m_unbounded || res.m_open ? l_true : l_undef;
@@ -582,6 +624,21 @@ namespace opt {
             return l_undef;
 
         search_models(state, max_rounds, res);
-        return certify_result(state, supremum_rlimit, res);
+        lbool r = certify_result(state, supremum_rlimit, res);
+        // nlsat takes a power with a variable exponent for a variable, so it solves a relaxation. An
+        // optimum of the relaxation counts only if its model has the right value for the power.
+        auto is_free_power = [&](expr* e) {
+            expr* x = nullptr, *y = nullptr;
+            return m_arith.is_power(e, x, y) && !m_arith.is_numeral(y);
+        };
+        bool in_objective = any_of(subterms::all(expr_ref(obj, m)), is_free_power);
+        if (res.m_model && (in_objective || any_of(subterms::all(hard), is_free_power))) {
+            res.m_model->set_model_completion(true);
+            if (in_objective || !res.m_attained || !res.m_model->is_true(hard)) {
+                res.reset();
+                return l_undef;
+            }
+        }
+        return r;
     }
 }

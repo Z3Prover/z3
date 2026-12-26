@@ -4693,8 +4693,12 @@ public:
 
     // The nonlinear core can exist without a nonlinear term, for example for the division of a bounded term.
     // Then the linear solver decides alone, and its optimum or an unbounded objective must not be replaced
-    // by the value of the current point.
-    bool has_nonlinear_terms() const { return m_nla && m_nla->need_check(); }
+    // by the value of the current point. A power with a variable exponent is not in the nonlinear core;
+    // the linear solver does not know its value either, only final_check_eh compares it with the model.
+    bool has_nonlinear_terms() const {
+        return m_nla && (m_nla->need_check() ||
+            any_of(m_not_handled, [&](expr* e) { return ctx().is_relevant(e); }));
+    }
 
     lp::lp_status max_with_lp(theory_var v, lpvar& vi, lp::impq& term_max, std::optional<theory_opt::upper_bound>* upper) {
         if (!lp().is_feasible() || lp().has_changed_columns())
@@ -4706,10 +4710,11 @@ public:
         // For linear real objectives, retain the hint and let opt_solver validate integrality.
         auto st = lp().maximize_term(vi, term_max, /*fix_int_cols*/ has_nonlinear_terms() || is_int(v), dual ? &dep : nullptr);
         bool is_global;
-        if (dual && st == lp::lp_status::OPTIMAL && !m.limit().is_canceled() && bound_premises(dep, is_global)) {
+        // Next to a bound r - epsilon for an earlier objective, the optimum can have a positive infinitesimal.
+        // It must not be dropped, so there is no bound then.
+        if (dual && st == lp::lp_status::OPTIMAL && !term_max.y.is_pos() && !m.limit().is_canceled() && bound_premises(dep, is_global)) {
             // The exact reduced costs prove this upper bound. Dropping a
             // negative infinitesimal weakens it to a closed rational bound.
-            SASSERT(!term_max.y.is_pos());
             *upper = theory_opt::upper_bound{term_max.x, is_global};
             IF_VERBOSE(2, verbose_stream() << "(optsmt dual " << (is_global ? "upper " : "candidate ") << term_max.x << ")\n");
         }
@@ -4748,7 +4753,11 @@ public:
         // value the LP core cannot snap on the next solve (assertion
         // non_basic_columns_are_set_correctly).  The rational part remains a
         // sound bound for the optimizer to validate via check_bound.
+        // A positive infinitesimal is kept: it stems from the last blocker v > r and
+        // tells the optimizer that v did not move off it, r is not the optimum.
         inf_eps lp_val_no_eps(lp_val.get_infinity(), inf_rational(lp_val.get_rational()));
+        if (lp_val.get_infinitesimal().is_pos())
+            lp_val_no_eps = lp_val;
         switch (nla_st) {
         case FC_DONE:
             // NLA satisfied: return the LP value with a blocker for that value.

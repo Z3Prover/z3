@@ -1931,6 +1931,67 @@ static void tst_div_mod_bounds() {
             ENSURE(f.check() == Z3_L_TRUE);
             ensure_finite_bounds(f, h, maximize ? f.num(3, 2) : f.num(0), maximize ? Z3_REAL_SORT : Z3_INT_SORT);
         }
+        {
+            // The optimum x = 3/2 + q, or its negation, is not attained.
+            opt_fixture f;
+            Z3_ast x = f.real("x");
+            Z3_ast bound = f.sum(f.num(3, 2), Z3_mk_int2real(f.ctx, quotient(f)));
+            compare(f, true, x, maximize ? bound : Z3_mk_unary_minus(f.ctx, bound));
+            compare(f, false, f.num(0), x);
+            unsigned h = f.objective(x, maximize);
+            ENSURE(f.check() == Z3_L_TRUE);
+            ensure_open_bounds(f, h, f.num(maximize ? 9 : -9, 2), maximize ? -1 : 1);
+        }
+    }
+}
+
+// A power with a variable exponent creates the nonlinear core, too, but neither the linear solver nor nlsat
+// knows its value: it must not make the objective unbounded, and it is no free variable.
+static void tst_power_bounds() {
+    struct { char const* assertions; int num, den; Z3_sort_kind kind; } const tests[] = {
+        {"(assert (<= x 10))(maximize (^ 2 x))", 1024, 1, Z3_INT_SORT},
+        {"(assert (<= x 10))(minimize (^ 2 x))", 1, 1, Z3_INT_SORT},
+        {"(assert (<= x 1))(assert (>= r (+ (/ 7.0 3.0) (* 0.1 (to_real (^ 3 x))))))(assert (<= (- 9.0) r 9.0))(minimize r)", 73, 30, Z3_REAL_SORT},
+        {"(assert (<= x 1))(assert (<= r (* 0.1 (to_real (^ 2 x)))))(maximize r)", 1, 5, Z3_REAL_SORT},
+        {"(assert (<= x 1))(assert (<= r (* 0.5 (to_real (^ 2 x)))))(assert (<= r 2.5))(maximize r)", 1, 1, Z3_INT_SORT},
+        // the power has nothing to do with the objective
+        {"(declare-const w Real)(assert (<= 0.0 r))(assert (<= 0.0 w))(assert (<= (+ (* 2.0 w) (* 3.0 r)) 12.0))(assert (>= x 3))(assert (<= (^ 2 x) 100))(maximize (* w r))", 6, 1, Z3_INT_SORT}
+    };
+    for (auto const& t : tests) {
+        opt_fixture f;
+        std::string problem = "(declare-const x Int)(declare-const r Real)(assert (>= x 0))";
+        problem += t.assertions;
+        Z3_optimize_from_string(f.ctx, f.opt, problem.c_str());
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, 0, f.num(t.num, t.den), t.kind);
+    }
+}
+
+// The value of an objective after a = 6 - epsilon can be r + epsilon, and nlsat does not see the
+// bound of a: the second objective must get its optimum, or the check may give up.
+static void tst_lex_after_open_bound() {
+    struct { char const* assertions; int num, den, epsilon; bool may_give_up; } const tests[] = {
+        {"(assert (< a 6.0))(assert (<= (+ a b) 10.0))", 4, 1, 1, false},
+        // with the nonlinear core, the linear solver also derives an upper bound, which has a positive epsilon here
+        {"(assert (< a 6.0))(assert (<= (+ a b) 10.0))(assert (<= b (+ 100.0 (to_real (div (mod q 24) 7)))))", 4, 1, 1, false},
+        {"(assert (< a 6.0))(assert (<= (+ a (to_real (mod q 60))) 10.0))(assert (< b (+ 1.0 (to_real (div (mod q 60) 3)))))", 2, 1, -1, true},
+        {"(declare-const c Real)(assert (<= 0 q 100))(assert (<= 0.0 c 3.0))(assert (< a (- 6.0 (to_real (mod q 2)))))(assert (<= (+ a b) 10.0))"
+         "(assert (= b (+ c (* 0.3 (to_real q)))))(assert (< c (* 0.1 (to_real (div q 5)))))", 19, 5, -1, true}
+    };
+    for (auto const& t : tests) {
+        opt_fixture f;
+        std::string problem = "(declare-const a Real)(declare-const b Real)(declare-const q Int)(assert (<= 0.0 a))(assert (<= 0.0 b))";
+        problem += t.assertions;
+        problem += "(maximize a)(maximize b)";
+        Z3_optimize_from_string(f.ctx, f.opt, problem.c_str());
+        ENSURE(Z3_get_error_code(f.ctx) == Z3_OK);
+        Z3_lbool r = f.check();
+        ENSURE(r == Z3_L_TRUE || (r == Z3_L_UNDEF && t.may_give_up));
+        if (r == Z3_L_UNDEF)
+            continue;
+        ensure_open_bounds(f, 0, f.num(6), -1, Z3_INT_SORT);
+        ensure_open_bounds(f, 1, f.num(t.num, t.den), t.epsilon, t.den == 1 ? Z3_INT_SORT : Z3_REAL_SORT);
     }
 }
 
@@ -2785,6 +2846,8 @@ void tst_opt_bounds() {
     tst_nested_objective();
     tst_rational_bounds();
     tst_div_mod_bounds();
+    tst_power_bounds();
+    tst_lex_after_open_bound();
     tst_infinity_and_epsilon();
     tst_lex_epsilon_bounds();
     tst_symba_bounds();
