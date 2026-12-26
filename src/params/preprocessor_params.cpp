@@ -21,7 +21,9 @@ Revision History:
 
 void preprocessor_params::updt_local_params(params_ref const & _p) {
     smt_params_helper p(_p);
-    m_macro_finder            = p.macro_finder();
+    // the setup of AUFLIRA turns m_macro_finder on, it stays on unless the parameter changes
+    if (m_macro_finder_param != p.macro_finder())
+        m_macro_finder = m_macro_finder_param = p.macro_finder();
     m_distribute_forall       = p.distribute_forall();
     m_recfun_finder           = p.recfun_finder();
     m_quasi_macros            = p.quasi_macros();
@@ -31,7 +33,9 @@ void preprocessor_params::updt_local_params(params_ref const & _p) {
     m_propagate_values        = p.propagate_values();
     m_elim_unconstrained      = p.elim_unconstrained();
     m_solve_eqs               = p.solve_eqs();
-    m_ng_lift_ite             = static_cast<lift_ite_kind>(p.q_lift_ite());
+    // the value that the setup chose together with m_macro_finder is kept, too
+    if (lift_ite_kind lift_ite = static_cast<lift_ite_kind>(p.q_lift_ite()); m_ng_lift_ite_param != lift_ite || m_macro_finder == m_macro_finder_param)
+        m_ng_lift_ite = m_ng_lift_ite_param = lift_ite;
     m_bound_simplifier        = p.bound_simplifier();
 }
 

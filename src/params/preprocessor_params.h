@@ -31,10 +31,12 @@ struct preprocessor_params : public pattern_inference_params,
                              public bit_blaster_params {
     lift_ite_kind   m_lift_ite;
     lift_ite_kind   m_ng_lift_ite;  // lift ite for non ground terms
+    lift_ite_kind   m_ng_lift_ite_param = lift_ite_kind::LI_NONE; // the value of the parameter at the last update
     bool            m_pull_cheap_ite = false;
     bool            m_pull_nested_quantifiers = false;
     bool            m_eliminate_term_ite = false;
     bool            m_macro_finder = false;
+    bool            m_macro_finder_param = false; // the value of the parameter at the last update
     bool            m_recfun_finder = false;
     bool            m_propagate_values = true;
     bool            m_elim_unconstrained = true;

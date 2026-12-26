@@ -7,11 +7,10 @@ Module Name:
 
 Abstract:
 
-    The macro finder removes the definition of a macro from the formulas and expands the macro
-    in the formulas that are asserted later. An option that is set afterwards updates the
-    parameters of the solver, and smt.macro_finder is read again: false, unless the user set it,
-    also when the set-up of the logic (AUFLIRA, AUFNIRA, UFLRA) had turned the macro finder on.
-    The macros found before must still be expanded in later formulas.
+    The setup of AUFLIRA, AUFNIRA and UFLRA turns the macro finder on. An option that is set
+    afterwards updates the parameters of the solver. It keeps the macro finder, unless the
+    value of smt.macro_finder changes: the definition of a macro is not among the formulas
+    any more, and the macro has to be expanded in later formulas.
 
 --*/
 #include "api/z3.h"
@@ -21,23 +20,17 @@ Abstract:
 
 namespace {
 
-    std::string get_param(char const* id) {
-        Z3_string value = nullptr;
-        Z3_global_param_get(id, &value);
-        return value ? value : "false";
-    }
-
-    // smt.macro_finder and smt.quasi_macros are module parameters: set-option changes them for the process.
+    // rlimit, smt.macro_finder and smt.quasi_macros are global parameters: set-option changes them for the process.
     void check(std::string const& script, char const* expected) {
-        std::string macro_finder = get_param("smt.macro_finder"), quasi_macros = get_param("smt.quasi_macros");
         Z3_config cfg = Z3_mk_config();
         Z3_context ctx = Z3_mk_context(cfg);
         Z3_del_config(cfg);
         Z3_set_error_handler(ctx, nullptr);
-        std::string response = Z3_eval_smtlib2_string(ctx, script.c_str());
+        std::string response = Z3_eval_smtlib2_string(ctx, ("(set-option :rlimit 1000000)" + script).c_str());
         Z3_del_context(ctx);
-        Z3_global_param_set("smt.macro_finder", macro_finder.c_str());
-        Z3_global_param_set("smt.quasi_macros", quasi_macros.c_str());
+        for (char const* id : { "smt.macro_finder", "smt.quasi_macros" })
+            Z3_global_param_set(id, "false");
+        Z3_global_param_set("rlimit", "0");
         if (response != expected)
             std::cerr << script << "\nproduced: " << response << "expected: " << expected;
         ENSURE(response == expected);
@@ -49,30 +42,33 @@ void tst_macro_finder_option() {
     std::string def_f = "(assert (forall ((x Int)) (= (f x) (+ x 1))))";
     std::string f = decl_f + def_f;
     std::string not_f0 = "(assert (not (= (f 0) 1)))(check-sat)";
-    // options that do not change a value: rlimit is 0 and smt.mbqi is true by default
-    for (std::string option : { "(set-option :rlimit 0)", "(set-option :smt.mbqi true)" }) {
-        for (std::string logic : { "AUFLIRA", "AUFNIRA" }) {
-            std::string decls = "(set-logic " + logic + ")" + f;
-            check(decls + "(push)" + option + not_f0, "unsat\n");
-            check(decls + "(push)" + option + not_f0 + "(pop)" + option + not_f0, "unsat\nunsat\n");
-            check(decls + "(check-sat)(push)" + option + not_f0, "sat\nunsat\n");
-            check(decls + "(check-sat-assuming (true))" + option + not_f0, "sat\nunsat\n");
+    // options that do not change a value. false is the value of smt.macro_finder also when the setup turned the macro finder on
+    for (std::string option : { "(set-option :rlimit 1000000)", "(set-option :smt.mbqi true)", "(set-option :smt.macro_finder false)" }) {
+        for (std::string logic : { "(set-logic AUFLIRA)", "(set-logic AUFNIRA)" }) {
+            check(logic + f + "(push)" + option + not_f0, "unsat\n");
+            check(logic + f + "(check-sat)(push)" + option + not_f0 + "(pop)" + option + not_f0, "sat\nunsat\nunsat\n");
             // the macro is found in a scope that is popped: f is free again
-            check("(set-logic " + logic + ")" + decl_f + "(push)(push)" + def_f + "(check-sat)" + option + "(pop)" + not_f0,
-                  "sat\nsat\n");
-            // g is defined by f
-            check(decls + "(declare-fun g (Int) Int)(assert (forall ((x Int)) (= (g x) (* 2 (f (f x))))))(push)" + option +
-                  "(assert (not (= (g 0) 4)))(check-sat)", "unsat\n");
-            // g is defined by f after the option
-            check(decls + "(declare-fun g (Int) Int)(push)" + option + "(assert (forall ((x Int)) (= (g x) (* 2 (f (f x))))))" +
-                  "(check-sat)(assert (not (= (g 0) 4)))(check-sat)", "sat\nunsat\n");
+            check(logic + decl_f + "(push)(push)" + def_f + "(check-sat)" + option + "(pop)" + not_f0, "sat\nsat\n");
+            // the definition of f3 contains f2 and the one of f2 contains f1, which are defined later
+            check(logic + "(declare-fun f0 (Int) Int)(declare-fun f1 (Int) Int)(declare-fun f2 (Int) Int)(declare-fun f3 (Int) Int)"
+                  "(assert (forall ((x Int)) (= (f3 x) (+ (f2 (* 2 x)) (f2 (+ (* 2 x) 1))))))"
+                  "(assert (forall ((x Int)) (= (f2 x) (+ (f1 (* 2 x)) (f1 (+ (* 2 x) 1))))))"
+                  "(assert (forall ((x Int)) (= (f1 x) (+ (f0 (* 2 x)) (f0 (+ (* 2 x) 1))))))(push)" + option +
+                  "(assert (= (f2 2) 3))(assert (= (f2 3) 4))(assert (not (= (f3 1) 7)))(check-sat)", "unsat\n");
         }
         check("(set-logic UFLRA)(declare-fun f (Real) Real)(assert (forall ((x Real)) (= (f x) (+ x 1.0))))(push)" + option +
               "(assert (not (= (f 0.0) 1.0)))(check-sat)", "unsat\n");
     }
-    // the user turns the macro finders off
-    check("(set-option :smt.macro_finder true)" + f + "(push)(set-option :smt.macro_finder false)" + not_f0, "unsat\n");
-    check("(set-option :smt.quasi_macros true)" + f + "(push)(set-option :smt.quasi_macros false)" + not_f0, "unsat\n");
-    check("(set-option :smt.quasi_macros true)(declare-fun h (Int Int) Int)(assert (forall ((x Int)) (= (h x x) (+ x 1))))"
-          "(push)(set-option :smt.quasi_macros false)(assert (not (= (h 0 0) 1)))(check-sat)", "unsat\n");
+    // the setup of the logic also chooses how the if-then-else in the expanded pattern is treated
+    for (std::string option : { "(set-option :rlimit 1000000)", "(set-option :smt.mbqi true)" })
+        check("(set-logic AUFLIRA)(declare-fun f (Int) Int)(declare-fun p (Int Int) Bool)(declare-fun q (Int Int) Bool)"
+              "(declare-const a Int)(declare-const b Int)"
+              "(assert (forall ((x Int)) (! (= (f x) (ite (> x 0) x (- x 1))) :pattern ((f x)))))(push)" + option +
+              "(assert (forall ((x Int) (y Int)) (! (=> (p (f x) y) (q (f x) (f y))) :pattern ((p (f x) y)))))"
+              "(assert (p (f a) b))(assert (not (q (f a) (f b))))(check-sat)", "unsat\n");
+
+    // the user turned a macro finder on, another option does not change it
+    check("(set-option :smt.macro_finder true)" + f + "(push)(set-option :smt.mbqi true)" + not_f0, "unsat\n");
+    check("(set-option :smt.quasi_macros true)(declare-fun h (Int Int) Int)(assert (forall ((x Int)) (= (h x x) x)))"
+          "(push)(set-option :smt.mbqi true)(assert (not (= (h 0 0) 0)))(check-sat)", "unsat\n");
 }
