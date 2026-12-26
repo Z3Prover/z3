@@ -2202,6 +2202,10 @@ namespace opt {
         if (!m_model.get()) return;
         for (unsigned i = start; i < m_objectives.size(); ++i) {
             objective const& obj = m_objectives[i];
+            // The model does not satisfy an open commitment for an earlier objective,
+            // so the value of an arithmetic term in it is not a bound.
+            if (m_optsmt.has_open_commitment() && obj.m_type != O_MAXSMT)
+                continue;
             rational r;
             switch(obj.m_type) {
             case O_MINIMIZE: {

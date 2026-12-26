@@ -233,6 +233,12 @@ namespace opt {
                 }
                 recent_models.push_back(m_model.get());
                 inf_eps obj = m_s->saved_objective_value(obj_index);
+                if (m_open_commitment && result.bound_valid && obj.get_infinitesimal().is_pos()) {
+                    // The blocker obj > r does not exclude the value r + k*epsilon.
+                    // The atom of an exact bound needs its own scope.
+                    scopes.push();
+                    bound = m_s->mk_ge(obj_index, obj + inf_eps(rational(0), inf_rational(rational(0), rational(1))));
+                }
                 TRACE(opt, tout << "saved objective: " << obj << "\n";);
                 update_lower_lex(obj_index, obj, is_maximize);
                 if (m.limit().is_canceled()) {
@@ -751,6 +757,7 @@ namespace opt {
 
     void optsmt::setup(opt_solver& solver) {
         m_s = &solver;
+        m_open_commitment = false;
         solver.reset_objectives();
         m_vars.reset();
 
@@ -1043,6 +1050,7 @@ namespace opt {
         else if (lo.is_finite()) {
             // Only assert bounds for bounded objectives
             m_s->assert_expr(m_s->mk_ge(i, lo));
+            m_open_commitment |= !lo.get_infinitesimal().is_zero();
             if (arith.is_int_real(m_objs.get(i)) && lo.get_infinitesimal().is_zero()) {
                 // Some arithmetic theories represent mk_ge as an opaque Boolean
                 // atom. Independent unboundedness proofs need the arithmetic
