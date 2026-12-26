@@ -247,6 +247,9 @@ namespace qe {
                 m_x2t.reset();
                 m_assumptions.reset();
                 m_asm2fml.reset();
+                // The clauses and atoms of the last goal use variables that no longer have a level.
+                // A check that was canceled also leaves the assumptions behind as clauses.
+                m_solver.reset();
             }
         };
         ast_manager&           m;
