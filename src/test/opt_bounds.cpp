@@ -1073,6 +1073,69 @@ static void tst_labels_after_maximize() {
     ENSURE(!labels.contains(symbol("L4")));
 }
 
+// Regression for scaled objective bounds in dense QF_UFIDL.
+static void tst_dense_ufidl_scaled_objective() {
+    auto check = [](std::string const& script, char const* expected) {
+        cmd_context cmd;
+        std::ostringstream result;
+        cmd.set_regular_stream(result);
+        install_opt_cmds(cmd);
+        std::istringstream input(script);
+        ENSURE(parse_smt2_commands(cmd, input));
+        ENSURE(result.str() == expected);
+    };
+    std::string intervals = R"(
+(set-logic QF_UFIDL)
+(declare-const x Int)
+(assert (or (and (>= x 0) (<= x 1))
+            (and (>= x 2) (<= x 3))
+            (and (>= x 4) (<= x 5))
+            (and (>= x 6) (<= x 7))
+            (and (>= x 8) (<= x 9))))
+)";
+    check(intervals + "(maximize (* 2 x))(check-sat)(get-objectives)(get-value (x))",
+          "sat\n(objectives\n ((* 2 x) 18)\n)\n((x 9))\n");
+    check(intervals + "(maximize (* (- 2) x))(check-sat)(get-objectives)(get-value (x))",
+          "sat\n(objectives\n ((* (- 2) x) 0)\n)\n((x 0))\n");
+    check(intervals + "(minimize (* 2 x))(check-sat)(get-objectives)(get-value (x))",
+          "sat\n(objectives\n ((* 2 x) 0)\n)\n((x 0))\n");
+    check(intervals + "(maximize (+ x (* (- 1) x)))(check-sat)(get-objectives)",
+          "sat\n(objectives\n ((+ x (* (- 1) x)) 0)\n)\n");
+
+    // Equal and opposite coefficients are also a scaled difference.
+    std::string constraints = R"(
+(set-logic QF_UFIDL)
+(declare-const x Int)
+(declare-const y Int)
+(assert (or (and (= x 0) (= y 9)) (and (= x 1) (= y 8))
+            (and (= x 2) (= y 7)) (and (= x 3) (= y 6))
+            (and (= x 4) (= y 5)) (and (= x 5) (= y 4))
+            (and (= x 6) (= y 3)) (and (= x 7) (= y 2))
+            (and (= x 8) (= y 1)) (and (= x 9) (= y 0))))
+)";
+    check(constraints + "(maximize (* 2 (- x y)))(check-sat)(get-objectives)(get-value (x y))",
+          "sat\n(objectives\n ((* 2 (- x y)) 18)\n)\n((x 9)\n (y 0))\n");
+    check(constraints + "(maximize (* 3 (- y x)))(check-sat)(get-objectives)(get-value (x y))",
+          "sat\n(objectives\n ((* 3 (- y x)) 27)\n)\n((x 0)\n (y 9))\n");
+
+    // A genuine non-difference objective must still be accepted and solved
+    // using general arithmetic instead of approximating its objective bound.
+    std::string sums = R"(
+(set-logic QF_UFIDL)
+(declare-const x Int)
+(declare-const y Int)
+(assert (or (and (= x 0) (= y 2)) (and (= x 1) (= y 3))
+            (and (= x 2) (= y 4)) (and (= x 3) (= y 5))
+            (and (= x 4) (= y 6)) (and (= x 5) (= y 7))
+            (and (= x 6) (= y 8)) (and (= x 7) (= y 9))
+            (and (= x 8) (= y 0)) (and (= x 9) (= y 1))))
+)";
+    check(sums + "(maximize (+ x y))(check-sat)(get-objectives)(get-value (x y))",
+          "sat\n(objectives\n ((+ x y) 16)\n)\n((x 7)\n (y 9))\n");
+    check(sums + "(maximize (+ (* 2 x) (* (- 3) y)))(check-sat)(get-objectives)(get-value (x y))",
+          "sat\n(objectives\n ((+ (* 2 x) (* (- 3) y)) 16)\n)\n((x 8)\n (y 0))\n");
+}
+
 // For x >= 0, y >= 0, x + y <= 5, lexicographic maximization gives (5, 0).
 // Box optimization instead gives max(x) = max(y) = 5 in different models.
 // Call optsmt directly: the public context also fixes earlier objectives,
@@ -2701,6 +2764,7 @@ void tst_opt_bounds() {
     tst_multiobjective(false);
     tst_multiobjective(true);
     tst_lex_box_search();
+    tst_dense_ufidl_scaled_objective();
     std::cout << "opt_bounds: labels of the reported model\n";
     tst_labels_after_maximize();
     std::cout << "opt_bounds: lexicographic objectives after an unbounded objective\n";

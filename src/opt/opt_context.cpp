@@ -354,6 +354,60 @@ namespace opt {
         m_hard_constraints.append(s.m_hard);
     }
 
+    // A scaled difference has at most two nonzero coefficients, and two
+    // coefficients must be opposite. Check the arithmetic objective before
+    // selecting a solver: its later bounds are not necessarily in the logic
+    // of the original hard constraints.
+    static bool is_scaled_difference_objective(arith_util& a, expr* term) {
+        vector<std::pair<expr*, rational>> todo;
+        obj_map<expr, rational> coeffs;
+        expr_fast_mark1 visited;
+        todo.push_back({term, rational(1)});
+        while (!todo.empty()) {
+            auto [t, c] = todo.back();
+            todo.pop_back();
+            if (c.is_zero() || a.is_numeral(t))
+                continue;
+            if (!is_app(t))
+                return false;
+            // Conservatively fall back to general arithmetic when shared
+            // arithmetic subterms would require repeated expansion.
+            if (to_app(t)->get_family_id() == a.get_family_id()) {
+                if (visited.is_marked(t))
+                    return false;
+                visited.mark(t);
+            }
+            expr *x, *y;
+            rational k;
+            if (a.is_add(t) || a.is_sub(t)) {
+                app* app = to_app(t);
+                for (unsigned i = 0; i < app->get_num_args(); ++i)
+                    todo.push_back({app->get_arg(i), a.is_sub(t) && i > 0 ? -c : c});
+            }
+            else if (a.is_uminus(t))
+                todo.push_back({to_app(t)->get_arg(0), -c});
+            else if (a.is_mul(t, x, y) && a.is_numeral(x, k))
+                todo.push_back({y, c * k});
+            else if (a.is_mul(t, x, y) && a.is_numeral(y, k))
+                todo.push_back({x, c * k});
+            else if (to_app(t)->get_family_id() == a.get_family_id())
+                return false;
+            else if (coeffs.contains(t))
+                coeffs[t] += c;
+            else
+                coeffs.insert(t, c);
+        }
+        unsigned count = 0;
+        rational sum(0);
+        for (auto const& [t, c] : coeffs) {
+            if (!c.is_zero()) {
+                ++count;
+                sum += c;
+            }
+        }
+        return count <= 1 || (count == 2 && sum.is_zero());
+    }
+
     lbool context::optimize(expr_ref_vector const& _asms) {
         scoped_time _st(*this);
         if (m_pareto) {
@@ -373,6 +427,17 @@ namespace opt {
             return l_false;
         }
         internalize();
+        // QF_UFIDL constrains the hard formulas, not the optimization
+        // objective. Widen the internal logic if its bounds need general
+        // linear arithmetic; retain difference logic for scaled differences.
+        if (m_logic == symbol("QF_UFIDL")) {
+            for (auto const& obj : m_objectives) {
+                if (obj.m_type != O_MAXSMT && !is_scaled_difference_objective(m_arith, obj.m_term)) {
+                    m_opt_solver->set_logic(symbol("QF_UFLIA"));
+                    break;
+                }
+            }
+        }
         update_solver();
         // A timeout or Ctrl-C during normalize: report unknown, as when
         // the first check below is canceled.
