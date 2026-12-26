@@ -35,6 +35,64 @@ Abstract:
 
 namespace {
 
+// #12274: only (0,b,0,0) and (1,b,4,1) are possible. For b = 0 or 22,
+// both contains predicates agree. Negating the xor admits both tuples.
+static void check_itos_contains(unsigned b, bool negate) {
+    std::ostringstream script;
+    script << "(declare-const a Int)(declare-const b Int)(declare-const c Int)(declare-const d Int)"
+           << "(assert (<= b " << (b == 0 ? 5 : b) << "))"
+           << "(assert (and (<= 0 c) (<= c 5)))(assert (<= 0 d))"
+           << "(assert " << (negate ? "(not " : "")
+           << "(xor (str.contains (str.++ (str.from_int a) (str.from_int b)) (str.from_int c))"
+           << "     (str.contains (str.++ (str.from_int b) (str.from_int c)) (str.from_int d)))"
+           << (negate ? "))" : ")")
+           << "(assert (or (and (= a 0) (= b " << b << ") (= c 0))"
+           << "            (and (= a 0) (= b 1) (= c 2))"
+           << "            (and (= a 0) (= b 4) (= c 1))"
+           << "            (and (= a 1) (= b " << b << ") (= c 4))"
+           << "            (and (= a 2) (= b 3) (= c 4))"
+           << "            (and (= a 4) (= b 4) (= c 4))))"
+           << "(assert (or (and (= b " << b << ") (= c 0) (= d 0))"
+           << "            (and (= b " << b << ") (= c 4) (= d 1))"
+           << "            (and (= b 1) (= c 0) (= d 4))"
+           << "            (and (= b 1) (= c 3) (= d 1))"
+           << "            (and (= b 4) (= c 0) (= d 3))))"
+           << "(minimize (+ a d))(check-sat)";
+
+    std::ostringstream out;
+    cmd_context cmd;
+    cmd.set_regular_stream(out);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    install_opt_cmds(cmd);
+    std::istringstream in(script.str());
+    ENSURE(parse_smt2_commands(cmd, in));
+    auto* result = cmd.get_check_sat_result();
+    ENSURE(result && result->status() == (negate ? l_true : l_false));
+    if (!negate)
+        return;
+
+    model_ref mdl;
+    result->get_model(mdl);
+    ENSURE(mdl);
+    ast_manager& m = cmd.m();
+    arith_util arith(m);
+    auto variable = [&](char const* name) {
+        func_decl* decl = cmd.find_func_decl(symbol(name));
+        ENSURE(decl);
+        return expr_ref(m.mk_const(decl), m);
+    };
+    auto check_value = [&](expr* term, unsigned expected) {
+        rational value;
+        ENSURE(arith.is_numeral((*mdl)(term), value) && value == rational(expected));
+    };
+    expr_ref a = variable("a"), d = variable("d");
+    check_value(a, 0);
+    check_value(variable("b"), b);
+    check_value(variable("c"), 0);
+    check_value(d, 0);
+    check_value(arith.mk_add(a, d), 0);
+}
+
 static void tst_objective_search() {
     using opt::inf_eps;
     inf_eps infinity(rational(1), inf_rational(0));
@@ -2682,6 +2740,10 @@ static void tst_bitvector_bounds() {
 
 // Run all the optimization tests defined above.
 void tst_opt_bounds() {
+    for (unsigned b : {0u, 22u}) {
+        check_itos_contains(b, false);
+        check_itos_contains(b, true);
+    }
     tst_objective_search();
     std::cout << "opt_bounds: per-call arithmetic results\n";
     tst_maximize_result();
