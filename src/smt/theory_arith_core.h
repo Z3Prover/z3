@@ -3191,8 +3191,16 @@ namespace smt {
         for (theory_var v = 0; v < num; ++v) {
             bound * l = lower(v);
             bound * u = upper(v);
-            if (l != nullptr)
+            if (l != nullptr) {
                 update_epsilon(l->get_value(), get_value(v));
+                // The lower bound r - epsilon of a strict optimum (see mk_ge) replaces every lower bound of v with a
+                // smaller rational part, but it implies that bound for small values of epsilon only.
+                // So the replaced bounds limit epsilon as well.
+                if (l->get_value().get_infinitesimal().is_neg())
+                    for (atom* a : m_var_occs[v])
+                        if (ctx.get_assignment(a->get_bool_var()) != l_undef && a->get_bound_kind() == B_LOWER)
+                            update_epsilon(a->get_value(), get_value(v));
+            }
             if (u != nullptr)
                 update_epsilon(get_value(v), u->get_value());
         }

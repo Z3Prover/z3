@@ -1718,6 +1718,33 @@ namespace lp {
                for (auto [var_idx, val] : variable_values) tout << this->get_variable_name(var_idx) << " = " << val << "\n";);
     }
 
+    // Returns a value of delta for which the current column values satisfy the active bounds.
+    // The lower bound r - delta of a strict optimum (see mk_var_bound) replaces every lower bound of its column
+    // with a smaller rational part, but it implies that bound for small values of delta only.
+    // So the replaced bounds limit delta as well.
+    mpq lar_solver::find_delta_for_strict_bounds() const {
+        auto const& core = get_core_solver();
+        mpq delta = core.find_delta_for_strict_bounds(m_imp->m_settings.m_epsilon);
+        auto has_eps_bound = [&](lpvar j) { return column_has_lower_bound(j) && get_lower_bound(j).y.is_neg(); };
+        bool found = false;
+        for (lpvar j = 0; !found && j < column_count(); ++j)
+            found = has_eps_bound(j);
+        if (!found)
+            return delta;
+        for (auto const& c : m_imp->m_constraints.active()) {
+            lpvar j = c.column();
+            if (c.kind() != GE && c.kind() != GT && c.kind() != EQ)
+                continue;
+            if (!has_eps_bound(j))
+                continue;
+            impq bound = c.rhs_impq();
+            if (c.kind() == GT)
+                bound.y += 1;
+            core.update_delta(delta, bound, core.r_x(j));
+        }
+        return delta;
+    }
+
     bool lar_solver::init_model() const {
         auto& rslv = get_core_solver().m_r_solver;
         (void)rslv;
@@ -1734,7 +1761,7 @@ namespace lp {
         if (!m_imp->m_columns_with_changed_bounds.empty())
             return false;
 
-        m_imp->m_delta = get_core_solver().find_delta_for_strict_bounds(m_imp->m_settings.m_epsilon);
+        m_imp->m_delta = find_delta_for_strict_bounds();
         unsigned n = get_core_solver().r_x().size();
         // the set of distinct column values does not depend on m_delta, so collect it once
         // and only rescan the distinct pairs when m_delta is halved
@@ -1757,7 +1784,7 @@ namespace lp {
     }
 
     void lar_solver::get_model_do_not_care_about_diff_vars(std::unordered_map<lpvar, mpq>& variable_values) const {
-        mpq delta = get_core_solver().find_delta_for_strict_bounds(m_imp->m_settings.m_epsilon);
+        mpq delta = find_delta_for_strict_bounds();
         get_model_do_not_care_about_diff_vars(variable_values, delta);
     }
 
@@ -1785,7 +1812,7 @@ namespace lp {
         }
         if (y_is_zero)
             return;
-        mpq delta = get_core_solver().find_delta_for_strict_bounds(m_imp->m_settings.m_epsilon);
+        mpq delta = find_delta_for_strict_bounds();
         for (unsigned j = 0; j < number_of_vars(); ++j) {
             auto& v = get_core_solver().r_x(j);
             if (!v.y.is_zero()) {
@@ -2360,6 +2387,9 @@ namespace lp {
             if (!column_has_lower_bound(j))
                 return false;
             impq const& lb = get_lower_bound(j);
+            // r - delta implies the new bound for small values of delta only, find_delta_for_strict_bounds needs both
+            if (lb.y.is_neg())
+                return false;
             if (lb.x != r.x)
                 return lb.x > r.x;
             return le_shifted(r.y, c.kind() == GT ? 1 : 0, lb.y);
