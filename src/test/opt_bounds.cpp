@@ -1040,6 +1040,26 @@ struct scoped_auto_config {
     ~scoped_auto_config() { gparams::set("auto_config", saved.c_str()); }
 };
 
+// Regression for an offset in a dense QF_UFIDL optimization objective.
+static void tst_dense_ufidl_offset() {
+    cmd_context cmd;
+    std::ostringstream output;
+    cmd.set_regular_stream(output);
+    install_opt_cmds(cmd);
+    std::istringstream input(R"(
+(set-logic QF_UFIDL)
+(declare-const x Int)
+(assert (or (= x 0) (= x 1) (= x 2) (= x 3) (= x 4)
+            (= x 5) (= x 6) (= x 7) (= x 8) (= x 9)))
+(minimize (+ x 5))
+(check-sat)
+(get-objectives)
+(get-value (x))
+)");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(output.str() == "sat\n(objectives\n ((+ x 5) 5)\n)\n((x 0))\n");
+}
+
 static void tst_labels_after_maximize() {
     scoped_auto_config restore_auto_config;
     // The search cannot improve on the model of the initial check here, so
@@ -2697,6 +2717,7 @@ void tst_opt_bounds() {
     tst_geometric_step();
     std::cout << "opt_bounds: signed algebraic optima and offsets\n";
     tst_signed_offsets();
+    tst_dense_ufidl_offset();
     std::cout << "opt_bounds: lexicographic and box handles\n";
     tst_multiobjective(false);
     tst_multiobjective(true);
