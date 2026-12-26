@@ -210,7 +210,8 @@ struct bit_blaster_model_converter : public model_converter {
         rational r;
         bv_util util(m());
         for (unsigned j = 0; j < var2value.size(); ++j) {
-            auto& [var, value] = var2value[j];
+            // Copies: the bits are appended to var2value below.
+            auto [var, value] = var2value[j];
             if (!is_uninterp_const(var))
                 continue;
             if (!util.is_numeral(value, r))
@@ -226,8 +227,10 @@ struct bit_blaster_model_converter : public model_converter {
                     var2value.push_back({ expr_ref(arg, m()), bit_k });
                     ++k;
                 }
-                var2value[i] = var2value.back();
-                var2value.pop_back();                
+                // The last bit takes the place of var.
+                var2value[j] = var2value.back();
+                var2value.pop_back();
+                break;
             }
         }
     }
