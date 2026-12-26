@@ -20,6 +20,7 @@ Revision History:
 #include "ast/ast_pp_util.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/ast_smt_pp.h"
+#include "ast/datatype_decl_plugin.h"
 #include "ast/recfun_decl_plugin.h"
 
 void ast_pp_util::collect(expr* e) {
@@ -41,13 +42,33 @@ void ast_pp_util::display_decls(std::ostream& out) {
         out << "(declare-type-var " << coll.get_type_vars()[i]->get_name() << ")\n";
     m_type_vars = n;
 
-    ast_smt_pp pp(m);
-    coll.order_deps(m_sorts);
     n = coll.get_num_sorts();
-    ast_mark seen;
-    for (unsigned i = m_sorts; i < n; ++i) 
-        pp.display_sort_decl(out, coll.get_sorts()[i], seen);
-    m_sorts = n;
+    SASSERT(m_sorts <= n);
+    if (m_sorts < n) {
+        ast_smt_pp pp(m);
+        coll.order_deps(m_sorts);
+        ast_mark seen;
+        if (m_sorts > 0) {
+            datatype_util dt_util(m);
+            sort_ref_vector ps(m);
+            ptr_vector<datatype::def> defs;
+            for (unsigned i = 0; i < m_sorts; ++i) {
+                sort* s = coll.get_sorts()[i];
+                seen.mark(s, true);
+                if (dt_util.is_datatype(s) && dt_util.is_declared(s)) {
+                    defs.reset();
+                    dt_util.get_defs(s, defs);
+                    for (datatype::def* d : defs) {
+                        sort_ref sr = d->instantiate(ps);
+                        seen.mark(sr, true);
+                    }
+                }
+            }
+        }
+        for (unsigned i = m_sorts; i < n; ++i)
+            pp.display_sort_decl(out, coll.get_sorts()[i], seen);
+        m_sorts = n;
+    }
 
     n = coll.get_num_decls();
     for (unsigned i = m_decls; i < n; ++i) {

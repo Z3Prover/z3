@@ -8,10 +8,15 @@ Copyright (c) 2015 Microsoft Corporation
 // for SMT-LIB2.
 
 #include "api/z3.h"
+#include "ast/ast_pp_util.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
+#include "cmd_context/cmd_context.h"
+#include "parsers/smt2/smt2parser.h"
 #include "util/debug.h"
+#include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 
@@ -426,6 +431,166 @@ void test_duplicate_declaration_option() {
     Z3_del_context(ctx);
 }
 
+static void test_ast_pp_util_incremental_datatypes() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context ctx(false, &m);
+    ctx.set_ignore_check(true);
+    char const* spec =
+        "(declare-datatypes ((A 0) (B 0) (C 0)) (\n"
+        "  ((mkA (a Int)))\n"
+        "  ((mkB (b A)))\n"
+        "  ((mkC (c A)))\n"
+        "))\n"
+        "(declare-datatypes ((M1 0) (M2 0)) (\n"
+        "  ((mkM1 (m1 M2)) (nilM1))\n"
+        "  ((mkM2 (m2 M1)) (nilM2))\n"
+        "))\n"
+        "(declare-datatypes ((Opt 1)) (\n"
+        "  (par (T) ((None) (Some (val T))))\n"
+        "))\n"
+        "(declare-const x A)\n"
+        "(declare-const y B)\n"
+        "(declare-const z C)\n"
+        "(declare-const v1 M1)\n"
+        "(declare-const v2 M2)\n"
+        "(declare-const o1 (Opt Int))\n"
+        "(declare-const o2 (Opt Bool))\n"
+        "(assert (= (a x) 1))\n"
+        "(assert (= (b y) x))\n"
+        "(assert (= v1 nilM1))\n"
+        "(assert (= v2 nilM2))\n"
+        "(assert (= o1 (Some 1)))\n"
+        "(assert (= o2 (Some true)))\n"
+        "(assert (= (c z) x))\n";
+    std::istringstream is(spec);
+    VERIFY(parse_smt2_commands(ctx, is));
+    VERIFY(ctx.assertions().size() == 7);
+
+    ast_pp_util pp(m);
+    std::ostringstream out;
+    // Emit each assertion's declarations incrementally across separate display_decls calls.
+    for (unsigned i = 0; i < 6; ++i) {
+        expr* f = ctx.assertions().get(i);
+        pp.collect(f);
+        pp.display_decls(out);
+        pp.display_assert(out, f);
+    }
+    // Also exercise push/pop around incremental datatype declarations.
+    out << "(push 1)\n";
+    pp.push();
+    pp.collect(ctx.assertions().get(6));
+    pp.display_decls(out);
+    pp.display_assert(out, ctx.assertions().get(6));
+    pp.pop(1);
+    out << "(pop 1)\n";
+    pp.collect(ctx.assertions().get(6));
+    pp.display_decls(out);
+    pp.display_assert(out, ctx.assertions().get(6));
+
+    ast_manager m2;
+    reg_decl_plugins(m2);
+    cmd_context ctx2(false, &m2);
+    ctx2.set_ignore_check(true);
+    std::istringstream is2(out.str());
+    VERIFY(parse_smt2_commands(ctx2, is2));
+}
+
+static void test_ast_pp_util_pop_removed_datatype() {
+    // Regression test: cmd_context pop frees datatype defs while an outliving
+    // ast_pp_util (as in proof logging) still holds the old sort in coll.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context ctx(false, &m);
+    ctx.set_ignore_check(true);
+    ast_pp_util pp(m);
+    std::ostringstream out;
+
+    {
+        std::istringstream is(
+            "(declare-datatypes ((A 0)) (((mkA (a Int)))))\n"
+            "(declare-const x A)\n"
+            "(assert (= (a x) 1))\n");
+        VERIFY(parse_smt2_commands(ctx, is));
+        expr* f = ctx.assertions().get(0);
+        pp.collect(f);
+        pp.display_decls(out);
+    }
+    {
+        std::istringstream is(
+            "(push 1)\n"
+            "(declare-datatypes ((B 0)) (((mkB (b Int)))))\n"
+            "(declare-const y B)\n"
+            "(assert (= (b y) 2))\n");
+        VERIFY(parse_smt2_commands(ctx, is));
+        expr* f = ctx.assertions().get(1);
+        pp.collect(f);
+        pp.display_decls(out);
+    }
+    {
+        std::istringstream is(
+            "(pop 1)\n"
+            "(declare-datatypes ((C 0)) (((mkC (c Int)))))\n"
+            "(declare-const z C)\n"
+            "(assert (= (c z) 3))\n");
+        VERIFY(parse_smt2_commands(ctx, is));
+        expr* f = ctx.assertions().get(1);
+        pp.collect(f);
+        pp.display_decls(out);
+    }
+
+    ast_manager m2;
+    reg_decl_plugins(m2);
+    cmd_context ctx2(false, &m2);
+    ctx2.set_ignore_check(true);
+    std::istringstream is2(out.str());
+    VERIFY(parse_smt2_commands(ctx2, is2));
+}
+
+static void test_solver_proof_log_printer() {
+    // Exercise the real solver.proof.log path end-to-end (sibling datatypes),
+    // then check the emitted proof log with Z3_eval_smtlib2_string.
+    std::string log_path = "smt2print_parse_proof_log.smt2";
+    std::remove(log_path.c_str());
+    char const* spec =
+        "(declare-datatypes ((A 0) (B 0)) (((mkA (a Int))) ((mkB (b A)))))\n"
+        "(declare-const x A)\n"
+        "(declare-const y B)\n"
+        "(assert (= (a x) 1))\n"
+        "(assert (not (= (a (b y)) 1)))\n"
+        "(assert (= (b y) x))\n"
+        "(check-sat)\n";
+
+    Z3_global_param_set("sat.euf", "true");
+    Z3_global_param_set("tactic.default_tactic", "smt");
+    Z3_global_param_set("solver.proof.log", log_path.c_str());
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx, setError);
+    is_error = false;
+    std::string resp = Z3_eval_smtlib2_string(ctx, spec);
+    Z3_del_context(ctx);
+    Z3_global_param_reset_all();
+    VERIFY(!is_error);
+    VERIFY(resp.find("unsat") != std::string::npos);
+
+    std::ifstream ifs(log_path);
+    VERIFY(ifs.good());
+    std::ostringstream buf;
+    buf << ifs.rdbuf();
+    ifs.close();
+    std::remove(log_path.c_str());
+    std::string log_content = buf.str();
+    VERIFY(!log_content.empty());
+
+    Z3_context ctx2 = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx2, setError);
+    is_error = false;
+    std::string chk_resp = Z3_eval_smtlib2_string(ctx2, log_content.c_str());
+    Z3_del_context(ctx2);
+    VERIFY(!is_error);
+    VERIFY(chk_resp.find("(error") == std::string::npos);
+}
+
 void tst_smt2print_parse() {
     test_duplicate_declaration_option();
     test_binary_concat_printing();
@@ -519,6 +684,9 @@ void tst_smt2print_parse() {
     test_symbol_escape();
     test_builtin_signature_clash();
     test_logic_sort_namespace();
+    test_ast_pp_util_incremental_datatypes();
+    test_ast_pp_util_pop_removed_datatype();
+    test_solver_proof_log_printer();
 
     // Regression test for GitHub issue #10815:
     // Internal bit-vector division and remainder operators emitted by simplify
