@@ -9,6 +9,7 @@ Copyright (c) 2015 Microsoft Corporation
 
 #include "api/z3.h"
 #include "ast/ast_smt2_pp.h"
+#include "ast/ast_smt_pp.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
 #include "util/debug.h"
@@ -369,6 +370,43 @@ void test_binary_concat_printing() {
 
 
 
+void test_quoted_symbol_printing() {
+    // Names that are not simple symbols have to be quoted to be read back.
+    for (char const* name : { "a b", "a'", "'a", "1a", "a.b?!" }) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, setError);
+        is_error = false;
+        Z3_sort s = Z3_mk_uninterpreted_sort(ctx, Z3_mk_string_symbol(ctx, name));
+        Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, name), s);
+        Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), s);
+        Z3_ast eq = Z3_mk_eq(ctx, x, y);
+        Z3_solver solver = Z3_mk_simple_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_assert(ctx, solver, eq);
+        std::string const printed[] = {
+            Z3_solver_to_string(ctx, solver),
+            Z3_benchmark_to_smtlib_string(ctx, "", nullptr, nullptr, nullptr, 0, nullptr, eq) };
+        for (std::string const& str : printed) {
+            Z3_ast_vector parsed = Z3_parse_smtlib2_string(
+                ctx, str.c_str(), 0, nullptr, nullptr, 0, nullptr, nullptr);
+            ENSURE(!is_error && Z3_ast_vector_size(ctx, parsed) == 1);
+        }
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+
+    // Different symbols keep different names, and a suffix stays inside the bars.
+    smt_renaming rn;
+    ENSURE(rn.get_symbol(symbol("a b"), false) == symbol("|a b|"));
+    ENSURE(rn.get_symbol(symbol("a b"), true) == symbol("|a b!1|"));
+    ENSURE(rn.get_symbol(symbol("a b"), true) == symbol("|a b!1|"));
+    ENSURE(rn.get_symbol(symbol("a b"), false) == symbol("|a b|"));
+    ENSURE(rn.get_symbol(symbol("|a b|"), false) == symbol("|a b!2|"));
+    ENSURE(rn.get_symbol(symbol("x"), false) == symbol("x"));
+    ENSURE(rn.get_symbol(symbol("x"), true) == symbol("x!1"));
+    ENSURE(rn.get_symbol(symbol("x!1"), false) == symbol("x!1!1"));
+}
+
 void test_duplicate_declaration_option() {
     Z3_context ctx = Z3_mk_context(nullptr);
     Z3_set_error_handler(ctx, nullptr);
@@ -428,6 +466,7 @@ void test_duplicate_declaration_option() {
 
 void tst_smt2print_parse() {
     test_duplicate_declaration_option();
+    test_quoted_symbol_printing();
     test_binary_concat_printing();
 
     // test basic datatypes  

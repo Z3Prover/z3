@@ -48,80 +48,28 @@ static const char m_predef_names[][8] = {
 };
 
 symbol smt_renaming::fix_symbol(symbol s, int k) {
-    std::ostringstream buffer;
-    char const * data = s.is_numerical() ? "" : s.bare_str();
-
-    if (k == 0 && data && *data) {
-        if (s.is_numerical()) {
-            return s;
-        }
-        if (is_special(data)) {
-            return s;
-        }
-        if (all_is_legal(data)) {
-            return s;
-        }
-    }
-
     if (s.is_numerical()) {
+        std::ostringstream buffer;
         buffer << s << k;
         return symbol(buffer.str());
     }
 
-    if (!s.bare_str()) {
-        buffer << "null";
-    }
-    else if (is_smt2_quoted_symbol(s)) {
-        buffer << mk_smt2_quoted_symbol(s);
-    }
-    else {
-        buffer << s;
-    }
+    std::string name;
+    if (!s.bare_str())
+        name = "null";
+    else if (is_smt2_quoted_symbol(s))
+        name = mk_smt2_quoted_symbol(s);
+    else
+        name = s.bare_str();
     if (k > 0) {
-        buffer << "!" << k;
+        std::string suffix = "!" + std::to_string(k);
+        // The suffix of a quoted symbol belongs inside the bars.
+        if (name.ends_with('|'))
+            name.insert(name.size() - 1, suffix);
+        else
+            name += suffix;
     }
-
-    return symbol(buffer.str());
-}
-
-bool smt_renaming::is_legal(char c) {
-    // A signed char may be negative; isalnum accepts only unsigned-char values or EOF.
-    return c == '.' || c == '_' || c == '\''
-        || c == '?' || c == '!' || isalnum(static_cast<unsigned char>(c));
-}
-
-bool smt_renaming::is_special(char const* s) {
-    if (!s) return false;
-    if (s[0] != '|') return false;
-    ++s;
-    while (*s) {
-        if (s[0] == '|') {
-            return (0 == s[1]);
-        }
-        ++s;
-    }
-    return false;
-}
-
-bool smt_renaming::is_numerical(char const* s) {
-    while (*s) {
-        // A signed char may be negative; isdigit accepts only unsigned-char values or EOF.
-        if (!isdigit(static_cast<unsigned char>(*s))) {
-            return false;
-        }
-        ++s;
-    }
-    return true;
-}
-
-bool smt_renaming::all_is_legal(char const* s) {
-    if (!s) return false;
-    if (is_numerical(s)) return false;
-    while (*s) {
-        if (!is_legal(*s)) return false;
-        ++s;
-    }
-    return true;
+    return symbol(name);
 }
 
 smt_renaming::smt_renaming() {
@@ -135,31 +83,23 @@ smt_renaming::smt_renaming() {
 // Ensure that symbols that are used both with skolems and non-skolems are named apart.
 symbol smt_renaming::get_symbol(symbol s0, bool is_skolem) {
     sym_b sb;
-    symbol s;
-    if (m_translate.find(s0, sb)) {
-        if (is_skolem == sb.is_skolem)
-            return sb.name;
-        if (sb.name_aux != symbol::null) {
-            return sb.name_aux;
-        }
-        int k = 0;
-        symbol s1;
-        do {
-            s = fix_symbol(s0, k++);
-        }
-        while (s == s0 || (m_rev_translate.find(s, s1) && s1 != s0));
-        m_rev_translate.insert(s, s0);
-        sb.name_aux = s;
-        m_translate.insert(s, sb);
-        return s;
-    }
+    bool found = m_translate.find(s0, sb);
+    if (found && is_skolem == sb.is_skolem)
+        return sb.name;
+    if (found && sb.name_aux != symbol::null)
+        return sb.name_aux;
 
     int k = 0;
+    symbol s;
     do {
         s = fix_symbol(s0, k++);
     }
     while (m_rev_translate.contains(s));
-    m_translate.insert(s0, sym_b(s, is_skolem));
+    if (found)
+        sb.name_aux = s;
+    else
+        sb = sym_b(s, is_skolem);
+    m_translate.insert(s0, sb);
     m_rev_translate.insert(s, s0);
     return s;
 }
