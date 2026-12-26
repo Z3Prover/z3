@@ -380,6 +380,26 @@ static void check_fp_commands(char const* input, char const* expected) {
     Z3_del_context(ctx);
 }
 
+static void test_to_fp_real_after_pop() {
+    // A pop resets the cache of the conversions, so an atom that is asserted later gets its own copy of the
+    // converted term. The copy has to be the rounded value of x also when the atom is false.
+    std::string decls =
+        "(declare-const x Real)\n"
+        "(declare-const y (_ FloatingPoint 3 4))\n"
+        "(assert (> x 3.0))\n"
+        "(assert (fp.leq ((_ to_fp 3 4) RNE x) y))\n";
+    std::string less_than_2 = "(not (fp.geq ((_ to_fp 3 4) RNE x) ((_ to_fp 3 4) RNE 2.0)))";
+    std::string less_than_4 = "(not (fp.geq ((_ to_fp 3 4) RNE x) ((_ to_fp 3 4) RNE 4.0)))";
+    check_fp_commands((decls + "(push)\n(pop)\n(assert " + less_than_2 + ")\n(check-sat)\n").c_str(), "unsat\n");
+    check_fp_commands((decls + "(push)\n(pop)\n(assert " + less_than_4 + ")\n(check-sat)\n").c_str(), "sat\n");
+    // a check backtracks, too
+    check_fp_commands((decls + "(push)\n(check-sat)\n(pop)\n"
+        "(push)\n(assert " + less_than_2 + ")\n(check-sat)\n(pop)\n"
+        "(push)\n(assert " + less_than_4 + ")\n(check-sat)\n(pop)\n").c_str(), "sat\nunsat\nsat\n");
+    check_fp_commands((decls + "(declare-const p Bool)\n(assert (= p " + less_than_2 + "))\n"
+        "(check-sat-assuming ((not p)))\n(check-sat-assuming (p))\n").c_str(), "sat\nunsat\n");
+}
+
 static void test_qffp_enumeration_probe() {
     struct test_case {
         char const* input;
@@ -634,6 +654,7 @@ void tst_fpa() {
     test_default_fp_with_finite_enumeration();
     test_fma_small_significand();
     test_incremental_symbolic_to_fp_real();
+    test_to_fp_real_after_pop();
     test_raw_nan_congruence();
     test_rem_subnormal_divisor();
     test_is_inf_large_significand();

@@ -272,11 +272,12 @@ namespace smt {
             scoped_suspend_rlimit _suspend_cancel(m.limit());
             bv_atom = m_rw.convert_atom(m_th_rw, atom);
         }
-        expr_ref bv_atom_w_side_c(m), atom_eq(m);
-        bv_atom_w_side_c = m.mk_and(bv_atom, mk_side_conditions());
-        m_th_rw(bv_atom_w_side_c);
-        atom_eq = m.mk_eq(atom, bv_atom_w_side_c);
+        // The side conditions constrain fresh constants of the conversion, and the rewriter shares these constants
+        // with the conversions of other atoms. So they are axioms of their own: as a part of the equivalence, they
+        // could be violated when the atom is false.
+        expr_ref atom_eq(m.mk_eq(atom, bv_atom), m);
         assert_cnstr(atom_eq);
+        assert_cnstr(mk_side_conditions());
         return true;
     }
 
@@ -474,12 +475,12 @@ namespace smt {
         TRACE(t_fpa, tout << "assign_eh for: " << v << " (" << is_true << "):\n" << mk_ismt2_pp(e, m) << "\n";);
 
         expr_ref converted = convert(e);
-        converted = m.mk_and(converted, mk_side_conditions());
 
         expr_ref cnstr(m);
         cnstr = (is_true) ? m.mk_implies(e, converted) : m.mk_implies(converted, e);
         m_th_rw(cnstr);
         assert_cnstr(cnstr);
+        assert_cnstr(mk_side_conditions());
     }
 
     void theory_fpa::relevant_eh(expr * n) {
