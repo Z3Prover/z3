@@ -355,10 +355,9 @@ public:
 
     solver* translate(ast_manager& m, params_ref const& p) override { 
         ast_translation tr(get_manager(), m);
+        // The cache of tr is not filled from the assertions of s and new_s: the i-th ones can differ,
+        // because after an unknown s can list a simplified goal.
         solver* new_s = s->translate(m, p);
-        SASSERT(s->get_num_assertions() == new_s->get_num_assertions());
-        for (unsigned i = 0; i < s->get_num_assertions(); ++i)
-            tr.seed(s->get_assertion(i), new_s->get_assertion(i));
         simplifier_factory* factory = m_factory ? &m_factory : nullptr;
         simplifier_solver* result = alloc(simplifier_solver, new_s, factory);
         for (dependent_expr const& f : m_fmls) 
