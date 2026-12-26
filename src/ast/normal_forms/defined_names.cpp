@@ -246,7 +246,6 @@ bool defined_names::impl::mk_name(expr * e, expr_ref & new_def, proof_ref & new_
         buffer<symbol>   var_names;
 
         n = gen_name(e, var_sorts, var_names);
-        cache_new_name(e, n);
 
         TRACE(mk_definition_bug, tout << "name: " << mk_ismt2_pp(n, m) << "\n";);
         // variables are in reverse order in quantifiers
@@ -254,6 +253,9 @@ bool defined_names::impl::mk_name(expr * e, expr_ref & new_def, proof_ref & new_
         std::reverse(var_names.data(), var_names.data() + var_names.size());
 
         mk_definition(e, n, var_sorts, var_names, new_def);
+        // mk_definition throws when it is canceled: cache the name only after that,
+        // so that no name is left without its definition and its proof.
+        cache_new_name(e, n);
 
         TRACE(mk_definition_bug, tout << "new_def:\n" << mk_ismt2_pp(new_def, m) << "\n";);
 
