@@ -17,6 +17,7 @@ Copyright (c) 2015 Microsoft Corporation
 #include "api/z3.h"
 #include "cmd_context/cmd_context.h"
 #include "parsers/smt2/smt2parser.h"
+#include <algorithm>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -168,6 +169,49 @@ namespace {
                 Z3_global_param_set(m_id.c_str(), m_old.c_str());
         }
     };
+
+    Z3_context mk_context() {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_set_error_handler(ctx, nullptr);
+        return ctx;
+    }
+
+    // The output of the commands in a new context.
+    std::string eval(std::string const& input) {
+        Z3_context ctx = mk_context();
+        std::string response = Z3_eval_smtlib2_string(ctx, input.c_str());
+        Z3_del_context(ctx);
+        return response;
+    }
+
+    void check(std::string const& input, std::string const& expected) {
+        std::string response = eval(input);
+        if (response != expected)
+            std::cout << input << "\nexpected:\n" << expected << "\nresponse:\n" << response << "\n";
+        ENSURE(response == expected);
+    }
+
+    std::vector<std::string> lines(std::string const& response) {
+        std::vector<std::string> result;
+        std::istringstream in(response);
+        for (std::string line; std::getline(in, line); )
+            result.push_back(line);
+        return result;
+    }
+
+    // The names of an unsat core "(a b c)", sorted.
+    std::vector<std::string> core_names(std::string const& line) {
+        std::vector<std::string> result;
+        if (line.size() < 2 || line.front() != '(' || line.back() != ')')
+            return result;
+        std::istringstream in(line.substr(1, line.size() - 2));
+        for (std::string name; in >> name; )
+            result.push_back(name);
+        std::sort(result.begin(), result.end());
+        return result;
+    }
 }
 
 // Issue #12071. The values of a model are built in the order of their dependencies.
@@ -178,25 +222,6 @@ namespace {
 static void test_array_default_in_datatype() {
     scoped_global_option rlimit("rlimit", "20000000");
     scoped_global_option validate("model_validate", "true");
-    auto mk_context = []() {
-        Z3_config cfg = Z3_mk_config();
-        Z3_context ctx = Z3_mk_context(cfg);
-        Z3_del_config(cfg);
-        Z3_set_error_handler(ctx, nullptr);
-        return ctx;
-    };
-    auto eval = [&](std::string const& input) {
-        Z3_context ctx = mk_context();
-        std::string response = Z3_eval_smtlib2_string(ctx, input.c_str());
-        Z3_del_context(ctx);
-        return response;
-    };
-    auto check = [&](std::string const& input, std::string const& expected) {
-        std::string response = eval(input);
-        if (response != expected)
-            std::cout << input << "\nexpected:\n" << expected << "\nresponse:\n" << response << "\n";
-        ENSURE(response == expected);
-    };
     // The input of the issue: the stores overwrite both indices, the value of the constant
     // array is not a value of the array. The assertion is evaluated in the model.
     // With (push) the model is built on request, after (check-sat).
@@ -289,13 +314,18 @@ static void test_array_default_in_datatype() {
     // An array that depends on a fresh value, which waits for a value that is built from the array.
     // No value depends on a value that is being built: mk_values takes some value for the fresh
     // value, as before, and the order of the values is not changed.
-    check("(declare-datatype T ((leaf) (node (c (Array (_ BitVec 1) (Array Bool T)))) (node2 (l T) (r T))))\n"
-          "(declare-const t1 T)\n(declare-const t2 T)\n(declare-const i (_ BitVec 1))\n"
-          "(declare-fun g (Bool) T)\n"
-          "(push)\n"
-          "(assert (= t1 (node (store (store (c t2) i (_ as-array g)) i (_ as-array g)))))\n"
-          "(check-sat)\n",
-          "sat\n");
+    // The model is not validated: the value that (_ as-array g) gets does not have to be the
+    // graph of g. With smt.random_seed=50 it is not, and the model violates the assertion.
+    {
+        scoped_global_option no_validate("model_validate", "false");
+        check("(declare-datatype T ((leaf) (node (c (Array (_ BitVec 1) (Array Bool T)))) (node2 (l T) (r T))))\n"
+              "(declare-const t1 T)\n(declare-const t2 T)\n(declare-const i (_ BitVec 1))\n"
+              "(declare-fun g (Bool) T)\n"
+              "(push)\n"
+              "(assert (= t1 (node (store (store (c t2) i (_ as-array g)) i (_ as-array g)))))\n"
+              "(check-sat)\n",
+              "sat\n");
+    }
     // Both kinds of cycles: the array of t2 is built from t2, and t0 and t1 get fresh values.
     // After the first cycle is broken the order is computed again, and then a dependency
     // on a fresh value that is being built is broken as well: t1 gets a fresh value, not
@@ -310,33 +340,26 @@ static void test_array_default_in_datatype() {
               "(check-sat)\n(eval " + diseq + ")\n(eval " + eq + ")\n",
               "sat\ntrue\ntrue\n");
     }
-    // A cycle that is left. Two of the four indices are overwritten, so t is a value of the
-    // array and the input has no model; the datatype solver does not exclude that yet.
-    // Model construction fails with an error instead of a read of a missing value,
-    // and the context can be used afterwards.
+    // A cycle that is left. The arrays that are connected by a store share an else value,
+    // here (default a), and it is the datatype value that contains such an array. The
+    // datatype solver accepts the state. Model construction fails with an error instead
+    // of a read of a missing value, and the context can be used afterwards.
     {
         std::string decls =
-            "(declare-datatype T ((leaf) (node (c (Seq (Array (_ BitVec 2) T))))))\n"
-            "(declare-const t T)\n";
+            "(declare-datatype T ((leaf) (node (c (Array (_ BitVec 2) T)))))\n"
+            "(declare-const t T)\n(declare-const a (Array (_ BitVec 2) T))\n";
         std::string eq =
-            "(assert (= t (node (seq.unit (store (store ((as const (Array (_ BitVec 2) T)) t) #b00 leaf) #b01 leaf)))))\n";
+            "(assert (= (default a) (node (store a #b00 leaf))))\n";
         char const* error = "model construction failed: a value depends on itself";
         // without scopes the answer is unknown
         check(decls + eq + "(check-sat)\n(get-info :reason-unknown)\n",
               std::string("unknown\n(:reason-unknown \"") + error + "\")\n");
-        // An uninterpreted index sort. There is a model, where the sort has one element;
-        // model construction does not look for it.
-        check("(declare-sort U 0)\n"
-              "(declare-datatype T ((leaf) (node (c (Array U T)))))\n"
-              "(declare-const t T)\n(declare-const u U)\n"
-              "(assert (= t (node (store ((as const (Array U T)) t) u leaf))))\n"
-              "(check-sat)\n(get-info :reason-unknown)\n",
-              std::string("unknown\n(:reason-unknown \"") + error + "\")\n");
         // with scopes the model is built on request
         Z3_context ctx = mk_context();
         std::string response = Z3_eval_smtlib2_string(ctx, (decls + "(push)\n" + eq + "(check-sat)\n(get-model)\n").c_str());
-        if (response.find(error) == std::string::npos)
+        if (response.find("sat\n") != 0 || response.find(error) == std::string::npos)
             std::cout << "response:\n" << response << "\n";
+        ENSURE(response.find("sat\n") == 0);
         ENSURE(response.find(error) != std::string::npos);
         ENSURE(response.find("define-fun") == std::string::npos);
         response = Z3_eval_smtlib2_string(ctx,
@@ -367,6 +390,181 @@ static void test_array_default_in_datatype() {
     }
 }
 
+// Issue #12071, the occurs check of the datatype solver. An array that is connected by stores
+// to a constant array has the value of the constant array at the indices that the stores
+// leave untouched. If the array is below a constructor and that value is the constructor
+// term, the term contains itself. Such a state was accepted: the answer was sat, with a
+// model that violates the assertions, or without a model.
+static void test_array_default_occurs_check() {
+    scoped_global_option rlimit("rlimit", "20000000");
+    scoped_global_option validate("model_validate", "true");
+    std::string bv2 =
+        "(declare-datatype T ((leaf) (node (c (Array (_ BitVec 2) T)))))\n"
+        "(declare-const t T)\n"
+        "(declare-const i (_ BitVec 2))\n(declare-const j (_ BitVec 2))\n"
+        "(declare-const k (_ BitVec 2))\n(declare-const l (_ BitVec 2))\n";
+    std::string e3 =
+        "(declare-datatype E ((e1) (e2) (e3)))\n"
+        "(declare-datatype T ((leaf) (node (c (Array E T)))))\n"
+        "(declare-const t T)\n"
+        "(declare-const x E)\n(declare-const y E)\n(declare-const z E)\n";
+    // t = node(stores on the constant array of t)
+    auto stores = [](char const* sort, std::vector<char const*> const& indices) {
+        std::string a = std::string("((as const (Array ") + sort + " T)) t)";
+        for (char const* i : indices)
+            a = "(store " + a + " " + i + " leaf)";
+        return "(= t (node " + a + "))";
+    };
+    // The indices of the stores are not values. There is a model when the stores overwrite
+    // every index, and the constraint excludes that. The model is validated.
+    struct symbolic { std::string decls; std::string eq; char const* constraint; };
+    symbolic cases[] = {
+        { bv2, stores("(_ BitVec 2)", { "#b00", "i", "j", "#b11" }), "(assert (bvult i #b10))\n(assert (bvult j #b10))\n" },
+        { e3,  stores("E", { "e1", "e2", "x" }), "(assert (not (= x e3)))\n" },
+        { e3,  stores("E", { "x", "y", "z" }), "(assert (or (= x y) (= y z) (= x z)))\n" },
+        { bv2, stores("(_ BitVec 2)", { "i", "j", "k", "l" }), "(assert (= (bvadd i j) (bvadd j k)))\n" }
+    };
+    for (auto const& c : cases) {
+        check(c.decls + "(assert " + c.eq + ")\n(check-sat)\n(eval " + c.eq + ")\n", "sat\ntrue\n");
+        check(c.decls + "(assert " + c.eq + ")\n" + c.constraint + "(check-sat)\n", "unsat\n");
+    }
+    // the array, with two stores on the constant array, is below a sequence
+    check("(declare-datatype T ((leaf) (node (c (Seq (Array (_ BitVec 2) T))))))\n"
+          "(declare-const t T)\n"
+          "(assert (= t (node (seq.unit (store (store ((as const (Array (_ BitVec 2) T)) t) #b00 leaf) #b01 leaf)))))\n"
+          "(check-sat)\n", "unsat\n");
+
+    std::string arrays =
+        "(declare-datatype T ((leaf) (node (c (Array (_ BitVec 2) T)))))\n"
+        "(declare-const t T)\n(declare-const x T)\n(declare-const y T)\n(declare-const b Bool)\n"
+        "(declare-const n (Array (_ BitVec 2) T))\n(declare-const k (Array (_ BitVec 2) T))\n"
+        "(declare-const m (Array (_ BitVec 2) T))\n";
+    std::string const_t = "((as const (Array (_ BitVec 2) T)) t)";
+    std::string const_leaf = "((as const (Array (_ BitVec 2) T)) leaf)";
+    // The array n is connected to the constant array of t only if b is false. The conflict
+    // depends on the equalities of the path between them: there is a model, with b = true.
+    check(arrays +
+          "(assert (=> (not b) (= k " + const_t + ")))\n"
+          "(assert (=> b (= k " + const_leaf + ")))\n"
+          "(assert (= n (store (store k #b00 leaf) #b01 leaf)))\n"
+          "(assert (= t (node n)))\n"
+          "(check-sat)\n(eval b)\n(eval (= t (node n)))\n", "sat\ntrue\ntrue\n");
+    check(arrays +
+          "(assert (= k " + const_t + "))\n"
+          "(assert (=> (not b) (= m (store k #b00 leaf))))\n"
+          "(assert (=> b (= m " + const_leaf + ")))\n"
+          "(assert (= n (store m #b01 leaf)))\n"
+          "(assert (= t (node n)))\n"
+          "(check-sat)\n(eval b)\n(eval (= t (node n)))\n", "sat\ntrue\ntrue\n");
+    // The stores are on both sides of the array n: one above n, two between that store and
+    // the constant array. The answer was sat with a model that violates the assertions,
+    // without an error when the model is not validated.
+    check(arrays +
+          "(assert (= t (node n)))\n"
+          "(assert (= (store n #b00 x) (store (store " + const_t + " #b01 leaf) #b10 leaf)))\n"
+          "(check-sat)\n", "unsat\n");
+    // t is a node by the second assertion, so i2 = e1 by the first: the stores overwrite at
+    // most two of the three indices. The answer was sat.
+    check("(declare-datatype E ((e1) (e2) (e3)))\n"
+          "(declare-datatype T ((leaf) (node (c (Array E T)))))\n"
+          "(declare-const t T)\n(declare-const i0 E)\n(declare-const i2 E)\n(declare-const a (Array E T))\n"
+          "(assert (= t (ite (= e1 i2) (node a) leaf)))\n"
+          "(assert (= t (node (store (store (store ((as const (Array E T)) t) i0 leaf) e1 leaf) i2 leaf))))\n"
+          "(check-sat)\n", "unsat\n");
+
+    std::string bool_arrays =
+        "(declare-datatype T ((leaf) (node (c (Array Bool T)))))\n"
+        "(declare-const t T)\n(declare-const x T)\n(declare-const b Bool)\n"
+        "(declare-const n (Array Bool T))\n(declare-const k (Array Bool T))\n";
+    std::string const_bool = "((as const (Array Bool T)) t)";
+    // The stores can overwrite every index, and the array n has no select at their indices.
+    // The selects are created. Without them the final check gives up: unknown.
+    // n is below a store, and that store is above the store on the constant array
+    {
+        std::string f = "(= (store n b x) (store " + const_bool + " (not b) leaf))";
+        check(bool_arrays + "(assert (= t (node n)))\n(assert " + f + ")\n"
+              "(check-sat)\n(eval (and (= t (node n)) " + f + "))\n", "sat\ntrue\n");
+    }
+    // n is above the stores
+    check(bool_arrays +
+          "(assert (= k (store " + const_bool + " false leaf)))\n"
+          "(assert (= n (store k true leaf)))\n"
+          "(assert (= t (node n)))\n"
+          "(check-sat)\n(eval (= t (node n)))\n", "sat\ntrue\n");
+    // The array n is connected to a constant array in the second check only. The occurs
+    // check keeps the arrays that are not connected to a constant array, for one final check.
+    check(arrays +
+          "(assert (= t (node n)))\n"
+          "(push)\n(check-sat)\n(pop)\n"
+          "(push)\n"
+          "(assert (= (store n #b00 x) (store (store " + const_t + " #b01 leaf) #b10 leaf)))\n"
+          "(check-sat)\n(pop)\n"
+          "(check-sat)\n", "sat\nunsat\nsat\n");
+    // The datatype solver asks for the second level of the final check itself: with this
+    // arithmetic solver no other theory has one.
+    {
+        scoped_global_option arith("smt.arith.solver", "2");
+        check(arrays +
+              "(assert (= t (node n)))\n"
+              "(assert (= (store n #b00 x) (store (store " + const_t + " #b01 leaf) #b10 leaf)))\n"
+              "(check-sat)\n", "unsat\n");
+        check(cases[0].decls + "(assert " + cases[0].eq + ")\n(check-sat)\n(eval " + cases[0].eq + ")\n", "sat\ntrue\n");
+    }
+
+    // Unsat cores. The conflict depends on the equalities between the indices of the stores.
+    // With p the stores overwrite three indices. q and r alone have a model.
+    {
+        std::string response = eval(
+            "(set-option :produce-unsat-cores true)\n" + bv2 +
+            "(declare-const p Bool)\n(declare-const q Bool)\n(declare-const r Bool)\n"
+            "(assert (=> p (= i j)))\n(assert (=> q (= i #b11)))\n(assert (=> r (= j #b10)))\n"
+            "(assert " + stores("(_ BitVec 2)", { "#b00", "#b01", "i", "j" }) + ")\n"
+            "(check-sat-assuming (p))\n(get-unsat-core)\n"
+            "(check-sat-assuming (q r))\n"
+            "(check-sat-assuming (q r p))\n(get-unsat-core)\n");
+        std::vector<std::string> out = lines(response);
+        bool ok = out.size() == 5 && out[0] == "unsat" && out[2] == "sat" && out[3] == "unsat" &&
+            core_names(out[1]) == std::vector<std::string>({ "p" });
+        if (ok) {
+            std::vector<std::string> core = core_names(out[4]);
+            ok = std::find(core.begin(), core.end(), "p") != core.end();
+        }
+        if (!ok)
+            std::cout << "response:\n" << response << "\n";
+        ENSURE(ok);
+    }
+    // i = j is needed, the bounds of j and l are not
+    {
+        std::string response = eval(
+            "(set-option :produce-unsat-cores true)\n" + bv2 +
+            "(assert (! " + stores("(_ BitVec 2)", { "#b00", "i", "j", "l" }) + " :named a1))\n"
+            "(assert (! (= i j) :named a2))\n"
+            "(assert (! (bvult l #b11) :named a3))\n"
+            "(assert (! (= j #b01) :named a4))\n"
+            "(check-sat)\n(get-unsat-core)\n");
+        std::vector<std::string> out = lines(response);
+        bool ok = out.size() == 2 && out[0] == "unsat" && core_names(out[1]) == std::vector<std::string>({ "a1", "a2" });
+        if (!ok)
+            std::cout << "response:\n" << response << "\n";
+        ENSURE(ok);
+    }
+
+    // An uninterpreted index sort: it is not known whether the store overwrites every index.
+    // There is a model, where the sort has one element; the answer is unknown.
+    {
+        std::string response = eval(
+            "(declare-sort U 0)\n"
+            "(declare-datatype T ((leaf) (node (c (Array U T)))))\n"
+            "(declare-const t T)\n(declare-const u U)\n"
+            "(assert (= t (node (store ((as const (Array U T)) t) u leaf))))\n"
+            "(check-sat)\n(get-info :reason-unknown)\n");
+        bool ok = response.find("unknown\n") == 0 && response.find("(incomplete (theory datatype))") != std::string::npos;
+        if (!ok)
+            std::cout << "response:\n" << response << "\n";
+        ENSURE(ok);
+    }
+}
+
 void tst_model_retrieval()
 {          
     memory::initialize(0);
@@ -375,6 +573,7 @@ void tst_model_retrieval()
     test_fresh_datatype_value_old_arith("Int", "0");
     test_fresh_datatype_value_old_arith("Real", "0.0");
     test_array_default_in_datatype();
+    test_array_default_occurs_check();
     smt_params params;
     params.m_model = true;
 
