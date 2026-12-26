@@ -320,6 +320,8 @@ public:
             m_asms_lim.pop_back();
             --n;
         }
+        if (!is_internalized())
+            m_is_cnf = false;
     }
 
     void set_phase(expr* e) override { 
@@ -909,7 +911,6 @@ private:
             }
             else {
                 (*m_preprocess)(g, m_subgoals);
-                m_is_cnf = true;
             }
         }
         catch (tactic_exception & ex) {
@@ -938,6 +939,7 @@ private:
         // ensure that if goal is already internalized, then import mc from m_solver.
 
         m_goal2sat(*g, m_params, m_solver, m_map, m_dep2asm, is_incremental());
+        m_is_cnf = true;
 
         if (!m_sat_mc) m_sat_mc = alloc(sat2goal::mc, m);
         m_sat_mc->flush_smc(m_solver, m_map);

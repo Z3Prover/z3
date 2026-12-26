@@ -93,6 +93,42 @@ static bool tst_model(unsigned limit, unsigned& num_sat) {
     return stopped;
 }
 
+static void tst_pending_formulas(unsigned limit, bool stop_push, unsigned& num_stopped) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    params_ref p;
+    ref<solver> s = mk_inc_sat_solver(m, p);
+    expr_ref x(m.mk_const("x", bv.mk_sort(8)), m);
+    expr_ref assumption(m.mk_const("p", m.mk_bool_sort()), m);
+    expr* assumptions[] = { assumption };
+    s->assert_expr(bv.mk_ult(x, bv.mk_numeral(5, 8)));
+    if (stop_push) {
+        {
+            scoped_rlimit _limit(m.limit(), limit);
+            try {
+                s->push();
+            }
+            catch (z3_exception&) {}
+            if (m.limit().is_canceled())
+                ++num_stopped;
+        }
+        ENSURE(s->check_sat(1, assumptions) == l_true);
+        s->pop(1);
+    }
+    else {
+        scoped_rlimit _limit(m.limit(), limit);
+        try {
+            if (s->check_sat(1, assumptions) == l_undef)
+                ++num_stopped;
+        }
+        catch (z3_exception&) {
+            ++num_stopped;
+        }
+    }
+    ENSURE(s->check_sat(1, assumptions) == l_true);
+}
+
 void tst_inc_sat_solver_interrupt() {
     for (scope sc : { scope::none, scope::push, scope::pop_after_stop }) {
         unsigned limit = 1;
@@ -105,4 +141,10 @@ void tst_inc_sat_solver_interrupt() {
         ++limit;
     ENSURE(limit > 1);
     ENSURE(num_sat > 1);
+    for (bool stop_push : { false, true }) {
+        unsigned num_stopped = 0;
+        for (unsigned limit = 1; limit <= 160; ++limit)
+            tst_pending_formulas(limit, stop_push, num_stopped);
+        ENSURE(num_stopped > 0);
+    }
 }
