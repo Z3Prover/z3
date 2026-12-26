@@ -108,6 +108,7 @@
     X(api_pb) \
     X(api_datalog) \
     X(api_interrupt) \
+    X(fixedpoint_interrupt) \
     X(api_qbmc_recursive) \
     X(spacer) \
     X(parametric_datatype) \

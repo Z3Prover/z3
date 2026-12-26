@@ -152,7 +152,8 @@ public:
         m_todo.push_back(n);
         m_proofs.push_back(p);
         m_produce_proofs = p != nullptr;
-        while (!m_todo.empty() && checkpoint()) {
+        while (!m_todo.empty()) {
+            checkpoint();
             fml = m_todo.back();
             pr = m_proofs.back();
             m_todo.pop_back();
@@ -167,8 +168,10 @@ public:
             tout << mk_pp(n, m) << "\n==>\n" << result << "\n";);
     }
 
-    bool checkpoint() {
-        return m.inc();
+    // A partial result would lose the rest of the rule.
+    void checkpoint() {
+        if (!m.inc())
+            throw default_exception(m.limit().get_cancel_msg());
     }
 
     void set_name(symbol const& n) {
