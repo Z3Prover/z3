@@ -13,7 +13,7 @@ import sys
 SCRIPTS = Path(__file__).resolve().parents[1]
 ROOT = SCRIPTS.parent
 sys.path.insert(0, str(SCRIPTS))
-from mk_java_package import checked_zip, json_bytes, require_entry, sha256
+from mk_java_package import checked_zip, json_bytes, require_entry, sha256, validate_binary
 
 
 def source_version():
@@ -55,7 +55,7 @@ def validate_receipt(receipt, expected, version, runtime, classifier):
         raise ValueError('Unexpected native archive name')
 
 
-def collect(downloads, out, platforms, expected):
+def collect(downloads, out, platforms, expected, libz3_wheels=None):
     version, runtime = source_version()
     if out.exists():
         raise ValueError('Use a fresh collection output directory')
@@ -79,11 +79,36 @@ def collect(downloads, out, platforms, expected):
         raise ValueError('Select nonduplicate platforms')
     out.mkdir(parents=True)
     assets = {}
+    wheel_map = dict(libz3_wheels or {})
+    for classifier in wheel_map:
+        if classifier not in selected or not classifier.startswith('linux-'):
+            raise ValueError('libz3 wheel override requires a selected Linux platform: ' + classifier)
     for classifier, (receipt, archive) in selected.items():
         shutil.copyfile(archive, out / archive.name)
-        assets[classifier] = {'name': receipt['name'], 'sha256': receipt['sha256'],
-                             'workflow': expected,
-                             'url': 'https://github.com/' + expected['repository'] + '/actions/runs/' + expected['run_id']}
+        asset_entry = {'name': receipt['name'], 'sha256': receipt['sha256'],
+                       'workflow': expected,
+                       'url': 'https://github.com/' + expected['repository'] + '/actions/runs/' + expected['run_id']}
+        if classifier in wheel_map:
+            wheel_dir = Path(wheel_map[classifier])
+            wheels = sorted(wheel_dir.rglob('*.whl'))
+            if len(wheels) != 1 or not wheels[0].name.startswith('z3_solver-' + runtime + '-'):
+                raise ValueError('Expected one version-matched manylinux wheel for ' + classifier + ' under ' + str(wheel_dir))
+            wheel = wheels[0]
+            if wheel.name in names:
+                raise ValueError('Duplicate archive name: ' + wheel.name)
+            names.add(wheel.name)
+            wheel_bytes = wheel.read_bytes()
+            wheel_entry = 'z3/lib/libz3.so'
+            wheel_libz3 = require_entry(checked_zip(wheel_bytes, [wheel_entry]), wheel_entry)
+            validate_binary(wheel_libz3, classifier)
+            shutil.copyfile(wheel, out / wheel.name)
+            asset_entry['libz3_wheel'] = {
+                'name': wheel.name,
+                'sha256': sha256(wheel_bytes),
+                'entry': wheel_entry,
+                'url': 'https://github.com/' + expected['repository'] + '/actions/runs/' + expected['run_id'],
+            }
+        assets[classifier] = asset_entry
     # API classes already come from this source build, including Native and loader.
     first = next(iter(selected.values()))[1]
     entry = first.name[:-4] + '/java/com.microsoft.z3.jar'
@@ -115,6 +140,8 @@ def main():
     parser.add_argument('--platform', action='append', required=True)
     parser.add_argument('--input-dir', type=Path, required=True)
     parser.add_argument('--out-dir', type=Path, required=True)
+    parser.add_argument('--libz3-wheel', action='append', default=[],
+                        help='Optional CLASSIFIER=DIR override sourcing libz3.so from a manylinux wheel')
     args = parser.parse_args()
     try:
         expected = context(args)
@@ -123,7 +150,15 @@ def main():
                 raise ValueError('Record one platform at a time')
             record(args.input_dir, args.out_dir, args.platform[0], expected)
         else:
-            collect(args.input_dir, args.out_dir, args.platform, expected)
+            wheel_overrides = {}
+            for spec in args.libz3_wheel:
+                if '=' not in spec:
+                    raise ValueError('Expected CLASSIFIER=DIR for --libz3-wheel: ' + spec)
+                cls, directory = spec.split('=', 1)
+                if cls in wheel_overrides or not cls or not directory:
+                    raise ValueError('Invalid or duplicate --libz3-wheel: ' + spec)
+                wheel_overrides[cls] = Path(directory)
+            collect(args.input_dir, args.out_dir, args.platform, expected, wheel_overrides)
     except (ValueError, KeyError, OSError) as ex:
         parser.exit(1, 'Java workflow inputs failed: ' + str(ex) + '\n')
 

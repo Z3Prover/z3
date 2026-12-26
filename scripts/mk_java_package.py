@@ -192,10 +192,30 @@ def assemble(lock, artifacts_dir, api_jar, preparation, out_dir, platforms,
             if platform_classes != api_classes:
                 raise ValueError('Release API classes differ between native builds: ' + classifier)
         license_text = require_entry(entries, root + '/LICENSE.txt')
+        wheel_asset = asset.get('libz3_wheel')
+        wheel_libz3 = None
+        if wheel_asset is not None:
+            if not classifier.startswith('linux-'):
+                raise ValueError('libz3 wheel override is only valid for Linux platforms: ' + classifier)
+            if wheel_asset.get('url') != expected_url:
+                raise ValueError('Unexpected libz3 wheel URL: ' + str(wheel_asset.get('url')))
+            wheel_name = wheel_asset['name']
+            if (Path(wheel_name).name != wheel_name
+                    or not wheel_name.startswith('z3_solver-' + lock['runtime_version'] + '-')
+                    or not wheel_name.endswith('.whl')):
+                raise ValueError('Unexpected libz3 wheel name: ' + wheel_name)
+            wheel_data = (Path(artifacts_dir) / wheel_name).read_bytes()
+            if sha256(wheel_data) != wheel_asset['sha256']:
+                raise ValueError('libz3 wheel checksum mismatch: ' + wheel_name)
+            wheel_entry = wheel_asset.get('entry', 'z3/lib/libz3.so')
+            wheel_libz3 = require_entry(checked_zip(wheel_data, [wheel_entry]), wheel_entry)
+            validate_binary(wheel_libz3, classifier)
         libraries = {}
         for library in LIBRARIES[classifier.split('-')[0]]:
             binary = require_entry(entries, root + '/bin/' + library)
             validate_binary(binary, classifier)
+            if library == 'libz3.so' and wheel_libz3 is not None:
+                binary = wheel_libz3
             libraries[library] = binary
         package_provenance = {**provenance, 'classifier': classifier, 'release_asset': asset,
                               'platform_api_sha256': sha256(release_api),
