@@ -276,7 +276,8 @@ public:
     void register_simplifier(simplifier_factory const& factory) { m_simplifier_factories.push_back(factory); }
 
     void updt_params(params_ref const& p);
-    bool has_quantifiers() const { return m_has_quantifiers; }
+    // a copy of the context can have macros without having seen their quantifiers
+    bool has_quantifiers() const { return m_has_quantifiers || m_macro_manager.has_macros(); }
     void setup();
     void assert_expr(expr * e, proof * in_pr);
     void assert_expr(expr * e);
