@@ -28,14 +28,17 @@ A single orchestration agent composes these skills into end-to-end workflows:
 
 ## Shared Infrastructure
 
-All scripts share a common library at `shared/z3db.py` with:
+All scripts share a common library at `z3agent/z3db.py` with:
 
 * `Z3DB`: SQLite wrapper for tracking runs, formulas, findings, and interaction logs.
 * `run_z3()`: Pipe SMT-LIB2 into `z3 -in` with timeout handling.
 * `find_z3()`: Locate the Z3 binary across build directories and PATH.
 * Parsers: `parse_model()`, `parse_stats()`, `parse_unsat_core()`.
 
-The database schema lives in `shared/schema.sql`.
+The database schema lives in `z3agent/schema.sql`.
+
+Each skill's `scripts/` folder has a `z3agent` symlink to this folder, so the skill
+also works when installed on its own.
 
 ## Relationship to a3/ Workflows
 
@@ -57,10 +60,10 @@ composed by the same orchestrating agent.
 Check database status and recent runs:
 
 ```
-python shared/z3db.py status
-python shared/z3db.py runs --skill solve --last 5
-python shared/z3db.py log --run-id 12
-python shared/z3db.py query "SELECT skill, COUNT(*) FROM runs GROUP BY skill"
+python z3agent/z3db.py status
+python z3agent/z3db.py runs --skill solve --last 5
+python z3agent/z3db.py log --run-id 12
+python z3agent/z3db.py query "SELECT skill, COUNT(*) FROM runs GROUP BY skill"
 ```
 
 Run an individual skill script directly:

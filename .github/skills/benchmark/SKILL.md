@@ -62,8 +62,8 @@ Result:
     If improved, record the successful configuration.
 
 ```bash
-python3 ../../shared/z3db.py runs --skill benchmark --last 20
-python3 ../../shared/z3db.py query "SELECT smtlib2, result, stats FROM formulas WHERE run_id IN (SELECT run_id FROM runs WHERE skill='benchmark') ORDER BY run_id DESC LIMIT 5"
+python3 scripts/z3agent/z3db.py runs --skill benchmark --last 20
+python3 scripts/z3agent/z3db.py query "SELECT smtlib2, result, stats FROM formulas WHERE run_id IN (SELECT run_id FROM runs WHERE skill='benchmark') ORDER BY run_id DESC LIMIT 5"
 ```
 
 # Parameters
