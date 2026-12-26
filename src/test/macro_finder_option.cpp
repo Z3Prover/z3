@@ -20,7 +20,7 @@ Abstract:
 
 namespace {
 
-    // rlimit, smt.macro_finder and smt.quasi_macros are global parameters: set-option changes them for the process.
+    // rlimit, smt.threads, smt.macro_finder and smt.quasi_macros are global parameters: set-option changes them for the process.
     void check(std::string const& script, char const* expected) {
         Z3_config cfg = Z3_mk_config();
         Z3_context ctx = Z3_mk_context(cfg);
@@ -30,6 +30,7 @@ namespace {
         Z3_del_context(ctx);
         for (char const* id : { "smt.macro_finder", "smt.quasi_macros" })
             Z3_global_param_set(id, "false");
+        Z3_global_param_set("smt.threads", "1");
         Z3_global_param_set("rlimit", "0");
         if (response != expected)
             std::cerr << script << "\nproduced: " << response << "expected: " << expected;
@@ -58,6 +59,11 @@ void tst_macro_finder_option() {
         }
         check("(set-logic UFLRA)(declare-fun f (Real) Real)(assert (forall ((x Real)) (= (f x) (+ x 1.0))))(push)" + option +
               "(assert (not (= (f 0.0) 1.0)))(check-sat)", "unsat\n");
+    }
+    // with threads every copy of the solver expands the macros, too
+    for (std::string option : { "", "(set-option :smt.mbqi true)" }) {
+        check("(set-option :smt.threads 2)(set-logic AUFLIRA)" + f + option + "(push)" + not_f0, "unsat\n");
+        check("(set-option :smt.threads 2)(set-logic AUFLIRA)" + decl_f + "(push)" + option + def_f + "(push)" + not_f0, "unsat\n");
     }
     // the setup of the logic also chooses how the if-then-else in the expanded pattern is treated
     for (std::string option : { "(set-option :rlimit 1000000)", "(set-option :smt.mbqi true)" })
