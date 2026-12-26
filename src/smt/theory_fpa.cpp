@@ -40,6 +40,9 @@ namespace smt {
         params_ref p;
         p.set_bool("arith_lhs", true);
         m_th_rw.updt_params(p);
+        // The cache of the rewriter is reset by every pop, but a term that still exists keeps its conversion. Otherwise
+        // an atom that is converted later gets a second copy of the term, with fresh constants and side conditions.
+        m_rw.set_known_conversions(m_conversions);
     }
 
     theory_fpa::~theory_fpa()
@@ -265,13 +268,9 @@ namespace smt {
 
         ctx.internalize(atom->get_args(), atom->get_num_args(), false);
 
-        expr_ref bv_atom(m);
-        {
-            // The conversion finishes when the resource limit is exhausted, see convert. The Boolean variable
-            // of the atom exists, and reinit_clauses relies on it when it internalizes the atom again.
-            scoped_suspend_rlimit _suspend_cancel(m.limit());
-            bv_atom = m_rw.convert_atom(m_th_rw, atom);
-        }
+        // The conversion finishes when the resource limit is exhausted, see convert. The Boolean variable
+        // of the atom exists, and reinit_clauses relies on it when it internalizes the atom again.
+        expr_ref bv_atom = convert(atom);
         // The side conditions constrain fresh constants of the conversion, and the rewriter shares these constants
         // with the conversions of other atoms. So they are axioms of their own: as a part of the equivalence, they
         // could be violated when the atom is false.

@@ -28,6 +28,7 @@ struct fpa2bv_rewriter_cfg : public default_rewriter_cfg {
     expr_ref_vector            m_out;
     fpa2bv_converter         & m_conv;
     sort_ref_vector            m_bindings;
+    obj_map<expr, expr*> const * m_known = nullptr;   //!< conversions that the caller keeps, they are used for subterms
 
     unsigned long long         m_max_memory;
     unsigned                   m_max_steps;
@@ -53,6 +54,13 @@ struct fpa2bv_rewriter_cfg : public default_rewriter_cfg {
 
     bool pre_visit(expr * t);
 
+    bool get_subst(expr * s, expr * & t, proof * & t_pr) {
+        if (!m_known || !m_known->find(s, t))
+            return false;
+        t_pr = m().proofs_enabled() ? m().mk_rewrite(s, t) : nullptr;
+        return true;
+    }
+
     bool reduce_quantifier(quantifier * old_q,
                            expr * new_body,
                            expr * const * new_patterns,
@@ -76,6 +84,8 @@ struct fpa2bv_rewriter : public rewriter_tpl<fpa2bv_rewriter_cfg> {
     expr_ref convert_term(th_rewriter& rw, expr * e);
     expr_ref convert_conversion_term(th_rewriter& rw, expr * e);
     expr_ref convert(th_rewriter& rw, expr * e);
+
+    void set_known_conversions(obj_map<expr, expr*> const & c) { m_cfg.m_known = &c; }
 
     fpa_util& fu() { return m_cfg.m_conv.fu();  }
 };

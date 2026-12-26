@@ -400,6 +400,40 @@ static void test_to_fp_real_after_pop() {
         "(check-sat-assuming ((not p)))\n(check-sat-assuming (p))\n").c_str(), "sat\nunsat\n");
 }
 
+static void test_to_fp_real_one_copy() {
+    // The conversion of a term is used again after a backtrack. Each new copy would have to be the rounded value, too,
+    // and the checks would not end within the limit, which is more than ten times what they need.
+    std::string f = "((_ to_fp 5 11) RNE x)";
+    std::string input =
+        "(set-option :rlimit 1000000)\n"
+        "(declare-const x Real)\n(declare-const y (_ FloatingPoint 5 11))\n"
+        "(assert (and (<= 0.0 x) (<= x 100.0)))\n(assert (fp.lt " + f + " y))\n(check-sat)\n";
+    std::string expected = "sat\n";
+    for (char const* c : {"1.5", "2.5", "3.5", "4.5", "5.5"}) {
+        input += "(assert (not (fp.leq " + f + " ((_ to_fp 5 11) RNE " + c + "))))\n(check-sat)\n";
+        expected += "sat\n";
+    }
+    input += "(assert (not (fp.geq " + f + " ((_ to_fp 5 11) RNE 5.5))))\n(check-sat)\n";
+    check_fp_commands(input.c_str(), (expected + "unsat\n").c_str());
+    // the search of one check assigns the atoms again and again
+    check_fp_commands(
+        "(set-option :rlimit 3000000)\n"
+        "(declare-const x Real)\n(declare-const y Real)\n(declare-const z Real)\n"
+        "(declare-const a (_ FloatingPoint 4 5))\n"
+        "(declare-const b (_ FloatingPoint 4 5))\n"
+        "(declare-const c (_ FloatingPoint 4 5))\n"
+        "(define-fun fx () (_ FloatingPoint 4 5) ((_ to_fp 4 5) RNE x))\n"
+        "(define-fun fy () (_ FloatingPoint 4 5) ((_ to_fp 4 5) RNE y))\n"
+        "(define-fun fz () (_ FloatingPoint 4 5) ((_ to_fp 4 5) RNE z))\n"
+        "(assert (and (<= 0.0 x 10.0) (<= 0.0 y 10.0) (<= 0.0 z 10.0)))\n"
+        "(assert (or (not (fp.leq fx a)) (not (fp.leq fy b)) (not (fp.leq fz c))))\n"
+        "(assert (or (not (fp.geq fx b)) (not (fp.geq fy c)) (not (fp.geq fz a))))\n"
+        "(assert (or (not (fp.lt fx fy)) (not (fp.lt fy fz)) (not (fp.lt fz fx))))\n"
+        "(assert (or (fp.lt fx fy) (fp.lt fy fz)))\n"
+        "(assert (not (fp.isNaN a)))\n(assert (not (fp.isNaN b)))\n(assert (not (fp.isNaN c)))\n"
+        "(push)\n(check-sat)\n", "sat\n");
+}
+
 static void test_qffp_enumeration_probe() {
     struct test_case {
         char const* input;
@@ -655,6 +689,7 @@ void tst_fpa() {
     test_fma_small_significand();
     test_incremental_symbolic_to_fp_real();
     test_to_fp_real_after_pop();
+    test_to_fp_real_one_copy();
     test_raw_nan_congruence();
     test_rem_subnormal_divisor();
     test_is_inf_large_significand();
