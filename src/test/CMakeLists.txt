@@ -118,6 +118,7 @@ add_executable(test-z3
   nlarith_util.cpp
   nla_intervals.cpp
   nlsat.cpp
+  nnf_interrupt.cpp
   no_overflow.cpp
   object_allocator.cpp
   old_interval.cpp

@@ -69,6 +69,7 @@ struct defined_names::impl {
     bool mk_name(expr * e, expr_ref & new_def, proof_ref & new_def_pr, app_ref & n, proof_ref & pr);
     void push_scope();
     void pop_scope(unsigned num_scopes);
+    void merge_scope() { m_lims.pop_back(); }
     void reset();
     void translate(impl const& src, ast_translation& tr);
 
@@ -245,7 +246,6 @@ bool defined_names::impl::mk_name(expr * e, expr_ref & new_def, proof_ref & new_
         buffer<symbol>   var_names;
 
         n = gen_name(e, var_sorts, var_names);
-        cache_new_name(e, n);
 
         TRACE(mk_definition_bug, tout << "name: " << mk_ismt2_pp(n, m) << "\n";);
         // variables are in reverse order in quantifiers
@@ -253,6 +253,9 @@ bool defined_names::impl::mk_name(expr * e, expr_ref & new_def, proof_ref & new_
         std::reverse(var_names.data(), var_names.data() + var_names.size());
 
         mk_definition(e, n, var_sorts, var_names, new_def);
+        // mk_definition throws when it is canceled: cache the name only after that,
+        // so that no name is left without its definition and its proof.
+        cache_new_name(e, n);
 
         TRACE(mk_definition_bug, tout << "new_def:\n" << mk_ismt2_pp(new_def, m) << "\n";);
 
@@ -336,6 +339,11 @@ void defined_names::push() {
 void defined_names::pop(unsigned num_scopes) {
     m_impl->pop_scope(num_scopes);
     m_pos_impl->pop_scope(num_scopes);
+}
+
+void defined_names::merge_scope() {
+    m_impl->merge_scope();
+    m_pos_impl->merge_scope();
 }
 
 void defined_names::reset() {

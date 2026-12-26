@@ -83,6 +83,10 @@ public:
 
     void push();
     void pop(unsigned num_scopes);
+    /**
+       \brief Remove the innermost scope, but keep the names created in it.
+    */
+    void merge_scope();
     void reset();
     void translate(defined_names const& src, ast_translation& tr);
 
