@@ -2420,7 +2420,7 @@ static void tst_bounded_integer_ite() {
 }
 
 // The model of a check has the value that is reported as the optimum of its objective,
-// also when the search takes this value from a model that is updated afterwards.
+// also when the search improves this value several times.
 static void tst_model_reaches_optimum() {
     for (unsigned seed = 0; seed < 6; ++seed) {
         auto set_seed = [&](opt_fixture& f) {

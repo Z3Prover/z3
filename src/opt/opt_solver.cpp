@@ -453,13 +453,12 @@ namespace opt {
             TRACE(opt, tout << "updated\n";);
             m_model = nullptr;
             m_context.get_model(m_model);
-            if (m_model && val == current_objective_value(i))
-                m_objective_models.set(i, m_model.get());
-            else if (!m_model || !check_bound()) {
-                // The saved value belongs to the saved model, not to the updated one.
-                m_model = m_objective_models[i];
+            if (!m_model)
                 return result;
-            }
+            else if (val == current_objective_value(i))
+                m_objective_models.set(i, m_model.get());
+            else if (!check_bound())
+                return result;
         }
         else if (!check_bound())
             return result;
