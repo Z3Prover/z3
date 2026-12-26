@@ -172,6 +172,111 @@ Z3_MPN_NOINLINE void mul_u64_entry(mpn_digit const * a, unsigned lnga, mpn_digit
     unpack_u64_to_u32(c64, c, lnga + lngb);
     if (buf != stack_u64) memory::deallocate(buf);
 }
+
+// Moller-Granlund (2011) reciprocal v = floor((2^128 - 1) / d) - 2^64 for normalized d >= 2^63.
+inline uint64_t invert_pi1_u64(uint64_t d) {
+    SASSERT(d >= (uint64_t(1) << 63));
+    uint64_t d_hi = d >> 32;
+    uint64_t v1 = ((~d) | 0xFFFFFFFFULL) / d_hi;
+    uint64_t p_hi = 0, p_lo = mul_add_u64(v1, d, d << 32, 0, p_hi);
+    p_hi += d_hi;
+    while (p_hi >= (uint64_t(1) << 32)) { --v1; p_hi -= static_cast<uint64_t>(p_lo < d); p_lo -= d; }
+    uint64_t r0 = uint64_t(0) - p_lo, r_hi = r0 >> 32;
+    uint64_t v0 = r_hi + ((r_hi * v1) >> 32), v = (v1 << 32) | v0;
+    uint64_t m_hi = 0, m_lo = mul_add_u64(v0, d, 0, 0, m_hi);
+    uint64_t r0_lo = r0 << 32, r1_lo = r0_lo - m_lo;
+    uint64_t r1_hi = r_hi - m_hi - static_cast<uint64_t>(r0_lo < m_lo);
+    while (r1_hi > 0 || r1_lo > d) { ++v; r1_hi -= static_cast<uint64_t>(r1_lo < d); r1_lo -= d; }
+    return v;
+}
+
+// Moller-Granlund (2011) Algorithm 4: exact (u1 * 2^64 + u0) / d for d >= 2^63, u1 < d.
+inline uint64_t div2by1_u64(uint64_t u1, uint64_t u0, uint64_t d, uint64_t inv, uint64_t & rem) {
+    SASSERT(d >= (uint64_t(1) << 63) && u1 < d);
+    uint64_t q1 = 0, q0 = mul_add_u64(inv, u1, u0, 0, q1);
+    q1 += u1 + 1;
+    uint64_t r = u0 - q1 * d;
+    if (r > q0) { --q1; r += d; }
+    if (r >= d) { ++q1; r -= d; }
+    rem = r;
+    return q1;
+}
+
+inline uint64_t submul_1_u64(uint64_t * Z3_MPN_RESTRICT up, uint64_t const * Z3_MPN_RESTRICT vp, unsigned n, uint64_t q) {
+    uint64_t borrow = 0;
+    for (unsigned i = 0; i < n; ++i) {
+        uint64_t hi = 0, lo = mul_add_u64(vp[i], q, borrow, 0, hi), ui = up[i];
+        up[i] = ui - lo;
+        borrow = hi + static_cast<uint64_t>(ui < lo);
+    }
+    return borrow;
+}
+
+Z3_MPN_NOINLINE void div_u64_entry(mpn_digit const * numer, unsigned lnum, mpn_digit const * denom, unsigned lden, mpn_digit * quot, mpn_digit * rem) {
+    unsigned qlen = lnum - lden + 1, eff = lnum;
+    while (eff > 0 && numer[eff - 1] == 0) --eff;
+    if (eff < lden) {
+        if (rem != numer) { for (unsigned i = 0; i < eff; ++i) rem[i] = numer[i]; }
+        for (unsigned i = eff; i < lden; ++i) rem[i] = 0;
+        std::memset(quot, 0, sizeof(mpn_digit) * qlen);
+        return;
+    }
+    unsigned na = (eff + 1) >> 1, nb = (lden + 1) >> 1, m = na - nb + 1;
+    size_t need = static_cast<size_t>(na + 1) + nb + m;
+    constexpr size_t STACK_U64 = 416; // 3,328 B (< 4,096 B Win64 __chkstk guard)
+    uint64_t stack_u64[STACK_U64];
+    uint64_t * buf = (need <= STACK_U64) ? stack_u64 : static_cast<uint64_t *>(memory::allocate(need * sizeof(uint64_t)));
+    uint64_t * u = buf, * v = u + (na + 1), * q = v + nb;
+    pack_u32_to_u64(numer, eff, u);
+    pack_u32_to_u64(denom, lden, v);
+    unsigned shift = static_cast<unsigned>(std::countl_zero(v[nb - 1]));
+    if (shift == 0) { u[na] = 0; }
+    else {
+        unsigned rshift = 64 - shift;
+        u[na] = u[na - 1] >> rshift;
+        for (unsigned i = na - 1; i > 0; --i) u[i] = (u[i] << shift) | (u[i - 1] >> rshift);
+        u[0] <<= shift;
+        for (unsigned i = nb - 1; i > 0; --i) v[i] = (v[i] << shift) | (v[i - 1] >> rshift);
+        v[0] <<= shift;
+    }
+    uint64_t d1 = v[nb - 1], inv = invert_pi1_u64(d1);
+    if (nb == 1) {
+        uint64_t rem64 = u[na];
+        for (unsigned j = na; j-- > 0; ) q[j] = div2by1_u64(rem64, u[j], d1, inv, rem64);
+        u[0] = rem64;
+    } else {
+        uint64_t d0 = v[nb - 2];
+        for (unsigned j = m; j-- > 0; ) {
+            uint64_t u2 = u[j + nb], u1 = u[j + nb - 1], u0 = u[j + nb - 2], q_hat, r_hat;
+            bool r_ovf = false;
+            if (u2 == d1) { q_hat = ~uint64_t(0); r_hat = u1 + d1; r_ovf = (r_hat < d1); }
+            else { q_hat = div2by1_u64(u2, u1, d1, inv, r_hat); }
+            while (!r_ovf) {
+                uint64_t p_hi = 0, p_lo = mul_add_u64(q_hat, d0, 0, 0, p_hi);
+                if (p_hi < r_hat || (p_hi == r_hat && p_lo <= u0)) break;
+                --q_hat; r_hat += d1;
+                if (r_hat < d1) r_ovf = true;
+            }
+            if (q_hat != 0) {
+                uint64_t borrow = submul_1_u64(u + j, v, nb, q_hat), top = u[j + nb];
+                u[j + nb] = top - borrow;
+                if (top < borrow) { --q_hat; u[j + nb] += add_u64(u + j, nb, v, nb, u + j); }
+                SASSERT(u[j + nb] == 0);
+            }
+            q[j] = q_hat;
+        }
+    }
+    if (shift > 0) {
+        unsigned rshift = 64 - shift;
+        for (unsigned i = 0; i + 1 < nb; ++i) u[i] = (u[i] >> shift) | (u[i + 1] << rshift);
+        u[nb - 1] >>= shift;
+    }
+    unsigned eff_qlen = eff - lden + 1;
+    unpack_u64_to_u32(q, quot, eff_qlen);
+    if (eff_qlen < qlen) std::memset(quot + eff_qlen, 0, sizeof(mpn_digit) * (qlen - eff_qlen));
+    unpack_u64_to_u32(u, rem, lden);
+    if (buf != stack_u64) memory::deallocate(buf);
+}
 } // namespace
 #else
 #define Z3_MPN_HAS_U64_MUL 0
@@ -344,22 +449,47 @@ bool mpn_manager::div(mpn_digit const * numer, unsigned lnum,
     SASSERT(denom[lden-1] != 0);
 
     if (lnum == 1 && lden == 1) {
-        *quot = numer[0] / denom[0];
-        *rem  = numer[0] % denom[0];
+        mpn_digit n0 = numer[0], d0 = denom[0];
+        *quot = n0 / d0;
+        *rem  = n0 % d0;
     }
-    else if (lnum < lden || (lnum == lden && numer[lnum-1] < denom[lden-1])) {
-        *quot = 0;        
-        for (unsigned i = 0; i < lden; ++i)
-            rem[i] = (i < lnum) ? numer[i] : 0;       
-    }        
-    else  {
+    else if (lnum == 2) {
+        uint64_t a = static_cast<uint64_t>(numer[0]) | (static_cast<uint64_t>(numer[1]) << 32);
+        uint64_t b = (lden == 1) ? static_cast<uint64_t>(denom[0])
+                                 : (static_cast<uint64_t>(denom[0]) | (static_cast<uint64_t>(denom[1]) << 32));
+        uint64_t q = a / b, r = a % b;
+        quot[0] = static_cast<mpn_digit>(q);
+        rem[0] = static_cast<mpn_digit>(r);
+        if (lden == 1) { quot[1] = static_cast<mpn_digit>(q >> 32); res = true; }
+        else { rem[1] = static_cast<mpn_digit>(r >> 32); res = (a >= b); }
+    }
+    else if (lden == 1) {
+        uint64_t d0 = denom[0], r = 0;
+        for (unsigned i = lnum; i-- > 0; ) {
+            uint64_t cur = (r << 32) | numer[i];
+            quot[i] = static_cast<mpn_digit>(cur / d0);
+            r = cur % d0;
+        }
+        rem[0] = static_cast<mpn_digit>(r);
+        res = true;
+    }
+    else if (lnum == lden && numer[lnum-1] < denom[lden-1]) {
+        if (rem != numer) {
+            for (unsigned i = 0; i < lden; ++i)
+                rem[i] = numer[i];
+        }
+        *quot = 0;
+    }
+    else {
+#if Z3_MPN_HAS_U64_MUL
+        div_u64_entry(numer, lnum, denom, lden, quot, rem);
+        res = true;
+#else
         mpn_sbuffer u, v, t_ms, t_ab;
         unsigned d = div_normalize(numer, lnum, denom, lden, u, v);
-        if (lden == 1)
-            res = div_1(u, v[0], quot);
-        else
-            res = div_n(u, v, quot, rem, t_ms, t_ab);
-        div_unnormalize(u, v, d, rem);    
+        res = div_n(u, v, quot, rem, t_ms, t_ab);
+        div_unnormalize(u, v, d, rem);
+#endif
     }
 
     // TRACE(mpn_dbg, display_raw(tout, quot, lnum - lden + 1); tout << ", ";
@@ -370,6 +500,7 @@ bool mpn_manager::div(mpn_digit const * numer, unsigned lnum,
     trace_nl(rem, lden);
 
 #ifdef Z3DEBUG
+    if (quot != numer && rem != numer) {
     mpn_sbuffer temp(lnum+1, 0);
     mul(quot, lnum-lden+1, denom, lden, temp.data());
     unsigned real_size;
@@ -380,6 +511,7 @@ bool mpn_manager::div(mpn_digit const * numer, unsigned lnum,
     if (temp[lnum] != 0) ok = false;
     CTRACE(mpn_dbg, !ok, tout << "DIV BUG: quot * denom + rem = "; display_raw(tout, temp.data(), lnum+1); tout << std::endl; );
     SASSERT(ok);
+    }
 #endif
 
     return res;
