@@ -63,6 +63,7 @@ class inc_sat_solver : public solver {
     scoped_ptr<bit_blaster_rewriter> m_bb_rewriter;
     tactic_ref          m_preprocess;
     bool                m_is_cnf;
+    bool                m_encoding_initialized = false;
     unsigned            m_num_scopes;
     sat::literal_vector m_asms;
     goal_ref_buffer     m_subgoals;
@@ -125,7 +126,10 @@ public:
     solver* translate(ast_manager& dst_m, params_ref const& p) override {
         ast_translation tr(m, dst_m);
         m_solver.pop_to_base_level();
-        inc_sat_solver* result = alloc(inc_sat_solver, dst_m, p, is_incremental());
+        params_ref params = p;
+        if (m_encoding_initialized)
+            params.set_bool("euf", sat_params(m_params).euf());
+        inc_sat_solver* result = alloc(inc_sat_solver, dst_m, params, is_incremental());
         auto* ext = get_euf();
         if (ext) {
             auto& si = result->m_goal2sat.si(dst_m, m_params, result->m_solver, result->m_map, result->m_dep2asm, is_incremental());
@@ -152,6 +156,7 @@ public:
         result->m_bb_rewriter->translate(*m_bb_rewriter, tr);
         result->m_is_cnf = m_is_cnf;
         result->m_internalized_converted = m_internalized_converted;
+        result->m_encoding_initialized = m_encoding_initialized;
         return result;
     }
 
@@ -388,13 +393,16 @@ public:
         sat::solver::collect_param_descrs(r);
     }
     void updt_params(params_ref const & p) override {
+        bool euf = sat_params(m_params).euf();
         m_params.append(p);
+        // Existing clauses and future assertions must use the same BV encoding.
+        m_params.set_bool("euf", m_encoding_initialized ? euf : sat_params(m_params).euf());
         sat_params p1(p);
         m_params.set_bool("keep_cardinality_constraints", p1.cardinality_solver());
         m_params.set_sym("pb.solver", p1.pb_solver());
         m_solver.updt_params(m_params);
         m_solver.set_incremental(is_incremental() && !override_incremental());
-        if (p1.euf() && !get_euf()) 
+        if (sat_params(m_params).euf() && !get_euf())
             ensure_euf();        
     }
     void collect_statistics_core(statistics & st) const override {
@@ -872,6 +880,7 @@ private:
     }
 
     lbool internalize_goal(unsigned sz, expr* const* fmls) {
+        m_encoding_initialized = true;
         m_solver.pop_to_base_level();
         if (m_solver.inconsistent()) 
             return l_false;        
@@ -884,6 +893,7 @@ private:
     }
 
     lbool internalize_goal(goal_ref& g) {        
+        m_encoding_initialized = true;
         m_solver.pop_to_base_level();
         if (m_solver.inconsistent()) 
             return l_false;
