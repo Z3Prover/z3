@@ -89,8 +89,11 @@ keeps the step with its own justification, and ends with the empty clause. A
 theory lemma also assumes the literals of its hint that the log leaves out of
 the clause (they are true before the search starts); a `rup` step assumes the
 fewest earlier clauses from which it still follows by unit propagation; an
-input clause (`assume`) keeps the one assertion that implies it. Both routes
-read the same small input and clause log.
+input clause (`assume`) keeps the one assertion that implies it, or, where Z3
+left out the literals that its units refute and no single assertion implies
+what is left, assertions that imply it together, none of which can be left
+out, and which have a model (a contradiction among the assertions would
+imply any clause). Both routes read the same small input and clause log.
 
 Within a rule, steps are split into classes by their shape. Each test checks
 up to two steps per class of its own input, so that it stands alone. The steps
@@ -126,7 +129,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-22 13:29 UTC on revision `a1faf0388` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-23 22:53 UTC on revision `f1e831b88` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -134,9 +137,9 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 31 | 16 |
-| PARTIAL | 8 | 1 |
-| FAIL | 1 | 1 |
+| ACCEPT | 31 | 18 |
+| PARTIAL | 8 | 0 |
+| FAIL | 1 | 0 |
 | UNSUPPORTED | 17 | 6 |
 | NO CASE | 21 | 10 |
 | UNSOUND | 0 | 0 |
@@ -144,7 +147,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (171 tests: 135 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 16 of the 34 clause-log rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (180 tests: 144 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 18 of the 34 clause-log rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -386,7 +389,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
-| `log assume` | an input clause, implied by an assertion | 7/8 | PARTIAL | PARTIAL | 14/15 (mutants rejected 14/14) | 14/15 (mutants rejected 14/14) | bool-or, int-application, int-or, or-of-and, real-application, real-or |
+| `log assume` | an input clause, implied by an assertion | 10/10 | ACCEPT | ACCEPT | 23/23 (mutants rejected 23/23) | 23/23 (mutants rejected 23/23) | application-unit-resolved-disjunct, bool-or, int-application, int-or, or-of-and, real-application, real-or, unit-resolved-disjunct |
 | `log rup` | a clause that follows by unit propagation from earlier clauses | 5/5 | ACCEPT | ACCEPT | 12/12 (mutants rejected 12/12) | 12/12 (mutants rejected 12/12) | application-cases, bool-cases, int-cases, int-cube, real-cases |
 | `log tseitin and` | a Tseitin clause of a conjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
 | `log tseitin or` | a Tseitin clause of a disjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
@@ -400,13 +403,13 @@ Unit tests that do not meet their `test.json`: none.
 | `log bound` | a bound implied by other bounds | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | sum-with-disjunctive-bounds |
 | `log implied-eq` | an equality implied by arithmetic | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | antisymmetric-bounds, uf-antisymmetric-bounds |
 | `log cut` | an integer cut | 4/4 | ACCEPT | ACCEPT | 8/8 (mutants rejected 5/5) | 8/8 (mutants rejected 5/5) | doubled-difference-cycle, equality-and-loose-bounds, even-term-equals-odd-application, multiple-of-three, odd-equals-even, odd-even-sum, sum-of-equalities, sum-of-strict-bounds |
-| `log nla` | a nonlinear arithmetic lemma | 0/1 | FAIL | FAIL | 0/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | prime-product |
+| `log nla` | a nonlinear arithmetic lemma | 0/2 | FAIL | ACCEPT | 0/6 (mutants rejected 6/6) | 6/6 (mutants rejected 6/6) | application-factor, prime-product, square-seven |
 | `log arith` | an arithmetic lemma without a named hint | 1/1 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | mod-above-divisor, negative-divisor |
 | `log euf` | an equality lemma by transitivity, without congruence | 1/1 | ACCEPT | ACCEPT | 6/6 (mutants rejected 5/5) | 6/6 (mutants rejected 5/5) | array-equality-chain, division-equality, equality-without-integer-root, int-transitive-chain |
-| `log euf cc` | an equality lemma that uses congruence (cc) | 2/2 | ACCEPT | ACCEPT | 9/9 (mutants rejected 9/9) | 9/9 (mutants rejected 9/9) | argument-chain, binary-congruence, boolean-arguments, nested-congruence, select-equal-arrays, select-index, sort-congruence, sort-ite-branches |
+| `log euf cc` | an equality lemma that uses congruence (cc) | 2/2 | ACCEPT | ACCEPT | 15/15 (mutants rejected 15/15) | 15/15 (mutants rejected 15/15) | argument-chain, binary-congruence, boolean-arguments, equality-atoms, equality-atoms-over-int, equality-atoms-without-premise, nested-congruence, select-equal-arrays, select-index, sort-congruence, sort-ite-branches |
 | `log euf comm` | an equality lemma that uses congruence up to commutativity (comm) | 2/2 | ACCEPT | ACCEPT | 4/4 (mutants rejected 4/4) | 4/4 (mutants rejected 4/4) | equality-argument, equality-argument-beside-a-premise, swapped-equalities |
 | `log alldiff` | a lemma of distinct: two of its arguments are equal | - | NO CASE | NO CASE | - | - | - |
-| `log array` | an array axiom: read over write, extensionality | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 3/3) | 3/3 (mutants rejected 3/3) | select-at-either-index, select-of-stored-array |
+| `log array` | an array axiom: read over write, extensionality | 1/4 | PARTIAL | ACCEPT | 5/9 (mutants rejected 9/9) | 9/9 (mutants rejected 9/9) | extensionality-after-write, extensionality-over-a-sort, select-at-either-index, select-of-stored-array |
 | `log datatype` | a datatype axiom: constructors, accessors, acyclicity | 0/2 | UNSUPPORTED | UNSUPPORTED | 0/5 (mutants rejected 0/0) | 0/5 (mutants rejected 0/0) | cyclic-list, tester-and-constructor |
 | `log inst` | an instance of a universal formula | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/1 (mutants rejected 0/0) | 0/1 (mutants rejected 0/0) | one-instance |
 | `log bv` | a bit-vector lemma without a named hint | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 2/2) | 0/2 (mutants rejected 2/2) | one-bit-slices |
@@ -422,12 +425,14 @@ Unit tests that do not meet their `test.json`: none.
 | `log cnf` | a clause of the input's CNF conversion | - | NO CASE | NO CASE | - | - | - |
 
 <details>
-<summary>57 classes of steps in Clause log (sat.smt)</summary>
+<summary>62 classes of steps in Clause log (sat.smt)</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
-| `log assume` | Bool, binary | ACCEPT | ACCEPT | 1 | bool-or |
-| `log assume` | Bool, unit | PARTIAL | PARTIAL | 4 | bool-or, or-of-and |
+| `log assume` | Bool, binary | ACCEPT | ACCEPT | 3 | bool-or, unit-resolved-disjunct |
+| `log assume` | Bool, binary, with applications | ACCEPT | ACCEPT | 2 | application-unit-resolved-disjunct |
+| `log assume` | Bool, unit | ACCEPT | ACCEPT | 6 | bool-or, or-of-and, unit-resolved-disjunct |
+| `log assume` | Bool, unit, with applications | ACCEPT | ACCEPT | 2 | application-unit-resolved-disjunct |
 | `log assume` | Int, binary | ACCEPT | ACCEPT | 1 | int-or |
 | `log assume` | Int, unit | ACCEPT | ACCEPT | 2 | int-or |
 | `log assume` | Int, unit, with applications | ACCEPT | ACCEPT | 2 | int-application |
@@ -467,15 +472,18 @@ Unit tests that do not meet their `test.json`: none.
 | `log cut` | Int, ternary | ACCEPT | ACCEPT | 1 | doubled-difference-cycle |
 | `log cut` | Int, wide | ACCEPT | ACCEPT | 3 | equality-and-loose-bounds, sum-of-equalities, sum-of-strict-bounds |
 | `log cut` | Int, wide, with applications | ACCEPT | ACCEPT | 1 | even-term-equals-odd-application |
-| `log nla` | Int, binary | FAIL | FAIL | 2 | prime-product |
+| `log nla` | Int, binary | FAIL | ACCEPT | 4 | prime-product, square-seven |
+| `log nla` | Int, binary, with applications | FAIL | ACCEPT | 2 | application-factor |
 | `log arith` | Int, unit | ACCEPT | ACCEPT | 4 | mod-above-divisor, negative-divisor |
 | `log euf` | equalities | ACCEPT | ACCEPT | 6 | array-equality-chain, division-equality, equality-without-integer-root, int-transitive-chain |
-| `log euf cc` | equalities | ACCEPT | ACCEPT | 3 | select-equal-arrays, select-index, sort-ite-branches |
-| `log euf cc` | with applications | ACCEPT | ACCEPT | 6 | argument-chain, binary-congruence, boolean-arguments, nested-congruence, sort-congruence |
+| `log euf cc` | equalities | ACCEPT | ACCEPT | 5 | equality-atoms, select-equal-arrays, select-index, sort-ite-branches |
+| `log euf cc` | with applications | ACCEPT | ACCEPT | 10 | argument-chain, binary-congruence, boolean-arguments, equality-atoms-over-int, equality-atoms-without-premise, nested-congruence, sort-congruence |
 | `log euf comm` | equalities | ACCEPT | ACCEPT | 2 | swapped-equalities |
 | `log euf comm` | with applications | ACCEPT | ACCEPT | 2 | equality-argument, equality-argument-beside-a-premise |
-| `log array` | Int, binary | ACCEPT | ACCEPT | 1 | select-at-either-index |
-| `log array` | Int, unit | ACCEPT | ACCEPT | 2 | select-at-either-index, select-of-stored-array |
+| `log array` | Bool, binary | UNSUPPORTED | ACCEPT | 1 | extensionality-over-a-sort |
+| `log array` | Bool, unit | PARTIAL | ACCEPT | 3 | extensionality-after-write, extensionality-over-a-sort |
+| `log array` | Int, binary | PARTIAL | ACCEPT | 2 | extensionality-after-write, select-at-either-index |
+| `log array` | Int, unit | ACCEPT | ACCEPT | 3 | extensionality-after-write, select-at-either-index, select-of-stored-array |
 | `log datatype` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 1 | tester-and-constructor |
 | `log datatype` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 4 | cyclic-list, tester-and-constructor |
 | `log inst` | Bool, wide | UNSUPPORTED | UNSUPPORTED | 1 | one-instance |
@@ -487,7 +495,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>171 unit tests</summary>
+<summary>180 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -599,12 +607,14 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `elim-unused/bool-body` | `elim-unused` | A universal over one variable with a body not mentioning it. | shared with 1 | 0/1 | - | meets |
 | `elim-unused/bool-body-two-variables` | `elim-unused` | A universal over two variables with a body mentioning neither. | aimed | 0/1 | - | meets |
 | `der/equality-guard` | `der` | A universal guarded by an equality with a constant is refuted at that constant. | aimed | 0/1 | - | meets |
+| `log-assume/application-unit-resolved-disjunct` | `log assume` | the asserted op(a, a) != a removes the diagonal from a column of a quasigroup table: Z3 logs the input clause over the other two elements | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-assume/bool-or` | `log assume` | a Boolean disjunction refuted by the negations of its disjuncts | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
 | `log-assume/int-application` | `log assume` | contradictory Int bounds on an application f(x) | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-assume/int-or` | `log assume` | a disjunction of Int bounds refuted by opposite Int bounds | aimed | 2/2 | 2/2 | 4 classes, meets |
-| `log-assume/or-of-and` | `log assume` | an input clause of (or p (and q r)) that no single assertion implies after CNF | aimed | 0/1 | 0/1 | 2 classes, meets |
+| `log-assume/or-of-and` | `log assume` | an input clause of (or p (and q r)) that no single assertion implies after CNF | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-assume/real-application` | `log assume` | contradictory Real bounds on an application f(x) | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-assume/real-or` | `log assume` | a disjunction of Real bounds refuted by opposite Real bounds | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-assume/unit-resolved-disjunct` | `log assume` | the asserted unit p removes (not p) from (or (not p) q r): Z3 logs the input clause (or q r), which no single assertion implies | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-rup/application-cases` | `log rup` | all four sign combinations of two equalities on applications of f are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-rup/bool-cases` | `log rup` | all four sign combinations of two Boolean atoms are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-rup/int-cases` | `log rup` | all four sign combinations of two Int equalities are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
@@ -637,7 +647,9 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-cut/odd-even-sum` | `log cut` | 2x + 4y is even, so it is not 3 | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-cut/sum-of-equalities` | `log cut` | x + y = 3 and x - y = 2 sum to 2x = 5: the cut rounds a sum of premises, not one premise | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-cut/sum-of-strict-bounds` | `log cut` | 2 < x + y < 4 and 1 < x - y < 3 leave 2x = 5: the cut rounds a sum of bounds, and each bound alone has integer points | aimed | 1/1 | 1/1 | 2 classes, meets |
-| `log-nla/prime-product` | `log nla` | 7 is not a product of two integers between 1 and 7 | aimed | 0/1 | 0/1 | meets |
+| `log-nla/application-factor` | `log nla` | 7 is not a product of an integer and a function value, both between 1 and 7 | aimed | 0/1 | 1/1 | 1 classes, meets |
+| `log-nla/prime-product` | `log nla` | 7 is not a product of two integers between 1 and 7 | aimed | 0/1 | 1/1 | 1 classes, meets |
+| `log-nla/square-seven` | `log nla` | 7 is not the square of an integer between 1 and 7 | aimed | 0/1 | 1/1 | 1 classes, meets |
 | `log-arith/mod-above-divisor` | `log arith` | the remainder of x modulo 2 is asserted to exceed 1 | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-arith/negative-divisor` | `log arith` | the quotient by -3 times -3 is asserted to exceed x: the defining lemmas of div and mod by a negative numeral | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf/array-equality-chain` | `log euf` | A = B and B = C contradict A != C over arrays from Int to Int | aimed | 1/1 | 1/1 | 2 classes, meets |
@@ -647,6 +659,9 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-euf-cc/argument-chain` | `log euf cc` | x = y and y = z give f(x) = f(z): the arguments are equal by transitivity, through no literal of the lemma | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-cc/binary-congruence` | `log euf cc` | x = y gives g(x, z) = g(y, z) | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-cc/boolean-arguments` | `log euf cc` | p = q gives f(p) = f(q) for a Bool argument: one lemma from p and q both true, one from both false | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-euf-cc/equality-atoms` | `log euf cc` | a congruence of = over two equality atoms: x = e0 gives (x = e1) = (e0 = e1), Z3's Ackermann lemma (six cells cannot take seven distinct values) | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-euf-cc/equality-atoms-over-int` | `log euf cc` | a congruence of = over two equality atoms of Int terms: f(x) = e0 gives (f(x) = e1) = (e0 = e1), Z3's Ackermann lemma (six applications cannot take seven distinct values) | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-euf-cc/equality-atoms-without-premise` | `log euf cc` | a congruence of = over two equality atoms logged without its premise: f(x0) = f(x1) is asserted, so Z3 leaves (not (= (f x0) (f x1))) out of the clause and keeps it in the hint (eight applications, two asserted equal to a third, cannot take seven distinct values) | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-cc/nested-congruence` | `log euf cc` | x = y gives f(f(x)) = f(f(y)): two congruences in one lemma, the second through the first | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-cc/select-equal-arrays` | `log euf cc` | A = B gives (select A x) = (select B x) by congruence in the array argument | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-cc/select-index` | `log euf cc` | i = j gives (select A i) = (select A j) by congruence | aimed | 1/1 | 1/1 | 2 classes, meets |
@@ -655,6 +670,8 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-euf-comm/equality-argument` | `log euf comm` | (= x y) and (= y x) are congruent only up to commutativity | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-comm/equality-argument-beside-a-premise` | `log euf comm` | z = x gives g(x = y, z) = g(y = x, x): the Bool arguments are equal up to commutativity, the Int arguments by the premise | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-euf-comm/swapped-equalities` | `log euf comm` | equalities over an uninterpreted sort with swapped sides | aimed | 1/1 | 1/1 | 2 classes, meets |
+| `log-array/extensionality-after-write` | `log array` | extensionality: an array with the value it holds written again is the same array | aimed | 1/3 | 3/3 | 4 classes, meets |
+| `log-array/extensionality-over-a-sort` | `log array` | extensionality over declared sorts: an array with the element it holds written again is the same array | aimed | 0/2 | 2/2 | 3 classes, meets |
 | `log-array/select-at-either-index` | `log array` | a read of a store is the value written or the element below it, by a case split on the index | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-array/select-of-stored-array` | `log array` | reading back the index just written by a store gives another value | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-datatype/cyclic-list` | `log datatype` | a list is not its own tail (acyclicity) | aimed | 0/1 | 0/1 | meets |
@@ -690,10 +707,8 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `quant-inst` | scripts | unsupported (forall-instance): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `elim-unused` | scripts | unsupported (bool-body): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `der` | scripts | unsupported (equality-guard): quantified formulas: the Lean checker states quantifier-free formulas only |
-| `log assume` | scripts | unsupported (or-of-and): no single assertion implies the input clause |
-| `log assume` | verified | unsupported (or-of-and): no single assertion implies the input clause |
-| `log nla` | scripts | rejected (prime-product): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
-| `log nla` | verified | rejected (prime-product): nonlinear product |
+| `log nla` | scripts | rejected (application-factor): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
+| `log array` | scripts | unsupported (extensionality-after-write): unsupported arithmetic operator: array-ext |
 | `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
 | `log datatype` | verified | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
 | `log inst` | scripts | unsupported (one-instance): the entry lists no literals: Z3 writes the clause of log inst inside its hint |
@@ -732,5 +747,10 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 179 | 2026-12-22 | `53acdbbd1` | 31 | 8 | 1 | 17 | 21 | 15 | 0 | verified route: array variables and select read as a sort of its own and an uninterpreted function (z3cert.py) |
 | 180 | 2026-12-22 | `8f96e6af6` | 31 | 8 | 1 | 17 | 21 | 16 | 0 | z3check checks the read-over-write axioms of arrays (store read on the verified route) |
 | 181 | 2026-12-22 | `a1faf0388` | 31 | 8 | 1 | 17 | 21 | 16 | 0 | the normalizer reads the input by raw z3 handles (from_z3 over z3core); every outcome is that of round 180 |
+| 182 | 2026-12-23 | `bbf0171ee` | 32 | 7 | 1 | 17 | 21 | 17 | 0 | verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with assertions that imply it together and have a model |
+| 183 | 2026-12-23 | `205af137c` | 32 | 7 | 1 | 17 | 21 | 18 | 0 | products of Int terms are nodes of the verified checker (prod), with a step for an equality multiplied by a term (m): log nla / Int, binary |
+| 184 | 2026-12-23 | `9321da5ec` | 32 | 7 | 1 | 17 | 21 | 18 | 0 | The normalizer finds the assertion of an input clause by marking keys upward from the clause's own instead of walking every candidate assertion (scale: sokoban.3.prop1 normalizer 3.35 -> 0.73 s; no outcome of a step or mutant changed) |
+| 185 | 2026-12-23 | `eec8fd6ce` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route reads array extensionality: ((_ array-ext I) a b) is a builtin function of the array sort, and the normalizer asserts the instance of the lemma for two array terms of the input (log array: Bool unit and Bool binary are new classes) |
+| 186 | 2026-12-23 | `f1e831b88` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route derives Z3's congruence of two equality atoms, (not (= a b)) or (= (= c a) (= c b)), from two linear lemmas, two tautologies and unit propagation, also when Z3 logged it without a premise that is true at level 0 (log euf cc: three new tests) |
 
 <!-- lean-rules:end -->

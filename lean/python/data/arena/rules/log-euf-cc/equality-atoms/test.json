@@ -1,0 +1,12 @@
+{
+ "rule": "log euf cc",
+ "description": "a congruence of = over two equality atoms: x = e0 gives (x = e1) = (e0 = e1), Z3's Ackermann lemma (six cells cannot take seven distinct values)",
+ "expect": {
+  "scripts": {
+   "equalities": "ACCEPT"
+  },
+  "verified": {
+   "equalities": "ACCEPT"
+  }
+ }
+}

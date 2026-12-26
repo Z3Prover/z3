@@ -416,5 +416,115 @@
    "UNSOUND": 0
   },
   "note": "the normalizer reads the input by raw z3 handles (from_z3 over z3core); every outcome is that of round 180"
+ },
+ {
+  "round": "182",
+  "timestamp": "2026-12-23T07:04:42.447931+00:00",
+  "revision": "bbf0171ee059ce7ca0adf13a47859a640ef6d4ce",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 17,
+   "PARTIAL": 0,
+   "FAIL": 1,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with assertions that imply it together and have a model"
+ },
+ {
+  "round": "183",
+  "timestamp": "2026-12-23T10:52:54.022943+00:00",
+  "revision": "205af137c9bcecfbdb795c0a2f33cb40da7734c3",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "products of Int terms are nodes of the verified checker (prod), with a step for an equality multiplied by a term (m): log nla / Int, binary"
+ },
+ {
+  "round": "184",
+  "timestamp": "2026-12-23T13:55:37.837268+00:00",
+  "revision": "9321da5ec900a8181c7a30761f0c40606bc04570",
+  "counts": {
+   "ACCEPT": 32,
+   "PARTIAL": 7,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The normalizer finds the assertion of an input clause by marking keys upward from the clause's own instead of walking every candidate assertion (scale: sokoban.3.prop1 normalizer 3.35 -> 0.73 s; no outcome of a step or mutant changed)"
+ },
+ {
+  "round": "185",
+  "timestamp": "2026-12-23T18:30:16.182781+00:00",
+  "revision": "eec8fd6cec992605bac0e974ad68252fa46257b9",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The verified route reads array extensionality: ((_ array-ext I) a b) is a builtin function of the array sort, and the normalizer asserts the instance of the lemma for two array terms of the input (log array: Bool unit and Bool binary are new classes)"
+ },
+ {
+  "round": "186",
+  "timestamp": "2026-12-23T22:53:39.057600+00:00",
+  "revision": "f1e831b88a9fd25caff66b647fc57161d8954d42",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "The verified route derives Z3's congruence of two equality atoms, (not (= a b)) or (= (= c a) (= c b)), from two linear lemmas, two tautologies and unit propagation, also when Z3 logged it without a premise that is true at level 0 (log euf cc: three new tests)"
  }
 ]

@@ -13,7 +13,7 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 |---|---|
 | `Basic.lean` | linear forms (`Lin.tighten`, `Lin.noIntRoot`: an integer-valued form divided by the gcd of its coefficients), key nodes, the graph and its semantics (`value`, `holds`; `ReadOverWrite`: two function symbols are the `select` and the `store` of arrays) |
 | `Keys.lean` | the normal forms of comparisons (`normLe`, `normLt`, `normEq`), the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
-| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), equality chains (`chainLit`, `linksEq`, `nodesEq`; the path search `chainPath` is not trusted), the array axioms (`storeLit`, `readOk`, `argsDiff`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
+| `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), equality chains (`chainLit`, `linksEq`, `nodesEq`; the path search `chainPath` is not trusted), the array axioms (`storeLit`, `readOk`, `argsDiff`), the product step (`prodOk`, `prodLin`, `factors`; `productsInt`: no certificate with a product that is not integer-valued is accepted), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
 | `Parse.lean` | the `z3cert 1` text format |
 | `Main.lean` | the `z3check` executable |
 | `Proof/*.lean` | the soundness proof; `Proof/StoreModel.lean`: `ReadOverWrite` has a model (`readOverWrite_model`) |
@@ -62,6 +62,24 @@ congruence of their own while neither truth value is known (`f (= x 12)` against
 under `x = z`), and Bool-valued functions, which `z3cert.py`
 refuses.
 
+To Z3's congruence closure an equality atom is an application of `=`, and a congruence of two
+atoms that a refutation has used ten times becomes a clause of its own (dynamic
+Ackermannization): `(not (= a b))` or `(= (= c a) (= c b))`, hint `(euf (= a b) (not I) (cc
+I))` for the conclusion `I`, an equivalence of two formulas that Z3 then uses through its gate
+clauses. This needs no step of its own, and no `c` step either
+(`Normalizer.equality_atoms`): with `P` the other literals and `E`, `F` the two atoms, `P or
+(not E) or F` and `P or E or (not F)` are linear lemmas (transitivity with one disequality: `s`
+steps), `I or E or F` and `I or (not E) or (not F)` are tautologies by the key of the
+equivalence (`t` steps), and two unit propagations give the lemma. Z3 leaves a premise that is
+true at level 0 out of the logged clause and keeps it in the hint (`(infer I (euf (= a b) (not
+I) (cc I)))`; in untrimmed logs, Z3 keeps the clause whole in trim mode): then the clause the hint
+lists is derived this way and the logged clause follows from it by unit propagation. Nothing
+is asserted and the hint is not believed: whichever clause is tried is derived by these
+checked steps, so a clause that is no congruence has no such linear lemmas and stays a failed
+step, and a premise the hint names that is no unit leaves the logged clause underived. Not
+read: atoms over formulas (an equivalence of two equivalences) and an equivalence with a
+negated side.
+
 Equality chains are a step of their own too (`e`, `chainLit` in `Check.lean`): a clause with the
 positive literal of an equality `x = y` whose sides are linked by a path `x = t1`, `t1 = t2`,
 ..., `tk = y`, each link a pair that `argsEq` would accept as one pair of arguments (one node
@@ -108,9 +126,23 @@ for a congruence. Z3 logs each instance as a lemma with the hint `array`,
 and leaves `i = j` out of the clause when it is false at level 0: `z3cert.py`
 (`Normalizer.read_over_write`) writes the `w` step for the logged clause, or else for the
 negated literals of the hint, or for the hint's own, whichever the test accepts, then the
-logged clause by unit propagation. Constant arrays, `map`, lambdas, arrays with Bool elements
-and extensionality (Z3's `(_ array-ext 0)` in a log) are refused (`unsupported`): each needs
-an axiom of its own, and none is taken on trust. Sorts
+logged clause by unit propagation. Extensionality needs nothing of the checker. Z3 decides
+that two arrays `a` and `b` are equal by naming an index where they would differ, the term
+`((_ array-ext 0) a b)` (one term for each index of an array of several, `(_ array-ext 1)`
+and so on), and logs the lemma `a = b` or `(select a k) != (select b k)` at that index `k`
+with the hint `array`. `z3cert.py` reads the term as the application of a function of the
+array sort and the place (as `select` and `store`, no declared function), and for two array
+terms of the input it adds the instance `(or (= a b) (not (= (select a k..) (select b
+k..))))` to the graph and asserts it, after the input's assertions and the `arr` nodes
+(`Graph.extensionality`). The lemma is then an `a` step that names that assertion (the
+checker tests that the assertion implies the clause, as for an input clause), and the logged
+clause, where Z3 left `a = b` out, follows by unit propagation
+(`Normalizer.extensionality`). What is asserted is an instance, never an axiom over all
+arrays of a sort, and only for terms of the input, never for one that only the log has: see
+"What the theorem does not cover" for both. A lemma about any other two arrays is a failed
+step (`array lemma not justified`). Constant arrays, `map`, lambdas and arrays with Bool
+elements are refused (`unsupported`): each needs an axiom of its own, and none is taken on
+trust. Sorts
 that take parameters and the other interpreted sorts (bit-vectors, datatypes) are refused
 (`unsupported sort`). Linear integer arithmetic (QF_LIA) is checked as far as Farkas
 sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
@@ -149,7 +181,31 @@ argument has the same linear form, and failing that as one by another divisor
 `z3cert.py` (`unsupported divisor`), and a node with the
 divisor 0 by the parser: SMT-LIB leaves `(div x 0)` open, and Lean's `x / 0` is 0. Not
 covered: `rem`, `abs`, and inputs that Z3 decides before it logs anything (`(> (mod x 3) 2)`:
-the log is `(assume false)`, an obligation). Other
+the log is `(assume false)`, an obligation).
+A product of two or more Int terms is a node of the graph, `prod A B..`, valued by the product
+of the values of its factors (`value` in `Basic.lean`) and an integer term of its own in the
+linear forms, so a refutation that is linear in its products (`x * y >= 4` against `x * y <=
+3`) needs nothing more. `z3cert.py` (`mul_node`) writes one node for the ways Z3 writes one
+product: the numeral factors and the scales of scaled factors go into a `* Q` around the
+node, the factors of a factor that is a product are spliced in, and the factors are sorted; a
+factor that is a sum stays one factor. One step relates a product to its factors (`m`,
+`prodOk` in `Check.lean`): an equality `P = 0` that is a premise of the clause (the
+complement of a literal), multiplied by a term node `T`, is the equality `P * T = 0`, and the
+clause has a literal with that key. The line is `m ID LITS ; T W..`: for each term `c * a` of
+`P`, in the order of its key, the next `W` is the node of `a * T`, which the checker tests by
+the factors (`factors`: those of a `prod` node, or the node itself): those of `W` are those of
+`a` and those of `T`, in any order. The node of `a` has to have an integer-valued linear form
+(its variable in `P` is then its value), `W` and `T` linear forms without a denominator, and
+the constant of `P` is multiplied by the form of `T`. The checker makes no node: a product
+that the graph does not have is not in a key. Z3 logs this lemma with the hint `nla` when its
+search gives a factor a value (`(not (= x 2))` or `(= (+ (* x y) (* (- 2) y)) 0)`; the hint's
+polynomial refutation is not read) and as a congruence of `*` with the hint `euf` (`(not (= x
+z))` or `(= (* x y) (* z y))`); `z3cert.py` (`Normalizer.product`) looks for `T` among the
+terms of the clause's equalities and their factors and names the nodes. Not covered: the
+other lemmas of Z3's nonlinear solver (a product of two bounds, signs, monotonicity: `nla`
+with premises, `nla-unsupported`, `nlsat-assumed`, and the `cut` lemmas that need one), a
+factor that is a sum equal to a numeral (`x + z = 2` for `(x + z) * y`), two congruences of
+`*` in one lemma, and products of Real terms (see below). Other
 theories are not supported yet: `z3cert.py` stops with `unsupported operator` or
 `unsupported sort`, and at a quantifier with `unsupported term`.
 Each run writes `ex.*` into `D`, overwriting the
@@ -211,6 +267,21 @@ applications, the equalities and disequalities between arguments among them, and
 solution of all of them gives the functions consistent rational values on the finitely many
 arguments that occur. (This argument is not formalized.)
 
+A product of Int terms keeps this argument: its value is among the values of the Int-sorted
+terms, which are kept. A product of two Real terms does not: `u * u = 2` has a real solution
+and no rational one, so "no rational assignment" would say less than SMT-LIB's `unsat`.
+Products of Real terms are therefore outside the checker, on both sides: `z3cert.py` refuses
+an input or a log with one (`unsupported product of Real terms`), and `check` derives nothing
+from a certificate with a `prod` node that has a factor without an integer-valued linear form
+(`productsInt`: every step counts as failed), whatever its steps are. `z3check` and
+`refcheck.py` end their summary of such a certificate with `refused: a product with a factor
+that is not integer-valued`. The two tests are not the same one. `z3cert.py` goes by the sort
+of the product (Z3's sort of the term in the input, the sort the log declares for it), not by
+the sorts of the factors' nodes: an Int and a Real term of one form, `(ite p 1 2)` and `(ite p
+1.0 2.0)`, are one node. The checker goes by the linear forms of the factors, and its test is
+the one that the theorem rests on: a log that declares a product of Real variables as an Int
+term gets a `prod` node from `z3cert.py` and a refusal from `check`.
+
 An element of an uninterpreted sort is an integer in the certificate (an `iv` node, an `fi`
 application). For a refutation this loses nothing. A quantifier-free input uses a sort only
 through `=`, `distinct`, `ite` and uninterpreted functions and constants; `z3cert.py` reads
@@ -264,9 +335,9 @@ the numbered list of its writes; so the theorem is not empty for a certificate w
 nodes on their account.) An application has a number for its
 value, so an array with Bool elements cannot be read this way (two stores that differ in the
 truth value written would be one number), and `z3cert.py` refuses it. It reads nothing else
-over an array: an input with a constant array, a lambda or `map` is refused, not read with
-those terms dropped or taken for one of their arguments. What is lost is completeness only
-(a refutation that needs extensionality has a lemma that is refused). In `z3cert.py` an
+over an array but extensionality (the next paragraph): an input with a constant array, a
+lambda or `map` is refused, not read with those terms dropped or taken for one of their
+arguments. What is lost is completeness only. In `z3cert.py` an
 array sort is the tuple of its parts (index sorts, value sort), each a sort of the graph,
 and an uninterpreted sort is its name, a string: `(Array Int |my sort|)` and `(Array Int my
 sort)`, an array of two indices, are two tuples, and no sort an input declares (`|(Array Int
@@ -276,6 +347,55 @@ none have the builtin's argument sorts; one over an array sort and other sorts, 
 select ((Array Int Int) Bool) Int)`, is that declared function, in the input and in the log),
 and only the builtin pair of an array sort is asserted to satisfy the axioms. A declared sort named as Z3 prints an array sort of the same input
 (`|Array(Int, Int)|`) is still refused.
+
+Extensionality is in the certificate as assertions too, one for each pair of arrays whose
+lemma the log has: `(or (= a b) (not (= (select a k..) (select b k..))))` with `k..` the
+terms `((_ array-ext I) a b)`, applications of a function of the array sort and the place
+`I` that is no declared function (an input may declare `|(_ array-ext 0)|`; Z3 lets none
+declare `array-ext`). Like `arr SEL STO` the assertion is part of the reading, and the
+checker's proof says only what follows from it. It is the right thing to assert because a
+model of the input gives a model of the graph in which it holds: the arrays of the model are
+functions, two that are not equal differ at an index tuple, and such a tuple is what the
+terms `k..` are by Z3's documentation (`Z3_OP_ARRAY_EXT`: "an index, such that the arrays are
+different if they are different on the index") and to the core that writes the clause log
+(`sat.smt`). An input may state them (the unit tests of the Lean Arena do; no SMT-LIB input
+does), and is then read with that meaning: the theorem for such an input is about the models
+in which the function is that. Z3's default solver does not always take a stated term so. It
+leaves it a free function until it decides whether the two arrays differ, and answers `sat`
+on `(= (select A 0) 1)`, `(= (select B 0) 2)`, `(= (select A k) (select B k))` with `k` the
+index of `A` and `B`, which has no model as read here and which this route certifies
+`unsat` on Z3's own clause log
+(`test_an_index_stated_by_the_input_is_where_its_arrays_differ`). For any other input, give
+the function such a tuple's component at every two arrays that differ. In the model of the graph described above the
+terms `a` and `b` have the numbers of their arrays, `(= a b)` its truth value, the reads the
+values at the tuple, and the function its values on the arguments that occur, so the
+instance holds. (An index of a Real sort is a Real-sorted application as any other in the
+argument for the reals above. Not formalized, as the rest of this section.) To Z3 the index of `a` and `b`
+is that of `b` and `a`; here the two are two terms, an instance has the terms of its pair in
+one order, and nothing rests on their being equal: a refutation that needs it has a failed
+step.
+
+Two restrictions make that argument hold, and `test_proof_to_lean_checker_extensionality.py`
+has what goes wrong without each. Only instances are asserted, not a formula about the
+function symbols as `arr SEL STO` is: `ReadOverWrite` holds at index lists of every length
+and at every value, so under it a write at a list that is no index tuple of the sort gives
+an array with another number that reads the same at every index tuple, and an axiom "two
+arrays with the same reads at every index tuple are equal" would have no model beside it
+(the theorem would be empty, and a certificate could derive `false` from the two). And the
+instances are over terms of the input only, which `z3cert.py` decides where it makes the
+instance, not where it reads the log. The log is not trusted, and its terms are not
+sort-checked (the graph has one node for `1` and `1.0`): `(store A 0.5 5)` over an array from
+Int is a store node. With the instance for that node and `A` asserted, the index where the
+two differ is an integer, read-over-write gives equal reads there, so the two are equal and
+`A` holds 5 at 1/2; the same with 6 refutes any input. A term of the input has the sorts Z3
+checked, and its value in the model above is the number of an array of the input's model,
+for which the instance is true. (Z3's parser takes `(store A 0.5 5)` in an input, as `(store
+A (to_int 0.5) 5)`. `z3cert.py` refuses `to_int`; were it read one day, it has to be read as
+a function, never as its argument, or the store at 1/2 is a term of the input.) What this
+costs is completeness: a lemma about an array that Z3 built while simplifying the input, and
+that the input does not have, is not justified. An instance that a lemma asks for and that
+does not justify it is taken back, so a certificate asserts an instance only where a step
+names it.
 
 An application's function is a number in the certificate, and the congruence step identifies
 applications by it; the name after ` ; ` on its node line is for the reader. `z3check` refuses

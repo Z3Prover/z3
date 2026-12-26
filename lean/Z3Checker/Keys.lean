@@ -199,6 +199,12 @@ def nodeInfo (g : Array Node) (infos : Array Info) (n : Nat) (node : Node) (tab 
       | l :: rest => some (rest.foldl Frac.sub l))
   | .neg a => arith ((lin a).map Frac.neg)
   | .mul k a => arith ((lin a).map (Frac.smul k))
+  -- a product is a variable of its own: nothing here relates it to its factors. It is an
+  -- integer when every factor is integer-valued, and has no linear form otherwise (`check`
+  -- accepts no certificate with such a product)
+  | .prod xs => arith (if xs.toList.all (fun a => match lin a with
+      | some l => l.isInt
+      | none => false) then some (termVar n true) else none)
   | .bv => formula (tab.intern (.b n true))
   -- a formula about the function symbols: an atom of its own, used only by the step that names it
   | .arr _ _ => formula (tab.intern (.atom n true))
