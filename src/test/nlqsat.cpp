@@ -25,12 +25,12 @@ static std::string eval(std::string const& commands) {
     return result;
 }
 
-// A check that stops at a resource limit, then a check without a limit, which has to answer sat.
+// A check that stops at a resource limit, then a check with a high limit, which has to answer sat.
 static void check_limits(std::string const& problem) {
     unsigned stopped = 0;
     for (unsigned limit = 1; limit < 100000; ++limit) {
         std::string result = eval(problem + "(set-option :rlimit " + std::to_string(limit) + ")(check-sat)"
-                                  "(set-option :rlimit 0)(check-sat)");
+                                  "(set-option :rlimit 1000000)(check-sat)");
         if (result == "sat\nsat\n")
             break;
         if (result != "unknown\nsat\n")
@@ -42,6 +42,25 @@ static void check_limits(std::string const& problem) {
     ENSURE(stopped > 0);
 }
 
+// The parameters of a solver also hold for its later checks.
+static void check_params(std::string const& problem) {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_solver s = Z3_mk_solver(ctx);
+    Z3_solver_inc_ref(ctx, s);
+    Z3_solver_from_string(ctx, s, problem.c_str());
+    Z3_params p = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, p);
+    Z3_params_set_uint(ctx, p, Z3_mk_string_symbol(ctx, "rlimit"), 1);
+    Z3_solver_set_params(ctx, s, p);
+    for (unsigned i = 0; i < 5; ++i)
+        ENSURE(Z3_solver_check(ctx, s) == Z3_L_UNDEF);
+    Z3_params_dec_ref(ctx, p);
+    Z3_solver_dec_ref(ctx, s);
+    Z3_del_context(ctx);
+}
+
 void tst_nlqsat() {
     std::string bool_problem =
         "(set-logic NRA)(declare-const q Bool)(declare-const r Bool)"
@@ -50,6 +69,21 @@ void tst_nlqsat() {
         "(set-logic NRA)(declare-const x Real)"
         "(assert (forall ((y Real)) (>= (+ (* y y) x) 0.0)))";
     ENSURE(eval(real_problem + "(check-sat)(check-sat)(check-sat)") == "sat\nsat\nsat\n");
+    // atoms that are always true or always false; the limit ends a run that repeats itself
+    std::string identity =
+        "(set-logic NRA)(declare-const x Real)(declare-const y Real)(set-option :rlimit 1000000)"
+        "(assert (forall ((z Real)) (= (* (+ x z) (- x z)) (- (* x x) (* z z)))))";
+    ENSURE(eval(identity + "(check-sat)(check-sat)") == "sat\nsat\n");
+    std::string no_identity =
+        "(set-logic NRA)(declare-const x Real)(set-option :rlimit 1000000)"
+        "(assert (exists ((z Real)) (and (> (* z z) x) (not (= (* (+ x z) (- x z)) (- (* x x) (* z z)))))))";
+    ENSURE(eval(no_identity + "(check-sat)(check-sat)") == "unsat\nunsat\n");
+    check_params("(declare-const x Real)(assert (forall ((y Real)) (>= (+ (* y y) x) 0.0)))");
+    // a parameter that a strategy sets
+    ENSURE(eval("(declare-const x Real)(declare-fun f (Real) Real)(declare-const a Bool)(declare-const b Bool)"
+                "(assert (forall ((y Real)) (>= (+ (* y y) (f x)) 0.0)))"
+                "(assert (or a b))(assert (or a (not b)))(assert (or (not a) b))(assert (or (not a) (not b)))"
+                "(check-sat-using (using-params (or-else nlqsat smt) :max_conflicts 0))") == "unknown\n");
     check_limits(bool_problem);
     check_limits(real_problem);
 }

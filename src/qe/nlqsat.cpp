@@ -247,9 +247,6 @@ namespace qe {
                 m_x2t.reset();
                 m_assumptions.reset();
                 m_asm2fml.reset();
-                // The clauses and atoms of the last goal use variables that no longer have a level.
-                // A check that was canceled also leaves the assumptions behind as clauses.
-                m_solver.reset();
             }
         };
         ast_manager&           m;
@@ -966,12 +963,74 @@ namespace qe {
             return alloc(nlqsat, m, m_mode, m_params);
         }
     };
+
+    /**
+       \brief Runs every goal with a new nlqsat, as nlsat_tactic does with its solver.
+
+       The nlsat::solver of nlqsat keeps the clauses, atoms and variables of its last goal, and a canceled run
+       leaves its assumptions there as clauses.
+    */
+    class nlqsat_tactic : public tactic {
+        ast_manager&     m;
+        qsat_mode_t      m_mode;
+        params_ref       m_params;
+        scoped_ptr<params_ref> m_updated_params;
+        statistics       m_st;
+
+    public:
+        nlqsat_tactic(ast_manager& m, qsat_mode_t mode, params_ref const& p):
+            m(m), m_mode(mode), m_params(p) {}
+
+        char const* name() const override { return "nlqsat"; }
+
+        void updt_params(params_ref const& p) override {
+            // As in nlqsat::updt_params. A params_ref shares its entries with p; set_bool makes a copy of them.
+            m_updated_params = alloc(params_ref, p);
+            m_updated_params->set_bool("factor", false);
+        }
+
+        void collect_param_descrs(param_descrs& r) override {}
+
+        void operator()(goal_ref const& in, goal_ref_buffer& result) override {
+            tactic_ref t = alloc(nlqsat, m, m_mode, m_params);
+            if (m_updated_params)
+                t->updt_params(*m_updated_params);
+            // cleanup() fetches the statistics of the nlsat::solver
+            auto finish = [&]() {
+                t->cleanup();
+                t->collect_statistics(m_st);
+            };
+            try {
+                (*t)(in, result);
+            }
+            catch (...) {
+                finish();
+                throw;
+            }
+            finish();
+        }
+
+        void collect_statistics(statistics& st) const override { st.copy(m_st); }
+
+        void reset_statistics() override { m_st.reset(); }
+
+        void cleanup() override {}
+
+        void user_propagate_initialize_value(expr* var, expr* value) override {}
+
+        tactic* translate(ast_manager& m) override {
+            nlqsat_tactic* t = alloc(nlqsat_tactic, m, m_mode, m_params);
+            if (m_updated_params)
+                t->updt_params(*m_updated_params);
+            return t;
+        }
+    };
 }
 
 tactic * mk_nlqsat_tactic(ast_manager & m, params_ref const& p) {
-    return alloc(qe::nlqsat, m, qe::qsat_t, p);
+    return alloc(qe::nlqsat_tactic, m, qe::qsat_t, p);
 }
 
 tactic * mk_nlqe_tactic(ast_manager & m, params_ref const& p) {
-    return alloc(qe::nlqsat, m, qe::elim_t, p);
+    return alloc(qe::nlqsat_tactic, m, qe::elim_t, p);
 }
