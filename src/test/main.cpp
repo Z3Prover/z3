@@ -194,6 +194,7 @@
     X(horner) \
     X(prime_generator) \
     X(permutation) \
+    X(nlqsat) \
     X(nlsat) \
     X(opt_bounds) \
     X(opt_nlsat) \
