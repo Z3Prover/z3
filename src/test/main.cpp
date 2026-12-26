@@ -152,6 +152,7 @@
     X(seq_power) \
     X(seq_eq_approx) \
     X(seq_regex_witness) \
+    X(seq_regex_info_depth) \
     X(seq_monadic) \
     X(seq_monadic_bench) \
     X(seq_profile_abs) \
