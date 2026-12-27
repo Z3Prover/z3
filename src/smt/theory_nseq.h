@@ -92,8 +92,8 @@ namespace smt {
         // the negative containments at the root negate. Filled by
         // search_equal_lengths for the time of its search.
         obj_hashtable<expr> m_reduction_guards;
-        // Search nodes that search_equal_lengths has used so far. The node
-        // budgets of the search before it do not count them.
+        // Search nodes that search_equal_lengths and the searches under a
+        // length guard have used so far. The other node budgets do not count them.
         unsigned            m_num_equal_search_nodes = 0;
         unsigned            m_axioms_head = 0; // index of first axiom still to add
         bool                m_word_dirty = false;
@@ -134,6 +134,39 @@ namespace smt {
         // Assumptions required by the current SAT snapshot but not yet
         // assigned true in the ambient context.
         literal_vector m_pending_assumptions;
+
+        // Proposal of the lengths of a leaf that value() does not have:
+        // - It is made when the leaf is about to be accepted, a term is open
+        //   (mk_value has to choose its value) and arithmetic has another
+        //   length for one of the terms. At most 8 proposals per check. It also
+        //   has the lengths on which they agree, so that these stay.
+        // - Its bounds hang on a guard, a fresh atom that occurs nowhere else.
+        //   The names are counted over all checks, because clauses with old
+        //   guards can live on, and a refuted one would refute the proposal.
+        //   They are created when the guard is assigned true, one scope above
+        //   the assignment for which the leaf was found.
+        // - Every bound contains m_length_zero, a fresh constant of this
+        //   proposal that is 0 under the guard. A fact from somewhere else
+        //   never has the same atom, so ignoring the bounds of a withdrawn
+        //   proposal cannot hide one from the search.
+        // - Under the guard a search has 256 nodes, and there are at most 4.
+        //   If they find no leaf that arithmetic agrees with, the proposal is
+        //   withdrawn: a clause refutes the guard and goes back to the
+        //   assignment before it.
+        // - Without the guard the first leaf is accepted as it was, if the
+        //   facts and obligations that it was found for still cover the
+        //   present ones. Otherwise it is dropped and the search goes on.
+        expr_ref m_length_guard{m};
+        expr_ref_vector m_proposed_bounds{m};
+        expr_ref m_length_zero{m};
+        bool m_leaf_is_kept = false;
+        scoped_ptr<seq::eq_tree::node> m_kept_leaf; // the first leaf; null while m_tree still has it
+        obj_hashtable<expr> m_leaf_facts;
+        unsigned m_num_leaf_obligations = 0;
+        expr_ref_vector m_leaf_fact_refs{m};
+        unsigned m_num_guarded_searches = 0;   // since the last proposal
+        unsigned m_num_length_guards = 0;    // for fresh names
+        unsigned m_num_length_proposals = 0; // in the current search
 
         unsigned m_num_conflicts = 0;
         unsigned m_num_final_checks = 0;
@@ -205,6 +238,20 @@ namespace smt {
         // false. Give its negation to the root if it is a single literal
         // for the backend.
         void add_rejected_assumption(literal lit);
+        final_check_status accept_leaf();
+        void get_open_terms(expr_ref_vector& lengths, ptr_vector<enode>& classes);
+        bool is_defined_length(expr* len) const;
+        bool propose_leaf_lengths();
+        bool is_length_guard(expr* e) const;
+        bool is_withdrawn_bound(expr* atom);
+        void add_common_lengths(vector<std::pair<expr*, rational>>& proposal);
+        bool has_length_guard();
+        void withdraw_leaf_lengths();
+        void assign_proposed_bounds(literal guard);
+        unsigned num_obligations();
+        void keep_leaf();
+        bool accept_kept_leaf();
+        expr_ref leaf_fact(assumption const& a);
         bool assume_shared_equalities();
         expr_ref_vector tokenize(seq::eq_tree::dep_tracker& dep, expr* e);
         proof_ref mk_facet_proof(expr* input, expr* fact, char const* rule);

@@ -1409,6 +1409,9 @@ namespace stx {
         // a standalone (trail-independent) snapshot of the satisfying
         // facet state. Overwritten/cleared by the next `solve()` call.
         node const* sat_snapshot() const { return m_sat_snapshot.get(); }
+        // Keep a snapshot over the next `solve()` calls, and put it back.
+        node* detach_sat_snapshot() { return m_sat_snapshot.detach(); }
+        void set_sat_snapshot(node* n) { m_sat_snapshot = n; }
 
         stats const& get_stats() const { return m_stats; }
         void reset_stats() { m_stats.reset(); }

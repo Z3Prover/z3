@@ -98,6 +98,9 @@ namespace seq {
         proof_manager*    m_dm;
         unsigned          m_pushed_at_scope = 0; // trail scope level at which the backend scope currently in effect was pushed (0 = none pushed yet)
         model_ref         m_model;                       // arithmetic model captured by clone() at a sat leaf
+        obj_map<expr, rational> m_lengths;               // lengths captured with it, see leaf_lengths()
+        obj_map<expr, rational> m_set_lengths;           // lengths that value() has from set_length()
+        expr_ref_vector   m_length_terms;                // keeps the keys of both maps
         mutable unsigned  m_num_hidden_entailments = 0;  // positive implies() answers; monotone, not trailed
 
         // Pairs the backend push for a trail scope with the matching pop.
@@ -113,7 +116,7 @@ namespace seq {
 
     public:
         solver_facet(trail_stack& trail, ast_manager& m, seq_util& u, sub_solver_i& solver) :
-            solver_facet_i(trail), m(m), a(m), u(u), m_solver(solver), m_dm(solver.get_proof_manager()) {}
+            solver_facet_i(trail), m(m), a(m), u(u), m_solver(solver), m_dm(solver.get_proof_manager()), m_length_terms(m) {}
 
         ast_manager& get_manager() const { return m; }
         arith_util& get_arith_util() override { return a; }
@@ -159,6 +162,9 @@ namespace seq {
         unsigned num_hidden_entailments() const override { return m_num_hidden_entailments; }
         bool value(expr* e, rational& v) const override;
         bool value(expr* e, expr_ref& v) const override;
+        obj_map<expr, rational> const* leaf_lengths() const override { return &m_lengths; }
+        void set_length(expr* e, rational const& v) override { m_length_terms.push_back(e); m_set_lengths.insert(e, v); }
+        void reset_set_lengths() override { m_set_lengths.reset(); }
         std::ostream& display(std::ostream& out) const override;
     };
 

@@ -373,6 +373,8 @@ namespace opt {
             return l_false;
         }
         internalize();
+        // Before the first check: all checks have to treat the objectives alike.
+        m_opt_solver->set_has_objective(any_of(m_objectives, [](objective const& o) { return o.m_type != O_MAXSMT; }));
         update_solver();
         // A timeout or Ctrl-C during normalize: report unknown, as when
         // the first check below is canceled.
