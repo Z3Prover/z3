@@ -2935,6 +2935,42 @@ static void check_proof_mode_guards() {
     }
 }
 
+// ctx-solver-simplify merges the goal into one formula without dependencies,
+// so it has to leave goals that track unsat cores unchanged.
+static void check_ctx_solver_simplify_unsat_core() {
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream input(
+            "(set-option :produce-unsat-cores true)\n"
+            "(declare-const x Int)\n"
+            "(assert (! (> x 5) :named p0))\n"
+            "(assert (! (< x 3) :named p1))\n"
+            "(check-sat-using (then ctx-solver-simplify smt))\n"
+            "(get-unsat-core)\n");
+        ENSURE(parse_smt2_commands(cmd, input));
+        ENSURE(out.str() == "unsat\n(p0 p1)\n" || out.str() == "unsat\n(p1 p0)\n");
+    }
+    // It still simplifies goals without cores.
+    ast_manager m;
+    reg_decl_plugins(m);
+    tactic_manager tactics;
+    install_tactics(tactics);
+    arith_util a(m);
+    expr_ref x(m.mk_const("x", a.mk_int()), m);
+    goal_ref g = alloc(goal, m, false, true, false);
+    g->assert_expr(a.mk_gt(x, a.mk_int(5)));
+    g->assert_expr(a.mk_lt(x, a.mk_int(3)));
+    tactic_ref t = tactics.find_tactic_cmd(symbol("ctx-solver-simplify"))->mk(m);
+    goal_ref_buffer result;
+    (*t)(g, result);
+    ENSURE(result.size() == 1 && result[0]->inconsistent());
+    t->cleanup();
+}
+
 class counting_proof_converter : public proof_converter {
     unsigned& m_calls;
 public:
@@ -3831,6 +3867,7 @@ void tst_smt_context()
 
     check_late_equality_justification();
     check_proof_mode_guards();
+    check_ctx_solver_simplify_unsat_core();
     check_solver2tactic_proof_mode();
     check_horn_proof_mode();
     check_proof_mode_compositions();
