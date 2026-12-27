@@ -66,9 +66,14 @@ sort * array_decl_plugin::mk_sort(decl_kind k, unsigned num_parameters, paramete
     }
     sort * range = to_sort(parameters[num_parameters - 1].get_ast());
     TRACE(array_decl_plugin_bug, tout << mk_pp(range, *m_manager) << "\n";);
+    auto mk_array_sort = [&](sort_size const& sz) {
+        sort * s = m_manager->mk_sort(symbol(ARRAY_SORT_STR), sort_info(m_family_id, ARRAY_SORT, sz, num_parameters, parameters));
+        // The sort can exist with an old size, from before a datatype in it was declared.
+        s->set_num_elements(sz);
+        return s;
+    };
     if (!range->is_infinite() && !range->is_very_big() && (1 == range->get_num_elements().size())) {
-        return m_manager->mk_sort(symbol(ARRAY_SORT_STR), sort_info(m_family_id, ARRAY_SORT, 1, 
-                                                             num_parameters, parameters));
+        return mk_array_sort(1);
     }
     bool is_infinite = false;
     bool is_very_big = false;
@@ -82,11 +87,10 @@ sort * array_decl_plugin::mk_sort(decl_kind k, unsigned num_parameters, paramete
         }
     }
     if (is_infinite) {
-        return m_manager->mk_sort(symbol(ARRAY_SORT_STR), sort_info(m_family_id, ARRAY_SORT, num_parameters, parameters));
+        return mk_array_sort(sort_size::mk_infinite());
     }
     else if (is_very_big) {
-        return m_manager->mk_sort(symbol(ARRAY_SORT_STR), sort_info(m_family_id, ARRAY_SORT, sort_size::mk_very_big(),
-                                                             num_parameters, parameters));
+        return mk_array_sort(sort_size::mk_very_big());
     }
     else {
         rational domain_sz(1);
@@ -101,16 +105,10 @@ sort * array_decl_plugin::mk_sort(decl_kind k, unsigned num_parameters, paramete
 
         if (domain_sz > rational(128) || !num_elements.is_uint64()) {
             // too many elements...
-            return m_manager->mk_sort(symbol(ARRAY_SORT_STR), 
-                                      sort_info(m_family_id, 
-                                                ARRAY_SORT, 
-                                                sort_size::mk_very_big(), 
-                                                num_parameters, 
-                                                parameters));
+            return mk_array_sort(sort_size::mk_very_big());
         }
         else {
-            return m_manager->mk_sort(symbol(ARRAY_SORT_STR), sort_info(m_family_id, ARRAY_SORT, num_elements.get_uint64(), 
-                                                                 num_parameters, parameters));
+            return mk_array_sort(num_elements.get_uint64());
         }
     }
 }
