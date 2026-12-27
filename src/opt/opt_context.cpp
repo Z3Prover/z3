@@ -374,6 +374,15 @@ namespace opt {
         }
         internalize();
         update_solver();
+        // The SMT solver selects its theories from the hard constraints. An equality
+        // between constants has no theory symbol, so define it there.
+        datatype_util dt(m);
+        auto has_theory = [&](expr* e) { return m_bv.is_bv(e) || dt.is_datatype(e->get_sort()); };
+        if (!m_sat_solver)
+            for (objective const& obj : m_objectives)
+                for (expr* t : obj.m_terms)
+                    if (any_of(subterms::all(expr_ref(t, m)), has_theory))
+                        purify(m_fm, t);
         // A timeout or Ctrl-C during normalize: report unknown, as when
         // the first check below is canceled.
         if (!m.inc())

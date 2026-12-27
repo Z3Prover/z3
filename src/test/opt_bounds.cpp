@@ -2559,6 +2559,30 @@ static void tst_maxsmt_lp_relaxation() {
     }
 }
 
+// Three constants of a type with two values are not pairwise distinct. Only the
+// soft constraints use the type, so the solver must learn about its theory from them.
+static void tst_soft_equalities() {
+    for (bool record : {false, true}) {
+        opt_fixture f;
+        Z3_symbol names[] = {f.symbol("red"), f.symbol("green")};
+        Z3_func_decl values[2], testers[2], mk, get;
+        Z3_sort bools = Z3_mk_bool_sort(f.ctx);
+        Z3_sort s = record ? Z3_mk_tuple_sort(f.ctx, f.symbol("box"), 1, names, &bools, &mk, &get)
+                           : Z3_mk_enumeration_sort(f.ctx, f.symbol("color"), 2, names, values, testers);
+        Z3_ast a = Z3_mk_const(f.ctx, f.symbol("a"), s);
+        Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), s);
+        Z3_ast c = Z3_mk_const(f.ctx, f.symbol("c"), s);
+        Z3_ast x = f.real("x");
+        f.add(Z3_mk_le(f.ctx, x, f.num(3)));
+        f.objective(x);
+        unsigned cost = 0;
+        for (Z3_ast e : {Z3_mk_eq(f.ctx, a, b), Z3_mk_eq(f.ctx, a, c), Z3_mk_eq(f.ctx, b, c)})
+            cost = Z3_optimize_assert_soft(f.ctx, f.opt, Z3_mk_not(f.ctx, e), "1", f.symbol("cost"));
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_finite_bounds(f, cost, f.num(1), Z3_INT_SORT);
+    }
+}
+
 // The hard clauses force a2 and a1 to false, so they form a mutex and all
 // three soft constraints are violated: the optimum is 2 + 1 + 3 = 6.
 // Preprocessing replaces the mutex softs a2 (weight 2) and a1 (weight 1) by
@@ -2715,6 +2739,7 @@ void tst_opt_bounds() {
     std::cout << "opt_bounds: linear relaxation bounds for MaxSMT\n";
     tst_maxsmt_lp_relaxation();
     tst_bounded_integer_ite();
+    tst_soft_equalities();
     tst_maxsmt_mutex_existing_disjunction();
     tst_min_max_ite_sums();
     std::cout << "opt_bounds: finite open bounds and polynomial objectives\n";
