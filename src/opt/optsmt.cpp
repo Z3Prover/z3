@@ -785,8 +785,13 @@ namespace opt {
         get_base_model();
         solver::scoped_push _push(*m_s);
         SASSERT(obj_index < m_vars.size());
-        if (is_maximize && m_optsmt_engine == symbol("symba"))
-            return symba_opt();
+        if (is_maximize && m_optsmt_engine == symbol("symba")) {
+            lbool result = symba_opt();
+            // Symba records a separate witness for each objective in set_max.
+            if (result == l_true && m_models[obj_index])
+                m_best_model = m_models[obj_index];
+            return result;
+        }
 
         // A fresh search must not report a previous exact value for this objective.
         m_lower[obj_index].reset_exact();
