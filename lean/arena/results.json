@@ -1,8 +1,8 @@
 {
  "version": 2,
- "timestamp": "2026-12-23T22:53:39.057600+00:00",
- "round": "186",
- "revision": "f1e831b88a9fd25caff66b647fc57161d8954d42",
+ "timestamp": "2026-12-27T18:18:19.848358+00:00",
+ "round": "187",
+ "revision": "942e6d77bf87c70eb070d2083e4906fad574f0f6",
  "z3_version": "Z3 5.5.0",
  "lean_version": "Lean 4.34.0",
  "test_dir": "lean/python/data/arena/rules",
@@ -26,12 +26,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 598.5,
+     "ms": 639.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 2 is not an original assertion",
-      "ms": 2.1
+      "ms": 2.0
      }
     },
     {
@@ -45,12 +45,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 506.3,
+     "ms": 500.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 3 is not an original assertion",
-      "ms": 2.4
+      "ms": 2.1
      }
     },
     {
@@ -64,12 +64,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 506.3,
+     "ms": 500.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 1.3
+      "ms": 1.1
      }
     },
     {
@@ -83,7 +83,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 503.8,
+     "ms": 498.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -102,12 +102,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 502.2,
+     "ms": 496.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 3 is not an original assertion",
-      "ms": 3.1
+      "ms": 3.3
      }
     },
     {
@@ -121,12 +121,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 506.6,
+     "ms": 488.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 5 is not an original assertion",
-      "ms": 3.2
+      "ms": 3.4
      }
     },
     {
@@ -140,12 +140,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 506.5,
+     "ms": 488.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 3 is not an original assertion",
-      "ms": 0.7
+      "ms": 0.8
      }
     },
     {
@@ -159,12 +159,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 503.4,
+     "ms": 485.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 3 is not an original assertion",
-      "ms": 0.7
+      "ms": 0.8
      }
     },
     {
@@ -178,7 +178,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 502.0,
+     "ms": 483.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -197,12 +197,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 504.9,
+     "ms": 490.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 2 is not an original assertion",
-      "ms": 2.1
+      "ms": 2.2
      }
     },
     {
@@ -216,7 +216,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 504.9,
+     "ms": 490.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -235,12 +235,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 502.6,
+     "ms": 487.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 0.8
+      "ms": 0.7
      }
     },
     {
@@ -254,7 +254,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.2,
+     "ms": 486.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -273,12 +273,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 504.0,
+     "ms": 499.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 2.3
+      "ms": 2.4
      }
     },
     {
@@ -328,7 +328,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 504.0,
+     "ms": 499.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -347,7 +347,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.5,
+     "ms": 496.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -366,12 +366,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 500.1,
+     "ms": 495.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 3 is not an original assertion",
-      "ms": 2.1
+      "ms": 2.2
      }
     },
     {
@@ -385,7 +385,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.8,
+     "ms": 497.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -404,12 +404,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.8,
+     "ms": 497.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 5 is not an original assertion",
-      "ms": 0.9
+      "ms": 1.0
      }
     },
     {
@@ -423,7 +423,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 499.5,
+     "ms": 494.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -442,12 +442,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 498.0,
+     "ms": 493.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 2 is not an original assertion",
-      "ms": 2.2
+      "ms": 2.4
      }
     },
     {
@@ -461,12 +461,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 510.7,
+     "ms": 489.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 2 is not an original assertion",
-      "ms": 2.2
+      "ms": 2.3
      }
     },
     {
@@ -480,7 +480,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 510.7,
+     "ms": 489.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -499,7 +499,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 508.5,
+     "ms": 487.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -792,12 +792,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 508.3,
+     "ms": 488.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "lemma does not discharge every hypothesis at node 16",
-      "ms": 2.9
+      "ms": 2.8
      }
     },
     {
@@ -813,12 +813,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 521.4,
+     "ms": 512.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "lemma does not discharge every hypothesis at node 36",
-      "ms": 3.6
+      "ms": 3.5
      }
     },
     {
@@ -834,7 +834,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 511.4,
+     "ms": 501.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -855,7 +855,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 519.9,
+     "ms": 509.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -947,12 +947,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 506.5,
+     "ms": 497.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "lemma does not discharge every hypothesis at node 16",
-      "ms": 3.0
+      "ms": 2.7
      }
     },
     {
@@ -968,12 +968,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 523.5,
+     "ms": 506.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "lemma does not discharge every hypothesis at node 36",
-      "ms": 1.9
+      "ms": 1.8
      }
     },
     {
@@ -989,12 +989,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 510.3,
+     "ms": 495.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "lemma does not discharge every hypothesis at node 21",
-      "ms": 2.8
+      "ms": 2.7
      }
     },
     {
@@ -1010,7 +1010,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 515.2,
+     "ms": 500.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1100,12 +1100,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 494.8,
+     "ms": 479.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "true-axiom must conclude true at node 2",
-      "ms": 1.9
+      "ms": 2.0
      }
     }
    ],
@@ -1171,7 +1171,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 498.1,
+     "ms": 497.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1214,7 +1214,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 496.6,
+     "ms": 499.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1278,7 +1278,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 486.4,
+     "ms": 488.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1300,12 +1300,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 483.2,
+     "ms": 482.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect mp antecedent or conclusion at node 13",
-      "ms": 3.2
+      "ms": 3.1
      }
     },
     {
@@ -1322,12 +1322,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 496.5,
+     "ms": 495.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect mp antecedent or conclusion at node 10",
-      "ms": 2.6
+      "ms": 1.2
      }
     }
    ],
@@ -1494,12 +1494,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 496.0,
+     "ms": 492.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect unit-resolution conclusion at node 10",
-      "ms": 1.2
+      "ms": 2.7
      }
     },
     {
@@ -1517,12 +1517,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 493.2,
+     "ms": 488.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect unit-resolution conclusion at node 8",
-      "ms": 1.0
+      "ms": 2.2
      }
     },
     {
@@ -1540,12 +1540,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 491.2,
+     "ms": 485.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect unit-resolution conclusion at node 10",
-      "ms": 2.6
+      "ms": 2.5
      }
     },
     {
@@ -1563,7 +1563,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.8,
+     "ms": 501.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1585,7 +1585,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.7,
+     "ms": 501.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1632,12 +1632,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 499.1,
+     "ms": 499.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect unit-resolution conclusion at node 10",
-      "ms": 1.0
+      "ms": 1.1
      }
     }
    ],
@@ -1823,7 +1823,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 497.4,
+     "ms": 497.8,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -1842,7 +1842,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 503.4,
+     "ms": 494.6,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -1917,7 +1917,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 503.2,
+     "ms": 494.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1973,7 +1973,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 504.9,
+     "ms": 494.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1992,7 +1992,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.4,
+     "ms": 490.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2030,7 +2030,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 497.7,
+     "ms": 498.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2049,7 +2049,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 495.7,
+     "ms": 496.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2068,12 +2068,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 496.3,
+     "ms": 494.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "unsupported or invalid def-axiom clause at node 14",
-      "ms": 3.2
+      "ms": 3.3
      }
     },
     {
@@ -2087,12 +2087,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 500.2,
+     "ms": 496.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "unsupported or invalid def-axiom clause at node 8",
-      "ms": 2.6
+      "ms": 2.7
      }
     },
     {
@@ -2106,12 +2106,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 497.1,
+     "ms": 495.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "unsupported or invalid def-axiom clause at node 6",
-      "ms": 2.3
+      "ms": 0.9
      }
     }
    ],
@@ -2311,12 +2311,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 496.7,
+     "ms": 493.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "commutativity requires an equivalence or equality at node 5",
-      "ms": 1.1
+      "ms": 1.0
      }
     }
    ],
@@ -2468,12 +2468,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 496.2,
+     "ms": 495.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "symm requires an equivalence or equality at node 7",
-      "ms": 2.6
+      "ms": 2.7
      }
     },
     {
@@ -2489,7 +2489,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 505.2,
+     "ms": 499.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2570,7 +2570,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 498.9,
+     "ms": 494.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2592,7 +2592,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 498.6,
+     "ms": 493.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2615,12 +2615,12 @@
      "outcome": "REJECTED",
      "by": "reconstructor",
      "detail": "incorrect trans premises or conclusion at node 11",
-     "ms": 1.5,
+     "ms": 1.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "trans requires an equivalence or equality at node 10",
-      "ms": 1.4
+      "ms": 1.2
      }
     },
     {
@@ -2637,7 +2637,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 493.0,
+     "ms": 488.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2732,12 +2732,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.8,
+     "ms": 496.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "trans* requires an equivalence or equality at node 8",
-      "ms": 2.6
+      "ms": 2.7
      }
     }
    ],
@@ -2790,7 +2790,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 499.0,
+     "ms": 493.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2811,12 +2811,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 502.5,
+     "ms": 495.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 9",
-      "ms": 1.4
+      "ms": 1.3
      }
     },
     {
@@ -2832,12 +2832,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 498.6,
+     "ms": 492.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 14",
-      "ms": 3.5
+      "ms": 3.3
      }
     },
     {
@@ -2853,12 +2853,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 489.3,
+     "ms": 498.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 7",
-      "ms": 2.7
+      "ms": 2.5
      }
     },
     {
@@ -2874,12 +2874,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 485.8,
+     "ms": 496.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 10",
-      "ms": 2.6
+      "ms": 1.3
      }
     },
     {
@@ -2895,7 +2895,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 483.8,
+     "ms": 493.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2916,12 +2916,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 483.3,
+     "ms": 496.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 7",
-      "ms": 2.9
+      "ms": 2.8
      }
     },
     {
@@ -2937,12 +2937,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 517.1,
+     "ms": 505.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 12",
-      "ms": 3.2
+      "ms": 3.3
      }
     },
     {
@@ -2958,12 +2958,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 510.7,
+     "ms": 497.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 10",
-      "ms": 1.5
+      "ms": 1.4
      }
     },
     {
@@ -2980,12 +2980,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 513.9,
+     "ms": 500.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 14",
-      "ms": 1.6
+      "ms": 1.7
      }
     },
     {
@@ -3001,12 +3001,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 507.0,
+     "ms": 493.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 14",
-      "ms": 3.1
+      "ms": 3.3
      }
     },
     {
@@ -3044,12 +3044,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 514.6,
+     "ms": 506.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 10",
-      "ms": 2.8
+      "ms": 1.4
      }
     },
     {
@@ -3065,12 +3065,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 513.9,
+     "ms": 508.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 11",
-      "ms": 1.7
+      "ms": 3.1
      }
     },
     {
@@ -3088,7 +3088,7 @@
      "outcome": "REJECTED",
      "by": "reconstructor",
      "detail": "monotonicity requires matching heads and arities at node 16",
-     "ms": 1.9,
+     "ms": 2.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -3109,12 +3109,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 519.6,
+     "ms": 514.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 17",
-      "ms": 2.1
+      "ms": 2.0
      }
     },
     {
@@ -3130,12 +3130,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 511.6,
+     "ms": 505.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 14",
-      "ms": 3.5
+      "ms": 3.4
      }
     },
     {
@@ -3151,12 +3151,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 519.6,
+     "ms": 508.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 14",
-      "ms": 1.9
+      "ms": 1.8
      }
     },
     {
@@ -3172,12 +3172,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 518.5,
+     "ms": 510.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 23",
-      "ms": 2.7
+      "ms": 4.1
      }
     },
     {
@@ -3213,12 +3213,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 514.4,
+     "ms": 504.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 21",
-      "ms": 3.9
+      "ms": 3.8
      }
     },
     {
@@ -3236,12 +3236,12 @@
      "outcome": "REJECTED",
      "by": "reconstructor",
      "detail": "monotonicity is missing an argument equivalence at node 40",
-     "ms": 4.2,
+     "ms": 4.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 39",
-      "ms": 4.1
+      "ms": 4.0
      }
     },
     {
@@ -3257,7 +3257,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 485.2,
+     "ms": 473.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -3278,12 +3278,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 509.0,
+     "ms": 498.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 9",
-      "ms": 2.6
+      "ms": 2.7
      }
     },
     {
@@ -3299,12 +3299,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 503.9,
+     "ms": 490.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 11",
-      "ms": 2.7
+      "ms": 3.1
      }
     },
     {
@@ -3320,12 +3320,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 503.1,
+     "ms": 489.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 12",
-      "ms": 1.4
+      "ms": 1.5
      }
     },
     {
@@ -3341,12 +3341,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 499.4,
+     "ms": 484.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 14",
-      "ms": 3.7
+      "ms": 3.2
      }
     },
     {
@@ -3403,12 +3403,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 504.8,
+     "ms": 506.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 7",
-      "ms": 2.9
+      "ms": 2.8
      }
     },
     {
@@ -3425,12 +3425,12 @@
      "outcome": "UNSUPPORTED",
      "by": "reconstructor",
      "detail": "unsupported term congruence at node 9",
-     "ms": 3.1,
+     "ms": 3.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 8",
-      "ms": 3.0
+      "ms": 3.1
      }
     },
     {
@@ -3446,12 +3446,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 500.4,
+     "ms": 500.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 9",
-      "ms": 1.5
+      "ms": 1.4
      }
     },
     {
@@ -3467,12 +3467,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.8,
+     "ms": 502.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 11",
-      "ms": 1.5
+      "ms": 1.3
      }
     }
    ],
@@ -3844,12 +3844,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 491.9,
+     "ms": 493.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 2.7
+      "ms": 2.6
      }
     },
     {
@@ -3863,12 +3863,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 508.4,
+     "ms": 495.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 4",
-      "ms": 2.2
+      "ms": 2.3
      }
     },
     {
@@ -3882,12 +3882,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 506.0,
+     "ms": 493.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 4",
-      "ms": 1.0
+      "ms": 2.2
      }
     },
     {
@@ -3901,12 +3901,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 505.7,
+     "ms": 494.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 5",
-      "ms": 1.2
+      "ms": 1.1
      }
     },
     {
@@ -3920,7 +3920,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 508.0,
+     "ms": 493.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -3939,12 +3939,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 504.4,
+     "ms": 494.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 3",
-      "ms": 2.5
+      "ms": 2.3
      }
     },
     {
@@ -3958,12 +3958,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 508.0,
+     "ms": 497.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 1.2
+      "ms": 1.1
      }
     },
     {
@@ -3977,12 +3977,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 505.5,
+     "ms": 495.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 7",
-      "ms": 1.2
+      "ms": 1.1
      }
     },
     {
@@ -3996,12 +3996,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 500.6,
+     "ms": 492.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 5",
-      "ms": 2.8
+      "ms": 2.6
      }
     },
     {
@@ -4015,12 +4015,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 507.3,
+     "ms": 500.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 5",
-      "ms": 1.1
+      "ms": 2.6
      }
     },
     {
@@ -4034,7 +4034,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 505.8,
+     "ms": 497.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -4053,7 +4053,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 503.4,
+     "ms": 496.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -4072,12 +4072,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 500.0,
+     "ms": 493.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 2.8
+      "ms": 2.7
      }
     },
     {
@@ -4091,12 +4091,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 521.5,
+     "ms": 503.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 7",
-      "ms": 2.8
+      "ms": 2.7
      }
     },
     {
@@ -4110,12 +4110,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 518.4,
+     "ms": 498.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 4",
-      "ms": 1.0
+      "ms": 0.9
      }
     },
     {
@@ -4129,7 +4129,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 515.6,
+     "ms": 497.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -4166,7 +4166,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 513.6,
+     "ms": 494.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -4185,7 +4185,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 509.7,
+     "ms": 499.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -4204,12 +4204,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 514.6,
+     "ms": 505.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 1.2
+      "ms": 2.6
      }
     },
     {
@@ -4223,12 +4223,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 506.5,
+     "ms": 494.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 5",
-      "ms": 1.0
+      "ms": 1.1
      }
     },
     {
@@ -4242,12 +4242,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 512.1,
+     "ms": 499.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 2.7
+      "ms": 2.9
      }
     },
     {
@@ -4261,7 +4261,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 538.1,
+     "ms": 502.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -4280,12 +4280,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 534.4,
+     "ms": 498.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 4",
-      "ms": 2.3
+      "ms": 2.2
      }
     },
     {
@@ -4299,12 +4299,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 546.4,
+     "ms": 510.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 1.5
+      "ms": 1.3
      }
     },
     {
@@ -4318,7 +4318,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 526.4,
+     "ms": 490.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -4783,7 +4783,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 499.4,
+     "ms": 498.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -4804,12 +4804,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 497.0,
+     "ms": 495.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma farkas coefficients do not refute its literals at node 9",
-      "ms": 1.3
+      "ms": 1.2
      }
     },
     {
@@ -4825,12 +4825,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 495.4,
+     "ms": 497.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma farkas coefficients do not refute its literals at node 9",
-      "ms": 2.8
+      "ms": 2.7
      }
     },
     {
@@ -4844,12 +4844,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 486.7,
+     "ms": 487.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma farkas has 2 coefficients for 0 premises and 1 clause literals at node 11",
-      "ms": 3.1
+      "ms": 3.0
      }
     },
     {
@@ -4867,12 +4867,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 510.0,
+     "ms": 517.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma farkas has 3 coefficients for 2 premises and 0 clause literals at node 10",
-      "ms": 2.7
+      "ms": 1.2
      }
     }
    ],
@@ -4995,7 +4995,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 502.8,
+     "ms": 510.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -5017,12 +5017,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.0,
+     "ms": 507.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma bound coefficients do not refute its literals at node 13",
-      "ms": 2.7
+      "ms": 3.0
      }
     }
    ],
@@ -5073,12 +5073,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 496.7,
+     "ms": 503.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "triangle-eq th-lemma must be a clause without premises at node 14",
-      "ms": 3.3
+      "ms": 3.4
      }
     },
     {
@@ -5092,7 +5092,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 520.7,
+     "ms": 514.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -5111,12 +5111,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 519.7,
+     "ms": 513.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "triangle-eq th-lemma must be a clause without premises at node 14",
-      "ms": 1.9
+      "ms": 1.8
      }
     }
    ],
@@ -5214,12 +5214,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 507.2,
+     "ms": 503.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "implied-eq th-lemma must end in an arithmetic equality",
-      "ms": 1.6
+      "ms": 1.5
      }
     }
    ],
@@ -5270,12 +5270,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 504.1,
+     "ms": 497.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma literal is not a linear arithmetic atom",
-      "ms": 3.0
+      "ms": 2.9
      }
     },
     {
@@ -5289,12 +5289,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 526.6,
+     "ms": 508.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma literal is not a linear arithmetic atom",
-      "ms": 1.4
+      "ms": 1.5
      }
     }
    ],
@@ -5347,12 +5347,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 519.5,
+     "ms": 501.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "lean",
       "detail": "unit.lean:22:18: error: `grind` failed",
-      "ms": 514.3
+      "ms": 496.6
      }
     },
     {
@@ -5368,12 +5368,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 512.0,
+     "ms": 493.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "lean",
       "detail": "unit.lean:22:18: error: `grind` failed",
-      "ms": 517.1
+      "ms": 510.3
      }
     },
     {
@@ -5389,12 +5389,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 517.3,
+     "ms": 512.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "lean",
       "detail": "unit.lean:24:2: error: `grind` failed",
-      "ms": 519.9
+      "ms": 513.4
      }
     },
     {
@@ -5410,12 +5410,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 514.0,
+     "ms": 505.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "lean",
       "detail": "unit.lean:22:2: error: `grind` failed",
-      "ms": 517.2
+      "ms": 504.3
      }
     }
    ],
@@ -5495,12 +5495,12 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 517.1,
+     "ms": 504.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma farkas has 3 coefficients for 2 premises and 0 clause literals at node 11",
-      "ms": 2.7
+      "ms": 2.8
      }
     }
    ],
@@ -6445,23 +6445,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 515.2,
+     "ms": 504.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 14.7,
+      "ms": 12.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 4, failed 0, obligations 1",
-       "ms": 9.7
+       "ms": 8.4
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Or(Not(op(b, a) == b), op(c, a) == c)",
-      "ms": 12.9
+      "ms": 12.1
      }
     },
     {
@@ -6478,23 +6478,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 477.2,
+     "ms": 469.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.1,
+      "ms": 11.4,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 4, failed 0, obligations 1",
-       "ms": 10.3
+       "ms": 8.5
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Or(Not(op(b, a) == b), op(c, a) == c)",
-      "ms": 10.2
+      "ms": 9.9
      }
     },
     {
@@ -6510,23 +6510,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 527.9,
+     "ms": 507.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.0,
+      "ms": 11.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 11.4
+       "ms": 10.5
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: op(a, a) == a",
-      "ms": 5.1
+      "ms": 8.1
      }
     },
     {
@@ -6542,23 +6542,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 512.2,
+     "ms": 491.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.2,
+      "ms": 8.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 8.8
+       "ms": 8.4
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: op(b, a) == b",
-      "ms": 9.1
+      "ms": 4.6
      }
     },
     {
@@ -6574,16 +6574,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 494.5,
+     "ms": 473.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.5,
+      "ms": 7.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 4, failed 0, obligations 1",
-       "ms": 7.6
+       "ms": 6.5
       }
      },
      "mutant": {
@@ -6606,23 +6606,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 464.6,
+     "ms": 448.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.2,
+      "ms": 13.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 12.2
+       "ms": 11.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: p",
-      "ms": 3.1
+      "ms": 3.9
      }
     },
     {
@@ -6638,23 +6638,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 510.2,
+     "ms": 505.7,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.9,
+      "ms": 13.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 9.9
+       "ms": 11.2
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: q",
-      "ms": 3.2
+      "ms": 3.4
      }
     },
     {
@@ -6670,16 +6670,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 511.0,
+     "ms": 509.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.4,
+      "ms": 9.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 11.4
+       "ms": 8.2
       }
      },
      "mutant": {
@@ -6702,23 +6702,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 494.8,
+     "ms": 489.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.2,
+      "ms": 7.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 8.3
+       "ms": 7.1
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: 1 <= f(x)",
-      "ms": 4.0
+      "ms": 4.1
      }
     },
     {
@@ -6734,23 +6734,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 494.1,
+     "ms": 470.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.8,
+      "ms": 12.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 4, failed 0, obligations 1",
-       "ms": 12.3
+       "ms": 10.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Or(0 >= x, Not(0 >= y))",
-      "ms": 10.0
+      "ms": 10.2
      }
     },
     {
@@ -6766,23 +6766,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 500.1,
+     "ms": 507.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.0,
+      "ms": 8.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 11.6
+       "ms": 9.4
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: 0 <= x",
-      "ms": 6.2
+      "ms": 4.5
      }
     },
     {
@@ -6798,23 +6798,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 481.1,
+     "ms": 498.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.3,
+      "ms": 6.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 8.0
+       "ms": 8.2
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: 0 <= y",
-      "ms": 5.9
+      "ms": 6.4
      }
     },
     {
@@ -6831,23 +6831,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 491.8,
+     "ms": 483.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 7.5,
+      "ms": 7.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 7.3
+       "ms": 7.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Not(r)",
-      "ms": 4.8
+      "ms": 5.0
      }
     },
     {
@@ -6863,16 +6863,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 471.2,
+     "ms": 452.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.6,
+      "ms": 9.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 7.8
+       "ms": 9.1
       }
      },
      "mutant": {
@@ -6895,23 +6895,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 507.4,
+     "ms": 513.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.6,
+      "ms": 7.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 9.5
+       "ms": 7.5
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: 0 >= f(x)",
-      "ms": 7.5
+      "ms": 6.5
      }
     },
     {
@@ -6927,23 +6927,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 488.1,
+     "ms": 504.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.9,
+      "ms": 8.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 8.2
+       "ms": 7.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: 0 <= f(x)",
-      "ms": 5.8
+      "ms": 5.6
      }
     },
     {
@@ -6959,23 +6959,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 502.2,
+     "ms": 492.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.8,
+      "ms": 10.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 4, failed 0, obligations 1",
-       "ms": 9.9
+       "ms": 6.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Or(0 >= x, Not(0 >= y))",
-      "ms": 6.7
+      "ms": 6.3
      }
     },
     {
@@ -6991,23 +6991,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 493.2,
+     "ms": 474.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.2,
+      "ms": 9.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 9.1
+       "ms": 8.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: 0 <= x",
-      "ms": 4.7
+      "ms": 4.9
      }
     },
     {
@@ -7023,7 +7023,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 504.4,
+     "ms": 508.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
@@ -7032,46 +7032,13 @@
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 10.5
+       "ms": 8.4
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: 0 <= y",
-      "ms": 4.7
-     }
-    },
-    {
-     "test": "unit-resolved-disjunct",
-     "kind": "Bool, binary",
-     "conclusion": "(assume q r)",
-     "explanation": {
-      "claim": "Or(q, r)",
-      "why": "an input clause of Z3's CNF; the test derives it from the 2 assertions of the case that imply it together (Z3 left out the literals that its units refute)",
-      "given": [
-       "p",
-       "Or(Not(p), q, r)"
-      ]
-     },
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 480.0,
-     "verified": {
-      "outcome": "ACCEPTED",
-      "by": "z3check",
-      "ms": 9.7,
-      "mutant": {
-       "outcome": "REJECTED",
-       "by": "z3check",
-       "detail": "empty clause derived; steps checked 4, failed 0, obligations 1",
-       "ms": 8.9
-      }
-     },
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "exporter",
-      "detail": "assumed clause does not match any original assertion: Or(Not(q), r)",
       "ms": 5.0
      }
     },
@@ -7089,23 +7056,56 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 494.4,
+     "ms": 494.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.2,
+      "ms": 9.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 4, failed 0, obligations 1",
-       "ms": 7.7
+       "ms": 8.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Or(Not(q), r)",
-      "ms": 7.9
+      "ms": 10.7
+     }
+    },
+    {
+     "test": "unit-resolved-disjunct",
+     "kind": "Bool, binary",
+     "conclusion": "(assume q r)",
+     "explanation": {
+      "claim": "Or(q, r)",
+      "why": "an input clause of Z3's CNF; the test derives it from the 2 assertions of the case that imply it together (Z3 left out the literals that its units refute)",
+      "given": [
+       "p",
+       "Or(Not(p), q, r)"
+      ]
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 479.6,
+     "verified": {
+      "outcome": "ACCEPTED",
+      "by": "z3check",
+      "ms": 7.4,
+      "mutant": {
+       "outcome": "REJECTED",
+       "by": "z3check",
+       "detail": "empty clause derived; steps checked 4, failed 0, obligations 1",
+       "ms": 6.8
+      }
+     },
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "exporter",
+      "detail": "assumed clause does not match any original assertion: Or(Not(q), r)",
+      "ms": 4.7
      }
     },
     {
@@ -7121,23 +7121,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 487.7,
+     "ms": 457.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.0,
+      "ms": 10.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 9.7
+       "ms": 7.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Not(p)",
-      "ms": 3.3
+      "ms": 3.5
      }
     },
     {
@@ -7153,23 +7153,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 494.8,
+     "ms": 485.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.6,
+      "ms": 10.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 7.7
+       "ms": 8.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: q",
-      "ms": 3.2
+      "ms": 3.3
      }
     }
    ],
@@ -7459,23 +7459,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 537.9,
+     "ms": 503.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.7,
+      "ms": 7.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 0.7
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(1 == f(x))",
-      "ms": 4.3
+      "ms": 4.1
      }
     },
     {
@@ -7492,11 +7492,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 524.5,
+     "ms": 492.7,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 16.0,
+      "ms": 8.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -7508,7 +7508,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 1 == f(y)",
-      "ms": 4.9
+      "ms": 6.2
      }
     },
     {
@@ -7525,11 +7525,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 477.0,
+     "ms": 449.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.6,
+      "ms": 9.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -7541,7 +7541,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(q)",
-      "ms": 2.5
+      "ms": 2.2
      }
     },
     {
@@ -7558,16 +7558,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 493.4,
+     "ms": 510.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.0,
+      "ms": 8.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 0.7
+       "ms": 0.6
       }
      },
      "mutant": {
@@ -7591,11 +7591,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 517.1,
+     "ms": 511.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.4,
+      "ms": 9.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -7624,23 +7624,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 510.7,
+     "ms": 500.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.7,
+      "ms": 8.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 0.8
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 1 == y",
-      "ms": 4.3
+      "ms": 4.0
      }
     },
     {
@@ -7657,23 +7657,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 514.3,
+     "ms": 494.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.6,
+      "ms": 10.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 4, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 0.8
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(1 == x), 1 == y)",
-      "ms": 5.7
+      "ms": 4.9
      }
     },
     {
@@ -7690,11 +7690,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 535.2,
+     "ms": 529.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.2,
+      "ms": 9.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -7706,7 +7706,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(1 == x, 1 == y)",
-      "ms": 4.8
+      "ms": 5.0
      }
     },
     {
@@ -7723,7 +7723,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 557.6,
+     "ms": 509.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
@@ -7732,14 +7732,14 @@
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 1.6
+       "ms": 0.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 1 == x",
-      "ms": 6.1
+      "ms": 4.1
      }
     },
     {
@@ -7757,11 +7757,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 557.3,
+     "ms": 514.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 7.6,
+      "ms": 8.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -7773,7 +7773,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 1 == z",
-      "ms": 5.5
+      "ms": 8.0
      }
     },
     {
@@ -7790,7 +7790,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 540.3,
+     "ms": 471.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
@@ -7799,14 +7799,14 @@
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 0.7
+       "ms": 2.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(1 == x)",
-      "ms": 4.0
+      "ms": 3.9
      }
     },
     {
@@ -7823,23 +7823,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.9,
+     "ms": 516.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.7,
+      "ms": 7.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 0.8
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 1 == y",
-      "ms": 4.4
+      "ms": 4.3
      }
     }
    ],
@@ -8015,11 +8015,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 521.7,
+     "ms": 512.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.7,
+      "ms": 7.4,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8044,11 +8044,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 523.5,
+     "ms": 510.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.4,
+      "ms": 8.3,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8074,11 +8074,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 508.8,
+     "ms": 500.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.5,
+      "ms": 10.3,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8157,11 +8157,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 527.1,
+     "ms": 530.0,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.2,
+      "ms": 11.0,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8186,11 +8186,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 499.5,
+     "ms": 522.7,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.9,
+      "ms": 8.1,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8215,11 +8215,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 491.6,
+     "ms": 514.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.0,
+      "ms": 8.4,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8294,11 +8294,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 456.3,
+     "ms": 484.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.7,
+      "ms": 9.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -8310,7 +8310,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(q, Not(Not(q)))",
-      "ms": 2.4
+      "ms": 2.6
      }
     },
     {
@@ -8326,23 +8326,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 485.8,
+     "ms": 508.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.1,
+      "ms": 9.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its tseitin lemma': 1}})",
-       "ms": 0.7
+       "ms": 0.6
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(q), Not(q))",
-      "ms": 4.8
+      "ms": 2.5
      }
     }
    ],
@@ -8437,11 +8437,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 519.0,
+     "ms": 522.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.9,
+      "ms": 9.4,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8467,11 +8467,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 510.7,
+     "ms": 517.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.2,
+      "ms": 8.4,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8497,11 +8497,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 498.0,
+     "ms": 504.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.0,
+      "ms": 8.7,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8527,11 +8527,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 593.0,
+     "ms": 534.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.5,
+      "ms": 12.1,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8610,11 +8610,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 576.3,
+     "ms": 509.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.1,
+      "ms": 11.4,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8640,11 +8640,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 567.0,
+     "ms": 498.7,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.9,
+      "ms": 8.0,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8670,11 +8670,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 552.9,
+     "ms": 490.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.3,
+      "ms": 13.2,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8700,11 +8700,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 583.8,
+     "ms": 528.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.4,
+      "ms": 14.2,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8782,11 +8782,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 505.6,
+     "ms": 502.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.4,
+      "ms": 8.0,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8811,11 +8811,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 494.9,
+     "ms": 495.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.3,
+      "ms": 9.6,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -8880,23 +8880,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 521.7,
+     "ms": 483.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.3,
+      "ms": 9.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 1.8
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(2 <= x), 1 >= x)",
-      "ms": 3.8
+      "ms": 3.7
      }
     },
     {
@@ -8910,16 +8910,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 1653.6,
+     "ms": 501.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.0,
+      "ms": 11.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 4.6
+       "ms": 0.7
       }
      },
      "mutant": {
@@ -8942,23 +8942,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 1625.2,
+     "ms": 488.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.6,
+      "ms": 8.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 1.8
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 2 <= y",
-      "ms": 3.8
+      "ms": 2.9
      }
     },
     {
@@ -8972,23 +8972,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 1648.8,
+     "ms": 498.0,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.9,
+      "ms": 11.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 4, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 2.6
+       "ms": 2.4
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(5 <= x),\n   Not(0 <= x%2),\n   Not(x == 2*(x/2) + x%2),\n   Not(3 == x/2))",
-      "ms": 6.7
+      "ms": 6.2
      }
     },
     {
@@ -9002,23 +9002,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 1613.4,
+     "ms": 461.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 20.5,
+      "ms": 12.4,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 2.3
+       "ms": 1.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(1 <= x, Not(0 >= y), Not(x == y))",
-      "ms": 4.4
+      "ms": 4.3
      }
     },
     {
@@ -9034,11 +9034,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 605.1,
+     "ms": 505.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 15.2,
+      "ms": 9.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -9050,7 +9050,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 1 >= x",
-      "ms": 3.5
+      "ms": 3.8
      }
     },
     {
@@ -9064,16 +9064,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 609.7,
+     "ms": 509.7,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 16.3,
+      "ms": 11.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 4, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 2.7
+       "ms": 3.7
       }
      },
      "mutant": {
@@ -9094,23 +9094,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 582.4,
+     "ms": 493.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 16.4,
+      "ms": 8.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 1.6
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(2 <= f(x)), 1 >= f(x))",
-      "ms": 5.1
+      "ms": 4.2
      }
     },
     {
@@ -9124,23 +9124,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 553.2,
+     "ms": 476.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.8,
+      "ms": 10.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 2.8
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(2 <= f(x), Not(1 >= f(x)))",
-      "ms": 4.3
+      "ms": 3.9
      }
     },
     {
@@ -9156,23 +9156,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 546.2,
+     "ms": 503.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 15.8,
+      "ms": 10.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 0.8
+       "ms": 0.6
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 2 <= y",
-      "ms": 1.8
+      "ms": 2.9
      }
     },
     {
@@ -9186,23 +9186,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 546.6,
+     "ms": 505.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 16.9,
+      "ms": 7.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 2.7
+       "ms": 2.6
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(2 <= x, Not(1 >= x))",
-      "ms": 4.2
+      "ms": 3.8
      }
     },
     {
@@ -9218,23 +9218,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 524.5,
+     "ms": 489.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.5,
+      "ms": 7.4,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 0.9
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 2 <= y",
-      "ms": 3.4
+      "ms": 3.1
      }
     },
     {
@@ -9248,16 +9248,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 513.9,
+     "ms": 486.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 13.9,
+      "ms": 10.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 4.0
+       "ms": 0.8
       }
      },
      "mutant": {
@@ -9280,23 +9280,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 540.1,
+     "ms": 510.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.7,
+      "ms": 14.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 1.5
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 1 >= x",
-      "ms": 2.7
+      "ms": 3.6
      }
     },
     {
@@ -9310,23 +9310,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 538.6,
+     "ms": 511.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 13.7,
+      "ms": 8.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 2.7
+       "ms": 1.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(2 <= f(x), Not(1 >= f(x)))",
-      "ms": 4.3
+      "ms": 4.1
      }
     },
     {
@@ -9342,11 +9342,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 518.2,
+     "ms": 487.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.4,
+      "ms": 7.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -9679,23 +9679,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 509.8,
+     "ms": 488.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 13.8,
+      "ms": 12.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its bound lemma': 1}})",
-       "ms": 2.6
+       "ms": 3.3
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(0 >= x, Not(1 >= y))",
-      "ms": 4.9
+      "ms": 4.7
      }
     },
     {
@@ -9711,23 +9711,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 540.9,
+     "ms": 513.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.7,
+      "ms": 10.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its bound lemma': 1}})",
-       "ms": 3.5
+       "ms": 1.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(0 >= x, Not(1 >= y))",
-      "ms": 3.6
+      "ms": 4.8
      }
     },
     {
@@ -9744,23 +9744,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 536.0,
+     "ms": 511.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.7,
+      "ms": 11.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its bound lemma': 1}})",
-       "ms": 3.2
+       "ms": 1.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 1 >= y",
-      "ms": 4.9
+      "ms": 4.3
      }
     },
     {
@@ -9777,23 +9777,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 523.7,
+     "ms": 496.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.9,
+      "ms": 7.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its bound lemma': 1}})",
-       "ms": 1.9
+       "ms": 1.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: 0 >= y",
-      "ms": 4.7
+      "ms": 4.5
      }
     }
    ],
@@ -9862,23 +9862,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 506.5,
+     "ms": 485.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.2,
+      "ms": 9.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its implied-eq lemma': 1}})",
-       "ms": 4.2
+       "ms": 2.2
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(0 >= x + -1*y, Not(0 <= x + -1*y))",
-      "ms": 6.1
+      "ms": 6.2
      }
     },
     {
@@ -9894,16 +9894,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 523.4,
+     "ms": 497.0,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.1,
+      "ms": 10.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its implied-eq lemma': 1}})",
-       "ms": 2.9
+       "ms": 2.0
       }
      },
      "mutant": {
@@ -9926,23 +9926,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 521.4,
+     "ms": 496.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.5,
+      "ms": 8.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its implied-eq lemma': 1}})",
-       "ms": 3.0
+       "ms": 2.2
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(0 >= x + -1*f(x), Not(0 <= x + -1*f(x)))",
-      "ms": 7.8
+      "ms": 7.7
      }
     },
     {
@@ -9958,16 +9958,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 508.0,
+     "ms": 485.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.2,
+      "ms": 13.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its implied-eq lemma': 1}})",
-       "ms": 2.7
+       "ms": 0.8
       }
      },
      "mutant": {
@@ -10059,23 +10059,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 938.0,
+     "ms": 866.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.1,
+      "ms": 12.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its cut lemma': 1}})",
-       "ms": 3.7
+       "ms": 2.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(1 <= 2*x + -2*y,\n   Not(2*z + -2*x >= -3),\n   Not(1 <= 2*y + -2*z))",
-      "ms": 8.9
+      "ms": 8.6
      }
     },
     {
@@ -10089,23 +10089,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 564.7,
+     "ms": 504.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.1,
+      "ms": 12.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 4, 'f': 2, 'r': 2, 'x': 1, 'fail_reasons': {'clause does not follow from its cut lemma': 1}})",
-       "ms": 9.2
+       "ms": 8.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(1 <= x + 4*z,\n   Not(3 >= x + 4*z),\n   Not(x == 4*y),\n   Not(x == 4*y))",
-      "ms": 5.0
+      "ms": 4.7
      }
     },
     {
@@ -10119,11 +10119,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 559.0,
+     "ms": 497.0,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 7.5,
+      "ms": 6.6,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -10145,23 +10145,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 545.7,
+     "ms": 484.7,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.2,
+      "ms": 8.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its cut lemma': 1}})",
-       "ms": 1.2
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(1 <= 3*x + -3*y, Not(2 >= 3*x + -3*y))",
-      "ms": 6.0
+      "ms": 5.9
      }
     },
     {
@@ -10175,11 +10175,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 538.8,
+     "ms": 493.7,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.1,
+      "ms": 12.4,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -10201,23 +10201,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 535.4,
+     "ms": 500.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.0,
+      "ms": 10.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its cut lemma': 1}})",
-       "ms": 1.5
+       "ms": 2.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(3 <= 2*x + 4*y, Not(3 >= 2*x + 4*y))",
-      "ms": 6.2
+      "ms": 6.0
      }
     },
     {
@@ -10231,11 +10231,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 524.5,
+     "ms": 490.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 7.6,
+      "ms": 7.2,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -10257,23 +10257,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 525.0,
+     "ms": 497.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 13.8,
+      "ms": 13.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 4, 'f': 2, 'r': 2, 'x': 1, 'fail_reasons': {'clause does not follow from its cut lemma': 1}})",
-       "ms": 11.5
+       "ms": 10.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(2 >= x + y),\n   4 <= x + y,\n   1 >= x + -1*y,\n   3 <= x + -1*y)",
-      "ms": 7.4
+      "ms": 7.2
      }
     }
    ],
@@ -10503,23 +10503,23 @@
      "outcome": "REJECTED",
      "by": "exporter",
      "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-     "ms": 3.7,
+     "ms": 3.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.8,
+      "ms": 8.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'nla lemma not justified': 1}})",
-       "ms": 0.8
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-      "ms": 5.2
+      "ms": 4.7
      }
     },
     {
@@ -10534,23 +10534,23 @@
      "outcome": "REJECTED",
      "by": "exporter",
      "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-     "ms": 5.3,
+     "ms": 4.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.4,
+      "ms": 9.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'nla lemma not justified': 1}})",
-       "ms": 1.0
+       "ms": 0.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-      "ms": 5.4
+      "ms": 5.1
      }
     },
     {
@@ -10569,19 +10569,19 @@
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.3,
+      "ms": 7.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'nla lemma not justified': 1}})",
-       "ms": 0.9
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-      "ms": 10.3
+      "ms": 4.6
      }
     },
     {
@@ -10596,23 +10596,23 @@
      "outcome": "REJECTED",
      "by": "exporter",
      "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-     "ms": 3.8,
+     "ms": 3.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.3,
+      "ms": 8.4,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'nla lemma not justified': 1}})",
-       "ms": 1.9
+       "ms": 1.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-      "ms": 4.9
+      "ms": 9.7
      }
     },
     {
@@ -10627,23 +10627,23 @@
      "outcome": "REJECTED",
      "by": "exporter",
      "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-     "ms": 3.8,
+     "ms": 3.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.3,
+      "ms": 9.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'nla lemma not justified': 1}})",
-       "ms": 2.1
+       "ms": 0.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-      "ms": 3.7
+      "ms": 3.5
      }
     },
     {
@@ -10658,23 +10658,23 @@
      "outcome": "REJECTED",
      "by": "exporter",
      "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-     "ms": 4.6,
+     "ms": 3.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 7.9,
+      "ms": 7.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'nla lemma not justified': 1}})",
-       "ms": 1.9
+       "ms": 2.1
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "the refutation uses a lemma of the nonlinear solver, which is not certified: nla",
-      "ms": 3.7
+      "ms": 3.4
      }
     }
    ],
@@ -10772,23 +10772,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 505.7,
+     "ms": 506.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.2,
+      "ms": 8.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 1, 'd': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its arith lemma': 1}})",
-       "ms": 4.8
+       "ms": 5.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(2*(x/2) + x%2 == x)",
-      "ms": 2.6
+      "ms": 3.8
      }
     },
     {
@@ -10802,23 +10802,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 502.8,
+     "ms": 500.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.0,
+      "ms": 7.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 1, 'd': 2, 'x': 1, 'r': 1, 'fail_reasons': {'arith lemma not justified': 1}})",
-       "ms": 7.7
+       "ms": 5.4
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(0 <= x%2)",
-      "ms": 3.0
+      "ms": 1.9
      }
     },
     {
@@ -10832,23 +10832,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 489.0,
+     "ms": 492.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.0,
+      "ms": 7.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 1, 'd': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its arith lemma': 1}})",
-       "ms": 4.8
+       "ms": 4.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(-3*(x/-3) + x%-3 == x)",
-      "ms": 4.8
+      "ms": 3.9
      }
     },
     {
@@ -10862,23 +10862,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 467.9,
+     "ms": 472.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.9,
+      "ms": 10.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 1, 'd': 2, 'x': 1, 'r': 1, 'fail_reasons': {'arith lemma not justified': 1}})",
-       "ms": 8.7
+       "ms": 8.6
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(0 <= x%-3)",
-      "ms": 3.2
+      "ms": 3.3
      }
     }
    ],
@@ -10957,23 +10957,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 526.5,
+     "ms": 513.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.5,
+      "ms": 12.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its euf lemma': 1}})",
-       "ms": 1.0
+       "ms": 2.2
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(A == B, Not(B == C), A == C)",
-      "ms": 4.0
+      "ms": 2.7
      }
     },
     {
@@ -10987,11 +10987,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 507.8,
+     "ms": 494.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.7,
+      "ms": 10.1,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -11013,11 +11013,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 513.9,
+     "ms": 500.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.0,
+      "ms": 7.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -11029,7 +11029,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(y == x/2, Not(3 == y), 3 == x/2)",
-      "ms": 4.7
+      "ms": 4.6
      }
     },
     {
@@ -11043,23 +11043,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 480.7,
+     "ms": 469.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.3,
+      "ms": 10.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 't': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its euf lemma': 1}})",
-       "ms": 0.9
+       "ms": 0.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(If(p, x, y) == x, x == If(p, x, y))",
-      "ms": 4.0
+      "ms": 3.8
      }
     },
     {
@@ -11073,16 +11073,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 501.0,
+     "ms": 497.7,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.0,
+      "ms": 10.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 2, 'r': 2, 'x': 1, 'fail_reasons': {'clause does not follow from its euf lemma': 1}})",
-       "ms": 2.6
+       "ms": 2.1
       }
      },
      "mutant": {
@@ -11103,23 +11103,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 492.6,
+     "ms": 488.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 7.0,
+      "ms": 6.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its euf lemma': 1}})",
-       "ms": 2.0
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(x == y, Not(y == z), x == z)",
-      "ms": 3.7
+      "ms": 3.6
      }
     }
    ],
@@ -11242,11 +11242,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 486.4,
+     "ms": 484.0,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.6,
+      "ms": 7.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -11258,7 +11258,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(x == y, Not(y == z), f(x) == f(z))",
-      "ms": 3.9
+      "ms": 4.0
      }
     },
     {
@@ -11272,23 +11272,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 472.0,
+     "ms": 471.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.1,
+      "ms": 12.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}})",
-       "ms": 1.9
+       "ms": 0.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(x == y, g(x, z) == g(y, z))",
-      "ms": 3.6
+      "ms": 3.5
      }
     },
     {
@@ -11302,37 +11302,7 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 520.2,
-     "verified": {
-      "outcome": "ACCEPTED",
-      "by": "z3check",
-      "ms": 11.9,
-      "mutant": {
-       "outcome": "REJECTED",
-       "by": "normalizer",
-       "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}})",
-       "ms": 0.7
-      }
-     },
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "exporter",
-      "detail": "inferred clause is not derivable by unit propagation: Or(Not(q), p, f(p) == f(q))",
-      "ms": 3.1
-     }
-    },
-    {
-     "test": "boolean-arguments",
-     "kind": "with applications",
-     "conclusion": "(infer (not q) (not p) $10 $18)",
-     "explanation": {
-      "claim": "Or(Not(q), Not(p), f(p) == f(q))",
-      "why": "theory lemma, hint euf: congruence closure; the hint term is (euf (not (= (f p) (f q))) q p (cc (= (f q) (f p))))",
-      "given": []
-     },
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 514.4,
+     "ms": 506.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
@@ -11347,8 +11317,38 @@
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
+      "detail": "inferred clause is not derivable by unit propagation: Or(Not(q), p, f(p) == f(q))",
+      "ms": 3.0
+     }
+    },
+    {
+     "test": "boolean-arguments",
+     "kind": "with applications",
+     "conclusion": "(infer (not q) (not p) $10 $18)",
+     "explanation": {
+      "claim": "Or(Not(q), Not(p), f(p) == f(q))",
+      "why": "theory lemma, hint euf: congruence closure; the hint term is (euf (not (= (f p) (f q))) q p (cc (= (f q) (f p))))",
+      "given": []
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 501.4,
+     "verified": {
+      "outcome": "ACCEPTED",
+      "by": "z3check",
+      "ms": 10.3,
+      "mutant": {
+       "outcome": "REJECTED",
+       "by": "normalizer",
+       "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}})",
+       "ms": 0.8
+      }
+     },
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(q, Not(p), f(p) == f(q))",
-      "ms": 3.5
+      "ms": 3.3
      }
     },
     {
@@ -11362,11 +11362,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 509.4,
+     "ms": 492.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.8,
+      "ms": 8.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -11378,7 +11378,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(x4 == e3, (x4 == e5) == (e3 == e5))",
-      "ms": 4.1
+      "ms": 4.0
      }
     },
     {
@@ -11392,23 +11392,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 492.2,
+     "ms": 477.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.1,
+      "ms": 9.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 's': 2, 't': 2, 'r': 3, 'x': 1, 'fail_reasons': {'clause does not follow from its euf lemma': 1}})",
-       "ms": 1.0
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(x0 == e2, (x0 == e4) == (e2 == e4))",
-      "ms": 4.1
+      "ms": 3.9
      }
     },
     {
@@ -11422,23 +11422,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 527.1,
+     "ms": 516.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.6,
+      "ms": 7.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 's': 2, 't': 2, 'r': 3, 'x': 1, 'fail_reasons': {'clause does not follow from its euf lemma': 1}})",
-       "ms": 0.9
+       "ms": 0.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(f(x4) == e3, (f(x4) == e5) == (e3 == e5))",
-      "ms": 4.1
+      "ms": 4.0
      }
     },
     {
@@ -11452,11 +11452,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 521.5,
+     "ms": 509.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.4,
+      "ms": 9.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -11468,7 +11468,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(f(x0) == e2, (f(x0) == e4) == (e2 == e4))",
-      "ms": 4.6
+      "ms": 4.3
      }
     },
     {
@@ -11484,23 +11484,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 508.6,
+     "ms": 502.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.2,
+      "ms": 8.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 's': 2, 't': 2, 'r': 3, 'x': 1, 'fail_reasons': {'clause does not follow from its euf lemma': 1}})",
-       "ms": 0.9
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not((f(x0) == e4) == (f(x1) == e4))",
-      "ms": 4.3
+      "ms": 3.8
      }
     },
     {
@@ -11516,23 +11516,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 493.3,
+     "ms": 486.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.5,
+      "ms": 11.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 's': 2, 't': 2, 'r': 3, 'x': 1, 'fail_reasons': {'clause does not follow from its euf lemma': 1}})",
-       "ms": 2.1
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not((f(x1) == e4) == (f(x2) == e4))",
-      "ms": 4.3
+      "ms": 7.3
      }
     },
     {
@@ -11546,23 +11546,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 519.0,
+     "ms": 514.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.3,
+      "ms": 11.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}})",
-       "ms": 0.8
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(x == y, f(f(x)) == f(f(y)))",
-      "ms": 2.4
+      "ms": 2.5
      }
     },
     {
@@ -11576,16 +11576,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 516.8,
+     "ms": 509.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.7,
+      "ms": 8.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}})",
-       "ms": 0.9
+       "ms": 0.8
       }
      },
      "mutant": {
@@ -11606,11 +11606,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 508.2,
+     "ms": 501.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.1,
+      "ms": 7.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -11622,7 +11622,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(i == j, A[i] == A[j])",
-      "ms": 9.8
+      "ms": 3.7
      }
     },
     {
@@ -11636,23 +11636,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 475.0,
+     "ms": 480.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.1,
+      "ms": 11.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}})",
-       "ms": 0.8
+       "ms": 2.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(a == b, f(a) == f(b))",
-      "ms": 3.5
+      "ms": 9.1
      }
     },
     {
@@ -11666,23 +11666,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 512.2,
+     "ms": 518.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.1,
+      "ms": 9.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its euf lemma': 1}})",
-       "ms": 2.1
+       "ms": 2.2
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(If(p, a, b) == b),\n   Not(If(p, a, b) == a),\n   Not(a == b))",
-      "ms": 3.9
+      "ms": 2.7
      }
     }
    ],
@@ -11965,23 +11965,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 507.2,
+     "ms": 512.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.5,
+      "ms": 10.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 1, 'x': 1, 'r': 1, 'fail_reasons': {'euf lemma not justified': 1}})",
-       "ms": 2.9
+       "ms": 3.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(f(x == y) == f(y == x))",
-      "ms": 3.2
+      "ms": 3.4
      }
     },
     {
@@ -11995,11 +11995,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 498.6,
+     "ms": 503.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 7.6,
+      "ms": 7.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -12011,7 +12011,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(z == x, g(x == y, z) == g(y == x, x))",
-      "ms": 3.8
+      "ms": 4.1
      }
     },
     {
@@ -12025,23 +12025,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 479.6,
+     "ms": 483.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 13.0,
+      "ms": 12.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its euf lemma': 1}})",
-       "ms": 1.9
+       "ms": 2.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(a == b, Not(b == c), c == a)",
-      "ms": 3.5
+      "ms": 3.6
      }
     },
     {
@@ -12055,11 +12055,11 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 540.5,
+     "ms": 522.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 15.0,
+      "ms": 11.4,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -12193,11 +12193,42 @@
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "unsupported arithmetic operator: array-ext",
-     "ms": 1.5,
+     "ms": 1.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.4,
+      "ms": 9.6,
+      "mutant": {
+       "outcome": "REJECTED",
+       "by": "normalizer",
+       "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'array lemma not justified': 1}})",
+       "ms": 0.9
+      }
+     },
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "exporter",
+      "detail": "unsupported arithmetic operator: array-ext",
+      "ms": 2.4
+     }
+    },
+    {
+     "test": "extensionality-after-write",
+     "kind": "Int, binary",
+     "conclusion": "(infer $24 $22 $26)",
+     "explanation": {
+      "claim": "Or(i == Ext(a, b), Store(a, i, v)[Ext(a, b)] == a[Ext(a, b)])",
+      "why": "theory lemma, hint array; the hint term is (array (not (= i ((_ array-ext 0) a b))) (not (= (select (store a i v) ((_ array-ext 0) a b)) (select a ((_ array-ext 0) a b)))))",
+      "given": []
+     },
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "unsupported arithmetic operator: array-ext",
+     "ms": 1.6,
+     "verified": {
+      "outcome": "ACCEPTED",
+      "by": "z3check",
+      "ms": 8.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -12214,37 +12245,6 @@
     },
     {
      "test": "extensionality-after-write",
-     "kind": "Int, binary",
-     "conclusion": "(infer $24 $22 $26)",
-     "explanation": {
-      "claim": "Or(i == Ext(a, b), Store(a, i, v)[Ext(a, b)] == a[Ext(a, b)])",
-      "why": "theory lemma, hint array; the hint term is (array (not (= i ((_ array-ext 0) a b))) (not (= (select (store a i v) ((_ array-ext 0) a b)) (select a ((_ array-ext 0) a b)))))",
-      "given": []
-     },
-     "outcome": "UNSUPPORTED",
-     "by": "exporter",
-     "detail": "unsupported arithmetic operator: array-ext",
-     "ms": 1.5,
-     "verified": {
-      "outcome": "ACCEPTED",
-      "by": "z3check",
-      "ms": 8.6,
-      "mutant": {
-       "outcome": "REJECTED",
-       "by": "normalizer",
-       "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'array lemma not justified': 1}})",
-       "ms": 1.0
-      }
-     },
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "exporter",
-      "detail": "unsupported arithmetic operator: array-ext",
-      "ms": 3.1
-     }
-    },
-    {
-     "test": "extensionality-after-write",
      "kind": "Int, unit",
      "conclusion": "(infer $34 $36)",
      "explanation": {
@@ -12256,16 +12256,16 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 529.6,
+     "ms": 517.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.1,
+      "ms": 9.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'array lemma not justified': 1}})",
-       "ms": 3.7
+       "ms": 4.4
       }
      },
      "mutant": {
@@ -12287,11 +12287,11 @@
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "unsupported operator over an uninterpreted sort: array-ext",
-     "ms": 0.7,
+     "ms": 2.0,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.4,
+      "ms": 7.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -12319,23 +12319,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 517.3,
+     "ms": 502.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.6,
+      "ms": 8.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'array lemma not justified': 1}})",
-       "ms": 3.5
+       "ms": 4.3
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(e == Store(a, i, e)[i])",
-      "ms": 3.8
+      "ms": 12.5
      }
     },
     {
@@ -12356,7 +12356,7 @@
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 7.2,
+      "ms": 7.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -12368,7 +12368,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "unsupported operator over an uninterpreted sort: array-ext",
-      "ms": 1.7
+      "ms": 1.9
      }
     },
     {
@@ -12382,23 +12382,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 513.0,
+     "ms": 497.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.9,
+      "ms": 10.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'array lemma not justified': 1}})",
-       "ms": 2.1
+       "ms": 2.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(k == m), Store(P, k, w)[m] == P[m])",
-      "ms": 4.3
+      "ms": 4.4
      }
     },
     {
@@ -12414,23 +12414,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 476.9,
+     "ms": 455.0,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.1,
+      "ms": 10.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'array lemma not justified': 1}})",
-       "ms": 4.0
+       "ms": 3.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(w == Store(P, k, w)[k])",
-      "ms": 2.3
+      "ms": 2.4
      }
     },
     {
@@ -12446,23 +12446,23 @@
      },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 468.2,
+     "ms": 444.7,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.0,
+      "ms": 8.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'x': 1, 'r': 1, 'fail_reasons': {'array lemma not justified': 1}})",
-       "ms": 3.8
+       "ms": 4.1
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(1 == Store(A, x, 1)[x])",
-      "ms": 3.7
+      "ms": 3.6
      }
     }
    ],
@@ -12850,7 +12850,7 @@
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "unsupported sort: BitVec(1)",
-     "ms": 1.8,
+     "ms": 0.7,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
@@ -12860,14 +12860,14 @@
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported sort: BitVec(1)",
-       "ms": 0.4
+       "ms": 0.6
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "unsupported sort: BitVec(1)",
-      "ms": 0.7
+      "ms": 0.8
      }
     },
     {
@@ -12899,7 +12899,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "unsupported sort: BitVec(1)",
-      "ms": 0.6
+      "ms": 0.5
      }
     }
    ],
@@ -12990,7 +12990,7 @@
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "unsupported sort: BitVec(2)",
-     "ms": 0.7,
+     "ms": 1.7,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
@@ -13107,7 +13107,7 @@
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported sort: BitVec(3)",
-      "ms": 0.4,
+      "ms": 0.6,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"

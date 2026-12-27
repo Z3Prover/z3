@@ -6936,6 +6936,67 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The normalizer reads a lemma of difference logic off a negative cycle (2026-12-27)
+
+Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py` or the
+certificate format, and no limit touched. Since 2026-12-21 `farkas` answers
+a query of equalities and at most one bound by elimination; a query with two
+bounds or more was still an LP in a z3 solver of its own, about 0.5 ms
+whatever its size. A lemma of difference logic is such a query and no
+linear program: each premise is `x - y + c <= 0` (or `< 0`, `= 0`; one
+variable in place of two), an edge of a graph over the variables, and the
+premises have no solution exactly when a cycle has negative weight (zero,
+with a strict bound on it). The multipliers are 1 on the bounds of the cycle.
+
+Now `farkas` answers a query whose premises are all of that form (true
+constants passed over) by `negative_cycle`, and every other query goes to
+the LP as before (also one with a disequality among the premises). The
+equalities are eliminated from each bound by `Equalities`, which keeps a
+difference bound one; a bound left with no variable is a contradiction by
+itself or holds. The other bounds are edges over the variables and one node
+for zero, with weights that are pairs (the constant, minus one for a strict
+bound). Nodes with no edge in or out are left out until none is left;
+nodes with one edge in and one out are passed through, so that a lemma,
+which is one cycle, is summed directly; over what is left Bellman-Ford
+lowers distances from the nodes the last round lowered, and stops at the
+first cycle among the links that last lowered a node. That cycle is looked
+for once the rounds since the last look have passed as many links as there
+are nodes left (those not passed through), and after every round from the
+round with that number on: a distance lowered in such a round means the
+cycle is there, which is why the search ends on a negative cycle whose
+rounds pass one link each. A look walks the nodes left only, so the looks
+cost no more than the rounds between them.
+The step emitted and its check by `z3check` are unchanged: a wrong cycle
+would be a failed step, not an accepted one.
+
+Measured 2026-12-27 on the saved trimmed logs, base 60f2c79a5 against the
+change, in process (`state/iter-187/impl/bench.py`): QF_IDL
+DTP_k2_n35_c245_s9 normalizer 3.75 -> 0.95 s, solver checks 5,064 -> 0;
+planning/plan-21.cvc 2.82 -> 1.55 s, 1,421 -> 2; the certificates are the
+same bytes and are accepted. Over the 182 sample files with a saved log
+(one process a file): 125 certified before and after, none lost, solver
+checks 20,657 -> 10,118, 41 files with fewer and one with more
+(QF_LRA mode_cntrl.base 622 -> 787, 1.11 -> 1.44 s: its later LPs return
+other solutions once the earlier solvers are not made). One `farkas` call
+on generated queries of 100 to 6,400 bounds (15 shapes: cycles with bounds
+across, ladders, grids, random sparse and dense graphs, start times with a
+horizon, trees of equalities) is 5 to 330 times faster than the LP it
+replaces and gives the same answer (on 6,400 random sparse bounds the LP did
+not end in 120 s; the search took 0.008 s). Two shapes are quadratic for
+the search as for the LP, both with every node on several cycles: two long
+cycles joined at every node (0.35 s against 1.9 s at 6,400 bounds), and a
+chain with a bound from every node back to the first (0.70 s against 1.4 s
+at 6,398 bounds).
+
+Tests: `lean/python/test_proof_to_lean_checker_difference_lemma_cost.py`
+(solver checks on generated cells over Int and Real and on the two
+benchmarks; `farkas` on 20 hand-written queries; 600 random queries against
+Z3; executed lines at 100 against 800 bounds on eight shapes, four of them
+with crossing cycles, each failing with one device of the search removed;
+and 3,781 bounds passed through between 200 nodes that need 200 rounds are
+paid once, which fails when a look for the cycle walks every node).
+
 ### The verified route derives Z3's congruence of two equality atoms (2026-12-23)
 
 Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`):

@@ -2345,7 +2345,7 @@ class Equalities:
             form, constant, used = self.reduced(p[1])
             if not form:
                 if constant:
-                    self.contradiction = self.multipliers(i, used, 1 if constant > 0 else -1)
+                    self.contradiction = self.multipliers([i], used, 1 if constant > 0 else -1)
                     return
                 continue
             v = min(form)
@@ -2400,14 +2400,14 @@ class Equalities:
             constant = self.subtract(form, constant, used, v)
         return form, constant, used
 
-    def multipliers(self, position, used, sign=1):
-        """Integer multipliers, one per premise, of sign * (the premise at `position` + factor *
-        sum, ... over `used`): each sum is replaced by what it is a sum of, the latest first, and
-        the result is scaled by its least common denominator."""
+    def multipliers(self, positions, used, sign=1):
+        """Integer multipliers, one per premise, of sign * (the premises at `positions` + factor
+        * sum, ... over `used`): each sum is replaced by what it is a sum of, the latest first,
+        and the result is scaled by its least common denominator."""
         weights = [0] * len(self.sums)
         for j, c in used:
             weights[j] += sign * c
-        found = {position: sign}
+        found = dict.fromkeys(positions, sign)
         for k in range(len(weights) - 1, -1, -1):
             weight = weights[k]
             if weight:
@@ -2432,22 +2432,173 @@ class Equalities:
         form, constant, used = self.reduced(bound[1])
         if form or constant < 0 or (constant == 0 and bound[0] != "lt"):
             return None
-        return self.multipliers(position, used)
+        return self.multipliers([position], used)
+
+
+def difference_form(pairs):
+    """Whether the (variable, coefficient) pairs of a linear form are those of a difference
+    bound: x - y, x or -x alone, or no variable."""
+    if len(pairs) == 2:
+        return pairs[0][1] in (1, -1) and pairs[0][1] + pairs[1][1] == 0
+    return not pairs or (len(pairs) == 1 and pairs[0][1] in (1, -1))
+
+
+def parent_cycle(parent, nodes):
+    """The links of a cycle among `parent` (node -> the link (tail, ...) that last lowered the
+    node's distance, or None), or None when there is no cycle. `nodes` has every node with a
+    link in `parent`, and the search costs their number."""
+    walk = {}
+    for start in nodes:
+        v = start
+        while parent[v] is not None and v not in walk:
+            walk[v] = start
+            v = parent[v][0]
+        if parent[v] is not None and walk[v] == start:  # this walk came back to v
+            cycle, u = [parent[v]], parent[v][0]
+            while u != v:
+                cycle.append(parent[u])
+                u = parent[u][0]
+            return cycle
+    return None
+
+
+def negative_cycle(premises, bounds):
+    """Multipliers as `farkas` returns them, or None, for premises that are all difference
+    bounds (`difference_form`): the bounds x - y + c <= 0 or < 0 at the positions `bounds`,
+    equalities x - y + c = 0, true constants. No z3 solver is made (a lemma of difference
+    logic is such a query, and a solver for each was most of the normalizer's time on QF_IDL
+    files).
+
+    The equalities are eliminated from each bound (`Equalities`: a difference equality puts a
+    variable and a constant in the place of another variable, so a bound stays a difference
+    bound). A bound with no variable left is a contradiction by itself or holds. Any other is
+    an edge of a graph over the variables and one node for zero: x - y + c <= 0 goes from y to
+    x with the weight (-c, 0), a strict bound with (-c, -1), pairs that are compared and added
+    as such. The bounds have a solution exactly when no cycle has a weight below (0, 0), and
+    the bounds of such a cycle sum to a contradiction with the multiplier 1 each (the
+    multipliers of the equalities used in them are `Equalities.multipliers`).
+
+    The cycle is looked for in three steps, so that a query costs about its size unless many
+    cycles cross one another:
+    - nodes with no edge in or no edge out are on no cycle and are left out, again and again
+      (a chain of bounds beside the cycle goes that way);
+    - a node left with one edge in and one out is passed through: the edges from one node
+      with another count of edges (a hub) to the next are one link, with their weights added.
+      A cycle with no hub on it, or with one, is tested by itself (a lemma is such a cycle);
+    - over the hubs and the links between them, Bellman-Ford from the distance (0, 0)
+      everywhere: a round lowers the distances over the links out of the nodes that the round
+      before lowered, and the search ends when a round lowers none (a solution) or when the
+      links that last lowered each node (`parent`) have a cycle among them, which then has a
+      negative weight. The cycle is looked for when a round has passed as many links as there
+      are hubs since the last look, and after every round from the round with the number of
+      the hubs on: a distance lowered in that round means there is such a cycle then. A look
+      walks the hubs only (`parent_cycle`), so the looks cost no more than the rounds between
+      them, whatever the number of nodes passed through."""
+    solved = Equalities(premises)
+    if solved.contradiction is not None:
+        return solved.contradiction
+    answer = lambda edges: solved.multipliers([e[3] for e in edges], [u for e in edges for u in e[4]])
+    nodes, edges = {}, []  # (tail, head, weight, position, the sums of equalities subtracted)
+    for i in bounds:
+        form, constant, used = solved.reduced(premises[i][1])
+        weight = (-constant, -1 if premises[i][0] == "lt" else 0)
+        if not form:
+            if weight < (0, 0):
+                return answer([(None, None, weight, i, used)])
+            continue
+        ends = [None, None]  # the variable with -1, the one with 1; None is the node for zero
+        for v, c in form.items():
+            ends[c == 1] = v
+        edges.append((nodes.setdefault(ends[0], len(nodes)), nodes.setdefault(ends[1], len(nodes)), weight, i, used))
+    count = len(nodes)
+    leaving, entering = [[] for _ in range(count)], [[] for _ in range(count)]
+    for e in edges:
+        leaving[e[0]].append(e)
+        entering[e[1]].append(e)
+    outs, ins = [len(found) for found in leaving], [len(found) for found in entering]
+    dead, todo = [False] * count, [v for v in range(count) if not outs[v] or not ins[v]]
+    while todo:
+        v = todo.pop()
+        if dead[v]:
+            continue
+        dead[v] = True
+        for e in leaving[v]:
+            if not dead[e[1]]:
+                ins[e[1]] -= 1
+                if not ins[e[1]]:
+                    todo.append(e[1])
+        for e in entering[v]:
+            if not dead[e[0]]:
+                outs[e[0]] -= 1
+                if not outs[e[0]]:
+                    todo.append(e[0])
+    live = [v for v in range(count) if not dead[v]]
+    for v in live:
+        if len(leaving[v]) != outs[v]:
+            leaving[v] = [e for e in leaving[v] if not dead[e[1]]]
+    hub = [not dead[v] and (outs[v] != 1 or ins[v] != 1) for v in range(count)]
+    links = [[] for _ in range(count)]  # of a hub: (the hub, the next hub, weight, edges)
+    passed = [False] * count
+    for start in [v for v in live if hub[v]] + [v for v in live if not hub[v]]:
+        if passed[start]:
+            continue
+        hub[start] = True  # or a node of a cycle without a hub: the cycle is a link to itself
+        for e in leaving[start]:
+            chain, v = [e], e[1]
+            while not hub[v]:
+                passed[v] = True
+                chain.append(leaving[v][0])
+                v = leaving[v][0][1]
+            weight = (sum(e[2][0] for e in chain), sum(e[2][1] for e in chain)) if len(chain) > 1 else chain[0][2]
+            if v != start:
+                links[start].append((start, v, weight, chain))
+            elif weight < (0, 0):
+                return answer(chain)
+    active = [v for v in live if links[v]]
+    hubs = [v for v in live if hub[v]]  # the nodes a link ends at are among them
+    distance, parent, listed = [(0, 0)] * count, [None] * count, [False] * count
+    rounds = scanned = 0
+    while active:
+        rounds += 1
+        lowered = []
+        for v in active:
+            d = distance[v]
+            for link in links[v]:
+                new = (d[0] + link[2][0], d[1] + link[2][1])
+                if new < distance[link[1]]:
+                    if not listed[link[1]]:
+                        listed[link[1]] = True
+                        lowered.append(link[1])
+                    distance[link[1]], parent[link[1]] = new, link
+            scanned += len(links[v])
+        for v in lowered:
+            listed[v] = False
+        active = lowered
+        if active and (scanned >= len(hubs) or rounds >= len(hubs)):
+            scanned = 0
+            cycle = parent_cycle(parent, hubs)
+            if cycle is not None:
+                return answer([e for link in cycle for e in link[3]])
+    return None
 
 
 def farkas(premises):
     """Nonnegative integer multipliers (any sign on equalities) that sum the premises t_i <= 0,
     t_i < 0 and t_i = 0 to a contradiction (no variable left, and a positive constant, or zero with
     a strict premise used), or None. Equalities and at most one bound are solved by elimination
-    (`Equalities`); anything else is an exact rational LP through z3, one equation per variable
-    over the premises that mention it. A disequality t_i != 0 among the premises is no part of
-    a sum: its multiplier is 0."""
+    (`Equalities`), difference bounds by a cycle of negative weight (`negative_cycle`);
+    anything else is an exact rational LP through z3, one equation per variable over the
+    premises that mention it. A disequality t_i != 0 among the premises is no part of a sum:
+    its multiplier is 0 (and the query is an LP)."""
     for i, p in enumerate(premises):  # a false constant premise alone suffices
         if p[0] == "const" and not p[1]:
             return [1 if j == i else 0 for j in range(len(premises))]
     bounds = [i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
-    if len(bounds) <= 1 and all(p[0] in ("le", "lt", "const") or (p[0] == "eq" and p[2]) for p in premises):
-        return Equalities(premises).refutation(bounds[0] if bounds else None)
+    if all(p[0] in ("le", "lt", "const") or (p[0] == "eq" and p[2]) for p in premises):
+        if len(bounds) <= 1:
+            return Equalities(premises).refutation(bounds[0] if bounds else None)
+        if all(p[0] == "const" or difference_form(p[1][0]) for p in premises):
+            return negative_cycle(premises, bounds)
     columns, constants = lp_columns(premises)
     strict = [i for i, p in enumerate(premises) if p[0] == "lt"]
     rows = ["(>= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
