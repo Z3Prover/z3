@@ -42,6 +42,22 @@ Copyright (c) 2015 Microsoft Corporation
 #include <cstring>
 #include <sstream>
 
+// #12319: every integer in [10, 20] has exactly two decimal digits.
+static void check_optinf_itos_length() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util seq(m);
+    arith_util a(m);
+    smt_params params;
+    params.m_arith_mode = arith_solver_id::AS_OPTINF;
+    smt::context ctx(m, params);
+    expr_ref x(m.mk_const("x", a.mk_int()), m);
+    ctx.assert_expr(m.mk_eq(x, seq.str.mk_length(seq.str.mk_itos(x))));
+    ctx.assert_expr(a.mk_ge(x, a.mk_int(10)));
+    ctx.assert_expr(a.mk_le(x, a.mk_int(20)));
+    ENSURE(ctx.check() == l_false);
+}
+
 static void check_sequence_solver_aliases() {
     for (char const* solver : {"nseq", "seq", "auto", "empty"}) {
         for (bool qf_s : {false, true}) {
@@ -3756,6 +3772,7 @@ void tst_smt_context()
     check_nseq_fresh_value_model();
     check_nseq_ambient_literal_proof();
     check_nseq_ambient_bound_dependencies();
+    check_optinf_itos_length();
     check_sequence_solver_aliases();
     check_arithmetic_normalization();
     check_nseq_symbolic_ncontains();

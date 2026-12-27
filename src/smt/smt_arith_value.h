@@ -33,6 +33,7 @@ namespace smt {
         bv_util    b;
         theory_mi_arith* m_tha;
         theory_i_arith*  m_thi;
+        theory_inf_arith* m_thinf;
         theory_lra*      m_thr;
         theory_bv*       m_thb;
     public:
