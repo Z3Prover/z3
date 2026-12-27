@@ -703,6 +703,42 @@ static void check_euf_completion_canonical() {
     }
 }
 
+static void check_polymorphic_sorts() {
+    // (Array Bool Bool) has 4 elements, also when an instance of f creates it.
+    check_recfun_output(
+        "(declare-type-var A)\n"
+        "(declare-fun f (A) (Array Bool A))\n"
+        "(assert (= (f true) (f true)))\n"
+        "(define-fun pair ((x Bool) (y Bool)) (Array Bool Bool)\n"
+        "  (store ((as const (Array Bool Bool)) x) true y))\n"
+        "(define-sort M () (Array (Array Bool Bool) Int))\n"
+        "(assert (= ((as const M) 2)\n"
+        "  (store (store (store (store ((as const M) 1)\n"
+        "    (pair false false) 2) (pair false true) 2) (pair true false) 2) (pair true true) 2)))\n"
+        "(check-sat)\n", "sat\n");
+
+    // The operators on finite sets are polymorphic too: set.singleton creates (FiniteSet Bool).
+    check_recfun_output(
+        "(declare-const x Bool)\n"
+        "(assert (set.in x (set.singleton x)))\n"
+        "(declare-const a (FiniteSet Bool))\n"
+        "(declare-const b (FiniteSet Bool))\n"
+        "(declare-const c (FiniteSet Bool))\n"
+        "(declare-const d (FiniteSet Bool))\n"
+        "(assert (forall ((s (FiniteSet Bool))) (or (= s a) (= s b) (= s c) (= s d))))\n"
+        "(check-sat)\n", "sat\n");
+
+    // An instance with A = Unicode still matches (Seq A).
+    check_recfun_output(
+        "(declare-type-var A)\n"
+        "(declare-fun f (A) (Seq A))\n"
+        "(declare-fun g ((Seq A)) A)\n"
+        "(declare-const c Unicode)\n"
+        "(assert (forall ((x A)) (= (g (f x)) x)))\n"
+        "(assert (distinct (g (f c)) c))\n"
+        "(check-sat)\n", "unsat\n");
+}
+
 static void check_polymorphic_instance_chain() {
     char const* decls =
         "(declare-type-var A)\n"
@@ -3818,6 +3854,7 @@ void tst_smt_context()
     check_inactive_nseq();
     check_euf_completion_canonical();
     check_polymorphic_instance_chain();
+    check_polymorphic_sorts();
     VERIFY(check_sat_smt_result(
         "(declare-const x Int)\n"
         "(assert (<= x 4))\n"

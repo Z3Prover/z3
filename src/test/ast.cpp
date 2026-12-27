@@ -21,7 +21,10 @@ Revision History:
 #include "ast/ast_translation.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/arith_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
+#include "ast/finite_set_decl_plugin.h"
+#include "ast/polymorphism_util.h"
 #include "ast/reg_decl_plugins.h"
 #include <sstream>
 
@@ -269,6 +272,31 @@ static void tst_polymorphic_roots() {
     }
 }
 
+static void tst_substitution_sort_size() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    array_util arrays(m);
+    finite_set_util sets(m);
+    arith_util arith(m);
+    bv_util bv(m);
+    sort_ref a(m.mk_type_var(symbol("A")), m);
+    sort_ref b(m.mk_bool_sort(), m);
+    // Nothing else has created the resulting sort, so its size comes from the substitution.
+    auto size_of = [&](sort* poly, sort* arg) {
+        sort_ref s(poly, m), t(arg, m);
+        polymorphism::substitution sub(m);
+        sub.insert(a, t);
+        return sub(s)->get_num_elements();
+    };
+    auto is_16 = [](sort_size const& sz) { return sz.is_finite() && sz.size() == 16; };
+    ENSURE(is_16(size_of(arrays.mk_array_sort(b, a), bv.mk_sort(2))));
+    ENSURE(is_16(size_of(arrays.mk_array_sort(a, b), bv.mk_sort(2))));
+    ENSURE(is_16(size_of(arrays.mk_array_sort(b, arrays.mk_array_sort(b, a)), b)));
+    ENSURE(is_16(size_of(sets.mk_finite_set_sort(a), bv.mk_sort(2))));
+    ENSURE(size_of(arrays.mk_array_sort(b, a), bv.mk_sort(64)).is_very_big());
+    ENSURE(size_of(arrays.mk_array_sort(b, a), arith.mk_int()).is_infinite());
+}
+
 static void tst_sort_name_collision() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -362,6 +390,7 @@ void tst_ast() {
     tst_clause_event_arities();
     tst_bv_recognizers();
     tst_polymorphic_roots();
+    tst_substitution_sort_size();
     tst_sort_name_collision();
     tst_ignore_binder_names();
 }
