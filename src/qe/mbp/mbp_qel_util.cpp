@@ -92,6 +92,11 @@ struct proc {
                 if (!is_accessor(arg))
                     collect_uninterp_consts(arg, m_vars);            
         } 
+        // Map inputs constrain every index, so QEL cannot discard them as redundant.
+        else if (m_array_util.is_map(n)) {
+            for (expr* arg : *n)
+                collect_uninterp_consts(arg, m_vars);
+        }
         else if (m_array_util.is_store(n)) {
             expr* elem = array_store_elem(n);
             if (!is_accessor(elem))

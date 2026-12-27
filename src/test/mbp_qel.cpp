@@ -448,7 +448,34 @@ static void test_spacer_qel_fallback_recursion() {
     ENSURE(output.str() == "unsat\n");
 }
 
+// Taking y empty forces x to be empty, which also suffices for every y.
+static void test_qe2_set_maps() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    array_util arrays(m);
+    arith_util a(m);
+    sort* set = arrays.mk_array_sort(a.mk_int(), m.mk_bool_sort());
+    expr_ref x(m.mk_const("x", set), m), y(m.mk_var(0, set), m);
+    expr_ref body(m.mk_eq(arrays.mk_intersection(y, x), arrays.mk_setminus(x, y)), m);
+    symbol name("y");
+    goal_ref input = alloc(goal, m);
+    input->assert_expr(m.mk_forall(1, &set, &name, body));
+    tactic_ref qe2 = mk_qe2_tactic(m);
+    goal_ref_buffer result;
+    (*qe2)(input, result);
+    ENSURE(result.size() == 1);
+    expr_ref_vector formulas(m);
+    result[0]->get_formulas(formulas);
+    expr_ref projected(m.mk_and(formulas), m);
+    ENSURE(!has_quantifiers(projected));
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(m.mk_xor(projected, m.mk_eq(x, arrays.mk_empty_set(set))));
+    ENSURE(ctx.check() == l_false);
+}
+
 void tst_mbp_qel() {
+    test_qe2_set_maps();
     test_spacer_qel_fallback_recursion();
     test_dt_accessor_past_end();
     test_dt_accessor_past_end_depth2();
